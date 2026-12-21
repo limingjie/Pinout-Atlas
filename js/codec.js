@@ -26,10 +26,11 @@ export function pack(state) {
                        state.pkgCustom.span, state.pkgCustom.pitch, state.pkgCustom.lead] : 0,
     (state.annotations || []).map(a =>
       trim([a.type, a.fromPin, a.toPin, a.label, a.color || ""])),
-    normalizeState(state).pins.map(pin => trim([
-      (pin.badges || []).join(" "), pin.note || "", pin.leadLine || 0,
-      pin.rows.map(row => row.map(b => b.spacer ? 0 :
-        trim([b.label, idx(b.cat), b.kind === "r" ? 1 : 0]))),
+    normalizeState(state).pins.map(pin => pin.rows.map(row => [
+      ...(row.lead ? ["L"] : []),
+      ...row.map(b => b.spacer ? 0 : b.badge ? [b.badge, -1]
+        : b.comment ? [b.comment, -2]
+        : trim([b.label, idx(b.cat), b.kind === "r" ? 1 : 0])),
     ])),
   ];
 }
@@ -45,21 +46,28 @@ export function unpack(a) {
                         span:a[9][3], pitch:a[9][4], lead:a[9][5] } : undefined,
     annotations: (a[10] || []).map(([type,fromPin,toPin,label,color]) =>
       ({ type, fromPin, toPin, label, color: color || undefined })),
-    pins: a[11].map((pin, i) => ({
-      n: i + 1,
-      badges: pin[0] ? pin[0].split(" ") : [],
-      note: pin[1] || undefined, leadLine: pin[2] || 0,
-      // rows of blocks; a legacy pad entry [name, fns] also lands here and
-      // is converted by normalizeState in the app/renderer.
-      ...(typeof pin[3]?.[0]?.[0] === "string" && Array.isArray(pin[3][0][1])
-        ? { pads: pin[3].map(([name, fns]) => ({ name,
-            fns: fns.map(([label, si, r, col, line]) => ({
-              label, cat: sets[si]?.name || "Default",
-              kind: r ? "r" : undefined, col: col || 0, line: line || 0 })) })) }
-        : { rows: (pin[3] || [[]]).map(row => row.map(b => b === 0 ? { spacer:true } : {
-            label: b[0], cat: sets[b[1]]?.name || "Default",
-            kind: b[2] ? "r" : undefined })) }),
-    })),
+    pins: a[11].map((pin, i) => {
+      // current: pin = rows; legacy: [badges, note, leadLine, padsOrRows]
+      const rowsData = Array.isArray(pin[0]) || pin[0] === "L" || !pin.length ? pin : pin[3];
+      const legacy = rowsData !== pin
+        ? { badges: pin[0] ? pin[0].split(" ") : [], note: pin[1] || undefined, leadLine: pin[2] || 0 }
+        : {};
+      if (typeof rowsData?.[0]?.[0] === "string" && Array.isArray(rowsData[0][1]?.[0]))
+        return { n: i + 1, ...legacy, pads: rowsData.map(([name, fns]) => ({ name,
+          fns: fns.map(([label, si, r, col, line]) => ({
+            label, cat: sets[si]?.name || "Default",
+            kind: r ? "r" : undefined, col: col || 0, line: line || 0 })) })) };
+      return { n: i + 1, ...legacy, rows: (rowsData || [[]]).map(rowData => {
+        const row = rowData.filter(b => b !== "L").map(b =>
+          b === 0 ? { spacer:true }
+          : b[1] === -1 ? { badge: b[0] }
+          : b[1] === -2 ? { comment: b[0] }
+          : { label: b[0], cat: sets[b[1]]?.name || "Default",
+              kind: b[2] ? "r" : undefined });
+        if (rowData[0] === "L") row.lead = true;
+        return row;
+      }) };
+    }),
   };
 }
 

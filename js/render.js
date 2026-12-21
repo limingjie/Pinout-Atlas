@@ -28,15 +28,18 @@ function badge(cx, cy, text) {
   return `<circle cx="${cx}" cy="${cy}" r="27" fill="${fill}"/>` +
     `<text x="${cx}" y="${cy+9}" text-anchor="middle" font-family="${FONT}" font-size="26" font-weight="700" fill="${text==="A"?"#111":"#fff"}">${esc(text)}</text>`;
 }
-// Lines for a pin = its rows; block position in the row is its column,
-// spacers hold a column empty. No-remap view drops remap blocks but keeps
-// spacers, so alignment survives the reflow.
+// Lines for a pin = its rows. Badges sit at the beginning of a row,
+// a comment (longer text) only at the end, functions/spacers between.
+// The lead row is empty of functions: the physical lead aligns with it.
 function pinLines(pin, view) {
-  const lines = pin.rows.map(row => ({
-    fns: row.map((b, col) => ({ ...b, col }))
+  return pin.rows.map(row => ({
+    lead: !!row.lead,
+    badges: row.filter(b => b.badge).map(b => b.badge),
+    comment: row.find(b => b.comment)?.comment,
+    fns: row.filter(b => !b.badge && !b.comment)
+            .map((b, col) => ({ ...b, col }))
             .filter(b => b.spacer || view === "full" || b.kind !== "r"),
-  })).filter(l => l.fns.some(f => !f.spacer));
-  return lines.length ? lines : [{ fns: [] }];
+  }));
 }
 
 export function renderSVG(state, opts = {}) {
@@ -78,36 +81,43 @@ export function renderSVG(state, opts = {}) {
       `<text x="${W/2}" y="76" text-anchor="middle" font-family="${FONT}" font-size="58" fill="#111">No Remapping</text>`);
   out.push(`<text x="${pkgX+pkgW/2}" y="${pkgTop-28}" text-anchor="middle" font-family="${FONT}" font-size="58" fill="#111">${esc(state.pkg)}</text>`);
   const usedCats = new Set();
+  const badgeReserve = Math.max(0, ...state.pins.flatMap(p =>
+    p.rows.map(row => row.filter(b => b.badge).length)));
   const drawPin = (pin, i, side) => {
     const lines = linesOf(pin);
-    const leadLine = Math.min(pin.leadLine ?? pin.leadPad ?? 0, lines.length - 1);
-    const top = leadY(i) - leadLine * LINE_H - LINE_H / 2;
+    const leadIdx = Math.max(0, lines.findIndex(l => l.lead));
+    const top = leadY(i) - leadIdx * LINE_H - LINE_H / 2;
     const bx0 = side === "L" ? 36 : 1655, bx1 = side === "L" ? 1145 : W - 36;
+    const fnX = col => side === "L"
+      ? 855 - badgeReserve * 58 - col * PITCH()
+      : W - (855 - badgeReserve * 58 - col * PITCH()) - CHIP_W;
     lines.forEach((ln, li) => {
       const fill = lines.length > 1 && li % 2 === 0 ? "#d9d9d9" : "#e6e6e6";
       out.push(`<rect x="${bx0}" y="${(top+li*LINE_H).toFixed(0)}" width="${bx1-bx0}" height="${LINE_H-5}" fill="${fill}"/>`);
       const cy = top + li * LINE_H + LINE_H / 2;
+      ln.badges.forEach((b, j) => out.push(badge(
+        side === "L" ? 1020 + j * 58 : W - (1020 + (badgeReserve - 1 - j) * 58), cy, b)));
+      let lastCol = -1;
       for (const fn of ln.fns) {
+        lastCol = Math.max(lastCol, fn.col);
         if (fn.spacer) continue;
         usedCats.add(fn.cat);
-        const x = side === "L" ? 855 - fn.col * PITCH() : W - (855 - fn.col * PITCH()) - CHIP_W;
-        out.push(chip(x, cy, fn, query && !fn.label.toLowerCase().includes(query)));
+        out.push(chip(fnX(fn.col), cy, fn, query && !fn.label.toLowerCase().includes(query)));
+      }
+      if (ln.comment) {
+        const w = Math.max(150, ln.comment.length * 19 + 36);
+        const x = side === "L" ? fnX(lastCol + 1) + CHIP_W - w : fnX(lastCol + 1);
+        out.push(`<rect x="${x}" y="${cy-27}" width="${w}" height="54" rx="10" fill="#fff" stroke="#bbb" stroke-width="2"/>` +
+          `<text x="${x+w/2}" y="${cy+13}" text-anchor="middle" font-family="${FONT}" font-size="36" fill="#555">${esc(ln.comment)}</text>`);
       }
     });
     const ly = leadY(i);
-    if (side === "L") {
+    if (side === "L")
       out.push(`<rect x="1145" y="${ly-13}" width="85" height="26" fill="#c9c9c9"/>` +
         `<text x="1187" y="${ly+11}" text-anchor="middle" font-family="${FONT}" font-size="32" fill="#111">${pin.n}</text>`);
-      (pin.badges||[]).forEach((b,j) => out.push(badge(1020 + j*58, ly, b)));
-      if (pin.note) out.push(`<rect x="470" y="${ly-27}" width="205" height="54" rx="10" fill="#fff" stroke="#bbb" stroke-width="2"/>` +
-        `<text x="572" y="${ly+13}" text-anchor="middle" font-family="${FONT}" font-size="36" fill="#555">${esc(pin.note)}</text>`);
-    } else {
+    else
       out.push(`<rect x="${pkgX+pkgW}" y="${ly-13}" width="85" height="26" fill="#c9c9c9"/>` +
         `<text x="${pkgX+pkgW+42}" y="${ly+11}" text-anchor="middle" font-family="${FONT}" font-size="32" fill="#111">${pin.n}</text>`);
-      (pin.badges||[]).forEach((b,j) => out.push(badge(W - (1020 + (pin.badges.length-1-j)*58), ly, b)));
-      if (pin.note) out.push(`<rect x="2125" y="${ly-27}" width="205" height="54" rx="10" fill="#fff" stroke="#bbb" stroke-width="2"/>` +
-        `<text x="2227" y="${ly+13}" text-anchor="middle" font-family="${FONT}" font-size="36" fill="#555">${esc(pin.note)}</text>`);
-    }
     return { top, lines };
   };
   const drawn = {};

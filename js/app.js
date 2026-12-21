@@ -140,28 +140,37 @@ function buildPins() {
   for (const pin of state.pins) {
     const card = document.createElement("div"); card.className = "pinCard";
     const head = document.createElement("div"); head.className = "pinHead";
-    head.innerHTML = `<b>${pin.n}</b>
-      <input data-f="badges" placeholder="badges IO A" value="${(pin.badges||[]).join(" ")}">
-      <input data-f="note" placeholder="note 2.7-5.5V" value="${pin.note||""}">
-      <label>lead row <input data-f="leadLine" type="number" min="1"
-        value="${(pin.leadLine ?? 0) + 1}"></label>`;
-    head.querySelector('[data-f="badges"]').addEventListener("input", e => {
-      pin.badges = e.target.value.split(/[\s,]+/).filter(Boolean); render(); });
-    head.querySelector('[data-f="note"]').addEventListener("input", e => {
-      pin.note = e.target.value || undefined; render(); });
-    head.querySelector('[data-f="leadLine"]').addEventListener("input", e => {
-      pin.leadLine = Math.max(0, (+e.target.value || 1) - 1); render(); });
+    head.innerHTML = `<b>${pin.n}</b>`;
     card.appendChild(head);
 
     pin.rows.forEach((row, ri) => {
-      const rowEl = document.createElement("div"); rowEl.className = "fnRow";
+      const rowEl = document.createElement("div");
+      rowEl.className = "fnRow" + (row.lead ? " leadRow" : "");
+      if (row.lead) {
+        const tag = document.createElement("span"); tag.className = "leadTag";
+        tag.textContent = "── lead ──"; tag.title = "Empty row the physical lead aligns with";
+        rowEl.appendChild(tag);
+      }
       row.forEach((block, ci) => {
         if (editing?.pin === pin && editing.ri === ri && editing.ci === ci) {
           rowEl.appendChild(chipEditor(pin, ri, ci, block)); return;
         }
         const chip = document.createElement("span");
         chip.draggable = true;
-        if (block.spacer) {
+        if (block.badge || block.comment) {
+          chip.className = "fnChip " + (block.badge ? "badgeChip" : "commentChip");
+          chip.title = block.badge ? "Badge (row beginning only) — click to edit"
+                                   : "Comment (row end only) — click to edit";
+          chip.innerHTML = `${block.badge || block.comment}<button type="button" title="Remove">×</button>`;
+          chip.addEventListener("click", e => {
+            if (e.target.tagName === "BUTTON") return;
+            const v = prompt(block.badge ? "Badge" : "Comment", block.badge || block.comment);
+            if (v == null) return;
+            if (block.badge) block.badge = v.trim() || block.badge;
+            else block.comment = v.trim() || block.comment;
+            buildPins(); render();
+          });
+        } else if (block.spacer) {
           chip.className = "fnChip spacer"; chip.title = "Spacer — drag to move";
           chip.innerHTML = `<button type="button" title="Remove spacer">×</button>`;
         } else {
@@ -199,12 +208,35 @@ function buildPins() {
         b.type = "button"; b.textContent = label; b.title = title;
         b.addEventListener("click", fn); tools.appendChild(b);
       };
-      mk("+ function", "Add function: choose set, then type label", () => {
+      mk("+ badge", "Add badge at the beginning of this row", () => {
+        const v = prompt("Badge (e.g. IO, A, 5V, P, G)");
+        if (!v?.trim()) return;
+        const at = row.findIndex(b => !b.badge);
+        row.splice(at < 0 ? row.length : at, 0, { badge: v.trim() });
+        buildPins(); render();
+      });
+      if (!row.lead) mk("+ function", "Add function: choose set, then type label", () => {
         editing = { pin, ri, ci: row.length }; buildPins();
         document.querySelector(".chipEditor select")?.focus();
       });
-      mk("␣", "Add spacer (holds one block slot)", () => {
-        row.push({ spacer:true }); buildPins(); render(); });
+      if (!row.lead) mk("␣", "Add spacer (holds one block slot)", () => {
+        const at = row.findIndex(b => b.comment);
+        row.splice(at < 0 ? row.length : at, 0, { spacer:true });
+        buildPins(); render(); });
+      mk("+ comment", "Add comment at the end of this row (can be longer)", () => {
+        const existing = row.find(b => b.comment);
+        const v = prompt("Comment (e.g. 2.7-5.5V)", existing?.comment || "");
+        if (!v?.trim()) return;
+        if (existing) existing.comment = v.trim();
+        else row.push({ comment: v.trim() });
+        buildPins(); render();
+      });
+      if (!row.lead) mk("lead", "Insert the empty lead row below (moves it here)", () => {
+        pin.rows.forEach(r => delete r.lead);
+        const leadRow = []; leadRow.lead = true;
+        pin.rows.splice(ri + 1, 0, leadRow);
+        buildPins(); render();
+      });
       mk("↵", "Break: new row below", () => {
         pin.rows.splice(ri + 1, 0, []); buildPins(); render(); });
       if (pin.rows.length > 1)
@@ -273,7 +305,7 @@ function load(newState) {
 }
 function resizePins(count) {
   while (state.pins.length < count)
-    state.pins.push({ n: state.pins.length + 1, badges: [], rows: [[]] });
+    state.pins.push({ n: state.pins.length + 1, rows: [[]] });
   state.pins = state.pins.slice(0, count);
   state.pins.forEach((p, i) => p.n = i + 1);
 }

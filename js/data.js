@@ -132,6 +132,18 @@ export function normalizeState(state) {
     if (!pin.rows.length) pin.rows = [[]];
     delete pin.pads;
   }
+  for (const pin of state.pins || []) {
+    if (pin.badges?.length || pin.note || pin.leadLine) {
+      const at = Math.min(pin.leadLine || 0, pin.rows.length);
+      const leadRow = [
+        ...(pin.badges || []).map(label => ({ badge: label })),
+        ...(pin.note ? [{ comment: pin.note }] : []),
+      ];
+      leadRow.lead = true;
+      pin.rows.splice(at, 0, leadRow);
+      delete pin.badges; delete pin.note; delete pin.leadLine;
+    }
+  }
   return state;
 }
 export const pinFns = pin => (pin.rows || []).flat().filter(b => !b.spacer);
