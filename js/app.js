@@ -382,6 +382,9 @@ function dropBlock(e, pin, ri, ci) {
 function buildPins() {
   normalizeState(state);
   const wrap = $("pinBuilder"); wrap.innerHTML = "";
+  // badge reserve like the chart: every row pads to the longest badge run
+  const badgeReserve = Math.max(0, ...state.pins.flatMap(p =>
+    p.rows.map(r => r.filter(b => b.badge).length)));
   for (const pin of state.pins) {
     const card = document.createElement("div"); card.className = "pinCard";
     const num = document.createElement("div"); num.className = "pinNum";
@@ -392,6 +395,12 @@ function buildPins() {
     pin.rows.forEach((row, ri) => {
       const rowEl = document.createElement("div");
       rowEl.className = "fnRow";
+      const pad = badgeReserve - row.filter(b => b.badge).length;
+      for (let i = 0; i < pad; i++) {
+        const ghost = document.createElement("span");
+        ghost.className = "fnChip badgeChip badgeGhost";
+        rowEl.appendChild(ghost);
+      }
       row.forEach((block, ci) => {
         const chip = document.createElement("span");
         chip.draggable = true;

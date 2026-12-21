@@ -309,3 +309,4 @@ body.comfortable input,body.comfortable select,body.comfortable button{font-size
 .boldBtn{background:#fff;color:#111;border:1px solid #bbb;margin-left:2px}
 .boldBtn.on{background:#111;color:#fff;border-color:#111}
 .seg button:disabled{opacity:.35;cursor:not-allowed}
+.badgeGhost{visibility:hidden;pointer-events:none}
