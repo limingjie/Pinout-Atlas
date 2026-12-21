@@ -361,7 +361,7 @@ export function renderSVG(state, opts = {}) {
       : `<rect x="${pkgX}" y="${pkgTop}" width="${pkgW}" height="${pkgBot-pkgTop}" fill="${pkgFill(state)}"/>`) +
     (isQFN
       ? `<circle cx="${(W/2 - pkgW/2 + pkgW/2/14 + 26).toFixed(0)}" cy="${(midY + pkgW/2/14 - 26).toFixed(0)}" r="14" fill="${silkFill(state)}"/>`
-      : /^DIP/i.test(state.pkg) ? ""
+      : /^DIP/i.test(pkg.id) ? ""
       : `<circle cx="${pkgX+34}" cy="${pkgTop+34}" r="14" fill="${silkFill(state)}"/>`) +
     `<g transform="rotate(${(isQFN ? 45 : 0) + silkRot} ${W/2} ${midY})">` +
     silk.map((m,i) => `<text x="${W/2}" y="${(midY + (i-(silk.length-1)/2)*silkFs*1.25 + silkFs*.36).toFixed(0)}" text-anchor="middle" font-family="${fontOf(state,'silk')}" font-weight="${boldOf(state,'silk','400')}" font-size="${silkFs.toFixed(0)}" fill="${silkFill(state)}">${esc(m)}</text>`).join("") +
@@ -369,7 +369,7 @@ export function renderSVG(state, opts = {}) {
   const footW = _bl * footScale + 150;
   const footX = state.style?.footPos === "right" ? W - contentX - footW + 64 : contentX + 64;
   if (showFoot)
-    out.push(footprintGroup(pkg, state.pkg, Math.max(1, half),
+    out.push(footprintGroup(pkg, pkg.id || state.pkg, Math.max(1, Math.ceil((pkg.pins || half * 2) / 2)),
       footX, footY + 92, footScale,
       { lead:leadFill(state), pkg:pkgFill(state), silk:silkFill(state) }));
   // Footer row: footprint left, legend/spec right of it — never overlapping.

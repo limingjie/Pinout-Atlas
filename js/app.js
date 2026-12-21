@@ -567,10 +567,12 @@ function load(newState) {
   buildEditor();
 }
 function resizePins(count) {
-  while (state.pins.length < count)
-    state.pins.push({ n: state.pins.length + 1, rows: [[]] });
-  state.pins = state.pins.slice(0, count);
-  state.pins.forEach((p, i) => p.n = i + 1);
+  const gnd = state.pins.find(p => p.n === 0);
+  let pins = state.pins.filter(p => p.n !== 0);
+  while (pins.length < count) pins.push({ n: pins.length + 1, rows: [[]] });
+  pins = pins.slice(0, count);
+  pins.forEach((p, i) => p.n = i + 1);
+  state.pins = gnd ? [...pins, gnd] : pins;
 }
 const CP_FAMILY = { SOIC:{bodyW:3.9,span:6.0,margin:0.8}, DIP:{bodyW:6.35,span:7.62,margin:1.2},
   QFN:{bodyW:4,span:4,margin:0.6}, SOT:{bodyW:1.6,span:2.8,margin:0.5} };
@@ -599,6 +601,8 @@ function syncCustomPkg() {
         bodyW: nums[0], bodyL: nums[1] || nums[0], span: _n(p.span) || nums[0],
         pitch: _n(p.pitch), lead: _n(p.lead), auto: [] };
     }
+    if (state.pins.filter(x => x.n !== 0).length !== state.pkgCustom.pins)
+      resizePins(state.pkgCustom.pins);
     cpAuto();
     $("cpType").value = state.pkgCustom.type || "SOIC";
     $("cpPins").value = state.pkgCustom.pins;
