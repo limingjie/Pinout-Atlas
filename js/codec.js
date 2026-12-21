@@ -42,7 +42,7 @@ export function pack(state) {
     0, // slot 10: annotations, removed; kept for link compatibility
     normalizeState(state).pins.map(pin => pin.rows.map(row => [
       ...(row.lead ? ["L"] : []),
-      ...row.map(b => b.spacer ? 0 : b.badge ? trim([b.badge, -1, b.cat ? idx(b.cat) : undefined])
+      ...row.map(b => b.badgeSpacer ? ["",-3] : b.spacer ? 0 : b.badge ? trim([b.badge, -1, b.cat ? idx(b.cat) : undefined])
         : b.comment ? [b.comment, -2]
         : trim([b.label, idx(b.cat), b.kind === "r" ? 1 : 0])),
     ])),
@@ -94,6 +94,7 @@ export function unpack(a) {
       return { n: pinNo, ...legacy, rows: (rowsData || [[]]).map(rowData => {
         const row = rowData.filter(b => b !== "L").map(b =>
           b === 0 ? { spacer:true }
+          : b[1] === -3 ? { badgeSpacer:true }
           : b[1] === -1 ? { badge: b[0], cat: b[2] != null ? sets[b[2]]?.name : undefined }
           : b[1] === -2 ? { comment: b[0] }
           : { label: b[0], cat: sets[b[1]]?.name || "Default",

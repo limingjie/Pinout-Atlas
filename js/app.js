@@ -243,15 +243,15 @@ function showPopup(anchor, build) {
 // One popup for every block type. Default: function. Badge and comment
 // are the same popup with different options.
 function openBlockPopup(pin, ri, ci, block, anchor, startType) {
-  let type = startType || (block?.badge ? "badge" : block?.comment ? "comment" : block?.spacer ? "spacer" : "function");
+  let type = startType || (block?.badge ? "badge" : block?.comment ? "comment" : block?.badgeSpacer ? "badgeSpacer" : block?.spacer ? "spacer" : "function");
   let cat = block?.cat || state.sets[selectedSet]?.name || "Default";
   let dashed = block?.kind === "r";
   showPopup(anchor, pop => {
     const types = document.createElement("div"); types.className = "popTypes";
-    for (const t of ["function", "badge", "comment", "spacer"]) {
+    for (const t of ["function", "badge", "comment", "spacer", "badgeSpacer"]) {
       const b = document.createElement("button"); b.type = "button";
       b.className = "popType"; b.dataset.type = t;
-      b.textContent = t[0].toUpperCase() + t.slice(1);
+      b.textContent = t === "badgeSpacer" ? "Badge ○" : t[0].toUpperCase() + t.slice(1);
       b.addEventListener("click", () => { type = t; paint(); input.focus(); });
       types.appendChild(b);
     }
@@ -292,12 +292,13 @@ function openBlockPopup(pin, ri, ci, block, anchor, startType) {
         el.classList.toggle("on", el.dataset.name === cat));
       { const s = setOf(cat); setBtn.textContent = cat + " ▾";
         setBtn.style.background = s.bg; setBtn.style.color = s.fg; }
-      setWrap.style.display = (type === "comment" || type === "spacer") ? "none" : "";
+      setWrap.style.display = (type === "comment" || type === "spacer" || type === "badgeSpacer") ? "none" : "";
       styleRow.style.display = type === "function" ? "" : "none";
       note.textContent = type === "badge" ? "Circle at the beginning of the row."
         : type === "comment" ? "Longer text at the end of the row."
-        : type === "spacer" ? "Empty slot, holds one block position for alignment." : "";
-      editRow.style.display = type === "spacer" ? "none" : "";
+        : type === "spacer" ? "Empty slot, holds one block position for alignment."
+        : type === "badgeSpacer" ? "Empty badge slot — place badges flexibly." : "";
+      editRow.style.display = (type === "spacer" || type === "badgeSpacer") ? "none" : "";
       input.placeholder = type === "badge" ? "IO, A, 5V, P, G…"
         : type === "comment" ? "2.7-5.5V" : "label, e.g. T2CH3_";
       input.className = "blockInput" + (type === "badge" ? " badgeInput" : "")
@@ -311,23 +312,24 @@ function openBlockPopup(pin, ri, ci, block, anchor, startType) {
     const foot = document.createElement("div"); foot.className = "popFoot";
     const commit = next => {
       const label = input.value.trim();
-      if (!label && type !== "spacer") { closePopup(); return; }
-      const b = type === "spacer" ? { spacer: true }
+      if (!label && type !== "spacer" && type !== "badgeSpacer") { closePopup(); return; }
+      const b = type === "badgeSpacer" ? { badgeSpacer: true }
+        : type === "spacer" ? { spacer: true }
         : type === "badge" ? { badge: label, cat }
         : type === "comment" ? { comment: label }
         : { label, cat, kind: dashed ? "r" : undefined };
       const row = pin.rows[ri];
       if (ci < row.length) row[ci] = b;
-      else if (type === "badge") {
-        const at = row.findIndex(x => !x.badge);
+      else if (type === "badge" || type === "badgeSpacer") {
+        const at = row.findIndex(x => !x.badge && !x.badgeSpacer);
         row.splice(at < 0 ? row.length : at, 0, b);
       } else if (type === "function" || type === "spacer") {
         const at = row.findIndex(x => x.comment);
         row.splice(at < 0 ? row.length : at, 0, b);
       } else row.push(b);
       // keep badge-first / comment-last whatever the conversion was
-      const sorted = [...row.filter(x => x.badge),
-                      ...row.filter(x => !x.badge && !x.comment),
+      const sorted = [...row.filter(x => x.badge || x.badgeSpacer),
+                      ...row.filter(x => !x.badge && !x.badgeSpacer && !x.comment),
                       ...row.filter(x => x.comment)];
       row.length = 0; row.push(...sorted);
       buildPins(); render();
@@ -384,7 +386,7 @@ function buildPins() {
   const wrap = $("pinBuilder"); wrap.innerHTML = "";
   // badge reserve like the chart: every row pads to the longest badge run
   const badgeReserve = Math.max(0, ...state.pins.flatMap(p =>
-    p.rows.map(r => r.filter(b => b.badge).length)));
+    p.rows.map(r => r.filter(b => b.badge || b.badgeSpacer).length)));
   for (const pin of state.pins) {
     const card = document.createElement("div"); card.className = "pinCard";
     const num = document.createElement("div"); num.className = "pinNum";
@@ -395,7 +397,7 @@ function buildPins() {
     pin.rows.forEach((row, ri) => {
       const rowEl = document.createElement("div");
       rowEl.className = "fnRow";
-      const pad = badgeReserve - row.filter(b => b.badge).length;
+      const pad = badgeReserve - row.filter(b => b.badge || b.badgeSpacer).length;
       for (let i = 0; i < pad; i++) {
         const ghost = document.createElement("span");
         ghost.className = "fnChip badgeChip badgeGhost";
@@ -411,6 +413,14 @@ function buildPins() {
           if (block.badge && block.cat) { const s = setOf(block.cat);
             chip.style.background = s.bg; chip.style.color = s.fg; }
           chip.innerHTML = `${block.badge || block.comment}<button type="button" title="Remove">×</button>`;
+          chip.addEventListener("click", e => {
+            if (e.target.tagName === "BUTTON") return;
+            openBlockPopup(pin, ri, ci, block, chip);
+          });
+        } else if (block.badgeSpacer) {
+          chip.className = "fnChip badgeChip badgeSpacerChip";
+          chip.title = "Badge spacer — drag to move, click to edit";
+          chip.innerHTML = `<button type="button" title="Remove">×</button>`;
           chip.addEventListener("click", e => {
             if (e.target.tagName === "BUTTON") return;
             openBlockPopup(pin, ri, ci, block, chip);

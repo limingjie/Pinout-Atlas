@@ -36,9 +36,9 @@ function badge(cx, cy, b) {
 function pinLines(pin, view) {
   return pin.rows.map(row => ({
     lead: !!row.lead,
-    badges: row.filter(b => b.badge),
+    badges: row.filter(b => b.badge || b.badgeSpacer),
     comment: row.find(b => b.comment)?.comment,
-    fns: row.filter(b => !b.badge && !b.comment)
+    fns: row.filter(b => !b.badge && !b.badgeSpacer && !b.comment)
             .map((b, col) => ({ ...b, col }))
             .filter(b => b.spacer || view === "full" || b.kind !== "r"),
   }));
@@ -257,7 +257,7 @@ export function renderSVG(state, opts = {}) {
   out.push(`<text x="${pkgX+pkgW/2}" y="${pkgTop-20}" text-anchor="middle" font-family="${FONT}" font-size="${Math.round(46*TS)}" fill="#111">${esc(state.pkg)}</text>`);
   const usedCats = new Set();
   const badgeReserve = Math.max(0, ...state.pins.flatMap(p =>
-    p.rows.map(row => row.filter(b => b.badge).length)));
+    p.rows.map(row => row.filter(b => b.badge || b.badgeSpacer).length)));
   const GAP = PITCH() - CHIP_W, BP = 54 + GAP;
   const stubW = isQFN ? 300 : 76; // QFN bands pushed out so leaders run pure 45°                       // short pin stub, number sits on it
   const bandEndL = pkgX - stubW;
@@ -291,9 +291,9 @@ export function renderSVG(state, opts = {}) {
       const fill = lines.length > 1 && li % 2 === 0 ? "#d9d9d9" : "#e6e6e6";
       out.push(`<rect x="${bx0}" y="${(top+li*LINE_H+2).toFixed(0)}" width="${bx1-bx0}" height="${LINE_H-4}" fill="${fill}"/>`);
       const cy = top + li * LINE_H + LINE_H / 2;
-      ln.badges.forEach((b, j) => out.push(badge(
+      ln.badges.forEach((b, j) => { if (b.badgeSpacer) return; out.push(badge(
         side === "L" ? badge0 - (ln.badges.length - 1 - j) * BP
-                     : W - badge0 + (ln.badges.length - 1 - j) * BP, cy, b)));
+                     : W - badge0 + (ln.badges.length - 1 - j) * BP, cy, b)); });
       let lastCol = -1;
       for (const fn of ln.fns) {
         lastCol = Math.max(lastCol, fn.col);

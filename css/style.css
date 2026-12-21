@@ -310,3 +310,4 @@ body.comfortable input,body.comfortable select,body.comfortable button{font-size
 .boldBtn.on{background:#111;color:#fff;border-color:#111}
 .seg button:disabled{opacity:.35;cursor:not-allowed}
 .badgeGhost{visibility:hidden;pointer-events:none}
+.badgeSpacerChip{background:transparent;border:1.5px dashed #b0bec5}
