@@ -48,6 +48,8 @@
           <label>Lead width mm <input id="cpLead" type="number" step="0.05"></label>
         </div>
       </div>
+      <label class="check"><input id="showFootprint" type="checkbox" checked>
+        Show footprint dimensions</label>
       <p class="muted">Coming later: upload a package image and define pin positions on it.</p>
     </details>
 
@@ -71,6 +73,13 @@
         <button id="addSet" type="button">+ Add set</button>
         <button id="delSet" type="button">Delete set</button>
       </div>
+      <div class="row">
+        <label>Block width <input id="chipW" type="number" min="90" max="200" step="2"></label>
+        <label>Block height <input id="chipH" type="number" min="36" max="80" step="2"></label>
+      </div>
+      <label class="check"><input id="showLegend" type="checkbox" checked>
+        Show legend (auto-built from used function sets)</label>
+
     </details>
 
     <details class="step">
@@ -92,14 +101,6 @@
         </div>
         <label class="grow">Find function <input id="query" placeholder="UART, SDA, T1CH…"></label>
       </div>
-      <div class="row">
-        <label>Block width <input id="chipW" type="number" min="90" max="200" step="2"></label>
-        <label>Block height <input id="chipH" type="number" min="36" max="80" step="2"></label>
-      </div>
-      <label class="check"><input id="showFootprint" type="checkbox" checked>
-        Show footprint dimensions</label>
-      <label class="check"><input id="showLegend" type="checkbox" checked>
-        Show legend (auto-built from used function sets)</label>
       <div class="shareGrid">
         <button id="copyLink">Copy editor link</button>
         <button id="copyMd">Copy Markdown embed</button>
