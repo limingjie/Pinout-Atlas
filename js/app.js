@@ -235,7 +235,7 @@ function showPopup(anchor, build) {
   document.body.appendChild(popupEl);
   build(popupEl);
   popupEl._anchor = anchor;
-  positionPopup();
+  positionPopup(); requestAnimationFrame(positionPopup);
   popupEl.querySelector("input")?.focus();
   popupEl.querySelector("input")?.select();
 }
