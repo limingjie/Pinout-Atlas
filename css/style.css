@@ -135,6 +135,7 @@ details.step{margin-bottom:8px}
 .chipEditor input:not([type=checkbox]){border:none;background:transparent;color:inherit;border-radius:0;
   padding:0 6px;width:84px;font-weight:700;font-size:15px;text-align:center;outline:none;text-transform:uppercase}
 .chipEditor input:not([type=checkbox])::placeholder{color:inherit;opacity:.55}
+.blockInput::placeholder{color:inherit;opacity:.8}
 .chipEditor .remapToggle{display:inline-flex;align-items:center;gap:5px;cursor:pointer;
   padding:0 10px;background:rgba(0,0,0,.16);font-size:0}
 .chipEditor .remapToggle::after{content:"";width:20px;height:14px;border:2px dashed currentColor;border-radius:3px;opacity:.45}
@@ -334,3 +335,5 @@ body.comfortable input,body.comfortable select,body.comfortable button{font-size
 #cpWarn{color:#c62828;margin:4px 0 0}
 #spec{display:block;max-width:100%}
 .step{overflow:hidden}
+
+.popFoot .popStyle{margin-right:auto}

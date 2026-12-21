@@ -257,8 +257,8 @@ function openBlockPopup(pin, ri, ci, block, anchor, startType) {
   let dashed = block?.kind === "r";
   showPopup(anchor, pop => {
     const types = document.createElement("div"); types.className = "popTypes";
-    const SAMPLES = { badge:["IO","tBadge"], badgeSpacer:["","tBadgeSpacer"],
-      function:["PA0","tFunction"], spacer:["","tSpacer"], comment:["2.7V","tComment"] };
+    const SAMPLES = { badge:["IO","tBadge"], badgeSpacer:["␣","tBadgeSpacer"],
+      function:["PA0","tFunction"], spacer:["␣","tSpacer"], comment:["Comment","tComment"] };
     for (const t of ["badge", "badgeSpacer", "function", "spacer", "comment"]) {
       const b = document.createElement("button"); b.type = "button";
       b.className = "popType " + SAMPLES[t][1]; b.dataset.type = t;
@@ -353,6 +353,7 @@ function openBlockPopup(pin, ri, ci, block, anchor, startType) {
       }
       else closePopup();
     };
+    foot.appendChild(styleRow);
     if (block) {
       const del = document.createElement("button"); del.type = "button";
       del.className = "popDel"; del.textContent = "Delete";
@@ -366,7 +367,8 @@ function openBlockPopup(pin, ri, ci, block, anchor, startType) {
     foot.appendChild(done);
     input.addEventListener("input", paint);
     input.addEventListener("keydown", e => {
-      if (e.key === "Enter" || (e.key === " " && type === "function")) {
+      if (e.key === "Enter") { e.preventDefault(); commit(!block); }
+      else if (e.key === " " && type === "function" && !block) {
         e.preventDefault(); commit(true); }
       if (e.key === "Tab" && type !== "comment") { e.preventDefault();
         const names = state.sets.map(s => s.name);
@@ -374,7 +376,7 @@ function openBlockPopup(pin, ri, ci, block, anchor, startType) {
         paint(); }
       if (e.key === "Escape") closePopup();
     });
-    pop.append(types, editRow, styleRow, note, foot);
+    pop.append(types, editRow, note, foot);
     paint();
   });
 }
