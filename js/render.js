@@ -20,7 +20,7 @@ function chip(x, cy, fn, dim) {
   if (total > CHIP_W - 14) { fs = Math.floor(fs * (CHIP_W - 14) / total); total = CHIP_W - 14; }
   // anchor at the exact centre: estimating text width drifts off-centre
   return `<g opacity="${dim ? .18 : 1}"><rect x="${x}" y="${cy-CHIP_H/2}" width="${CHIP_W}" height="${CHIP_H}" rx="9" fill="${fill}"${dash}/>` +
-    `<text x="${(x+CHIP_W/2).toFixed(0)}" y="${(cy+fs*.36).toFixed(0)}" text-anchor="middle" font-family="${FONT}" font-weight="600" font-size="${fs}" fill="${fg}">${esc(fn.label)}</text></g>`;
+    `<text x="${(x+CHIP_W/2).toFixed(0)}" y="${(cy+fs*.36).toFixed(0)}" text-anchor="middle" font-family="ui-monospace,Menlo,Consolas,monospace" font-weight="600" font-size="${fs}" fill="${fg}">${esc(fn.label)}</text></g>`;
 }
 function badge(cx, cy, b) {
   const text = typeof b === "string" ? b : b.badge;
