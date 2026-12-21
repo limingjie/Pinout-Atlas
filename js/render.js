@@ -75,6 +75,7 @@ function footprintGroup(pkg, label, per, bx, by, S, colors = {}) {
     // lead width stay meaningful as a legend
     const stub = Math.max(leadLen, 14);
     const sameSpan = span <= bodyW + 0.01;
+    if (/^(QFN|DFN)/i.test(label)) per = Math.max(1, Math.round((pkg.pins || per * 2) / 4));
     const firstLead = bx + bw / 2 - (per - 1) * pitch * S / 2;
     const leadX = k => firstLead + k * pitch * S;
     const dim = "#1e88c7", fs = 30;
@@ -99,7 +100,6 @@ function footprintGroup(pkg, label, per, bx, by, S, colors = {}) {
       `<text x="${x+24}" y="${(y1+y2)/2}" font-family="${FONT}" font-size="${fs}" fill="${dim}" transform="rotate(-90 ${x+24} ${(y1+y2)/2})" text-anchor="middle">${label}</text>`;
     };
     const isDIP = /^DIP/i.test(label), isQFN = /^(QFN|DFN)/i.test(label);
-    if (isQFN) per = Math.max(1, Math.round((pkg.pins || per * 2) / 4));
     const shoulderW = isDIP ? Math.min(pitch * .72, 1.55) * S : 0;
     const shoulderLen = isDIP ? stub * .55 : 0;
     for (let k = 0; k < (isQFN ? 0 : per); k++) {
@@ -125,17 +125,17 @@ function footprintGroup(pkg, label, per, bx, by, S, colors = {}) {
     }
     parts.push(`<rect x="${bx}" y="${by}" width="${bw.toFixed(1)}" height="${bh.toFixed(1)}" fill="${colors.pkg || "#111"}"/>` +
       (isDIP ? `<circle cx="${bx}" cy="${by+bh/2}" r="${Math.min(26, bh/4).toFixed(0)}" fill="#fff"/>`
-             : `<circle cx="${bx+22}" cy="${by+bh-22}" r="9" fill="#fff"/>`) +
-      `<text x="${bx+bw/2}" y="${by+bh/2+11}" text-anchor="middle" font-family="${FONT}" font-size="30" fill="${colors.silk || "#fff"}">${esc(label)}</text>`);
+             : `<circle cx="${bx+15}" cy="${by+bh-15}" r="7" fill="${colors.silk || "#fff"}"/>`) +
+      `<text x="${bx+bw/2}" y="${(by+bh/2+Math.min(30,(bw-16)/Math.max(1,label.length)/.58,bh*.5)*.36).toFixed(0)}" text-anchor="middle" font-family="${FONT}" font-size="${Math.min(30,(bw-16)/Math.max(1,label.length)/.58,bh*.5).toFixed(0)}" fill="${colors.silk || "#fff"}">${esc(label)}</text>`);
     // extension lines: exactly where each dimension starts and ends
     const ext = (x1,y1,x2,y2) =>
       `<line x1="${x1.toFixed(1)}" y1="${y1.toFixed(1)}" x2="${x2.toFixed(1)}" y2="${y2.toFixed(1)}"/>`;
     const dimY = by + bh + stub + 44, lastX = leadX(per - 1);
     parts.push(`<g stroke="${dim}" stroke-width="1.4" stroke-dasharray="5 4">` +
       ext(bx, by-leadLen-8, bx, by-leadLen-44) + ext(bx+bw, by-leadLen-8, bx+bw, by-leadLen-44) +   // length
-      ext(bx+bw+8, by, bx+bw+48, by) + ext(bx+bw+8, by+bh, bx+bw+48, by+bh) +                       // body width
-      (sameSpan ? "" : ext(bx+bw+8, by-leadLen, bx+bw+100, by-leadLen) +
-      ext(bx+bw+8, by+bh+leadLen, bx+bw+100, by+bh+leadLen)) +                                      // span
+      ext(bx+bw+8, by, bx+bw+44, by) + ext(bx+bw+8, by+bh, bx+bw+44, by+bh) +                       // body width
+      (sameSpan ? "" : ext(bx+bw+8, by-leadLen, bx+bw+124, by-leadLen) +
+      ext(bx+bw+8, by+bh+leadLen, bx+bw+124, by+bh+leadLen)) +                                      // span
       (per > 1 ? ext(leadX(0), by+bh+stub+6, leadX(0), dimY+14) +
                  ext(leadX(1), by+bh+stub+6, leadX(1), dimY+14) : "") +                         // pitch
       ext(lastX-leadW*S/2, by+bh+stub+6, lastX-leadW*S/2, dimY+14) +
@@ -143,7 +143,7 @@ function footprintGroup(pkg, label, per, bx, by, S, colors = {}) {
       `</g>`);
     parts.push(hDim(bx, bx+bw, by-leadLen-30, bodyL + " mm"));               // length
     parts.push(vDim(by, by+bh, bx+bw+34, bodyW + " mm"));                    // body width
-    if (!sameSpan) parts.push(vDim(by-leadLen, by+bh+leadLen, bx+bw+86, span + " mm")); // incl. leads
+    if (!sameSpan) parts.push(vDim(by-leadLen, by+bh+leadLen, bx+bw+112, span + " mm")); // incl. leads
     // pitch on the first pair of leads, lead width on the last lead
     const last = leadX(per - 1), dimLineY = by + bh + stub + 30;
     const pitchCx = per > 1 ? (leadX(0) + leadX(1)) / 2 : 0;
@@ -151,9 +151,10 @@ function footprintGroup(pkg, label, per, bx, by, S, colors = {}) {
     if (per > 1) parts.push(collide
       ? hDim(leadX(0), leadX(1), dimLineY, pitch + " mm", true, "end", leadX(1) - 6)
       : hDim(leadX(0), leadX(1), dimLineY, pitch + " mm", true));
+    const leadDimY = per <= 4 ? dimLineY + 56 : dimLineY;
     parts.push(collide
-      ? hDim(last-leadW*S/2, last+leadW*S/2, dimLineY, leadW + " mm", true, "start", last + leadW*S/2 + 6)
-      : hDim(last-leadW*S/2, last+leadW*S/2, dimLineY, leadW + " mm", true));
+      ? hDim(last-leadW*S/2, last+leadW*S/2, leadDimY, leadW + " mm", true, "start", last + leadW*S/2 + 6)
+      : hDim(last-leadW*S/2, last+leadW*S/2, leadDimY, leadW + " mm", true));
 
   return parts.join("\n");
 }
@@ -167,9 +168,9 @@ export function renderPackagePreview(state) {
   const bl = parseFloat(String(pkg.body).match(/[\d.]+/g)?.[1] || _n(pkg.body));
   const S = Math.min(64, 380 / Math.max(_n(pkg.span) || _n(pkg.body), 1), 420 / Math.max(bl, 1));
   const per = Math.max(1, Math.ceil((pkg.pins || state.pins.length) / 2));
-  const w = bl * S + 240, h = (_n(pkg.span) || _n(pkg.body)) * S + 210;
+  const w = bl * S + 280, h = (_n(pkg.span) || _n(pkg.body)) * S + 330;
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w.toFixed(0)} ${h.toFixed(0)}" width="100%">` + GRAD +
-    footprintGroup(pkg, state.pkg, per, 70, 84, S,
+    footprintGroup(pkg, state.pkg, per, 70, 170, S,
       { lead:leadFill(state), pkg:pkgFill(state), silk:silkFill(state) }) + "</svg>";
 }
 
