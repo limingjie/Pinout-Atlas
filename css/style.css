@@ -358,3 +358,4 @@ body.comfortable input,body.comfortable select,body.comfortable button{font-size
 .step .row button{margin-bottom:0}
 .fontRow{gap:5px}
 .fontRow .muted{flex:0 0 58px}
+.step{padding-left:14px;padding-right:14px}
