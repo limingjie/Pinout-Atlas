@@ -352,3 +352,7 @@ body.comfortable input,body.comfortable select,body.comfortable button{font-size
 .ptField{flex:none}
 .ptField input{width:36px}
 @media(max-width:520px){.fontRow .muted{flex-basis:52px;font-size:12px}.ptField input{width:30px}}
+.step label.check{display:flex;align-items:center;gap:7px;margin:5px 0}
+.step .row{align-items:center}
+.step .row .muted{flex:0 0 104px}
+.step .row button{margin-bottom:0}
