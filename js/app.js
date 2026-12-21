@@ -574,8 +574,10 @@ function resizePins(count) {
   pins.forEach((p, i) => p.n = i + 1);
   state.pins = gnd ? [...pins, gnd] : pins;
 }
-const CP_FAMILY = { SOIC:{bodyW:3.9,span:6.0,margin:0.8}, DIP:{bodyW:6.35,span:7.62,margin:1.2},
-  QFN:{bodyW:4,span:4,margin:0.6}, SOT:{bodyW:1.6,span:2.8,margin:0.5} };
+const CP_FAMILY = { SOIC:{bodyW:3.9,span:6.0,margin:0.8,pitch:1.27,lead:0.45},
+  DIP:{bodyW:6.35,span:7.62,margin:1.2,pitch:2.54,lead:0.5},
+  QFN:{bodyW:4,span:4,margin:0.6,pitch:0.4,lead:0.2},
+  SOT:{bodyW:1.6,span:2.8,margin:0.5,pitch:0.95,lead:0.4} };
 function cpAuto() { // derive untouched fields from pin count + pitch + family
   const c = state.pkgCustom, f = CP_FAMILY[c.type || "SOIC"];
   const per = c.type === "QFN" ? Math.ceil(c.pins / 4) : Math.ceil(c.pins / 2);
@@ -730,6 +732,8 @@ for (const [id, key] of [["cpPins","pins"],["cpBodyW","bodyW"],["cpBodyL","bodyL
   });
 $("cpType").addEventListener("change", e => {
   state.pkgCustom.type = e.target.value;
+  const f = CP_FAMILY[e.target.value];
+  state.pkgCustom.pitch = f.pitch; state.pkgCustom.lead = f.lead;
   state.pkgCustom.auto = ["bodyW","bodyL","span"]; // family defaults again
   syncCustomPkg(); render(); });
 $("noRemapView").addEventListener("change", e =>
@@ -870,4 +874,6 @@ for (const [id, colors, key] of [["leadColor", LEAD_COLORS, "leadColor"],
   sel.addEventListener("change", e => {
     state.style = { ...(state.style || {}), [key]: e.target.value }; render();
   });
+  sel.value = state.style?.[key] || (key === "leadColor" ? "Silver" : "Black");
 }
+render();
