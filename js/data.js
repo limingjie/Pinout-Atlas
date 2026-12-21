@@ -140,7 +140,7 @@ export const CATALOGUE = [
     pin(8,["5V","IO"],[pad("PB15",[F("PB15","GPIO",null,0),F("TCK","Debug",null,1),F("MISO_","SPI","r",2),F("SCL","I2C",null,3),F("DTR","USART",null,5),F("COM3","LCD",null,6)])]),
     pin(9,["5V","IO"],[pad("PB14",[F("PB14","GPIO",null,0),F("TIO","Debug",null,1),F("MOSI_","SPI","r",2),F("SDA","I2C",null,3),F("PWM10","PWM",null,4),F("DSR","USART",null,5),F("COM2","LCD",null,6)])]),
     pin(10,["5V","IO"],[pad("PB13",[F("PB13","GPIO",null,0),F("SCK0_","SPI","r",1),F("TXD1_","USART","r",2),F("DCD_","USART","r",4),F("COM1","LCD",null,5)])]),
-    pin(11,["5V","IO"],[pad("PB12",[F("PB12","GPIO",null,0),F("SCS_","SPI","r",1),F("RXD1","USART",null,2),F("RI_","USART","r",4),F("COM0","LCD",null,5)])]),
+    pin(11,["5V","IO"],[pad("PB12",[F("PB12","GPIO",null,0),F("SCS_","SPI","r",1),F("RXD1_","USART","r",2),F("RI_","USART","r",4),F("COM0","LCD",null,5)])]),
     pin(12,["A","IO"],[pad("PB11",[F("PB11","GPIO",null,0),F("UD+","USB",null,1),F("TMR2_","Timer","r",2),F("SEG14","LCD",null,5)])]),
     pin(13,["A","IO"],[pad("PB10",[F("PB10","GPIO",null,0),F("UD-","USB",null,1),F("TMR1_","Timer","r",2),F("SEG15","LCD",null,5)])]),
     pin(14,["IO"],[pad("PB7",[F("PB7","GPIO",null,0),F("TXD0","USART",null,2),F("PWM9","PWM",null,3),F("SEG00","LCD",null,5)])]),
