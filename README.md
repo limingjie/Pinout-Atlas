@@ -3,6 +3,10 @@
 Automate IC/MCU pinout charts: pick a package, fill in pins, share a
 link — or embed the chart as SVG anywhere.
 
+**Website: https://limingjie.github.io/Pinout-Atlas/** — static site,
+vanilla JS, no build step (`index.html` + `css/` + `js/`). Run locally with
+any static server, e.g. `python3 -m http.server`.
+
 ![CH32V003J4M6 pinout](examples/CH32V003J4M6_full_v2.png)
 
 *Prototype render from structured data — same dataset, filtered view:*
