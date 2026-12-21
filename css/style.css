@@ -380,3 +380,7 @@ details.step summary{padding:8px!important}
 .step label input,.step label select{flex-basis:100%}
 .step label.check{margin-left:8px!important;margin-right:8px!important}
 details.step>*:last-child{margin-bottom:8px!important}
+.cpGrid label{display:flex;flex-direction:column;align-items:stretch}
+.cpGrid input{flex-basis:auto;width:100%;box-sizing:border-box}
+#pkgPreview{text-align:center;margin-left:auto!important;margin-right:auto!important}
+.row label{flex:1}
