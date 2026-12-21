@@ -421,7 +421,7 @@ export function renderSVG(state, opts = {}) {
     const row = Math.floor(i / perRow), col = i % perRow;
     const rowCount = Math.min(perRow, items.length - row * perRow);
     const rowW = rowCount * (CHIP_W + 14) - 14;
-    const x = availX + Math.max(0, (availW - rowW) / 2) + col * (CHIP_W + 14);
+    const x = availX + (lpos==="left" ? 0 : lpos==="right" ? Math.max(0, availW-rowW) : Math.max(0,(availW-rowW)/2)) + col * (CHIP_W + 14);
     const y = legendY + row * 68 + vOff;
     out.push(it.remap
       ? `<rect x="${x.toFixed(0)}" y="${y}" width="${CHIP_W}" height="54" rx="9" fill="#fff" stroke="#222" stroke-width="2.5" stroke-dasharray="7 5"/>` +
@@ -429,8 +429,12 @@ export function renderSVG(state, opts = {}) {
       : chip(x, y + 27, it, false));
   });
   const legendRows = Math.max(1, Math.ceil(items.length / perRow));
+  const specX = lpos==="left" ? availX : lpos==="right" ? availX+availW : availX+availW/2;
+  const specAnchor = lpos==="left" ? "start" : lpos==="right" ? "end" : "middle";
+  const specY0 = items.length ? legendY + vOff + legendRows*68 + 44
+    : legendY + Math.max(footH,260)/2 + 14;
   specLines.forEach((line, i) =>
-    out.push(`<text x="${(availX+availW/2).toFixed(0)}" y="${legendY + vOff + legendRows*68 + 44 + i*52}" text-anchor="middle" font-family="${fontOf(state,'spec')}" font-weight="${boldOf(state,'spec','400')}" font-size="${specFs}" fill="#111">${esc(line)}</text>`));
+    out.push(`<text x="${specX.toFixed(0)}" y="${specY0 + i*52}" text-anchor="${specAnchor}" font-family="${fontOf(state,'spec')}" font-weight="${boldOf(state,'spec','400')}" font-size="${specFs}" fill="#111">${esc(line)}</text>`));
   out.push("</svg>");
   // Crop to content (symmetric, so centre stays exact) + clear boundary.
   const titleHalf = String(state.part).length * 30 + 30;
