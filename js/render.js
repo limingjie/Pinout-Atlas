@@ -258,7 +258,7 @@ export function renderSVG(state, opts = {}) {
   const footH = showFoot ? Math.max(_n(pkg.span), _bw) * footScale + 216 : 0;
   const legendY = footY + 26;
   const specLineCount = state.style?.showSpec === false ? 0 : String(state.spec || "").split("\n").filter(s=>s.trim()).length;
-  const H = footY + Math.max(footH, 260 + Math.max(0, specLineCount - 1) * 52) + 40; // uniform 40 margin
+  const H = footY + Math.max(footH, 260 + Math.max(0, specLineCount - 1) * 52) + 48; // uniform 48 margin
   // Body width from real proportion, clamped; height = lead span + margins
   const pkgTop = pairTop[0] - 6, pkgBot = bodyBottom + 6;
   const pkgW = isQFN ? Math.max(420, qfnSd * 95)
@@ -271,7 +271,7 @@ export function renderSVG(state, opts = {}) {
   const titleFs = Math.round(Math.min(state.style?.titleFs || 104, (1500) / Math.max(1, String(state.part).length) / .52) * TS);
   const specLines = state.style?.showSpec === false ? [] : String(state.spec || "").split("\n").filter(s => s.trim());
   const specFs = Math.round(Math.min(state.style?.specFs || 38, (1500) / Math.max(1, ...specLines.map(s=>s.length), 1) / .30) * TS);
-  out.push(    `<text x="${W/2}" y="104" text-anchor="middle" font-family="${fontOf(state,'title')}" font-weight="${boldOf(state,'title','400')}" font-size="${titleFs}" fill="#111" letter-spacing="-3">${esc(state.part)}</text>`);
+  out.push(    `<text x="${W/2}" y="120" text-anchor="middle" font-family="${fontOf(state,'title')}" font-weight="${boldOf(state,'title','400')}" font-size="${titleFs}" fill="#111" letter-spacing="-3">${esc(state.part)}</text>`);
   const usedCats = new Set();
   const badgeReserve = Math.max(0, ...active.flatMap(p =>
     p.rows.map(row => row.filter(b => b.badge || b.badgeSpacer).length)));
@@ -288,7 +288,7 @@ export function renderSVG(state, opts = {}) {
       ? Math.max(1, Math.ceil((Math.max(150, ln.comment.length * 19 + 36) + GAP) / PITCH())) : 0;
     maxExtent = Math.max(maxExtent, cols + commentCols);
   }
-  const contentX = Math.max(24, fn0 - (maxExtent - 1) * PITCH() - 28);
+  const contentX = Math.max(24, fn0 - (maxExtent - 1) * PITCH());
   if (view !== "full" && state.showNoRemapBadge !== false)
     out.push(`<rect x="${W-contentX-445}" y="24" width="445" height="72" rx="12" fill="#e8e8e8" stroke="#111" stroke-width="3" stroke-dasharray="12 8"/>` +
       `<text x="${W-contentX-222}" y="76" text-anchor="middle" font-family="${FONT}" font-size="58" fill="#111">No Remapping</text>`);
@@ -440,7 +440,7 @@ export function renderSVG(state, opts = {}) {
   const titleHalf = String(state.part).length * 30 + 30;
   const specHalf = Math.max(0, ...specLines.map(s=>s.length)) * 11 + 30;
   const footLeft = showFoot ? contentX + 8 : W / 2;
-  const cropX = Math.max(8, Math.min(contentX - 40, W / 2 - titleHalf,
+  const cropX = Math.max(8, Math.min(contentX - 48, W / 2 - titleHalf,
     W / 2 - specHalf, footLeft - 20));
   const cropW = W - cropX * 2;
   out[0] = `<svg xmlns="http://www.w3.org/2000/svg" width="${cropW.toFixed(0)}" height="${H.toFixed(0)}" viewBox="${cropX.toFixed(0)} 0 ${cropW.toFixed(0)} ${H.toFixed(0)}">`;
