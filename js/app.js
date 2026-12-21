@@ -104,7 +104,6 @@ function makeColorDropdown(label, get, set) {
 function openSetPopup(i, anchor, isNew) {
   const cur = state.sets[i], old = cur.name;
   showPopup(anchor, pop => {
-    const preview = document.createElement("div"); preview.className = "popPreview";
     const input = document.createElement("input"); input.value = cur.name;
     input.placeholder = "set name";
     const paint = () => {
@@ -256,7 +255,6 @@ function openBlockPopup(pin, ri, ci, block, anchor, startType) {
       b.addEventListener("click", () => { type = t; paint(); input.focus(); });
       types.appendChild(b);
     }
-    const preview = document.createElement("div"); preview.className = "popPreview";
     const input = document.createElement("input");
     input.value = block?.label || block?.badge || block?.comment || "";
     // function-set dropdown (left) + text field (right), one row
@@ -302,15 +300,13 @@ function openBlockPopup(pin, ri, ci, block, anchor, startType) {
       editRow.style.display = type === "spacer" ? "none" : "";
       input.placeholder = type === "badge" ? "IO, A, 5V, P, G…"
         : type === "comment" ? "2.7-5.5V" : "label, e.g. T2CH3_";
-      preview.className = "popPreview" + (type === "badge" ? " badgePrev" : "")
+      input.className = "blockInput" + (type === "badge" ? " badgeInput" : "")
         + (type === "function" && dashed ? " remap" : "");
       if (type === "function" || type === "badge") { const s = setOf(cat);
-        preview.style.background = s.bg; preview.style.color = s.fg;
-        preview.style.border = ""; }
-      else { preview.style.background = "#fff"; preview.style.color = "#555";
-        preview.style.border = "1.5px dashed #b0bec5"; }
-      preview.textContent = type === "spacer" ? "␣"
-        : input.value.trim() || type.toUpperCase();
+        input.style.background = s.bg; input.style.color = s.fg;
+        input.style.border = ""; }
+      else { input.style.background = "#fff"; input.style.color = "#555";
+        input.style.border = "1.5px dashed #b0bec5"; }
     };
     const foot = document.createElement("div"); foot.className = "popFoot";
     const commit = next => {
@@ -364,7 +360,7 @@ function openBlockPopup(pin, ri, ci, block, anchor, startType) {
         paint(); }
       if (e.key === "Escape") closePopup();
     });
-    pop.append(types, preview, editRow, styleRow, note, foot);
+    pop.append(types, editRow, styleRow, note, foot);
     paint();
   });
 }
@@ -512,6 +508,11 @@ function buildEditor() {
   $("leadColor").value = state.style?.leadColor || "Silver";
   $("pkgColor").value = state.style?.pkgColor || "Black";
   $("textScale").value = state.style?.textScale || 100;
+  $("titleFs").value = state.style?.titleFs || 104;
+  $("blockFs").value = state.style?.blockFs || 40;
+  $("specFs").value = state.style?.specFs || 38;
+  $("silkFs").value = state.style?.silkFs || 0;
+  $("blockFont").value = state.style?.blockFont || "mono";
   $("chipW").value = state.style?.chipW || 132;
   $("chipH").value = state.style?.chipH || 54;
   syncCustomPkg();
@@ -586,7 +587,7 @@ for (const [id, key] of [["cpPins","pins"],["cpBodyW","bodyW"],["cpBodyL","bodyL
 $("viewFull").addEventListener("click", () => load({ ...state, view:"full" }));
 $("viewNoRemap").addEventListener("click", () => load({ ...state, view:"no-remap" }));
 $("query").addEventListener("input", e => { query = e.target.value; render(); });
-for (const [id, key] of [["chipW","chipW"],["chipH","chipH"],["textScale","textScale"]])
+for (const [id, key] of [["chipW","chipW"],["chipH","chipH"],["textScale","textScale"],["titleFs","titleFs"],["blockFs","blockFs"],["specFs","specFs"],["silkFs","silkFs"]])
   $(id).addEventListener("input", e => {
     (state.style = state.style || {})[key] = +e.target.value || undefined; render(); });
 $("showGndPad").addEventListener("change", e => { state.showGndPad = e.target.checked; render(); });
@@ -703,6 +704,8 @@ document.querySelectorAll("details.step").forEach(step => {
   });
 }
 
+$("blockFont").addEventListener("change", e => {
+  state.style = { ...(state.style || {}), blockFont: e.target.value }; render(); });
 $("undoBtn").addEventListener("click", undo);
 $("redoBtn").addEventListener("click", redo);
 document.addEventListener("keydown", e => {

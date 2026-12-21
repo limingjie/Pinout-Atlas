@@ -102,6 +102,16 @@
       </div>
       <label class="check"><input id="showNoRemapBadge" type="checkbox" checked>
         Show “No Remapping” badge (top right)</label>
+      <h3>Fonts</h3>
+      <div class="row">
+        <label>Title <input id="titleFs" type="number" min="40" max="200" step="2"></label>
+        <label>Block <input id="blockFs" type="number" min="20" max="80" step="2"></label>
+        <label>Spec <input id="specFs" type="number" min="16" max="80" step="2"></label>
+        <label>Silkscreen (0=auto) <input id="silkFs" type="number" min="0" max="120" step="2"></label>
+        <label>Block font <select id="blockFont">
+          <option value="mono">Mono</option><option value="condensed">Condensed</option>
+          <option value="sans">Sans</option></select></label>
+      </div>
       <div class="shareGrid">
         <button id="copyLink">Copy editor link</button>
         <button id="copyMd">Copy Markdown embed</button>

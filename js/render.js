@@ -16,11 +16,11 @@ const setOf = name => SETS.find(s => s.name === name) || { name, bg:"#78909c", f
 function chip(x, cy, fn, dim) {
   const { bg:fill, fg } = setOf(fn.cat);
   const dash = fn.kind === "r" ? ` stroke="#222" stroke-width="2.5" stroke-dasharray="7 5"` : "";
-  let fs = 40, total = fn.label.length * fs * .53;
+  let fs = BFS, total = fn.label.length * fs * .53;
   if (total > CHIP_W - 14) { fs = Math.floor(fs * (CHIP_W - 14) / total); total = CHIP_W - 14; }
   // anchor at the exact centre: estimating text width drifts off-centre
   return `<g opacity="${dim ? .18 : 1}"><rect x="${x}" y="${cy-CHIP_H/2}" width="${CHIP_W}" height="${CHIP_H}" rx="9" fill="${fill}"${dash}/>` +
-    `<text x="${(x+CHIP_W/2).toFixed(0)}" y="${(cy+fs*.36).toFixed(0)}" text-anchor="middle" font-family="ui-monospace,Menlo,Consolas,monospace" font-weight="600" font-size="${fs}" fill="${fg}">${esc(fn.label)}</text></g>`;
+    `<text x="${(x+CHIP_W/2).toFixed(0)}" y="${(cy+fs*.36).toFixed(0)}" text-anchor="middle" font-family="${BFONT}" font-weight="600" font-size="${fs}" fill="${fg}">${esc(fn.label)}</text></g>`;
 }
 function badge(cx, cy, b) {
   const text = typeof b === "string" ? b : b.badge;
@@ -174,9 +174,12 @@ export function renderPackagePreview(state) {
       { lead:leadFill(state), pkg:pkgFill(state), silk:silkFill(state) }) + "</svg>";
 }
 
-let TS = 1; // text scale, one control for every text size
+let TS = 1, BFS = 40, BFONT = "ui-monospace,Menlo,Consolas,monospace"; // text scale, one control for every text size
 export function renderSVG(state, opts = {}) {
   TS = (state.style?.textScale || 100) / 100;
+  BFS = (state.style?.blockFs || 40) * TS;
+  BFONT = { mono:"ui-monospace,Menlo,Consolas,monospace",
+    condensed:FONT, sans:"system-ui,sans-serif" }[state.style?.blockFont] || "ui-monospace,Menlo,Consolas,monospace";
   normalizeState(state);
   const view = opts.view || state.view || "full";
   const query = (opts.query || "").trim().toLowerCase();
@@ -236,8 +239,8 @@ export function renderSVG(state, opts = {}) {
     `<title>${esc(state.part)} pinout (${esc(state.pkg)})</title>`,
     `<rect width="${W}" height="${H.toFixed(0)}" fill="none"/>`, GRAD];
   // header: part title only, centered
-  const titleFs = Math.round(Math.min(104, (1500) / Math.max(1, String(state.part).length) / .52) * TS);
-  const specFs = Math.round(Math.min(38, (1500) / Math.max(1, String(state.spec || "").length) / .30) * TS);
+  const titleFs = Math.round(Math.min(state.style?.titleFs || 104, (1500) / Math.max(1, String(state.part).length) / .52) * TS);
+  const specFs = Math.round(Math.min(state.style?.specFs || 38, (1500) / Math.max(1, String(state.spec || "").length) / .30) * TS);
   out.push(    `<text x="${W/2}" y="104" text-anchor="middle" font-family="${FONT}" font-size="${titleFs}" fill="#111" letter-spacing="-3">${esc(state.part)}</text>`);
   out.push(`<text x="${pkgX+pkgW/2}" y="${pkgTop-20}" text-anchor="middle" font-family="${FONT}" font-size="${Math.round(46*TS)}" fill="#111">${esc(state.pkg)}</text>`);
   const usedCats = new Set();
@@ -346,7 +349,7 @@ export function renderSVG(state, opts = {}) {
   const vertical = silkRot % 180 !== 0;
   const silkW = (vertical ? pkgBot - pkgTop : pkgW) - 24;
   const silkH = (vertical ? pkgW : pkgBot - pkgTop) - 40;
-  const silkFs = Math.max(16, Math.min(54,
+  const silkFs = Math.max(16, Math.min(state.style?.silkFs || 54,
     silkW / Math.max(1, ...silk.map(s => s.length)) / 0.58,
     silkH / Math.max(1, silk.length) / 1.25));
   out.push((isQFN
