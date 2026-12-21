@@ -193,7 +193,7 @@ export function renderSVG(state, opts = {}) {
     const seq = (a, b) => Array.from({length: Math.abs(b-a)+1},
       (_, i) => byN(a + Math.sign(b-a) * i)).filter(Boolean);
     left = [...seq(3*side+1, N), ...(byN(0) ? [byN(0)] : []), ...seq(1, side)];
-    right = [...seq(3*side, 2*side+1), ...seq(2*side, side+1)];
+    right = [...seq(3*side, 2*side+1), ...seq(2*side, side+1), null]; // centre row = pin 0 / vertex pin, strict mirror
   }
   const rows = Math.max(left.length, right.length);
   const linesOf = p => pinLines(p, view);
@@ -320,7 +320,7 @@ export function renderSVG(state, opts = {}) {
   };
   const drawn = {};
   left.forEach((p,i) => drawn[p.n] = drawPin(p,i,"L"));
-  right.forEach((p,i) => drawn[p.n] = drawPin(p,i,"R"));
+  right.forEach((p,i) => { if (p) drawn[p.n] = drawPin(p,i,"R"); });
   // crystal annotation
   for (const a of state.annotations || []) {
     if (a.type !== "crystal") continue;
@@ -346,7 +346,9 @@ export function renderSVG(state, opts = {}) {
   out.push((isQFN
     ? `<polygon points="${W/2},${midY-pkgW/2} ${W/2+pkgW/2},${midY} ${W/2},${midY+pkgW/2} ${W/2-pkgW/2},${midY}" fill="${pkgFill(state)}"/>`
     : `<rect x="${pkgX}" y="${pkgTop}" width="${pkgW}" height="${pkgBot-pkgTop}" fill="${pkgFill(state)}"/>`) +
-    (/^DIP/i.test(state.pkg)
+    (isQFN
+      ? `<circle cx="${(W/2 - pkgW/2 + pkgW/2/14 + 26).toFixed(0)}" cy="${(midY + pkgW/2/14 - 26).toFixed(0)}" r="14" fill="${silkFill(state)}"/>`
+      : /^DIP/i.test(state.pkg)
       ? `<circle cx="${W/2}" cy="${pkgTop}" r="${Math.min(34, pkgW/5).toFixed(0)}" fill="${silkFill(state)}"/>`
       : `<circle cx="${pkgX+34}" cy="${pkgTop+34}" r="14" fill="${silkFill(state)}"/>`) +
     `<g transform="rotate(${(isQFN ? 45 : 0) + silkRot} ${W/2} ${midY})">` +
