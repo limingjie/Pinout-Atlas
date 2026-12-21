@@ -90,17 +90,20 @@ export function renderSVG(state, opts = {}) {
     const bx0 = side === "L" ? 36 : 1655, bx1 = side === "L" ? 1145 : W - 36;
     // two badge slots are already reserved beside the lead; only a longer
     // badge run pushes the function columns outward
-    const shift = Math.max(0, badgeReserve - 2) * 58;
+    // one gap everywhere: badge-badge, badge-function, function-function,
+    // function-comment all = PITCH-CHIP_W (14)
+    const GAP = PITCH() - CHIP_W, BP = 54 + GAP; // badge diameter + gap
+    const fn0 = 1108 - (Math.max(badgeReserve, 2) - 1) * BP - 27 - GAP - CHIP_W;
     const fnX = col => side === "L"
-      ? 855 - shift - col * PITCH()
-      : W - (855 - shift - col * PITCH()) - CHIP_W;
+      ? fn0 - col * PITCH()
+      : W - (fn0 - col * PITCH()) - CHIP_W;
     lines.forEach((ln, li) => {
       const fill = lines.length > 1 && li % 2 === 0 ? "#d9d9d9" : "#e6e6e6";
       out.push(`<rect x="${bx0}" y="${(top+li*LINE_H).toFixed(0)}" width="${bx1-bx0}" height="${LINE_H-5}" fill="${fill}"/>`);
       const cy = top + li * LINE_H + LINE_H / 2;
       ln.badges.forEach((b, j) => out.push(badge(
-        side === "L" ? 1108 - (ln.badges.length - 1 - j) * 58
-                     : W - 1108 + (ln.badges.length - 1 - j) * 58, cy, b)));
+        side === "L" ? 1108 - (ln.badges.length - 1 - j) * BP
+                     : W - 1108 + (ln.badges.length - 1 - j) * BP, cy, b)));
       let lastCol = -1;
       for (const fn of ln.fns) {
         lastCol = Math.max(lastCol, fn.col);
