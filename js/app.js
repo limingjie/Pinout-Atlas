@@ -63,6 +63,8 @@ function buildEditor() {
   $("pkg").value = state.pkg;
   $("marking").value = (state.marking || []).join(" / ");
   $("spec").value = state.spec || "";
+  $("annotations").value = (state.annotations || [])
+    .map(x => `${x.type} ${x.fromPin}-${x.toPin} ${x.label}`).join("; ");
   const tb = $("pinTable").querySelector("tbody");
   tb.innerHTML = "";
   for (const pin of state.pins) {
@@ -108,6 +110,12 @@ $("marking").addEventListener("input", e => {
   state.marking = e.target.value.split("/").map(s => s.trim()).filter(Boolean); render();
 });
 $("spec").addEventListener("input", e => { state.spec = e.target.value; render(); });
+$("annotations").addEventListener("input", e => {
+  state.annotations = e.target.value.split(";").map(s => s.trim()).filter(Boolean)
+    .map(s => { const m = /^(\w+)\s+(\d+)\s*-\s*(\d+)\s+(.+)$/.exec(s);
+      return m && { type:m[1], fromPin:+m[2], toPin:+m[3], label:m[4] }; }).filter(Boolean);
+  render();
+});
 $("pkg").addEventListener("change", e => {
   const p = pkgById(e.target.value);
   state.pkg = p.id;
