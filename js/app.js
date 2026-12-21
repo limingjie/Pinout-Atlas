@@ -344,6 +344,7 @@ function openBlockPopup(pin, ri, ci, block, anchor, startType) {
                       ...row.filter(x => !x.badge && !x.badgeSpacer && !x.comment),
                       ...row.filter(x => x.comment)];
       row.length = 0; row.push(...sorted);
+      caret = { pin: pin.n, ri, ci: row.indexOf(b) + 1 }; // cursor after last added
       buildPins(); render();
       if (next && type === "function") {
         const card = $("pinBuilder").children[state.pins.indexOf(pin)];
