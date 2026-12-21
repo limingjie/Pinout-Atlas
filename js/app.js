@@ -222,6 +222,7 @@ function buildSets() {
    holding one slot. Add: pick the function set from the dropdown first,
    then type the label inside the chip; Enter commits and opens the next. */
 let popupEl = null;
+let caret = null; // {pin, ri, ci} insertion point in a pin row, like a text cursor
 function closePopup() { popupEl?.remove(); popupEl = null; }
 document.addEventListener("pointerdown", e => {
   if (popupEl && !popupEl.contains(e.target)) closePopup();
@@ -231,15 +232,23 @@ function showPopup(anchor, build) {
   popupEl = document.createElement("div"); popupEl.className = "blockPopup";
   document.body.appendChild(popupEl);
   build(popupEl);
-  const r = anchor.getBoundingClientRect(), w = popupEl.offsetWidth;
-  popupEl.style.left = Math.max(8, Math.min(r.left, innerWidth - w - 8)) + "px";
-  const h = popupEl.offsetHeight;
-  let top = r.bottom + 8 + h > innerHeight ? r.top - h - 8 : r.bottom + 8;
-  top = Math.max(8, Math.min(top, innerHeight - h - 8));
-  popupEl.style.top = top + "px";
+  popupEl._anchor = anchor;
+  positionPopup();
   popupEl.querySelector("input")?.focus();
   popupEl.querySelector("input")?.select();
 }
+function positionPopup() {
+  if (!popupEl?._anchor?.isConnected) return;
+  const r = popupEl._anchor.getBoundingClientRect();
+  const w = popupEl.offsetWidth, h = popupEl.offsetHeight;
+  // centred on the clicked block, clamped into the viewport
+  popupEl.style.left = Math.max(8, Math.min(
+    r.left + r.width / 2 - w / 2, innerWidth - w - 8)) + "px";
+  const below = r.bottom + 8;
+  popupEl.style.top = (below + h <= innerHeight - 8 ? below
+    : Math.max(8, r.top - h - 8)) + "px";
+}
+addEventListener("resize", positionPopup);
 // One popup for every block type. Default: function. Badge and comment
 // are the same popup with different options.
 function openBlockPopup(pin, ri, ci, block, anchor, startType) {
@@ -248,10 +257,13 @@ function openBlockPopup(pin, ri, ci, block, anchor, startType) {
   let dashed = block?.kind === "r";
   showPopup(anchor, pop => {
     const types = document.createElement("div"); types.className = "popTypes";
-    for (const t of ["function", "badge", "comment", "spacer", "badgeSpacer"]) {
+    const SAMPLES = { badge:["IO","tBadge"], badgeSpacer:["","tBadgeSpacer"],
+      function:["PA0","tFunction"], spacer:["","tSpacer"], comment:["2.7V","tComment"] };
+    for (const t of ["badge", "badgeSpacer", "function", "spacer", "comment"]) {
       const b = document.createElement("button"); b.type = "button";
-      b.className = "popType"; b.dataset.type = t;
-      b.textContent = t === "badgeSpacer" ? "Badge ○" : t[0].toUpperCase() + t.slice(1);
+      b.className = "popType " + SAMPLES[t][1]; b.dataset.type = t;
+      b.textContent = SAMPLES[t][0];
+      b.title = t === "badgeSpacer" ? "Badge spacer" : t[0].toUpperCase() + t.slice(1);
       b.addEventListener("click", () => { type = t; paint(); input.focus(); });
       types.appendChild(b);
     }
@@ -307,6 +319,7 @@ function openBlockPopup(pin, ri, ci, block, anchor, startType) {
         input.style.border = ""; }
       else { input.style.background = "#fff"; input.style.color = "#555";
         input.style.border = "1.5px dashed #b0bec5"; }
+      positionPopup();
     };
     const foot = document.createElement("div"); foot.className = "popFoot";
     const commit = next => {
@@ -444,6 +457,7 @@ function buildPins() {
           buildPins(); render(); });
         chip.querySelector("button:not(.dupBtn)").addEventListener("click", () => {
           row.splice(ci, 1); buildPins(); render(); });
+        chip.addEventListener("click", () => { caret = { pin: pin.n, ri, ci: ci + 1 }; });
         chip.addEventListener("dragstart", e =>
           e.dataTransfer.setData("text/plain", JSON.stringify({ pin: pin.n, ri, ci })));
         chip.addEventListener("dragover", e => e.preventDefault());
@@ -453,6 +467,11 @@ function buildPins() {
         });
         rowEl.appendChild(chip);
       });
+      if (caret && caret.pin === pin.n && caret.ri === ri) {
+        const c = document.createElement("span"); c.className = "rowCaret";
+        const at = Math.min(caret.ci, rowEl.children.length);
+        rowEl.insertBefore(c, rowEl.children[at] || null);
+      }
       const tools = document.createElement("span"); tools.className = "rowTools";
       const mk = (label, title, fn) => {
         const b = document.createElement("button");
@@ -466,7 +485,11 @@ function buildPins() {
       if (!row.length && pin.rows.length > 1)
         mk("−", "Remove this empty row", () => {
           pin.rows.splice(ri, 1); buildPins(); render(); });
-      rowEl.title = "Double-click empty space to add a block";
+      rowEl.title = "Click for cursor · Space = spacer · type = new function";
+      rowEl.addEventListener("click", e => {
+        if (e.target !== rowEl) return;
+        caret = { pin: pin.n, ri, ci: row.length }; buildPins();
+      });
       rowEl.addEventListener("dblclick", e => {
         if (e.target !== rowEl) return;   // empty space only, not chips/tools
         openBlockPopup(pin, ri, row.length, null,
@@ -481,6 +504,36 @@ function buildPins() {
   }
 }
 
+
+document.addEventListener("keydown", e => {
+  if (!caret || popupEl) return;
+  if (/INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName || "")) return;
+  const pin = state.pins.find(p => p.n === caret.pin);
+  const row = pin?.rows[caret.ri]; if (!row) return;
+  const ci = Math.min(caret.ci, row.length);
+  if (e.key === "ArrowLeft") { caret.ci = Math.max(0, ci - 1); buildPins(); }
+  else if (e.key === "ArrowRight") { caret.ci = Math.min(row.length, ci + 1); buildPins(); }
+  else if (e.key === "Backspace" && ci > 0) {
+    e.preventDefault(); row.splice(ci - 1, 1); caret.ci = ci - 1; buildPins(); render(); }
+  else if (e.key === "Delete" && ci < row.length) {
+    row.splice(ci, 1); buildPins(); render(); }
+  else if (e.key === " ") {
+    e.preventDefault();
+    const prev = row[ci - 1];
+    const b = (prev?.badge || prev?.badgeSpacer || ci === 0 && row[0]?.badge)
+      ? { badgeSpacer: true } : { spacer: true };
+    row.splice(ci, 0, b); caret.ci = ci + 1; buildPins(); render(); }
+  else if (e.key === "Enter") {
+    pin.rows.splice(caret.ri + 1, 0, row.splice(ci));
+    caret = { pin: pin.n, ri: caret.ri + 1, ci: 0 }; buildPins(); render(); }
+  else if (e.key.length === 1 && !e.metaKey && !e.ctrlKey) {
+    const b = { label: e.key.toUpperCase(), cat: state.sets[selectedSet]?.name || "Default" };
+    row.splice(ci, 0, b); caret.ci = ci + 1; buildPins(); render();
+    const card = $("pinBuilder").children[state.pins.indexOf(pin)];
+    const chip = card?.querySelectorAll(".fnRow")[caret.ri]?.children[ci];
+    if (chip) openBlockPopup(pin, caret.ri, ci, b, chip);
+  }
+});
 
 /* ---------- Editor sync ---------- */
 function buildEditor() {
