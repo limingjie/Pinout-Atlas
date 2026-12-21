@@ -156,12 +156,12 @@ function showPopup(anchor, build) {
 // One popup for every block type. Default: function. Badge and comment
 // are the same popup with different options.
 function openBlockPopup(pin, ri, ci, block, anchor, startType) {
-  let type = startType || (block?.badge ? "badge" : block?.comment ? "comment" : "function");
+  let type = startType || (block?.badge ? "badge" : block?.comment ? "comment" : block?.spacer ? "spacer" : "function");
   let cat = block?.cat || state.sets[selectedSet]?.name || "Default";
   let dashed = block?.kind === "r";
   showPopup(anchor, pop => {
     const types = document.createElement("div"); types.className = "popTypes";
-    for (const t of ["function", "badge", "comment"]) {
+    for (const t of ["function", "badge", "comment", "spacer"]) {
       const b = document.createElement("button"); b.type = "button";
       b.className = "popType"; b.dataset.type = t;
       b.textContent = t[0].toUpperCase() + t.slice(1);
@@ -206,26 +206,30 @@ function openBlockPopup(pin, ri, ci, block, anchor, startType) {
         el.classList.toggle("on", el.dataset.name === cat));
       { const s = setOf(cat); setBtn.textContent = cat + " ▾";
         setBtn.style.background = s.bg; setBtn.style.color = s.fg; }
-      setWrap.style.display = type === "comment" ? "none" : "";
+      setWrap.style.display = (type === "comment" || type === "spacer") ? "none" : "";
       styleRow.style.display = type === "function" ? "" : "none";
       note.textContent = type === "badge" ? "Circle at the beginning of the row."
-        : type === "comment" ? "Longer text at the end of the row." : "";
+        : type === "comment" ? "Longer text at the end of the row."
+        : type === "spacer" ? "Empty slot, holds one block position for alignment." : "";
+      editRow.style.display = type === "spacer" ? "none" : "";
       input.placeholder = type === "badge" ? "IO, A, 5V, P, G…"
         : type === "comment" ? "2.7-5.5V" : "label, e.g. T2CH3_";
       preview.className = "popPreview" + (type === "badge" ? " badgePrev" : "")
         + (type === "function" && dashed ? " remap" : "");
-      if (type !== "comment") { const s = setOf(cat);
-        preview.style.background = s.bg; preview.style.color = s.fg; }
+      if (type === "function" || type === "badge") { const s = setOf(cat);
+        preview.style.background = s.bg; preview.style.color = s.fg;
+        preview.style.border = ""; }
       else { preview.style.background = "#fff"; preview.style.color = "#555";
-        preview.style.border = "1.5px solid #b0bec5"; }
-      if (type !== "comment") preview.style.border = "";
-      preview.textContent = input.value.trim() || type.toUpperCase();
+        preview.style.border = "1.5px dashed #b0bec5"; }
+      preview.textContent = type === "spacer" ? "␣"
+        : input.value.trim() || type.toUpperCase();
     };
     const foot = document.createElement("div"); foot.className = "popFoot";
     const commit = next => {
       const label = input.value.trim();
-      if (!label) { closePopup(); return; }
-      const b = type === "badge" ? { badge: label, cat }
+      if (!label && type !== "spacer") { closePopup(); return; }
+      const b = type === "spacer" ? { spacer: true }
+        : type === "badge" ? { badge: label, cat }
         : type === "comment" ? { comment: label }
         : { label, cat, kind: dashed ? "r" : undefined };
       const row = pin.rows[ri];
@@ -233,7 +237,7 @@ function openBlockPopup(pin, ri, ci, block, anchor, startType) {
       else if (type === "badge") {
         const at = row.findIndex(x => !x.badge);
         row.splice(at < 0 ? row.length : at, 0, b);
-      } else if (type === "function") {
+      } else if (type === "function" || type === "spacer") {
         const at = row.findIndex(x => x.comment);
         row.splice(at < 0 ? row.length : at, 0, b);
       } else row.push(b);
@@ -344,19 +348,8 @@ function buildPins() {
         b.type = "button"; b.textContent = label; b.title = title;
         b.addEventListener("click", () => fn(b)); tools.appendChild(b);
       };
-      mk("+ badge", "Add badge at the beginning of this row", btn =>
-        openTextPopup("Badge (IO, A, 5V, P, G…)", "", btn, v => {
-          const at = row.findIndex(b => !b.badge);
-          row.splice(at < 0 ? row.length : at, 0, { badge: v });
-        }));
-      mk("+ function", "Add block: function (default), badge or comment", btn =>
+      mk("+", "Add block: function (default), badge, comment or spacer", btn =>
         openBlockPopup(pin, ri, row.length, null, btn));
-      mk("␣", "Add spacer (holds one block slot)", () => {
-        const at = row.findIndex(b => b.comment);
-        row.splice(at < 0 ? row.length : at, 0, { spacer:true });
-        buildPins(); render(); });
-      mk("+ comment", "Add comment at the end of this row", btn =>
-        openBlockPopup(pin, ri, row.length, null, btn, "comment"));
       mk("↵", "Break: new row below", () => {
         pin.rows.splice(ri + 1, 0, []); buildPins(); render(); });
       rowEl.addEventListener("dragover", e => e.preventDefault());
