@@ -147,7 +147,6 @@ function dropBlock(e, pin, ri, ci) {
   const [moved] = from.rows[d.ri].splice(d.ci, 1);
   if (!moved) return;
   const row = pin.rows[ri];
-  if (row.lead && !moved.badge && !moved.comment) { from.rows[d.ri].splice(d.ci, 0, moved); return; }
   row.splice(Math.min(ci, row.length), 0, moved);
   // badges only at the beginning, comment only at the end
   const sorted = [...row.filter(b => b.badge),
@@ -167,12 +166,7 @@ function buildPins() {
 
     pin.rows.forEach((row, ri) => {
       const rowEl = document.createElement("div");
-      rowEl.className = "fnRow" + (row.lead ? " leadRow" : "");
-      if (row.lead) {
-        const tag = document.createElement("span"); tag.className = "leadTag";
-        tag.textContent = "── lead ──"; tag.title = "Empty row the physical lead aligns with";
-        rowEl.appendChild(tag);
-      }
+      rowEl.className = "fnRow";
       row.forEach((block, ci) => {
         if (editing?.pin === pin && editing.ri === ri && editing.ci === ci) {
           rowEl.appendChild(chipEditor(pin, ri, ci, block)); return;
@@ -233,11 +227,11 @@ function buildPins() {
         row.splice(at < 0 ? row.length : at, 0, { badge: v.trim() });
         buildPins(); render();
       });
-      if (!row.lead) mk("+ function", "Add function: choose set, then type label", () => {
+      mk("+ function", "Add function: choose set, then type label", () => {
         editing = { pin, ri, ci: row.length }; buildPins();
         document.querySelector(".chipEditor select")?.focus();
       });
-      if (!row.lead) mk("␣", "Add spacer (holds one block slot)", () => {
+      mk("␣", "Add spacer (holds one block slot)", () => {
         const at = row.findIndex(b => b.comment);
         row.splice(at < 0 ? row.length : at, 0, { spacer:true });
         buildPins(); render(); });
@@ -247,12 +241,6 @@ function buildPins() {
         if (!v?.trim()) return;
         if (existing) existing.comment = v.trim();
         else row.push({ comment: v.trim() });
-        buildPins(); render();
-      });
-      if (!row.lead) mk("lead", "Insert the empty lead row below (moves it here)", () => {
-        pin.rows.forEach(r => delete r.lead);
-        const leadRow = []; leadRow.lead = true;
-        pin.rows.splice(ri + 1, 0, leadRow);
         buildPins(); render();
       });
       mk("↵", "Break: new row below", () => {

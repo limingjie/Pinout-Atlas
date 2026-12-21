@@ -133,16 +133,22 @@ export function normalizeState(state) {
     delete pin.pads;
   }
   for (const pin of state.pins || []) {
+    // legacy lead rows merge into the following function row:
+    // badges lead the row, comment ends it
+    for (let i = pin.rows.length - 1; i >= 0; i--) {
+      if (!pin.rows[i].lead) continue;
+      const [leadRow] = pin.rows.splice(i, 1);
+      const target = pin.rows[i] || pin.rows[i - 1] || (pin.rows[0] = []);
+      target.unshift(...leadRow.filter(b => b.badge));
+      target.push(...leadRow.filter(b => b.comment));
+    }
     if (pin.badges?.length || pin.note || pin.leadLine) {
-      const at = Math.min(pin.leadLine || 0, pin.rows.length);
-      const leadRow = [
-        ...(pin.badges || []).map(label => ({ badge: label })),
-        ...(pin.note ? [{ comment: pin.note }] : []),
-      ];
-      leadRow.lead = true;
-      pin.rows.splice(at, 0, leadRow);
+      const target = pin.rows[Math.min(pin.leadLine || 0, pin.rows.length - 1)];
+      target.unshift(...(pin.badges || []).map(label => ({ badge: label })));
+      if (pin.note) target.push({ comment: pin.note });
       delete pin.badges; delete pin.note; delete pin.leadLine;
     }
+    if (!pin.rows.length) pin.rows = [[]];
   }
   return state;
 }

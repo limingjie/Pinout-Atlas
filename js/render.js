@@ -85,7 +85,7 @@ export function renderSVG(state, opts = {}) {
     p.rows.map(row => row.filter(b => b.badge).length)));
   const drawPin = (pin, i, side) => {
     const lines = linesOf(pin);
-    const leadIdx = Math.max(0, lines.findIndex(l => l.lead));
+    const leadIdx = Math.max(0, lines.findIndex(l => l.badges.length));
     const top = leadY(i) - leadIdx * LINE_H - LINE_H / 2;
     const bx0 = side === "L" ? 36 : 1655, bx1 = side === "L" ? 1145 : W - 36;
     // two badge slots are already reserved beside the lead; only a longer
