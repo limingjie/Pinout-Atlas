@@ -412,7 +412,7 @@ function buildPins() {
                                    : "Comment (row end only) — click to edit";
           if (block.badge && block.cat) { const s = setOf(block.cat);
             chip.style.background = s.bg; chip.style.color = s.fg; }
-          chip.innerHTML = `${block.badge || block.comment}<button type="button" title="Remove">×</button>`;
+          chip.innerHTML = `${block.badge || block.comment}<button type="button" class="dupBtn" title="Duplicate">⧉</button><button type="button" title="Remove">×</button>`;
           chip.addEventListener("click", e => {
             if (e.target.tagName === "BUTTON") return;
             openBlockPopup(pin, ri, ci, block, chip);
@@ -420,26 +420,30 @@ function buildPins() {
         } else if (block.badgeSpacer) {
           chip.className = "fnChip badgeChip badgeSpacerChip";
           chip.title = "Badge spacer — drag to move, click to edit";
-          chip.innerHTML = `<button type="button" title="Remove">×</button>`;
+          chip.innerHTML = `<button type="button" class="dupBtn" title="Duplicate">⧉</button><button type="button" title="Remove">×</button>`;
           chip.addEventListener("click", e => {
             if (e.target.tagName === "BUTTON") return;
             openBlockPopup(pin, ri, ci, block, chip);
           });
         } else if (block.spacer) {
           chip.className = "fnChip spacer"; chip.title = "Spacer — drag to move";
-          chip.innerHTML = `<button type="button" title="Remove spacer">×</button>`;
+          chip.innerHTML = `<button type="button" class="dupBtn" title="Duplicate">⧉</button><button type="button" title="Remove spacer">×</button>`;
         } else {
           const set = setOf(block.cat);
           chip.className = "fnChip" + (block.kind === "r" ? " remap" : "");
           chip.style.background = set.bg; chip.style.color = set.fg;
           chip.title = `${block.cat} — click to edit · drag to move`;
-          chip.innerHTML = `${block.label}<button type="button" title="Remove">×</button>`;
+          chip.innerHTML = `${block.label}<button type="button" class="dupBtn" title="Duplicate">⧉</button><button type="button" title="Remove">×</button>`;
           chip.addEventListener("click", e => {
             if (e.target.tagName === "BUTTON") return;
             openBlockPopup(pin, ri, ci, block, chip);
           });
         }
-        chip.querySelector("button").addEventListener("click", () => {
+        chip.querySelector(".dupBtn").addEventListener("click", e => {
+          e.stopPropagation();
+          row.splice(ci + 1, 0, JSON.parse(JSON.stringify(block)));
+          buildPins(); render(); });
+        chip.querySelector("button:not(.dupBtn)").addEventListener("click", () => {
           row.splice(ci, 1); buildPins(); render(); });
         chip.addEventListener("dragstart", e =>
           e.dataTransfer.setData("text/plain", JSON.stringify({ pin: pin.n, ri, ci })));
