@@ -204,7 +204,10 @@ export const GENERIC_EXAMPLE = {
 function usedSets(part) {
   const cats = new Set();
   JSON.stringify(part.pins, (k, v) => { if (k === "cat") cats.add(v); return v; });
-  const sets = DEFAULT_SETS.filter(s => cats.has(s.name));
+  const ORDER = ["GPIO","Power","XTAL","ANT","USB","Timer","Debug","SPI","I2C","PWM","USART","ADC","LCD"];
+  const sets = DEFAULT_SETS.filter(s => cats.has(s.name))
+    .sort((a,b) => (ORDER.indexOf(a.name)+99*(ORDER.indexOf(a.name)<0)) -
+                   (ORDER.indexOf(b.name)+99*(ORDER.indexOf(b.name)<0)));
   return sets.length ? structuredClone(sets)
     : structuredClone(DEFAULT_SETS.filter(s =>
         ["GPIO", "Power", "Ground", "Default"].includes(s.name)));

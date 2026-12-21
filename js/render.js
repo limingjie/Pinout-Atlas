@@ -397,7 +397,7 @@ export function renderSVG(state, opts = {}) {
   // Footer row: footprint left, legend/spec right of it — never overlapping.
   // Legend shifts right (not centred) when footprint is wide; wraps if needed.
   const legendCats = state.showLegend === false ? [] :
-    SETS.map(s => s.name).filter(c => usedCats.has(c) && c !== "Ground");
+    SETS.map(s => s.name).filter(c => usedCats.has(c) && c !== "Ground" && c !== "Reset");
   const hasRemap = state.showLegend !== false && view === "full" && active.some(p => p.rows.flat().some(f => f.kind === "r"));
   const items = [...legendCats.map(c => ({label:c, cat:c})),
                  ...(hasRemap ? [{label:"Remap", remap:true}] : [])];
