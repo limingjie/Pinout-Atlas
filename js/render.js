@@ -334,17 +334,23 @@ export function renderSVG(state, opts = {}) {
   const drawn = {};
   left.forEach((p,i) => drawn[p.n] = drawPin(p,i,"L"));
   right.forEach((p,i) => { if (p) drawn[p.n] = drawPin(p,i,"R"); });
-  // crystal annotation
+  // crystal annotation (either side; right side mirrors the left)
   for (const a of state.annotations || []) {
     if (a.type !== "crystal") continue;
-    const i1 = left.findIndex(p => p.n === a.fromPin), i2 = left.findIndex(p => p.n === a.toPin);
+    let side = "L";
+    let i1 = left.findIndex(p => p?.n === a.fromPin), i2 = left.findIndex(p => p?.n === a.toPin);
+    if (i1 < 0 || i2 < 0) {
+      side = "R";
+      i1 = right.findIndex(p => p?.n === a.fromPin); i2 = right.findIndex(p => p?.n === a.toPin);
+    }
     if (i1 < 0 || i2 < 0) continue;
-    const cx = 855 - PITCH() + CHIP_W/2, y1 = leadY(i1) + CHIP_H/2, y2 = leadY(i2) - CHIP_H/2, my = (y1+y2)/2;
-    out.push(`<line x1="${cx}" y1="${y1}" x2="${cx}" y2="${my-16}" stroke="#111" stroke-width="3"/>` +
-      `<line x1="${cx}" y1="${my+16}" x2="${cx}" y2="${y2}" stroke="#111" stroke-width="3"/>` +
+    const cxL = 855 - PITCH() + CHIP_W/2, cx = side === "L" ? cxL : W - cxL;
+    const yTop = leadY(Math.min(i1, i2)) + CHIP_H/2, yBot = leadY(Math.max(i1, i2)) - CHIP_H/2, my = (yTop+yBot)/2;
+    out.push(`<line x1="${cx}" y1="${yTop}" x2="${cx}" y2="${my-16}" stroke="#111" stroke-width="3"/>` +
+      `<line x1="${cx}" y1="${my+16}" x2="${cx}" y2="${yBot}" stroke="#111" stroke-width="3"/>` +
       `<rect x="${cx-34}" y="${my-16}" width="68" height="32" fill="${esc(a.color || "#bbdefb")}" stroke="#111" stroke-width="3"/>` +
       `<line x1="${cx-34}" y1="${my}" x2="${cx+34}" y2="${my}" stroke="#111" stroke-width="3"/>` +
-      `<text x="${cx-52}" y="${my+14}" text-anchor="end" font-family="${FONT}" font-size="${Math.round(42*TS)}" fill="${esc(a.labelColor || "#0d2a6b")}">${esc(a.label)}</text>`);
+      `<text x="${side === "L" ? cx-52 : cx+52}" y="${my+14}" text-anchor="${side === "L" ? "end" : "start"}" font-family="${FONT}" font-size="${Math.round(42*TS)}" fill="${esc(a.labelColor || "#0d2a6b")}">${esc(a.label)}</text>`);
   }
   // package body
   const midY = (pkgTop + pkgBot) / 2;

@@ -107,5 +107,10 @@ await test("chart canvas crops to content with a boundary", () => {
   assert(w < 1700, `74HC00 width ${w}, was 2800`);
   assert(svg.includes('fill="#ffffff"/>'), "boundary border");
 });
+await test("crystal annotation draws on the right side too", () => {
+  const ch592 = CATALOGUE.find(p => p.part === "CH592F"); // crystal pins 19/18, right side
+  const svg = renderSVG(normalizeState(structuredClone(ch592)), { view: "full" });
+  assert(svg.includes("32MHz"), "CH592F 32MHz crystal label in SVG");
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
