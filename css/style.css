@@ -289,3 +289,4 @@ body.comfortable input,body.comfortable select,body.comfortable button{font-size
 #chartWrap{background:transparent;border:none;border-radius:0;padding:0}
 #chart{align-items:flex-start;justify-content:center;padding:12px}
 #chart svg{background:transparent;width:100%;height:auto;max-height:100%}
+#undoBtn,#redoBtn,#silkRotate{font-size:18px;line-height:1;padding:5px 10px}

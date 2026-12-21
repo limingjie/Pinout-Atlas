@@ -503,7 +503,7 @@ function buildEditor() {
   $("pkg").value = state.pkg;
   $("marking").value = [...(state.marking || []), ...(state.logo ? [state.logo] : [])].join("\n");
   growMarking();
-  $("silkRotate").textContent = `⟳ ${state.style?.silkRot || 0}°`;
+  $("silkRotate").title = `Rotate silkscreen text (${state.style?.silkRot || 0}°)`;
   $("spec").value = state.spec || "";
   $("showGndPad").checked = state.showGndPad !== false;
   $("showFootprint").checked = state.showFootprint !== false;
@@ -564,7 +564,7 @@ function growMarking() {
 $("silkRotate").addEventListener("click", () => {
   const rot = ((state.style?.silkRot || 0) + 90) % 360;
   state.style = { ...(state.style || {}), silkRot: rot };
-  $("silkRotate").textContent = `⟳ ${rot}°`;
+  $("silkRotate").title = `Rotate silkscreen text (${rot}°)`;
   render();
 });
 $("marking").addEventListener("input", e => {
@@ -706,7 +706,7 @@ document.querySelectorAll("details.step").forEach(step => {
 
 $("undoBtn").addEventListener("click", undo);
 $("redoBtn").addEventListener("click", redo);
-$("pinBuilder").addEventListener("keydown", e => {
+document.addEventListener("keydown", e => {
   if (!(e.ctrlKey || e.metaKey)) return;
   const k = e.key.toLowerCase();
   if (k === "z" && !e.shiftKey) { e.preventDefault(); undo(); }
