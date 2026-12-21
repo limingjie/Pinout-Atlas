@@ -307,10 +307,10 @@ export function renderSVG(state, opts = {}) {
         const a = V[edge], b = V[(edge+1)%4];
         ex = a[0] + (b[0]-a[0]) * t; ey = a[1] + (b[1]-a[1]) * t;
       }
-      // pure pin-direction line: 45° (or straight for pin 0), no horizontal
-      const nx = pin.n === 0 ? bandEndL + 38
-        : side === "L" ? ex - Math.abs(ly - ey) : ex + Math.abs(ly - ey);
-      const pts = `${nx.toFixed(0)},${ly} ${ex.toFixed(0)},${ey.toFixed(0)}`;
+      // 45° out of the pad, then horizontal: pin numbers in one vertical column
+      const nx = side === "L" ? bandEndL + 38 : W - bandEndL - 38;
+      const bendX = side === "L" ? ex - Math.abs(ly - ey) : ex + Math.abs(ly - ey);
+      const pts = `${nx},${ly} ${bendX.toFixed(0)},${ly} ${ex.toFixed(0)},${ey.toFixed(0)}`;
       out.push(`<polyline points="${pts}" fill="none" stroke="#888" stroke-width="2.5"/>` +
         `<circle cx="${nx}" cy="${ly}" r="24" fill="#fff" stroke="#888" stroke-width="2"/>` +
         `<text x="${nx}" y="${ly+11}" text-anchor="middle" font-family="${FONT}" font-size="${Math.round(28*TS)}" fill="#111">${pin.n}</text>`);
