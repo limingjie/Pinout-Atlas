@@ -332,3 +332,5 @@ body.comfortable input,body.comfortable select,body.comfortable button{font-size
 .cpGrid label{display:flex;flex-direction:column;gap:2px}
 .cpGrid input{width:100%;box-sizing:border-box}
 #cpWarn{color:#c62828;margin:4px 0 0}
+#spec{display:block;max-width:100%}
+.step{overflow:hidden}
