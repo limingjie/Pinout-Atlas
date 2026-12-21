@@ -551,7 +551,6 @@ function buildEditor() {
   $("showNoRemapBadge").checked = state.showNoRemapBadge !== false;
   $("leadColor").value = state.style?.leadColor || "Silver";
   $("pkgColor").value = state.style?.pkgColor || "Black";
-  $("showPkgName").checked = state.style?.showPkgName !== false;
   $("showSpec").checked = state.style?.showSpec !== false;
   $("footLeft").classList.toggle("on", state.style?.footPos !== "right");
   $("footRight").classList.toggle("on", state.style?.footPos === "right");
@@ -682,8 +681,6 @@ $("resetFonts").addEventListener("click", () => {
   if (state.style) for (const k of ["fonts","bold","titleFs","blockFs","specFs","silkFs","blockFont"])
     delete state.style[k];
   buildFontRows(); render(); });
-$("showPkgName").addEventListener("change", e => {
-  (state.style = state.style || {}).showPkgName = e.target.checked; render(); });
 $("footLeft").addEventListener("click", () => setLayout("footPos","left"));
 $("footRight").addEventListener("click", () => setLayout("footPos","right"));
 document.querySelectorAll("[data-lpos]").forEach(b =>

@@ -256,8 +256,6 @@ export function renderSVG(state, opts = {}) {
   const specLines = state.style?.showSpec === false ? [] : String(state.spec || "").split("\n").filter(s => s.trim());
   const specFs = Math.round(Math.min(state.style?.specFs || 38, (1500) / Math.max(1, ...specLines.map(s=>s.length), 1) / .30) * TS);
   out.push(    `<text x="${W/2}" y="104" text-anchor="middle" font-family="${fontOf(state,'title')}" font-weight="${boldOf(state,'title','400')}" font-size="${titleFs}" fill="#111" letter-spacing="-3">${esc(state.part)}</text>`);
-  if (state.style?.showPkgName !== false)
-  out.push(`<text x="${pkgX+pkgW/2}" y="${pkgTop-20}" text-anchor="middle" font-family="${FONT}" font-size="${Math.round(46*TS)}" fill="#111">${esc(state.pkg)}</text>`);
   const usedCats = new Set();
   const badgeReserve = Math.max(0, ...state.pins.flatMap(p =>
     p.rows.map(row => row.filter(b => b.badge || b.badgeSpacer).length)));
