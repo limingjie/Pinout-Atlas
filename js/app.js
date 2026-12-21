@@ -112,7 +112,7 @@ function chipEditor(pin, ri, ci, block) {
   const input = document.createElement("input");
   input.value = block?.label || ""; input.placeholder = "label";
   const remap = document.createElement("label"); remap.className = "remapToggle";
-  remap.title = "Dashed border = remap function (hidden in No Remapping view)";
+  remap.title = "Dashed border = remap (hidden in No Remapping view)";
   remap.innerHTML = `<input type="checkbox" ${block?.kind === "r" ? "checked" : ""}>dashed`;
   const commit = next => {
     const label = input.value.trim();
