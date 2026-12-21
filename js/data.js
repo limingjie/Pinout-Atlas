@@ -155,10 +155,10 @@ export const CATALOGUE = [
     pin(15,["IO"],[pad("PB4",[F("PB4","GPIO",null,0),F("RXD0","USART",null,3),F("PWM7","PWM",null,4),F("SEG01","LCD",null,6)])]),
     pin(16,["IO"],[pad("PB23",[F("PB23","GPIO",null,0),F("RST","Reset",null,1),F("TMR0_","Timer","r",2),F("TXD2","USART",null,3),F("PWM11","PWM",null,4),F("SEG02","LCD",null,6)])]),
     pin(17,["IO"],[pad("PB22",[F("PB22","GPIO",null,0),F("TMR3","Timer",null,2),F("RXD2","USART",null,3),F("SEG03","LCD",null,6)])]),
-    pin(18,["A"],[pad("X32MO",[F("X32MO","XTAL",null,1)])]),
-    pin(19,["A"],[pad("X32MI",[F("X32MI","XTAL",null,1)])]),
-    pin(20,["P"],[pad("VINTA",[F("VINTA","Power",null,1)])]),
-    pin(21,["A"],[pad("ANT",[F("ANT","ANT",null,1)])]),
+    pin(18,["A"],[pad("X32MO",[F("X32MO","XTAL",null,0)])]),
+    pin(19,["A"],[pad("X32MI",[F("X32MI","XTAL",null,0)])]),
+    pin(20,["P"],[pad("VINTA",[F("VINTA","Power",null,0)])]),
+    pin(21,["A"],[pad("ANT",[F("ANT","ANT",null,0)])]),
     pin(22,["P"],[pad("VDCIA",[F("VDCIA","Power")])],{note:"← VDCID"}),
     pin(23,["A","IO"],[pad("PA4",[F("PA4","GPIO",null,0),F("RXD3","USART",null,2),F("AIN0","ADC",null,5),F("SEG04","LCD",null,6)])]),
     pin(24,["A","IO"],[pad("PA5",[F("PA5","GPIO",null,0),F("TXD3","USART",null,2),F("AIN1","ADC",null,5),F("SEG05","LCD",null,6)])]),
@@ -269,7 +269,7 @@ export function normalizeState(state) {
       setCol("TXD0",3); setCol("RXD0",3); setCol("PWM9",4); setCol("PWM7",4);
       setCol("PWM5",2); setCol("PWM4",2);
       for (const f of fns) if (/^P[AB]\d+$/.test(f.label)) f.col = 0;
-      setCol("ANT",1); setCol("VINTA",1); setCol("X32MO",1); setCol("X32MI",1);
+      setCol("ANT",0); setCol("VINTA",0); setCol("X32MO",0); setCol("X32MI",0);
       setCol("VDCID",0); setCol("VSW",0); setCol("VDCIA",0); setCol("GND",0);
       const rx = fns.find(b => b.label === "RXD1" && pin.n === 11);
       if (rx) { rx.label = "RXD1_"; rx.kind = "r"; }
