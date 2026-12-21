@@ -1,0 +1,1237 @@
+{
+  "part": "CH592F",
+  "pkg": "QFN-28",
+  "marking": [
+    "CH592F",
+    "1251TE08"
+  ],
+  "logo": "WCH",
+  "spec": "32-bit RISC-V4C 20MHz / BLE 5.4 / 512kB Flash / 26kB SRAM / USB Host & Device SPI / PWM / I2C / UART / ADC / Segment LCD",
+  "pins": [
+    {
+      "n": 1,
+      "rows": [
+        [
+          {
+            "badge": "A",
+            "cat": "ADC"
+          },
+          {
+            "badge": "IO",
+            "cat": "GPIO"
+          },
+          {
+            "label": "PA11",
+            "cat": "GPIO",
+            "kind": null,
+            "col": 0
+          },
+          {
+            "label": "X32KO",
+            "cat": "XTAL",
+            "kind": null
+          },
+          {
+            "label": "TMR2",
+            "cat": "Timer",
+            "kind": null
+          },
+          {
+            "spacer": true
+          },
+          {
+            "spacer": true
+          },
+          {
+            "spacer": true
+          },
+          {
+            "label": "SEG10",
+            "cat": "LCD",
+            "kind": null,
+            "col": 6
+          }
+        ]
+      ]
+    },
+    {
+      "n": 2,
+      "rows": [
+        [
+          {
+            "badge": "A",
+            "cat": "ADC"
+          },
+          {
+            "badge": "IO",
+            "cat": "GPIO"
+          },
+          {
+            "label": "PA10",
+            "cat": "GPIO",
+            "kind": null,
+            "col": 0
+          },
+          {
+            "label": "X32KI",
+            "cat": "XTAL",
+            "kind": null
+          },
+          {
+            "label": "TMR1",
+            "cat": "Timer",
+            "kind": null
+          },
+          {
+            "spacer": true
+          },
+          {
+            "spacer": true
+          },
+          {
+            "spacer": true
+          },
+          {
+            "label": "SEG11",
+            "cat": "LCD",
+            "kind": null,
+            "col": 6
+          }
+        ]
+      ]
+    },
+    {
+      "n": 3,
+      "rows": [
+        [
+          {
+            "badgeSpacer": true
+          },
+          {
+            "badge": "P",
+            "cat": "Power"
+          },
+          {
+            "label": "VDCID",
+            "cat": "Power",
+            "col": 0
+          }
+        ]
+      ]
+    },
+    {
+      "n": 4,
+      "rows": [
+        [
+          {
+            "badgeSpacer": true
+          },
+          {
+            "badge": "P",
+            "cat": "Power"
+          },
+          {
+            "label": "VSW",
+            "cat": "Power",
+            "col": 0
+          }
+        ]
+      ]
+    },
+    {
+      "n": 5,
+      "rows": [
+        [
+          {
+            "badgeSpacer": true
+          },
+          {
+            "badge": "P",
+            "cat": "Power"
+          },
+          {
+            "label": "VIO33",
+            "cat": "Power"
+          },
+          {
+            "label": "VDD33",
+            "cat": "Power"
+          },
+          {
+            "label": "VBAT",
+            "cat": "Power"
+          },
+          {
+            "comment": "1.7-3.6V"
+          }
+        ]
+      ]
+    },
+    {
+      "n": 6,
+      "rows": [
+        [
+          {
+            "badge": "A",
+            "cat": "ADC"
+          },
+          {
+            "badge": "IO",
+            "cat": "GPIO"
+          },
+          {
+            "label": "PA8",
+            "cat": "GPIO",
+            "kind": null,
+            "col": 0
+          },
+          {
+            "spacer": true
+          },
+          {
+            "spacer": true
+          },
+          {
+            "label": "RXD1",
+            "cat": "USART",
+            "kind": null
+          },
+          {
+            "spacer": true
+          },
+          {
+            "label": "AIN12",
+            "cat": "ADC",
+            "kind": null,
+            "col": 5
+          },
+          {
+            "label": "SEG12",
+            "cat": "LCD",
+            "kind": null,
+            "col": 6
+          }
+        ]
+      ]
+    },
+    {
+      "n": 7,
+      "rows": [
+        [
+          {
+            "badge": "A",
+            "cat": "ADC"
+          },
+          {
+            "badge": "IO",
+            "cat": "GPIO"
+          },
+          {
+            "label": "PA9",
+            "cat": "GPIO",
+            "kind": null,
+            "col": 0
+          },
+          {
+            "spacer": true
+          },
+          {
+            "label": "TMR0",
+            "cat": "Timer",
+            "kind": null
+          },
+          {
+            "label": "TXD1",
+            "cat": "USART",
+            "kind": null
+          },
+          {
+            "spacer": true
+          },
+          {
+            "label": "AIN13",
+            "cat": "ADC",
+            "kind": null,
+            "col": 5
+          },
+          {
+            "label": "SEG13",
+            "cat": "LCD",
+            "kind": null,
+            "col": 6
+          }
+        ]
+      ]
+    },
+    {
+      "n": 8,
+      "rows": [
+        [
+          {
+            "badge": "5V",
+            "cat": "Power"
+          },
+          {
+            "badge": "IO",
+            "cat": "GPIO"
+          },
+          {
+            "label": "PB15",
+            "cat": "GPIO",
+            "kind": null,
+            "col": 0
+          },
+          {
+            "label": "TCK",
+            "cat": "Debug",
+            "kind": null
+          },
+          {
+            "label": "MISO_",
+            "cat": "SPI",
+            "kind": "r"
+          },
+          {
+            "label": "SCL",
+            "cat": "I2C",
+            "kind": null
+          },
+          {
+            "spacer": true
+          },
+          {
+            "label": "DTR",
+            "cat": "USART",
+            "kind": null
+          },
+          {
+            "label": "COM3",
+            "cat": "LCD",
+            "kind": null,
+            "col": 6
+          }
+        ]
+      ]
+    },
+    {
+      "n": 9,
+      "rows": [
+        [
+          {
+            "badge": "5V",
+            "cat": "Power"
+          },
+          {
+            "badge": "IO",
+            "cat": "GPIO"
+          },
+          {
+            "label": "PB14",
+            "cat": "GPIO",
+            "kind": null,
+            "col": 0
+          },
+          {
+            "label": "TIO",
+            "cat": "Debug",
+            "kind": null
+          },
+          {
+            "label": "MOSI_",
+            "cat": "SPI",
+            "kind": "r"
+          },
+          {
+            "label": "SDA",
+            "cat": "I2C",
+            "kind": null
+          },
+          {
+            "label": "PWM10",
+            "cat": "PWM",
+            "kind": null
+          },
+          {
+            "label": "DSR",
+            "cat": "USART",
+            "kind": null
+          },
+          {
+            "label": "COM2",
+            "cat": "LCD",
+            "kind": null,
+            "col": 6
+          }
+        ]
+      ]
+    },
+    {
+      "n": 10,
+      "rows": [
+        [
+          {
+            "badge": "5V",
+            "cat": "Power"
+          },
+          {
+            "badge": "IO",
+            "cat": "GPIO"
+          },
+          {
+            "label": "PB13",
+            "cat": "GPIO",
+            "kind": null,
+            "col": 0
+          },
+          {
+            "spacer": true
+          },
+          {
+            "label": "SCK0_",
+            "cat": "SPI",
+            "kind": "r"
+          },
+          {
+            "label": "TXD1_",
+            "cat": "USART",
+            "kind": "r"
+          },
+          {
+            "spacer": true
+          },
+          {
+            "label": "DCD_",
+            "cat": "USART",
+            "kind": "r",
+            "col": 5
+          },
+          {
+            "label": "COM1",
+            "cat": "LCD",
+            "kind": null,
+            "col": 6
+          }
+        ]
+      ]
+    },
+    {
+      "n": 11,
+      "rows": [
+        [
+          {
+            "badge": "5V",
+            "cat": "Power"
+          },
+          {
+            "badge": "IO",
+            "cat": "GPIO"
+          },
+          {
+            "label": "PB12",
+            "cat": "GPIO",
+            "kind": null,
+            "col": 0
+          },
+          {
+            "spacer": true
+          },
+          {
+            "label": "SCS_",
+            "cat": "SPI",
+            "kind": "r"
+          },
+          {
+            "label": "RXD1_",
+            "cat": "USART",
+            "kind": "r"
+          },
+          {
+            "spacer": true
+          },
+          {
+            "label": "RI_",
+            "cat": "USART",
+            "kind": "r",
+            "col": 5
+          },
+          {
+            "label": "COM0",
+            "cat": "LCD",
+            "kind": null,
+            "col": 6
+          }
+        ]
+      ]
+    },
+    {
+      "n": 12,
+      "rows": [
+        [
+          {
+            "badge": "A",
+            "cat": "ADC"
+          },
+          {
+            "badge": "IO",
+            "cat": "GPIO"
+          },
+          {
+            "label": "PB11",
+            "cat": "GPIO",
+            "kind": null,
+            "col": 0
+          },
+          {
+            "label": "UD+",
+            "cat": "USB",
+            "kind": null
+          },
+          {
+            "label": "TMR2_",
+            "cat": "Timer",
+            "kind": "r"
+          },
+          {
+            "spacer": true
+          },
+          {
+            "spacer": true
+          },
+          {
+            "spacer": true
+          },
+          {
+            "label": "SEG14",
+            "cat": "LCD",
+            "kind": null,
+            "col": 6
+          }
+        ]
+      ]
+    },
+    {
+      "n": 13,
+      "rows": [
+        [
+          {
+            "badge": "A",
+            "cat": "ADC"
+          },
+          {
+            "badge": "IO",
+            "cat": "GPIO"
+          },
+          {
+            "label": "PB10",
+            "cat": "GPIO",
+            "kind": null,
+            "col": 0
+          },
+          {
+            "label": "UD-",
+            "cat": "USB",
+            "kind": null
+          },
+          {
+            "label": "TMR1_",
+            "cat": "Timer",
+            "kind": "r"
+          },
+          {
+            "spacer": true
+          },
+          {
+            "spacer": true
+          },
+          {
+            "spacer": true
+          },
+          {
+            "label": "SEG15",
+            "cat": "LCD",
+            "kind": null,
+            "col": 6
+          }
+        ]
+      ]
+    },
+    {
+      "n": 14,
+      "rows": [
+        [
+          {
+            "badgeSpacer": true
+          },
+          {
+            "badge": "IO",
+            "cat": "GPIO"
+          },
+          {
+            "label": "PB7",
+            "cat": "GPIO",
+            "kind": null,
+            "col": 0
+          },
+          {
+            "spacer": true
+          },
+          {
+            "spacer": true
+          },
+          {
+            "label": "TXD0",
+            "cat": "USART",
+            "kind": null,
+            "col": 3
+          },
+          {
+            "label": "PWM9",
+            "cat": "PWM",
+            "kind": null,
+            "col": 4
+          },
+          {
+            "spacer": true
+          },
+          {
+            "label": "SEG00",
+            "cat": "LCD",
+            "kind": null,
+            "col": 6
+          }
+        ]
+      ]
+    },
+    {
+      "n": 15,
+      "rows": [
+        [
+          {
+            "badgeSpacer": true
+          },
+          {
+            "badge": "IO",
+            "cat": "GPIO"
+          },
+          {
+            "label": "PB4",
+            "cat": "GPIO",
+            "kind": null,
+            "col": 0
+          },
+          {
+            "spacer": true
+          },
+          {
+            "spacer": true
+          },
+          {
+            "label": "RXD0",
+            "cat": "USART",
+            "kind": null,
+            "col": 3
+          },
+          {
+            "label": "PWM7",
+            "cat": "PWM",
+            "kind": null,
+            "col": 4
+          },
+          {
+            "spacer": true
+          },
+          {
+            "label": "SEG01",
+            "cat": "LCD",
+            "kind": null,
+            "col": 6
+          }
+        ]
+      ]
+    },
+    {
+      "n": 16,
+      "rows": [
+        [
+          {
+            "badgeSpacer": true
+          },
+          {
+            "badge": "IO",
+            "cat": "GPIO"
+          },
+          {
+            "label": "PB23",
+            "cat": "GPIO",
+            "kind": null,
+            "col": 0
+          },
+          {
+            "label": "RST",
+            "cat": "Reset",
+            "kind": null
+          },
+          {
+            "label": "TMR0_",
+            "cat": "Timer",
+            "kind": "r"
+          },
+          {
+            "label": "TXD2",
+            "cat": "USART",
+            "kind": null
+          },
+          {
+            "label": "PWM11",
+            "cat": "PWM",
+            "kind": null
+          },
+          {
+            "spacer": true
+          },
+          {
+            "label": "SEG02",
+            "cat": "LCD",
+            "kind": null,
+            "col": 6
+          }
+        ]
+      ]
+    },
+    {
+      "n": 17,
+      "rows": [
+        [
+          {
+            "badgeSpacer": true
+          },
+          {
+            "badge": "IO",
+            "cat": "GPIO"
+          },
+          {
+            "label": "PB22",
+            "cat": "GPIO",
+            "kind": null,
+            "col": 0
+          },
+          {
+            "spacer": true
+          },
+          {
+            "label": "TMR3",
+            "cat": "Timer",
+            "kind": null
+          },
+          {
+            "label": "RXD2",
+            "cat": "USART",
+            "kind": null
+          },
+          {
+            "spacer": true
+          },
+          {
+            "spacer": true
+          },
+          {
+            "label": "SEG03",
+            "cat": "LCD",
+            "kind": null,
+            "col": 6
+          }
+        ]
+      ]
+    },
+    {
+      "n": 18,
+      "rows": [
+        [
+          {
+            "badge": "A",
+            "cat": "ADC"
+          },
+          {
+            "badgeSpacer": true
+          },
+          {
+            "label": "X32MO",
+            "cat": "XTAL",
+            "kind": null,
+            "col": 0
+          }
+        ]
+      ]
+    },
+    {
+      "n": 19,
+      "rows": [
+        [
+          {
+            "badge": "A",
+            "cat": "ADC"
+          },
+          {
+            "badgeSpacer": true
+          },
+          {
+            "label": "X32MI",
+            "cat": "XTAL",
+            "kind": null,
+            "col": 0
+          }
+        ]
+      ]
+    },
+    {
+      "n": 20,
+      "rows": [
+        [
+          {
+            "badgeSpacer": true
+          },
+          {
+            "badge": "P",
+            "cat": "Power"
+          },
+          {
+            "label": "VINTA",
+            "cat": "Power",
+            "kind": null,
+            "col": 0
+          }
+        ]
+      ]
+    },
+    {
+      "n": 21,
+      "rows": [
+        [
+          {
+            "badge": "A",
+            "cat": "ADC"
+          },
+          {
+            "badgeSpacer": true
+          },
+          {
+            "label": "ANT",
+            "cat": "ANT",
+            "kind": null,
+            "col": 0
+          }
+        ]
+      ]
+    },
+    {
+      "n": 22,
+      "rows": [
+        [
+          {
+            "badgeSpacer": true
+          },
+          {
+            "badge": "P",
+            "cat": "Power"
+          },
+          {
+            "label": "VDCIA",
+            "cat": "Power",
+            "col": 0
+          },
+          {
+            "comment": "← VDCID"
+          }
+        ]
+      ]
+    },
+    {
+      "n": 23,
+      "rows": [
+        [
+          {
+            "badge": "A",
+            "cat": "ADC"
+          },
+          {
+            "badge": "IO",
+            "cat": "GPIO"
+          },
+          {
+            "label": "PA4",
+            "cat": "GPIO",
+            "kind": null,
+            "col": 0
+          },
+          {
+            "spacer": true
+          },
+          {
+            "spacer": true
+          },
+          {
+            "label": "RXD3",
+            "cat": "USART",
+            "kind": null
+          },
+          {
+            "spacer": true
+          },
+          {
+            "label": "AIN0",
+            "cat": "ADC",
+            "kind": null,
+            "col": 5
+          },
+          {
+            "label": "SEG04",
+            "cat": "LCD",
+            "kind": null,
+            "col": 6
+          }
+        ]
+      ]
+    },
+    {
+      "n": 24,
+      "rows": [
+        [
+          {
+            "badge": "A",
+            "cat": "ADC"
+          },
+          {
+            "badge": "IO",
+            "cat": "GPIO"
+          },
+          {
+            "label": "PA5",
+            "cat": "GPIO",
+            "kind": null,
+            "col": 0
+          },
+          {
+            "spacer": true
+          },
+          {
+            "spacer": true
+          },
+          {
+            "label": "TXD3",
+            "cat": "USART",
+            "kind": null
+          },
+          {
+            "spacer": true
+          },
+          {
+            "label": "AIN1",
+            "cat": "ADC",
+            "kind": null,
+            "col": 5
+          },
+          {
+            "label": "SEG05",
+            "cat": "LCD",
+            "kind": null,
+            "col": 6
+          }
+        ]
+      ]
+    },
+    {
+      "n": 25,
+      "rows": [
+        [
+          {
+            "badge": "A",
+            "cat": "ADC"
+          },
+          {
+            "badge": "IO",
+            "cat": "GPIO"
+          },
+          {
+            "label": "PA15",
+            "cat": "GPIO",
+            "kind": null,
+            "col": 0
+          },
+          {
+            "spacer": true
+          },
+          {
+            "label": "MISO",
+            "cat": "SPI",
+            "kind": null
+          },
+          {
+            "label": "RXD0_",
+            "cat": "USART",
+            "kind": "r"
+          },
+          {
+            "spacer": true
+          },
+          {
+            "label": "AIN5",
+            "cat": "ADC",
+            "kind": null,
+            "col": 5
+          },
+          {
+            "label": "SEG06",
+            "cat": "LCD",
+            "kind": null,
+            "col": 6
+          }
+        ]
+      ]
+    },
+    {
+      "n": 26,
+      "rows": [
+        [
+          {
+            "badge": "A",
+            "cat": "ADC"
+          },
+          {
+            "badge": "IO",
+            "cat": "GPIO"
+          },
+          {
+            "label": "PA14",
+            "cat": "GPIO",
+            "kind": null,
+            "col": 0
+          },
+          {
+            "spacer": true
+          },
+          {
+            "label": "MOSI",
+            "cat": "SPI",
+            "kind": null
+          },
+          {
+            "label": "TXD0_",
+            "cat": "USART",
+            "kind": "r"
+          },
+          {
+            "spacer": true
+          },
+          {
+            "label": "AIN4",
+            "cat": "ADC",
+            "kind": null,
+            "col": 5
+          },
+          {
+            "label": "SEG07",
+            "cat": "LCD",
+            "kind": null,
+            "col": 6
+          }
+        ]
+      ]
+    },
+    {
+      "n": 27,
+      "rows": [
+        [
+          {
+            "badge": "A",
+            "cat": "ADC"
+          },
+          {
+            "badge": "IO",
+            "cat": "GPIO"
+          },
+          {
+            "label": "PA13",
+            "cat": "GPIO",
+            "kind": null,
+            "col": 0
+          },
+          {
+            "spacer": true
+          },
+          {
+            "label": "SCK0",
+            "cat": "SPI",
+            "kind": null
+          },
+          {
+            "spacer": true
+          },
+          {
+            "label": "PWM5",
+            "cat": "PWM",
+            "kind": null,
+            "col": 2
+          },
+          {
+            "label": "AIN3",
+            "cat": "ADC",
+            "kind": null,
+            "col": 5
+          },
+          {
+            "label": "SEG08",
+            "cat": "LCD",
+            "kind": null,
+            "col": 6
+          }
+        ]
+      ]
+    },
+    {
+      "n": 28,
+      "rows": [
+        [
+          {
+            "badge": "A",
+            "cat": "ADC"
+          },
+          {
+            "badge": "IO",
+            "cat": "GPIO"
+          },
+          {
+            "label": "PA12",
+            "cat": "GPIO",
+            "kind": null,
+            "col": 0
+          },
+          {
+            "spacer": true
+          },
+          {
+            "label": "SCS",
+            "cat": "SPI",
+            "kind": null
+          },
+          {
+            "spacer": true
+          },
+          {
+            "label": "PWM4",
+            "cat": "PWM",
+            "kind": null,
+            "col": 2
+          },
+          {
+            "label": "AIN2",
+            "cat": "ADC",
+            "kind": null,
+            "col": 5
+          },
+          {
+            "label": "SEG09",
+            "cat": "LCD",
+            "kind": null,
+            "col": 6
+          }
+        ]
+      ]
+    },
+    {
+      "n": 0,
+      "rows": [
+        [
+          {
+            "badgeSpacer": true
+          },
+          {
+            "badge": "G",
+            "cat": "Ground"
+          },
+          {
+            "label": "GND",
+            "cat": "Ground",
+            "col": 0
+          }
+        ]
+      ]
+    }
+  ],
+  "sets": [
+    {
+      "name": "GPIO",
+      "bg": "#1e9bf0",
+      "fg": "#ffffff"
+    },
+    {
+      "name": "Power",
+      "bg": "#ff0000",
+      "fg": "#ffffff"
+    },
+    {
+      "name": "XTAL",
+      "bg": "#bbdefb",
+      "fg": "#0d2a6b"
+    },
+    {
+      "name": "ANT",
+      "bg": "#b6f000",
+      "fg": "#111111"
+    },
+    {
+      "name": "USB",
+      "bg": "#90a4ae",
+      "fg": "#ffffff"
+    },
+    {
+      "name": "Timer",
+      "bg": "#00796b",
+      "fg": "#ffffff"
+    },
+    {
+      "name": "Debug",
+      "bg": "#ff7043",
+      "fg": "#ffffff"
+    },
+    {
+      "name": "SPI",
+      "bg": "#0d2a6b",
+      "fg": "#ffffff"
+    },
+    {
+      "name": "I2C",
+      "bg": "#c04df0",
+      "fg": "#ffffff"
+    },
+    {
+      "name": "PWM",
+      "bg": "#00bcd4",
+      "fg": "#ffffff"
+    },
+    {
+      "name": "USART",
+      "bg": "#ec008c",
+      "fg": "#ffffff"
+    },
+    {
+      "name": "ADC",
+      "bg": "#ffc400",
+      "fg": "#111111"
+    },
+    {
+      "name": "LCD",
+      "bg": "#9e9d24",
+      "fg": "#111111"
+    },
+    {
+      "name": "Ground",
+      "bg": "#424242",
+      "fg": "#ffffff"
+    },
+    {
+      "name": "Reset",
+      "bg": "#ff0000",
+      "fg": "#ffffff"
+    }
+  ]
+}

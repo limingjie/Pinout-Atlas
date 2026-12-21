@@ -1,0 +1,210 @@
+{
+  "part": "74HC00",
+  "pkg": "DIP-14",
+  "marking": [
+    "74HC00"
+  ],
+  "logo": "",
+  "spec": "Quad 2-input NAND / 2-6V / 4 gates",
+  "pins": [
+    {
+      "n": 1,
+      "badges": [],
+      "rows": [
+        [
+          {
+            "label": "1A",
+            "cat": "Input"
+          }
+        ]
+      ]
+    },
+    {
+      "n": 2,
+      "badges": [],
+      "rows": [
+        [
+          {
+            "label": "1B",
+            "cat": "Input"
+          }
+        ]
+      ]
+    },
+    {
+      "n": 3,
+      "badges": [],
+      "rows": [
+        [
+          {
+            "label": "1Y",
+            "cat": "Output"
+          }
+        ]
+      ]
+    },
+    {
+      "n": 4,
+      "badges": [],
+      "rows": [
+        [
+          {
+            "label": "2A",
+            "cat": "Input"
+          }
+        ]
+      ]
+    },
+    {
+      "n": 5,
+      "badges": [],
+      "rows": [
+        [
+          {
+            "label": "2B",
+            "cat": "Input"
+          }
+        ]
+      ]
+    },
+    {
+      "n": 6,
+      "badges": [],
+      "rows": [
+        [
+          {
+            "label": "2Y",
+            "cat": "Output"
+          }
+        ]
+      ]
+    },
+    {
+      "n": 7,
+      "rows": [
+        [
+          {
+            "badge": "G",
+            "cat": "Ground"
+          },
+          {
+            "label": "GND",
+            "cat": "Ground"
+          }
+        ]
+      ]
+    },
+    {
+      "n": 8,
+      "badges": [],
+      "rows": [
+        [
+          {
+            "label": "3Y",
+            "cat": "Output"
+          }
+        ]
+      ]
+    },
+    {
+      "n": 9,
+      "badges": [],
+      "rows": [
+        [
+          {
+            "label": "3A",
+            "cat": "Input"
+          }
+        ]
+      ]
+    },
+    {
+      "n": 10,
+      "badges": [],
+      "rows": [
+        [
+          {
+            "label": "3B",
+            "cat": "Input"
+          }
+        ]
+      ]
+    },
+    {
+      "n": 11,
+      "badges": [],
+      "rows": [
+        [
+          {
+            "label": "4Y",
+            "cat": "Output"
+          }
+        ]
+      ]
+    },
+    {
+      "n": 12,
+      "badges": [],
+      "rows": [
+        [
+          {
+            "label": "4A",
+            "cat": "Input"
+          }
+        ]
+      ]
+    },
+    {
+      "n": 13,
+      "badges": [],
+      "rows": [
+        [
+          {
+            "label": "4B",
+            "cat": "Input"
+          }
+        ]
+      ]
+    },
+    {
+      "n": 14,
+      "rows": [
+        [
+          {
+            "badge": "P",
+            "cat": "Power"
+          },
+          {
+            "label": "VCC",
+            "cat": "Power"
+          },
+          {
+            "comment": "2-6V"
+          }
+        ]
+      ]
+    }
+  ],
+  "sets": [
+    {
+      "name": "Power",
+      "bg": "#ff0000",
+      "fg": "#ffffff"
+    },
+    {
+      "name": "Ground",
+      "bg": "#424242",
+      "fg": "#ffffff"
+    },
+    {
+      "name": "Input",
+      "bg": "#607d8b",
+      "fg": "#ffffff"
+    },
+    {
+      "name": "Output",
+      "bg": "#37474f",
+      "fg": "#ffffff"
+    }
+  ]
+}

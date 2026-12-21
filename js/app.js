@@ -3,7 +3,7 @@ import { renderSVG, renderPackagePreview, LEAD_COLORS, PKG_COLORS } from "./rend
 import { encodeState, decodeState } from "./codec.js";
 
 const $ = id => document.getElementById(id);
-let state = structuredClone(CATALOGUE[0]);
+let state = structuredClone(GENERIC_EXAMPLE);
 let view = "full", query = "", linkTimer = null, selectedSet = 0;
 
 const COLORS = [...new Set([ // predefined colors for bg / text dropdowns
@@ -730,12 +730,15 @@ $("pkgType").addEventListener("change", e => {
   fillPkgVariants(e.target.value);
   $("pkg").dispatchEvent(new Event("change"));
 });
-CATALOGUE.forEach(c => {
-  const b = document.createElement("button");
-  b.type = "button"; b.textContent = `${c.part} · ${c.pkg}`;
-  b.addEventListener("click", () => { $("examplesMenu").hidden = true; load(c); });
-  $("examplesMenu").appendChild(b);
-});
+fetch("examples/index.json").then(r=>r.json()).then(idx=>{
+  idx.forEach(c => {
+    const b=document.createElement("button"); b.type="button";
+    b.textContent=`${c.part} · ${c.pkg}`;
+    b.addEventListener("click", async () => { $("examplesMenu").hidden=true;
+      load(await (await fetch("examples/"+c.file)).json()); });
+    $("examplesMenu").appendChild(b);
+  });
+}).catch(()=>{});
 $("examplesBtn").addEventListener("click", e => {
   e.stopPropagation(); $("examplesMenu").hidden = !$("examplesMenu").hidden; });
 document.addEventListener("click", () => { $("examplesMenu").hidden = true; });

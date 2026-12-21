@@ -1,0 +1,22 @@
+[
+  {
+    "part": "CH32V003J4M6",
+    "pkg": "SOP-8",
+    "file": "CH32V003J4M6.json"
+  },
+  {
+    "part": "CH552/4E",
+    "pkg": "MSOP-10",
+    "file": "CH552_4E.json"
+  },
+  {
+    "part": "74HC00",
+    "pkg": "DIP-14",
+    "file": "74HC00.json"
+  },
+  {
+    "part": "CH592F",
+    "pkg": "QFN-28",
+    "file": "CH592F.json"
+  }
+]
