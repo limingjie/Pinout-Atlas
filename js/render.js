@@ -398,6 +398,6 @@ export function renderSVG(state, opts = {}) {
     W / 2 - specHalf, footLeft));
   const cropW = W - cropX * 2;
   out[0] = `<svg xmlns="http://www.w3.org/2000/svg" width="${cropW.toFixed(0)}" height="${H.toFixed(0)}" viewBox="${cropX.toFixed(0)} 0 ${cropW.toFixed(0)} ${H.toFixed(0)}">`;
-  out.splice(2, 0, `<rect x="${(cropX + 2).toFixed(0)}" y="2" width="${(cropW - 4).toFixed(0)}" height="${(H - 4).toFixed(0)}" fill="#ffffff" stroke="#5b6b7a" stroke-width="4"/>`);
+  out.splice(2, 0, `<rect x="${(cropX + 2).toFixed(0)}" y="2" width="${(cropW - 4).toFixed(0)}" height="${(H - 4).toFixed(0)}" fill="#ffffff"/>`);
   return out.join("\n");
 }
