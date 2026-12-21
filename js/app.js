@@ -118,20 +118,27 @@ function showPopup(anchor, build) {
   popupEl.querySelector("input")?.focus();
   popupEl.querySelector("input")?.select();
 }
-// Popup editor for one function block: label, function set grid, style.
-function openBlockPopup(pin, ri, ci, block, anchor) {
+// One popup for every block type. Default: function. Badge and comment
+// are the same popup with different options.
+const BADGE_COLORS = [["#1e9bf0","#fff"],["#ffc400","#111"],["#ff0000","#fff"],
+  ["#424242","#fff"],["#607d8b","#fff"],["#2e7d32","#fff"],["#6a1b9a","#fff"],["#ef6c00","#fff"]];
+function openBlockPopup(pin, ri, ci, block, anchor, startType) {
+  let type = startType || (block?.badge ? "badge" : block?.comment ? "comment" : "function");
   let cat = block?.cat || state.sets[selectedSet]?.name || "Default";
   let dashed = block?.kind === "r";
+  let badgeColor = block?.bg ? [block.bg, block.fg || "#fff"] : BADGE_COLORS[0];
   showPopup(anchor, pop => {
+    const types = document.createElement("div"); types.className = "popTypes";
+    for (const t of ["function", "badge", "comment"]) {
+      const b = document.createElement("button"); b.type = "button";
+      b.className = "popType"; b.dataset.type = t;
+      b.textContent = t[0].toUpperCase() + t.slice(1);
+      b.addEventListener("click", () => { type = t; paint(); input.focus(); });
+      types.appendChild(b);
+    }
     const preview = document.createElement("div"); preview.className = "popPreview";
     const input = document.createElement("input");
-    input.value = block?.label || ""; input.placeholder = "label, e.g. T2CH3_";
-    const paint = () => { const s = setOf(cat);
-      preview.style.background = s.bg; preview.style.color = s.fg;
-      preview.textContent = input.value.trim() || "LABEL";
-      preview.classList.toggle("remap", dashed);
-      pop.querySelectorAll(".popSet").forEach(el =>
-        el.classList.toggle("on", el.dataset.name === cat)); };
+    input.value = block?.label || block?.badge || block?.comment || "";
     const grid = document.createElement("div"); grid.className = "popGrid";
     for (const s of state.sets) {
       const b = document.createElement("button"); b.type = "button";
@@ -140,20 +147,70 @@ function openBlockPopup(pin, ri, ci, block, anchor) {
       b.addEventListener("click", () => { cat = s.name; paint(); input.focus(); });
       grid.appendChild(b);
     }
+    const colorRow = document.createElement("div"); colorRow.className = "popGrid";
+    for (const [bg, fg] of BADGE_COLORS) {
+      const b = document.createElement("button"); b.type = "button";
+      b.className = "popBadgeColor"; b.dataset.bg = bg; b.textContent = "A";
+      b.style.background = bg; b.style.color = fg;
+      b.addEventListener("click", () => { badgeColor = [bg, fg]; paint(); input.focus(); });
+      colorRow.appendChild(b);
+    }
     const styleRow = document.createElement("label"); styleRow.className = "popStyle";
     styleRow.innerHTML = `<input type="checkbox" ${dashed ? "checked" : ""}>
       <span class="dashIcon"></span>
       <span>Dashed border — remap function, hidden in No Remapping view</span>`;
     styleRow.querySelector("input").addEventListener("change", e => {
       dashed = e.target.checked; paint(); });
+    const note = document.createElement("div"); note.className = "muted";
+    const paint = () => {
+      pop.querySelectorAll(".popType").forEach(el =>
+        el.classList.toggle("on", el.dataset.type === type));
+      pop.querySelectorAll(".popSet").forEach(el =>
+        el.classList.toggle("on", el.dataset.name === cat));
+      pop.querySelectorAll(".popBadgeColor").forEach(el =>
+        el.classList.toggle("on", el.dataset.bg === badgeColor[0]));
+      grid.style.display = type === "function" ? "" : "none";
+      styleRow.style.display = type === "function" ? "" : "none";
+      colorRow.style.display = type === "badge" ? "" : "none";
+      note.textContent = type === "badge" ? "Circle at the beginning of the row."
+        : type === "comment" ? "Longer text at the end of the row." : "";
+      input.placeholder = type === "badge" ? "IO, A, 5V, P, G…"
+        : type === "comment" ? "2.7-5.5V" : "label, e.g. T2CH3_";
+      preview.className = "popPreview" + (type === "badge" ? " badgePrev" : "")
+        + (type === "function" && dashed ? " remap" : "");
+      if (type === "function") { const s = setOf(cat);
+        preview.style.background = s.bg; preview.style.color = s.fg; }
+      else if (type === "badge") {
+        preview.style.background = badgeColor[0]; preview.style.color = badgeColor[1]; }
+      else { preview.style.background = "#fff"; preview.style.color = "#555";
+        preview.style.border = "1.5px solid #b0bec5"; }
+      if (type !== "comment") preview.style.border = "";
+      preview.textContent = input.value.trim() || type.toUpperCase();
+    };
     const foot = document.createElement("div"); foot.className = "popFoot";
     const commit = next => {
       const label = input.value.trim();
       if (!label) { closePopup(); return; }
-      const b = { label, cat, kind: dashed ? "r" : undefined };
-      if (ci < pin.rows[ri].length) pin.rows[ri][ci] = b; else pin.rows[ri].push(b);
+      const b = type === "badge" ? { badge: label, bg: badgeColor[0], fg: badgeColor[1] }
+        : type === "comment" ? { comment: label }
+        : { label, cat, kind: dashed ? "r" : undefined };
+      const row = pin.rows[ri];
+      if (ci < row.length) row[ci] = b;
+      else if (type === "badge") {
+        const at = row.findIndex(x => !x.badge);
+        row.splice(at < 0 ? row.length : at, 0, b);
+      } else if (type === "function") {
+        const at = row.findIndex(x => x.comment);
+        row.splice(at < 0 ? row.length : at, 0, b);
+      } else row.push(b);
+      // keep badge-first / comment-last whatever the conversion was
+      const sorted = [...row.filter(x => x.badge),
+                      ...row.filter(x => !x.badge && !x.comment),
+                      ...row.filter(x => x.comment)];
+      row.length = 0; row.push(...sorted);
       buildPins(); render();
-      if (next) openBlockPopup(pin, ri, pin.rows[ri].length, null, anchor);
+      if (next && type === "function")
+        openBlockPopup(pin, ri, row.length, null, anchor);
       else closePopup();
     };
     if (block) {
@@ -164,38 +221,21 @@ function openBlockPopup(pin, ri, ci, block, anchor) {
       foot.appendChild(del);
     }
     const done = document.createElement("button"); done.type = "button";
-    done.className = "popDone"; done.textContent = block ? "Done" : "Add + next";
+    done.className = "popDone"; done.textContent = block ? "Done" : "Add";
     done.addEventListener("click", () => commit(!block));
     foot.appendChild(done);
     input.addEventListener("input", paint);
     input.addEventListener("keydown", e => {
-      if (e.key === "Enter" || e.key === " ") { e.preventDefault(); commit(true); }
-      if (e.key === "Tab") { e.preventDefault();
+      if (e.key === "Enter" || (e.key === " " && type === "function")) {
+        e.preventDefault(); commit(true); }
+      if (e.key === "Tab" && type === "function") { e.preventDefault();
         const names = state.sets.map(s => s.name);
         cat = names[(names.indexOf(cat) + (e.shiftKey ? -1 : 1) + names.length) % names.length];
         paint(); }
       if (e.key === "Escape") closePopup();
     });
-    pop.append(preview, input, grid, styleRow, foot);
+    pop.append(types, preview, input, grid, colorRow, styleRow, note, foot);
     paint();
-  });
-}
-// Popup for badge / comment (no browser prompt).
-function openTextPopup(title, value, anchor, apply) {
-  showPopup(anchor, pop => {
-    const h = document.createElement("div"); h.className = "popTitle"; h.textContent = title;
-    const input = document.createElement("input"); input.value = value || "";
-    const foot = document.createElement("div"); foot.className = "popFoot";
-    const done = document.createElement("button"); done.type = "button";
-    done.className = "popDone"; done.textContent = "Done";
-    const commit = () => { if (input.value.trim()) apply(input.value.trim());
-      closePopup(); buildPins(); render(); };
-    done.addEventListener("click", commit);
-    input.addEventListener("keydown", e => {
-      if (e.key === "Enter") commit();
-      if (e.key === "Escape") closePopup(); });
-    foot.appendChild(done);
-    pop.append(h, input, foot);
   });
 }
 function dropBlock(e, pin, ri, ci) {
@@ -232,12 +272,11 @@ function buildPins() {
           chip.className = "fnChip " + (block.badge ? "badgeChip" : "commentChip");
           chip.title = block.badge ? "Badge (row beginning only) — click to edit"
                                    : "Comment (row end only) — click to edit";
+          if (block.badge && block.bg) { chip.style.background = block.bg; chip.style.color = block.fg || "#fff"; }
           chip.innerHTML = `${block.badge || block.comment}<button type="button" title="Remove">×</button>`;
           chip.addEventListener("click", e => {
             if (e.target.tagName === "BUTTON") return;
-            openTextPopup(block.badge ? "Badge" : "Comment",
-              block.badge || block.comment, chip,
-              v => { if (block.badge) block.badge = v; else block.comment = v; });
+            openBlockPopup(pin, ri, ci, block, chip);
           });
         } else if (block.spacer) {
           chip.className = "fnChip spacer"; chip.title = "Spacer — drag to move";
@@ -275,18 +314,14 @@ function buildPins() {
           const at = row.findIndex(b => !b.badge);
           row.splice(at < 0 ? row.length : at, 0, { badge: v });
         }));
-      mk("+ function", "Add function: choose set, then type label", btn =>
+      mk("+ function", "Add block: function (default), badge or comment", btn =>
         openBlockPopup(pin, ri, row.length, null, btn));
       mk("␣", "Add spacer (holds one block slot)", () => {
         const at = row.findIndex(b => b.comment);
         row.splice(at < 0 ? row.length : at, 0, { spacer:true });
         buildPins(); render(); });
-      mk("+ comment", "Add comment at the end of this row (can be longer)", btn => {
-        const existing = row.find(b => b.comment);
-        openTextPopup("Comment (e.g. 2.7-5.5V)", existing?.comment || "", btn, v => {
-          if (existing) existing.comment = v; else row.push({ comment: v });
-        });
-      });
+      mk("+ comment", "Add comment at the end of this row", btn =>
+        openBlockPopup(pin, ri, row.length, null, btn, "comment"));
       mk("↵", "Break: new row below", () => {
         pin.rows.splice(ri + 1, 0, []); buildPins(); render(); });
       rowEl.addEventListener("dragover", e => e.preventDefault());

@@ -28,7 +28,7 @@ export function pack(state) {
       trim([a.type, a.fromPin, a.toPin, a.label, a.color || ""])),
     normalizeState(state).pins.map(pin => pin.rows.map(row => [
       ...(row.lead ? ["L"] : []),
-      ...row.map(b => b.spacer ? 0 : b.badge ? [b.badge, -1]
+      ...row.map(b => b.spacer ? 0 : b.badge ? trim([b.badge, -1, b.bg?.replace("#",""), b.fg?.replace("#","")])
         : b.comment ? [b.comment, -2]
         : trim([b.label, idx(b.cat), b.kind === "r" ? 1 : 0])),
     ])),
@@ -60,7 +60,7 @@ export function unpack(a) {
       return { n: i + 1, ...legacy, rows: (rowsData || [[]]).map(rowData => {
         const row = rowData.filter(b => b !== "L").map(b =>
           b === 0 ? { spacer:true }
-          : b[1] === -1 ? { badge: b[0] }
+          : b[1] === -1 ? { badge: b[0], bg: b[2] ? "#"+b[2] : undefined, fg: b[3] ? "#"+b[3] : undefined }
           : b[1] === -2 ? { comment: b[0] }
           : { label: b[0], cat: sets[b[1]]?.name || "Default",
               kind: b[2] ? "r" : undefined });

@@ -22,10 +22,12 @@ function chip(x, cy, fn, dim) {
   return `<g opacity="${dim ? .18 : 1}"><rect x="${x}" y="${cy-CHIP_H/2}" width="${CHIP_W}" height="${CHIP_H}" rx="9" fill="${fill}"${dash}/>` +
     `<text x="${(x+CHIP_W/2).toFixed(0)}" y="${(cy+fs*.36).toFixed(0)}" text-anchor="middle" font-family="${FONT}" font-weight="600" font-size="${fs}" fill="${fg}">${esc(fn.label)}</text></g>`;
 }
-function badge(cx, cy, text) {
-  const fill = {IO:"#1e9bf0",A:"#ffc400","5V":"#ff0000",P:"#ff0000",G:"#424242"}[text] || "#607d8b";
+function badge(cx, cy, b) {
+  const text = typeof b === "string" ? b : b.badge;
+  const fill = b.bg || {IO:"#1e9bf0",A:"#ffc400","5V":"#ff0000",P:"#ff0000",G:"#424242"}[text] || "#607d8b";
+  const fg = b.fg || (text === "A" ? "#111" : "#fff");
   return `<circle cx="${cx}" cy="${cy}" r="27" fill="${fill}"/>` +
-    `<text x="${cx}" y="${cy+9}" text-anchor="middle" font-family="${FONT}" font-size="26" font-weight="700" fill="${text==="A"?"#111":"#fff"}">${esc(text)}</text>`;
+    `<text x="${cx}" y="${cy+9}" text-anchor="middle" font-family="${FONT}" font-size="26" font-weight="700" fill="${fg}">${esc(text)}</text>`;
 }
 // Lines for a pin = its rows. Badges sit at the beginning of a row,
 // a comment (longer text) only at the end, functions/spacers between.
@@ -33,7 +35,7 @@ function badge(cx, cy, text) {
 function pinLines(pin, view) {
   return pin.rows.map(row => ({
     lead: !!row.lead,
-    badges: row.filter(b => b.badge).map(b => b.badge),
+    badges: row.filter(b => b.badge),
     comment: row.find(b => b.comment)?.comment,
     fns: row.filter(b => !b.badge && !b.comment)
             .map((b, col) => ({ ...b, col }))

@@ -161,3 +161,11 @@ details.step{margin-bottom:8px}
 .dashIcon{width:26px;height:18px;border:2px dashed #555;border-radius:4px;flex:none}
 .popFoot{display:flex;gap:8px;justify-content:flex-end}
 .popDel{background:#fff;color:#c62828;border-color:#e0b4b4;margin-right:auto}
+
+.popTypes{display:flex;gap:6px}
+.popType{flex:1;background:#eef2f5;color:var(--ink);border-color:var(--line)}
+.popType.on{background:#16202a;color:#fff;border-color:#16202a}
+.popPreview.badgePrev{border-radius:50%;width:52px;height:52px;min-height:52px;margin:0 auto;
+  display:flex;align-items:center;justify-content:center;padding:0;font-size:16px}
+.popBadgeColor{border:2px solid transparent;border-radius:50%;width:34px;height:34px;padding:0;font-weight:700}
+.popBadgeColor.on{border-color:#16202a}
