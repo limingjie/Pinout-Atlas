@@ -269,3 +269,8 @@ body.comfortable input,body.comfortable select,body.comfortable button{font-size
 
 #pkgPreview{max-width:340px;margin:4px 0}
 #pkgPreview svg{display:block}
+
+.pinToolbar{display:flex;align-items:center;gap:6px;margin:6px 0}
+.pinToolbar .spacerFlex{flex:1}
+.pinToolbar button{background:#fff;color:var(--ink);border:1px solid var(--line)}
+.pinToolbar button:disabled{opacity:.4;cursor:default}

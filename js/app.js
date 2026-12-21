@@ -17,7 +17,39 @@ const COLORS = [...new Set([ // predefined colors for bg / text dropdowns
 const setOf = name => (state.sets || []).find(s => s.name === name)
   || { name, bg:"#78909c", fg:"#ffffff" };
 
+/* Undo/redo: snapshot state on every change (typing coalesced) */
+let history = [], historyIdx = -1, restoring = false, lastSnapAt = 0;
+function snapshot() {
+  if (restoring) return;
+  const json = JSON.stringify(state), now = Date.now();
+  if (history[historyIdx] === json) return;
+  if (now - lastSnapAt < 700 && historyIdx === history.length - 1 && historyIdx > 0)
+    history[historyIdx] = json;               // coalesce rapid typing
+  else {
+    history = history.slice(0, historyIdx + 1);
+    history.push(json);
+    if (history.length > 100) history.shift();
+    historyIdx = history.length - 1;
+  }
+  lastSnapAt = now;
+  syncUndoButtons();
+}
+function syncUndoButtons() {
+  $("undoBtn").disabled = historyIdx <= 0;
+  $("redoBtn").disabled = historyIdx >= history.length - 1;
+}
+function restore(idx) {
+  if (idx < 0 || idx >= history.length) return;
+  historyIdx = idx; restoring = true;
+  state = normalizeState(JSON.parse(history[idx]));
+  closePopup(); buildEditor();
+  restoring = false; syncUndoButtons();
+}
+const undo = () => restore(historyIdx - 1);
+const redo = () => restore(historyIdx + 1);
+
 function render() {
+  snapshot();
   $("chart").innerHTML = renderSVG(state, { view, query });
   $("pkgPreview").innerHTML = renderPackagePreview(state);
   const p = state.pkg === "Custom" && state.pkgCustom
@@ -473,6 +505,7 @@ function buildEditor() {
   buildSets(); buildPins(); buildAnnotations(); render();
 }
 function load(newState) {
+  history = []; historyIdx = -1; lastSnapAt = 0;
   state = normalizeState(structuredClone(newState));
   view = state.view || "full";
   $("viewFull").classList.toggle("on", view === "full");
@@ -634,3 +667,12 @@ document.querySelectorAll("details.step").forEach(step => {
     }
   });
 }
+
+$("undoBtn").addEventListener("click", undo);
+$("redoBtn").addEventListener("click", redo);
+$("pinBuilder").addEventListener("keydown", e => {
+  if (!(e.ctrlKey || e.metaKey)) return;
+  const k = e.key.toLowerCase();
+  if (k === "z" && !e.shiftKey) { e.preventDefault(); undo(); }
+  else if ((k === "z" && e.shiftKey) || k === "y") { e.preventDefault(); redo(); }
+});
