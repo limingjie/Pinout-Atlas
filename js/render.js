@@ -289,7 +289,7 @@ export function renderSVG(state, opts = {}) {
         lastCol = Math.max(lastCol, fn.col);
         if (fn.spacer) continue;
         usedCats.add(fn.cat);
-        out.push(chip(fnX(fn.col), cy, fn, query && !fn.label.toLowerCase().includes(query)));
+        out.push(chip(fnX(fn.col), cy, fn, query && !(fn.label.toLowerCase().includes(query) || (fn.cat||"").toLowerCase().includes(query))));
       }
       if (ln.comment) {
         const w = Math.max(150, ln.comment.length * 19 + 36);

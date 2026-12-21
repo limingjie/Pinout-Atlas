@@ -12,6 +12,7 @@
   <div class="brand"><span class="badge">PINOUT</span> <strong>Atlas</strong></div>
   <span class="muted">Free for anyone to use — the link is the file, nothing is stored.</span>
   <button id="densityBtn" type="button" title="Toggle compact / comfortable density">Compact</button>
+    <input id="query" type="search" placeholder="🔍 Highlight: name or set, e.g. UART, Timer…">
     <span id="examples" class="muted">Examples:</span>
 </header>
 
@@ -92,13 +93,12 @@
     </details>
 
     <details class="step">
-      <summary><span>5</span> Display &amp; Share</summary>
+      <summary><span>5</span> Display</summary>
       <div class="row">
         <div class="seg" role="group" aria-label="View">
           <button id="viewFull" class="on">Full</button>
           <button id="viewNoRemap">No Remapping</button>
         </div>
-        <label class="grow">Find function <input id="query" placeholder="UART, SDA, T1CH…"></label>
       </div>
       <label class="check"><input id="showNoRemapBadge" type="checkbox" checked>
         Show “No Remapping” badge (top right)</label>
@@ -112,6 +112,9 @@
           <option value="mono">Mono</option><option value="condensed">Condensed</option>
           <option value="sans">Sans</option></select></label>
       </div>
+    </details>
+    <details class="step">
+      <summary><span>6</span> Share</summary>
       <div class="shareGrid">
         <button id="copyLink">Copy editor link</button>
         <button id="copyMd">Copy Markdown embed</button>
@@ -119,9 +122,8 @@
         <button id="dlPng">Download PNG</button>
         <button id="dlJson">Download JSON</button>
       </div>
-      <p class="muted">The link encodes the whole pinout (<code>#p1.…</code>).
-        Downloaded SVGs embed their source data and can be reopened here.
-        Always verify against the datasheet.</p>
+      <p class="muted">The link encodes the whole pinout (<code>#p2.…</code>) —
+        it is the source of truth. Always verify against the datasheet.</p>
     </details>
   </aside>
 </main>
