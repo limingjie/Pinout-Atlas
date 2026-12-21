@@ -267,7 +267,7 @@ body.comfortable .rowTools,body.comfortable .fnChip button{opacity:1}
 body.comfortable details.step summary{padding:9px 14px;font-size:15px}
 body.comfortable input,body.comfortable select,body.comfortable button{font-size:14px;padding:7px 10px}
 
-#pkgPreview{max-width:250px;margin:4px auto;text-align:center}
+#pkgPreview{max-width:170px;margin:4px auto;text-align:center}
 #pkgPreview svg{display:block}
 
 .pinToolbar{display:flex;align-items:center;gap:6px;margin:6px 0}

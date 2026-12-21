@@ -153,7 +153,7 @@ function footprintGroup(pkg, label, per, bx, by, S, colors = {}) {
     if (per > 1) parts.push(collide
       ? hDim(leadX(0), leadX(1), dimLineY, pitch + " mm", true, "end", leadX(1) - 6)
       : hDim(leadX(0), leadX(1), dimLineY, pitch + " mm", true));
-    const leadDimY = per <= 4 ? dimLineY + 56 : dimLineY;
+    const leadDimY = per <= 3 ? dimLineY + 56 : dimLineY;
     parts.push(collide
       ? hDim(last-leadW*S/2, last+leadW*S/2, leadDimY, leadW + " mm", true, "start", last + leadW*S/2 + 6)
       : hDim(last-leadW*S/2, last+leadW*S/2, leadDimY, leadW + " mm", true));
