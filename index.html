@@ -55,19 +55,14 @@
 
     <details class="step">
       <summary><span>3</span> Function Sets</summary>
-      <p class="muted">Click a set to edit it. Colors come from the pairs below,
-        or pick your own.</p>
+      <p class="muted">Click a set to edit it.</p>
       <div id="setChips"></div>
       <div class="setEditRow">
         <input id="setName" aria-label="Selected set name">
-        <span class="paletteWrap">
-          <button type="button" id="paletteBtn" title="Predefined color pairs"></button>
-          <span id="paletteMenu" hidden></span>
-        </span>
-        <span id="customColors">
-          <input id="setBg" type="color" title="Custom block color">
-          <input id="setFg" type="color" title="Custom text color">
-        </span>
+        <span class="colorWrap"><button type="button" id="bgBtn" title="Background color"></button>
+          <span id="bgMenu" class="colorMenu" hidden></span></span>
+        <span class="colorWrap"><button type="button" id="fgBtn" title="Text color"></button>
+          <span id="fgMenu" class="colorMenu" hidden></span></span>
       </div>
       <div class="row">
         <button id="addSet" type="button">+ Add set</button>
