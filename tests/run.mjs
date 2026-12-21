@@ -100,5 +100,12 @@ await test("no badges anywhere means no badge reserve", () => {
     .map(m => +m[1]).filter(x => x < 1400));
   assert(chipX(noBadges) > chipX(withBadges), "functions move toward lead");
 });
+await test("chart canvas crops to content with a boundary", () => {
+  const s = normalizeState(structuredClone(CATALOGUE[2])); // 74HC00, 1-2 cols
+  const svg = renderSVG(s, { view: "full" });
+  const w = +svg.match(/width="(\d+)"/)[1];
+  assert(w < 1700, `74HC00 width ${w}, was 2800`);
+  assert(svg.includes('stroke="#9fb2c1"'), "boundary border");
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

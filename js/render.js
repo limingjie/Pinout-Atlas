@@ -62,22 +62,22 @@ export function renderSVG(state, opts = {}) {
   const spacing = rows <= 5 ? 140 : rows <= 8 ? 128 : 116;
   SETS = state.sets?.length ? state.sets : DEFAULT_SETS;
   CHIP_W = state.style?.chipW || 132; CHIP_H = state.style?.chipH || 54;
-  const W = 2800, headerH = 210; // IC and title exactly centered at W/2
-  const leadY = i => headerH + 190 + i * spacing;
-  const bodyBottom = leadY(rows - 1) + spacing * .75;
+  const W = 2800, headerH = 150; // IC and title exactly centered at W/2
+  const leadY = i => headerH + 150 + i * spacing;
+  const bodyBottom = leadY(rows - 1) + spacing * .62;
   const showFoot = state.showFootprint !== false;
-  const footY = bodyBottom + 36;
+  const footY = bodyBottom + 20;
   const _n = s => parseFloat(String(s).match(/[\d.]+/)?.[0] || 0);
   const _bw = _n(pkg.body), _bl = parseFloat(String(pkg.body).match(/[\d.]+/g)?.[1] || _bw);
   const footScale = Math.min(36, 400 / Math.max(_n(pkg.span), 1), 460 / Math.max(_bl, 1));
   const footH = showFoot ? _n(pkg.span) * footScale + 190 : 0;
-  const legendY = footY + footH + 26, H = legendY + 150;
+  const legendY = footY + footH + 14, H = legendY + 132;
   const pkgW = 340, pkgX = W/2 - pkgW/2, pkgTop = leadY(0) - 95, pkgBot = leadY(rows-1) + 95;
   const out = [`<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H.toFixed(0)}" viewBox="0 0 ${W} ${H.toFixed(0)}">`,
     `<title>${esc(state.part)} pinout (${esc(state.pkg)})</title>`,
     `<rect width="${W}" height="${H.toFixed(0)}" fill="#fff"/>`];
   // header: part title only, centered
-  out.push(    `<text x="${W/2}" y="158" text-anchor="middle" font-family="${FONT}" font-size="168" fill="#111" letter-spacing="-3">${esc(state.part)}</text>`);
+  out.push(    `<text x="${W/2}" y="122" text-anchor="middle" font-family="${FONT}" font-size="168" fill="#111" letter-spacing="-3">${esc(state.part)}</text>`);
   if (view !== "full" && state.showNoRemapBadge !== false)
     out.push(`<rect x="${W-481}" y="24" width="445" height="72" rx="12" fill="#e8e8e8" stroke="#111" stroke-width="3" stroke-dasharray="12 8"/>` +
       `<text x="${W-258}" y="76" text-anchor="middle" font-family="${FONT}" font-size="58" fill="#111">No Remapping</text>`);
@@ -85,17 +85,26 @@ export function renderSVG(state, opts = {}) {
   const usedCats = new Set();
   const badgeReserve = Math.max(0, ...state.pins.flatMap(p =>
     p.rows.map(row => row.filter(b => b.badge).length)));
+  const GAP = PITCH() - CHIP_W, BP = 54 + GAP;
+  const fn0 = 1108 - (badgeReserve - 1) * BP - 27 - GAP - CHIP_W;
+  // outermost content column (functions + comment) on either side
+  let maxExtent = 1;
+  for (const pin of state.pins) for (const ln of linesOf(pin)) {
+    const cols = ln.fns.length;
+    const commentCols = ln.comment
+      ? Math.max(1, Math.ceil((Math.max(150, ln.comment.length * 19 + 36) + GAP) / PITCH())) : 0;
+    maxExtent = Math.max(maxExtent, cols + commentCols);
+  }
+  const contentX = Math.max(24, fn0 - (maxExtent - 1) * PITCH() - 28);
   const drawPin = (pin, i, side) => {
     const lines = linesOf(pin);
     const leadIdx = Math.max(0, lines.findIndex(l => l.badges.length));
     const top = leadY(i) - leadIdx * LINE_H - LINE_H / 2;
-    const bx0 = side === "L" ? 36 : 1655, bx1 = side === "L" ? 1145 : W - 36;
+    const bx0 = side === "L" ? contentX : 1655, bx1 = side === "L" ? 1145 : W - contentX;
     // badge reserve = longest badge run anywhere; no badges, no reserve:
     // function columns move right up beside the lead
     // one gap everywhere: badge-badge, badge-function, function-function,
     // function-comment all = PITCH-CHIP_W (14)
-    const GAP = PITCH() - CHIP_W, BP = 54 + GAP; // badge diameter + gap
-    const fn0 = 1108 - (badgeReserve - 1) * BP - 27 - GAP - CHIP_W;
     const fnX = col => side === "L"
       ? fn0 - col * PITCH()
       : W - (fn0 - col * PITCH()) - CHIP_W;
@@ -159,7 +168,7 @@ export function renderSVG(state, opts = {}) {
     const bodyW = _bw, bodyL = _bl, span = _n(pkg.span),
           pitch = _n(pkg.pitch), leadW = _n(pkg.lead), S = footScale;
     const bw = bodyL * S, bh = bodyW * S, leadLen = Math.max(0, (span - bodyW) / 2) * S;
-    const bx = 170, by = footY + 78;                 // bottom-left corner
+    const bx = contentX + 64, by = footY + 78;       // bottom-left corner
     const per = Math.max(1, half);
     const firstLead = bx + bw / 2 - (per - 1) * pitch * S / 2;
     const leadX = k => firstLead + k * pitch * S;
@@ -216,5 +225,14 @@ export function renderSVG(state, opts = {}) {
       `<text x="${x+70}" y="${legendY+40}" text-anchor="middle" font-family="${FONT}" font-size="40" fill="#111">Remap</text>`);
   out.push(`<text x="${W/2}" y="${legendY+112}" text-anchor="middle" font-family="${FONT}" font-size="42" fill="#111">${esc(state.spec||"")}</text>`);
   out.push("</svg>");
+  // Crop to content (symmetric, so centre stays exact) + clear boundary.
+  const titleHalf = String(state.part).length * 46 + 30;
+  const specHalf = String(state.spec || "").length * 11 + 30;
+  const footLeft = showFoot ? contentX + 8 : W / 2;
+  const cropX = Math.max(8, Math.min(contentX - 16, W / 2 - titleHalf,
+    W / 2 - specHalf, footLeft));
+  const cropW = W - cropX * 2;
+  out[0] = `<svg xmlns="http://www.w3.org/2000/svg" width="${cropW.toFixed(0)}" height="${H.toFixed(0)}" viewBox="${cropX.toFixed(0)} 0 ${cropW.toFixed(0)} ${H.toFixed(0)}">`;
+  out.splice(2, 0, `<rect x="${(cropX + 2).toFixed(0)}" y="2" width="${(cropW - 4).toFixed(0)}" height="${(H - 4).toFixed(0)}" fill="none" stroke="#9fb2c1" stroke-width="3"/>`);
   return out.join("\n");
 }
