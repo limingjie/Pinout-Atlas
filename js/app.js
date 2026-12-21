@@ -530,9 +530,9 @@ document.addEventListener("keydown", e => {
   else if (e.key === " ") {
     e.preventDefault();
     const prev = row[ci - 1];
-    const t = (prev?.badge || prev?.badgeSpacer || ci === 0 && row[0]?.badge)
-      ? "badgeSpacer" : "spacer";
-    openBlockPopup(pin, caret.ri, ci, null, caretAnchor(pin, ci), t); }
+    const b = (prev?.badge || prev?.badgeSpacer || ci === 0 && row[0]?.badge)
+      ? { badgeSpacer: true } : { spacer: true };
+    row.splice(ci, 0, b); caret.ci = ci + 1; buildPins(); render(); }
   else if (e.key === "Enter") {
     pin.rows.splice(caret.ri + 1, 0, row.splice(ci));
     caret = { pin: pin.n, ri: caret.ri + 1, ci: 0 }; buildPins(); render(); }
