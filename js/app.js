@@ -59,6 +59,7 @@ function render() {
     : pkgById(state.pkg);
   $("pkgInfo").textContent = `${p.body} · incl. leads ${p.span} · pitch ${p.pitch} · lead ${p.lead}` +
     (p.aliases?.length ? ` · aka ${p.aliases.join(", ")}` : "");
+  try { localStorage.setItem("draft", JSON.stringify({ frag: location.hash.replace(/^#/, ""), state, view })); } catch {}
   clearTimeout(linkTimer);
   linkTimer = setTimeout(async () => {
     const frag = await encodeState({ ...state, view });
@@ -652,7 +653,11 @@ $("copyMd").addEventListener("click", async () => {
 (async () => {
   const draft = (() => { try { return JSON.parse(localStorage.getItem("draft")); } catch { return null; } })();
   const hashFrag = location.hash.replace(/^#/, "");
-  if (draft?.state && (!hashFrag || hashFrag === draft.frag)) {
+  const sameTab = sessionStorage.getItem("pinoutTab") === "1";
+  sessionStorage.setItem("pinoutTab", "1");
+  // Refresh in the same tab always restores the draft, whatever the hash
+  // says; a shared link opened fresh (new tab) still loads the link.
+  if (draft?.state && (sameTab || !hashFrag || hashFrag === draft.frag)) {
     view = draft.view || "full"; load(draft.state); return;
   }
   if (location.hash.length > 4) {
