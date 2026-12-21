@@ -88,7 +88,7 @@ const pin = (n, badges, pads, extra={}) => ({ n, badges, pads, ...extra });
 
 export const CATALOGUE = [
 {
-  part:"CH32V003J4M6", pkg:"SOP-8", marking:["CH32V003","J4M6  E49"], logo:"WCH",
+  part:"CH32V003J4M6", setsOrder:["GPIO","Power","Debug","XTAL","ADC","I2C","SPI","USART","Timer","OPAMP"], pkg:"SOP-8", marking:["CH32V003","J4M6  E49"], logo:"WCH",
   spec:"32-bit RISC-V 48MHz / 16kB Flash / 2kB SRAM / SWIO / ADC / OPAMP / USART / I2C / SPI",
   pins:[
     pin(1,["A","IO"],[ pad("PD6",[F("PD6","GPIO",null,0,0),F("A6","ADC",null,1,0),F("URX","USART",null,2,0),F("T2CH3_","Timer","r",3,0),F("UTX_","USART","r",4,0)]),
@@ -204,7 +204,7 @@ export const GENERIC_EXAMPLE = {
 function usedSets(part) {
   const cats = new Set();
   JSON.stringify(part.pins, (k, v) => { if (k === "cat") cats.add(v); return v; });
-  const ORDER = ["GPIO","Power","XTAL","ANT","USB","Timer","Debug","SPI","I2C","PWM","USART","ADC","LCD"];
+  const ORDER = part.setsOrder || ["GPIO","Power","XTAL","ANT","USB","Timer","Debug","SPI","I2C","PWM","USART","ADC","LCD"];
   const sets = DEFAULT_SETS.filter(s => cats.has(s.name))
     .sort((a,b) => (ORDER.indexOf(a.name)+99*(ORDER.indexOf(a.name)<0)) -
                    (ORDER.indexOf(b.name)+99*(ORDER.indexOf(b.name)<0)));
