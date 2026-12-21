@@ -76,9 +76,9 @@ export function renderSVG(state, opts = {}) {
     `<rect width="${W}" height="${H.toFixed(0)}" fill="#fff"/>`];
   // header: part title only, centered
   out.push(    `<text x="${W/2}" y="158" text-anchor="middle" font-family="${FONT}" font-size="168" fill="#111" letter-spacing="-3">${esc(state.part)}</text>`);
-  if (view !== "full")
-    out.push(`<rect x="${W/2-222}" y="24" width="445" height="72" rx="12" fill="#e8e8e8" stroke="#111" stroke-width="3" stroke-dasharray="12 8"/>` +
-      `<text x="${W/2}" y="76" text-anchor="middle" font-family="${FONT}" font-size="58" fill="#111">No Remapping</text>`);
+  if (view !== "full" && state.showNoRemapBadge !== false)
+    out.push(`<rect x="${W-481}" y="24" width="445" height="72" rx="12" fill="#e8e8e8" stroke="#111" stroke-width="3" stroke-dasharray="12 8"/>` +
+      `<text x="${W-258}" y="76" text-anchor="middle" font-family="${FONT}" font-size="58" fill="#111">No Remapping</text>`);
   out.push(`<text x="${pkgX+pkgW/2}" y="${pkgTop-28}" text-anchor="middle" font-family="${FONT}" font-size="58" fill="#111">${esc(state.pkg)}</text>`);
   const usedCats = new Set();
   const badgeReserve = Math.max(0, ...state.pins.flatMap(p =>
@@ -99,7 +99,8 @@ export function renderSVG(state, opts = {}) {
       out.push(`<rect x="${bx0}" y="${(top+li*LINE_H).toFixed(0)}" width="${bx1-bx0}" height="${LINE_H-5}" fill="${fill}"/>`);
       const cy = top + li * LINE_H + LINE_H / 2;
       ln.badges.forEach((b, j) => out.push(badge(
-        side === "L" ? 1020 + j * 58 : W - (1020 + (badgeReserve - 1 - j) * 58), cy, b)));
+        side === "L" ? 1108 - (ln.badges.length - 1 - j) * 58
+                     : W - 1108 + (ln.badges.length - 1 - j) * 58, cy, b)));
       let lastCol = -1;
       for (const fn of ln.fns) {
         lastCol = Math.max(lastCol, fn.col);

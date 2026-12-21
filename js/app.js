@@ -296,6 +296,7 @@ function buildEditor() {
   $("spec").value = state.spec || "";
   $("showFootprint").checked = state.showFootprint !== false;
   $("showLegend").checked = state.showLegend !== false;
+  $("showNoRemapBadge").checked = state.showNoRemapBadge !== false;
   $("chipW").value = state.style?.chipW || 132;
   $("chipH").value = state.style?.chipH || 54;
   syncCustomPkg();
@@ -363,6 +364,7 @@ for (const [id, key] of [["chipW","chipW"],["chipH","chipH"]])
     (state.style = state.style || {})[key] = +e.target.value || undefined; render(); });
 $("showFootprint").addEventListener("change", e => { state.showFootprint = e.target.checked; render(); });
 $("showLegend").addEventListener("change", e => { state.showLegend = e.target.checked; render(); });
+$("showNoRemapBadge").addEventListener("change", e => { state.showNoRemapBadge = e.target.checked; render(); });
 
 const download = (name, blob) => {
   const a = document.createElement("a");
