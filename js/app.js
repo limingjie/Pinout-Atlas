@@ -557,19 +557,19 @@ const growSpec = () => { const el = $("spec");
   el.rows = Math.max(2, el.value.split("\n").length); };
 const FONT_ROWS = [["title","Title","titleFs",104],["block","Block","blockFs",40],
                    ["spec","Spec","specFs",38],["silk","Silkscreen","silkFs",0]];
-const FONT_PRESETS = ["Condensed","Mono","Sans","Serif","Arial","Helvetica","Georgia","Verdana","Courier New","Menlo","Consolas"];
+let FONT_PRESETS = ["Condensed","Mono","Sans","Serif","Arial","Arial Narrow","Avenir Next","Avenir Next Condensed","DIN Condensed","Futura","Gill Sans","Helvetica","Helvetica Neue","Impact","Optima","Palatino","Times New Roman","Georgia","Verdana","Tahoma","Trebuchet MS","Courier New","Menlo","Monaco","Consolas","SF Mono","Roboto","Open Sans","Noto Sans","Noto Sans Condensed","Inter","IBM Plex Sans","IBM Plex Mono","Source Code Pro","JetBrains Mono"];
 function buildFontRows() {
   const wrap = $("fontRows"); wrap.innerHTML = "";
-  const dl = document.createElement("datalist"); dl.id = "fontList";
-  dl.innerHTML = FONT_PRESETS.map(f => `<option value="${f}">`).join("");
-  wrap.appendChild(dl);
   for (const [key, label, fsKey, def] of FONT_ROWS) {
     const row = document.createElement("div"); row.className = "row fontRow";
     const name = document.createElement("span"); name.className = "muted"; name.textContent = label;
-    const font = document.createElement("input"); font.setAttribute("list","fontList");
-    font.value = state.style?.fonts?.[key] || (key === "block" ? (state.style?.blockFont || "Mono") : "Condensed");
-    font.title = "Font name (type any installed font)";
-    font.addEventListener("input", () => {
+    const font = document.createElement("select"); font.className = "fontSel";
+    const cur = state.style?.fonts?.[key] || (key === "block" ? (state.style?.blockFont || "Mono") : "Condensed");
+    const names = FONT_PRESETS.includes(cur) ? FONT_PRESETS : [cur, ...FONT_PRESETS];
+    font.innerHTML = names.map(f =>
+      `<option ${f===cur?"selected":""} style="font-family:'${f.replace(/'/g,"")}'">${f}</option>`).join("");
+    font.title = "Font";
+    font.addEventListener("change", () => {
       state.style = state.style || {}; state.style.fonts = state.style.fonts || {};
       state.style.fonts[key] = font.value; render(); });
     const size = document.createElement("input"); size.type = "number"; size.step = 2;
@@ -592,8 +592,8 @@ $("localFonts").addEventListener("click", async () => {
   try {
     const fonts = await window.queryLocalFonts();
     const names = [...new Set(fonts.map(f => f.family))].sort();
-    const dl = $("fontList");
-    if (dl) dl.innerHTML = names.map(f => `<option value="${f.replace(/"/g,"")}">`).join("");
+    FONT_PRESETS = ["Condensed","Mono","Sans","Serif", ...names];
+    buildFontRows();
     $("localFonts").textContent = `Local fonts (${names.length})`;
   } catch { $("localFonts").textContent = "Local fonts: permission denied"; }
 });
