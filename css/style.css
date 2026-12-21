@@ -379,3 +379,4 @@ details.step summary{padding:8px!important}
 .step label{flex-direction:row;flex-wrap:wrap;align-items:center}
 .step label input,.step label select{flex-basis:100%}
 .step label.check{margin-left:8px!important;margin-right:8px!important}
+details.step>*:last-child{margin-bottom:8px!important}
