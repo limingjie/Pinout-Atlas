@@ -370,3 +370,6 @@ details.step summary{padding:8px!important}
 #spec{width:100%!important;box-sizing:border-box!important}
 .step label{margin-left:0!important;margin-right:0!important}
 #spec{margin:0!important}
+.step label{display:flex;flex-direction:column;gap:4px}
+.step label.check{flex-direction:row}
+#spec{width:calc(100% - 16px)!important;margin:0 8px!important}
