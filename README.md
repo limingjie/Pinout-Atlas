@@ -1,53 +1,43 @@
 # Pinout Atlas
 
 Automate IC/MCU pinout charts: pick a package, fill in pins, share a
-link — or embed the chart as SVG anywhere.
+link. Free for anybody to use — generated charts carry no attribution
+or licence badge.
 
 **Website: https://limingjie.github.io/Pinout-Atlas/** — static site,
-vanilla JS, no build step (`index.html` + `css/` + `js/`). Run locally with
-any static server, e.g. `python3 -m http.server`.
+vanilla JS, no build step. Run locally with any static server, e.g.
+`python3 -m http.server`.
 
-![CH32V003J4M6 pinout](examples/CH32V003J4M6_full_v2.png)
+## How it works
 
-*Prototype render from structured data — same dataset, filtered view:*
+- **Five steps**: Part → Package → Function Sets → Pins →
+  Display & Share. Chart and editor side by side, draggable splitter.
+- **Pins are rows of blocks**, like lines in a text editor: functions,
+  badges (row beginning), comments (row end) and spacers for alignment.
+  Drag to reorder; one popup edits every block type. Dashed border =
+  remap function, hidden in the No Remapping view.
+- **Function sets are yours**: define sets and their background/text
+  colours; badges take colour from a set too (unified colour). The
+  legend is auto-built from sets actually used.
+- **Package metadata built in** (SOP/MSOP/TSSOP/DIP/SOT/QFN…), or a
+  custom package with your own dimensions. The footprint dimension
+  drawing is drawn in true proportion, toggleable.
+- **No persistence**: the whole pinout is encoded in the URL,
+  Falstad-style — `#p2.…` (compact tuples + deflate + base64url,
+  ~613 chars for CH32V003J4M6). The link is the file; nothing is
+  stored on a server. Export SVG / PNG / JSON for embedding.
 
-![CH32V003J4M6 pinout, no remapping](examples/CH32V003J4M6_no-remapping_v2.png)
+## Develop
 
-## Idea
+```sh
+./scripts/check.sh   # syntax check + tests (Node >= 18, no deps)
+```
 
-- **Package metadata built in** — common packages (SOP, TSSOP, MSOP,
-  QFN, LQFP, DIP…) with body size, pitch, pin count and aliases,
-  sourced from KiCad's footprint libraries / footprint-generator data,
-  cross-checked with Wikipedia; JEDEC/JEITA outline codes as IDs.
-  Creating a pinout starts from the package, never from a blank drawing.
-- **No persistence** — a pinout is encoded in its URL, Falstad-style:
-  `/#p1.<compressed data>` opens the editor with the design loaded.
-  No account, no database.
-- **Embeddable SVG** — `/pinout.svg?p=p1.…` returns the chart as an
-  image for READMEs and blogs, rendered statelessly from the URL.
-  The SVG embeds its own source data, so it can be reopened in the
-  editor.
-- **One dataset, many views** — Full / No Remapping / beginner-safe
-  are filters, not separate drawings. Shared pads (e.g. CH32V003J4M6
-  pin 8 = PD1+PD4+PD5) are modelled properly.
+Docs: [architecture](docs/architecture.md) ·
+[data format](docs/data-format.md) ·
+[requirements](docs/requirements.md) ·
+[user journey](docs/user-journey.md) ·
+[ideas](docs/ideas.md)
 
-## Status
-
-Design phase. Requirements and user journey are in `docs/`;
-`prototype/` holds the first renderer sketch and the URL-encoding
-size test (full CH32V003J4M6 chart = 652-character link);
-`examples/` are its SVG outputs.
-
-## Docs
-
-- [Requirements](docs/requirements.md)
-- [User journey](docs/user-journey.md)
-
-## Open decisions
-
-- Scope: WCH first, all MCUs, or general ICs?
-- Labels: datasheet shorthand (UTX) or expanded (USART1_TX)?
-- Default view: Full or No Remapping?
-- Licence for code, data and generated charts
-- Hosting: static editor + stateless SVG renderer (e.g. Cloudflare
-  Workers) vs GitHub Pages only.
+`prototype/` holds the first renderer sketches; `examples/` their
+outputs.

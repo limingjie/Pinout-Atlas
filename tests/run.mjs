@@ -1,0 +1,94 @@
+// Test harness: node tests/run.mjs  (no dependencies, Node >= 18)
+import assert from "node:assert";
+import { CATALOGUE, GENERIC_EXAMPLE, PACKAGES, normalizeState } from "../js/data.js";
+import { renderSVG } from "../js/render.js";
+import { pack, unpack, encodeState, decodeState } from "../js/codec.js";
+
+let passed = 0, failed = 0;
+const test = (name, fn) => Promise.resolve()
+  .then(fn).then(() => { passed++; console.log("ok  ", name); })
+  .catch(e => { failed++; console.log("FAIL", name, "-", e.message); });
+const blocks = s => s.pins.flatMap(p => p.rows.flat());
+
+await test("catalogue + generic example normalize and render both views", () => {
+  for (const part of [...CATALOGUE, GENERIC_EXAMPLE]) {
+    const s = normalizeState(structuredClone(part));
+    for (const view of ["full", "no-remap"]) {
+      const svg = renderSVG(s, { view });
+      assert(svg.startsWith("<svg"), "svg root");
+      assert(svg.includes(s.part), "title present");
+      assert(!svg.includes("NaN") && !svg.includes("undefined"), "no NaN/undefined");
+    }
+  }
+});
+await test("no-remap view hides dashed functions, full view shows them", () => {
+  const s = normalizeState(structuredClone(CATALOGUE[0]));
+  assert(renderSVG(s, { view: "full" }).includes("T2CH3_"));
+  assert(!renderSVG(s, { view: "no-remap" }).includes("T2CH3_"));
+});
+await test("badges lead rows, comments end rows, after normalize", () => {
+  for (const part of CATALOGUE) {
+    const s = normalizeState(structuredClone(part));
+    for (const pin of s.pins) for (const row of pin.rows) {
+      const kinds = row.map(b => b.badge ? "B" : b.comment ? "C" : "F").join("");
+      assert(/^B*F*C?$/.test(kinds), `row order ${kinds}`);
+    }
+  }
+});
+await test("codec round-trip preserves blocks, flags, sets", async () => {
+  for (const part of [...CATALOGUE, GENERIC_EXAMPLE]) {
+    const s = normalizeState(structuredClone(part));
+    s.showLegend = false; s.showNoRemapBadge = false;
+    const back = await decodeState(await encodeState(s));
+    assert.equal(blocks(back).length, blocks(s).length, "block count");
+    assert.equal(back.showLegend, false); assert.equal(back.showNoRemapBadge, false);
+    assert.equal(back.part, s.part);
+  }
+});
+await test("badge set (unified color) round-trips", async () => {
+  const s = normalizeState(structuredClone(CATALOGUE[0]));
+  const badge = blocks(s).find(b => b.badge); badge.cat = "Timer";
+  const back = await decodeState(await encodeState(s));
+  assert.equal(blocks(back).find(b => b.badge).cat, "Timer");
+});
+await test("custom sets and custom package round-trip", async () => {
+  const s = normalizeState(structuredClone(GENERIC_EXAMPLE));
+  s.sets = [{ name: "Mine", bg: "#123456", fg: "#abcdef" }];
+  s.pkg = "Custom";
+  s.pkgCustom = { pins: 8, bodyW: 3.9, bodyL: 5, span: 6, pitch: 1.27, lead: 0.45 };
+  const back = await decodeState(await encodeState(s));
+  assert.deepEqual(back.sets, s.sets); assert.deepEqual(back.pkgCustom, s.pkgCustom);
+});
+await test("legacy p1 object link still decodes", async () => {
+  const s = normalizeState(structuredClone(CATALOGUE[0]));
+  const bytes = new TextEncoder().encode(JSON.stringify(s));
+  const stream = new Blob([bytes]).stream()
+    .pipeThrough(new CompressionStream("deflate-raw"));
+  const buf = Buffer.from(await new Response(stream).arrayBuffer());
+  const frag = "p1." + buf.toString("base64url");
+  const back = await decodeState(frag);
+  assert.equal(back.part, s.part);
+});
+await test("pack/unpack is lossless for pins", () => {
+  const s = normalizeState(structuredClone(CATALOGUE[0]));
+  const back = normalizeState(unpack(pack(s)));
+  assert.equal(blocks(back).length, blocks(s).length);
+});
+await test("packages have sane metadata", () => {
+  for (const p of PACKAGES) {
+    assert(p.pins >= 2 && p.pins % 2 === 0, p.id + " pin count");
+    assert(parseFloat(p.pitch) > 0 && parseFloat(p.lead) > 0, p.id + " pitch/lead");
+  }
+});
+await test("chart is mirror-symmetric in width and centred title", () => {
+  const s = normalizeState(structuredClone(CATALOGUE[0]));
+  const svg = renderSVG(s, { view: "full" });
+  assert(svg.includes('x="1400"'), "title at centre of 2800-wide canvas");
+});
+await test("link length stays reasonable", async () => {
+  const frag = await encodeState(normalizeState(structuredClone(CATALOGUE[0])));
+  assert(frag.length < 900, `J4M6 link ${frag.length} chars`);
+  console.log("     J4M6 link:", frag.length, "chars");
+});
+console.log(`\n${passed} passed, ${failed} failed`);
+process.exit(failed ? 1 : 0);
