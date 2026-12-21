@@ -254,7 +254,7 @@ export function normalizeState(state) {
   for (const pin of state.pins || []) for (const row of pin.rows) {
     if (!row.some(b => b.badge)) continue;
     let run = row.filter(b => b.badge || b.badgeSpacer).length;
-    while (run++ < reserve) row.unshift({ badgeSpacer: true });
+    while (run++ < reserve) row.splice(run - 1, 0, { badgeSpacer: true });
   }
   return state;
 }
