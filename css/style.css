@@ -368,3 +368,5 @@ details.step>*:not(summary){margin-left:8px!important;margin-right:8px!important
 details.step summary{padding:8px!important}
 .step label{display:block;width:auto}
 #spec{width:100%!important;box-sizing:border-box!important}
+.step label{margin-left:0!important;margin-right:0!important}
+#spec{margin:0!important}
