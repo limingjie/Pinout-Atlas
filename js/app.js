@@ -1,4 +1,4 @@
-import { PACKAGES, CATALOGUE, blankPart, pkgById, DEFAULT_SETS, GENERIC_EXAMPLE, normalizeState } from "./data.js";
+import { PACKAGES, CATALOGUE, blankPart, pkgById, DEFAULT_SETS, GENERIC_EXAMPLE, normalizeState, activePins, pkgPinCount } from "./data.js";
 import { renderSVG, renderPackagePreview, LEAD_COLORS, PKG_COLORS } from "./render.js";
 import { encodeState, decodeState } from "./codec.js";
 
@@ -405,11 +405,11 @@ function buildPins() {
   normalizeState(state);
   const wrap = $("pinBuilder"); wrap.innerHTML = "";
   // badge reserve like the chart: every row pads to the longest badge run
-  const badgeReserve = Math.max(0, ...state.pins.flatMap(p =>
+  const badgeReserve = Math.max(0, ...activePins(state).flatMap(p =>
     p.rows.map(r => r.filter(b => b.badge || b.badgeSpacer).length)));
   for (const pin of state.pins) {
     const card = document.createElement("div"); card.className = "pinCard";
-    const pkgPins = state.pkg === "Custom" ? state.pkgCustom?.pins : pkgById(state.pkg)?.pins;
+    const pkgPins = pkgPinCount(state);
     if (pin.n > pkgPins) { card.classList.add("pinInactive"); card.title = "Beyond package pin count — kept in case you revert"; }
     const num = document.createElement("div"); num.className = "pinNum";
     num.textContent = pin.n === 0 ? "*" : pin.n;
@@ -625,12 +625,12 @@ function syncCustomPkg() {
     if (!state.pkgCustom) { // seed from the package being customized, pin 0 excluded
       const p = pkgById(state.prevPkg || "SOP-8"), _n = s => parseFloat(String(s).match(/[\d.]+/)?.[0] || 0);
       const nums = String(p.body).match(/[\d.]+/g).map(Number);
-      state.pkgCustom = { pins: state.pins.filter(x => x.n !== 0).length,
+      state.pkgCustom = { pins: p.pins,
         type: ({DIP:"DIP",QFN:"QFN",SOT:"SOT"})[$("pkgType").value] || "SOIC",
         bodyW: nums[0], bodyL: nums[1] || nums[0], span: _n(p.span) || nums[0],
         pitch: _n(p.pitch), lead: _n(p.lead), auto: [] };
     }
-    if (state.pins.filter(x => x.n !== 0).length !== state.pkgCustom.pins)
+    if (state.pins.filter(x => x.n !== 0).length < state.pkgCustom.pins)
       resizePins(state.pkgCustom.pins);
     cpAuto();
     $("cpPins").value = state.pkgCustom.pins;

@@ -107,5 +107,29 @@ await test("chart canvas crops to content with a boundary", () => {
   assert(w < 1700, `74HC00 width ${w}, was 2800`);
   assert(svg.includes('fill="#ffffff"/>'), "boundary border");
 });
+await test("greyed-out pins beyond package count do not affect chart", async () => {
+  const base = normalizeState(structuredClone(GENERIC_EXAMPLE)); // SOP-8
+  const s = structuredClone(base);
+  for (let n = 9; n <= 12; n++) s.pins.push({ n, rows: [[
+    { badge: "A", cat: "ADC" }, { badge: "IO", cat: "GPIO" },
+    { badge: "P", cat: "Power" }, { badge: "G", cat: "Ground" },
+    { label: "HIDDEN" + n, cat: "Timer", kind: "r" },
+    { spacer: true }, { spacer: true }, { spacer: true },
+    { label: "FARAWAY", cat: "Timer" },
+    { comment: "a very long hidden comment" }]] });
+  assert.equal(renderSVG(s), renderSVG(structuredClone(base)),
+    "chart identical with greyed pins present");
+  assert.equal(s.pins[0].rows[0].filter(b => b.badgeSpacer).length,
+    base.pins[0].rows[0].filter(b => b.badgeSpacer).length,
+    "normalize adds no badge spacers from greyed pins");
+  const back = await decodeState(await encodeState(s));
+  assert.equal(back.pins.length, 12, "greyed pins survive share link");
+  // QFN: greyed pins must not widen the diamond fan-out either
+  const q = structuredClone(base); q.pkg = "QFN-16"; q.pins = [];
+  for (let n = 1; n <= 64; n++)
+    q.pins.push({ n, rows: [[{ label: "P" + n, cat: "GPIO" }]] });
+  const q16 = structuredClone(q); q16.pins = q16.pins.slice(0, 16);
+  assert.equal(renderSVG(q), renderSVG(q16), "QFN chart identical");
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

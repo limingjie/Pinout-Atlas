@@ -72,6 +72,14 @@ export const DEFAULT_SETS = [
   { name:"Default", bg:"#78909c", fg:"#ffffff" }, { name:"ANT", bg:"#b6f000", fg:"#111111" },
 ];
 export const pkgById = id => PACKAGES.find(p => p.id === id) || PACKAGES[0];
+// Pins beyond the package count are kept greyed out in the editor in case
+// the user reverts to a bigger package; they must not affect the chart.
+export const pkgPinCount = state => state.pkg === "Custom"
+  ? state.pkgCustom?.pins : pkgById(state.pkg)?.pins;
+export const activePins = state => {
+  const count = pkgPinCount(state);
+  return (state.pins || []).filter(p => p.n === 0 || count == null || p.n <= count);
+};
 
 // fn: [label, category, kind?, column?, line?]  kind "r" = remap (dashed + _)
 const F = (label, cat, kind, col, line) => ({ label, cat, kind, col, line });
@@ -254,9 +262,10 @@ export function normalizeState(state) {
   }
   // badge spacers are real, visible blocks: pad short badge runs at the
   // front so every row shows its slots (user can drag them anywhere)
-  const reserve = Math.max(0, ...(state.pins || []).flatMap(p =>
+  const active = activePins(state);
+  const reserve = Math.max(0, ...active.flatMap(p =>
     p.rows.map(r => r.filter(b => b.badge || b.badgeSpacer).length)));
-  for (const pin of state.pins || []) for (const row of pin.rows) {
+  for (const pin of active) for (const row of pin.rows) {
     if (!row.some(b => b.badge)) continue;
     let run = row.filter(b => b.badge || b.badgeSpacer).length;
     const firstCol = row.some(b => b.badge === "A" || b.badge === "5V") &&

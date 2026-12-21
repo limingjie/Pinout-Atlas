@@ -1,7 +1,7 @@
 // SVG renderer simulating the WCH-MCU-Pinouts PNG design language:
 // category columns, overflow wrap lines, shared-pad sub-rows with the lead
 // anchored on one sub-row, rich-text chips, badges, dimension inset, legend.
-import { pkgById, DEFAULT_SETS, normalizeState } from "./data.js";
+import { pkgById, DEFAULT_SETS, normalizeState, activePins } from "./data.js";
 
 const FONT = "'Noto Sans Condensed','Arial Narrow',sans-serif";
 const MONO = "'DejaVu Sans Mono',monospace";
@@ -213,7 +213,7 @@ export function renderSVG(state, opts = {}) {
         lead:`${state.pkgCustom.lead} mm` }
     : pkgById(state.pkg);
   const isQFN = pkg.sides === 4 || pkg.id === "QFN";
-  const active = state.pins.filter(p => p.n === 0 || p.n <= pkg.pins);
+  const active = activePins(state);
   const half = Math.ceil(active.filter(p=>p.n).length / 2);
   let left = active.slice(0, half), right = [...active.slice(half)].reverse();
   if (pkg.chartL) { const byN2 = n => state.pins.find(p => p.n === n);
@@ -246,7 +246,7 @@ export function renderSVG(state, opts = {}) {
     } }
   SETS = state.sets?.length ? state.sets : DEFAULT_SETS;
   CHIP_W = state.style?.chipW || 132; CHIP_H = state.style?.chipH || 54;
-  const qfnSd = isQFN ? Math.max(1, Math.round(Math.max(...state.pins.map(p=>p.n)) / 4)) : 0;
+  const qfnSd = isQFN ? Math.max(1, Math.round(pkg.pins / 4)) : 0;
   const W = isQFN ? Math.max(3600, 2400 + qfnSd * 280) : 2800; // QFN: wider fan-out area both sides // IC and title exactly centered at W/2
   const leadY = i => leadYs[i];
   const bodyBottom = pairTop[rows - 1] + pairH[rows - 1];
@@ -254,7 +254,7 @@ export function renderSVG(state, opts = {}) {
   const footY = bodyBottom + 20;
   const _n = s => parseFloat(String(s).match(/[\d.]+/)?.[0] || 0);
   const _bw = _n(pkg.body), _bl = parseFloat(String(pkg.body).match(/[\d.]+/g)?.[1] || _bw);
-  const footScale = Math.min(36, 400 / Math.max(_n(pkg.span), 1), 460 / Math.max(_bl, (Math.ceil(state.pins.length/2)-1)*_n(pkg.pitch)+_n(pkg.lead), 1));
+  const footScale = Math.min(36, 400 / Math.max(_n(pkg.span), 1), 460 / Math.max(_bl, (Math.ceil(pkg.pins/2)-1)*_n(pkg.pitch)+_n(pkg.lead), 1));
   const footH = showFoot ? Math.max(_n(pkg.span), _bw) * footScale + 216 : 0;
   const legendY = footY + 26;
   const specLineCount = state.style?.showSpec === false ? 0 : String(state.spec || "").split("\n").filter(s=>s.trim()).length;
@@ -273,7 +273,7 @@ export function renderSVG(state, opts = {}) {
   const specFs = Math.round(Math.min(state.style?.specFs || 38, (1500) / Math.max(1, ...specLines.map(s=>s.length), 1) / .30) * TS);
   out.push(    `<text x="${W/2}" y="104" text-anchor="middle" font-family="${fontOf(state,'title')}" font-weight="${boldOf(state,'title','400')}" font-size="${titleFs}" fill="#111" letter-spacing="-3">${esc(state.part)}</text>`);
   const usedCats = new Set();
-  const badgeReserve = Math.max(0, ...state.pins.flatMap(p =>
+  const badgeReserve = Math.max(0, ...active.flatMap(p =>
     p.rows.map(row => row.filter(b => b.badge || b.badgeSpacer).length)));
   const GAP = PITCH() - CHIP_W, BP = 54 + GAP;
   const stubW = isQFN ? Math.max(180, qfnSd * 22) : 76; // QFN bands pushed out so leaders run pure 45°                       // short pin stub, number sits on it
@@ -282,7 +282,7 @@ export function renderSVG(state, opts = {}) {
   const fn0 = badge0 - (badgeReserve - 1) * BP - 27 - GAP - CHIP_W;
   // outermost content column (functions + comment) on either side
   let maxExtent = 1;
-  for (const pin of state.pins) for (const ln of linesOf(pin)) {
+  for (const pin of active) for (const ln of linesOf(pin)) {
     const cols = ln.fns.reduce((m,f)=>Math.max(m,f.col+1),0);
     const commentCols = ln.comment
       ? Math.max(1, Math.ceil((Math.max(150, ln.comment.length * 19 + 36) + GAP) / PITCH())) : 0;
@@ -398,7 +398,7 @@ export function renderSVG(state, opts = {}) {
   // Legend shifts right (not centred) when footprint is wide; wraps if needed.
   const legendCats = state.showLegend === false ? [] :
     SETS.map(s => s.name).filter(c => usedCats.has(c) && c !== "Ground");
-  const hasRemap = state.showLegend !== false && view === "full" && state.pins.some(p => p.rows.flat().some(f => f.kind === "r"));
+  const hasRemap = state.showLegend !== false && view === "full" && active.some(p => p.rows.flat().some(f => f.kind === "r"));
   const items = [...legendCats.map(c => ({label:c, cat:c})),
                  ...(hasRemap ? [{label:"Remap", remap:true}] : [])];
   const footRight = showFoot && state.style?.footPos !== "right" ? contentX + 64 + footW : contentX;
