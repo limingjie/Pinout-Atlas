@@ -103,9 +103,11 @@ function footprintGroup(pkg, label, per, bx, by, S, colors = {}) {
     const shoulderW = isDIP ? Math.min(pitch * .72, 1.55) * S : 0;
     const shoulderLen = isDIP ? stub * .55 : 0;
     const topN = pkg.lr ? pkg.lr[0] : per, botN = pkg.lr ? pkg.lr[1] : per; // pin 1 top-left
-    const grid0 = bx + bw/2 - (Math.max(topN,botN)-1)*pitch*S/2;
-    const leadXt = k => grid0 + k*pitch*S;
-    const leadXb = k => botN === 1 && topN > 1 ? grid0 + pitch*S/2 : grid0 + k*pitch*S;
+    const posT = pkg.leadPos?.[0], posB = pkg.leadPos?.[1];
+    const maxPos = Math.max(...(posT||[topN-1]), ...(posB||[botN-1]));
+    const grid0 = bx + bw/2 - maxPos*pitch*S/2;
+    const leadXt = k => grid0 + (posT ? posT[k] : k)*pitch*S;
+    const leadXb = k => grid0 + (posB ? posB[k] : botN === 1 && topN > 1 ? .5 : k)*pitch*S;
     for (let k = 0; k < (isQFN ? 0 : Math.max(topN, botN)); k++) {
       let s = (k < topN ? `<rect x="${(leadXt(k)-leadW*S/2).toFixed(1)}" y="${(by-stub).toFixed(1)}" width="${(leadW*S).toFixed(1)}" height="${stub.toFixed(1)}" fill="${colors.lead || 'url(#leadGrad)'}"/>` : "") +
               (k < botN ? `<rect x="${(leadXb(k)-leadW*S/2).toFixed(1)}" y="${(by+bh).toFixed(1)}" width="${(leadW*S).toFixed(1)}" height="${stub.toFixed(1)}" fill="${colors.lead || 'url(#leadGrad)'}"/>` : "");
@@ -205,6 +207,9 @@ export function renderSVG(state, opts = {}) {
   const isQFN = pkg.sides === 4 || pkg.id === "QFN";
   const half = Math.ceil(state.pins.length / 2);
   let left = state.pins.slice(0, half), right = [...state.pins.slice(half)].reverse();
+  if (pkg.chartL) { const byN2 = n => state.pins.find(p => p.n === n);
+    left = pkg.chartL.map(byN2).filter(Boolean);
+    right = pkg.chartR.map(byN2).filter(Boolean); }
   if (isQFN) { // 45° diamond: left 22-28,[0],1-7 · right 21-15,14-8 (28-pin)
     const byN = n => state.pins.find(p => p.n === n);
     const N = Math.max(...state.pins.map(p => p.n)), side = Math.round(N / 4);
