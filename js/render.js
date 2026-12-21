@@ -260,7 +260,7 @@ export function renderSVG(state, opts = {}) {
   const H = footY + Math.max(footH, 260 + Math.max(0, specLineCount - 1) * 52) + 24;
   // Body width from real proportion, clamped; height = lead span + margins
   const pkgTop = pairTop[0] - 6, pkgBot = bodyBottom + 6;
-  const pkgW = isQFN ? Math.max(420, qfnSd * 150)
+  const pkgW = isQFN ? Math.max(420, qfnSd * 95)
     : Math.max(150, Math.min(300, (pkgBot - pkgTop) * (_bw / Math.max(_bl, .1)))),
         pkgX = W/2 - pkgW/2;
   const out = [`<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H.toFixed(0)}" viewBox="0 0 ${W} ${H.toFixed(0)}">`,
@@ -275,7 +275,7 @@ export function renderSVG(state, opts = {}) {
   const badgeReserve = Math.max(0, ...state.pins.flatMap(p =>
     p.rows.map(row => row.filter(b => b.badge || b.badgeSpacer).length)));
   const GAP = PITCH() - CHIP_W, BP = 54 + GAP;
-  const stubW = isQFN ? Math.max(260, qfnSd * 34) : 76; // QFN bands pushed out so leaders run pure 45°                       // short pin stub, number sits on it
+  const stubW = isQFN ? Math.max(180, qfnSd * 22) : 76; // QFN bands pushed out so leaders run pure 45°                       // short pin stub, number sits on it
   const bandEndL = pkgX - stubW;
   const badge0 = bandEndL - 37;
   const fn0 = badge0 - (badgeReserve - 1) * BP - 27 - GAP - CHIP_W;
