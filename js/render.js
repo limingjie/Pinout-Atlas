@@ -103,8 +103,9 @@ function footprintGroup(pkg, label, per, bx, by, S, colors = {}) {
     const shoulderW = isDIP ? Math.min(pitch * .72, 1.55) * S : 0;
     const shoulderLen = isDIP ? stub * .55 : 0;
     const topN = pkg.lr ? pkg.lr[0] : per, botN = pkg.lr ? pkg.lr[1] : per; // pin 1 top-left
-    const leadXt = k => bx + bw/2 - (topN-1)*pitch*S/2 + k*pitch*S;
-    const leadXb = k => bx + bw/2 - (botN-1)*pitch*S/2 + k*pitch*S;
+    const grid0 = bx + bw/2 - (Math.max(topN,botN)-1)*pitch*S/2;
+    const leadXt = k => grid0 + k*pitch*S;
+    const leadXb = k => botN === 1 && topN > 1 ? grid0 + pitch*S/2 : grid0 + k*pitch*S;
     for (let k = 0; k < (isQFN ? 0 : Math.max(topN, botN)); k++) {
       let s = (k < topN ? `<rect x="${(leadXt(k)-leadW*S/2).toFixed(1)}" y="${(by-stub).toFixed(1)}" width="${(leadW*S).toFixed(1)}" height="${stub.toFixed(1)}" fill="${colors.lead || 'url(#leadGrad)'}"/>` : "") +
               (k < botN ? `<rect x="${(leadXb(k)-leadW*S/2).toFixed(1)}" y="${(by+bh).toFixed(1)}" width="${(leadW*S).toFixed(1)}" height="${stub.toFixed(1)}" fill="${colors.lead || 'url(#leadGrad)'}"/>` : "");
@@ -335,7 +336,7 @@ export function renderSVG(state, opts = {}) {
       const pts = `${nx},${ly} ${bendX.toFixed(0)},${ly} ${ex.toFixed(0)},${ey.toFixed(0)}`;
       out.push(`<polyline points="${pts}" fill="none" stroke="#888" stroke-width="2.5"/>` +
         `<circle cx="${nx}" cy="${ly}" r="24" fill="#fff" stroke="#888" stroke-width="2"/>` +
-        `<text x="${nx}" y="${ly+11}" text-anchor="middle" font-family="${FONT}" font-size="${Math.round(28*TS)}" fill="#111">${pin.n}</text>`);
+        `<text x="${nx}" y="${ly+11}" text-anchor="middle" font-family="${FONT}" font-size="${Math.round(28*TS)}" fill="#111">${pin.n === 0 ? "*" : pin.n}</text>`);
       return { top, lines };
     }
     if (side === "L")

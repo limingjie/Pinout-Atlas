@@ -410,7 +410,7 @@ function buildPins() {
   for (const pin of state.pins) {
     const card = document.createElement("div"); card.className = "pinCard";
     const num = document.createElement("div"); num.className = "pinNum";
-    num.textContent = pin.n;
+    num.textContent = pin.n === 0 ? "*" : pin.n;
     const rowsWrap = document.createElement("div"); rowsWrap.className = "pinRows";
     card.append(num, rowsWrap);
 
