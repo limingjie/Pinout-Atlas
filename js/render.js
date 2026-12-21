@@ -18,10 +18,9 @@ function chip(x, cy, fn, dim) {
   const dash = fn.kind === "r" ? ` stroke="#222" stroke-width="2.5" stroke-dasharray="7 5"` : "";
   let fs = 40, total = fn.label.length * fs * .53;
   if (total > CHIP_W - 14) { fs = Math.floor(fs * (CHIP_W - 14) / total); total = CHIP_W - 14; }
-  const tx = x + (CHIP_W - total) / 2;
-  const tspans = `<tspan fill="${fg}" font-size="${fs}">${esc(fn.label)}</tspan>`;
+  // anchor at the exact centre: estimating text width drifts off-centre
   return `<g opacity="${dim ? .18 : 1}"><rect x="${x}" y="${cy-CHIP_H/2}" width="${CHIP_W}" height="${CHIP_H}" rx="9" fill="${fill}"${dash}/>` +
-    `<text x="${tx.toFixed(0)}" y="${(cy+fs*.36).toFixed(0)}" font-family="${FONT}" font-weight="600">${tspans}</text></g>`;
+    `<text x="${(x+CHIP_W/2).toFixed(0)}" y="${(cy+fs*.36).toFixed(0)}" text-anchor="middle" font-family="${FONT}" font-weight="600" font-size="${fs}" fill="${fg}">${esc(fn.label)}</text></g>`;
 }
 function badge(cx, cy, text) {
   const fill = {IO:"#1e9bf0",A:"#ffc400","5V":"#ff0000",P:"#ff0000",G:"#424242"}[text] || "#607d8b";
