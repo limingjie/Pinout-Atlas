@@ -49,7 +49,6 @@ export const CATALOGUE = [
                        pad("PD4",[F("T1ETR_","Timer","r",3,-1),F("T2CH1","Timer",null,4,-1),F("PD4","GPIO",null,0,0),F("A7","ADC",null,1,0),F("UCK","USART",null,2,0),F("T1CH4_","Timer","r",3,0),F("T2ETR","Timer",null,4,0),F("OPA0","OPAMP",null,5,0)]),
                        pad("PD1",[F("PD1","GPIO",null,0,0),F("AETR2","ADC",null,1,0),F("SWIO","Debug",null,2,0),F("T1CH3N","Timer",null,3,0),F("SCL_","I2C","r",4,0),F("URX_","USART","r",5,0)]) ],{leadLine:2}),
   ],
-  annotations:[{type:"crystal", label:"4-25MHz", fromPin:1, toPin:3}],
 },
 {
   part:"CH552/4E", pkg:"MSOP-10", marking:["552ED42"], logo:"WCH",
@@ -115,7 +114,6 @@ export const CATALOGUE = [
     pin(28,["IO","A"],[pad("PA12",[F("PA12","GPIO",null,0),F("SCS","SPI",null,1),F("PWM4","PWM",null,3),F("AIN2","ADC",null,4),F("SEG09","LCD",null,5)])]),
     pin(0,["G"],[pad("GND",[F("GND","Ground")])]),
   ],
-  annotations:[{type:"crystal", label:"32MHz", fromPin:19, toPin:18}],
 },
 ];
 
@@ -126,11 +124,10 @@ export function blankPart(pkgId) {
 }
 
 // Generic starter example shown on first load: no specific part,
-// just enough to show every element (sets, shared pad, annotation, badges).
+// just enough to show every element (sets, shared pad, badges).
 export const GENERIC_EXAMPLE = {
   part:"EXAMPLE", pkg:"SOP-8", marking:["EXAMPLE","SOP-8"], logo:"",
   spec:"Generic example — edit anything, or open an example above",
-  annotations:[{type:"crystal", label:"8MHz", fromPin:2, toPin:3}],
   pins:[
     pin(1,["IO"],[pad("PA0",[F("PA0","GPIO",null,0,0),F("ADC0","ADC",null,1,0),F("TX","USART",null,2,0)])]),
     pin(2,["IO"],[pad("PA1",[F("PA1","GPIO",null,0,0),F("OSCI","XTAL",null,1,0)])]),

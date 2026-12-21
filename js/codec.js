@@ -39,8 +39,7 @@ export function pack(state) {
     isDefaultSets ? 0 : libMask !== null && isLibrarySubset ? libMask : isLibrarySubset ? libIdx : sets.map(s => [s.name, s.bg.replace("#",""), s.fg.replace("#","")]),
     state.pkgCustom ? [state.pkgCustom.pins, state.pkgCustom.bodyW, state.pkgCustom.bodyL,
                        state.pkgCustom.span, state.pkgCustom.pitch, state.pkgCustom.lead] : 0,
-    (state.annotations || []).map(a =>
-      trim([a.type, a.fromPin, a.toPin, a.label, a.color || ""])),
+    0, // slot 10: annotations, removed; kept for link compatibility
     normalizeState(state).pins.map(pin => pin.rows.map(row => [
       ...(row.lead ? ["L"] : []),
       ...row.map(b => b.spacer ? 0 : b.badge ? trim([b.badge, -1, b.cat ? idx(b.cat) : undefined])
@@ -80,8 +79,6 @@ export function unpack(a) {
     showFootprint: !(a[7] & 1), showLegend: !(a[7] & 2), showNoRemapBadge: !(a[7] & 4), showGndPad: !(a[7] & 8), sets,
     pkgCustom: a[9] ? { pins:a[9][0], bodyW:a[9][1], bodyL:a[9][2],
                         span:a[9][3], pitch:a[9][4], lead:a[9][5] } : undefined,
-    annotations: (a[10] || []).map(([type,fromPin,toPin,label,color]) =>
-      ({ type, fromPin, toPin, label, color: color || undefined })),
     pins: a[11].map((pin, i) => {
       const pinNo = a[12] ? a[12][i] : i + 1;
       // current: pin = rows; legacy: [badges, note, leadLine, padsOrRows]
