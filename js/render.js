@@ -246,7 +246,7 @@ export function renderSVG(state, opts = {}) {
   SETS = state.sets?.length ? state.sets : DEFAULT_SETS;
   CHIP_W = state.style?.chipW || 132; CHIP_H = state.style?.chipH || 54;
   const qfnSd = isQFN ? Math.max(1, Math.round(Math.max(...state.pins.map(p=>p.n)) / 4)) : 0;
-  const W = isQFN ? Math.max(3400, 2100 + qfnSd * 230) : 2800; // QFN: wider fan-out area both sides // IC and title exactly centered at W/2
+  const W = isQFN ? Math.max(3600, 2400 + qfnSd * 280) : 2800; // QFN: wider fan-out area both sides // IC and title exactly centered at W/2
   const leadY = i => leadYs[i];
   const bodyBottom = pairTop[rows - 1] + pairH[rows - 1];
   const showFoot = state.showFootprint !== false;
@@ -307,7 +307,7 @@ export function renderSVG(state, opts = {}) {
       const fill = lines.length > 1 && li % 2 === 0 ? "#d9d9d9" : "#e6e6e6";
       const cols = Math.max(1, ln.fns.reduce((m,f)=>Math.max(m,f.col+1),0));
       const cw = ln.comment ? Math.max(150, ln.comment.length * 19 + 36) + 14 : 0;
-      const ext = Math.max(cols * PITCH() + cw, badgeReserve * BP + 60);
+      const ext = Math.max((bandEndL - fn0 - CHIP_W) + CHIP_W + (cols - 1) * PITCH() + cw + 14, badgeReserve * BP + 60);
       const ex0 = side === "L" ? Math.max(bx0, bandEndL - ext) : bx0;
       const ex1 = side === "L" ? bx1 : Math.min(bx1, W - bandEndL + ext);
       out.push(`<rect x="${ex0.toFixed(0)}" y="${(top+li*LINE_H+2).toFixed(0)}" width="${(ex1-ex0).toFixed(0)}" height="${LINE_H-4}" fill="${fill}"/>`);

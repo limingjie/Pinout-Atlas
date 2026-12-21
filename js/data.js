@@ -259,7 +259,11 @@ export function normalizeState(state) {
   for (const pin of state.pins || []) for (const row of pin.rows) {
     if (!row.some(b => b.badge)) continue;
     let run = row.filter(b => b.badge || b.badgeSpacer).length;
-    while (run++ < reserve) row.unshift({ badgeSpacer: true });
+    const firstCol = row.some(b => b.badge === "A" || b.badge === "5V") &&
+                     !row.some(b => b.badge === "IO" || b.badge === "P");
+    while (run++ < reserve)
+      if (firstCol) row.splice(run - 1, 0, { badgeSpacer: true });
+      else row.unshift({ badgeSpacer: true });
   }
   return state;
 }
