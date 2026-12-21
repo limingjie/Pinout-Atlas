@@ -1,4 +1,4 @@
-import { PACKAGES, CATALOGUE, blankPart, pkgById } from "./data.js";
+import { PACKAGES, CATALOGUE, blankPart, pkgById, DEFAULT_SETS } from "./data.js";
 import { renderSVG } from "./render.js";
 import { encodeState, decodeState } from "./codec.js";
 
@@ -6,41 +6,31 @@ const $ = id => document.getElementById(id);
 let state = structuredClone(CATALOGUE[0]);
 let view = "full", query = "", linkTimer = null;
 
-function guessCat(label, isPad) {
-  const s = label.toUpperCase();
-  if (/^(VDD|VCC|VBAT|V33|VIO|VDC|VSW|VIN)/.test(s)) return "p";
-  if (/^(VSS|GND)/.test(s)) return "n";
-  if (/NRST|RESET|RST/.test(s)) return "r";
-  if (/SWIO|SWD|TCK|TIO/.test(s)) return "d";
-  if (/OSCI|OSCO|X32|XTAL|MCO/.test(s)) return "x";
-  if (/^(A\d|AETR|AIN|ADC)/.test(s)) return "a";
-  if (/SDA|SCL/.test(s)) return "i";
-  if (/MOSI|MISO|SCK|SCS|NSS|SPI/.test(s)) return "s";
-  if (/UTX|URX|UCK|URTS|UCTS|TXD|RXD|UART|USART/.test(s)) return "u";
-  if (/^T\d|TMR|TIM/.test(s)) return "t";
-  if (/OPA/.test(s)) return "o";
-  if (/PWM/.test(s)) return "pwm";
-  if (/CAP/.test(s)) return "c";
-  if (/^UD[+-]|UCC|USB/.test(s)) return "usb";
-  if (/SEG|COM\d/.test(s)) return "lcd";
-  if (/TIN/.test(s)) return "o";
-  return "g";
-}
-const padsToText = pin => pin.pads.map(p =>
-  `${p.name} | ${p.fns.filter(f => f.label !== p.name)
-    .map(f => f.label + (f.kind === "r" && !f.label.endsWith("_") ? "*" : "")).join(" ")}`
-    .replace(/\|\s*$/, "|")).join("\n");
+const tok = f => `${f.cat && f.cat !== "Default" ? f.cat + ":" : ""}${f.label}` +
+  (f.kind === "r" && !f.label.endsWith("_") ? "*" : "");
+const padsToText = pin => pin.pads.map(p => {
+  const head = p.fns.find(f => f.label === p.name);
+  const rest = p.fns.filter(f => f !== head).map(tok).join(" ");
+  return `${head ? tok(head) : p.name} | ${rest}`.replace(/\|\s*$/, "|");
+}).join("\n");
 function textToPads(text) {
   return text.split("\n").map(line => line.trim()).filter(Boolean).map(line => {
     const [namePart, fnPart = ""] = line.split("|").map(s => s.trim());
-    const name = namePart.split(/\s+/)[0] || "";
+    const parse = t => {
+      const remap = t.endsWith("*") || t.endsWith("_");
+      const body = t.replace(/\*$/, "");
+      const i = body.indexOf(":");
+      return i > 0
+        ? { label: body.slice(i+1), cat: body.slice(0,i), kind: remap ? "r" : undefined }
+        : { label: body, cat: "Default", kind: remap ? "r" : undefined };
+    };
+    const head = parse(namePart.split(/\s+/)[0] || "");
+    const name = head.label;
     const tokens = (fnPart || namePart.split(/\s+/).slice(1).join(" ")).split(/[\s,]+/).filter(Boolean);
-    const fns = [{ label:name, cat:guessCat(name, true) }];
-    for (const tok of tokens) {
-      const remap = tok.endsWith("*") || tok.endsWith("_");
-      const label = tok.replace(/\*$/, "");
-      if (label && label !== name)
-        fns.push({ label, cat:guessCat(label), kind: remap ? "r" : undefined });
+    const fns = [head];
+    for (const t of tokens) {
+      const f = parse(t);
+      if (f.label && f.label !== name) fns.push(f);
     }
     return { name, fns };
   });
@@ -62,6 +52,8 @@ function buildEditor() {
   $("part").value = state.part;
   $("pkg").value = state.pkg;
   $("marking").value = (state.marking || []).join(" / ");
+  $("logo").value = state.logo || "";
+  buildSets();
   $("spec").value = state.spec || "";
   $("showFootprint").checked = state.showFootprint !== false;
   $("chipW").value = state.style?.chipW || 132;
@@ -74,7 +66,9 @@ function buildEditor() {
     tr.innerHTML = `<td class="pin">${pin.n}</td>
       <td style="width:110px"><input data-f="badges" value="${(pin.badges||[]).join(" ")}"></td>
       <td><textarea data-f="pads" rows="${pin.pads.length}">${padsToText(pin)}</textarea></td>
-      <td style="width:130px"><input data-f="note" value="${pin.note||""}" placeholder="2.7-5.5V"></td>`;
+      <td style="width:110px"><input data-f="note" value="${pin.note||""}" placeholder="2.7-5.5V"></td>
+      <td style="width:90px"><input data-f="pill" value="${pin.pill||""}" placeholder="SWIO"></td>
+      <td style="width:64px"><input data-f="leadLine" type="number" min="0" value="${pin.leadLine ?? 0}"></td>`;
     tr.querySelector('[data-f="badges"]').addEventListener("input", e => {
       pin.badges = e.target.value.split(/[\s,]+/).filter(Boolean); render();
     });
@@ -86,6 +80,12 @@ function buildEditor() {
     });
     tr.querySelector('[data-f="note"]').addEventListener("input", e => {
       pin.note = e.target.value || undefined; render();
+    });
+    tr.querySelector('[data-f="pill"]').addEventListener("input", e => {
+      pin.pill = e.target.value || undefined; render();
+    });
+    tr.querySelector('[data-f="leadLine"]').addEventListener("input", e => {
+      pin.leadLine = +e.target.value || 0; render();
     });
     tb.appendChild(tr);
   }
@@ -130,6 +130,7 @@ function buildAnnotations() {
       <label>From pin <input data-k="fromPin" type="number" min="1" style="width:80px"></label>
       <label>To pin <input data-k="toPin" type="number" min="1" style="width:80px"></label>
       <label>Label <input data-k="label" placeholder="4-25MHz"></label>
+      <label>Color <input data-k="color" type="color" value="${ann.color || "#bbdefb"}"></label>
       <button type="button">Remove</button>`;
     row.querySelector('[data-k="type"]').value = ann.type;
     row.querySelector('[data-k="fromPin"]').value = ann.fromPin;
@@ -217,6 +218,55 @@ $("openFile").addEventListener("change", async e => {
     $("status").textContent = `Opened ${file.name}`;
   } catch (err) { $("status").textContent = "Could not open file: " + err.message; }
 });
+
+function buildSets() {
+  state.sets = state.sets?.length ? state.sets : structuredClone(DEFAULT_SETS);
+  const wrap = $("setRows"); wrap.innerHTML = "";
+  state.sets.forEach((set, i) => {
+    const row = document.createElement("div"); row.className = "setRow";
+    row.innerHTML = `<input type="text" value="${set.name}" aria-label="Set name">
+      <input type="color" value="${set.bg}" title="Block color">
+      <input type="color" value="${set.fg}" title="Text color">
+      <button type="button">×</button>`;
+    const [nameI, bgI, fgI] = row.querySelectorAll("input");
+    nameI.addEventListener("input", () => {
+      const old = set.name; set.name = nameI.value;
+      for (const pin of state.pins) for (const pad of pin.pads)
+        for (const f of pad.fns) if (f.cat === old) f.cat = set.name;
+      render();
+    });
+    bgI.addEventListener("input", () => { set.bg = bgI.value; render(); });
+    fgI.addEventListener("input", () => { set.fg = fgI.value; render(); });
+    row.querySelector("button").addEventListener("click", () => {
+      state.sets.splice(i, 1); buildSets(); render();
+    });
+    wrap.appendChild(row);
+  });
+}
+$("addSet").addEventListener("click", () => {
+  state.sets.push({ name:"NewSet", bg:"#607d8b", fg:"#ffffff" });
+  buildSets(); render();
+});
+$("logo").addEventListener("input", e => { state.logo = e.target.value; render(); });
+
+// draggable splitter between chart and panel
+{
+  const main = document.querySelector("main"), sp = $("splitter");
+  const saved = localStorage.getItem("panelW");
+  if (saved) main.style.setProperty("--panelW", saved + "px");
+  sp.addEventListener("pointerdown", e => {
+    sp.classList.add("drag"); sp.setPointerCapture(e.pointerId);
+    const move = ev => {
+      const w = Math.min(900, Math.max(320, innerWidth - ev.clientX - 18));
+      main.style.setProperty("--panelW", w + "px");
+      localStorage.setItem("panelW", w);
+    };
+    const up = () => { sp.classList.remove("drag");
+      sp.removeEventListener("pointermove", move); sp.removeEventListener("pointerup", up); };
+    sp.addEventListener("pointermove", move);
+    sp.addEventListener("pointerup", up);
+  });
+}
 
 // boot: shared link wins over catalogue
 (async () => {

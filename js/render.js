@@ -1,17 +1,8 @@
 // SVG renderer simulating the WCH-MCU-Pinouts PNG design language:
 // category columns, overflow wrap lines, shared-pad sub-rows with the lead
 // anchored on one sub-row, rich-text chips, badges, dimension inset, legend.
-import { pkgById } from "./data.js";
+import { pkgById, DEFAULT_SETS } from "./data.js";
 
-export const CAT = {
-  g:["#1e9bf0","#fff","GPIO"], p:["#ff0000","#fff","Power"], n:["#424242","#fff","Ground"],
-  d:["#ff7043","#fff","SWIO"], x:["#bbdefb","#0d2a6b","XTAL"], a:["#ffc400","#111","ADC"],
-  i:["#c04df0","#fff","I2C"], s:["#0d2a6b","#fff","SPI"], u:["#ec008c","#fff","USART"],
-  t:["#00796b","#fff","Timer"], o:["#b6f000","#111","OPAMP"], r:["#ff0000","#fff","Reset"],
-  pwm:["#00bcd4","#fff","PWM"], c:["#00bfa5","#fff","CAP"], usb:["#90a4ae","#fff","USB"],
-  in:["#607d8b","#fff","Input"], out:["#37474f","#fff","Output"], lcd:["#9e9d24","#111","LCD"],
-};
-const PRIORITY = ["g","p","n","r","d","a","x","i","s","u","usb","pwm","c","t","o","in","out","lcd"];
 const FONT = "'Noto Sans Condensed','Arial Narrow',sans-serif";
 const MONO = "'DejaVu Sans Mono',monospace";
 const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -20,22 +11,15 @@ const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">"
 let CHIP_W = 132, CHIP_H = 54;
 const PITCH = () => CHIP_W + 14, LINE_H = 68;
 
-function segments(label, cat) {
-  if (cat === "g" && label[0] === "P") return [[label[0],"#ffeb3b",1],[label.slice(1),"#fff",1]];
-  if (cat === "a") { const n = label.startsWith("AE") ? 2 : 1;
-    return [[label.slice(0,n),"#1565c0",1],[label.slice(n),"#111",1]]; }
-  if (cat === "t" && /\d/.test(label[1]||"")) return [[label.slice(0,2),"#ffeb3b",.72],[label.slice(2),"#fff",1]];
-  if (cat === "o" && label.startsWith("OPA")) return [["OPA","#1565c0",1],[label.slice(3),"#111",1]];
-  return [[label, (CAT[cat]||CAT.g)[1], 1]];
-}
+let SETS = DEFAULT_SETS;
+const setOf = name => SETS.find(s => s.name === name) || { name, bg:"#78909c", fg:"#ffffff" };
 function chip(x, cy, fn, dim) {
-  const [fill] = CAT[fn.cat] || CAT.g;
+  const { bg:fill, fg } = setOf(fn.cat);
   const dash = fn.kind === "r" ? ` stroke="#222" stroke-width="2.5" stroke-dasharray="7 5"` : "";
-  const segs = segments(fn.label, fn.cat);
-  let fs = 40, total = segs.reduce((a,[t,,s]) => a + t.length * fs * .53 * s, 0);
+  let fs = 40, total = fn.label.length * fs * .53;
   if (total > CHIP_W - 14) { fs = Math.floor(fs * (CHIP_W - 14) / total); total = CHIP_W - 14; }
   const tx = x + (CHIP_W - total) / 2;
-  const tspans = segs.map(([t,c,s]) => `<tspan fill="${c}" font-size="${(fs*s).toFixed(0)}">${esc(t)}</tspan>`).join("");
+  const tspans = `<tspan fill="${fg}" font-size="${fs}">${esc(fn.label)}</tspan>`;
   return `<g opacity="${dim ? .18 : 1}"><rect x="${x}" y="${cy-CHIP_H/2}" width="${CHIP_W}" height="${CHIP_H}" rx="9" fill="${fill}"${dash}/>` +
     `<text x="${tx.toFixed(0)}" y="${(cy+fs*.36).toFixed(0)}" font-family="${FONT}" font-weight="600">${tspans}</text></g>`;
 }
@@ -57,7 +41,8 @@ function pinLines(pin, view) {
       for (const k of Object.keys(byLine).map(Number).sort((a,b)=>a-b))
         lines.push({pad:pad.name, fns:byLine[k]});
     } else {
-      fns = [...fns].sort((a,b) => PRIORITY.indexOf(a.cat) - PRIORITY.indexOf(b.cat));
+      const order = SETS.map(s => s.name);
+      fns = [...fns].sort((a,b) => order.indexOf(a.cat) - order.indexOf(b.cat));
       for (let i = 0; i < fns.length; i += 6)
         lines.push({pad:pad.name, fns:fns.slice(i,i+6).map((f,j)=>({...f,col:j}))});
     }
@@ -75,6 +60,7 @@ export function renderSVG(state, opts = {}) {
   const linesOf = p => pinLines(p, view);
   // lead spacing from tallest pin pair
   const spacing = rows <= 5 ? 140 : rows <= 8 ? 128 : 116;
+  SETS = state.sets?.length ? state.sets : DEFAULT_SETS;
   CHIP_W = state.style?.chipW || 132; CHIP_H = state.style?.chipH || 54;
   const W = 2800, headerH = 210; // IC and title exactly centered at W/2
   const leadY = i => headerH + 190 + i * spacing;
@@ -119,7 +105,7 @@ export function renderSVG(state, opts = {}) {
       out.push(`<rect x="${pkgX+pkgW}" y="${ly-13}" width="85" height="26" fill="#c9c9c9"/>` +
         `<text x="${pkgX+pkgW+42}" y="${ly+11}" text-anchor="middle" font-family="${FONT}" font-size="32" fill="#111">${pin.n}</text>`);
       (pin.badges||[]).forEach((b,j) => out.push(badge(W - (1020 + (pin.badges.length-1-j)*58), ly, b)));
-      if (pin.pill) out.push(chip(1650, ly + LINE_H, {label:pin.pill, cat:"d"}, false));
+      if (pin.pill) out.push(chip(1650, ly + LINE_H, {label:pin.pill, cat:pin.pillSet || "Debug"}, false));
       if (pin.note) out.push(`<rect x="2125" y="${ly-27}" width="205" height="54" rx="10" fill="#fff" stroke="#bbb" stroke-width="2"/>` +
         `<text x="2227" y="${ly+13}" text-anchor="middle" font-family="${FONT}" font-size="36" fill="#555">${esc(pin.note)}</text>`);
     }
@@ -136,9 +122,9 @@ export function renderSVG(state, opts = {}) {
     const cx = 855 - PITCH() + CHIP_W/2, y1 = leadY(i1) + CHIP_H/2, y2 = leadY(i2) - CHIP_H/2, my = (y1+y2)/2;
     out.push(`<line x1="${cx}" y1="${y1}" x2="${cx}" y2="${my-16}" stroke="#111" stroke-width="3"/>` +
       `<line x1="${cx}" y1="${my+16}" x2="${cx}" y2="${y2}" stroke="#111" stroke-width="3"/>` +
-      `<rect x="${cx-34}" y="${my-16}" width="68" height="32" fill="#bbdefb" stroke="#111" stroke-width="3"/>` +
+      `<rect x="${cx-34}" y="${my-16}" width="68" height="32" fill="${esc(a.color || "#bbdefb")}" stroke="#111" stroke-width="3"/>` +
       `<line x1="${cx-34}" y1="${my}" x2="${cx+34}" y2="${my}" stroke="#111" stroke-width="3"/>` +
-      `<text x="${cx-52}" y="${my+14}" text-anchor="end" font-family="${FONT}" font-size="42" fill="#0d2a6b">${esc(a.label)}</text>`);
+      `<text x="${cx-52}" y="${my+14}" text-anchor="end" font-family="${FONT}" font-size="42" fill="${esc(a.labelColor || "#0d2a6b")}">${esc(a.label)}</text>`);
   }
   // package body
   const midY = (pkgTop + pkgBot) / 2;
@@ -188,13 +174,12 @@ export function renderSVG(state, opts = {}) {
     out.push(`<text x="${bx+bw+230}" y="${by+40}" font-family="${FONT}" font-size="38" fill="${dim}">lead width ${esc(pkg.lead)}</text>`);
   }
   // legend + spec + CC
-  const legendCats = PRIORITY.filter(c => usedCats.has(c) && c !== "n");
+  const legendCats = SETS.map(s => s.name).filter(c => usedCats.has(c) && c !== "Ground");
   const hasRemap = view === "full" && state.pins.some(p => p.pads.some(pd => pd.fns.some(f => f.kind === "r")));
   const legendW = legendCats.length * (CHIP_W + 14) - 14 + (hasRemap ? 154 : 0);
   let x = (W - legendW) / 2;
-  for (const cat of PRIORITY) {
-    if (!usedCats.has(cat) || cat === "n") continue;
-    const label = CAT[cat][2], w = CHIP_W;
+  for (const cat of legendCats) {
+    const label = cat, w = CHIP_W;
     out.push(chip(x, legendY + 27, {label, cat}, false));
     x += w + 14;
   }

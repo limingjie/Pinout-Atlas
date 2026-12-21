@@ -21,7 +21,7 @@ button:hover,.fileBtn:hover{background:#2a3a48}
 
 /* Side by side, fitted to a 14" laptop viewport: chart left (always visible),
    editor panel right with its own scroll. */
-main{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) 460px;gap:14px;
+main{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) 8px var(--panelW,460px);gap:6px;
   padding:14px 18px}
 #chartWrap{background:var(--card);border:1px solid var(--line);border-radius:14px;
   padding:12px;display:flex;flex-direction:column;min-height:0}
@@ -53,3 +53,10 @@ code{background:#eaf1f7;border-radius:4px;padding:1px 5px}
 }
 
 label.check{flex-direction:row;align-items:center;gap:8px;font-size:14px;color:var(--ink)}
+
+#splitter{cursor:col-resize;border-radius:4px;background:var(--line)}
+#splitter:hover,#splitter.drag{background:var(--accent)}
+.setRow{display:flex;gap:8px;align-items:center;margin-bottom:6px}
+.setRow input[type=text]{flex:1}
+.setRow input[type=color]{width:44px;height:36px;padding:2px}
+@media(max-width:1020px){#splitter{display:none}}

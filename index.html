@@ -25,6 +25,7 @@
     <p id="status" class="muted"></p>
   </section>
 
+  <div id="splitter" title="Drag to resize"></div>
   <aside id="panel">
     <section class="step">
       <h2><span>1</span> Choose</h2>
@@ -44,7 +45,10 @@
         <label>Package <select id="pkg"></select></label>
       </div>
       <p id="pkgInfo" class="muted"></p>
-      <label>Package marking <input id="marking" title="Lines separated by /"></label>
+      <div class="row">
+        <label class="grow">Package marking <input id="marking" title="Lines separated by /"></label>
+        <label>Logo text <input id="logo" size="8"></label>
+      </div>
       <label>Spec strip <input id="spec"></label>
       <label class="check"><input id="showFootprint" type="checkbox" checked>
         Show footprint dimensions</label>
@@ -53,6 +57,12 @@
         <label>Block height <input id="chipH" type="number" min="36" max="80" step="2"></label>
       </div>
 
+      <h3>Function sets</h3>
+      <p class="muted">Your sets, your colors. Assign in pin text as
+        <code>Timer:T1CH2</code>; no prefix = Default set.</p>
+      <div id="setRows"></div>
+      <button id="addSet" type="button">+ Add set</button>
+
       <h3>Annotations</h3>
       <p class="muted">External components between two pins, e.g. crystal on OSCI/OSCO.</p>
       <div id="annotationRows"></div>
@@ -60,10 +70,10 @@
 
       <h3>Pins</h3>
       <p class="muted">One line per pad (shared pads = extra lines):
-        <code>PD5 | A5 UTX T2CH4_* URX_*</code><br>
+        <code>GPIO:PD5 | ADC:A5 USART:UTX Timer:T2CH4_* USART:URX_*</code><br>
         trailing <code>*</code>/<code>_</code> = remap. Badges: <code>IO A 5V P G</code>.</p>
       <table id="pinTable">
-        <thead><tr><th>Pin</th><th>Badges</th><th>Pads &amp; functions</th><th>Note</th></tr></thead>
+        <thead><tr><th>Pin</th><th>Badges</th><th>Pads &amp; functions</th><th>Note</th><th>Pill</th><th>Lead row</th></tr></thead>
         <tbody></tbody>
       </table>
     </section>
