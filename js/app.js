@@ -506,7 +506,7 @@ function buildEditor() {
   $("showFootprint").checked = state.showFootprint !== false;
   $("showLegend").checked = state.showLegend !== false;
   $("showNoRemapBadge").checked = state.showNoRemapBadge !== false;
-  $("leadColor").value = state.style?.leadColor || "Shiny gold";
+  $("leadColor").value = state.style?.leadColor || "Silver";
   $("pkgColor").value = state.style?.pkgColor || "Black";
   $("chipW").value = state.style?.chipW || 132;
   $("chipH").value = state.style?.chipH || 54;

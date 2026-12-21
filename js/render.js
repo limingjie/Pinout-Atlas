@@ -50,7 +50,7 @@ export const LEAD_COLORS = {
 export const PKG_COLORS = {
   "Black":"#111111", "Charcoal":"#2b2b2b", "Dark blue":"#1a237e",
   "Dark green":"#1b3a2a", "White":"#f5f5f5" };
-const leadFill = st => LEAD_COLORS[st?.style?.leadColor] || "url(#leadGrad)";
+const leadFill = st => LEAD_COLORS[st?.style?.leadColor] || "#c0c0c0";
 const pkgFill = st => PKG_COLORS[st?.style?.pkgColor] || "#111111";
 const silkFill = st => (st?.style?.pkgColor === "White" ? "#111111" : "#ffffff");
 const GRAD = `<defs><linearGradient id="leadGrad" x1="0" y1="0" x2="0" y2="1">` +
@@ -267,8 +267,8 @@ export function renderSVG(state, opts = {}) {
       ? fn0 - col * PITCH()
       : W - (fn0 - col * PITCH()) - CHIP_W;
     lines.forEach((ln, li) => {
-      const fill = lines.length > 1 && li % 2 === 0 ? "#c4c4c4" : "#d8d8d8";
-      out.push(`<rect x="${bx0}" y="${(top+li*LINE_H+2).toFixed(0)}" width="${bx1-bx0}" height="${LINE_H-4}" fill="${fill}" stroke="#a8a8a8" stroke-width="1.5"/>`);
+      const fill = lines.length > 1 && li % 2 === 0 ? "#d9d9d9" : "#e6e6e6";
+      out.push(`<rect x="${bx0}" y="${(top+li*LINE_H+2).toFixed(0)}" width="${bx1-bx0}" height="${LINE_H-4}" fill="${fill}" stroke="#c9c9c9" stroke-width="1.5"/>`);
       const cy = top + li * LINE_H + LINE_H / 2;
       ln.badges.forEach((b, j) => out.push(badge(
         side === "L" ? badge0 - (ln.badges.length - 1 - j) * BP
@@ -391,6 +391,6 @@ export function renderSVG(state, opts = {}) {
     W / 2 - specHalf, footLeft));
   const cropW = W - cropX * 2;
   out[0] = `<svg xmlns="http://www.w3.org/2000/svg" width="${cropW.toFixed(0)}" height="${H.toFixed(0)}" viewBox="${cropX.toFixed(0)} 0 ${cropW.toFixed(0)} ${H.toFixed(0)}">`;
-  out.splice(2, 0, `<rect x="${(cropX + 2).toFixed(0)}" y="2" width="${(cropW - 4).toFixed(0)}" height="${(H - 4).toFixed(0)}" fill="none" stroke="#9fb2c1" stroke-width="3"/>`);
+  out.splice(2, 0, `<rect x="${(cropX + 2).toFixed(0)}" y="2" width="${(cropW - 4).toFixed(0)}" height="${(H - 4).toFixed(0)}" fill="none" stroke="#5b6b7a" stroke-width="4"/>`);
   return out.join("\n");
 }

@@ -105,7 +105,7 @@ await test("chart canvas crops to content with a boundary", () => {
   const svg = renderSVG(s, { view: "full" });
   const w = +svg.match(/width="(\d+)"/)[1];
   assert(w < 1700, `74HC00 width ${w}, was 2800`);
-  assert(svg.includes('stroke="#9fb2c1"'), "boundary border");
+  assert(svg.includes('stroke="#5b6b7a"'), "boundary border");
 });
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
