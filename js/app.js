@@ -126,13 +126,35 @@ function chipEditor(pin, ri, ci, block) {
     document.querySelector(".chipEditor input:not([type=checkbox])")?.focus();
   };
   input.addEventListener("keydown", e => {
-    if (e.key === "Enter") commit(true);
+    if (e.key === "Enter" || e.key === " ") { e.preventDefault(); commit(true); }
+    if (e.key === "Tab") { // cycle function set without leaving the chip
+      e.preventDefault();
+      const names = state.sets.map(s => s.name);
+      sel.value = names[(names.indexOf(sel.value) + (e.shiftKey ? -1 : 1) + names.length) % names.length];
+      paint();
+    }
     if (e.key === "Escape") { editing = null; buildPins(); }
   });
   sel.addEventListener("change", () => { paint(); input.focus(); });
   wrap.append(sel, input, remap);
   requestAnimationFrame(paint);
   return wrap;
+}
+function dropBlock(e, pin, ri, ci) {
+  const d = JSON.parse(e.dataTransfer.getData("text/plain"));
+  const from = state.pins.find(p => p.n === d.pin);
+  if (!from) return;
+  const [moved] = from.rows[d.ri].splice(d.ci, 1);
+  if (!moved) return;
+  const row = pin.rows[ri];
+  if (row.lead && !moved.badge && !moved.comment) { from.rows[d.ri].splice(d.ci, 0, moved); return; }
+  row.splice(Math.min(ci, row.length), 0, moved);
+  // badges only at the beginning, comment only at the end
+  const sorted = [...row.filter(b => b.badge),
+                  ...row.filter(b => !b.badge && !b.comment),
+                  ...row.filter(b => b.comment)];
+  row.length = 0; row.push(...sorted);
+  buildPins(); render();
 }
 function buildPins() {
   normalizeState(state);
@@ -191,12 +213,8 @@ function buildPins() {
           e.dataTransfer.setData("text/plain", JSON.stringify({ pin: pin.n, ri, ci })));
         chip.addEventListener("dragover", e => e.preventDefault());
         chip.addEventListener("drop", e => {
-          e.preventDefault();
-          const d = JSON.parse(e.dataTransfer.getData("text/plain"));
-          if (d.pin !== pin.n) return;
-          const [moved] = pin.rows[d.ri].splice(d.ci, 1);
-          pin.rows[ri].splice(ci, 0, moved);
-          buildPins(); render();
+          e.preventDefault(); e.stopPropagation();
+          dropBlock(e, pin, ri, ci);
         });
         rowEl.appendChild(chip);
       });
@@ -239,9 +257,8 @@ function buildPins() {
       });
       mk("↵", "Break: new row below", () => {
         pin.rows.splice(ri + 1, 0, []); buildPins(); render(); });
-      if (pin.rows.length > 1)
-        mk("− row", "Remove this row", () => {
-          pin.rows.splice(ri, 1); buildPins(); render(); });
+      rowEl.addEventListener("dragover", e => e.preventDefault());
+      rowEl.addEventListener("drop", e => { e.preventDefault(); dropBlock(e, pin, ri, row.length); });
       rowEl.appendChild(tools);
       card.appendChild(rowEl);
     });
