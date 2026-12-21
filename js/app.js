@@ -1,5 +1,5 @@
 import { PACKAGES, CATALOGUE, blankPart, pkgById, DEFAULT_SETS, GENERIC_EXAMPLE, normalizeState } from "./data.js";
-import { renderSVG, renderPackagePreview } from "./render.js";
+import { renderSVG, renderPackagePreview, LEAD_COLORS, PKG_COLORS } from "./render.js";
 import { encodeState, decodeState } from "./codec.js";
 
 const $ = id => document.getElementById(id);
@@ -504,6 +504,8 @@ function buildEditor() {
   $("showFootprint").checked = state.showFootprint !== false;
   $("showLegend").checked = state.showLegend !== false;
   $("showNoRemapBadge").checked = state.showNoRemapBadge !== false;
+  $("leadColor").value = state.style?.leadColor || "Shiny gold";
+  $("pkgColor").value = state.style?.pkgColor || "Black";
   $("chipW").value = state.style?.chipW || 132;
   $("chipH").value = state.style?.chipH || 54;
   syncCustomPkg();
@@ -681,3 +683,12 @@ $("pinBuilder").addEventListener("keydown", e => {
   if (k === "z" && !e.shiftKey) { e.preventDefault(); undo(); }
   else if ((k === "z" && e.shiftKey) || k === "y") { e.preventDefault(); redo(); }
 });
+
+for (const [id, colors, key] of [["leadColor", LEAD_COLORS, "leadColor"],
+                                 ["pkgColor", PKG_COLORS, "pkgColor"]]) {
+  const sel = $(id);
+  sel.innerHTML = Object.keys(colors).map(n => `<option>${n}</option>`).join("");
+  sel.addEventListener("change", e => {
+    state.style = { ...(state.style || {}), [key]: e.target.value }; render();
+  });
+}

@@ -44,9 +44,23 @@ function pinLines(pin, view) {
   }));
 }
 
+export const LEAD_COLORS = {
+  "Shiny gold":"url(#leadGrad)", "Gold":"#d4a017", "Silver":"#c0c0c0",
+  "Warm silver":"#c9bfae", "Copper":"#b87333" };
+export const PKG_COLORS = {
+  "Black":"#111111", "Charcoal":"#2b2b2b", "Dark blue":"#1a237e",
+  "Dark green":"#1b3a2a", "White":"#f5f5f5" };
+const leadFill = st => LEAD_COLORS[st?.style?.leadColor] || "url(#leadGrad)";
+const pkgFill = st => PKG_COLORS[st?.style?.pkgColor] || "#111111";
+const silkFill = st => (st?.style?.pkgColor === "White" ? "#111111" : "#ffffff");
+const GRAD = `<defs><linearGradient id="leadGrad" x1="0" y1="0" x2="0" y2="1">` +
+  `<stop offset="0" stop-color="#f6e27a"/><stop offset=".45" stop-color="#d4af37"/>` +
+  `<stop offset=".55" stop-color="#aa771c"/><stop offset="1" stop-color="#f6e27a"/>` +
+  `</linearGradient></defs>`;
+
 // Package dimension drawing: true proportions, values only (mm).
 // bx,by = body top-left; S = px per mm; per = leads per side.
-function footprintGroup(pkg, label, per, bx, by, S) {
+function footprintGroup(pkg, label, per, bx, by, S, colors = {}) {
   const parts = [];
   const _n = s => parseFloat(String(s).match(/[\d.]+/)?.[0] || 0);
   const _bw = _n(pkg.body), _bl = parseFloat(String(pkg.body).match(/[\d.]+/g)?.[1] || _bw);
@@ -84,21 +98,34 @@ function footprintGroup(pkg, label, per, bx, by, S) {
       return line +
       `<text x="${x+24}" y="${(y1+y2)/2}" font-family="${FONT}" font-size="${fs}" fill="${dim}" transform="rotate(-90 ${x+24} ${(y1+y2)/2})" text-anchor="middle">${label}</text>`;
     };
-    const isDIP = /^DIP/i.test(label);
+    const isDIP = /^DIP/i.test(label), isQFN = /^(QFN|DFN)/i.test(label);
     const shoulderW = isDIP ? Math.min(pitch * .72, 1.55) * S : 0;
     const shoulderLen = isDIP ? stub * .55 : 0;
-    for (let k = 0; k < per; k++) {
-      let s = `<rect x="${(leadX(k)-leadW*S/2).toFixed(1)}" y="${(by-stub).toFixed(1)}" width="${(leadW*S).toFixed(1)}" height="${stub.toFixed(1)}" fill="#d4a017"/>` +
-              `<rect x="${(leadX(k)-leadW*S/2).toFixed(1)}" y="${(by+bh).toFixed(1)}" width="${(leadW*S).toFixed(1)}" height="${stub.toFixed(1)}" fill="#d4a017"/>`;
+    for (let k = 0; k < (isQFN ? 0 : per); k++) {
+      let s = `<rect x="${(leadX(k)-leadW*S/2).toFixed(1)}" y="${(by-stub).toFixed(1)}" width="${(leadW*S).toFixed(1)}" height="${stub.toFixed(1)}" fill="${colors.lead || 'url(#leadGrad)'}"/>` +
+              `<rect x="${(leadX(k)-leadW*S/2).toFixed(1)}" y="${(by+bh).toFixed(1)}" width="${(leadW*S).toFixed(1)}" height="${stub.toFixed(1)}" fill="${colors.lead || 'url(#leadGrad)'}"/>`;
       if (isDIP) // wide shoulder at body, narrow leg beyond the bend
-        s += `<rect x="${(leadX(k)-shoulderW/2).toFixed(1)}" y="${(by-shoulderLen).toFixed(1)}" width="${shoulderW.toFixed(1)}" height="${shoulderLen.toFixed(1)}" fill="#b8860b"/>` +
-             `<rect x="${(leadX(k)-shoulderW/2).toFixed(1)}" y="${(by+bh).toFixed(1)}" width="${shoulderW.toFixed(1)}" height="${shoulderLen.toFixed(1)}" fill="#b8860b"/>`;
+        s += `<rect x="${(leadX(k)-shoulderW/2).toFixed(1)}" y="${(by-shoulderLen).toFixed(1)}" width="${shoulderW.toFixed(1)}" height="${shoulderLen.toFixed(1)}" fill="${colors.leadDark || '#aa771c'}"/>` +
+             `<rect x="${(leadX(k)-shoulderW/2).toFixed(1)}" y="${(by+bh).toFixed(1)}" width="${shoulderW.toFixed(1)}" height="${shoulderLen.toFixed(1)}" fill="${colors.leadDark || '#aa771c'}"/>`;
       parts.push(s);
     }
-    parts.push(`<rect x="${bx}" y="${by}" width="${bw.toFixed(1)}" height="${bh.toFixed(1)}" fill="#111"/>` +
+    if (isQFN) { // pads on all four sides, no rotation
+      const side = Math.max(1, Math.round((pkg.pins || per * 2) / 4));
+      const pad = (x, y, w, h) => parts.push(
+        `<rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${w.toFixed(1)}" height="${h.toFixed(1)}" fill="${colors.lead || 'url(#leadGrad)'}"/>`);
+      for (let k = 0; k < side; k++) {
+        const cx = bx + bw/2 - (side-1)*pitch*S/2 + k*pitch*S;
+        const cy = by + bh/2 - (side-1)*pitch*S/2 + k*pitch*S;
+        pad(cx-leadW*S/2, by-stub, leadW*S, stub);
+        pad(cx-leadW*S/2, by+bh, leadW*S, stub);
+        pad(bx-stub, cy-leadW*S/2, stub, leadW*S);
+        pad(bx+bw, cy-leadW*S/2, stub, leadW*S);
+      }
+    }
+    parts.push(`<rect x="${bx}" y="${by}" width="${bw.toFixed(1)}" height="${bh.toFixed(1)}" fill="${colors.pkg || "#111"}"/>` +
       (isDIP ? `<circle cx="${bx}" cy="${by+bh/2}" r="${Math.min(26, bh/4).toFixed(0)}" fill="#fff"/>`
              : `<circle cx="${bx+22}" cy="${by+bh-22}" r="9" fill="#fff"/>`) +
-      `<text x="${bx+bw/2}" y="${by+bh/2+11}" text-anchor="middle" font-family="${FONT}" font-size="30" fill="#fff">${esc(label)}</text>`);
+      `<text x="${bx+bw/2}" y="${by+bh/2+11}" text-anchor="middle" font-family="${FONT}" font-size="30" fill="${colors.silk || "#fff"}">${esc(label)}</text>`);
     // extension lines: exactly where each dimension starts and ends
     const ext = (x1,y1,x2,y2) =>
       `<line x1="${x1.toFixed(1)}" y1="${y1.toFixed(1)}" x2="${x2.toFixed(1)}" y2="${y2.toFixed(1)}"/>`;
@@ -140,8 +167,9 @@ export function renderPackagePreview(state) {
   const S = Math.min(64, 380 / Math.max(_n(pkg.span) || _n(pkg.body), 1), 420 / Math.max(bl, 1));
   const per = Math.max(1, Math.ceil((pkg.pins || state.pins.length) / 2));
   const w = bl * S + 240, h = (_n(pkg.span) || _n(pkg.body)) * S + 210;
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w.toFixed(0)} ${h.toFixed(0)}" width="100%">` +
-    footprintGroup(pkg, state.pkg, per, 70, 84, S) + "</svg>";
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w.toFixed(0)} ${h.toFixed(0)}" width="100%">` + GRAD +
+    footprintGroup(pkg, state.pkg, per, 70, 84, S,
+      { lead:leadFill(state), pkg:pkgFill(state), silk:silkFill(state) }) + "</svg>";
 }
 
 export function renderSVG(state, opts = {}) {
@@ -190,7 +218,7 @@ export function renderSVG(state, opts = {}) {
         pkgX = W/2 - pkgW/2;
   const out = [`<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H.toFixed(0)}" viewBox="0 0 ${W} ${H.toFixed(0)}">`,
     `<title>${esc(state.part)} pinout (${esc(state.pkg)})</title>`,
-    `<rect width="${W}" height="${H.toFixed(0)}" fill="#fff"/>`];
+    `<rect width="${W}" height="${H.toFixed(0)}" fill="#fff"/>`, GRAD];
   // header: part title only, centered
   out.push(    `<text x="${W/2}" y="104" text-anchor="middle" font-family="${FONT}" font-size="104" fill="#111" letter-spacing="-3">${esc(state.part)}</text>`);
   if (view !== "full" && state.showNoRemapBadge !== false)
@@ -227,8 +255,8 @@ export function renderSVG(state, opts = {}) {
       ? fn0 - col * PITCH()
       : W - (fn0 - col * PITCH()) - CHIP_W;
     lines.forEach((ln, li) => {
-      const fill = lines.length > 1 && li % 2 === 0 ? "#d9d9d9" : "#e6e6e6";
-      out.push(`<rect x="${bx0}" y="${(top+li*LINE_H+2).toFixed(0)}" width="${bx1-bx0}" height="${LINE_H-4}" fill="${fill}"/>`);
+      const fill = lines.length > 1 && li % 2 === 0 ? "#c4c4c4" : "#d8d8d8";
+      out.push(`<rect x="${bx0}" y="${(top+li*LINE_H+2).toFixed(0)}" width="${bx1-bx0}" height="${LINE_H-4}" fill="${fill}" stroke="#a8a8a8" stroke-width="1.5"/>`);
       const cy = top + li * LINE_H + LINE_H / 2;
       ln.badges.forEach((b, j) => out.push(badge(
         side === "L" ? badge0 - (ln.badges.length - 1 - j) * BP
@@ -250,10 +278,10 @@ export function renderSVG(state, opts = {}) {
     const ly = leadY(i);
     const stubH = 40;
     if (side === "L")
-      out.push(`<rect x="${bandEndL.toFixed(0)}" y="${ly-stubH/2}" width="${stubW}" height="${stubH}" fill="#d4a017"/>` +
+      out.push(`<rect x="${bandEndL.toFixed(0)}" y="${ly-stubH/2}" width="${stubW}" height="${stubH}" fill="${leadFill(state)}"/>` +
         `<text x="${(bandEndL+stubW/2).toFixed(0)}" y="${ly+11}" text-anchor="middle" font-family="${FONT}" font-size="30" fill="#111">${pin.n}</text>`);
     else
-      out.push(`<rect x="${(pkgX+pkgW).toFixed(0)}" y="${ly-stubH/2}" width="${stubW}" height="${stubH}" fill="#d4a017"/>` +
+      out.push(`<rect x="${(pkgX+pkgW).toFixed(0)}" y="${ly-stubH/2}" width="${stubW}" height="${stubH}" fill="${leadFill(state)}"/>` +
         `<text x="${(pkgX+pkgW+stubW/2).toFixed(0)}" y="${ly+11}" text-anchor="middle" font-family="${FONT}" font-size="30" fill="#111">${pin.n}</text>`);
     return { top, lines };
   };
@@ -278,30 +306,38 @@ export function renderSVG(state, opts = {}) {
   const silkFs = Math.max(20, Math.min(54,
     (pkgW - 24) / Math.max(1, ...silk.map(s => s.length)) / 0.58,
     (pkgBot - pkgTop - 70) / Math.max(1, silk.length) / 1.25));
-  out.push(`<rect x="${pkgX}" y="${pkgTop}" width="${pkgW}" height="${pkgBot-pkgTop}" fill="#111"/>` +
+  out.push(`<rect x="${pkgX}" y="${pkgTop}" width="${pkgW}" height="${pkgBot-pkgTop}" fill="${pkgFill(state)}"/>` +
     (/^DIP/i.test(state.pkg)
-      ? `<circle cx="${W/2}" cy="${pkgTop}" r="${Math.min(34, pkgW/5).toFixed(0)}" fill="#fff"/>`
-      : `<circle cx="${pkgX+34}" cy="${pkgTop+34}" r="14" fill="#fff"/>`) +
-    silk.map((m,i) => `<text x="${W/2}" y="${(midY + (i-(silk.length-1)/2)*silkFs*1.25 + silkFs*.36).toFixed(0)}" text-anchor="middle" font-family="${FONT}" font-size="${silkFs.toFixed(0)}" fill="#fff">${esc(m)}</text>`).join(""));
+      ? `<circle cx="${W/2}" cy="${pkgTop}" r="${Math.min(34, pkgW/5).toFixed(0)}" fill="${silkFill(state)}"/>`
+      : `<circle cx="${pkgX+34}" cy="${pkgTop+34}" r="14" fill="${silkFill(state)}"/>`) +
+    silk.map((m,i) => `<text x="${W/2}" y="${(midY + (i-(silk.length-1)/2)*silkFs*1.25 + silkFs*.36).toFixed(0)}" text-anchor="middle" font-family="${FONT}" font-size="${silkFs.toFixed(0)}" fill="${silkFill(state)}">${esc(m)}</text>`).join(""));
   if (showFoot)
     out.push(footprintGroup(pkg, state.pkg, Math.max(1, half),
-      contentX + 64, footY + 92, footScale));
+      contentX + 64, footY + 92, footScale,
+      { lead:leadFill(state), pkg:pkgFill(state), silk:silkFill(state) }));
   // Footer row: footprint left, legend/spec right of it — never overlapping.
   // Legend shifts right (not centred) when footprint is wide; wraps if needed.
   const legendCats = state.showLegend === false ? [] :
     SETS.map(s => s.name).filter(c => usedCats.has(c) && c !== "Ground");
   const hasRemap = state.showLegend !== false && view === "full" && state.pins.some(p => p.rows.flat().some(f => f.kind === "r"));
-  const footRight = showFoot ? contentX + 64 + _bl * footScale + 150 : contentX;
-  const availX = Math.max(contentX, footRight + 40), availW = (W - contentX) - availX;
   const items = [...legendCats.map(c => ({label:c, cat:c})),
                  ...(hasRemap ? [{label:"Remap", remap:true}] : [])];
+  const footRight = showFoot ? contentX + 64 + _bl * footScale + 150 : contentX;
+  const legendTotalW = items.length * (CHIP_W + 14) - 14;
+  const specTotalW = String(state.spec || "").length * 19;
+  const blockW = Math.max(legendTotalW, specTotalW);
+  const centredX = (W - blockW) / 2;
+  const availX = centredX > footRight + 40 ? contentX : Math.max(contentX, footRight + 40);
+  const availW = (W - contentX) - availX;
   const perRow = Math.max(1, Math.floor((availW + 14) / (CHIP_W + 14)));
+  const rowsTotal = Math.max(1, Math.ceil(items.length / perRow));
+  const vOff = Math.max(0, (Math.max(footH, 260) - (rowsTotal * 68 + 60)) / 2);
   items.forEach((it, i) => {
     const row = Math.floor(i / perRow), col = i % perRow;
     const rowCount = Math.min(perRow, items.length - row * perRow);
     const rowW = rowCount * (CHIP_W + 14) - 14;
     const x = availX + Math.max(0, (availW - rowW) / 2) + col * (CHIP_W + 14);
-    const y = legendY + row * 68;
+    const y = legendY + row * 68 + vOff;
     out.push(it.remap
       ? `<rect x="${x.toFixed(0)}" y="${y}" width="${CHIP_W}" height="54" rx="9" fill="#fff" stroke="#222" stroke-width="2.5" stroke-dasharray="7 5"/>` +
         `<text x="${(x+CHIP_W/2).toFixed(0)}" y="${y+40}" text-anchor="middle" font-family="${FONT}" font-size="40" fill="#111">Remap</text>`
@@ -309,7 +345,7 @@ export function renderSVG(state, opts = {}) {
   });
   const legendRows = Math.max(1, Math.ceil(items.length / perRow));
   if (state.spec)
-    out.push(`<text x="${(availX+availW/2).toFixed(0)}" y="${legendY + legendRows*68 + 44}" text-anchor="middle" font-family="${FONT}" font-size="38" fill="#111">${esc(state.spec)}</text>`);
+    out.push(`<text x="${(availX+availW/2).toFixed(0)}" y="${legendY + vOff + legendRows*68 + 44}" text-anchor="middle" font-family="${FONT}" font-size="38" fill="#111">${esc(state.spec)}</text>`);
   out.push("</svg>");
   // Crop to content (symmetric, so centre stays exact) + clear boundary.
   const titleHalf = String(state.part).length * 30 + 30;

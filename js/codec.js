@@ -24,7 +24,8 @@ export function pack(state) {
   return [
     state.part, state.pkg, state.marking || [], state.logo || "", state.spec || "",
     state.view === "no-remap" ? 1 : 0,
-    state.style ? [state.style.chipW || 0, state.style.chipH || 0] : 0,
+    state.style ? trim([state.style.chipW || 0, state.style.chipH || 0,
+      state.style.leadColor || "", state.style.pkgColor || ""]) : 0,
     (state.showFootprint === false ? 1 : 0) | (state.showLegend === false ? 2 : 0) | (state.showNoRemapBadge === false ? 4 : 0),
     isDefaultSets ? 0 : libMask !== null && isLibrarySubset ? libMask : isLibrarySubset ? libIdx : sets.map(s => [s.name, s.bg.replace("#",""), s.fg.replace("#","")]),
     state.pkgCustom ? [state.pkgCustom.pins, state.pkgCustom.bodyW, state.pkgCustom.bodyL,
@@ -49,7 +50,8 @@ export function unpack(a) {
   return {
     part:a[0], pkg:a[1], marking:a[2], logo:a[3], spec:a[4],
     view: a[5] ? "no-remap" : "full",
-    style: a[6] ? { chipW:a[6][0] || undefined, chipH:a[6][1] || undefined } : undefined,
+    style: a[6] ? { chipW:a[6][0] || undefined, chipH:a[6][1] || undefined,
+      leadColor:a[6][2] || undefined, pkgColor:a[6][3] || undefined } : undefined,
     showFootprint: !(a[7] & 1), showLegend: !(a[7] & 2), showNoRemapBadge: !(a[7] & 4), sets,
     pkgCustom: a[9] ? { pins:a[9][0], bodyW:a[9][1], bodyL:a[9][2],
                         span:a[9][3], pitch:a[9][4], lead:a[9][5] } : undefined,
