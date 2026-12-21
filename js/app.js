@@ -378,3 +378,13 @@ $("openFile").addEventListener("change", async e => {
   }
   load(GENERIC_EXAMPLE); // default: generic example, no specific part
 })();
+
+// Accordion: opening a step auto-collapses the others.
+document.querySelectorAll("details.step").forEach(step => {
+  step.addEventListener("toggle", () => {
+    if (!step.open) return;
+    document.querySelectorAll("details.step").forEach(other => {
+      if (other !== step) other.open = false;
+    });
+  });
+});
