@@ -139,28 +139,35 @@ function footprintGroup(pkg, label, per, bx, by, S, colors = {}) {
     // extension lines: exactly where each dimension starts and ends
     const ext = (x1,y1,x2,y2) =>
       `<line x1="${x1.toFixed(1)}" y1="${y1.toFixed(1)}" x2="${x2.toFixed(1)}" y2="${y2.toFixed(1)}"/>`;
-    const dimY = by + bh + stub + 44, lastX = leadX(per - 1);
+    // Pitch / lead-width dimensions anchor on the actual bottom leads,
+    // so asymmetric packages (SOT-23-3: leads 2 pitches apart) measure
+    // the real same-side spacing, not the underlying grid pitch.
+    const botPos = k => posB ? posB[k] : k;
+    const pitchX0 = leadXb(0), pitchX1 = botN > 1 ? leadXb(1) : pitchX0;
+    const pitchVal = botN > 1 ? (botPos(1) - botPos(0)) * pitch : pitch;
+    const dimY = by + bh + stub + 44, lastX = leadXb(botN - 1);
     parts.push(`<g stroke="${dim}" stroke-width="1.4" stroke-dasharray="5 4">` +
       ext(bx, by-leadLen-8, bx, by-leadLen-44) + ext(bx+bw, by-leadLen-8, bx+bw, by-leadLen-44) +   // length
       ext(bx+bw+8, by, bx+bw+44, by) + ext(bx+bw+8, by+bh, bx+bw+44, by+bh) +                       // body width
       (sameSpan ? "" : ext(bx+bw+8, by-leadLen, bx+bw+124, by-leadLen) +
       ext(bx+bw+8, by+bh+leadLen, bx+bw+124, by+bh+leadLen)) +                                      // span
-      (per > 1 ? ext(leadX(0), by+bh+stub+6, leadX(0), dimY+14) +
-                 ext(leadX(1), by+bh+stub+6, leadX(1), dimY+14) : "") +                         // pitch
+      (botN > 1 ? ext(pitchX0, by+bh+stub+6, pitchX0, dimY+14) +
+                 ext(pitchX1, by+bh+stub+6, pitchX1, dimY+14) : "") +                         // pitch
       ext(lastX-leadW*S/2, by+bh+stub+6, lastX-leadW*S/2, dimY+14) +
       ext(lastX+leadW*S/2, by+bh+stub+6, lastX+leadW*S/2, dimY+14) +                             // lead width
       `</g>`);
     parts.push(hDim(bx, bx+bw, by-leadLen-30, bodyL + " mm"));               // length
     parts.push(vDim(by, by+bh, bx+bw+34, bodyW + " mm"));                    // body width
     if (!sameSpan) parts.push(vDim(by-leadLen, by+bh+leadLen, bx+bw+112, span + " mm")); // incl. leads
-    // pitch on the first pair of leads, lead width on the last lead
-    const last = leadX(per - 1), dimLineY = by + bh + stub + 30;
-    const pitchCx = per > 1 ? (leadX(0) + leadX(1)) / 2 : 0;
-    const collide = per > 1 && Math.abs(last - pitchCx) < 210;
-    if (per > 1) parts.push(collide
-      ? hDim(leadX(0), leadX(1), dimLineY, pitch + " mm", true, "end", leadX(1) - 6)
-      : hDim(leadX(0), leadX(1), dimLineY, pitch + " mm", true));
-    const leadDimY = per <= 3 ? dimLineY + 56 : dimLineY;
+    // pitch on the first pair of bottom leads, lead width on the last one
+    const last = lastX, dimLineY = by + bh + stub + 30;
+    const pitchCx = botN > 1 ? (pitchX0 + pitchX1) / 2 : 0;
+    const collide = botN > 1 && Math.abs(last - pitchCx) < 210;
+    const pitchLabel = (Math.round(pitchVal * 100) / 100) + " mm";
+    if (botN > 1) parts.push(collide
+      ? hDim(pitchX0, pitchX1, dimLineY, pitchLabel, true, "end", pitchX1 - 6)
+      : hDim(pitchX0, pitchX1, dimLineY, pitchLabel, true));
+    const leadDimY = botN <= 3 ? dimLineY + 56 : dimLineY;
     parts.push(collide
       ? hDim(last-leadW*S/2, last+leadW*S/2, leadDimY, leadW + " mm", true, "start", last + leadW*S/2 + 6)
       : hDim(last-leadW*S/2, last+leadW*S/2, leadDimY, leadW + " mm", true));
