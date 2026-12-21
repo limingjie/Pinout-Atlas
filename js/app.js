@@ -332,13 +332,9 @@ const download = (name, blob) => {
   a.href = URL.createObjectURL(blob); a.download = name; a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 4000);
 };
-async function svgWithData() {
-  const frag = await encodeState({ ...state, view });
-  return renderSVG(state, { view }).replace("</svg>",
-    `<metadata>${JSON.stringify({ pinoutAtlas: frag })}</metadata></svg>`);
-}
+const svgText = () => renderSVG(state, { view });
 $("dlSvg").addEventListener("click", async () =>
-  download(`${state.part}_pinout.svg`, new Blob([await svgWithData()], {type:"image/svg+xml"})));
+  download(`${state.part}_pinout.svg`, new Blob([svgText()], {type:"image/svg+xml"})));
 $("dlJson").addEventListener("click", () =>
   download(`${state.part}.pinout.json`,
     new Blob([JSON.stringify({ ...state, view }, null, 2)], {type:"application/json"})));
@@ -350,7 +346,7 @@ $("dlPng").addEventListener("click", async () => {
     c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
     c.toBlob(b => download(`${state.part}_pinout.png`, b), "image/png");
   };
-  img.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(await svgWithData());
+  img.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svgText());
 });
 $("copyLink").addEventListener("click", async () => {
   await navigator.clipboard.writeText(location.href);
@@ -361,19 +357,6 @@ $("copyMd").addEventListener("click", async () => {
     `[![${state.part} pinout](${state.part}_pinout.svg)](${location.href})`);
   $("status").textContent = "Markdown copied — download the SVG next to your README; clicking it opens the editor.";
 });
-$("openFile").addEventListener("change", async e => {
-  const file = e.target.files[0]; if (!file) return;
-  const text = await file.text();
-  try {
-    if (file.name.endsWith(".svg")) {
-      const m = /"pinoutAtlas"\s*:\s*"(p[01]\.[^"]+)"/.exec(text);
-      if (!m) throw new Error("no Pinout Atlas data in this SVG");
-      load(await decodeState(m[1]));
-    } else load(JSON.parse(text));
-    $("status").textContent = `Opened ${file.name}`;
-  } catch (err) { $("status").textContent = "Could not open file: " + err.message; }
-});
-
 /* ---------- Splitter ---------- */
 {
   const main = document.querySelector("main"), sp = $("splitter");
