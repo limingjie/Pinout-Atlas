@@ -195,3 +195,5 @@ details.step{margin-bottom:8px}
 
 .setChip.addSet{background:#fff;color:var(--muted);border:1.5px dashed #b0bec5}
 .popEditRow .colorWrap{flex:1}
+
+.libGrid{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}

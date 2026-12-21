@@ -108,6 +108,42 @@ function openSetPopup(i, anchor, isNew) {
     paint();
   });
 }
+
+// Predefined library: add only the sets this IC needs, or a custom one.
+function openLibraryPopup(anchor) {
+  showPopup(anchor, pop => {
+    const title = document.createElement("div"); title.className = "muted";
+    title.textContent = "Add a predefined set, or create a custom one:";
+    const grid = document.createElement("div"); grid.className = "libGrid";
+    const have = new Set(state.sets.map(s => s.name));
+    for (const s of DEFAULT_SETS) {
+      if (have.has(s.name)) continue;
+      const b = document.createElement("button"); b.type = "button";
+      b.className = "setChip"; b.textContent = s.name;
+      b.style.background = s.bg; b.style.color = s.fg;
+      b.addEventListener("click", () => {
+        state.sets.push(structuredClone(s));
+        selectedSet = state.sets.length - 1;
+        buildSets(); render();
+        const chip = $("setChips").children[selectedSet];
+        openSetPopup(selectedSet, chip, true);
+      });
+      grid.appendChild(b);
+    }
+    if (!grid.children.length) grid.textContent = "All predefined sets added.";
+    const foot = document.createElement("div"); foot.className = "popFoot";
+    const custom = document.createElement("button"); custom.type = "button";
+    custom.className = "popDone"; custom.textContent = "+ Custom set";
+    custom.addEventListener("click", () => {
+      state.sets.push({ name: "NewSet", bg: "#607d8b", fg: "#ffffff" });
+      selectedSet = state.sets.length - 1;
+      buildSets(); render();
+      openSetPopup(selectedSet, $("setChips").children[selectedSet], true);
+    });
+    foot.appendChild(custom);
+    pop.append(title, grid, foot);
+  });
+}
 function buildSets() {
   state.sets = state.sets?.length ? state.sets : structuredClone(DEFAULT_SETS);
   selectedSet = Math.min(selectedSet, state.sets.length - 1);
@@ -122,11 +158,7 @@ function buildSets() {
   });
   const add = document.createElement("button");
   add.type = "button"; add.className = "setChip addSet"; add.textContent = "+ set";
-  add.addEventListener("click", () => {
-    state.sets.push({ name: "NewSet", bg: "#607d8b", fg: "#ffffff" });
-    selectedSet = state.sets.length - 1; buildSets(); render();
-    openSetPopup(selectedSet, add, true);
-  });
+  add.addEventListener("click", () => openLibraryPopup(add));
   wrap.appendChild(add);
 }
 

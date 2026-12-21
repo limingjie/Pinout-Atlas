@@ -111,6 +111,20 @@ export const GENERIC_EXAMPLE = {
 // editor. A block is a function {label,cat,kind} or a spacer {spacer:true}
 // occupying one block slot. Old pad-based data converts: each pad line
 // becomes a row, column gaps become spacers.
+
+// Each part carries only the function sets it uses; the rest stay in the
+// predefined library (DEFAULT_SETS) for the user to add when needed.
+function usedSets(part) {
+  const cats = new Set();
+  JSON.stringify(part.pins, (k, v) => { if (k === "cat") cats.add(v); return v; });
+  const sets = DEFAULT_SETS.filter(s => cats.has(s.name));
+  return sets.length ? structuredClone(sets)
+    : structuredClone(DEFAULT_SETS.filter(s =>
+        ["GPIO", "Power", "Ground", "Default"].includes(s.name)));
+}
+for (const part of [...CATALOGUE, GENERIC_EXAMPLE])
+  if (!part.sets) part.sets = usedSets(part);
+
 export function normalizeState(state) {
   for (const pin of state.pins || []) {
     if (pin.rows) continue;

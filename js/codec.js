@@ -15,13 +15,18 @@ const trim = a => { while (a.length && (a[a.length-1] == null || a[a.length-1] =
 export function pack(state) {
   const sets = state.sets?.length ? state.sets : DEFAULT_SETS;
   const isDefaultSets = JSON.stringify(sets) === JSON.stringify(DEFAULT_SETS);
+  const libIdx = sets.map(s => DEFAULT_SETS.findIndex(d =>
+    d.name === s.name && d.bg === s.bg && d.fg === s.fg));
+  const isLibrarySubset = libIdx.every(i => i >= 0);
+  const ascending = libIdx.every((v, i) => i === 0 || v > libIdx[i - 1]);
+  const libMask = ascending ? -libIdx.reduce((m, i) => m | (1 << i), 0) : null;
   const idx = name => Math.max(0, sets.findIndex(s => s.name === name));
   return [
     state.part, state.pkg, state.marking || [], state.logo || "", state.spec || "",
     state.view === "no-remap" ? 1 : 0,
     state.style ? [state.style.chipW || 0, state.style.chipH || 0] : 0,
     (state.showFootprint === false ? 1 : 0) | (state.showLegend === false ? 2 : 0) | (state.showNoRemapBadge === false ? 4 : 0),
-    isDefaultSets ? 0 : sets.map(s => [s.name, s.bg.replace("#",""), s.fg.replace("#","")]),
+    isDefaultSets ? 0 : libMask !== null && isLibrarySubset ? libMask : isLibrarySubset ? libIdx : sets.map(s => [s.name, s.bg.replace("#",""), s.fg.replace("#","")]),
     state.pkgCustom ? [state.pkgCustom.pins, state.pkgCustom.bodyW, state.pkgCustom.bodyL,
                        state.pkgCustom.span, state.pkgCustom.pitch, state.pkgCustom.lead] : 0,
     (state.annotations || []).map(a =>
@@ -35,8 +40,12 @@ export function pack(state) {
   ];
 }
 export function unpack(a) {
-  const sets = a[8] ? a[8].map(([name,bg,fg]) => ({ name, bg:"#"+bg, fg:"#"+fg }))
-                     : structuredClone(DEFAULT_SETS);
+  const sets = !a[8] ? structuredClone(DEFAULT_SETS)
+    : typeof a[8] === "number"
+      ? DEFAULT_SETS.filter((_, i) => (-a[8]) & (1 << i)).map(s => structuredClone(s))
+    : typeof a[8][0] === "number"
+      ? a[8].map(i => structuredClone(DEFAULT_SETS[i]))
+      : a[8].map(([name,bg,fg]) => ({ name, bg:"#"+bg, fg:"#"+fg }));
   return {
     part:a[0], pkg:a[1], marking:a[2], logo:a[3], spec:a[4],
     view: a[5] ? "no-remap" : "full",
