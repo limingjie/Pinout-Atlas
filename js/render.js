@@ -99,6 +99,7 @@ function footprintGroup(pkg, label, per, bx, by, S, colors = {}) {
       `<text x="${x+24}" y="${(y1+y2)/2}" font-family="${FONT}" font-size="${fs}" fill="${dim}" transform="rotate(-90 ${x+24} ${(y1+y2)/2})" text-anchor="middle">${label}</text>`;
     };
     const isDIP = /^DIP/i.test(label), isQFN = /^(QFN|DFN)/i.test(label);
+    if (isQFN) per = Math.max(1, Math.round((pkg.pins || per * 2) / 4));
     const shoulderW = isDIP ? Math.min(pitch * .72, 1.55) * S : 0;
     const shoulderLen = isDIP ? stub * .55 : 0;
     for (let k = 0; k < (isQFN ? 0 : per); k++) {
@@ -182,8 +183,17 @@ export function renderSVG(state, opts = {}) {
         span:`${state.pkgCustom.span} mm`, pitch:`${state.pkgCustom.pitch} mm`,
         lead:`${state.pkgCustom.lead} mm` }
     : pkgById(state.pkg);
+  const isQFN = /^(QFN|DFN)/i.test(state.pkg);
   const half = Math.ceil(state.pins.length / 2);
-  const left = state.pins.slice(0, half), right = [...state.pins.slice(half)].reverse();
+  let left = state.pins.slice(0, half), right = [...state.pins.slice(half)].reverse();
+  if (isQFN) { // 45° diamond: left 22-28,[0],1-7 · right 21-15,14-8 (28-pin)
+    const byN = n => state.pins.find(p => p.n === n);
+    const N = Math.max(...state.pins.map(p => p.n)), side = Math.round(N / 4);
+    const seq = (a, b) => Array.from({length: Math.abs(b-a)+1},
+      (_, i) => byN(a + Math.sign(b-a) * i)).filter(Boolean);
+    left = [...seq(3*side+1, N), ...(byN(0) ? [byN(0)] : []), ...seq(1, side)];
+    right = [...seq(3*side, 2*side+1), ...seq(2*side, side+1)];
+  }
   const rows = Math.max(left.length, right.length);
   const linesOf = p => pinLines(p, view);
   // Row height from content: 84 base, +68 per extra line on taller side
@@ -214,7 +224,8 @@ export function renderSVG(state, opts = {}) {
   const H = footY + Math.max(footH, 260) + 24;
   // Body width from real proportion, clamped; height = lead span + margins
   const pkgTop = pairTop[0] - 6, pkgBot = bodyBottom + 6;
-  const pkgW = Math.max(150, Math.min(300, (pkgBot - pkgTop) * (_bw / Math.max(_bl, .1)))),
+  const pkgW = isQFN ? 560
+    : Math.max(150, Math.min(300, (pkgBot - pkgTop) * (_bw / Math.max(_bl, .1)))),
         pkgX = W/2 - pkgW/2;
   const out = [`<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H.toFixed(0)}" viewBox="0 0 ${W} ${H.toFixed(0)}">`,
     `<title>${esc(state.part)} pinout (${esc(state.pkg)})</title>`,
@@ -277,6 +288,22 @@ export function renderSVG(state, opts = {}) {
     });
     const ly = leadY(i);
     const stubH = 40;
+    if (isQFN) {
+      const midY0 = (pairTop[0] + bodyBottom) / 2, R = pkgW / 2;
+      const rowsHalf = Math.ceil(rows / 2);
+      const t = rowsHalf > 1 ? (i % rowsHalf) / (rowsHalf - 1) : .5;
+      const topHalf = i < rowsHalf;
+      // pad point on diamond edge
+      const ex = side === "L"
+        ? W/2 - R * (topHalf ? t : 1 - t) * .92
+        : W/2 + R * (topHalf ? t : 1 - t) * .92;
+      const ey = midY0 + (topHalf ? -R + R * t : R * t) * .92;
+      const nx = side === "L" ? bandEndL + 38 : W - bandEndL - 38;
+      out.push(`<line x1="${nx}" y1="${ly}" x2="${ex.toFixed(0)}" y2="${ey.toFixed(0)}" stroke="#888" stroke-width="2.5"/>` +
+        `<circle cx="${nx}" cy="${ly}" r="24" fill="#fff" stroke="#888" stroke-width="2"/>` +
+        `<text x="${nx}" y="${ly+11}" text-anchor="middle" font-family="${FONT}" font-size="28" fill="#111">${pin.n}</text>`);
+      return { top, lines };
+    }
     if (side === "L")
       out.push(`<rect x="${bandEndL.toFixed(0)}" y="${ly-stubH/2}" width="${stubW}" height="${stubH}" fill="${leadFill(state)}"/>` +
         `<text x="${(bandEndL+stubW/2).toFixed(0)}" y="${ly+11}" text-anchor="middle" font-family="${FONT}" font-size="30" fill="#111">${pin.n}</text>`);
@@ -310,11 +337,13 @@ export function renderSVG(state, opts = {}) {
   const silkFs = Math.max(16, Math.min(54,
     silkW / Math.max(1, ...silk.map(s => s.length)) / 0.58,
     silkH / Math.max(1, silk.length) / 1.25));
-  out.push(`<rect x="${pkgX}" y="${pkgTop}" width="${pkgW}" height="${pkgBot-pkgTop}" fill="${pkgFill(state)}"/>` +
+  out.push((isQFN
+    ? `<polygon points="${W/2},${midY-pkgW/2} ${W/2+pkgW/2},${midY} ${W/2},${midY+pkgW/2} ${W/2-pkgW/2},${midY}" fill="${pkgFill(state)}"/>`
+    : `<rect x="${pkgX}" y="${pkgTop}" width="${pkgW}" height="${pkgBot-pkgTop}" fill="${pkgFill(state)}"/>`) +
     (/^DIP/i.test(state.pkg)
       ? `<circle cx="${W/2}" cy="${pkgTop}" r="${Math.min(34, pkgW/5).toFixed(0)}" fill="${silkFill(state)}"/>`
       : `<circle cx="${pkgX+34}" cy="${pkgTop+34}" r="14" fill="${silkFill(state)}"/>`) +
-    `<g transform="rotate(${silkRot} ${W/2} ${midY})">` +
+    `<g transform="rotate(${(isQFN ? 45 : 0) + silkRot} ${W/2} ${midY})">` +
     silk.map((m,i) => `<text x="${W/2}" y="${(midY + (i-(silk.length-1)/2)*silkFs*1.25 + silkFs*.36).toFixed(0)}" text-anchor="middle" font-family="${FONT}" font-size="${silkFs.toFixed(0)}" fill="${silkFill(state)}">${esc(m)}</text>`).join("") +
     `</g>`);
   if (showFoot)

@@ -9,7 +9,7 @@ export const PACKAGES = [
   { id:"DIP-14", aliases:["PDIP-14"],       pins:14, sides:2, body:"6.35 × 19 mm", span:"7.62 mm rows", pitch:"2.54 mm", lead:"0.5 mm" },
   { id:"DIP-16", aliases:["PDIP-16"],       pins:16, sides:2, body:"6.35 × 19 mm", span:"7.62 mm rows", pitch:"2.54 mm", lead:"0.5 mm" },
   { id:"SOT-23-6",aliases:["SOT23-6"],      pins:6,  sides:2, body:"1.6 × 2.9 mm", span:"2.8 mm", pitch:"0.95 mm", lead:"0.4 mm" },
-  { id:"QFN-28", aliases:["QFN28"],         pins:28, sides:4, body:"4.0 × 4.0 mm", span:"4.0 mm", pitch:"0.4 mm", lead:"0.2 mm", note:"4-sided layout coming" },
+  { id:"QFN-28", aliases:["QFN28"],         pins:28, sides:4, body:"4.0 × 4.0 mm", span:"4.0 mm", pitch:"0.4 mm", lead:"0.2 mm", note:"45° diamond layout" },
 ];
 // Function sets: name -> block/text colors. Fully user-defined in the editor;
 // the renderer makes no assumption about any label (T1, T2, ... treated equal).
@@ -23,7 +23,7 @@ export const DEFAULT_SETS = [
   { name:"PWM", bg:"#00bcd4", fg:"#ffffff" }, { name:"CAP", bg:"#00bfa5", fg:"#ffffff" },
   { name:"USB", bg:"#90a4ae", fg:"#ffffff" }, { name:"Input", bg:"#607d8b", fg:"#ffffff" },
   { name:"Output", bg:"#37474f", fg:"#ffffff" }, { name:"LCD", bg:"#9e9d24", fg:"#111111" },
-  { name:"Default", bg:"#78909c", fg:"#ffffff" },
+  { name:"Default", bg:"#78909c", fg:"#ffffff" }, { name:"ANT", bg:"#b6f000", fg:"#111111" },
 ];
 export const pkgById = id => PACKAGES.find(p => p.id === id) || PACKAGES[0];
 
@@ -80,6 +80,42 @@ export const CATALOGUE = [
     pin(12,[],[pad("4A",[F("4A","Input")])]), pin(13,[],[pad("4B",[F("4B","Input")])]),
     pin(14,["P"],[pad("VCC",[F("VCC","Power")])],{note:"2-6V"}),
   ],
+},
+{
+  part:"CH592F", pkg:"QFN-28", marking:["CH592F","1251TE08"], logo:"WCH",
+  spec:"32-bit RISC-V4C 20MHz / BLE 5.4 / 512kB Flash / 26kB SRAM / USB Host & Device SPI / PWM / I2C / UART / ADC / Segment LCD",
+  pins:[
+    pin(1,["IO","A"],[pad("PA11",[F("PA11","GPIO"),F("X32KO","XTAL"),F("TMR2","Timer"),F("SEG10","LCD")])]),
+    pin(2,["IO","A"],[pad("PA10",[F("PA10","GPIO"),F("X32KI","XTAL"),F("TMR1","Timer"),F("SEG11","LCD")])]),
+    pin(3,["P"],[pad("VDCID",[F("VDCID","Power")])]),
+    pin(4,["P"],[pad("VSW",[F("VSW","Power")])]),
+    pin(5,["P"],[pad("VIO33",[F("VIO33","Power"),F("VDD33","Power"),F("VBAT","Power")])],{note:"1.7-3.6V"}),
+    pin(6,["IO","A"],[pad("PA8",[F("PA8","GPIO"),F("RXD1","USART"),F("AIN12","ADC"),F("SEG12","LCD")])]),
+    pin(7,["IO","A"],[pad("PA9",[F("PA9","GPIO"),F("TMR0","Timer"),F("TXD1","USART"),F("AIN13","ADC"),F("SEG13","LCD")])]),
+    pin(8,["5V","IO"],[pad("PB15",[F("PB15","GPIO"),F("TCK","Debug"),F("MISO_","SPI","r"),F("SCL","I2C"),F("DTR","USART"),F("COM3","LCD")])]),
+    pin(9,["5V","IO"],[pad("PB14",[F("PB14","GPIO"),F("TIO","Debug"),F("MOSI_","SPI","r"),F("SDA","I2C"),F("PWM10","PWM"),F("DSR","USART"),F("COM2","LCD")])]),
+    pin(10,["5V","IO"],[pad("PB13",[F("PB13","GPIO"),F("SCK0_","SPI","r"),F("TXD1_","USART","r"),F("DCD_","USART","r"),F("COM1","LCD")])]),
+    pin(11,["5V","IO"],[pad("PB12",[F("PB12","GPIO"),F("SCS_","SPI","r"),F("RXD1","USART"),F("RI_","USART","r"),F("COM0","LCD")])]),
+    pin(12,["A","IO"],[pad("PB11",[F("PB11","GPIO"),F("UD+","USB"),F("TMR2_","Timer","r"),F("SEG14","LCD")])]),
+    pin(13,["A","IO"],[pad("PB10",[F("PB10","GPIO"),F("UD-","USB"),F("TMR1_","Timer","r"),F("SEG15","LCD")])]),
+    pin(14,["IO"],[pad("PB7",[F("PB7","GPIO"),F("TXD0","USART"),F("PWM9","PWM"),F("SEG00","LCD")])]),
+    pin(15,["IO"],[pad("PB4",[F("PB4","GPIO"),F("RXD0","USART"),F("PWM7","PWM"),F("SEG01","LCD")])]),
+    pin(16,["IO"],[pad("PB23",[F("PB23","GPIO"),F("RST","Reset"),F("TMR0_","Timer","r"),F("TXD2","USART"),F("PWM11","PWM"),F("SEG02","LCD")])]),
+    pin(17,["IO"],[pad("PB22",[F("PB22","GPIO"),F("TMR3","Timer"),F("RXD2","USART"),F("SEG03","LCD")])]),
+    pin(18,["A"],[pad("X32MO",[F("X32MO","XTAL")])]),
+    pin(19,["A"],[pad("X32MI",[F("X32MI","XTAL")])]),
+    pin(20,["P"],[pad("VINTA",[F("VINTA","Power")])]),
+    pin(21,["A"],[pad("ANT",[F("ANT","ANT")])]),
+    pin(22,["P"],[pad("VDCIA",[F("VDCIA","Power")])],{note:"← VDCID"}),
+    pin(23,["IO","A"],[pad("PA4",[F("PA4","GPIO"),F("RXD3","USART"),F("AIN0","ADC"),F("SEG04","LCD")])]),
+    pin(24,["IO","A"],[pad("PA5",[F("PA5","GPIO"),F("TXD3","USART"),F("AIN1","ADC"),F("SEG05","LCD")])]),
+    pin(25,["IO","A"],[pad("PA15",[F("PA15","GPIO"),F("MISO","SPI"),F("RXD0_","USART","r"),F("AIN5","ADC"),F("SEG06","LCD")])]),
+    pin(26,["IO","A"],[pad("PA14",[F("PA14","GPIO"),F("MOSI","SPI"),F("TXD0_","USART","r"),F("AIN4","ADC"),F("SEG07","LCD")])]),
+    pin(27,["IO","A"],[pad("PA13",[F("PA13","GPIO"),F("SCK0","SPI"),F("PWM5","PWM"),F("AIN3","ADC"),F("SEG08","LCD")])]),
+    pin(28,["IO","A"],[pad("PA12",[F("PA12","GPIO"),F("SCS","SPI"),F("PWM4","PWM"),F("AIN2","ADC"),F("SEG09","LCD")])]),
+    pin(0,["G"],[pad("GND",[F("GND","Ground")])]),
+  ],
+  annotations:[{type:"crystal", label:"32MHz", fromPin:19, toPin:18}],
 },
 ];
 

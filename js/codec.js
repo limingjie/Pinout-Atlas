@@ -38,6 +38,8 @@ export function pack(state) {
         : b.comment ? [b.comment, -2]
         : trim([b.label, idx(b.cat), b.kind === "r" ? 1 : 0])),
     ])),
+    state.pins.some(p => p.n !== state.pins.indexOf(p) + 1)
+      ? state.pins.map(p => p.n) : 0,
   ];
 }
 export function unpack(a) {
@@ -59,17 +61,18 @@ export function unpack(a) {
     annotations: (a[10] || []).map(([type,fromPin,toPin,label,color]) =>
       ({ type, fromPin, toPin, label, color: color || undefined })),
     pins: a[11].map((pin, i) => {
+      const pinNo = a[12] ? a[12][i] : i + 1;
       // current: pin = rows; legacy: [badges, note, leadLine, padsOrRows]
       const rowsData = Array.isArray(pin[0]) || pin[0] === "L" || !pin.length ? pin : pin[3];
       const legacy = rowsData !== pin
         ? { badges: pin[0] ? pin[0].split(" ") : [], note: pin[1] || undefined, leadLine: pin[2] || 0 }
         : {};
       if (typeof rowsData?.[0]?.[0] === "string" && Array.isArray(rowsData[0][1]?.[0]))
-        return { n: i + 1, ...legacy, pads: rowsData.map(([name, fns]) => ({ name,
+        return { n: pinNo, ...legacy, pads: rowsData.map(([name, fns]) => ({ name,
           fns: fns.map(([label, si, r, col, line]) => ({
             label, cat: sets[si]?.name || "Default",
             kind: r ? "r" : undefined, col: col || 0, line: line || 0 })) })) };
-      return { n: i + 1, ...legacy, rows: (rowsData || [[]]).map(rowData => {
+      return { n: pinNo, ...legacy, rows: (rowsData || [[]]).map(rowData => {
         const row = rowData.filter(b => b !== "L").map(b =>
           b === 0 ? { spacer:true }
           : b[1] === -1 ? { badge: b[0], cat: b[2] != null ? sets[b[2]]?.name : undefined }
