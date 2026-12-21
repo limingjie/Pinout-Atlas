@@ -577,3 +577,30 @@ document.querySelectorAll("details.step").forEach(step => {
     });
   });
 });
+
+/* Density toggle + pin keyboard navigation */
+{
+  const btn = $("densityBtn");
+  const apply = comfy => {
+    document.body.classList.toggle("comfortable", comfy);
+    btn.textContent = comfy ? "Comfortable" : "Compact";
+    localStorage.setItem("density", comfy ? "comfortable" : "compact");
+  };
+  apply(localStorage.getItem("density") === "comfortable");
+  btn.addEventListener("click", () =>
+    apply(!document.body.classList.contains("comfortable")));
+  $("pinBuilder").addEventListener("keydown", e => {
+    if (e.target.matches("input,textarea,select")) return;
+    const cards = [...$("pinBuilder").querySelectorAll(".pinCard")];
+    const card = e.target.closest(".pinCard");
+    const i = cards.indexOf(card);
+    if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+      e.preventDefault();
+      const next = cards[i + (e.key === "ArrowDown" ? 1 : -1)];
+      next?.querySelector(".rowTools button")?.focus();
+    } else if (e.key === "+" && card) {
+      e.preventDefault();
+      card.querySelector(".rowTools button")?.click();
+    }
+  });
+}

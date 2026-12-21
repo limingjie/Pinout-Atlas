@@ -199,3 +199,70 @@ details.step{margin-bottom:8px}
 .popEditRow .colorWrap{flex:1}
 
 .libGrid{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
+
+/* ===== Compact density (default): EE visual efficiency ===== */
+body{font-size:13px}
+header{padding:4px 12px;gap:10px;flex-wrap:nowrap}
+.brand{font-size:16px;white-space:nowrap}.brand .badge{border-radius:5px;padding:1px 8px}
+.brand .tag{font-size:12px}
+#examples{font-size:12px;gap:8px;white-space:nowrap}
+#examples button{font-size:12px}
+#densityBtn{background:#fff;color:var(--muted);border:1px solid var(--line);
+  border-radius:5px;padding:2px 8px;font-size:12px;cursor:pointer}
+main{padding:8px 10px;gap:4px}
+#chartWrap{border-radius:8px;padding:6px}
+#panel{gap:6px}
+details.step{border-radius:8px;margin-bottom:0}
+details.step summary{padding:5px 10px;font-size:13.5px;gap:7px}
+details.step summary span{width:17px;height:17px;font-size:11px}
+details.step>*:not(summary){margin-left:10px;margin-right:10px}
+details.step>*:last-child{margin-bottom:10px}
+.step label{margin-bottom:6px}
+label{font-size:12px;gap:2px}
+input,select,textarea,button{font-size:13px;border-radius:5px;padding:4px 7px}
+button,.fileBtn{font-size:12.5px;padding:5px 10px;border-radius:5px}
+.row{gap:6px}.row button{margin-bottom:6px}
+.muted{font-size:12px}
+label.check{font-size:12.5px;gap:6px}
+.shareGrid{gap:6px}
+#setChips{gap:4px;margin-bottom:8px}
+.setChip{border-radius:5px;padding:3px 9px;font-size:12.5px}
+/* Pins as a ruled table, not cards */
+#pinBuilder{border:1px solid var(--line);border-radius:6px;overflow:hidden;margin-bottom:8px}
+.pinCard{border:none;border-bottom:1px solid #e3eaf0;border-radius:0;margin:0;
+  padding:3px 8px 3px 0;gap:0}
+.pinCard:nth-child(even){background:#f4f7f9}
+.pinCard:last-child{border-bottom:none}
+.pinCard:hover{box-shadow:inset 2px 0 0 var(--accent)}
+.pinNum{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:13px;
+  min-width:36px;padding:5px 8px 0 0;border-right:1px solid #e3eaf0;align-self:stretch}
+.pinRows{gap:3px;padding-left:8px}
+.fnRow{margin:0;gap:4px;min-height:28px}
+.fnRow .fnChip{flex:0 0 96px}
+.fnChip{border-radius:5px;padding:5px 4px;font-size:13px;height:26px;
+  display:inline-flex;align-items:center;justify-content:center}
+.fnChip button{opacity:0;font-size:11px;top:-2px}
+.fnChip:hover button,.fnChip:focus-within button{opacity:.8}
+.fnRow .fnChip.badgeChip{width:26px;height:26px;font-size:11px}
+.fnRow .fnChip.commentChip{padding:4px 10px;height:26px}
+.fnChip.spacer{min-width:96px;min-height:26px;height:26px}
+.rowTools{opacity:0;transition:opacity .08s}
+.pinCard:hover .rowTools,.pinCard:focus-within .rowTools{opacity:1}
+@media(hover:none){.rowTools,.fnChip button{opacity:1}}
+.rowTools button{border-radius:5px;padding:2px 8px;font-size:12px;height:26px}
+/* Compact popup */
+.blockPopup{width:320px;border-radius:10px;padding:10px;gap:8px}
+.popPreview{padding:6px;font-size:15px;min-height:32px;border-radius:6px}
+.popPreview.badgePrev{width:40px;height:40px;min-height:40px}
+.popEditRow>input{font-size:14px;padding:6px 9px}
+.popSetBtn{min-height:32px;font-size:13px;padding:0 10px;border-radius:5px}
+.colorWrap>button{height:30px;font-size:12.5px;border-radius:5px}
+.popType{padding:4px 6px;font-size:12.5px}
+/* Comfortable density: roomier variant */
+body.comfortable{font-size:15px}
+body.comfortable .pinCard{padding:8px 10px 8px 0}
+body.comfortable .fnChip{height:38px;font-size:14px}
+body.comfortable .fnRow{min-height:40px}
+body.comfortable .rowTools,body.comfortable .fnChip button{opacity:1}
+body.comfortable details.step summary{padding:9px 14px;font-size:15px}
+body.comfortable input,body.comfortable select,body.comfortable button{font-size:14px;padding:7px 10px}
