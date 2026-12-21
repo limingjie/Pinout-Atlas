@@ -210,7 +210,7 @@ export function renderSVG(state, opts = {}) {
   let left = state.pins.slice(0, half), right = [...state.pins.slice(half)].reverse();
   if (pkg.chartL) { const byN2 = n => state.pins.find(p => p.n === n);
     left = pkg.chartL.map(byN2).filter(Boolean);
-    right = pkg.chartR.map(byN2).filter(Boolean); }
+    right = pkg.chartR.map(n => n ? byN2(n) : null); }
   if (isQFN) { // 45° diamond: left 22-28,[0],1-7 · right 21-15,14-8 (28-pin)
     const byN = n => state.pins.find(p => p.n === n);
     const N = Math.max(...state.pins.map(p => p.n)), side = Math.round(N / 4);
