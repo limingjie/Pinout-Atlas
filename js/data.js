@@ -247,6 +247,11 @@ export function normalizeState(state) {
     for (const row of pin.rows) for (const b of row)
       if (b.badge && !b.cat && badgeCat[b.badge]) b.cat = badgeCat[b.badge];
   }
+  // definition order is outward from the IC: A/5V first, IO second
+  for (const pin of state.pins || []) for (const row of pin.rows) {
+    const bi = row.findIndex(b => b.badge === "IO");
+    if (bi >= 0 && row[bi + 1]?.badge) [row[bi], row[bi + 1]] = [row[bi + 1], row[bi]];
+  }
   // badge spacers are real, visible blocks: pad short badge runs at the
   // front so every row shows its slots (user can drag them anywhere)
   const reserve = Math.max(0, ...(state.pins || []).flatMap(p =>
