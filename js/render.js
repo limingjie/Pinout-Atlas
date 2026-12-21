@@ -163,7 +163,7 @@ function footprintGroup(pkg, label, per, bx, by, S, colors = {}) {
     const last = lastX, dimLineY = by + bh + stub + 30;
     const pitchCx = botN > 1 ? (pitchX0 + pitchX1) / 2 : 0;
     const collide = botN > 1 && Math.abs(last - pitchCx) < 210;
-    const pitchLabel = (Math.round(pitchVal * 100) / 100) + " mm";
+    const pitchLabel = pitchVal.toFixed(2).replace(/0$/, "") + " mm";
     if (botN > 1) parts.push(collide
       ? hDim(pitchX0, pitchX1, dimLineY, pitchLabel, true, "end", pitchX1 - 6)
       : hDim(pitchX0, pitchX1, dimLineY, pitchLabel, true));
@@ -260,7 +260,7 @@ export function renderSVG(state, opts = {}) {
   const H = footY + Math.max(footH, 260 + Math.max(0, specLineCount - 1) * 52) + 24;
   // Body width from real proportion, clamped; height = lead span + margins
   const pkgTop = pairTop[0] - 6, pkgBot = bodyBottom + 6;
-  const pkgW = isQFN ? Math.max(420, qfnSd * 95)
+  const pkgW = isQFN ? Math.max(420, qfnSd * 150)
     : Math.max(150, Math.min(300, (pkgBot - pkgTop) * (_bw / Math.max(_bl, .1)))),
         pkgX = W/2 - pkgW/2;
   const out = [`<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H.toFixed(0)}" viewBox="0 0 ${W} ${H.toFixed(0)}">`,
@@ -345,7 +345,7 @@ export function renderSVG(state, opts = {}) {
       }
       // 45° out of the pad, then horizontal: pin numbers in one vertical column
       const nx = side === "L" ? bandEndL + 38 : W - bandEndL - 38;
-      const bendX = side === "L" ? ex - Math.abs(ly - ey) * .45 : ex + Math.abs(ly - ey) * .45;
+      const bendX = side === "L" ? ex - Math.abs(ly - ey) : ex + Math.abs(ly - ey);
       const pts = `${nx},${ly} ${bendX.toFixed(0)},${ly} ${ex.toFixed(0)},${ey.toFixed(0)}`;
       out.push(`<polyline points="${pts}" fill="none" stroke="#888" stroke-width="2.5"/>` +
         `<circle cx="${nx}" cy="${ly}" r="24" fill="#fff" stroke="#888" stroke-width="2"/>` +
