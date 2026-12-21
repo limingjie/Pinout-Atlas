@@ -137,14 +137,27 @@ function openBlockPopup(pin, ri, ci, block, anchor, startType) {
     const preview = document.createElement("div"); preview.className = "popPreview";
     const input = document.createElement("input");
     input.value = block?.label || block?.badge || block?.comment || "";
-    const grid = document.createElement("div"); grid.className = "popGrid";
+    // function-set dropdown (left) + text field (right), one row
+    const setWrap = document.createElement("span"); setWrap.className = "popSetWrap";
+    const setBtn = document.createElement("button"); setBtn.type = "button";
+    setBtn.className = "popSetBtn";
+    const setMenu = document.createElement("span"); setMenu.className = "popSetMenu";
+    setMenu.hidden = true;
     for (const s of state.sets) {
       const b = document.createElement("button"); b.type = "button";
       b.className = "popSet"; b.dataset.name = s.name; b.textContent = s.name;
       b.style.background = s.bg; b.style.color = s.fg;
-      b.addEventListener("click", () => { cat = s.name; paint(); input.focus(); });
-      grid.appendChild(b);
+      b.addEventListener("click", () => {
+        cat = s.name; setMenu.hidden = true; paint(); input.focus(); });
+      setMenu.appendChild(b);
     }
+    setBtn.addEventListener("click", e => {
+      e.stopPropagation(); setMenu.hidden = !setMenu.hidden; });
+    pop.addEventListener("pointerdown", e => {
+      if (!setWrap.contains(e.target)) setMenu.hidden = true; }, true);
+    setWrap.append(setBtn, setMenu);
+    const editRow = document.createElement("div"); editRow.className = "popEditRow";
+    editRow.append(setWrap, input);
     const styleRow = document.createElement("label"); styleRow.className = "popStyle";
     styleRow.innerHTML = `<input type="checkbox" ${dashed ? "checked" : ""}>
       <span class="dashIcon"></span>
@@ -157,7 +170,9 @@ function openBlockPopup(pin, ri, ci, block, anchor, startType) {
         el.classList.toggle("on", el.dataset.type === type));
       pop.querySelectorAll(".popSet").forEach(el =>
         el.classList.toggle("on", el.dataset.name === cat));
-      grid.style.display = type === "comment" ? "none" : "";
+      { const s = setOf(cat); setBtn.textContent = cat + " ▾";
+        setBtn.style.background = s.bg; setBtn.style.color = s.fg; }
+      setWrap.style.display = type === "comment" ? "none" : "";
       styleRow.style.display = type === "function" ? "" : "none";
       note.textContent = type === "badge" ? "Circle at the beginning of the row."
         : type === "comment" ? "Longer text at the end of the row." : "";
@@ -219,7 +234,7 @@ function openBlockPopup(pin, ri, ci, block, anchor, startType) {
         paint(); }
       if (e.key === "Escape") closePopup();
     });
-    pop.append(types, preview, input, grid, styleRow, note, foot);
+    pop.append(types, preview, editRow, styleRow, note, foot);
     paint();
   });
 }

@@ -183,3 +183,12 @@ details.step{margin-bottom:8px}
 .colorMenu .swatch.on{border-color:#16202a}
 .colorMenu .customColor{grid-column:1/-1;display:flex;flex-direction:row;align-items:center;gap:8px;font-size:14px}
 .colorMenu .customColor input{flex:1;height:32px;padding:2px}
+
+.popEditRow{display:flex;gap:8px}
+.popEditRow>input{flex:1;min-width:0;font-size:16px;padding:9px 12px;text-transform:uppercase}
+.popSetWrap{position:relative;flex:none}
+.popSetBtn{height:100%;min-height:42px;border-radius:8px;padding:0 14px;font-weight:700;font-size:15px;border:1px solid var(--line)}
+.popSetMenu{position:absolute;top:calc(100% + 6px);left:0;z-index:30;background:#fff;
+  border:1px solid var(--line);border-radius:10px;box-shadow:0 10px 28px rgba(0,0,0,.2);
+  padding:8px;display:flex;flex-wrap:wrap;gap:6px;width:300px}
+.popSetMenu[hidden]{display:none}
