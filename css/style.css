@@ -274,3 +274,7 @@ body.comfortable input,body.comfortable select,body.comfortable button{font-size
 .pinToolbar .spacerFlex{flex:1}
 .pinToolbar button{background:#fff;color:var(--ink);border:1px solid var(--line)}
 .pinToolbar button:disabled{opacity:.4;cursor:default}
+
+/* Row tools float right, aligned in a column across all pins */
+.fnRow{width:100%}
+.rowTools{margin-left:auto;flex:none}

@@ -447,6 +447,12 @@ function buildPins() {
       if (!row.length && pin.rows.length > 1)
         mk("−", "Remove this empty row", () => {
           pin.rows.splice(ri, 1); buildPins(); render(); });
+      rowEl.title = "Double-click empty space to add a block";
+      rowEl.addEventListener("dblclick", e => {
+        if (e.target !== rowEl) return;   // empty space only, not chips/tools
+        openBlockPopup(pin, ri, row.length, null,
+          rowEl.querySelector(".rowTools button") || rowEl);
+      });
       rowEl.addEventListener("dragover", e => e.preventDefault());
       rowEl.addEventListener("drop", e => { e.preventDefault(); dropBlock(e, pin, ri, row.length); });
       rowEl.appendChild(tools);
