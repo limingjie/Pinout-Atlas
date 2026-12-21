@@ -341,10 +341,10 @@ export function renderSVG(state, opts = {}) {
     }
     if (side === "L")
       out.push(`<rect x="${bandEndL.toFixed(0)}" y="${ly-stubH/2}" width="${stubW}" height="${stubH}" fill="${leadFill(state)}"/>` +
-        `<text x="${(bandEndL+stubW/2).toFixed(0)}" y="${ly+11}" text-anchor="middle" font-family="${FONT}" font-size="${Math.round(30*TS)}" fill="#111">${pin.n}</text>`);
+        `<text x="${(bandEndL+stubW/2).toFixed(0)}" y="${ly+11}" text-anchor="middle" font-family="${FONT}" font-size="${Math.round(30*TS)}" fill="#111">${pin.n === 0 ? "*" : pin.n}</text>`);
     else
       out.push(`<rect x="${(pkgX+pkgW).toFixed(0)}" y="${ly-stubH/2}" width="${stubW}" height="${stubH}" fill="${leadFill(state)}"/>` +
-        `<text x="${(pkgX+pkgW+stubW/2).toFixed(0)}" y="${ly+11}" text-anchor="middle" font-family="${FONT}" font-size="${Math.round(30*TS)}" fill="#111">${pin.n}</text>`);
+        `<text x="${(pkgX+pkgW+stubW/2).toFixed(0)}" y="${ly+11}" text-anchor="middle" font-family="${FONT}" font-size="${Math.round(30*TS)}" fill="#111">${pin.n === 0 ? "*" : pin.n}</text>`);
     return { top, lines };
   };
   const drawn = {};
