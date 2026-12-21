@@ -369,10 +369,10 @@ export function renderSVG(state, opts = {}) {
                  ...(hasRemap ? [{label:"Remap", remap:true}] : [])];
   const footRight = showFoot ? contentX + 64 + _bl * footScale + 150 : contentX;
   const legendTotalW = items.length * (CHIP_W + 14) - 14;
-  const specTotalW = String(state.spec || "").length * 19;
+  const specTotalW = String(state.spec || "").length * 11.5;
   const blockW = Math.max(legendTotalW, specTotalW);
   const centredX = (W - blockW) / 2;
-  const availX = centredX > footRight + 40 ? contentX : Math.max(contentX, footRight + 40);
+  const availX = centredX >= footRight + 24 ? contentX : Math.max(contentX, footRight + 40);
   const availW = (W - contentX) - availX;
   const perRow = Math.max(1, Math.floor((availW + 14) / (CHIP_W + 14)));
   const rowsTotal = Math.max(1, Math.ceil(items.length / perRow));
@@ -396,10 +396,10 @@ export function renderSVG(state, opts = {}) {
   const titleHalf = String(state.part).length * 30 + 30;
   const specHalf = String(state.spec || "").length * 11 + 30;
   const footLeft = showFoot ? contentX + 8 : W / 2;
-  const cropX = Math.max(8, Math.min(contentX - 16, W / 2 - titleHalf,
-    W / 2 - specHalf, footLeft));
+  const cropX = Math.max(8, Math.min(contentX - 28, W / 2 - titleHalf,
+    W / 2 - specHalf, footLeft - 20));
   const cropW = W - cropX * 2;
   out[0] = `<svg xmlns="http://www.w3.org/2000/svg" width="${cropW.toFixed(0)}" height="${H.toFixed(0)}" viewBox="${cropX.toFixed(0)} 0 ${cropW.toFixed(0)} ${H.toFixed(0)}">`;
-  out.splice(2, 0, `<rect x="${(cropX + 2).toFixed(0)}" y="2" width="${(cropW - 4).toFixed(0)}" height="${(H - 4).toFixed(0)}" fill="#ffffff"/>`);
+  out.splice(2, 0, `<rect x="${cropX.toFixed(0)}" y="0" width="${cropW.toFixed(0)}" height="${H.toFixed(0)}" fill="#ffffff"/>`);
   return out.join("\n");
 }
