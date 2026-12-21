@@ -24,8 +24,9 @@ function chip(x, cy, fn, dim) {
 }
 function badge(cx, cy, b) {
   const text = typeof b === "string" ? b : b.badge;
-  const fill = b.bg || {IO:"#1e9bf0",A:"#ffc400","5V":"#ff0000",P:"#ff0000",G:"#424242"}[text] || "#607d8b";
-  const fg = b.fg || (text === "A" ? "#111" : "#fff");
+  const s = b.cat ? setOf(b.cat) : null;
+  const fill = s?.bg || {IO:"#1e9bf0",A:"#ffc400","5V":"#ff0000",P:"#ff0000",G:"#424242"}[text] || "#607d8b";
+  const fg = s?.fg || (text === "A" ? "#111" : "#fff");
   return `<circle cx="${cx}" cy="${cy}" r="27" fill="${fill}"/>` +
     `<text x="${cx}" y="${cy+9}" text-anchor="middle" font-family="${FONT}" font-size="26" font-weight="700" fill="${fg}">${esc(text)}</text>`;
 }

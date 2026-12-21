@@ -120,13 +120,10 @@ function showPopup(anchor, build) {
 }
 // One popup for every block type. Default: function. Badge and comment
 // are the same popup with different options.
-const BADGE_COLORS = [["#1e9bf0","#fff"],["#ffc400","#111"],["#ff0000","#fff"],
-  ["#424242","#fff"],["#607d8b","#fff"],["#2e7d32","#fff"],["#6a1b9a","#fff"],["#ef6c00","#fff"]];
 function openBlockPopup(pin, ri, ci, block, anchor, startType) {
   let type = startType || (block?.badge ? "badge" : block?.comment ? "comment" : "function");
   let cat = block?.cat || state.sets[selectedSet]?.name || "Default";
   let dashed = block?.kind === "r";
-  let badgeColor = block?.bg ? [block.bg, block.fg || "#fff"] : BADGE_COLORS[0];
   showPopup(anchor, pop => {
     const types = document.createElement("div"); types.className = "popTypes";
     for (const t of ["function", "badge", "comment"]) {
@@ -147,14 +144,6 @@ function openBlockPopup(pin, ri, ci, block, anchor, startType) {
       b.addEventListener("click", () => { cat = s.name; paint(); input.focus(); });
       grid.appendChild(b);
     }
-    const colorRow = document.createElement("div"); colorRow.className = "popGrid";
-    for (const [bg, fg] of BADGE_COLORS) {
-      const b = document.createElement("button"); b.type = "button";
-      b.className = "popBadgeColor"; b.dataset.bg = bg; b.textContent = "A";
-      b.style.background = bg; b.style.color = fg;
-      b.addEventListener("click", () => { badgeColor = [bg, fg]; paint(); input.focus(); });
-      colorRow.appendChild(b);
-    }
     const styleRow = document.createElement("label"); styleRow.className = "popStyle";
     styleRow.innerHTML = `<input type="checkbox" ${dashed ? "checked" : ""}>
       <span class="dashIcon"></span>
@@ -167,21 +156,16 @@ function openBlockPopup(pin, ri, ci, block, anchor, startType) {
         el.classList.toggle("on", el.dataset.type === type));
       pop.querySelectorAll(".popSet").forEach(el =>
         el.classList.toggle("on", el.dataset.name === cat));
-      pop.querySelectorAll(".popBadgeColor").forEach(el =>
-        el.classList.toggle("on", el.dataset.bg === badgeColor[0]));
-      grid.style.display = type === "function" ? "" : "none";
+      grid.style.display = type === "comment" ? "none" : "";
       styleRow.style.display = type === "function" ? "" : "none";
-      colorRow.style.display = type === "badge" ? "" : "none";
       note.textContent = type === "badge" ? "Circle at the beginning of the row."
         : type === "comment" ? "Longer text at the end of the row." : "";
       input.placeholder = type === "badge" ? "IO, A, 5V, P, G…"
         : type === "comment" ? "2.7-5.5V" : "label, e.g. T2CH3_";
       preview.className = "popPreview" + (type === "badge" ? " badgePrev" : "")
         + (type === "function" && dashed ? " remap" : "");
-      if (type === "function") { const s = setOf(cat);
+      if (type !== "comment") { const s = setOf(cat);
         preview.style.background = s.bg; preview.style.color = s.fg; }
-      else if (type === "badge") {
-        preview.style.background = badgeColor[0]; preview.style.color = badgeColor[1]; }
       else { preview.style.background = "#fff"; preview.style.color = "#555";
         preview.style.border = "1.5px solid #b0bec5"; }
       if (type !== "comment") preview.style.border = "";
@@ -191,7 +175,7 @@ function openBlockPopup(pin, ri, ci, block, anchor, startType) {
     const commit = next => {
       const label = input.value.trim();
       if (!label) { closePopup(); return; }
-      const b = type === "badge" ? { badge: label, bg: badgeColor[0], fg: badgeColor[1] }
+      const b = type === "badge" ? { badge: label, cat }
         : type === "comment" ? { comment: label }
         : { label, cat, kind: dashed ? "r" : undefined };
       const row = pin.rows[ri];
@@ -228,13 +212,13 @@ function openBlockPopup(pin, ri, ci, block, anchor, startType) {
     input.addEventListener("keydown", e => {
       if (e.key === "Enter" || (e.key === " " && type === "function")) {
         e.preventDefault(); commit(true); }
-      if (e.key === "Tab" && type === "function") { e.preventDefault();
+      if (e.key === "Tab" && type !== "comment") { e.preventDefault();
         const names = state.sets.map(s => s.name);
         cat = names[(names.indexOf(cat) + (e.shiftKey ? -1 : 1) + names.length) % names.length];
         paint(); }
       if (e.key === "Escape") closePopup();
     });
-    pop.append(types, preview, input, grid, colorRow, styleRow, note, foot);
+    pop.append(types, preview, input, grid, styleRow, note, foot);
     paint();
   });
 }
@@ -272,7 +256,8 @@ function buildPins() {
           chip.className = "fnChip " + (block.badge ? "badgeChip" : "commentChip");
           chip.title = block.badge ? "Badge (row beginning only) — click to edit"
                                    : "Comment (row end only) — click to edit";
-          if (block.badge && block.bg) { chip.style.background = block.bg; chip.style.color = block.fg || "#fff"; }
+          if (block.badge && block.cat) { const s = setOf(block.cat);
+            chip.style.background = s.bg; chip.style.color = s.fg; }
           chip.innerHTML = `${block.badge || block.comment}<button type="button" title="Remove">×</button>`;
           chip.addEventListener("click", e => {
             if (e.target.tagName === "BUTTON") return;
