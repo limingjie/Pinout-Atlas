@@ -63,6 +63,7 @@ function render() {
   linkTimer = setTimeout(async () => {
     const frag = await encodeState({ ...state, view });
     history.replaceState(null, "", "#" + frag);
+    try { localStorage.setItem("draft", JSON.stringify({ frag, state, view })); } catch {}
     $("status").textContent = `Share link ready (${frag.length} chars) — nothing is stored on a server.`;
   }, 350);
 }
@@ -644,6 +645,11 @@ $("copyMd").addEventListener("click", async () => {
 }
 
 (async () => {
+  const draft = (() => { try { return JSON.parse(localStorage.getItem("draft")); } catch { return null; } })();
+  const hashFrag = location.hash.replace(/^#/, "");
+  if (draft?.state && (!hashFrag || hashFrag === draft.frag)) {
+    view = draft.view || "full"; load(draft.state); return;
+  }
   if (location.hash.length > 4) {
     try { load(await decodeState(location.hash)); return; }
     catch { $("status").textContent = "That link looks incomplete — showing the catalogue instead."; }

@@ -38,15 +38,16 @@
 <rect x="90" y="420" width="150" height="80" fill="none" stroke="#1e88c7" stroke-dasharray="5 4"/><text x="165" y="465" text-anchor="middle" font-size="16" fill="#1e88c7">5.0 × 3.9 mm</text>
 <rect x="420" y="430" width="110" height="32" rx="5" fill="#1e9bf0"/><text x="475" y="452" text-anchor="middle" font-size="16" fill="#fff">GPIO</text>
 <text x="500" y="500" text-anchor="middle" font-size="18">Spec strip text</text>
-<text x="640" y="70" font-size="17" fill="#c2185b" font-weight="bold">Title →</text>
-<text x="640" y="115" font-size="17" fill="#c2185b" font-weight="bold">← Package name</text>
-<text x="640" y="300" font-size="17" fill="#c2185b" font-weight="bold">IC body + silkscreen →</text>
-<text x="640" y="215" font-size="17" fill="#c2185b" font-weight="bold">← Pin stub + number</text>
+<text x="620" y="62" font-size="17" fill="#c2185b" font-weight="bold">← Title</text>
+<text x="620" y="112" font-size="17" fill="#c2185b" font-weight="bold">← Package name</text>
+<text x="620" y="255" font-size="17" fill="#c2185b" font-weight="bold">← IC body + silkscreen</text>
+<text x="300" y="205" font-size="17" fill="#c2185b" font-weight="bold">Pin stub + number →</text>
 <text x="300" y="140" font-size="17" fill="#c2185b" font-weight="bold">Badge →</text>
 <text x="90" y="140" font-size="17" fill="#c2185b" font-weight="bold">Function block →</text>
-<text x="215" y="340" font-size="17" fill="#c2185b" font-weight="bold">← Comment</text>
+<text x="90" y="285" font-size="17" fill="#c2185b" font-weight="bold">Comment →</text>
 <text x="90" y="395" font-size="17" fill="#c2185b" font-weight="bold">Pin band / row →</text>
-<text x="90" y="525" font-size="17" fill="#c2185b" font-weight="bold">Footprint drawing</text>
+<text x="90" y="412" font-size="17" fill="#c2185b" font-weight="bold">Footprint drawing ↓</text>
 <text x="545" y="452" font-size="17" fill="#c2185b" font-weight="bold">← Legend</text>
-<text x="800" y="40" font-size="17" fill="#c2185b" font-weight="bold">Boundary →</text>
+<text x="880" y="38" font-size="17" fill="#c2185b" font-weight="bold">Boundary ↗</text>
+<text x="620" y="500" font-size="17" fill="#c2185b" font-weight="bold">← Spec strip</text>
 </svg>
