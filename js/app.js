@@ -705,11 +705,11 @@ function setLayout(key, val) {
 }
 
 /* ---------- Controls ---------- */
-const PKG_TYPES = [...new Set(PACKAGES.map(p => p.type))];
+const PKG_TYPES = [...new Set(PACKAGES.map(p => p.type))].sort((x,y)=>x.localeCompare(y,undefined,{numeric:true}));
 for (const t of PKG_TYPES) $("pkgType").add(new Option(t, t));
 function fillPkgVariants(type, keep) {
   $("pkg").innerHTML = "";
-  for (const p of PACKAGES.filter(p => p.type === type))
+  for (const p of PACKAGES.filter(p => p.type === type).sort((x,y)=>x.id.localeCompare(y.id,undefined,{numeric:true})))
     $("pkg").add(new Option(`${p.id} (${p.pins} pins)`, p.id));
   $("pkg").add(new Option("Custom…", "Custom"));
   if (keep && [...$("pkg").options].some(o => o.value === keep)) $("pkg").value = keep;
