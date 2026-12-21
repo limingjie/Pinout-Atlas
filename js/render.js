@@ -239,9 +239,6 @@ export function renderSVG(state, opts = {}) {
   const titleFs = Math.round(Math.min(104, (1500) / Math.max(1, String(state.part).length) / .52) * TS);
   const specFs = Math.round(Math.min(38, (1500) / Math.max(1, String(state.spec || "").length) / .30) * TS);
   out.push(    `<text x="${W/2}" y="104" text-anchor="middle" font-family="${FONT}" font-size="${titleFs}" fill="#111" letter-spacing="-3">${esc(state.part)}</text>`);
-  if (view !== "full" && state.showNoRemapBadge !== false)
-    out.push(`<rect x="${W-481}" y="24" width="445" height="72" rx="12" fill="#e8e8e8" stroke="#111" stroke-width="3" stroke-dasharray="12 8"/>` +
-      `<text x="${W-258}" y="76" text-anchor="middle" font-family="${FONT}" font-size="58" fill="#111">No Remapping</text>`);
   out.push(`<text x="${pkgX+pkgW/2}" y="${pkgTop-20}" text-anchor="middle" font-family="${FONT}" font-size="${Math.round(46*TS)}" fill="#111">${esc(state.pkg)}</text>`);
   const usedCats = new Set();
   const badgeReserve = Math.max(0, ...state.pins.flatMap(p =>
@@ -254,12 +251,15 @@ export function renderSVG(state, opts = {}) {
   // outermost content column (functions + comment) on either side
   let maxExtent = 1;
   for (const pin of state.pins) for (const ln of linesOf(pin)) {
-    const cols = ln.fns.length;
+    const cols = ln.fns.reduce((m,f)=>Math.max(m,f.col+1),0);
     const commentCols = ln.comment
       ? Math.max(1, Math.ceil((Math.max(150, ln.comment.length * 19 + 36) + GAP) / PITCH())) : 0;
     maxExtent = Math.max(maxExtent, cols + commentCols);
   }
   const contentX = Math.max(24, fn0 - (maxExtent - 1) * PITCH() - 28);
+  if (view !== "full" && state.showNoRemapBadge !== false)
+    out.push(`<rect x="${W-contentX-445}" y="24" width="445" height="72" rx="12" fill="#e8e8e8" stroke="#111" stroke-width="3" stroke-dasharray="12 8"/>` +
+      `<text x="${W-contentX-222}" y="76" text-anchor="middle" font-family="${FONT}" font-size="58" fill="#111">No Remapping</text>`);
   const drawPin = (pin, i, side) => {
     const lines = linesOf(pin);
     const leadIdx = Math.max(0, lines.findIndex(l => l.badges.length));
