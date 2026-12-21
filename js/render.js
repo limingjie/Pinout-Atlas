@@ -178,7 +178,7 @@ export function renderPackagePreview(state) {
 
 let TS = 1, BFS = 40, BFONT = "ui-monospace,Menlo,Consolas,monospace"; // text scale, one control for every text size
 export function renderSVG(state, opts = {}) {
-  TS = (state.style?.textScale || 100) / 100;
+  TS = 1;
   BFS = (state.style?.blockFs || 40) * TS;
   BFONT = { mono:"ui-monospace,Menlo,Consolas,monospace",
     condensed:FONT, sans:"system-ui,sans-serif" }[state.style?.blockFont] || "ui-monospace,Menlo,Consolas,monospace";
