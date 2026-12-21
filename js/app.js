@@ -170,12 +170,11 @@ function openLibraryPopup(anchor) {
     const sep = document.createElement("div"); sep.className = "muted";
     sep.textContent = "…or define a custom set:";
     const draft = { name: "", bg: "#607d8b", fg: "#ffffff" };
-    const preview = document.createElement("div"); preview.className = "popPreview";
     const input = document.createElement("input");
-    input.placeholder = "custom set name";
+    input.className = "customSetInput";
+    input.placeholder = "CUSTOM";
     const paint = () => {
-      preview.style.background = draft.bg; preview.style.color = draft.fg;
-      preview.textContent = input.value.trim() || "CUSTOM";
+      input.style.background = draft.bg; input.style.color = draft.fg;
     };
     input.addEventListener("input", paint);
     const row = document.createElement("div"); row.className = "popEditRow";
@@ -198,7 +197,7 @@ function openLibraryPopup(anchor) {
     });
     foot.appendChild(addBtn);
     paint();
-    pop.append(title, grid, sep, preview, input, row, foot);
+    pop.append(title, grid, sep, input, row, foot);
   });
 }
 function buildSets() {

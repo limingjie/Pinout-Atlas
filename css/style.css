@@ -290,3 +290,6 @@ body.comfortable input,body.comfortable select,body.comfortable button{font-size
 #chart{align-items:flex-start;justify-content:center;padding:12px}
 #chart svg{background:transparent;width:100%;height:auto;max-height:100%}
 #undoBtn,#redoBtn,#silkRotate{font-size:18px;line-height:1;padding:5px 10px}
+.customSetInput{height:30px;border:none;border-radius:6px;text-align:center;
+  font-family:ui-monospace,Menlo,Consolas,monospace;font-weight:600;font-size:14px;width:100%}
+.customSetInput::placeholder{color:inherit;opacity:.85}
