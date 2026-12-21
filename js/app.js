@@ -238,7 +238,7 @@ function showPopup(anchor, build) {
   popupEl.querySelector("input")?.select();
 }
 function positionPopup() {
-  if (!popupEl?._anchor?.isConnected) return;
+  if (!popupEl?._anchor || popupEl._anchor.isConnected === false) return;
   const r = popupEl._anchor.getBoundingClientRect();
   const w = popupEl.offsetWidth, h = popupEl.offsetHeight;
   // centred on the clicked block, clamped into the viewport
