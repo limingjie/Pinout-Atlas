@@ -373,3 +373,8 @@ details.step summary{padding:8px!important}
 .step label{display:flex;flex-direction:column;gap:4px}
 .step label.check{flex-direction:row}
 #spec{width:calc(100% - 16px)!important;margin:0 8px!important}
+
+#marking{width:calc(100% - 16px)!important;margin:0 8px!important;box-sizing:border-box}
+#silkRotate{cursor:pointer;font-size:16px;color:var(--accent)}
+.step label{flex-direction:row;flex-wrap:wrap;align-items:center}
+.step label input,.step label select{flex-basis:100%}
