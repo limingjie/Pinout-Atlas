@@ -108,12 +108,12 @@ function chipEditor(pin, ri, ci, block) {
   for (const s of state.sets) sel.add(new Option(s.name, s.name));
   sel.value = block?.cat || state.sets[selectedSet]?.name || "Default";
   const paint = () => { const s = setOf(sel.value);
-    wrap.style.background = s.bg; sel.style.color = s.fg; input.style.color = s.fg; };
+    wrap.style.background = s.bg; wrap.style.color = s.fg; };
   const input = document.createElement("input");
   input.value = block?.label || ""; input.placeholder = "label";
   const remap = document.createElement("label"); remap.className = "remapToggle";
   remap.title = "Dashed border = remap (hidden in No Remapping view)";
-  remap.innerHTML = `<input type="checkbox" ${block?.kind === "r" ? "checked" : ""}>dashed`;
+  remap.innerHTML = `<input type="checkbox" ${block?.kind === "r" ? "checked" : ""}>`;
   const commit = next => {
     const label = input.value.trim();
     if (label) {
