@@ -36,6 +36,26 @@ export const PACKAGES = [
   // SOT
   { id:"SOT-23-6",type:"SOT", aliases:["SOT23-6"], pins:6, sides:2, body:"1.6 × 2.9 mm", span:"2.8 mm", pitch:"0.95 mm", lead:"0.4 mm" },
   { id:"SOT-223", type:"SOT", aliases:[], pins:4, sides:2, body:"3.5 × 6.5 mm", span:"7.0 mm", pitch:"2.3 mm", lead:"0.7 mm" },
+  { id:"SOT-23-3",type:"SOT", aliases:["SOT23"], pins:3, sides:2, body:"1.6 × 2.9 mm", span:"2.8 mm", pitch:"0.95 mm", lead:"0.4 mm" },
+  { id:"SOT-23-5",type:"SOT", aliases:["SOT23-5"], pins:5, sides:2, body:"1.6 × 2.9 mm", span:"2.8 mm", pitch:"0.95 mm", lead:"0.4 mm" },
+  { id:"SC-70-5", type:"SOT", aliases:["SOT-353"], pins:5, sides:2, body:"1.25 × 2.0 mm", span:"2.1 mm", pitch:"0.65 mm", lead:"0.3 mm" },
+  { id:"SC-70-6", type:"SOT", aliases:["SOT-363"], pins:6, sides:2, body:"1.25 × 2.0 mm", span:"2.1 mm", pitch:"0.65 mm", lead:"0.3 mm" },
+  { id:"SOT-89",  type:"SOT", aliases:[], pins:3, sides:2, body:"2.5 × 4.5 mm", span:"4.2 mm", pitch:"1.5 mm", lead:"0.45 mm" },
+  { id:"DFN-6",   type:"QFN", aliases:["DFN6"], pins:6, sides:2, body:"2.0 × 2.0 mm", span:"2.0 mm", pitch:"0.65 mm", lead:"0.3 mm" },
+  { id:"DFN-8",   type:"QFN", aliases:["DFN8"], pins:8, sides:2, body:"2.0 × 3.0 mm", span:"2.0 mm", pitch:"0.65 mm", lead:"0.3 mm" },
+  { id:"DFN-10",  type:"QFN", aliases:[], pins:10, sides:2, body:"3.0 × 3.0 mm", span:"3.0 mm", pitch:"0.5 mm", lead:"0.25 mm" },
+  { id:"WSON-8",  type:"QFN", aliases:[], pins:8, sides:2, body:"2.0 × 2.0 mm", span:"2.0 mm", pitch:"0.5 mm", lead:"0.25 mm" },
+  { id:"VSSOP-8", type:"MSOP", aliases:["DGK"], pins:8, sides:2, body:"2.3 × 2.0 mm", span:"3.0 mm", pitch:"0.5 mm", lead:"0.25 mm" },
+  { id:"VSSOP-10",type:"MSOP", aliases:[], pins:10, sides:2, body:"2.3 × 2.0 mm", span:"3.0 mm", pitch:"0.4 mm", lead:"0.2 mm" },
+  { id:"SOP-24W", type:"SOIC", aliases:["SOIC-24W"], pins:24, sides:2, body:"7.5 × 15.4 mm", span:"10.3 mm", pitch:"1.27 mm", lead:"0.4 mm" },
+  { id:"SSOP-16", type:"SSOP", aliases:[], pins:16, sides:2, body:"5.3 × 6.2 mm", span:"7.8 mm", pitch:"0.65 mm", lead:"0.3 mm" },
+  { id:"SSOP-24", type:"SSOP", aliases:[], pins:24, sides:2, body:"5.3 × 8.2 mm", span:"7.8 mm", pitch:"0.65 mm", lead:"0.3 mm" },
+  { id:"TSSOP-8", type:"TSSOP", aliases:[], pins:8, sides:2, body:"3.0 × 3.0 mm", span:"4.4 mm", pitch:"0.65 mm", lead:"0.25 mm" },
+  { id:"TSSOP-38",type:"TSSOP", aliases:[], pins:38, sides:2, body:"4.4 × 12.5 mm", span:"6.4 mm", pitch:"0.5 mm", lead:"0.22 mm" },
+  { id:"DIP-6",   type:"DIP", aliases:[], pins:6, sides:2, body:"6.35 × 7.6 mm", span:"7.62 mm rows", pitch:"2.54 mm", lead:"0.5 mm" },
+  { id:"DIP-24N", type:"DIP", aliases:[], pins:24, sides:2, body:"6.35 × 30.5 mm", span:"7.62 mm rows", pitch:"2.54 mm", lead:"0.5 mm" },
+  { id:"QFN-40",  type:"QFN", aliases:[], pins:40, sides:4, body:"5.0 × 5.0 mm", span:"5.0 mm", pitch:"0.4 mm", lead:"0.2 mm" },
+  { id:"QFN-64",  type:"QFN", aliases:[], pins:64, sides:4, body:"9.0 × 9.0 mm", span:"9.0 mm", pitch:"0.5 mm", lead:"0.25 mm" },
 ];
 // Function sets: name -> block/text colors. Fully user-defined in the editor;
 // the renderer makes no assumption about any label (T1, T2, ... treated equal).

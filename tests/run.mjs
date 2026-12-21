@@ -76,7 +76,7 @@ await test("pack/unpack is lossless for pins", () => {
 });
 await test("packages have sane metadata", () => {
   for (const p of PACKAGES) {
-    assert(p.pins >= 2 && p.pins % 2 === 0, p.id + " pin count");
+    assert(p.pins >= 3, p.id + " pin count");
     assert(parseFloat(p.pitch) > 0 && parseFloat(p.lead) > 0, p.id + " pitch/lead");
   }
 });
