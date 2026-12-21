@@ -407,6 +407,9 @@ function buildPins() {
         openBlockPopup(pin, ri, row.length, null, btn));
       mk("↵", "Break: new row below", () => {
         pin.rows.splice(ri + 1, 0, []); buildPins(); render(); });
+      if (!row.length && pin.rows.length > 1)
+        mk("−", "Remove this empty row", () => {
+          pin.rows.splice(ri, 1); buildPins(); render(); });
       rowEl.addEventListener("dragover", e => e.preventDefault());
       rowEl.addEventListener("drop", e => { e.preventDefault(); dropBlock(e, pin, ri, row.length); });
       rowEl.appendChild(tools);
