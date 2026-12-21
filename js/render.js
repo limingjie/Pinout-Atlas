@@ -162,7 +162,7 @@ export function renderSVG(state, opts = {}) {
     const hDim = (x1, x2, y, label, below) =>
       `<line x1="${x1}" y1="${y}" x2="${x2}" y2="${y}" stroke="${dim}" stroke-width="2"/>` +
       `<path d="M${x1} ${y} l11 -5 v10 z M${x2} ${y} l-11 -5 v10 z" fill="${dim}"/>` +
-      `<text x="${(x1+x2)/2}" y="${y-9}" text-anchor="middle" font-family="${FONT}" font-size="${fs}" fill="${dim}">${label}</text>`;
+      `<text x="${(x1+x2)/2}" y="${below ? y+38 : y-9}" text-anchor="middle" font-family="${FONT}" font-size="${fs}" fill="${dim}">${label}</text>`;
     const vDim = (y1, y2, x, label) =>
       `<line x1="${x}" y1="${y1}" x2="${x}" y2="${y2}" stroke="${dim}" stroke-width="2"/>` +
       `<path d="M${x} ${y1} l-5 11 h10 z M${x} ${y2} l-5 -11 h10 z" fill="${dim}"/>` +
