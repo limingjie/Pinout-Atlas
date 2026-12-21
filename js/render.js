@@ -73,7 +73,7 @@ function footprintGroup(pkg, label, per, bx, by, S, colors = {}) {
     const leadLen = Math.max(0, (span - bodyW) / 2) * S;
     // QFN-style: leads barely visible; draw a small stub so pitch and
     // lead width stay meaningful as a legend
-    const stub = Math.max(leadLen, 14);
+    const stub = /^(QFN|DFN)/i.test(label) ? 6 : Math.max(leadLen, 14);
     const sameSpan = span <= bodyW + 0.01;
     if (/^(QFN|DFN)/i.test(label)) per = Math.max(1, Math.round((pkg.pins || per * 2) / 4));
     const firstLead = bx + bw / 2 - (per - 1) * pitch * S / 2;
