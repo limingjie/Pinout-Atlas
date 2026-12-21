@@ -409,6 +409,8 @@ function buildPins() {
     p.rows.map(r => r.filter(b => b.badge || b.badgeSpacer).length)));
   for (const pin of state.pins) {
     const card = document.createElement("div"); card.className = "pinCard";
+    const pkgPins = state.pkg === "Custom" ? state.pkgCustom?.pins : pkgById(state.pkg)?.pins;
+    if (pin.n > pkgPins) { card.classList.add("pinInactive"); card.title = "Beyond package pin count — kept in case you revert"; }
     const num = document.createElement("div"); num.className = "pinNum";
     num.textContent = pin.n === 0 ? "*" : pin.n;
     const rowsWrap = document.createElement("div"); rowsWrap.className = "pinRows";
@@ -584,7 +586,7 @@ function resizePins(count) {
   const gnd = state.pins.find(p => p.n === 0);
   let pins = state.pins.filter(p => p.n !== 0);
   while (pins.length < count) pins.push({ n: pins.length + 1, rows: [[]] });
-  pins = pins.slice(0, count);
+  // keep extra pins greyed out, in case user reverts package
   pins.forEach((p, i) => p.n = i + 1);
   state.pins = gnd ? [...pins, gnd] : pins;
 }

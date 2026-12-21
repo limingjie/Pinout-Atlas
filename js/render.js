@@ -213,14 +213,15 @@ export function renderSVG(state, opts = {}) {
         lead:`${state.pkgCustom.lead} mm` }
     : pkgById(state.pkg);
   const isQFN = pkg.sides === 4 || pkg.id === "QFN";
-  const half = Math.ceil(state.pins.length / 2);
-  let left = state.pins.slice(0, half), right = [...state.pins.slice(half)].reverse();
+  const active = state.pins.filter(p => p.n === 0 || p.n <= pkg.pins);
+  const half = Math.ceil(active.filter(p=>p.n).length / 2);
+  let left = active.slice(0, half), right = [...active.slice(half)].reverse();
   if (pkg.chartL) { const byN2 = n => state.pins.find(p => p.n === n);
     left = pkg.chartL.map(byN2).filter(Boolean);
     right = pkg.chartR.map(n => n ? byN2(n) : null); }
   if (isQFN) { // 45° diamond: left 22-28,[0],1-7 · right 21-15,14-8 (28-pin)
     const byN = n => state.pins.find(p => p.n === n);
-    const N = Math.max(...state.pins.map(p => p.n)), side = Math.round(N / 4);
+    const N = pkg.pins, side = Math.round(N / 4);
     const seq = (a, b) => Array.from({length: Math.abs(b-a)+1},
       (_, i) => byN(a + Math.sign(b-a) * i)).filter(Boolean);
     const showGnd = state.showGndPad !== false && byN(0);
@@ -333,7 +334,7 @@ export function renderSVG(state, opts = {}) {
     const stubH = 40;
     if (isQFN) {
       const midY0 = (pairTop[0] + bodyBottom) / 2, R = pkgW / 2;
-      const N = Math.max(...state.pins.map(p => p.n)), sd = Math.round(N / 4);
+      const N = pkg.pins, sd = Math.round(N / 4);
       let ex, ey;
       if (pin.n === 0) { ex = W/2 - R; ey = midY0; }
       else {
