@@ -258,7 +258,7 @@ export function renderSVG(state, opts = {}) {
   const footH = showFoot ? Math.max(_n(pkg.span), _bw) * footScale + 216 : 0;
   const legendY = footY + 26;
   const specLineCount = state.style?.showSpec === false ? 0 : String(state.spec || "").split("\n").filter(s=>s.trim()).length;
-  const H = footY + Math.max(footH, 260 + Math.max(0, specLineCount - 1) * 52) + 24;
+  const H = footY + Math.max(footH, 260 + Math.max(0, specLineCount - 1) * 52) + 40; // uniform 40 margin
   // Body width from real proportion, clamped; height = lead span + margins
   const pkgTop = pairTop[0] - 6, pkgBot = bodyBottom + 6;
   const pkgW = isQFN ? Math.max(420, qfnSd * 95)
@@ -440,7 +440,7 @@ export function renderSVG(state, opts = {}) {
   const titleHalf = String(state.part).length * 30 + 30;
   const specHalf = Math.max(0, ...specLines.map(s=>s.length)) * 11 + 30;
   const footLeft = showFoot ? contentX + 8 : W / 2;
-  const cropX = Math.max(8, Math.min(contentX - 28, W / 2 - titleHalf,
+  const cropX = Math.max(8, Math.min(contentX - 40, W / 2 - titleHalf,
     W / 2 - specHalf, footLeft - 20));
   const cropW = W - cropX * 2;
   out[0] = `<svg xmlns="http://www.w3.org/2000/svg" width="${cropW.toFixed(0)}" height="${H.toFixed(0)}" viewBox="${cropX.toFixed(0)} 0 ${cropW.toFixed(0)} ${H.toFixed(0)}">`;
