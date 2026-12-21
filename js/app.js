@@ -492,8 +492,11 @@ function buildPins() {
       });
       rowEl.addEventListener("dblclick", e => {
         if (e.target !== rowEl) return;   // empty space only, not chips/tools
-        openBlockPopup(pin, ri, row.length, null,
-          rowEl.querySelector(".rowTools button") || rowEl);
+        // anchor at the click point itself, not the far-away row tools
+        const pt = { getBoundingClientRect: () =>
+          ({ left: e.clientX, right: e.clientX, top: e.clientY,
+             bottom: e.clientY, width: 0, height: 0 }) };
+        openBlockPopup(pin, ri, row.length, null, pt);
       });
       rowEl.addEventListener("dragover", e => e.preventDefault());
       rowEl.addEventListener("drop", e => { e.preventDefault(); dropBlock(e, pin, ri, row.length); });
