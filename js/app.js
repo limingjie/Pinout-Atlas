@@ -112,8 +112,10 @@ function showPopup(anchor, build) {
   build(popupEl);
   const r = anchor.getBoundingClientRect(), w = popupEl.offsetWidth;
   popupEl.style.left = Math.max(8, Math.min(r.left, innerWidth - w - 8)) + "px";
-  popupEl.style.top = (r.bottom + 8 + popupEl.offsetHeight > innerHeight
-    ? r.top - popupEl.offsetHeight - 8 : r.bottom + 8) + "px";
+  const h = popupEl.offsetHeight;
+  let top = r.bottom + 8 + h > innerHeight ? r.top - h - 8 : r.bottom + 8;
+  top = Math.max(8, Math.min(top, innerHeight - h - 8));
+  popupEl.style.top = top + "px";
   popupEl.querySelector("input")?.focus();
   popupEl.querySelector("input")?.select();
 }
