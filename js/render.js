@@ -234,7 +234,7 @@ export function renderSVG(state, opts = {}) {
   // Row height from content: 84 base, +68 per extra line on taller side
   const leadIdxOf = p => Math.max(0, linesOf(p).findIndex(l => l.badges.length));
   const pairH = [], pairTop = [], leadYs = [];
-  { let y = 232;
+  { let y = 168;
     for (let i = 0; i < rows; i++) {
       const lp = left[i], rp = right[i];
       const lines = Math.max(lp ? linesOf(lp).length : 1, rp ? linesOf(rp).length : 1);
