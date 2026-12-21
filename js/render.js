@@ -313,7 +313,7 @@ export function renderSVG(state, opts = {}) {
       out.push(`<rect x="${ex0.toFixed(0)}" y="${(top+li*LINE_H+2).toFixed(0)}" width="${(ex1-ex0).toFixed(0)}" height="${LINE_H-4}" fill="${fill}"/>`);
       const cy = top + li * LINE_H + LINE_H / 2;
       ln.badges.forEach((b, j) => { if (b.badgeSpacer) return; out.push(badge(
-        side === "L" ? badge0 - (ln.badges.length - 1 - j) * BP
+        side === "L" ? badge0 - j * BP
                      : W - badge0 + j * BP, cy, b)); }); // definition order from pin outward
       let lastCol = -1;
       for (const fn of ln.fns) {
