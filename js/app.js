@@ -56,6 +56,7 @@ function buildEditor() {
   buildSets();
   $("spec").value = state.spec || "";
   $("showFootprint").checked = state.showFootprint !== false;
+  $("showLegend").checked = state.showLegend !== false;
   $("chipW").value = state.style?.chipW || 132;
   $("chipH").value = state.style?.chipH || 54;
   buildAnnotations();
@@ -100,6 +101,9 @@ function load(newState) {
   });
 $("showFootprint").addEventListener("change", e => {
   state.showFootprint = e.target.checked; render();
+});
+$("showLegend").addEventListener("change", e => {
+  state.showLegend = e.target.checked; render();
 });
 $("viewFull").classList.toggle("on", view === "full");
   $("viewNoRemap").classList.toggle("on", view !== "full");

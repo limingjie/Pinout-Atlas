@@ -174,8 +174,9 @@ export function renderSVG(state, opts = {}) {
     out.push(`<text x="${bx+bw+230}" y="${by+40}" font-family="${FONT}" font-size="38" fill="${dim}">lead width ${esc(pkg.lead)}</text>`);
   }
   // legend + spec + CC
-  const legendCats = SETS.map(s => s.name).filter(c => usedCats.has(c) && c !== "Ground");
-  const hasRemap = view === "full" && state.pins.some(p => p.pads.some(pd => pd.fns.some(f => f.kind === "r")));
+  const legendCats = state.showLegend === false ? [] :
+    SETS.map(s => s.name).filter(c => usedCats.has(c) && c !== "Ground");
+  const hasRemap = state.showLegend !== false && view === "full" && state.pins.some(p => p.pads.some(pd => pd.fns.some(f => f.kind === "r")));
   const legendW = legendCats.length * (CHIP_W + 14) - 14 + (hasRemap ? 154 : 0);
   let x = (W - legendW) / 2;
   for (const cat of legendCats) {
