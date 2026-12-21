@@ -599,6 +599,7 @@ function cpAuto() { // derive untouched fields from pin count + pitch + family
 function syncCustomPkg() {
   const custom = state.pkg === "Custom";
   $("customPkg").hidden = !custom;
+  $("pkgInfo").hidden = custom;
   if (custom) {
     const shape = ({DIP:"DIP",QFN:"QFN",SOT:"SOT"})[$("pkgType").value] || "SOIC";
     if (state.pkgCustom && state.pkgCustom.type !== shape) {
