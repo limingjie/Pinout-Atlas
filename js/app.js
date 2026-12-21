@@ -572,6 +572,20 @@ function resizePins(count) {
   state.pins = state.pins.slice(0, count);
   state.pins.forEach((p, i) => p.n = i + 1);
 }
+const CP_FAMILY = { SOIC:{bodyW:3.9,span:6.0,margin:0.8}, DIP:{bodyW:6.35,span:7.62,margin:1.2},
+  QFN:{bodyW:4,span:4,margin:0.6}, SOT:{bodyW:1.6,span:2.8,margin:0.5} };
+function cpAuto() { // derive untouched fields from pin count + pitch + family
+  const c = state.pkgCustom, f = CP_FAMILY[c.type || "SOIC"];
+  const per = c.type === "QFN" ? Math.ceil(c.pins / 4) : Math.ceil(c.pins / 2);
+  const rowLen = (per - 1) * c.pitch + c.lead;
+  const auto = { bodyW: f.bodyW, span: f.span,
+    bodyL: Math.round((rowLen + 2 * f.margin) * 10) / 10 };
+  if (c.type === "QFN") { auto.bodyL = auto.bodyW = Math.max(f.bodyW, auto.bodyL); auto.span = auto.bodyW; }
+  c.auto = c.auto || ["bodyW","bodyL","span"];
+  for (const k of c.auto) c[k] = auto[k];
+  $("cpWarn").textContent = c.bodyL < rowLen
+    ? `⚠ Body shorter than lead row (needs ≥ ${rowLen.toFixed(2)} mm)` : "";
+}
 function syncCustomPkg() {
   const custom = state.pkg === "Custom";
   $("customPkg").hidden = !custom;
@@ -580,9 +594,13 @@ function syncCustomPkg() {
       const p = pkgById(state.prevPkg || "SOP-8"), _n = s => parseFloat(String(s).match(/[\d.]+/)?.[0] || 0);
       const nums = String(p.body).match(/[\d.]+/g).map(Number);
       state.pkgCustom = { pins: state.pins.filter(x => x.n !== 0).length,
+        type: /^DIP/.test(p.id) ? "DIP" : /^(QFN|DFN)/.test(p.id) ? "QFN"
+            : /^SOT/.test(p.id) ? "SOT" : "SOIC",
         bodyW: nums[0], bodyL: nums[1] || nums[0], span: _n(p.span) || nums[0],
-        pitch: _n(p.pitch), lead: _n(p.lead) };
+        pitch: _n(p.pitch), lead: _n(p.lead), auto: [] };
     }
+    cpAuto();
+    $("cpType").value = state.pkgCustom.type || "SOIC";
     $("cpPins").value = state.pkgCustom.pins;
     $("cpBodyW").value = state.pkgCustom.bodyW;
     $("cpBodyL").value = state.pkgCustom.bodyL;
@@ -701,9 +719,15 @@ for (const [id, key] of [["cpPins","pins"],["cpBodyW","bodyW"],["cpBodyL","bodyL
                          ["cpSpan","span"],["cpPitch","pitch"],["cpLead","lead"]])
   $(id).addEventListener("input", e => {
     state.pkgCustom[key] = +e.target.value || 0;
+    if (["bodyW","bodyL","span"].includes(key)) // typed = yours, no longer auto
+      state.pkgCustom.auto = (state.pkgCustom.auto || []).filter(k => k !== key);
     if (key === "pins" && state.pkgCustom.pins >= 2) { resizePins(state.pkgCustom.pins); buildPins(); }
-    render();
+    syncCustomPkg(); render();
   });
+$("cpType").addEventListener("change", e => {
+  state.pkgCustom.type = e.target.value;
+  state.pkgCustom.auto = ["bodyW","bodyL","span"]; // family defaults again
+  syncCustomPkg(); render(); });
 $("noRemapView").addEventListener("change", e =>
   load({ ...state, view: e.target.checked ? "full" : "no-remap" }));
 $("showSpec").addEventListener("change", e => {

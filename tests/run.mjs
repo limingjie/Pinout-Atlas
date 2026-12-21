@@ -55,7 +55,7 @@ await test("custom sets and custom package round-trip", async () => {
   const s = normalizeState(structuredClone(GENERIC_EXAMPLE));
   s.sets = [{ name: "Mine", bg: "#123456", fg: "#abcdef" }];
   s.pkg = "Custom";
-  s.pkgCustom = { pins: 8, bodyW: 3.9, bodyL: 5, span: 6, pitch: 1.27, lead: 0.45 };
+  s.pkgCustom = { pins: 8, bodyW: 3.9, bodyL: 5, span: 6, pitch: 1.27, lead: 0.45, type: "DIP", auto: ["bodyL"] };
   const back = await decodeState(await encodeState(s));
   assert.deepEqual(back.sets, s.sets); assert.deepEqual(back.pkgCustom, s.pkgCustom);
 });

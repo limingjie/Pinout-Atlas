@@ -164,7 +164,7 @@ export function renderPackagePreview(state) {
   const pkg = state.pkg === "Custom" && state.pkgCustom
     ? { body:`${state.pkgCustom.bodyW} × ${state.pkgCustom.bodyL} mm`,
         span:`${state.pkgCustom.span} mm`, pitch:`${state.pkgCustom.pitch} mm`,
-        lead:`${state.pkgCustom.lead} mm`, pins: state.pkgCustom.pins }
+        lead:`${state.pkgCustom.lead} mm`, pins: state.pkgCustom.pins, id: state.pkgCustom.type || "SOIC" }
     : pkgById(state.pkg);
   const _n = s => parseFloat(String(s).match(/[\d.]+/)?.[0] || 0);
   const bl = parseFloat(String(pkg.body).match(/[\d.]+/g)?.[1] || _n(pkg.body));
@@ -174,7 +174,7 @@ export function renderPackagePreview(state) {
   const per = Math.max(1, Math.ceil((pkg.pins || state.pins.length) / 2));
   const w = bl * S + 280, h = (_n(pkg.span) || _n(pkg.body)) * S + 330;
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w.toFixed(0)} ${h.toFixed(0)}" width="100%">` + GRAD +
-    footprintGroup(pkg, state.pkg, per, 70, 170, S,
+    footprintGroup(pkg, pkg.id || state.pkg, per, 70, 170, S,
       { lead:leadFill(state), pkg:pkgFill(state), silk:silkFill(state) }) + "</svg>";
 }
 
@@ -193,12 +193,12 @@ export function renderSVG(state, opts = {}) {
   const view = opts.view || state.view || "full";
   const query = (opts.query || "").trim().toLowerCase();
   const pkg = state.pkg === "Custom" && state.pkgCustom
-    ? { id:"Custom", pins:state.pkgCustom.pins,
+    ? { id:state.pkgCustom.type || "SOIC", pins:state.pkgCustom.pins,
         body:`${state.pkgCustom.bodyW} × ${state.pkgCustom.bodyL} mm`,
         span:`${state.pkgCustom.span} mm`, pitch:`${state.pkgCustom.pitch} mm`,
         lead:`${state.pkgCustom.lead} mm` }
     : pkgById(state.pkg);
-  const isQFN = /^(QFN|DFN)/i.test(state.pkg);
+  const isQFN = /^(QFN|DFN)/i.test(pkg.id);
   const half = Math.ceil(state.pins.length / 2);
   let left = state.pins.slice(0, half), right = [...state.pins.slice(half)].reverse();
   if (isQFN) { // 45° diamond: left 22-28,[0],1-7 · right 21-15,14-8 (28-pin)
