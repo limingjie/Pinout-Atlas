@@ -362,3 +362,6 @@ body.comfortable input,body.comfortable select,body.comfortable button{font-size
 details.step>*:not(summary){margin-left:16px!important;margin-right:16px!important}
 .fontRow .muted{flex:0 0 72px!important}
 .step label.check{margin-left:0!important;margin-right:0!important}
+details.step>*:not(summary){margin-left:8px!important;margin-right:8px!important}
+.step textarea,.step input,.step select{box-sizing:border-box;max-width:100%}
+#spec{width:100%}
