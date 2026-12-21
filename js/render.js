@@ -84,11 +84,20 @@ function footprintGroup(pkg, label, per, bx, by, S) {
       return line +
       `<text x="${x+24}" y="${(y1+y2)/2}" font-family="${FONT}" font-size="${fs}" fill="${dim}" transform="rotate(-90 ${x+24} ${(y1+y2)/2})" text-anchor="middle">${label}</text>`;
     };
-    for (let k = 0; k < per; k++)
-      parts.push(`<rect x="${(leadX(k)-leadW*S/2).toFixed(1)}" y="${(by-stub).toFixed(1)}" width="${(leadW*S).toFixed(1)}" height="${stub.toFixed(1)}" fill="#c9c9c9"/>` +
-               `<rect x="${(leadX(k)-leadW*S/2).toFixed(1)}" y="${(by+bh).toFixed(1)}" width="${(leadW*S).toFixed(1)}" height="${stub.toFixed(1)}" fill="#c9c9c9"/>`);
+    const isDIP = /^DIP/i.test(label);
+    const shoulderW = isDIP ? Math.min(pitch * .72, 1.55) * S : 0;
+    const shoulderLen = isDIP ? stub * .55 : 0;
+    for (let k = 0; k < per; k++) {
+      let s = `<rect x="${(leadX(k)-leadW*S/2).toFixed(1)}" y="${(by-stub).toFixed(1)}" width="${(leadW*S).toFixed(1)}" height="${stub.toFixed(1)}" fill="#c9c9c9"/>` +
+              `<rect x="${(leadX(k)-leadW*S/2).toFixed(1)}" y="${(by+bh).toFixed(1)}" width="${(leadW*S).toFixed(1)}" height="${stub.toFixed(1)}" fill="#c9c9c9"/>`;
+      if (isDIP) // wide shoulder at body, narrow leg beyond the bend
+        s += `<rect x="${(leadX(k)-shoulderW/2).toFixed(1)}" y="${(by-shoulderLen).toFixed(1)}" width="${shoulderW.toFixed(1)}" height="${shoulderLen.toFixed(1)}" fill="#b5b5b5"/>` +
+             `<rect x="${(leadX(k)-shoulderW/2).toFixed(1)}" y="${(by+bh).toFixed(1)}" width="${shoulderW.toFixed(1)}" height="${shoulderLen.toFixed(1)}" fill="#b5b5b5"/>`;
+      parts.push(s);
+    }
     parts.push(`<rect x="${bx}" y="${by}" width="${bw.toFixed(1)}" height="${bh.toFixed(1)}" fill="#111"/>` +
-      `<circle cx="${bx+22}" cy="${by+bh-22}" r="9" fill="#fff"/>` +
+      (isDIP ? `<circle cx="${bx}" cy="${by+bh/2}" r="${Math.min(26, bh/4).toFixed(0)}" fill="#fff"/>`
+             : `<circle cx="${bx+22}" cy="${by+bh-22}" r="9" fill="#fff"/>`) +
       `<text x="${bx+bw/2}" y="${by+bh/2+11}" text-anchor="middle" font-family="${FONT}" font-size="30" fill="#fff">${esc(label)}</text>`);
     // extension lines: exactly where each dimension starts and ends
     const ext = (x1,y1,x2,y2) =>
@@ -236,12 +245,17 @@ export function renderSVG(state, opts = {}) {
       }
     });
     const ly = leadY(i);
-    const leadH = 18;
+    const leadH = 18, isDIP = /^DIP/i.test(state.pkg);
+    const shoulder = isDIP
+      ? (side === "L"
+        ? `<rect x="${(pkgX-46).toFixed(0)}" y="${ly-17}" width="46" height="34" fill="#a8a8a8"/>`
+        : `<rect x="${(pkgX+pkgW).toFixed(0)}" y="${ly-17}" width="46" height="34" fill="#a8a8a8"/>`)
+      : "";
     if (side === "L")
-      out.push(`<rect x="1145" y="${ly-leadH/2}" width="${(pkgX-1145).toFixed(0)}" height="${leadH}" fill="#bdbdbd"/>` +
+      out.push(`<rect x="1145" y="${ly-leadH/2}" width="${(pkgX-1145).toFixed(0)}" height="${leadH}" fill="#bdbdbd"/>` + shoulder +
         `<text x="${((1145+pkgX)/2).toFixed(0)}" y="${ly-16}" text-anchor="middle" font-family="${FONT}" font-size="30" fill="#111">${pin.n}</text>`);
     else
-      out.push(`<rect x="${pkgX+pkgW}" y="${ly-leadH/2}" width="${(1655-pkgX-pkgW).toFixed(0)}" height="${leadH}" fill="#bdbdbd"/>` +
+      out.push(`<rect x="${pkgX+pkgW}" y="${ly-leadH/2}" width="${(1655-pkgX-pkgW).toFixed(0)}" height="${leadH}" fill="#bdbdbd"/>` + shoulder +
         `<text x="${((1655+pkgX+pkgW)/2).toFixed(0)}" y="${ly-16}" text-anchor="middle" font-family="${FONT}" font-size="30" fill="#111">${pin.n}</text>`);
     return { top, lines };
   };
@@ -263,7 +277,9 @@ export function renderSVG(state, opts = {}) {
   // package body
   const midY = (pkgTop + pkgBot) / 2;
   out.push(`<rect x="${pkgX}" y="${pkgTop}" width="${pkgW}" height="${pkgBot-pkgTop}" fill="#111"/>` +
-    `<circle cx="${pkgX+34}" cy="${pkgTop+34}" r="14" fill="#fff"/>` +
+    (/^DIP/i.test(state.pkg)
+      ? `<circle cx="${W/2}" cy="${pkgTop}" r="${Math.min(34, pkgW/5).toFixed(0)}" fill="#fff"/>`
+      : `<circle cx="${pkgX+34}" cy="${pkgTop+34}" r="14" fill="#fff"/>`) +
     `<g transform="rotate(-90 ${pkgX+pkgW/2} ${midY})">` +
     (state.marking||[]).map((m,i) => `<text x="${pkgX+pkgW/2}" y="${midY-58+i*66}" text-anchor="middle" font-family="${FONT}" font-size="${Math.min(62, pkgW/4.2).toFixed(0)}" fill="#fff">${esc(m)}</text>`).join("") +
     (state.logo ? `<text x="${pkgX+pkgW/2-170}" y="${midY+92}" text-anchor="middle" font-family="${FONT}" font-size="76" font-weight="700" font-style="italic" fill="#fff">${esc(state.logo)}</text>` : "") +
