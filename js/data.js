@@ -268,6 +268,9 @@ export function normalizeState(state) {
       setCol("RI_",5); setCol("DCD_",5);
       setCol("TXD0",3); setCol("RXD0",3); setCol("PWM9",4); setCol("PWM7",4);
       setCol("PWM5",2); setCol("PWM4",2);
+      for (const f of fns) if (/^P[AB]\d+$/.test(f.label)) f.col = 0;
+      setCol("ANT",1); setCol("VINTA",1); setCol("X32MO",1); setCol("X32MI",1);
+      setCol("VDCID",0); setCol("VSW",0); setCol("VDCIA",0); setCol("GND",0);
       const rx = fns.find(b => b.label === "RXD1" && pin.n === 11);
       if (rx) { rx.label = "RXD1_"; rx.kind = "r"; }
     }
