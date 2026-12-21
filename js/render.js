@@ -102,7 +102,7 @@ function footprintGroup(pkg, label, per, bx, by, S, colors = {}) {
     const isDIP = /^DIP/i.test(label), isQFN = pkg.sides === 4;
     const shoulderW = isDIP ? Math.min(pitch * .72, 1.55) * S : 0;
     const shoulderLen = isDIP ? stub * .55 : 0;
-    const topN = pkg.lr ? pkg.lr[1] : per, botN = pkg.lr ? pkg.lr[0] : per;
+    const topN = pkg.lr ? pkg.lr[0] : per, botN = pkg.lr ? pkg.lr[1] : per; // pin 1 top-left
     const leadXt = k => bx + bw/2 - (topN-1)*pitch*S/2 + k*pitch*S;
     const leadXb = k => bx + bw/2 - (botN-1)*pitch*S/2 + k*pitch*S;
     for (let k = 0; k < (isQFN ? 0 : Math.max(topN, botN)); k++) {
@@ -130,7 +130,7 @@ function footprintGroup(pkg, label, per, bx, by, S, colors = {}) {
         ? (() => { const nr = Math.min(26, bh/4), cy = by + bh/2;
             return `<path d="M ${bx} ${by} H ${bx+bw} V ${by+bh} H ${bx} V ${cy+nr} A ${nr} ${nr} 0 0 0 ${bx} ${cy-nr} Z" fill="${colors.pkg || "#111"}"/>`; })()
         : `<rect x="${bx}" y="${by}" width="${bw.toFixed(1)}" height="${bh.toFixed(1)}" fill="${colors.pkg || "#111"}"/>`) +
-      (isDIP ? "" : `<circle cx="${bx+15}" cy="${by+bh-15}" r="7" fill="${colors.silk || "#fff"}"/>`) +
+      (isDIP ? "" : `<circle cx="${bx+15}" cy="${by+15}" r="7" fill="${colors.silk || "#fff"}"/>`) +
       `<text x="${bx+bw/2}" y="${(by+bh/2+Math.min(30,(bw-16)/Math.max(1,label.length)/.58,bh*.5)*.36).toFixed(0)}" text-anchor="middle" font-family="${FONT}" font-size="${Math.min(30,(bw-16)/Math.max(1,label.length)/.58,bh*.5).toFixed(0)}" fill="${colors.silk || "#fff"}">${esc(label)}</text>`);
     // extension lines: exactly where each dimension starts and ends
     const ext = (x1,y1,x2,y2) =>
@@ -291,7 +291,12 @@ export function renderSVG(state, opts = {}) {
       : W - (fn0 - col * PITCH()) - CHIP_W;
     lines.forEach((ln, li) => {
       const fill = lines.length > 1 && li % 2 === 0 ? "#d9d9d9" : "#e6e6e6";
-      out.push(`<rect x="${bx0}" y="${(top+li*LINE_H+2).toFixed(0)}" width="${bx1-bx0}" height="${LINE_H-4}" fill="${fill}"/>`);
+      const cols = Math.max(1, ln.fns.reduce((m,f)=>Math.max(m,f.col+1),0));
+      const cw = ln.comment ? Math.max(150, ln.comment.length * 19 + 36) + 14 : 0;
+      const ext = Math.max(cols * PITCH() + cw, badgeReserve * BP + 60);
+      const ex0 = side === "L" ? Math.max(bx0, bandEndL - ext) : bx0;
+      const ex1 = side === "L" ? bx1 : Math.min(bx1, W - bandEndL + ext);
+      out.push(`<rect x="${ex0.toFixed(0)}" y="${(top+li*LINE_H+2).toFixed(0)}" width="${(ex1-ex0).toFixed(0)}" height="${LINE_H-4}" fill="${fill}"/>`);
       const cy = top + li * LINE_H + LINE_H / 2;
       ln.badges.forEach((b, j) => { if (b.badgeSpacer) return; out.push(badge(
         side === "L" ? badge0 - (ln.badges.length - 1 - j) * BP
