@@ -55,8 +55,12 @@ code{background:#eaf1f7;border-radius:4px;padding:1px 5px}
 
 label.check{flex-direction:row;align-items:center;gap:8px;font-size:14px;color:var(--ink)}
 
-#splitter{cursor:col-resize;border-radius:4px;background:var(--line)}
-#splitter:hover,#splitter.drag{background:var(--accent)}
+#splitter{cursor:col-resize;border-radius:4px;background:transparent;position:relative}
+#splitter::before,#splitter::after{content:"";position:absolute;top:50%;width:2px;height:44px;
+  transform:translateY(-50%);border-radius:2px;background:#9fb2c1}
+#splitter::before{left:1px}
+#splitter::after{right:1px}
+#splitter:hover::before,#splitter:hover::after,#splitter.drag::before,#splitter.drag::after{background:var(--accent)}
 .setRow{display:flex;gap:8px;align-items:center;margin-bottom:6px}
 .setRow input[type=text]{flex:1}
 .setRow input[type=color]{width:44px;height:36px;padding:2px}
