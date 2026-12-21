@@ -90,12 +90,12 @@ export function renderSVG(state, opts = {}) {
     const leadIdx = Math.max(0, lines.findIndex(l => l.badges.length));
     const top = leadY(i) - leadIdx * LINE_H - LINE_H / 2;
     const bx0 = side === "L" ? 36 : 1655, bx1 = side === "L" ? 1145 : W - 36;
-    // two badge slots are already reserved beside the lead; only a longer
-    // badge run pushes the function columns outward
+    // badge reserve = longest badge run anywhere; no badges, no reserve:
+    // function columns move right up beside the lead
     // one gap everywhere: badge-badge, badge-function, function-function,
     // function-comment all = PITCH-CHIP_W (14)
     const GAP = PITCH() - CHIP_W, BP = 54 + GAP; // badge diameter + gap
-    const fn0 = 1108 - (Math.max(badgeReserve, 2) - 1) * BP - 27 - GAP - CHIP_W;
+    const fn0 = 1108 - (badgeReserve - 1) * BP - 27 - GAP - CHIP_W;
     const fnX = col => side === "L"
       ? fn0 - col * PITCH()
       : W - (fn0 - col * PITCH()) - CHIP_W;

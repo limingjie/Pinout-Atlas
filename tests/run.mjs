@@ -90,5 +90,15 @@ await test("link length stays reasonable", async () => {
   assert(frag.length < 900, `J4M6 link ${frag.length} chars`);
   console.log("     J4M6 link:", frag.length, "chars");
 });
+await test("no badges anywhere means no badge reserve", () => {
+  const s = normalizeState(structuredClone(CATALOGUE[2])); // 74HC00
+  const withBadges = renderSVG(s, { view: "full" });
+  for (const pin of s.pins) for (const row of pin.rows)
+    pin.rows[pin.rows.indexOf(row)] = row.filter(b => !b.badge);
+  const noBadges = renderSVG(s, { view: "full" });
+  const chipX = svg => Math.max(...[...svg.matchAll(/<rect x="(\d+)" y="\d+" width="132"/g)]
+    .map(m => +m[1]).filter(x => x < 1400));
+  assert(chipX(noBadges) > chipX(withBadges), "functions move toward lead");
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
