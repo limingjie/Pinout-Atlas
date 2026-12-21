@@ -88,9 +88,12 @@ export function renderSVG(state, opts = {}) {
     const leadIdx = Math.max(0, lines.findIndex(l => l.lead));
     const top = leadY(i) - leadIdx * LINE_H - LINE_H / 2;
     const bx0 = side === "L" ? 36 : 1655, bx1 = side === "L" ? 1145 : W - 36;
+    // two badge slots are already reserved beside the lead; only a longer
+    // badge run pushes the function columns outward
+    const shift = Math.max(0, badgeReserve - 2) * 58;
     const fnX = col => side === "L"
-      ? 855 - badgeReserve * 58 - col * PITCH()
-      : W - (855 - badgeReserve * 58 - col * PITCH()) - CHIP_W;
+      ? 855 - shift - col * PITCH()
+      : W - (855 - shift - col * PITCH()) - CHIP_W;
     lines.forEach((ln, li) => {
       const fill = lines.length > 1 && li % 2 === 0 ? "#d9d9d9" : "#e6e6e6";
       out.push(`<rect x="${bx0}" y="${(top+li*LINE_H).toFixed(0)}" width="${bx1-bx0}" height="${LINE_H-5}" fill="${fill}"/>`);
