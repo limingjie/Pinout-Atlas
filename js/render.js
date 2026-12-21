@@ -291,16 +291,21 @@ export function renderSVG(state, opts = {}) {
     const stubH = 40;
     if (isQFN) {
       const midY0 = (pairTop[0] + bodyBottom) / 2, R = pkgW / 2;
-      const rowsHalf = Math.ceil(rows / 2);
-      const t = rowsHalf > 1 ? (i % rowsHalf) / (rowsHalf - 1) : .5;
-      const topHalf = i < rowsHalf;
-      // pad point on diamond edge
-      const ex = side === "L"
-        ? W/2 - R * (topHalf ? t : 1 - t) * .92
-        : W/2 + R * (topHalf ? t : 1 - t) * .92;
-      const ey = midY0 + (topHalf ? -R + R * t : R * t) * .92;
+      const N = Math.max(...state.pins.map(p => p.n)), sd = Math.round(N / 4);
+      let ex, ey;
+      if (pin.n === 0) { ex = W/2 - R; ey = midY0; }
+      else {
+        const edge = Math.floor((pin.n - 1) / sd);
+        const t = ((pin.n - 1) % sd + .5) / sd;
+        const V = [[W/2-R,midY0],[W/2,midY0+R],[W/2+R,midY0],[W/2,midY0-R]];
+        const a = V[edge], b = V[(edge+1)%4];
+        ex = a[0] + (b[0]-a[0]) * t; ey = a[1] + (b[1]-a[1]) * t;
+      }
       const nx = side === "L" ? bandEndL + 38 : W - bandEndL - 38;
-      out.push(`<line x1="${nx}" y1="${ly}" x2="${ex.toFixed(0)}" y2="${ey.toFixed(0)}" stroke="#888" stroke-width="2.5"/>` +
+      const bendX = side === "L" ? ex - Math.abs(ly - ey) : ex + Math.abs(ly - ey);
+      const pts = Math.abs(ly - ey) < 2 ? `${nx},${ly} ${ex.toFixed(0)},${ey.toFixed(0)}`
+        : `${nx},${ly} ${bendX.toFixed(0)},${ly} ${ex.toFixed(0)},${ey.toFixed(0)}`;
+      out.push(`<polyline points="${pts}" fill="none" stroke="#888" stroke-width="2.5"/>` +
         `<circle cx="${nx}" cy="${ly}" r="24" fill="#fff" stroke="#888" stroke-width="2"/>` +
         `<text x="${nx}" y="${ly+11}" text-anchor="middle" font-family="${FONT}" font-size="28" fill="#111">${pin.n}</text>`);
       return { top, lines };
