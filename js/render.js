@@ -270,7 +270,7 @@ export function renderSVG(state, opts = {}) {
       : W - (fn0 - col * PITCH()) - CHIP_W;
     lines.forEach((ln, li) => {
       const fill = lines.length > 1 && li % 2 === 0 ? "#d9d9d9" : "#e6e6e6";
-      out.push(`<rect x="${bx0}" y="${(top+li*LINE_H+2).toFixed(0)}" width="${bx1-bx0}" height="${LINE_H-4}" fill="${fill}" stroke="#c9c9c9" stroke-width="1.5"/>`);
+      out.push(`<rect x="${bx0}" y="${(top+li*LINE_H+2).toFixed(0)}" width="${bx1-bx0}" height="${LINE_H-4}" fill="${fill}"/>`);
       const cy = top + li * LINE_H + LINE_H / 2;
       ln.badges.forEach((b, j) => out.push(badge(
         side === "L" ? badge0 - (ln.badges.length - 1 - j) * BP
