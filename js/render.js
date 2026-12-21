@@ -20,7 +20,7 @@ function chip(x, cy, fn, dim) {
   if (total > CHIP_W - 14) { fs = Math.floor(fs * (CHIP_W - 14) / total); total = CHIP_W - 14; }
   // anchor at the exact centre: estimating text width drifts off-centre
   return `<g opacity="${dim ? .18 : 1}"><rect x="${x}" y="${cy-CHIP_H/2}" width="${CHIP_W}" height="${CHIP_H}" rx="9" fill="${fill}"${dash}/>` +
-    `<text x="${(x+CHIP_W/2).toFixed(0)}" y="${(cy+fs*.36).toFixed(0)}" text-anchor="middle" font-family="${BFONT}" font-weight="600" font-size="${fs}" fill="${fg}">${esc(fn.label)}</text></g>`;
+    `<text x="${(x+CHIP_W/2).toFixed(0)}" y="${(cy+fs*.36).toFixed(0)}" text-anchor="middle" font-family="${BFONT}" font-weight="${boldOf(STATE,'block','600')}" font-size="${fs}" fill="${fg}">${esc(fn.label)}</text></g>`;
 }
 function badge(cx, cy, b) {
   const text = typeof b === "string" ? b : b.badge;
@@ -178,12 +178,17 @@ export function renderPackagePreview(state) {
       { lead:leadFill(state), pkg:pkgFill(state), silk:silkFill(state) }) + "</svg>";
 }
 
+const fontFamily = name => ({ mono:"ui-monospace,Menlo,Consolas,monospace",
+  condensed:FONT, sans:"system-ui,sans-serif", serif:"Georgia,serif" }
+  [String(name||"").toLowerCase()] || `'${String(name).replace(/'/g,"")}',sans-serif`);
+const fontOf = (st, key, def="Condensed") => fontFamily(st?.style?.fonts?.[key] || def);
+const boldOf = (st, key, def) => st?.style?.bold?.[key] ? "700" : def;
+let STATE = null;
 let TS = 1, BFS = 40, BFONT = "ui-monospace,Menlo,Consolas,monospace"; // text scale, one control for every text size
 export function renderSVG(state, opts = {}) {
-  TS = 1;
+  TS = 1; STATE = state;
   BFS = (state.style?.blockFs || 40) * TS;
-  BFONT = { mono:"ui-monospace,Menlo,Consolas,monospace",
-    condensed:FONT, sans:"system-ui,sans-serif" }[state.style?.blockFont] || "ui-monospace,Menlo,Consolas,monospace";
+  BFONT = fontFamily(state.style?.fonts?.block || state.style?.blockFont || "Mono");
   normalizeState(state);
   const view = opts.view || state.view || "full";
   const query = (opts.query || "").trim().toLowerCase();
@@ -233,7 +238,8 @@ export function renderSVG(state, opts = {}) {
   const footScale = Math.min(36, 400 / Math.max(_n(pkg.span), 1), 460 / Math.max(_bl, (Math.ceil(state.pins.length/2)-1)*_n(pkg.pitch)+_n(pkg.lead), 1));
   const footH = showFoot ? Math.max(_n(pkg.span), _bw) * footScale + 216 : 0;
   const legendY = footY + 26;
-  const H = footY + Math.max(footH, 260) + 24;
+  const specLineCount = String(state.spec || "").split("\n").filter(s=>s.trim()).length;
+  const H = footY + Math.max(footH, 260 + Math.max(0, specLineCount - 1) * 52) + 24;
   // Body width from real proportion, clamped; height = lead span + margins
   const pkgTop = pairTop[0] - 6, pkgBot = bodyBottom + 6;
   const pkgW = isQFN ? 420
@@ -244,8 +250,10 @@ export function renderSVG(state, opts = {}) {
     `<rect width="${W}" height="${H.toFixed(0)}" fill="none"/>`, GRAD];
   // header: part title only, centered
   const titleFs = Math.round(Math.min(state.style?.titleFs || 104, (1500) / Math.max(1, String(state.part).length) / .52) * TS);
-  const specFs = Math.round(Math.min(state.style?.specFs || 38, (1500) / Math.max(1, String(state.spec || "").length) / .30) * TS);
-  out.push(    `<text x="${W/2}" y="104" text-anchor="middle" font-family="${FONT}" font-size="${titleFs}" fill="#111" letter-spacing="-3">${esc(state.part)}</text>`);
+  const specLines = String(state.spec || "").split("\n").filter(s => s.trim());
+  const specFs = Math.round(Math.min(state.style?.specFs || 38, (1500) / Math.max(1, ...specLines.map(s=>s.length), 1) / .30) * TS);
+  out.push(    `<text x="${W/2}" y="104" text-anchor="middle" font-family="${fontOf(state,'title')}" font-weight="${boldOf(state,'title','400')}" font-size="${titleFs}" fill="#111" letter-spacing="-3">${esc(state.part)}</text>`);
+  if (state.style?.showPkgName !== false)
   out.push(`<text x="${pkgX+pkgW/2}" y="${pkgTop-20}" text-anchor="middle" font-family="${FONT}" font-size="${Math.round(46*TS)}" fill="#111">${esc(state.pkg)}</text>`);
   const usedCats = new Set();
   const badgeReserve = Math.max(0, ...state.pins.flatMap(p =>
@@ -373,11 +381,13 @@ export function renderSVG(state, opts = {}) {
       : /^DIP/i.test(state.pkg) ? ""
       : `<circle cx="${pkgX+34}" cy="${pkgTop+34}" r="14" fill="${silkFill(state)}"/>`) +
     `<g transform="rotate(${(isQFN ? 45 : 0) + silkRot} ${W/2} ${midY})">` +
-    silk.map((m,i) => `<text x="${W/2}" y="${(midY + (i-(silk.length-1)/2)*silkFs*1.25 + silkFs*.36).toFixed(0)}" text-anchor="middle" font-family="${FONT}" font-size="${silkFs.toFixed(0)}" fill="${silkFill(state)}">${esc(m)}</text>`).join("") +
+    silk.map((m,i) => `<text x="${W/2}" y="${(midY + (i-(silk.length-1)/2)*silkFs*1.25 + silkFs*.36).toFixed(0)}" text-anchor="middle" font-family="${fontOf(state,'silk')}" font-weight="${boldOf(state,'silk','400')}" font-size="${silkFs.toFixed(0)}" fill="${silkFill(state)}">${esc(m)}</text>`).join("") +
     `</g>`);
+  const footW = _bl * footScale + 150;
+  const footX = state.style?.footPos === "right" ? W - contentX - footW + 64 : contentX + 64;
   if (showFoot)
     out.push(footprintGroup(pkg, state.pkg, Math.max(1, half),
-      contentX + 64, footY + 92, footScale,
+      footX, footY + 92, footScale,
       { lead:leadFill(state), pkg:pkgFill(state), silk:silkFill(state) }));
   // Footer row: footprint left, legend/spec right of it — never overlapping.
   // Legend shifts right (not centred) when footprint is wide; wraps if needed.
@@ -386,13 +396,19 @@ export function renderSVG(state, opts = {}) {
   const hasRemap = state.showLegend !== false && view === "full" && state.pins.some(p => p.rows.flat().some(f => f.kind === "r"));
   const items = [...legendCats.map(c => ({label:c, cat:c})),
                  ...(hasRemap ? [{label:"Remap", remap:true}] : [])];
-  const footRight = showFoot ? contentX + 64 + _bl * footScale + 150 : contentX;
+  const footRight = showFoot && state.style?.footPos !== "right" ? contentX + 64 + footW : contentX;
+  const footLeftEdge = showFoot && state.style?.footPos === "right" ? W - contentX - footW : W - contentX;
   const legendTotalW = items.length * (CHIP_W + 14) - 14;
-  const specTotalW = String(state.spec || "").length * 11.5;
+  const specTotalW = Math.max(0, ...specLines.map(s=>s.length)) * 11.5;
   const blockW = Math.max(legendTotalW, specTotalW);
   const centredX = (W - blockW) / 2;
-  const availX = centredX >= footRight + 24 ? contentX : Math.max(contentX, footRight + 40);
-  const availW = (W - contentX) - availX;
+  let availX = contentX, availW = (W - contentX) - contentX;
+  const lpos = state.style?.legendPos || "centre";
+  if (lpos === "left") { availX = Math.max(contentX, footRight + 40); availW = footLeftEdge - availX; }
+  else if (lpos === "right") { availW = Math.min(footLeftEdge - contentX, Math.max(blockW, 600));
+    availX = Math.max(contentX, Math.min(footLeftEdge - availW, W - contentX - availW)); }
+  else if (centredX < footRight + 24 || centredX + blockW > footLeftEdge - 24) {
+    availX = Math.max(contentX, footRight + 40); availW = footLeftEdge - availX; }
   const perRow = Math.max(1, Math.floor((availW + 14) / (CHIP_W + 14)));
   const rowsTotal = Math.max(1, Math.ceil(items.length / perRow));
   const vOff = Math.max(0, (Math.max(footH, 260) - (rowsTotal * 68 + 60)) / 2);
@@ -408,12 +424,12 @@ export function renderSVG(state, opts = {}) {
       : chip(x, y + 27, it, false));
   });
   const legendRows = Math.max(1, Math.ceil(items.length / perRow));
-  if (state.spec)
-    out.push(`<text x="${(availX+availW/2).toFixed(0)}" y="${legendY + vOff + legendRows*68 + 44}" text-anchor="middle" font-family="${FONT}" font-size="${specFs}" fill="#111">${esc(state.spec)}</text>`);
+  specLines.forEach((line, i) =>
+    out.push(`<text x="${(availX+availW/2).toFixed(0)}" y="${legendY + vOff + legendRows*68 + 44 + i*52}" text-anchor="middle" font-family="${fontOf(state,'spec')}" font-weight="${boldOf(state,'spec','400')}" font-size="${specFs}" fill="#111">${esc(line)}</text>`));
   out.push("</svg>");
   // Crop to content (symmetric, so centre stays exact) + clear boundary.
   const titleHalf = String(state.part).length * 30 + 30;
-  const specHalf = String(state.spec || "").length * 11 + 30;
+  const specHalf = Math.max(0, ...specLines.map(s=>s.length)) * 11 + 30;
   const footLeft = showFoot ? contentX + 8 : W / 2;
   const cropX = Math.max(8, Math.min(contentX - 28, W / 2 - titleHalf,
     W / 2 - specHalf, footLeft - 20));

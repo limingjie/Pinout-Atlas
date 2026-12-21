@@ -507,11 +507,12 @@ function buildEditor() {
   $("showNoRemapBadge").checked = state.showNoRemapBadge !== false;
   $("leadColor").value = state.style?.leadColor || "Silver";
   $("pkgColor").value = state.style?.pkgColor || "Black";
-  $("titleFs").value = state.style?.titleFs || 104;
-  $("blockFs").value = state.style?.blockFs || 40;
-  $("specFs").value = state.style?.specFs || 38;
-  $("silkFs").value = state.style?.silkFs || 0;
-  $("blockFont").value = state.style?.blockFont || "mono";
+  $("showPkgName").checked = state.style?.showPkgName !== false;
+  $("footLeft").classList.toggle("on", state.style?.footPos !== "right");
+  $("footRight").classList.toggle("on", state.style?.footPos === "right");
+  document.querySelectorAll("[data-lpos]").forEach(b =>
+    b.classList.toggle("on", b.dataset.lpos === (state.style?.legendPos || "centre")));
+  growSpec(); buildFontRows();
   $("chipW").value = state.style?.chipW || 132;
   $("chipH").value = state.style?.chipH || 54;
   syncCustomPkg();
@@ -551,6 +552,66 @@ function syncCustomPkg() {
   }
 }
 
+
+const growSpec = () => { const el = $("spec");
+  el.rows = Math.max(2, el.value.split("\n").length); };
+const FONT_ROWS = [["title","Title","titleFs",104],["block","Block","blockFs",40],
+                   ["spec","Spec","specFs",38],["silk","Silkscreen","silkFs",0]];
+const FONT_PRESETS = ["Condensed","Mono","Sans","Serif","Arial","Helvetica","Georgia","Verdana","Courier New","Menlo","Consolas"];
+function buildFontRows() {
+  const wrap = $("fontRows"); wrap.innerHTML = "";
+  const dl = document.createElement("datalist"); dl.id = "fontList";
+  dl.innerHTML = FONT_PRESETS.map(f => `<option value="${f}">`).join("");
+  wrap.appendChild(dl);
+  for (const [key, label, fsKey, def] of FONT_ROWS) {
+    const row = document.createElement("div"); row.className = "row fontRow";
+    const name = document.createElement("span"); name.className = "muted"; name.textContent = label;
+    const font = document.createElement("input"); font.setAttribute("list","fontList");
+    font.value = state.style?.fonts?.[key] || (key === "block" ? (state.style?.blockFont || "Mono") : "Condensed");
+    font.title = "Font name (type any installed font)";
+    font.addEventListener("input", () => {
+      state.style = state.style || {}; state.style.fonts = state.style.fonts || {};
+      state.style.fonts[key] = font.value; render(); });
+    const size = document.createElement("input"); size.type = "number"; size.step = 2;
+    size.value = state.style?.[fsKey] ?? def; size.title = label + " pt" + (key==="silk" ? " (0=auto)" : "");
+    size.addEventListener("input", () => {
+      (state.style = state.style || {})[fsKey] = +size.value || undefined; render(); });
+    const pt = document.createElement("span"); pt.className = "muted"; pt.textContent = "pt";
+    const bold = document.createElement("button"); bold.type = "button"; bold.textContent = "B";
+    bold.className = "boldBtn" + (state.style?.bold?.[key] ? " on" : "");
+    bold.title = "Bold";
+    bold.addEventListener("click", () => {
+      state.style = state.style || {}; state.style.bold = state.style.bold || {};
+      state.style.bold[key] = !state.style.bold[key];
+      bold.classList.toggle("on", !!state.style.bold[key]); render(); });
+    row.append(name, font, size, pt, bold); wrap.appendChild(row);
+  }
+}
+$("localFonts").addEventListener("click", async () => {
+  if (!window.queryLocalFonts) { $("localFonts").textContent = "Local fonts: Chrome only"; return; }
+  try {
+    const fonts = await window.queryLocalFonts();
+    const names = [...new Set(fonts.map(f => f.family))].sort();
+    const dl = $("fontList");
+    if (dl) dl.innerHTML = names.map(f => `<option value="${f.replace(/"/g,"")}">`).join("");
+    $("localFonts").textContent = `Local fonts (${names.length})`;
+  } catch { $("localFonts").textContent = "Local fonts: permission denied"; }
+});
+$("showPkgName").addEventListener("change", e => {
+  (state.style = state.style || {}).showPkgName = e.target.checked; render(); });
+$("footLeft").addEventListener("click", () => setLayout("footPos","left"));
+$("footRight").addEventListener("click", () => setLayout("footPos","right"));
+document.querySelectorAll("[data-lpos]").forEach(b =>
+  b.addEventListener("click", () => setLayout("legendPos", b.dataset.lpos)));
+function setLayout(key, val) {
+  (state.style = state.style || {})[key] = val;
+  $("footLeft").classList.toggle("on", state.style.footPos !== "right");
+  $("footRight").classList.toggle("on", state.style.footPos === "right");
+  document.querySelectorAll("[data-lpos]").forEach(b =>
+    b.classList.toggle("on", b.dataset.lpos === (state.style.legendPos || "centre")));
+  render();
+}
+
 /* ---------- Controls ---------- */
 for (const p of PACKAGES) $("pkg").add(new Option(`${p.id} (${p.pins} pins)`, p.id));
 $("pkg").add(new Option("Custom…", "Custom"));
@@ -575,7 +636,7 @@ $("marking").addEventListener("input", e => {
   growMarking();
   state.marking = e.target.value.split(/[\n/]/).map(s => s.trim()).filter(Boolean);
   state.logo = ""; render(); });
-$("spec").addEventListener("input", e => { state.spec = e.target.value; render(); });
+$("spec").addEventListener("input", e => { growSpec(); state.spec = e.target.value; render(); });
 $("pkg").addEventListener("change", e => {
   state.prevPkg = state.pkg; state.pkg = e.target.value;
   if (state.pkg !== "Custom") resizePins(pkgById(state.pkg).pins);
@@ -591,7 +652,7 @@ for (const [id, key] of [["cpPins","pins"],["cpBodyW","bodyW"],["cpBodyL","bodyL
 $("viewFull").addEventListener("click", () => load({ ...state, view:"full" }));
 $("viewNoRemap").addEventListener("click", () => load({ ...state, view:"no-remap" }));
 $("query").addEventListener("input", e => { query = e.target.value; render(); });
-for (const [id, key] of [["chipW","chipW"],["chipH","chipH"],["titleFs","titleFs"],["blockFs","blockFs"],["specFs","specFs"],["silkFs","silkFs"]])
+for (const [id, key] of [["chipW","chipW"],["chipH","chipH"]])
   $(id).addEventListener("input", e => {
     (state.style = state.style || {})[key] = +e.target.value || undefined; render(); });
 $("showGndPad").addEventListener("change", e => { state.showGndPad = e.target.checked; render(); });
@@ -708,8 +769,6 @@ document.querySelectorAll("details.step").forEach(step => {
   });
 }
 
-$("blockFont").addEventListener("change", e => {
-  state.style = { ...(state.style || {}), blockFont: e.target.value }; render(); });
 $("undoBtn").addEventListener("click", undo);
 $("redoBtn").addEventListener("click", redo);
 document.addEventListener("keydown", e => {

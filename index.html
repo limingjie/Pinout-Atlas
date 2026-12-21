@@ -32,7 +32,8 @@
         <textarea id="marking" rows="2" class="grow"></textarea>
         <button id="silkRotate" type="button" title="Rotate silkscreen text (0°)">⟳</button>
       </div>
-      <label>Spec strip <input id="spec"></label>
+      <label>Spec strip (one line each)</label>
+      <textarea id="spec" rows="2"></textarea>
     </details>
 
     <details class="step">
@@ -56,10 +57,6 @@
         <label class="grow">Lead colour <select id="leadColor"></select></label>
         <label class="grow">Package colour <select id="pkgColor"></select></label>
       </div>
-      <label class="check"><input id="showGndPad" type="checkbox" checked>
-        Show GND pad (exposed pad, pin 0)</label>
-      <label class="check"><input id="showFootprint" type="checkbox" checked>
-        Show footprint dimensions</label>
       <p class="muted">Coming later: upload a package image and define pin positions on it.</p>
     </details>
 
@@ -67,12 +64,6 @@
       <summary><span>3</span> Function Sets</summary>
       <p class="muted">Click a set to edit it.</p>
       <div id="setChips"></div>
-      <div class="row">
-        <label>Block width <input id="chipW" type="number" min="90" max="200" step="2"></label>
-        <label>Block height <input id="chipH" type="number" min="36" max="80" step="2"></label>
-      </div>
-      <label class="check"><input id="showLegend" type="checkbox" checked>
-        Show legend (auto-built from used function sets)</label>
 
     </details>
 
@@ -93,23 +84,31 @@
 
     <details class="step">
       <summary><span>5</span> Display</summary>
+      <h3>View</h3>
       <div class="row">
         <div class="seg" role="group" aria-label="View">
           <button id="viewFull" class="on">Full</button>
           <button id="viewNoRemap">No Remapping</button>
         </div>
       </div>
-      <label class="check"><input id="showNoRemapBadge" type="checkbox" checked>
-        Show “No Remapping” badge (top right)</label>
+      <h3>Show</h3>
+      <label class="check"><input id="showPkgName" type="checkbox" checked> Package name under title</label>
+      <label class="check"><input id="showNoRemapBadge" type="checkbox" checked> “No Remapping” badge</label>
+      <label class="check"><input id="showFootprint" type="checkbox" checked> Footprint dimensions</label>
+      <label class="check"><input id="showGndPad" type="checkbox" checked> GND pad (exposed pad, pin 0)</label>
+      <label class="check"><input id="showLegend" type="checkbox" checked> Legend</label>
+      <h3>Layout</h3>
+      <div class="row"><span class="muted">Package chart</span>
+        <div class="seg"><button id="footLeft" class="on">Left</button><button id="footRight">Right</button></div></div>
+      <div class="row"><span class="muted">Legend + spec</span>
+        <div class="seg"><button data-lpos="left">Left</button><button data-lpos="centre" class="on">Centre</button><button data-lpos="right">Right</button></div></div>
       <h3>Fonts</h3>
+      <div id="fontRows"></div>
+      <button id="localFonts" type="button">Local fonts…</button>
+      <h3>Blocks</h3>
       <div class="row">
-        <label>Title pt <input id="titleFs" type="number" min="40" max="200" step="2"></label>
-        <label>Block pt <input id="blockFs" type="number" min="20" max="80" step="2"></label>
-        <label>Spec pt <input id="specFs" type="number" min="16" max="80" step="2"></label>
-        <label>Silkscreen pt (0=auto) <input id="silkFs" type="number" min="0" max="120" step="2"></label>
-        <label>Block font <select id="blockFont">
-          <option value="mono">Mono</option><option value="condensed">Condensed</option>
-          <option value="sans">Sans</option></select></label>
+        <label>Width <input id="chipW" type="number" min="90" max="200" step="2"></label>
+        <label>Height <input id="chipH" type="number" min="36" max="80" step="2"></label>
       </div>
     </details>
     <details class="step">
