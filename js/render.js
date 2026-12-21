@@ -236,8 +236,8 @@ export function renderSVG(state, opts = {}) {
     `<title>${esc(state.part)} pinout (${esc(state.pkg)})</title>`,
     `<rect width="${W}" height="${H.toFixed(0)}" fill="none"/>`, GRAD];
   // header: part title only, centered
-  const titleFs = Math.round(Math.min(104, (W - 240) / Math.max(1, String(state.part).length) / .52) * TS);
-  const specFs = Math.round(Math.min(38, (W - 240) / Math.max(1, String(state.spec || "").length) / .30) * TS);
+  const titleFs = Math.round(Math.min(104, (1500) / Math.max(1, String(state.part).length) / .52) * TS);
+  const specFs = Math.round(Math.min(38, (1500) / Math.max(1, String(state.spec || "").length) / .30) * TS);
   out.push(    `<text x="${W/2}" y="104" text-anchor="middle" font-family="${FONT}" font-size="${titleFs}" fill="#111" letter-spacing="-3">${esc(state.part)}</text>`);
   if (view !== "full" && state.showNoRemapBadge !== false)
     out.push(`<rect x="${W-481}" y="24" width="445" height="72" rx="12" fill="#e8e8e8" stroke="#111" stroke-width="3" stroke-dasharray="12 8"/>` +
