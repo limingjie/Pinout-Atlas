@@ -314,7 +314,7 @@ export function renderSVG(state, opts = {}) {
       const cy = top + li * LINE_H + LINE_H / 2;
       ln.badges.forEach((b, j) => { if (b.badgeSpacer) return; out.push(badge(
         side === "L" ? badge0 - (ln.badges.length - 1 - j) * BP
-                     : W - badge0 + (ln.badges.length - 1 - j) * BP, cy, b)); });
+                     : W - badge0 + j * BP, cy, b)); }); // definition order from pin outward
       let lastCol = -1;
       for (const fn of ln.fns) {
         lastCol = Math.max(lastCol, fn.col);

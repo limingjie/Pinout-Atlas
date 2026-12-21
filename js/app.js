@@ -434,14 +434,14 @@ function buildPins() {
         } else if (block.badgeSpacer) {
           chip.className = "fnChip badgeChip badgeSpacerChip";
           chip.title = "Badge spacer — drag to move, click to edit";
-          chip.innerHTML = `<button type="button" class="dupBtn" title="Duplicate">⧉</button><button type="button" title="Remove">×</button>`;
+          chip.innerHTML = `␣<button type="button" class="dupBtn" title="Duplicate">⧉</button><button type="button" title="Remove">×</button>`;
           chip.addEventListener("click", e => {
             if (e.target.tagName === "BUTTON") return;
             openBlockPopup(pin, ri, ci, block, chip);
           });
         } else if (block.spacer) {
           chip.className = "fnChip spacer"; chip.title = "Spacer — drag to move";
-          chip.innerHTML = `<button type="button" class="dupBtn" title="Duplicate">⧉</button><button type="button" title="Remove spacer">×</button>`;
+          chip.innerHTML = `␣<button type="button" class="dupBtn" title="Duplicate">⧉</button><button type="button" title="Remove spacer">×</button>`;
         } else {
           const set = setOf(block.cat);
           chip.className = "fnChip" + (block.kind === "r" ? " remap" : "");

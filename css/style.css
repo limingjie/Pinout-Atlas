@@ -337,4 +337,4 @@ body.comfortable input,body.comfortable select,body.comfortable button{font-size
 .step{overflow:hidden}
 
 .popFoot .popStyle{margin-right:auto}
-.fnRow{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:thin}
+.fnChip.spacer,.fnChip.badgeSpacerChip{background:transparent!important;border:1.5px dashed #90a4ae;color:#78909c}
