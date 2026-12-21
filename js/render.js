@@ -71,7 +71,11 @@ export function renderSVG(state, opts = {}) {
   const leadY = i => headerH + 190 + i * spacing;
   const bodyBottom = leadY(rows - 1) + spacing * .75;
   const showFoot = state.showFootprint !== false;
-  const footY = bodyBottom + 36, footH = showFoot ? 410 : 0;
+  const footY = bodyBottom + 36;
+  const _n = s => parseFloat(String(s).match(/[\d.]+/)?.[0] || 0);
+  const _bw = _n(pkg.body), _bl = parseFloat(String(pkg.body).match(/[\d.]+/g)?.[1] || _bw);
+  const footScale = Math.min(36, 400 / Math.max(_n(pkg.span), 1), 460 / Math.max(_bl, 1));
+  const footH = showFoot ? _n(pkg.span) * footScale + 170 : 0;
   const legendY = footY + footH + 26, H = legendY + 150;
   const pkgW = 340, pkgX = W/2 - pkgW/2, pkgTop = leadY(0) - 95, pkgBot = leadY(rows-1) + 95;
   const out = [`<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H.toFixed(0)}" viewBox="0 0 ${W} ${H.toFixed(0)}">`,
@@ -138,44 +142,37 @@ export function renderSVG(state, opts = {}) {
     (state.marking||[]).map((m,i) => `<text x="${pkgX+pkgW/2}" y="${midY-58+i*66}" text-anchor="middle" font-family="${FONT}" font-size="62" fill="#fff">${esc(m)}</text>`).join("") +
     (state.logo ? `<text x="${pkgX+pkgW/2-170}" y="${midY+92}" text-anchor="middle" font-family="${FONT}" font-size="76" font-weight="700" font-style="italic" fill="#fff">${esc(state.logo)}</text>` : "") +
     `</g>`);
-  // footprint / package dimension drawing, in its own reserved zone
+  // Package drawing, bottom-left corner, true proportions:
+  // body, lead length/width and pitch all drawn at one real scale (px per mm).
+  // Dimension labels are values only, no descriptions.
   if (showFoot) {
-    const nums = (pkg.body.match(/[\d.]+/g) || []).map(Number);
-    const bodyW = nums[0], bodyL = nums[1] ?? nums[0];
-    const bw = 430, bh = 190, leadH = 40;
-    const bx = W/2 - bw/2 - 230, by = footY + 150;
-    const per = Math.min(10, half);
-    const leadX = k => bx + 36 + k * ((bw - 72) / Math.max(1, per - 1));
-    const dim = "#1e88c7";
+    const bodyW = _bw, bodyL = _bl, span = _n(pkg.span),
+          pitch = _n(pkg.pitch), leadW = _n(pkg.lead), S = footScale;
+    const bw = bodyL * S, bh = bodyW * S, leadLen = Math.max(0, (span - bodyW) / 2) * S;
+    const bx = 170, by = footY + 78;                 // bottom-left corner
+    const per = Math.max(1, half);
+    const firstLead = bx + bw / 2 - (per - 1) * pitch * S / 2;
+    const leadX = k => firstLead + k * pitch * S;
+    const dim = "#1e88c7", fs = 30;
     const hDim = (x1, x2, y, label) =>
-      `<line x1="${x1}" y1="${y}" x2="${x2}" y2="${y}" stroke="${dim}" stroke-width="2.5"/>` +
-      `<path d="M${x1} ${y} l14 -6 v12 z M${x2} ${y} l-14 -6 v12 z" fill="${dim}"/>` +
-      `<text x="${(x1+x2)/2}" y="${y-12}" text-anchor="middle" font-family="${FONT}" font-size="38" fill="${dim}">${label}</text>`;
-    const vDim = (y1, y2, x, label, side = 1) =>
-      `<line x1="${x}" y1="${y1}" x2="${x}" y2="${y2}" stroke="${dim}" stroke-width="2.5"/>` +
-      `<path d="M${x} ${y1} l-6 14 h12 z M${x} ${y2} l-6 -14 h12 z" fill="${dim}"/>` +
-      `<text x="${x + side*30}" y="${(y1+y2)/2}" font-family="${FONT}" font-size="38" fill="${dim}" transform="rotate(-90 ${x + side*30} ${(y1+y2)/2})" text-anchor="middle">${label}</text>`;
-    out.push(`<text x="${W/2}" y="${footY+52}" text-anchor="middle" font-family="${FONT}" font-size="46" fill="#111">Footprint — ${esc(state.pkg)}</text>`);
-    for (let k = 0; k < per; k++) {
-      out.push(`<rect x="${(leadX(k)-13).toFixed(0)}" y="${by-leadH}" width="26" height="${leadH}" fill="#c9c9c9"/>` +
-               `<rect x="${(leadX(k)-13).toFixed(0)}" y="${by+bh}" width="26" height="${leadH}" fill="#c9c9c9"/>`);
-    }
-    out.push(`<rect x="${bx}" y="${by}" width="${bw}" height="${bh}" fill="#111"/>` +
-      `<circle cx="${bx+34}" cy="${by+bh-34}" r="13" fill="#fff"/>` +
-      `<text x="${bx+bw/2}" y="${by+bh/2+14}" text-anchor="middle" font-family="${FONT}" font-size="40" fill="#fff">${esc((state.marking||[state.part])[0])}</text>`);
-    // extension lines + dimensions: length, body width, width incl. leads, pitch
-    out.push(`<g stroke="${dim}" stroke-width="1.6" stroke-dasharray="6 5">` +
-      `<line x1="${bx}" y1="${by-leadH-64}" x2="${bx}" y2="${by-leadH-8}"/>` +
-      `<line x1="${bx+bw}" y1="${by-leadH-64}" x2="${bx+bw}" y2="${by-leadH-8}"/>` +
-      `<line x1="${bx+bw+18}" y1="${by}" x2="${bx+bw+86}" y2="${by}"/>` +
-      `<line x1="${bx+bw+18}" y1="${by+bh}" x2="${bx+bw+86}" y2="${by+bh}"/>` +
-      `<line x1="${bx+bw+18}" y1="${by-leadH}" x2="${bx+bw+150}" y2="${by-leadH}"/>` +
-      `<line x1="${bx+bw+18}" y1="${by+bh+leadH}" x2="${bx+bw+150}" y2="${by+bh+leadH}"/></g>`);
-    out.push(hDim(bx, bx+bw, by-leadH-34, `length ${bodyL} mm`));
-    out.push(vDim(by, by+bh, bx+bw+62, `body width ${bodyW} mm`, -1));
-    out.push(vDim(by-leadH, by+bh+leadH, bx+bw+126, `width incl. leads ${esc(pkg.span)}`));
-    if (per > 1) out.push(hDim(leadX(0), leadX(1), by+bh+leadH+52, `pitch ${esc(pkg.pitch)}`));
-    out.push(`<text x="${bx+bw+230}" y="${by+40}" font-family="${FONT}" font-size="38" fill="${dim}">lead width ${esc(pkg.lead)}</text>`);
+      `<line x1="${x1}" y1="${y}" x2="${x2}" y2="${y}" stroke="${dim}" stroke-width="2"/>` +
+      `<path d="M${x1} ${y} l11 -5 v10 z M${x2} ${y} l-11 -5 v10 z" fill="${dim}"/>` +
+      `<text x="${(x1+x2)/2}" y="${y-9}" text-anchor="middle" font-family="${FONT}" font-size="${fs}" fill="${dim}">${label}</text>`;
+    const vDim = (y1, y2, x, label) =>
+      `<line x1="${x}" y1="${y1}" x2="${x}" y2="${y2}" stroke="${dim}" stroke-width="2"/>` +
+      `<path d="M${x} ${y1} l-5 11 h10 z M${x} ${y2} l-5 -11 h10 z" fill="${dim}"/>` +
+      `<text x="${x+24}" y="${(y1+y2)/2}" font-family="${FONT}" font-size="${fs}" fill="${dim}" transform="rotate(-90 ${x+24} ${(y1+y2)/2})" text-anchor="middle">${label}</text>`;
+    for (let k = 0; k < per; k++)
+      out.push(`<rect x="${(leadX(k)-leadW*S/2).toFixed(1)}" y="${(by-leadLen).toFixed(1)}" width="${(leadW*S).toFixed(1)}" height="${leadLen.toFixed(1)}" fill="#c9c9c9"/>` +
+               `<rect x="${(leadX(k)-leadW*S/2).toFixed(1)}" y="${(by+bh).toFixed(1)}" width="${(leadW*S).toFixed(1)}" height="${leadLen.toFixed(1)}" fill="#c9c9c9"/>`);
+    out.push(`<rect x="${bx}" y="${by}" width="${bw.toFixed(1)}" height="${bh.toFixed(1)}" fill="#111"/>` +
+      `<circle cx="${bx+22}" cy="${by+bh-22}" r="9" fill="#fff"/>` +
+      `<text x="${bx+bw/2}" y="${by+bh/2+11}" text-anchor="middle" font-family="${FONT}" font-size="30" fill="#fff">${esc(state.pkg)}</text>`);
+    out.push(hDim(bx, bx+bw, by-leadLen-30, bodyL));                       // length
+    out.push(vDim(by, by+bh, bx+bw+34, bodyW));                            // body width
+    out.push(vDim(by-leadLen, by+bh+leadLen, bx+bw+86, span));             // width incl. leads
+    if (per > 1) out.push(hDim(leadX(0), leadX(1), by+bh+leadLen+44, pitch)); // pitch
+    out.push(hDim(leadX(0)-leadW*S/2, leadX(0)+leadW*S/2, by+bh+leadLen+96, leadW)); // lead width
   }
   // legend + spec + CC
   const legendCats = state.showLegend === false ? [] :
