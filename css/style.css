@@ -359,3 +359,5 @@ body.comfortable input,body.comfortable select,body.comfortable button{font-size
 .fontRow{gap:5px}
 .fontRow .muted{flex:0 0 58px}
 .step{padding-left:14px;padding-right:14px}
+details.step>*:not(summary){margin-left:16px!important;margin-right:16px!important}
+.fontRow .muted{flex:0 0 72px!important}
