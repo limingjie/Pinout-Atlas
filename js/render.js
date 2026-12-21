@@ -80,7 +80,7 @@ export function renderSVG(state, opts = {}) {
   const leadY = i => headerH + 190 + i * spacing;
   const bodyBottom = leadY(rows - 1) + spacing * .75;
   const showFoot = state.showFootprint !== false;
-  const footY = bodyBottom + 36, footH = showFoot ? 360 : 0;
+  const footY = bodyBottom + 36, footH = showFoot ? 410 : 0;
   const legendY = footY + footH + 26, H = legendY + 150;
   const pkgW = 340, pkgX = W/2 - pkgW/2, pkgTop = leadY(0) - 95, pkgBot = leadY(rows-1) + 95;
   const out = [`<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H.toFixed(0)}" viewBox="0 0 ${W} ${H.toFixed(0)}">`,
@@ -89,8 +89,8 @@ export function renderSVG(state, opts = {}) {
   // header: part title only, centered
   out.push(    `<text x="${W/2}" y="158" text-anchor="middle" font-family="${FONT}" font-size="168" fill="#111" letter-spacing="-3">${esc(state.part)}</text>`);
   if (view !== "full")
-    out.push(`<rect x="1935" y="42" width="445" height="82" rx="12" fill="#e8e8e8" stroke="#111" stroke-width="3" stroke-dasharray="12 8"/>` +
-      `<text x="2157" y="102" text-anchor="middle" font-family="${FONT}" font-size="58" fill="#111">No Remapping</text>`);
+    out.push(`<rect x="${W/2-222}" y="24" width="445" height="72" rx="12" fill="#e8e8e8" stroke="#111" stroke-width="3" stroke-dasharray="12 8"/>` +
+      `<text x="${W/2}" y="76" text-anchor="middle" font-family="${FONT}" font-size="58" fill="#111">No Remapping</text>`);
   out.push(`<text x="${pkgX+pkgW/2}" y="${pkgTop-28}" text-anchor="middle" font-family="${FONT}" font-size="58" fill="#111">${esc(state.pkg)}</text>`);
   const usedCats = new Set();
   const drawPin = (pin, i, side) => {
@@ -104,7 +104,7 @@ export function renderSVG(state, opts = {}) {
       const cy = top + li * LINE_H + LINE_H / 2;
       for (const fn of ln.fns) {
         usedCats.add(fn.cat);
-        const x = side === "L" ? 855 - fn.col * PITCH() : 1795 + fn.col * PITCH();
+        const x = side === "L" ? 855 - fn.col * PITCH() : W - (855 - fn.col * PITCH()) - CHIP_W;
         out.push(chip(x, cy, fn, query && !fn.label.toLowerCase().includes(query)));
       }
     });
@@ -118,10 +118,10 @@ export function renderSVG(state, opts = {}) {
     } else {
       out.push(`<rect x="${pkgX+pkgW}" y="${ly-13}" width="85" height="26" fill="#c9c9c9"/>` +
         `<text x="${pkgX+pkgW+42}" y="${ly+11}" text-anchor="middle" font-family="${FONT}" font-size="32" fill="#111">${pin.n}</text>`);
-      (pin.badges||[]).forEach((b,j) => out.push(badge(1685 + j*58, ly, b)));
+      (pin.badges||[]).forEach((b,j) => out.push(badge(W - (1020 + (pin.badges.length-1-j)*58), ly, b)));
       if (pin.pill) out.push(chip(1650, ly + LINE_H, {label:pin.pill, cat:"d"}, false));
-      if (pin.note) out.push(`<rect x="1950" y="${ly-27}" width="205" height="54" rx="10" fill="#fff" stroke="#bbb" stroke-width="2"/>` +
-        `<text x="2052" y="${ly+13}" text-anchor="middle" font-family="${FONT}" font-size="36" fill="#555">${esc(pin.note)}</text>`);
+      if (pin.note) out.push(`<rect x="2125" y="${ly-27}" width="205" height="54" rx="10" fill="#fff" stroke="#bbb" stroke-width="2"/>` +
+        `<text x="2227" y="${ly+13}" text-anchor="middle" font-family="${FONT}" font-size="36" fill="#555">${esc(pin.note)}</text>`);
     }
     return { top, lines };
   };
@@ -152,7 +152,8 @@ export function renderSVG(state, opts = {}) {
   if (showFoot) {
     const nums = (pkg.body.match(/[\d.]+/g) || []).map(Number);
     const bodyW = nums[0], bodyL = nums[1] ?? nums[0];
-    const bx = 420, by = footY + 104, bw = 430, bh = 190, leadH = 40;
+    const bw = 430, bh = 190, leadH = 40;
+    const bx = W/2 - bw/2 - 230, by = footY + 150;
     const per = Math.min(10, half);
     const leadX = k => bx + 36 + k * ((bw - 72) / Math.max(1, per - 1));
     const dim = "#1e88c7";
@@ -164,7 +165,7 @@ export function renderSVG(state, opts = {}) {
       `<line x1="${x}" y1="${y1}" x2="${x}" y2="${y2}" stroke="${dim}" stroke-width="2.5"/>` +
       `<path d="M${x} ${y1} l-6 14 h12 z M${x} ${y2} l-6 -14 h12 z" fill="${dim}"/>` +
       `<text x="${x + side*30}" y="${(y1+y2)/2}" font-family="${FONT}" font-size="38" fill="${dim}" transform="rotate(-90 ${x + side*30} ${(y1+y2)/2})" text-anchor="middle">${label}</text>`;
-    out.push(`<text x="120" y="${footY+52}" font-family="${FONT}" font-size="46" fill="#111">Footprint — ${esc(state.pkg)}</text>`);
+    out.push(`<text x="${W/2}" y="${footY+52}" text-anchor="middle" font-family="${FONT}" font-size="46" fill="#111">Footprint — ${esc(state.pkg)}</text>`);
     for (let k = 0; k < per; k++) {
       out.push(`<rect x="${(leadX(k)-13).toFixed(0)}" y="${by-leadH}" width="26" height="${leadH}" fill="#c9c9c9"/>` +
                `<rect x="${(leadX(k)-13).toFixed(0)}" y="${by+bh}" width="26" height="${leadH}" fill="#c9c9c9"/>`);
@@ -187,17 +188,20 @@ export function renderSVG(state, opts = {}) {
     out.push(`<text x="${bx+bw+230}" y="${by+40}" font-family="${FONT}" font-size="38" fill="${dim}">lead width ${esc(pkg.lead)}</text>`);
   }
   // legend + spec + CC
-  let x = 560;
+  const legendCats = PRIORITY.filter(c => usedCats.has(c) && c !== "n");
+  const hasRemap = view === "full" && state.pins.some(p => p.pads.some(pd => pd.fns.some(f => f.kind === "r")));
+  const legendW = legendCats.length * (CHIP_W + 14) - 14 + (hasRemap ? 154 : 0);
+  let x = (W - legendW) / 2;
   for (const cat of PRIORITY) {
     if (!usedCats.has(cat) || cat === "n") continue;
     const label = CAT[cat][2], w = CHIP_W;
     out.push(chip(x, legendY + 27, {label, cat}, false));
     x += w + 14;
   }
-  if (view === "full" && state.pins.some(p => p.pads.some(pd => pd.fns.some(f => f.kind === "r"))))
+  if (hasRemap)
     out.push(`<rect x="${x}" y="${legendY}" width="140" height="54" rx="9" fill="#fff" stroke="#222" stroke-width="2.5" stroke-dasharray="7 5"/>` +
       `<text x="${x+70}" y="${legendY+40}" text-anchor="middle" font-family="${FONT}" font-size="40" fill="#111">Remap</text>`);
-  out.push(`<text x="560" y="${legendY+112}" font-family="${FONT}" font-size="42" fill="#111">${esc(state.spec||"")}</text>`);
+  out.push(`<text x="${W/2}" y="${legendY+112}" text-anchor="middle" font-family="${FONT}" font-size="42" fill="#111">${esc(state.spec||"")}</text>`);
   out.push("</svg>");
   return out.join("\n");
 }
