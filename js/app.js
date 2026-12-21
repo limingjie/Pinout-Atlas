@@ -122,6 +122,7 @@ function openSetPopup(i, anchor, isNew) {
       apply();
     });
     input.addEventListener("keydown", e => {
+      e.stopPropagation();
       if (e.key === "Enter") closePopup();
       if (e.key === "Escape") closePopup();
     });
@@ -191,6 +192,7 @@ function openLibraryPopup(anchor) {
     };
     addBtn.addEventListener("click", commitCustom);
     input.addEventListener("keydown", e => {
+      e.stopPropagation();
       if (e.key === "Enter") commitCustom();
       if (e.key === "Escape") closePopup();
     });
@@ -251,7 +253,7 @@ function positionPopup() {
 addEventListener("resize", positionPopup);
 // One popup for every block type. Default: function. Badge and comment
 // are the same popup with different options.
-function openBlockPopup(pin, ri, ci, block, anchor, startType) {
+function openBlockPopup(pin, ri, ci, block, anchor, startType, initLabel) {
   let type = startType || (block?.badge ? "badge" : block?.comment ? "comment" : block?.badgeSpacer ? "badgeSpacer" : block?.spacer ? "spacer" : "function");
   let cat = block?.cat || state.sets[selectedSet]?.name || "Default";
   let dashed = block?.kind === "r";
@@ -268,7 +270,7 @@ function openBlockPopup(pin, ri, ci, block, anchor, startType) {
       types.appendChild(b);
     }
     const input = document.createElement("input");
-    input.value = block?.label || block?.badge || block?.comment || "";
+    input.value = initLabel ?? block?.label ?? block?.badge ?? block?.comment ?? "";
     // function-set dropdown (left) + text field (right), one row
     const setWrap = document.createElement("span"); setWrap.className = "popSetWrap";
     const setBtn = document.createElement("button"); setBtn.type = "button";
@@ -331,7 +333,9 @@ function openBlockPopup(pin, ri, ci, block, anchor, startType) {
         : type === "comment" ? { comment: label }
         : { label, cat, kind: dashed ? "r" : undefined };
       const row = pin.rows[ri];
-      if (ci < row.length) row[ci] = b;
+      if (block && ci < row.length) row[ci] = b;
+      else if (!block && ci <= row.length && type !== "badge" && type !== "badgeSpacer" && type !== "comment")
+        row.splice(ci, 0, b);
       else if (type === "badge" || type === "badgeSpacer") {
         const at = row.findIndex(x => !x.badge && !x.badgeSpacer);
         row.splice(at < 0 ? row.length : at, 0, b);
@@ -368,6 +372,7 @@ function openBlockPopup(pin, ri, ci, block, anchor, startType) {
     foot.appendChild(done);
     input.addEventListener("input", paint);
     input.addEventListener("keydown", e => {
+      e.stopPropagation();
       if (e.key === "Enter") { e.preventDefault(); commit(!block); }
       else if (e.key === " " && type === "function" && !block) {
         e.preventDefault(); commit(true); }
@@ -505,6 +510,11 @@ function buildPins() {
 }
 
 
+function caretAnchor(pin, ci) {
+  const card = $("pinBuilder").children[state.pins.indexOf(pin)];
+  const rowEl = card?.querySelectorAll(".fnRow")[caret.ri];
+  return rowEl?.children[Math.min(ci, rowEl.children.length - 1)] || rowEl;
+}
 document.addEventListener("keydown", e => {
   if (!caret || popupEl) return;
   if (/INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName || "")) return;
@@ -520,18 +530,15 @@ document.addEventListener("keydown", e => {
   else if (e.key === " ") {
     e.preventDefault();
     const prev = row[ci - 1];
-    const b = (prev?.badge || prev?.badgeSpacer || ci === 0 && row[0]?.badge)
-      ? { badgeSpacer: true } : { spacer: true };
-    row.splice(ci, 0, b); caret.ci = ci + 1; buildPins(); render(); }
+    const t = (prev?.badge || prev?.badgeSpacer || ci === 0 && row[0]?.badge)
+      ? "badgeSpacer" : "spacer";
+    openBlockPopup(pin, caret.ri, ci, null, caretAnchor(pin, ci), t); }
   else if (e.key === "Enter") {
     pin.rows.splice(caret.ri + 1, 0, row.splice(ci));
     caret = { pin: pin.n, ri: caret.ri + 1, ci: 0 }; buildPins(); render(); }
   else if (e.key.length === 1 && !e.metaKey && !e.ctrlKey) {
-    const b = { label: e.key.toUpperCase(), cat: state.sets[selectedSet]?.name || "Default" };
-    row.splice(ci, 0, b); caret.ci = ci + 1; buildPins(); render();
-    const card = $("pinBuilder").children[state.pins.indexOf(pin)];
-    const chip = card?.querySelectorAll(".fnRow")[caret.ri]?.children[ci];
-    if (chip) openBlockPopup(pin, caret.ri, ci, b, chip);
+    openBlockPopup(pin, caret.ri, ci, null, caretAnchor(pin, ci),
+      "function", e.key.toUpperCase());
   }
 });
 
