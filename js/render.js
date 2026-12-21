@@ -159,11 +159,13 @@ export function renderSVG(state, opts = {}) {
     out.push(`<rect x="${bx}" y="${by}" width="${bw.toFixed(1)}" height="${bh.toFixed(1)}" fill="#111"/>` +
       `<circle cx="${bx+22}" cy="${by+bh-22}" r="9" fill="#fff"/>` +
       `<text x="${bx+bw/2}" y="${by+bh/2+11}" text-anchor="middle" font-family="${FONT}" font-size="30" fill="#fff">${esc(state.pkg)}</text>`);
-    out.push(hDim(bx, bx+bw, by-leadLen-30, bodyL));                       // length
-    out.push(vDim(by, by+bh, bx+bw+34, bodyW));                            // body width
-    out.push(vDim(by-leadLen, by+bh+leadLen, bx+bw+86, span));             // width incl. leads
-    if (per > 1) out.push(hDim(leadX(0), leadX(1), by+bh+leadLen+44, pitch)); // pitch
-    out.push(hDim(leadX(0)-leadW*S/2, leadX(0)+leadW*S/2, by+bh+leadLen+96, leadW)); // lead width
+    out.push(hDim(bx, bx+bw, by-leadLen-30, bodyL + " mm"));               // length
+    out.push(vDim(by, by+bh, bx+bw+34, bodyW + " mm"));                    // body width
+    out.push(vDim(by-leadLen, by+bh+leadLen, bx+bw+86, span + " mm"));     // width incl. leads
+    // pitch on the first pair of leads, lead width on the last lead
+    if (per > 1) out.push(hDim(leadX(0), leadX(1), by+bh+leadLen+44, pitch + " mm"));
+    const last = leadX(per - 1);
+    out.push(hDim(last-leadW*S/2, last+leadW*S/2, by+bh+leadLen+44, leadW + " mm"));
   }
   // legend + spec + CC
   const legendCats = state.showLegend === false ? [] :
