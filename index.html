@@ -11,6 +11,7 @@
 <header>
   <div class="brand"><span class="badge">PINOUT</span> <strong>Atlas</strong></div>
   <span class="muted">Free for anyone to use — the link is the file, nothing is stored.</span>
+  <span id="examples" class="muted">Examples:</span>
 </header>
 
 <main>
@@ -23,7 +24,6 @@
   <aside id="panel">
     <details class="step" open>
       <summary><span>1</span> Part</summary>
-      <label>Start from catalogue <select id="catalogue"></select></label>
       <label class="fileBtn">Open JSON / SVG file
         <input id="openFile" type="file" accept=".json,.svg" hidden></label>
       <label>Part name <input id="part"></label>
@@ -58,12 +58,12 @@
       <p class="muted">Click a set to edit it. Colors come from the pairs below,
         or pick your own.</p>
       <div id="setChips"></div>
-      <div class="row">
-        <label class="grow">Selected set <input id="setName"></label>
-        <label>Block <input id="setBg" type="color"></label>
-        <label>Text <input id="setFg" type="color"></label>
+      <div class="setEditRow">
+        <input id="setName" aria-label="Selected set name">
+        <div id="palette" title="Predefined color pairs"></div>
+        <input id="setBg" type="color" title="Custom block color">
+        <input id="setFg" type="color" title="Custom text color">
       </div>
-      <div id="palette"></div>
       <div class="row">
         <button id="addSet" type="button">+ Add set</button>
         <button id="delSet" type="button">Delete set</button>

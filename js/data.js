@@ -85,6 +85,6 @@ export const CATALOGUE = [
 
 export function blankPart(pkgId) {
   const p = pkgById(pkgId);
-  return { part:"NEW-PART", pkg:pkgId, marking:["NEW-PART"], logo:"",
+  return { part:"", pkg:pkgId, marking:[], logo:"",
     spec:"", pins:Array.from({length:p.pins},(_,i)=>pin(i+1,[],[pad("",[])])) };
 }

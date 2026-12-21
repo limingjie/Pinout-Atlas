@@ -251,8 +251,12 @@ function syncCustomPkg() {
 /* ---------- Controls ---------- */
 for (const p of PACKAGES) $("pkg").add(new Option(`${p.id} (${p.pins} pins)`, p.id));
 $("pkg").add(new Option("Custom…", "Custom"));
-CATALOGUE.forEach((c, i) => $("catalogue").add(new Option(`${c.part} · ${c.pkg}`, i)));
-$("catalogue").addEventListener("change", e => load(CATALOGUE[+e.target.value]));
+CATALOGUE.forEach(c => {
+  const b = document.createElement("button");
+  b.type = "button"; b.textContent = c.part;
+  b.addEventListener("click", () => load(c));
+  $("examples").appendChild(b);
+});
 $("part").addEventListener("input", e => { state.part = e.target.value; render(); });
 $("marking").addEventListener("input", e => {
   state.marking = e.target.value.split("/").map(s => s.trim()).filter(Boolean); render(); });
@@ -350,5 +354,5 @@ $("openFile").addEventListener("change", async e => {
     try { load(await decodeState(location.hash)); return; }
     catch { $("status").textContent = "That link looks incomplete — showing the catalogue instead."; }
   }
-  load(CATALOGUE[0]);
+  load(blankPart("SOP-8")); // default page starts empty
 })();
