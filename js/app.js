@@ -63,8 +63,7 @@ function buildEditor() {
   $("pkg").value = state.pkg;
   $("marking").value = (state.marking || []).join(" / ");
   $("spec").value = state.spec || "";
-  $("annotations").value = (state.annotations || [])
-    .map(x => `${x.type} ${x.fromPin}-${x.toPin} ${x.label}`).join("; ");
+  buildAnnotations();
   const tb = $("pinTable").querySelector("tbody");
   tb.innerHTML = "";
   for (const pin of state.pins) {
@@ -110,11 +109,37 @@ $("marking").addEventListener("input", e => {
   state.marking = e.target.value.split("/").map(s => s.trim()).filter(Boolean); render();
 });
 $("spec").addEventListener("input", e => { state.spec = e.target.value; render(); });
-$("annotations").addEventListener("input", e => {
-  state.annotations = e.target.value.split(";").map(s => s.trim()).filter(Boolean)
-    .map(s => { const m = /^(\w+)\s+(\d+)\s*-\s*(\d+)\s+(.+)$/.exec(s);
-      return m && { type:m[1], fromPin:+m[2], toPin:+m[3], label:m[4] }; }).filter(Boolean);
-  render();
+function buildAnnotations() {
+  state.annotations = state.annotations || [];
+  const wrap = $("annotationRows"); wrap.innerHTML = "";
+  state.annotations.forEach((ann, i) => {
+    const row = document.createElement("div");
+    row.className = "toolbar";
+    row.innerHTML = `<label>Type <select data-k="type">
+        <option value="crystal">Crystal</option></select></label>
+      <label>From pin <input data-k="fromPin" type="number" min="1" style="width:80px"></label>
+      <label>To pin <input data-k="toPin" type="number" min="1" style="width:80px"></label>
+      <label>Label <input data-k="label" placeholder="4-25MHz"></label>
+      <button type="button">Remove</button>`;
+    row.querySelector('[data-k="type"]').value = ann.type;
+    row.querySelector('[data-k="fromPin"]').value = ann.fromPin;
+    row.querySelector('[data-k="toPin"]').value = ann.toPin;
+    row.querySelector('[data-k="label"]').value = ann.label;
+    row.addEventListener("input", e => {
+      const k = e.target.dataset.k; if (!k) return;
+      ann[k] = (k === "fromPin" || k === "toPin") ? +e.target.value : e.target.value;
+      render();
+    });
+    row.querySelector("button").addEventListener("click", () => {
+      state.annotations.splice(i, 1); buildAnnotations(); render();
+    });
+    wrap.appendChild(row);
+  });
+}
+$("addAnnotation").addEventListener("click", () => {
+  (state.annotations = state.annotations || [])
+    .push({ type:"crystal", fromPin:1, toPin:2, label:"" });
+  buildAnnotations(); render();
 });
 $("pkg").addEventListener("change", e => {
   const p = pkgById(e.target.value);

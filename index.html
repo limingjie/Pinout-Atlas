@@ -29,7 +29,6 @@
     <span id="pkgInfo" class="muted"></span>
     <label>Marking <input id="marking" size="22" title="Lines separated by /"></label>
     <label class="grow">Spec strip <input id="spec"></label>
-    <label>Annotations <input id="annotations" size="26" title="e.g. crystal 1-3 4-25MHz; separate multiple with ;"></label>
   </section>
   <section class="toolbar">
     <div class="seg" role="group" aria-label="View">
@@ -55,6 +54,12 @@
       <code>PD5 | A5 UTX T2CH4_* URX_*</code> — pad name, then functions;
       trailing <code>*</code> or <code>_</code> = remap (dashed). Categories are guessed
       from names. Badges: <code>IO A 5V P G</code>.</p>
+    <h3>Annotations</h3>
+    <p class="muted">External components drawn between two pins, e.g. a crystal
+      between OSCI/OSCO. Pick type, pins and label.</p>
+    <div id="annotationRows"></div>
+    <button id="addAnnotation" type="button">+ Add annotation</button>
+    <h3>Pins</h3>
     <table id="pinTable">
       <thead><tr><th>Pin</th><th>Badges</th><th>Pads &amp; functions</th><th>Note</th></tr></thead>
       <tbody></tbody>
