@@ -63,6 +63,8 @@ function buildEditor() {
   $("pkg").value = state.pkg;
   $("marking").value = (state.marking || []).join(" / ");
   $("spec").value = state.spec || "";
+  $("chipW").value = state.style?.chipW || 132;
+  $("chipH").value = state.style?.chipH || 54;
   buildAnnotations();
   const tb = $("pinTable").querySelector("tbody");
   tb.innerHTML = "";
@@ -91,7 +93,11 @@ function buildEditor() {
 function load(newState) {
   state = structuredClone(newState);
   view = state.view || "full";
-  $("viewFull").classList.toggle("on", view === "full");
+  for (const [id, key] of [["chipW","chipW"],["chipH","chipH"]])
+  $(id).addEventListener("input", e => {
+    (state.style = state.style || {})[key] = +e.target.value || undefined; render();
+  });
+$("viewFull").classList.toggle("on", view === "full");
   $("viewNoRemap").classList.toggle("on", view !== "full");
   buildEditor();
 }
@@ -114,7 +120,7 @@ function buildAnnotations() {
   const wrap = $("annotationRows"); wrap.innerHTML = "";
   state.annotations.forEach((ann, i) => {
     const row = document.createElement("div");
-    row.className = "toolbar";
+    row.className = "row";
     row.innerHTML = `<label>Type <select data-k="type">
         <option value="crystal">Crystal</option></select></label>
       <label>From pin <input data-k="fromPin" type="number" min="1" style="width:80px"></label>
@@ -149,6 +155,10 @@ $("pkg").addEventListener("change", e => {
   state.pins = state.pins.slice(0, p.pins);
   buildEditor();
 });
+for (const [id, key] of [["chipW","chipW"],["chipH","chipH"]])
+  $(id).addEventListener("input", e => {
+    (state.style = state.style || {})[key] = +e.target.value || undefined; render();
+  });
 $("viewFull").addEventListener("click", () => load({ ...state, view:"full" }));
 $("viewNoRemap").addEventListener("click", () => load({ ...state, view:"no-remap" }));
 $("query").addEventListener("input", e => { query = e.target.value; render(); });

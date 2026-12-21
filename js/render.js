@@ -15,7 +15,10 @@ const PRIORITY = ["g","p","n","r","d","a","x","i","s","u","usb","pwm","c","t","o
 const FONT = "'Noto Sans Condensed','Arial Narrow',sans-serif";
 const MONO = "'DejaVu Sans Mono',monospace";
 const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-const CHIP_W = 144, CHIP_H = 54, PITCH = 160, LINE_H = 68;
+// One uniform block size for every pin function (legend included).
+// Customize via state.style = {chipW, chipH} or the Style controls in the editor.
+let CHIP_W = 132, CHIP_H = 54;
+const PITCH = () => CHIP_W + 14, LINE_H = 68;
 
 function segments(label, cat) {
   if (cat === "g" && label[0] === "P") return [[label[0],"#ffeb3b",1],[label.slice(1),"#fff",1]];
@@ -72,11 +75,12 @@ export function renderSVG(state, opts = {}) {
   const linesOf = p => pinLines(p, view);
   // lead spacing from tallest pin pair
   const spacing = rows <= 5 ? 140 : rows <= 8 ? 128 : 116;
-  const W = 2600, headerH = 210;
+  CHIP_W = state.style?.chipW || 132; CHIP_H = state.style?.chipH || 54;
+  const W = 2800, headerH = 210; // IC and title exactly centered at W/2
   const leadY = i => headerH + 190 + i * spacing;
   const bodyBottom = leadY(rows - 1) + spacing * .75;
   const legendY = bodyBottom + 70, H = legendY + 150;
-  const pkgX = 1045, pkgW = 340, pkgTop = leadY(0) - 95, pkgBot = leadY(rows-1) + 95;
+  const pkgW = 340, pkgX = W/2 - pkgW/2, pkgTop = leadY(0) - 95, pkgBot = leadY(rows-1) + 95;
   const out = [`<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H.toFixed(0)}" viewBox="0 0 ${W} ${H.toFixed(0)}">`,
     `<title>${esc(state.part)} pinout (${esc(state.pkg)})</title>`,
     `<rect width="${W}" height="${H.toFixed(0)}" fill="#fff"/>`];
@@ -85,7 +89,7 @@ export function renderSVG(state, opts = {}) {
     `<text x="172" y="92" text-anchor="middle" font-family="${FONT}" font-size="56" fill="#fff">PINOUT</text>` +
     `<text x="330" y="95" font-family="${FONT}" font-size="56" fill="#111">by Mingjie Li</text>` +
     `<text x="40" y="162" font-family="${MONO}" font-size="38" fill="#111">https://limingjie.github.io/Pinout-Atlas/</text>` +
-    `<text x="835" y="158" font-family="${FONT}" font-size="168" fill="#111" letter-spacing="-3">${esc(state.part)}</text>`);
+    `<text x="${W/2}" y="158" text-anchor="middle" font-family="${FONT}" font-size="168" fill="#111" letter-spacing="-3">${esc(state.part)}</text>`);
   if (view !== "full")
     out.push(`<rect x="1935" y="42" width="445" height="82" rx="12" fill="#e8e8e8" stroke="#111" stroke-width="3" stroke-dasharray="12 8"/>` +
       `<text x="2157" y="102" text-anchor="middle" font-family="${FONT}" font-size="58" fill="#111">No Remapping</text>`);
@@ -95,31 +99,31 @@ export function renderSVG(state, opts = {}) {
     const lines = linesOf(pin);
     const leadLine = Math.min(pin.leadLine ?? pin.leadPad ?? 0, lines.length - 1);
     const top = leadY(i) - leadLine * LINE_H - LINE_H / 2;
-    const bx0 = side === "L" ? 36 : 1420, bx1 = side === "L" ? 960 : W - 36;
+    const bx0 = side === "L" ? 36 : 1655, bx1 = side === "L" ? 1145 : W - 36;
     lines.forEach((ln, li) => {
       const fill = pin.pads.length > 1 && li % 2 === 0 ? "#d9d9d9" : "#e6e6e6";
       out.push(`<rect x="${bx0}" y="${(top+li*LINE_H).toFixed(0)}" width="${bx1-bx0}" height="${LINE_H-5}" fill="${fill}"/>`);
       const cy = top + li * LINE_H + LINE_H / 2;
       for (const fn of ln.fns) {
         usedCats.add(fn.cat);
-        const x = side === "L" ? 700 - fn.col * PITCH : 1595 + fn.col * PITCH;
+        const x = side === "L" ? 855 - fn.col * PITCH() : 1795 + fn.col * PITCH();
         out.push(chip(x, cy, fn, query && !fn.label.toLowerCase().includes(query)));
       }
     });
     const ly = leadY(i);
     if (side === "L") {
-      out.push(`<rect x="960" y="${ly-13}" width="85" height="26" fill="#c9c9c9"/>` +
-        `<text x="1002" y="${ly+11}" text-anchor="middle" font-family="${FONT}" font-size="32" fill="#111">${pin.n}</text>`);
-      (pin.badges||[]).forEach((b,j) => out.push(badge(875 + j*60, ly, b)));
+      out.push(`<rect x="1145" y="${ly-13}" width="85" height="26" fill="#c9c9c9"/>` +
+        `<text x="1187" y="${ly+11}" text-anchor="middle" font-family="${FONT}" font-size="32" fill="#111">${pin.n}</text>`);
+      (pin.badges||[]).forEach((b,j) => out.push(badge(1020 + j*58, ly, b)));
       if (pin.note) out.push(`<rect x="470" y="${ly-27}" width="205" height="54" rx="10" fill="#fff" stroke="#bbb" stroke-width="2"/>` +
         `<text x="572" y="${ly+13}" text-anchor="middle" font-family="${FONT}" font-size="36" fill="#555">${esc(pin.note)}</text>`);
     } else {
       out.push(`<rect x="${pkgX+pkgW}" y="${ly-13}" width="85" height="26" fill="#c9c9c9"/>` +
         `<text x="${pkgX+pkgW+42}" y="${ly+11}" text-anchor="middle" font-family="${FONT}" font-size="32" fill="#111">${pin.n}</text>`);
-      (pin.badges||[]).forEach((b,j) => out.push(badge(1495 + j*60, ly, b)));
-      if (pin.pill) out.push(chip(1428, ly + LINE_H, {label:pin.pill, cat:"d"}, false));
-      if (pin.note) out.push(`<rect x="1760" y="${ly-27}" width="205" height="54" rx="10" fill="#fff" stroke="#bbb" stroke-width="2"/>` +
-        `<text x="1862" y="${ly+13}" text-anchor="middle" font-family="${FONT}" font-size="36" fill="#555">${esc(pin.note)}</text>`);
+      (pin.badges||[]).forEach((b,j) => out.push(badge(1685 + j*58, ly, b)));
+      if (pin.pill) out.push(chip(1650, ly + LINE_H, {label:pin.pill, cat:"d"}, false));
+      if (pin.note) out.push(`<rect x="1950" y="${ly-27}" width="205" height="54" rx="10" fill="#fff" stroke="#bbb" stroke-width="2"/>` +
+        `<text x="2052" y="${ly+13}" text-anchor="middle" font-family="${FONT}" font-size="36" fill="#555">${esc(pin.note)}</text>`);
     }
     return { top, lines };
   };
@@ -131,7 +135,7 @@ export function renderSVG(state, opts = {}) {
     if (a.type !== "crystal") continue;
     const i1 = left.findIndex(p => p.n === a.fromPin), i2 = left.findIndex(p => p.n === a.toPin);
     if (i1 < 0 || i2 < 0) continue;
-    const cx = 700 - PITCH + CHIP_W/2, y1 = leadY(i1) + CHIP_H/2, y2 = leadY(i2) - CHIP_H/2, my = (y1+y2)/2;
+    const cx = 855 - PITCH() + CHIP_W/2, y1 = leadY(i1) + CHIP_H/2, y2 = leadY(i2) - CHIP_H/2, my = (y1+y2)/2;
     out.push(`<line x1="${cx}" y1="${y1}" x2="${cx}" y2="${my-16}" stroke="#111" stroke-width="3"/>` +
       `<line x1="${cx}" y1="${my+16}" x2="${cx}" y2="${y2}" stroke="#111" stroke-width="3"/>` +
       `<rect x="${cx-34}" y="${my-16}" width="68" height="32" fill="#bbdefb" stroke="#111" stroke-width="3"/>` +
@@ -164,17 +168,17 @@ export function renderSVG(state, opts = {}) {
     `<text x="${ix+262}" y="${iy+82}" text-anchor="middle" font-family="${FONT}" font-size="38" fill="#1e88c7" transform="rotate(-90 ${ix+262} ${iy+82})">span ${esc(pkg.span)}</text>` +
     `<text x="${ix}" y="${iy+238}" font-family="${FONT}" font-size="38" fill="#1e88c7">lead ${esc(pkg.lead)}  pitch ${esc(pkg.pitch)}</text>`);
   // legend + spec + CC
-  let x = 470;
+  let x = 560;
   for (const cat of PRIORITY) {
     if (!usedCats.has(cat) || cat === "n") continue;
-    const label = CAT[cat][2], w = Math.max(120, 30 + label.length * 24);
-    out.push(chip(x, legendY + 27, {label, cat}, false).replace(`width="${CHIP_W}"`, `width="${w}"`));
+    const label = CAT[cat][2], w = CHIP_W;
+    out.push(chip(x, legendY + 27, {label, cat}, false));
     x += w + 14;
   }
   if (view === "full" && state.pins.some(p => p.pads.some(pd => pd.fns.some(f => f.kind === "r"))))
     out.push(`<rect x="${x}" y="${legendY}" width="140" height="54" rx="9" fill="#fff" stroke="#222" stroke-width="2.5" stroke-dasharray="7 5"/>` +
       `<text x="${x+70}" y="${legendY+40}" text-anchor="middle" font-family="${FONT}" font-size="40" fill="#111">Remap</text>`);
-  out.push(`<text x="470" y="${legendY+112}" font-family="${FONT}" font-size="42" fill="#111">${esc(state.spec||"")}</text>`);
+  out.push(`<text x="560" y="${legendY+112}" font-family="${FONT}" font-size="42" fill="#111">${esc(state.spec||"")}</text>`);
   const ccx = W - 360, ccy = legendY - 12;
   out.push(`<rect x="${ccx}" y="${ccy}" width="320" height="118" rx="8" fill="#c9c9c9" stroke="#111" stroke-width="3"/>` +
     `<rect x="${ccx}" y="${ccy+82}" width="320" height="36" fill="#111"/>`);
