@@ -106,3 +106,32 @@ export const GENERIC_EXAMPLE = {
     pin(8,["IO"],[pad("PB2",[F("PB2","GPIO",null,0,0),F("SWIO","Debug",null,1,0)])]),
   ],
 };
+
+// Rows model: a pin is a list of rows of blocks, like lines in a text
+// editor. A block is a function {label,cat,kind} or a spacer {spacer:true}
+// occupying one block slot. Old pad-based data converts: each pad line
+// becomes a row, column gaps become spacers.
+export function normalizeState(state) {
+  for (const pin of state.pins || []) {
+    if (pin.rows) continue;
+    pin.rows = [];
+    for (const pad of pin.pads || []) {
+      const byLine = {};
+      for (const f of pad.fns) (byLine[f.line || 0] ||= []).push(f);
+      const keys = Object.keys(byLine).map(Number).sort((a,b) => a-b);
+      if (!keys.length) { pin.rows.push([]); continue; }
+      for (const k of keys) {
+        const row = [];
+        for (const f of byLine[k].sort((a,b) => (a.col||0)-(b.col||0))) {
+          while (row.length < (f.col || 0)) row.push({ spacer:true });
+          row.push({ label:f.label, cat:f.cat, kind:f.kind });
+        }
+        pin.rows.push(row);
+      }
+    }
+    if (!pin.rows.length) pin.rows = [[]];
+    delete pin.pads;
+  }
+  return state;
+}
+export const pinFns = pin => (pin.rows || []).flat().filter(b => !b.spacer);

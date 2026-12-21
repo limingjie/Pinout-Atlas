@@ -1,7 +1,7 @@
 // SVG renderer simulating the WCH-MCU-Pinouts PNG design language:
 // category columns, overflow wrap lines, shared-pad sub-rows with the lead
 // anchored on one sub-row, rich-text chips, badges, dimension inset, legend.
-import { pkgById, DEFAULT_SETS } from "./data.js";
+import { pkgById, DEFAULT_SETS, normalizeState } from "./data.js";
 
 const FONT = "'Noto Sans Condensed','Arial Narrow',sans-serif";
 const MONO = "'DejaVu Sans Mono',monospace";
@@ -28,29 +28,19 @@ function badge(cx, cy, text) {
   return `<circle cx="${cx}" cy="${cy}" r="27" fill="${fill}"/>` +
     `<text x="${cx}" y="${cy+9}" text-anchor="middle" font-family="${FONT}" font-size="26" font-weight="700" fill="${text==="A"?"#111":"#fff"}">${esc(text)}</text>`;
 }
-// Lines for a pin: [{pad, fns:[{...fn,col}]}] honouring explicit col/line,
-// otherwise category-priority columns with wrap after 6.
+// Lines for a pin = its rows; block position in the row is its column,
+// spacers hold a column empty. No-remap view drops remap blocks but keeps
+// spacers, so alignment survives the reflow.
 function pinLines(pin, view) {
-  const lines = [];
-  for (const pad of pin.pads) {
-    let fns = pad.fns.filter(f => view === "full" || f.kind !== "r");
-    if (!fns.length) { if (pin.pads.length === 1) lines.push({pad:pad.name, fns:[]}); continue; }
-    if (fns.some(f => f.col !== undefined)) {
-      const byLine = {};
-      for (const f of fns) (byLine[f.line||0] ||= []).push(f);
-      for (const k of Object.keys(byLine).map(Number).sort((a,b)=>a-b))
-        lines.push({pad:pad.name, fns:byLine[k]});
-    } else {
-      const order = SETS.map(s => s.name);
-      fns = [...fns].sort((a,b) => order.indexOf(a.cat) - order.indexOf(b.cat));
-      for (let i = 0; i < fns.length; i += 6)
-        lines.push({pad:pad.name, fns:fns.slice(i,i+6).map((f,j)=>({...f,col:j}))});
-    }
-  }
-  return lines.length ? lines : [{pad:"",fns:[]}];
+  const lines = pin.rows.map(row => ({
+    fns: row.map((b, col) => ({ ...b, col }))
+            .filter(b => b.spacer || view === "full" || b.kind !== "r"),
+  })).filter(l => l.fns.some(f => !f.spacer));
+  return lines.length ? lines : [{ fns: [] }];
 }
 
 export function renderSVG(state, opts = {}) {
+  normalizeState(state);
   const view = opts.view || state.view || "full";
   const query = (opts.query || "").trim().toLowerCase();
   const pkg = state.pkg === "Custom" && state.pkgCustom
@@ -94,10 +84,11 @@ export function renderSVG(state, opts = {}) {
     const top = leadY(i) - leadLine * LINE_H - LINE_H / 2;
     const bx0 = side === "L" ? 36 : 1655, bx1 = side === "L" ? 1145 : W - 36;
     lines.forEach((ln, li) => {
-      const fill = pin.pads.length > 1 && li % 2 === 0 ? "#d9d9d9" : "#e6e6e6";
+      const fill = lines.length > 1 && li % 2 === 0 ? "#d9d9d9" : "#e6e6e6";
       out.push(`<rect x="${bx0}" y="${(top+li*LINE_H).toFixed(0)}" width="${bx1-bx0}" height="${LINE_H-5}" fill="${fill}"/>`);
       const cy = top + li * LINE_H + LINE_H / 2;
       for (const fn of ln.fns) {
+        if (fn.spacer) continue;
         usedCats.add(fn.cat);
         const x = side === "L" ? 855 - fn.col * PITCH() : W - (855 - fn.col * PITCH()) - CHIP_W;
         out.push(chip(x, cy, fn, query && !fn.label.toLowerCase().includes(query)));
@@ -177,7 +168,7 @@ export function renderSVG(state, opts = {}) {
   // legend + spec + CC
   const legendCats = state.showLegend === false ? [] :
     SETS.map(s => s.name).filter(c => usedCats.has(c) && c !== "Ground");
-  const hasRemap = state.showLegend !== false && view === "full" && state.pins.some(p => p.pads.some(pd => pd.fns.some(f => f.kind === "r")));
+  const hasRemap = state.showLegend !== false && view === "full" && state.pins.some(p => p.rows.flat().some(f => f.kind === "r"));
   const legendW = legendCats.length * (CHIP_W + 14) - 14 + (hasRemap ? 154 : 0);
   let x = (W - legendW) / 2;
   for (const cat of legendCats) {

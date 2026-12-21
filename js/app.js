@@ -1,4 +1,4 @@
-import { PACKAGES, CATALOGUE, blankPart, pkgById, DEFAULT_SETS, GENERIC_EXAMPLE } from "./data.js";
+import { PACKAGES, CATALOGUE, blankPart, pkgById, DEFAULT_SETS, GENERIC_EXAMPLE, normalizeState } from "./data.js";
 import { renderSVG } from "./render.js";
 import { encodeState, decodeState } from "./codec.js";
 
@@ -82,8 +82,8 @@ function buildSets() {
 $("setName").addEventListener("input", e => {
   const cur = state.sets[selectedSet], old = cur.name;
   cur.name = e.target.value;
-  for (const pin of state.pins) for (const pad of pin.pads)
-    for (const f of pad.fns) if (f.cat === old) f.cat = cur.name;
+  for (const pin of state.pins) for (const b of pin.rows.flat())
+    if (b.cat === old) b.cat = cur.name;
   buildSets(); buildPins(); render();
 });
 $("setBg").addEventListener("input", e => { state.sets[selectedSet].bg = e.target.value; buildSets(); buildPins(); render(); });
@@ -97,16 +97,45 @@ $("delSet").addEventListener("click", () => {
   buildSets(); buildPins(); render();
 });
 
-/* ---------- Pin builder: blocks exactly as in the chart ---------- */
-function parseToken(t) {
-  const remap = t.endsWith("*") || t.endsWith("_");
-  const body = t.replace(/\*$/, "");
-  const i = body.indexOf(":");
-  return i > 0
-    ? { label: body.slice(i+1), cat: body.slice(0,i), kind: remap ? "r" : undefined }
-    : { label: body, cat: "Default", kind: remap ? "r" : undefined };
+/* ---------- Pin builder: rows of blocks, like a text editor ----------
+   Each pin is rows of blocks. A block is a function chip or a spacer
+   holding one slot. Add: pick the function set from the dropdown first,
+   then type the label inside the chip; Enter commits and opens the next. */
+let editing = null; // {pin, ri, ci} block being edited / added
+function chipEditor(pin, ri, ci, block) {
+  const wrap = document.createElement("span"); wrap.className = "chipEditor";
+  const sel = document.createElement("select");
+  for (const s of state.sets) sel.add(new Option(s.name, s.name));
+  sel.value = block?.cat || state.sets[selectedSet]?.name || "Default";
+  const paint = () => { const s = setOf(sel.value);
+    wrap.style.background = s.bg; sel.style.color = s.fg; input.style.color = s.fg; };
+  const input = document.createElement("input");
+  input.value = block?.label || ""; input.placeholder = "label";
+  const remap = document.createElement("label"); remap.className = "remapToggle";
+  remap.title = "Remap function (dashed)";
+  remap.innerHTML = `<input type="checkbox" ${block?.kind === "r" ? "checked" : ""}>*`;
+  const commit = next => {
+    const label = input.value.trim();
+    if (label) {
+      const b = { label, cat: sel.value,
+                  kind: remap.querySelector("input").checked ? "r" : undefined };
+      if (ci < pin.rows[ri].length) pin.rows[ri][ci] = b; else pin.rows[ri].push(b);
+      editing = next ? { pin, ri, ci: pin.rows[ri].length } : null;
+    } else editing = null;
+    buildPins(); render();
+    document.querySelector(".chipEditor input:not([type=checkbox])")?.focus();
+  };
+  input.addEventListener("keydown", e => {
+    if (e.key === "Enter") commit(true);
+    if (e.key === "Escape") { editing = null; buildPins(); }
+  });
+  sel.addEventListener("change", () => { paint(); input.focus(); });
+  wrap.append(sel, input, remap);
+  requestAnimationFrame(paint);
+  return wrap;
 }
 function buildPins() {
+  normalizeState(state);
   const wrap = $("pinBuilder"); wrap.innerHTML = "";
   for (const pin of state.pins) {
     const card = document.createElement("div"); card.className = "pinCard";
@@ -115,81 +144,74 @@ function buildPins() {
       <input data-f="badges" placeholder="badges IO A" value="${(pin.badges||[]).join(" ")}">
       <input data-f="note" placeholder="note 2.7-5.5V" value="${pin.note||""}">
       <label>lead row <input data-f="leadLine" type="number" min="1"
-        value="${(pin.leadLine ?? 0) + 1}"></label>
-      <button type="button" data-f="addPad">+ pad</button>`;
+        value="${(pin.leadLine ?? 0) + 1}"></label>`;
     head.querySelector('[data-f="badges"]').addEventListener("input", e => {
       pin.badges = e.target.value.split(/[\s,]+/).filter(Boolean); render(); });
     head.querySelector('[data-f="note"]').addEventListener("input", e => {
       pin.note = e.target.value || undefined; render(); });
     head.querySelector('[data-f="leadLine"]').addEventListener("input", e => {
       pin.leadLine = Math.max(0, (+e.target.value || 1) - 1); render(); });
-    head.querySelector('[data-f="addPad"]').addEventListener("click", () => {
-      pin.pads.push({ name:"", fns:[] }); buildPins(); render(); });
     card.appendChild(head);
 
-    pin.pads.forEach((pad, pi) => {
-      const row = document.createElement("div"); row.className = "padRow";
-      // long row of blocks, column-aligned across pins; grows with rows
-      const sorted = [...pad.fns].sort((a,b) => (a.col ?? 99) - (b.col ?? 99));
-      sorted.forEach(fn => {
+    pin.rows.forEach((row, ri) => {
+      const rowEl = document.createElement("div"); rowEl.className = "fnRow";
+      row.forEach((block, ci) => {
+        if (editing?.pin === pin && editing.ri === ri && editing.ci === ci) {
+          rowEl.appendChild(chipEditor(pin, ri, ci, block)); return;
+        }
         const chip = document.createElement("span");
-        const set = setOf(fn.cat);
-        chip.className = "fnChip" + (fn.kind === "r" ? " remap" : "");
-        chip.style.background = set.bg; chip.style.color = set.fg;
-        chip.style.gridColumn = (fn.col ?? sorted.indexOf(fn)) + 1;
         chip.draggable = true;
-        chip.title = `${fn.cat} — click: next set · drag: reorder`;
-        chip.innerHTML = `${fn.label}<button type="button" title="Remove">×</button>`;
-        chip.addEventListener("click", e => {
-          if (e.target.tagName === "BUTTON") return;
-          const names = state.sets.map(s => s.name);
-          fn.cat = names[(names.indexOf(fn.cat) + 1) % names.length];
-          buildPins(); render();
-        });
+        if (block.spacer) {
+          chip.className = "fnChip spacer"; chip.title = "Spacer — drag to move";
+          chip.innerHTML = `<button type="button" title="Remove spacer">×</button>`;
+        } else {
+          const set = setOf(block.cat);
+          chip.className = "fnChip" + (block.kind === "r" ? " remap" : "");
+          chip.style.background = set.bg; chip.style.color = set.fg;
+          chip.title = `${block.cat} — click to edit · drag to move`;
+          chip.innerHTML = `${block.label}<button type="button" title="Remove">×</button>`;
+          chip.addEventListener("click", e => {
+            if (e.target.tagName === "BUTTON") return;
+            editing = { pin, ri, ci }; buildPins();
+            document.querySelector(".chipEditor input:not([type=checkbox])")?.select();
+          });
+        }
         chip.querySelector("button").addEventListener("click", () => {
-          pad.fns = pad.fns.filter(f => f !== fn);
-          if (pad.name === fn.label) pad.name = pad.fns[0]?.label || "";
-          buildPins(); render();
-        });
+          row.splice(ci, 1); buildPins(); render(); });
         chip.addEventListener("dragstart", e =>
-          e.dataTransfer.setData("text/plain", JSON.stringify({ pin: pin.n, pi, label: fn.label })));
+          e.dataTransfer.setData("text/plain", JSON.stringify({ pin: pin.n, ri, ci })));
         chip.addEventListener("dragover", e => e.preventDefault());
         chip.addEventListener("drop", e => {
           e.preventDefault();
           const d = JSON.parse(e.dataTransfer.getData("text/plain"));
-          if (d.pin !== pin.n || d.pi !== pi) return;
-          const from = pad.fns.find(f => f.label === d.label);
-          if (!from || from === fn) return;
-          const cols = sorted.map(f => f.col ?? sorted.indexOf(f));
-          const order = sorted.filter(f => f !== from);
-          order.splice(order.indexOf(fn), 0, from);
-          order.forEach((f, i) => { f.col = cols[i]; f.line = f.line ?? 0; });
+          if (d.pin !== pin.n) return;
+          const [moved] = pin.rows[d.ri].splice(d.ci, 1);
+          pin.rows[ri].splice(ci, 0, moved);
           buildPins(); render();
         });
-        row.appendChild(chip);
+        rowEl.appendChild(chip);
       });
-      const add = document.createElement("input");
-      add.className = "addFn"; add.placeholder = "+ function";
-      add.addEventListener("keydown", e => {
-        if (e.key !== "Enter" || !add.value.trim()) return;
-        for (const t of add.value.split(/[\s,]+/).filter(Boolean)) {
-          const f = parseToken(t);
-          const used = new Set(pad.fns.map(x => x.col ?? 0));
-          f.col = [0,1,2,3,4,5].find(c => !used.has(c)) ?? pad.fns.length;
-          f.line = 0;
-          pad.fns.push(f);
-          if (!pad.name) pad.name = f.label;
-        }
-        buildPins(); render();
+      if (editing?.pin === pin && editing.ri === ri && editing.ci >= row.length)
+        rowEl.appendChild(chipEditor(pin, ri, row.length, null));
+      const tools = document.createElement("span"); tools.className = "rowTools";
+      const mk = (label, title, fn) => {
+        const b = document.createElement("button");
+        b.type = "button"; b.textContent = label; b.title = title;
+        b.addEventListener("click", fn); tools.appendChild(b);
+      };
+      mk("+ function", "Add function: choose set, then type label", () => {
+        editing = { pin, ri, ci: row.length }; buildPins();
+        document.querySelector(".chipEditor select")?.focus();
       });
-      row.appendChild(add);
-      if (pin.pads.length > 1) {
-        const del = document.createElement("button");
-        del.type = "button"; del.textContent = "− pad"; del.className = "mini";
-        del.addEventListener("click", () => { pin.pads.splice(pi,1); buildPins(); render(); });
-        row.appendChild(del);
-      }
-      card.appendChild(row);
+      mk("␣", "Add spacer (holds one block slot)", () => {
+        row.push({ spacer:true }); buildPins(); render(); });
+      mk("↵", "Break: new row below", () => {
+        pin.rows.splice(ri + 1, 0, []); buildPins(); render(); });
+      if (pin.rows.length > 1)
+        mk("− row", "Remove this row", () => {
+          pin.rows.splice(ri, 1); buildPins(); render(); });
+      rowEl.appendChild(tools);
+      card.appendChild(rowEl);
     });
     wrap.appendChild(card);
   }
@@ -243,7 +265,7 @@ function buildEditor() {
   buildSets(); buildPins(); buildAnnotations(); render();
 }
 function load(newState) {
-  state = structuredClone(newState);
+  state = normalizeState(structuredClone(newState));
   view = state.view || "full";
   $("viewFull").classList.toggle("on", view === "full");
   $("viewNoRemap").classList.toggle("on", view !== "full");
@@ -251,7 +273,7 @@ function load(newState) {
 }
 function resizePins(count) {
   while (state.pins.length < count)
-    state.pins.push({ n: state.pins.length + 1, badges: [], pads: [{ name:"", fns:[] }] });
+    state.pins.push({ n: state.pins.length + 1, badges: [], rows: [[]] });
   state.pins = state.pins.slice(0, count);
   state.pins.forEach((p, i) => p.n = i + 1);
 }

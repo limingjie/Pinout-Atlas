@@ -1,7 +1,7 @@
 // Falstad-style URL sharing, no persistence — the link is the file.
 // p2: compact tuple schema -> deflate-raw -> base64url (no padding).
 // p1 (plain JSON) and p0 (uncompressed) links still decode.
-import { DEFAULT_SETS } from "./data.js";
+import { DEFAULT_SETS, normalizeState } from "./data.js";
 
 const b64url = buf => btoa(String.fromCharCode(...new Uint8Array(buf)))
   .replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"");
@@ -26,10 +26,10 @@ export function pack(state) {
                        state.pkgCustom.span, state.pkgCustom.pitch, state.pkgCustom.lead] : 0,
     (state.annotations || []).map(a =>
       trim([a.type, a.fromPin, a.toPin, a.label, a.color || ""])),
-    state.pins.map(pin => trim([
+    normalizeState(state).pins.map(pin => trim([
       (pin.badges || []).join(" "), pin.note || "", pin.leadLine || 0,
-      pin.pads.map(pad => [pad.name, pad.fns.map(f =>
-        trim([f.label, idx(f.cat), f.kind === "r" ? 1 : 0, f.col ?? 0, f.line ?? 0]))]),
+      pin.rows.map(row => row.map(b => b.spacer ? 0 :
+        trim([b.label, idx(b.cat), b.kind === "r" ? 1 : 0]))),
     ])),
   ];
 }
@@ -49,10 +49,16 @@ export function unpack(a) {
       n: i + 1,
       badges: pin[0] ? pin[0].split(" ") : [],
       note: pin[1] || undefined, leadLine: pin[2] || 0,
-      pads: (pin[3] || []).map(([name, fns]) => ({ name,
-        fns: fns.map(([label, si, r, col, line]) => ({
-          label, cat: sets[si]?.name || "Default",
-          kind: r ? "r" : undefined, col: col || 0, line: line || 0 })) })),
+      // rows of blocks; a legacy pad entry [name, fns] also lands here and
+      // is converted by normalizeState in the app/renderer.
+      ...(typeof pin[3]?.[0]?.[0] === "string" && Array.isArray(pin[3][0][1])
+        ? { pads: pin[3].map(([name, fns]) => ({ name,
+            fns: fns.map(([label, si, r, col, line]) => ({
+              label, cat: sets[si]?.name || "Default",
+              kind: r ? "r" : undefined, col: col || 0, line: line || 0 })) })) }
+        : { rows: (pin[3] || [[]]).map(row => row.map(b => b === 0 ? { spacer:true } : {
+            label: b[0], cat: sets[b[1]]?.name || "Default",
+            kind: b[2] ? "r" : undefined })) }),
     })),
   };
 }
