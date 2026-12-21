@@ -105,7 +105,6 @@ export function renderSVG(state, opts = {}) {
       out.push(`<rect x="${pkgX+pkgW}" y="${ly-13}" width="85" height="26" fill="#c9c9c9"/>` +
         `<text x="${pkgX+pkgW+42}" y="${ly+11}" text-anchor="middle" font-family="${FONT}" font-size="32" fill="#111">${pin.n}</text>`);
       (pin.badges||[]).forEach((b,j) => out.push(badge(W - (1020 + (pin.badges.length-1-j)*58), ly, b)));
-      if (pin.pill) out.push(chip(1650, ly + LINE_H, {label:pin.pill, cat:pin.pillSet || "Debug"}, false));
       if (pin.note) out.push(`<rect x="2125" y="${ly-27}" width="205" height="54" rx="10" fill="#fff" stroke="#bbb" stroke-width="2"/>` +
         `<text x="2227" y="${ly+13}" text-anchor="middle" font-family="${FONT}" font-size="36" fill="#555">${esc(pin.note)}</text>`);
     }

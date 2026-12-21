@@ -68,8 +68,7 @@ function buildEditor() {
       <td style="width:110px"><input data-f="badges" value="${(pin.badges||[]).join(" ")}"></td>
       <td><textarea data-f="pads" rows="${pin.pads.length}">${padsToText(pin)}</textarea></td>
       <td style="width:110px"><input data-f="note" value="${pin.note||""}" placeholder="2.7-5.5V"></td>
-      <td style="width:90px"><input data-f="pill" value="${pin.pill||""}" placeholder="SWIO"></td>
-      <td style="width:64px"><input data-f="leadLine" type="number" min="0" value="${pin.leadLine ?? 0}"></td>`;
+      <td style="width:64px"><input data-f="leadLine" type="number" min="1" value="${(pin.leadLine ?? 0) + 1}"></td>`;
     tr.querySelector('[data-f="badges"]').addEventListener("input", e => {
       pin.badges = e.target.value.split(/[\s,]+/).filter(Boolean); render();
     });
@@ -82,11 +81,8 @@ function buildEditor() {
     tr.querySelector('[data-f="note"]').addEventListener("input", e => {
       pin.note = e.target.value || undefined; render();
     });
-    tr.querySelector('[data-f="pill"]').addEventListener("input", e => {
-      pin.pill = e.target.value || undefined; render();
-    });
     tr.querySelector('[data-f="leadLine"]').addEventListener("input", e => {
-      pin.leadLine = +e.target.value || 0; render();
+      pin.leadLine = Math.max(0, (+e.target.value || 1) - 1); render();
     });
     tb.appendChild(tr);
   }

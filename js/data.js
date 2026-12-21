@@ -47,7 +47,7 @@ export const CATALOGUE = [
     pin(7,["A","IO"],[ pad("PC4",[F("PC4","GPIO",null,0,0),F("A2","ADC",null,1,0),F("T1CH4","Timer",null,2,0),F("T1CH1_","Timer","r",3,0),F("MCO","XTAL",null,4,0),F("T1CH2N_","Timer","r",3,1)]) ]),
     pin(8,["A","IO"],[ pad("PD5",[F("PD5","GPIO",null,0,0),F("A5","ADC",null,1,0),F("UTX","USART",null,2,0),F("T2CH4_","Timer","r",3,0),F("URX_","USART","r",4,0)]),
                        pad("PD4",[F("T1ETR_","Timer","r",3,-1),F("T2CH1","Timer",null,4,-1),F("PD4","GPIO",null,0,0),F("A7","ADC",null,1,0),F("UCK","USART",null,2,0),F("T1CH4_","Timer","r",3,0),F("T2ETR","Timer",null,4,0),F("OPA0","OPAMP",null,5,0)]),
-                       pad("PD1",[F("PD1","GPIO",null,0,0),F("AETR2","ADC",null,1,0),F("T1CH3N","Timer",null,3,0),F("SCL_","I2C","r",4,0),F("URX_","USART","r",5,0)]) ],{leadLine:2, pill:"SWIO"}),
+                       pad("PD1",[F("PD1","GPIO",null,0,0),F("AETR2","ADC",null,1,0),F("SWIO","Debug",null,2,0),F("T1CH3N","Timer",null,3,0),F("SCL_","I2C","r",4,0),F("URX_","USART","r",5,0)]) ],{leadLine:2}),
   ],
   annotations:[{type:"crystal", label:"4-25MHz", fromPin:1, toPin:3}],
 },

@@ -73,9 +73,12 @@
       <h3>Pins</h3>
       <p class="muted">One line per pad (shared pads = extra lines):
         <code>GPIO:PD5 | ADC:A5 USART:UTX Timer:T2CH4_* USART:URX_*</code><br>
-        trailing <code>*</code>/<code>_</code> = remap. Badges: <code>IO A 5V P G</code>.</p>
+        trailing <code>*</code>/<code>_</code> = remap. Badges: <code>IO A 5V P G</code>.<br>
+        <b>Lead row</b>: which line (counting from 1) the physical pin lead
+        aligns with — for shared pads, e.g. pin 8 has 4 lines and its lead
+        aligns with line 3 (PD4). Single-line pins: 1.</p>
       <table id="pinTable">
-        <thead><tr><th>Pin</th><th>Badges</th><th>Pads &amp; functions</th><th>Note</th><th>Pill</th><th>Lead row</th></tr></thead>
+        <thead><tr><th>Pin</th><th>Badges</th><th>Pads &amp; functions</th><th>Note</th><th>Lead row</th></tr></thead>
         <tbody></tbody>
       </table>
     </section>
