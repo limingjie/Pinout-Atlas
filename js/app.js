@@ -499,8 +499,7 @@ $("addAnnotation").addEventListener("click", () => {
 function buildEditor() {
   $("part").value = state.part;
   $("pkg").value = state.pkg;
-  $("marking").value = (state.marking || []).join(" / ");
-  $("logo").value = state.logo || "";
+  $("marking").value = [...(state.marking || []), ...(state.logo ? [state.logo] : [])].join("\n");
   $("spec").value = state.spec || "";
   $("showFootprint").checked = state.showFootprint !== false;
   $("showLegend").checked = state.showLegend !== false;
@@ -550,8 +549,8 @@ CATALOGUE.forEach(c => {
 });
 $("part").addEventListener("input", e => { state.part = e.target.value; render(); });
 $("marking").addEventListener("input", e => {
-  state.marking = e.target.value.split("/").map(s => s.trim()).filter(Boolean); render(); });
-$("logo").addEventListener("input", e => { state.logo = e.target.value; render(); });
+  state.marking = e.target.value.split(/[\n/]/).map(s => s.trim()).filter(Boolean);
+  state.logo = ""; render(); });
 $("spec").addEventListener("input", e => { state.spec = e.target.value; render(); });
 $("pkg").addEventListener("change", e => {
   state.pkg = e.target.value;

@@ -96,8 +96,8 @@ await test("no badges anywhere means no badge reserve", () => {
   for (const pin of s.pins) for (const row of pin.rows)
     pin.rows[pin.rows.indexOf(row)] = row.filter(b => !b.badge);
   const noBadges = renderSVG(s, { view: "full" });
-  const chipX = svg => Math.max(...[...svg.matchAll(/<rect x="(\d+)" y="(\d+)" width="132"/g)]
-    .filter(m => +m[1] < 1400 && +m[2] < 850).map(m => +m[1])); // pin area, not legend
+  const chipX = svg => Math.max(...[...svg.matchAll(/<rect x="([\d.]+)" y="([\d.]+)" width="132"/g)]
+    .filter(m => +m[1] < 1400 && +m[2] < 800).map(m => +m[1])); // pin area, not legend
   assert(chipX(noBadges) > chipX(withBadges), "functions move toward lead");
 });
 await test("chart canvas crops to content with a boundary", () => {

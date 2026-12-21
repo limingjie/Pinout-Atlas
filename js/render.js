@@ -88,11 +88,11 @@ function footprintGroup(pkg, label, per, bx, by, S) {
     const shoulderW = isDIP ? Math.min(pitch * .72, 1.55) * S : 0;
     const shoulderLen = isDIP ? stub * .55 : 0;
     for (let k = 0; k < per; k++) {
-      let s = `<rect x="${(leadX(k)-leadW*S/2).toFixed(1)}" y="${(by-stub).toFixed(1)}" width="${(leadW*S).toFixed(1)}" height="${stub.toFixed(1)}" fill="#c9c9c9"/>` +
-              `<rect x="${(leadX(k)-leadW*S/2).toFixed(1)}" y="${(by+bh).toFixed(1)}" width="${(leadW*S).toFixed(1)}" height="${stub.toFixed(1)}" fill="#c9c9c9"/>`;
+      let s = `<rect x="${(leadX(k)-leadW*S/2).toFixed(1)}" y="${(by-stub).toFixed(1)}" width="${(leadW*S).toFixed(1)}" height="${stub.toFixed(1)}" fill="#d4a017"/>` +
+              `<rect x="${(leadX(k)-leadW*S/2).toFixed(1)}" y="${(by+bh).toFixed(1)}" width="${(leadW*S).toFixed(1)}" height="${stub.toFixed(1)}" fill="#d4a017"/>`;
       if (isDIP) // wide shoulder at body, narrow leg beyond the bend
-        s += `<rect x="${(leadX(k)-shoulderW/2).toFixed(1)}" y="${(by-shoulderLen).toFixed(1)}" width="${shoulderW.toFixed(1)}" height="${shoulderLen.toFixed(1)}" fill="#b5b5b5"/>` +
-             `<rect x="${(leadX(k)-shoulderW/2).toFixed(1)}" y="${(by+bh).toFixed(1)}" width="${shoulderW.toFixed(1)}" height="${shoulderLen.toFixed(1)}" fill="#b5b5b5"/>`;
+        s += `<rect x="${(leadX(k)-shoulderW/2).toFixed(1)}" y="${(by-shoulderLen).toFixed(1)}" width="${shoulderW.toFixed(1)}" height="${shoulderLen.toFixed(1)}" fill="#b8860b"/>` +
+             `<rect x="${(leadX(k)-shoulderW/2).toFixed(1)}" y="${(by+bh).toFixed(1)}" width="${shoulderW.toFixed(1)}" height="${shoulderLen.toFixed(1)}" fill="#b8860b"/>`;
       parts.push(s);
     }
     parts.push(`<rect x="${bx}" y="${by}" width="${bw.toFixed(1)}" height="${bh.toFixed(1)}" fill="#111"/>` +
@@ -183,7 +183,7 @@ export function renderSVG(state, opts = {}) {
   const footScale = Math.min(36, 400 / Math.max(_n(pkg.span), 1), 460 / Math.max(_bl, 1));
   const footH = showFoot ? Math.max(_n(pkg.span), _bw) * footScale + 216 : 0;
   const legendY = footY + 26;
-  const H = footY + Math.max(footH, 150) + 24;
+  const H = footY + Math.max(footH, 260) + 24;
   // Body width from real proportion, clamped; height = lead span + margins
   const pkgTop = pairTop[0] - 6, pkgBot = bodyBottom + 6;
   const pkgW = Math.max(150, Math.min(300, (pkgBot - pkgTop) * (_bw / Math.max(_bl, .1)))),
@@ -201,7 +201,10 @@ export function renderSVG(state, opts = {}) {
   const badgeReserve = Math.max(0, ...state.pins.flatMap(p =>
     p.rows.map(row => row.filter(b => b.badge).length)));
   const GAP = PITCH() - CHIP_W, BP = 54 + GAP;
-  const fn0 = 1108 - (badgeReserve - 1) * BP - 27 - GAP - CHIP_W;
+  const stubW = 76;                       // short pin stub, number sits on it
+  const bandEndL = pkgX - stubW;
+  const badge0 = bandEndL - 37;
+  const fn0 = badge0 - (badgeReserve - 1) * BP - 27 - GAP - CHIP_W;
   // outermost content column (functions + comment) on either side
   let maxExtent = 1;
   for (const pin of state.pins) for (const ln of linesOf(pin)) {
@@ -215,7 +218,7 @@ export function renderSVG(state, opts = {}) {
     const lines = linesOf(pin);
     const leadIdx = Math.max(0, lines.findIndex(l => l.badges.length));
     const top = leadY(i) - leadIdx * LINE_H - LINE_H / 2;
-    const bx0 = side === "L" ? contentX : 1655, bx1 = side === "L" ? 1145 : W - contentX;
+    const bx0 = side === "L" ? contentX : W - bandEndL, bx1 = side === "L" ? bandEndL : W - contentX;
     // badge reserve = longest badge run anywhere; no badges, no reserve:
     // function columns move right up beside the lead
     // one gap everywhere: badge-badge, badge-function, function-function,
@@ -228,8 +231,8 @@ export function renderSVG(state, opts = {}) {
       out.push(`<rect x="${bx0}" y="${(top+li*LINE_H+2).toFixed(0)}" width="${bx1-bx0}" height="${LINE_H-4}" fill="${fill}"/>`);
       const cy = top + li * LINE_H + LINE_H / 2;
       ln.badges.forEach((b, j) => out.push(badge(
-        side === "L" ? 1108 - (ln.badges.length - 1 - j) * BP
-                     : W - 1108 + (ln.badges.length - 1 - j) * BP, cy, b)));
+        side === "L" ? badge0 - (ln.badges.length - 1 - j) * BP
+                     : W - badge0 + (ln.badges.length - 1 - j) * BP, cy, b)));
       let lastCol = -1;
       for (const fn of ln.fns) {
         lastCol = Math.max(lastCol, fn.col);
@@ -245,18 +248,13 @@ export function renderSVG(state, opts = {}) {
       }
     });
     const ly = leadY(i);
-    const leadH = 18, isDIP = /^DIP/i.test(state.pkg);
-    const shoulder = isDIP
-      ? (side === "L"
-        ? `<rect x="${(pkgX-46).toFixed(0)}" y="${ly-17}" width="46" height="34" fill="#a8a8a8"/>`
-        : `<rect x="${(pkgX+pkgW).toFixed(0)}" y="${ly-17}" width="46" height="34" fill="#a8a8a8"/>`)
-      : "";
+    const stubH = 40;
     if (side === "L")
-      out.push(`<rect x="1145" y="${ly-leadH/2}" width="${(pkgX-1145).toFixed(0)}" height="${leadH}" fill="#bdbdbd"/>` + shoulder +
-        `<text x="${((1145+pkgX)/2).toFixed(0)}" y="${ly-16}" text-anchor="middle" font-family="${FONT}" font-size="30" fill="#111">${pin.n}</text>`);
+      out.push(`<rect x="${bandEndL.toFixed(0)}" y="${ly-stubH/2}" width="${stubW}" height="${stubH}" fill="#d4a017"/>` +
+        `<text x="${(bandEndL+stubW/2).toFixed(0)}" y="${ly+11}" text-anchor="middle" font-family="${FONT}" font-size="30" fill="#111">${pin.n}</text>`);
     else
-      out.push(`<rect x="${pkgX+pkgW}" y="${ly-leadH/2}" width="${(1655-pkgX-pkgW).toFixed(0)}" height="${leadH}" fill="#bdbdbd"/>` + shoulder +
-        `<text x="${((1655+pkgX+pkgW)/2).toFixed(0)}" y="${ly-16}" text-anchor="middle" font-family="${FONT}" font-size="30" fill="#111">${pin.n}</text>`);
+      out.push(`<rect x="${(pkgX+pkgW).toFixed(0)}" y="${ly-stubH/2}" width="${stubW}" height="${stubH}" fill="#d4a017"/>` +
+        `<text x="${(pkgX+pkgW+stubW/2).toFixed(0)}" y="${ly+11}" text-anchor="middle" font-family="${FONT}" font-size="30" fill="#111">${pin.n}</text>`);
     return { top, lines };
   };
   const drawn = {};
@@ -276,36 +274,42 @@ export function renderSVG(state, opts = {}) {
   }
   // package body
   const midY = (pkgTop + pkgBot) / 2;
+  const silk = [...(state.marking || []), ...(state.logo ? [state.logo] : [])].filter(Boolean);
+  const silkFs = Math.max(20, Math.min(54,
+    (pkgW - 24) / Math.max(1, ...silk.map(s => s.length)) / 0.58,
+    (pkgBot - pkgTop - 70) / Math.max(1, silk.length) / 1.25));
   out.push(`<rect x="${pkgX}" y="${pkgTop}" width="${pkgW}" height="${pkgBot-pkgTop}" fill="#111"/>` +
     (/^DIP/i.test(state.pkg)
       ? `<circle cx="${W/2}" cy="${pkgTop}" r="${Math.min(34, pkgW/5).toFixed(0)}" fill="#fff"/>`
       : `<circle cx="${pkgX+34}" cy="${pkgTop+34}" r="14" fill="#fff"/>`) +
-    `<g transform="rotate(-90 ${pkgX+pkgW/2} ${midY})">` +
-    (state.marking||[]).map((m,i) => `<text x="${pkgX+pkgW/2}" y="${midY-58+i*66}" text-anchor="middle" font-family="${FONT}" font-size="${Math.min(62, pkgW/4.2).toFixed(0)}" fill="#fff">${esc(m)}</text>`).join("") +
-    (state.logo ? `<text x="${pkgX+pkgW/2-170}" y="${midY+92}" text-anchor="middle" font-family="${FONT}" font-size="76" font-weight="700" font-style="italic" fill="#fff">${esc(state.logo)}</text>` : "") +
-    `</g>`);
+    silk.map((m,i) => `<text x="${W/2}" y="${(midY + (i-(silk.length-1)/2)*silkFs*1.25 + silkFs*.36).toFixed(0)}" text-anchor="middle" font-family="${FONT}" font-size="${silkFs.toFixed(0)}" fill="#fff">${esc(m)}</text>`).join(""));
   if (showFoot)
     out.push(footprintGroup(pkg, state.pkg, Math.max(1, half),
       contentX + 64, footY + 92, footScale));
-  // legend + spec + CC
+  // Footer row: footprint left, legend/spec right of it — never overlapping.
+  // Legend shifts right (not centred) when footprint is wide; wraps if needed.
   const legendCats = state.showLegend === false ? [] :
     SETS.map(s => s.name).filter(c => usedCats.has(c) && c !== "Ground");
   const hasRemap = state.showLegend !== false && view === "full" && state.pins.some(p => p.rows.flat().some(f => f.kind === "r"));
-  const legendW = legendCats.length * (CHIP_W + 14) - 14 + (hasRemap ? 154 : 0);
-  let x = (W - legendW) / 2;
-  for (const cat of legendCats) {
-    const label = cat, w = CHIP_W;
-    out.push(chip(x, legendY + 27, {label, cat}, false));
-    x += w + 14;
-  }
-  if (hasRemap)
-    out.push(`<rect x="${x}" y="${legendY}" width="140" height="54" rx="9" fill="#fff" stroke="#222" stroke-width="2.5" stroke-dasharray="7 5"/>` +
-      `<text x="${x+70}" y="${legendY+40}" text-anchor="middle" font-family="${FONT}" font-size="40" fill="#111">Remap</text>`);
-  const specW = String(state.spec || "").length * 19;
-  if (specW && (W - contentX) - specW > (W + legendW) / 2 + 30)
-    out.push(`<text x="${W-contentX}" y="${legendY+40}" text-anchor="end" font-family="${FONT}" font-size="38" fill="#111">${esc(state.spec)}</text>`);
-  else if (state.spec)
-    out.push(`<text x="${W/2}" y="${legendY+104}" text-anchor="middle" font-family="${FONT}" font-size="38" fill="#111">${esc(state.spec)}</text>`);
+  const footRight = showFoot ? contentX + 64 + _bl * footScale + 150 : contentX;
+  const availX = Math.max(contentX, footRight + 40), availW = (W - contentX) - availX;
+  const items = [...legendCats.map(c => ({label:c, cat:c})),
+                 ...(hasRemap ? [{label:"Remap", remap:true}] : [])];
+  const perRow = Math.max(1, Math.floor((availW + 14) / (CHIP_W + 14)));
+  items.forEach((it, i) => {
+    const row = Math.floor(i / perRow), col = i % perRow;
+    const rowCount = Math.min(perRow, items.length - row * perRow);
+    const rowW = rowCount * (CHIP_W + 14) - 14;
+    const x = availX + Math.max(0, (availW - rowW) / 2) + col * (CHIP_W + 14);
+    const y = legendY + row * 68;
+    out.push(it.remap
+      ? `<rect x="${x.toFixed(0)}" y="${y}" width="${CHIP_W}" height="54" rx="9" fill="#fff" stroke="#222" stroke-width="2.5" stroke-dasharray="7 5"/>` +
+        `<text x="${(x+CHIP_W/2).toFixed(0)}" y="${y+40}" text-anchor="middle" font-family="${FONT}" font-size="40" fill="#111">Remap</text>`
+      : chip(x, y + 27, it, false));
+  });
+  const legendRows = Math.max(1, Math.ceil(items.length / perRow));
+  if (state.spec)
+    out.push(`<text x="${(availX+availW/2).toFixed(0)}" y="${legendY + legendRows*68 + 44}" text-anchor="middle" font-family="${FONT}" font-size="38" fill="#111">${esc(state.spec)}</text>`);
   out.push("</svg>");
   // Crop to content (symmetric, so centre stays exact) + clear boundary.
   const titleHalf = String(state.part).length * 30 + 30;
