@@ -255,6 +255,22 @@ export function normalizeState(state) {
     for (const row of pin.rows) for (const b of row)
       if (b.badge && !b.cat && badgeCat[b.badge]) b.cat = badgeCat[b.badge];
   }
+  // CH592F column corrections for drafts saved before the audit
+  if (state.part === "CH592F") for (const pin of state.pins || [])
+    for (const row of pin.rows) {
+      const fns = row.filter(b => b.label);
+      const setCol = (label, col) => { const f = fns.find(b => b.label === label);
+        if (f) f.col = col; };
+      for (const f of fns) {
+        if (/^(SEG|COM)/.test(f.label)) f.col = 6;
+        if (/^AIN/.test(f.label)) f.col = 5;
+      }
+      setCol("RI_",5); setCol("DCD_",5);
+      setCol("TXD0",3); setCol("RXD0",3); setCol("PWM9",4); setCol("PWM7",4);
+      setCol("PWM5",2); setCol("PWM4",2);
+      const rx = fns.find(b => b.label === "RXD1" && pin.n === 11);
+      if (rx) { rx.label = "RXD1_"; rx.kind = "r"; }
+    }
   // definition order is outward from the IC: A/5V first, IO second
   for (const pin of state.pins || []) for (const row of pin.rows) {
     const bi = row.findIndex(b => b.badge === "IO");
