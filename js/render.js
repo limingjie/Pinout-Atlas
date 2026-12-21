@@ -238,7 +238,7 @@ export function renderSVG(state, opts = {}) {
   const footScale = Math.min(36, 400 / Math.max(_n(pkg.span), 1), 460 / Math.max(_bl, (Math.ceil(state.pins.length/2)-1)*_n(pkg.pitch)+_n(pkg.lead), 1));
   const footH = showFoot ? Math.max(_n(pkg.span), _bw) * footScale + 216 : 0;
   const legendY = footY + 26;
-  const specLineCount = String(state.spec || "").split("\n").filter(s=>s.trim()).length;
+  const specLineCount = state.style?.showSpec === false ? 0 : String(state.spec || "").split("\n").filter(s=>s.trim()).length;
   const H = footY + Math.max(footH, 260 + Math.max(0, specLineCount - 1) * 52) + 24;
   // Body width from real proportion, clamped; height = lead span + margins
   const pkgTop = pairTop[0] - 6, pkgBot = bodyBottom + 6;
@@ -250,7 +250,7 @@ export function renderSVG(state, opts = {}) {
     `<rect width="${W}" height="${H.toFixed(0)}" fill="none"/>`, GRAD];
   // header: part title only, centered
   const titleFs = Math.round(Math.min(state.style?.titleFs || 104, (1500) / Math.max(1, String(state.part).length) / .52) * TS);
-  const specLines = String(state.spec || "").split("\n").filter(s => s.trim());
+  const specLines = state.style?.showSpec === false ? [] : String(state.spec || "").split("\n").filter(s => s.trim());
   const specFs = Math.round(Math.min(state.style?.specFs || 38, (1500) / Math.max(1, ...specLines.map(s=>s.length), 1) / .30) * TS);
   out.push(    `<text x="${W/2}" y="104" text-anchor="middle" font-family="${fontOf(state,'title')}" font-weight="${boldOf(state,'title','400')}" font-size="${titleFs}" fill="#111" letter-spacing="-3">${esc(state.part)}</text>`);
   if (state.style?.showPkgName !== false)

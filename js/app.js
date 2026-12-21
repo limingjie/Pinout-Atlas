@@ -508,6 +508,7 @@ function buildEditor() {
   $("leadColor").value = state.style?.leadColor || "Silver";
   $("pkgColor").value = state.style?.pkgColor || "Black";
   $("showPkgName").checked = state.style?.showPkgName !== false;
+  $("showSpec").checked = state.style?.showSpec !== false;
   $("footLeft").classList.toggle("on", state.style?.footPos !== "right");
   $("footRight").classList.toggle("on", state.style?.footPos === "right");
   document.querySelectorAll("[data-lpos]").forEach(b =>
@@ -522,8 +523,7 @@ function load(newState) {
   history = []; historyIdx = -1; lastSnapAt = 0;
   state = normalizeState(structuredClone(newState));
   view = state.view || "full";
-  $("viewFull").classList.toggle("on", view === "full");
-  $("viewNoRemap").classList.toggle("on", view !== "full");
+  $("noRemapView").checked = view !== "full";
   buildEditor();
 }
 function resizePins(count) {
@@ -605,10 +605,17 @@ document.querySelectorAll("[data-lpos]").forEach(b =>
   b.addEventListener("click", () => setLayout("legendPos", b.dataset.lpos)));
 function setLayout(key, val) {
   (state.style = state.style || {})[key] = val;
+  // package chart and legend+spec never share a side
+  if (state.style.footPos !== "right" && state.style.legendPos === "left")
+    state.style.legendPos = "centre";
+  if (state.style.footPos === "right" && state.style.legendPos === "right")
+    state.style.legendPos = "centre";
   $("footLeft").classList.toggle("on", state.style.footPos !== "right");
   $("footRight").classList.toggle("on", state.style.footPos === "right");
-  document.querySelectorAll("[data-lpos]").forEach(b =>
-    b.classList.toggle("on", b.dataset.lpos === (state.style.legendPos || "centre")));
+  document.querySelectorAll("[data-lpos]").forEach(b => {
+    b.classList.toggle("on", b.dataset.lpos === (state.style.legendPos || "centre"));
+    b.disabled = (state.style.footPos !== "right" && b.dataset.lpos === "left") ||
+                 (state.style.footPos === "right" && b.dataset.lpos === "right"); });
   render();
 }
 
@@ -649,8 +656,10 @@ for (const [id, key] of [["cpPins","pins"],["cpBodyW","bodyW"],["cpBodyL","bodyL
     if (key === "pins" && state.pkgCustom.pins >= 2) { resizePins(state.pkgCustom.pins); buildPins(); }
     render();
   });
-$("viewFull").addEventListener("click", () => load({ ...state, view:"full" }));
-$("viewNoRemap").addEventListener("click", () => load({ ...state, view:"no-remap" }));
+$("noRemapView").addEventListener("change", e =>
+  load({ ...state, view: e.target.checked ? "no-remap" : "full" }));
+$("showSpec").addEventListener("change", e => {
+  (state.style = state.style || {}).showSpec = e.target.checked; render(); });
 $("query").addEventListener("input", e => { query = e.target.value; render(); });
 for (const [id, key] of [["chipW","chipW"],["chipH","chipH"]])
   $(id).addEventListener("input", e => {
