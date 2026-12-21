@@ -284,3 +284,8 @@ body.comfortable input,body.comfortable select,body.comfortable button{font-size
 
 #chartWrap{background:#cfd6de;border:1px solid #aab4c0}
 #chart svg{background:#cfd6de}
+/* Chart sits directly on the grey page: no extra card layer, top aligned,
+   padding on every side. */
+#chartWrap{background:transparent;border:none;border-radius:0;padding:0}
+#chart{align-items:flex-start;justify-content:center;padding:12px}
+#chart svg{background:transparent;width:100%;height:auto;max-height:100%}
