@@ -106,8 +106,8 @@ function footprintGroup(pkg, label, per, bx, by, S, colors = {}) {
       let s = `<rect x="${(leadX(k)-leadW*S/2).toFixed(1)}" y="${(by-stub).toFixed(1)}" width="${(leadW*S).toFixed(1)}" height="${stub.toFixed(1)}" fill="${colors.lead || 'url(#leadGrad)'}"/>` +
               `<rect x="${(leadX(k)-leadW*S/2).toFixed(1)}" y="${(by+bh).toFixed(1)}" width="${(leadW*S).toFixed(1)}" height="${stub.toFixed(1)}" fill="${colors.lead || 'url(#leadGrad)'}"/>`;
       if (isDIP) // wide shoulder at body, narrow leg beyond the bend
-        s += `<rect x="${(leadX(k)-shoulderW/2).toFixed(1)}" y="${(by-shoulderLen).toFixed(1)}" width="${shoulderW.toFixed(1)}" height="${shoulderLen.toFixed(1)}" fill="${colors.leadDark || '#aa771c'}"/>` +
-             `<rect x="${(leadX(k)-shoulderW/2).toFixed(1)}" y="${(by+bh).toFixed(1)}" width="${shoulderW.toFixed(1)}" height="${shoulderLen.toFixed(1)}" fill="${colors.leadDark || '#aa771c'}"/>`;
+        s += `<rect x="${(leadX(k)-shoulderW/2).toFixed(1)}" y="${(by-shoulderLen).toFixed(1)}" width="${shoulderW.toFixed(1)}" height="${shoulderLen.toFixed(1)}" fill="${colors.lead || 'url(#leadGrad)'}"/>` +
+             `<rect x="${(leadX(k)-shoulderW/2).toFixed(1)}" y="${(by+bh).toFixed(1)}" width="${shoulderW.toFixed(1)}" height="${shoulderLen.toFixed(1)}" fill="${colors.lead || 'url(#leadGrad)'}"/>`;
       parts.push(s);
     }
     if (isQFN) { // pads on all four sides, no rotation
@@ -123,9 +123,11 @@ function footprintGroup(pkg, label, per, bx, by, S, colors = {}) {
         pad(bx+bw, cy-leadW*S/2, stub, leadW*S);
       }
     }
-    parts.push(`<rect x="${bx}" y="${by}" width="${bw.toFixed(1)}" height="${bh.toFixed(1)}" fill="${colors.pkg || "#111"}"/>` +
-      (isDIP ? `<circle cx="${bx}" cy="${by+bh/2}" r="${Math.min(26, bh/4).toFixed(0)}" fill="#fff"/>`
-             : `<circle cx="${bx+15}" cy="${by+bh-15}" r="7" fill="${colors.silk || "#fff"}"/>`) +
+    parts.push((isDIP
+        ? (() => { const nr = Math.min(26, bh/4), cy = by + bh/2;
+            return `<path d="M ${bx} ${by} H ${bx+bw} V ${by+bh} H ${bx} V ${cy+nr} A ${nr} ${nr} 0 0 0 ${bx} ${cy-nr} Z" fill="${colors.pkg || "#111"}"/>`; })()
+        : `<rect x="${bx}" y="${by}" width="${bw.toFixed(1)}" height="${bh.toFixed(1)}" fill="${colors.pkg || "#111"}"/>`) +
+      (isDIP ? "" : `<circle cx="${bx+15}" cy="${by+bh-15}" r="7" fill="${colors.silk || "#fff"}"/>`) +
       `<text x="${bx+bw/2}" y="${(by+bh/2+Math.min(30,(bw-16)/Math.max(1,label.length)/.58,bh*.5)*.36).toFixed(0)}" text-anchor="middle" font-family="${FONT}" font-size="${Math.min(30,(bw-16)/Math.max(1,label.length)/.58,bh*.5).toFixed(0)}" fill="${colors.silk || "#fff"}">${esc(label)}</text>`);
     // extension lines: exactly where each dimension starts and ends
     const ext = (x1,y1,x2,y2) =>
@@ -356,11 +358,13 @@ export function renderSVG(state, opts = {}) {
     silkH / Math.max(1, silk.length) / 1.25));
   out.push((isQFN
     ? `<polygon points="${W/2},${midY-pkgW/2} ${W/2+pkgW/2},${midY} ${W/2},${midY+pkgW/2} ${W/2-pkgW/2},${midY}" fill="${pkgFill(state)}"/>`
-    : `<rect x="${pkgX}" y="${pkgTop}" width="${pkgW}" height="${pkgBot-pkgTop}" fill="${pkgFill(state)}"/>`) +
+    : /^DIP/i.test(state.pkg)
+      ? (() => { const nr = Math.min(34, pkgW/5);
+          return `<path d="M ${pkgX} ${pkgTop} H ${W/2-nr} A ${nr} ${nr} 0 0 0 ${W/2+nr} ${pkgTop} H ${pkgX+pkgW} V ${pkgBot} H ${pkgX} Z" fill="${pkgFill(state)}"/>`; })()
+      : `<rect x="${pkgX}" y="${pkgTop}" width="${pkgW}" height="${pkgBot-pkgTop}" fill="${pkgFill(state)}"/>`) +
     (isQFN
       ? `<circle cx="${(W/2 - pkgW/2 + pkgW/2/14 + 26).toFixed(0)}" cy="${(midY + pkgW/2/14 - 26).toFixed(0)}" r="14" fill="${silkFill(state)}"/>`
-      : /^DIP/i.test(state.pkg)
-      ? `<circle cx="${W/2}" cy="${pkgTop}" r="${Math.min(34, pkgW/5).toFixed(0)}" fill="${silkFill(state)}"/>`
+      : /^DIP/i.test(state.pkg) ? ""
       : `<circle cx="${pkgX+34}" cy="${pkgTop+34}" r="14" fill="${silkFill(state)}"/>`) +
     `<g transform="rotate(${(isQFN ? 45 : 0) + silkRot} ${W/2} ${midY})">` +
     silk.map((m,i) => `<text x="${W/2}" y="${(midY + (i-(silk.length-1)/2)*silkFs*1.25 + silkFs*.36).toFixed(0)}" text-anchor="middle" font-family="${FONT}" font-size="${silkFs.toFixed(0)}" fill="${silkFill(state)}">${esc(m)}</text>`).join("") +
