@@ -523,7 +523,7 @@ function load(newState) {
   history = []; historyIdx = -1; lastSnapAt = 0;
   state = normalizeState(structuredClone(newState));
   view = state.view || "full";
-  $("noRemapView").checked = view !== "full";
+  $("noRemapView").checked = view === "full";
   buildEditor();
 }
 function resizePins(count) {
@@ -661,7 +661,7 @@ for (const [id, key] of [["cpPins","pins"],["cpBodyW","bodyW"],["cpBodyL","bodyL
     render();
   });
 $("noRemapView").addEventListener("change", e =>
-  load({ ...state, view: e.target.checked ? "no-remap" : "full" }));
+  load({ ...state, view: e.target.checked ? "full" : "no-remap" }));
 $("showSpec").addEventListener("change", e => {
   (state.style = state.style || {}).showSpec = e.target.checked; render(); });
 $("query").addEventListener("input", e => { query = e.target.value; render(); });
