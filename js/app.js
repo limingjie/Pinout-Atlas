@@ -328,9 +328,10 @@ function buildPins() {
   const wrap = $("pinBuilder"); wrap.innerHTML = "";
   for (const pin of state.pins) {
     const card = document.createElement("div"); card.className = "pinCard";
-    const head = document.createElement("div"); head.className = "pinHead";
-    head.innerHTML = `<b>${pin.n}</b>`;
-    card.appendChild(head);
+    const num = document.createElement("div"); num.className = "pinNum";
+    num.textContent = pin.n;
+    const rowsWrap = document.createElement("div"); rowsWrap.className = "pinRows";
+    card.append(num, rowsWrap);
 
     pin.rows.forEach((row, ri) => {
       const rowEl = document.createElement("div");
@@ -387,7 +388,7 @@ function buildPins() {
       rowEl.addEventListener("dragover", e => e.preventDefault());
       rowEl.addEventListener("drop", e => { e.preventDefault(); dropBlock(e, pin, ri, row.length); });
       rowEl.appendChild(tools);
-      card.appendChild(rowEl);
+      rowsWrap.appendChild(rowEl);
     });
     wrap.appendChild(card);
   }
