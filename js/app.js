@@ -56,9 +56,10 @@ function buildSets() {
   });
   const cur = state.sets[selectedSet];
   $("setName").value = cur.name; $("setBg").value = cur.bg; $("setFg").value = cur.fg;
+  // Color pickers always visible; label follows the values:
+  // a palette pair reads Predefined, anything user-changed reads Custom.
   const isPredefined = PALETTE.some(([bg, fg]) => bg === cur.bg && fg === cur.fg);
-  if (!isPredefined) customColors = true;
-  $("customColors").hidden = !customColors;
+  customColors = !isPredefined;
   $("paletteBtn").innerHTML =
     `<span class="sw"><i style="background:${cur.bg}"></i><i style="background:${cur.fg}"></i></span>` +
     `${customColors ? "Custom" : "Predefined"}<span class="caret">▾</span>`;
@@ -68,14 +69,14 @@ function buildSets() {
     b.type = "button"; b.className = "pair"; b.title = `${bg} / ${fg}`;
     b.innerHTML = `<i style="background:${bg}"></i><i style="background:${fg}"></i>`;
     b.addEventListener("click", () => {
-      cur.bg = bg; cur.fg = fg; customColors = false; menu.hidden = true;
+      cur.bg = bg; cur.fg = fg; menu.hidden = true;
       buildSets(); buildPins(); render();
     });
     menu.appendChild(b);
   }
   const cb = document.createElement("button");
   cb.type = "button"; cb.className = "customBtn"; cb.textContent = "Custom…";
-  cb.addEventListener("click", () => { customColors = true; menu.hidden = true; buildSets(); });
+  cb.addEventListener("click", () => { menu.hidden = true; $("setBg").focus(); $("setBg").click(); });
   menu.appendChild(cb);
 }
 $("setName").addEventListener("input", e => {
