@@ -511,6 +511,7 @@ function buildEditor() {
   $("showNoRemapBadge").checked = state.showNoRemapBadge !== false;
   $("leadColor").value = state.style?.leadColor || "Silver";
   $("pkgColor").value = state.style?.pkgColor || "Black";
+  $("textScale").value = state.style?.textScale || 100;
   $("chipW").value = state.style?.chipW || 132;
   $("chipH").value = state.style?.chipH || 54;
   syncCustomPkg();
@@ -585,7 +586,7 @@ for (const [id, key] of [["cpPins","pins"],["cpBodyW","bodyW"],["cpBodyL","bodyL
 $("viewFull").addEventListener("click", () => load({ ...state, view:"full" }));
 $("viewNoRemap").addEventListener("click", () => load({ ...state, view:"no-remap" }));
 $("query").addEventListener("input", e => { query = e.target.value; render(); });
-for (const [id, key] of [["chipW","chipW"],["chipH","chipH"]])
+for (const [id, key] of [["chipW","chipW"],["chipH","chipH"],["textScale","textScale"]])
   $(id).addEventListener("input", e => {
     (state.style = state.style || {})[key] = +e.target.value || undefined; render(); });
 $("showGndPad").addEventListener("change", e => { state.showGndPad = e.target.checked; render(); });

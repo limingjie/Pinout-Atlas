@@ -174,7 +174,9 @@ export function renderPackagePreview(state) {
       { lead:leadFill(state), pkg:pkgFill(state), silk:silkFill(state) }) + "</svg>";
 }
 
+let TS = 1; // text scale, one control for every text size
 export function renderSVG(state, opts = {}) {
+  TS = (state.style?.textScale || 100) / 100;
   normalizeState(state);
   const view = opts.view || state.view || "full";
   const query = (opts.query || "").trim().toLowerCase();
@@ -234,11 +236,13 @@ export function renderSVG(state, opts = {}) {
     `<title>${esc(state.part)} pinout (${esc(state.pkg)})</title>`,
     `<rect width="${W}" height="${H.toFixed(0)}" fill="none"/>`, GRAD];
   // header: part title only, centered
-  out.push(    `<text x="${W/2}" y="104" text-anchor="middle" font-family="${FONT}" font-size="104" fill="#111" letter-spacing="-3">${esc(state.part)}</text>`);
+  const titleFs = Math.round(Math.min(104, (W - 240) / Math.max(1, String(state.part).length) / .52) * TS);
+  const specFs = Math.round(Math.min(38, (W - 240) / Math.max(1, String(state.spec || "").length) / .30) * TS);
+  out.push(    `<text x="${W/2}" y="104" text-anchor="middle" font-family="${FONT}" font-size="${titleFs}" fill="#111" letter-spacing="-3">${esc(state.part)}</text>`);
   if (view !== "full" && state.showNoRemapBadge !== false)
     out.push(`<rect x="${W-481}" y="24" width="445" height="72" rx="12" fill="#e8e8e8" stroke="#111" stroke-width="3" stroke-dasharray="12 8"/>` +
       `<text x="${W-258}" y="76" text-anchor="middle" font-family="${FONT}" font-size="58" fill="#111">No Remapping</text>`);
-  out.push(`<text x="${pkgX+pkgW/2}" y="${pkgTop-20}" text-anchor="middle" font-family="${FONT}" font-size="46" fill="#111">${esc(state.pkg)}</text>`);
+  out.push(`<text x="${pkgX+pkgW/2}" y="${pkgTop-20}" text-anchor="middle" font-family="${FONT}" font-size="${Math.round(46*TS)}" fill="#111">${esc(state.pkg)}</text>`);
   const usedCats = new Set();
   const badgeReserve = Math.max(0, ...state.pins.flatMap(p =>
     p.rows.map(row => row.filter(b => b.badge).length)));
@@ -286,7 +290,7 @@ export function renderSVG(state, opts = {}) {
         const w = Math.max(150, ln.comment.length * 19 + 36);
         const x = side === "L" ? fnX(lastCol + 1) + CHIP_W - w : fnX(lastCol + 1);
         out.push(`<rect x="${x}" y="${cy-27}" width="${w}" height="54" rx="10" fill="#fff" stroke="#bbb" stroke-width="2"/>` +
-          `<text x="${x+w/2}" y="${cy+13}" text-anchor="middle" font-family="${FONT}" font-size="36" fill="#555">${esc(ln.comment)}</text>`);
+          `<text x="${x+w/2}" y="${cy+13}" text-anchor="middle" font-family="${FONT}" font-size="${Math.round(36*TS)}" fill="#555">${esc(ln.comment)}</text>`);
       }
     });
     const ly = leadY(i);
@@ -309,15 +313,15 @@ export function renderSVG(state, opts = {}) {
         : `${nx},${ly} ${bendX.toFixed(0)},${ly} ${ex.toFixed(0)},${ey.toFixed(0)}`;
       out.push(`<polyline points="${pts}" fill="none" stroke="#888" stroke-width="2.5"/>` +
         `<circle cx="${nx}" cy="${ly}" r="24" fill="#fff" stroke="#888" stroke-width="2"/>` +
-        `<text x="${nx}" y="${ly+11}" text-anchor="middle" font-family="${FONT}" font-size="28" fill="#111">${pin.n}</text>`);
+        `<text x="${nx}" y="${ly+11}" text-anchor="middle" font-family="${FONT}" font-size="${Math.round(28*TS)}" fill="#111">${pin.n}</text>`);
       return { top, lines };
     }
     if (side === "L")
       out.push(`<rect x="${bandEndL.toFixed(0)}" y="${ly-stubH/2}" width="${stubW}" height="${stubH}" fill="${leadFill(state)}"/>` +
-        `<text x="${(bandEndL+stubW/2).toFixed(0)}" y="${ly+11}" text-anchor="middle" font-family="${FONT}" font-size="30" fill="#111">${pin.n}</text>`);
+        `<text x="${(bandEndL+stubW/2).toFixed(0)}" y="${ly+11}" text-anchor="middle" font-family="${FONT}" font-size="${Math.round(30*TS)}" fill="#111">${pin.n}</text>`);
     else
       out.push(`<rect x="${(pkgX+pkgW).toFixed(0)}" y="${ly-stubH/2}" width="${stubW}" height="${stubH}" fill="${leadFill(state)}"/>` +
-        `<text x="${(pkgX+pkgW+stubW/2).toFixed(0)}" y="${ly+11}" text-anchor="middle" font-family="${FONT}" font-size="30" fill="#111">${pin.n}</text>`);
+        `<text x="${(pkgX+pkgW+stubW/2).toFixed(0)}" y="${ly+11}" text-anchor="middle" font-family="${FONT}" font-size="${Math.round(30*TS)}" fill="#111">${pin.n}</text>`);
     return { top, lines };
   };
   const drawn = {};
@@ -333,7 +337,7 @@ export function renderSVG(state, opts = {}) {
       `<line x1="${cx}" y1="${my+16}" x2="${cx}" y2="${y2}" stroke="#111" stroke-width="3"/>` +
       `<rect x="${cx-34}" y="${my-16}" width="68" height="32" fill="${esc(a.color || "#bbdefb")}" stroke="#111" stroke-width="3"/>` +
       `<line x1="${cx-34}" y1="${my}" x2="${cx+34}" y2="${my}" stroke="#111" stroke-width="3"/>` +
-      `<text x="${cx-52}" y="${my+14}" text-anchor="end" font-family="${FONT}" font-size="42" fill="${esc(a.labelColor || "#0d2a6b")}">${esc(a.label)}</text>`);
+      `<text x="${cx-52}" y="${my+14}" text-anchor="end" font-family="${FONT}" font-size="${Math.round(42*TS)}" fill="${esc(a.labelColor || "#0d2a6b")}">${esc(a.label)}</text>`);
   }
   // package body
   const midY = (pkgTop + pkgBot) / 2;
@@ -385,12 +389,12 @@ export function renderSVG(state, opts = {}) {
     const y = legendY + row * 68 + vOff;
     out.push(it.remap
       ? `<rect x="${x.toFixed(0)}" y="${y}" width="${CHIP_W}" height="54" rx="9" fill="#fff" stroke="#222" stroke-width="2.5" stroke-dasharray="7 5"/>` +
-        `<text x="${(x+CHIP_W/2).toFixed(0)}" y="${y+40}" text-anchor="middle" font-family="${FONT}" font-size="40" fill="#111">Remap</text>`
+        `<text x="${(x+CHIP_W/2).toFixed(0)}" y="${y+40}" text-anchor="middle" font-family="${FONT}" font-size="${Math.round(40*TS)}" fill="#111">Remap</text>`
       : chip(x, y + 27, it, false));
   });
   const legendRows = Math.max(1, Math.ceil(items.length / perRow));
   if (state.spec)
-    out.push(`<text x="${(availX+availW/2).toFixed(0)}" y="${legendY + vOff + legendRows*68 + 44}" text-anchor="middle" font-family="${FONT}" font-size="38" fill="#111">${esc(state.spec)}</text>`);
+    out.push(`<text x="${(availX+availW/2).toFixed(0)}" y="${legendY + vOff + legendRows*68 + 44}" text-anchor="middle" font-family="${FONT}" font-size="${specFs}" fill="#111">${esc(state.spec)}</text>`);
   out.push("</svg>");
   // Crop to content (symmetric, so centre stays exact) + clear boundary.
   const titleHalf = String(state.part).length * 30 + 30;
