@@ -126,3 +126,4 @@ details.step{margin-bottom:8px}
 .chipEditor input:not([type=checkbox]){border:none;background:rgba(255,255,255,.25);border-radius:5px;padding:4px 6px;width:76px;font-weight:600;font-size:14px}
 .chipEditor .remapToggle{color:#fff;font-weight:700;display:inline-flex;align-items:center}
 .fnRow .fnChip{flex:0 0 92px}
+.chipEditor .remapToggle{font-size:12px;gap:2px;cursor:pointer}
