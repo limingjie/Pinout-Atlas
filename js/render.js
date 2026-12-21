@@ -102,14 +102,15 @@ function footprintGroup(pkg, label, per, bx, by, S, colors = {}) {
     const isDIP = /^DIP/i.test(label), isQFN = pkg.sides === 4;
     const shoulderW = isDIP ? Math.min(pitch * .72, 1.55) * S : 0;
     const shoulderLen = isDIP ? stub * .55 : 0;
-    const topN = pkg.lr ? pkg.lr[0] : per, botN = pkg.lr ? pkg.lr[1] : per; // pin 1 top-left
-    const posT = pkg.leadPos?.[0], posB = pkg.leadPos?.[1];
+    const topN = pkg.lr ? pkg.lr[1] : per, botN = pkg.lr ? pkg.lr[0] : per; // more pins at bottom
+    const posT = pkg.leadPos?.[1], posB = pkg.leadPos?.[0];
     const maxPos = Math.max(...(posT||[topN-1]), ...(posB||[botN-1]));
     const grid0 = bx + bw/2 - maxPos*pitch*S/2;
     const leadXt = k => grid0 + (posT ? posT[k] : k)*pitch*S;
     const leadXb = k => grid0 + (posB ? posB[k] : botN === 1 && topN > 1 ? .5 : k)*pitch*S;
     for (let k = 0; k < (isQFN ? 0 : Math.max(topN, botN)); k++) {
-      let s = (k < topN ? `<rect x="${(leadXt(k)-leadW*S/2).toFixed(1)}" y="${(by-stub).toFixed(1)}" width="${(leadW*S).toFixed(1)}" height="${stub.toFixed(1)}" fill="${colors.lead || 'url(#leadGrad)'}"/>` : "") +
+      const tw = pkg.tabW && topN === 1 ? pkg.tabW : leadW;
+      let s = (k < topN ? `<rect x="${(leadXt(k)-tw*S/2).toFixed(1)}" y="${(by-stub).toFixed(1)}" width="${(tw*S).toFixed(1)}" height="${stub.toFixed(1)}" fill="${colors.lead || 'url(#leadGrad)'}"/>` : "") +
               (k < botN ? `<rect x="${(leadXb(k)-leadW*S/2).toFixed(1)}" y="${(by+bh).toFixed(1)}" width="${(leadW*S).toFixed(1)}" height="${stub.toFixed(1)}" fill="${colors.lead || 'url(#leadGrad)'}"/>` : "");
       if (isDIP) // wide shoulder at body, narrow leg beyond the bend
         s += `<rect x="${(leadX(k)-shoulderW/2).toFixed(1)}" y="${(by-shoulderLen).toFixed(1)}" width="${shoulderW.toFixed(1)}" height="${shoulderLen.toFixed(1)}" fill="${colors.lead || 'url(#leadGrad)'}"/>` +
@@ -133,7 +134,7 @@ function footprintGroup(pkg, label, per, bx, by, S, colors = {}) {
         ? (() => { const nr = Math.min(26, bh/4), cy = by + bh/2;
             return `<path d="M ${bx} ${by} H ${bx+bw} V ${by+bh} H ${bx} V ${cy+nr} A ${nr} ${nr} 0 0 0 ${bx} ${cy-nr} Z" fill="${colors.pkg || "#111"}"/>`; })()
         : `<rect x="${bx}" y="${by}" width="${bw.toFixed(1)}" height="${bh.toFixed(1)}" fill="${colors.pkg || "#111"}"/>`) +
-      (isDIP ? "" : `<circle cx="${bx+15}" cy="${by+15}" r="7" fill="${colors.silk || "#fff"}"/>`) +
+      (isDIP ? "" : `<circle cx="${bx+15}" cy="${by+bh-15}" r="7" fill="${colors.silk || "#fff"}"/>`) +
       `<text x="${bx+bw/2}" y="${(by+bh/2+Math.min(30,(bw-16)/Math.max(1,label.length)/.58,bh*.5)*.36).toFixed(0)}" text-anchor="middle" font-family="${FONT}" font-size="${Math.min(30,(bw-16)/Math.max(1,label.length)/.58,bh*.5).toFixed(0)}" fill="${colors.silk || "#fff"}">${esc(label)}</text>`);
     // extension lines: exactly where each dimension starts and ends
     const ext = (x1,y1,x2,y2) =>
