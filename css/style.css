@@ -283,4 +283,4 @@ body.comfortable input,body.comfortable select,body.comfortable button{font-size
 #silkRotate{flex:none;background:#fff;color:var(--ink);border:1px solid var(--line)}
 
 #chartWrap{background:#cfd6de;border:1px solid #aab4c0}
-#chart svg{background:#fff;border:2px solid #8a94a0;border-radius:4px;box-shadow:0 2px 10px rgba(0,0,0,.18)}
+#chart svg{background:#cfd6de}

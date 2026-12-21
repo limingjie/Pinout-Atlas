@@ -230,7 +230,7 @@ export function renderSVG(state, opts = {}) {
         pkgX = W/2 - pkgW/2;
   const out = [`<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H.toFixed(0)}" viewBox="0 0 ${W} ${H.toFixed(0)}">`,
     `<title>${esc(state.part)} pinout (${esc(state.pkg)})</title>`,
-    `<rect width="${W}" height="${H.toFixed(0)}" fill="#fff"/>`, GRAD];
+    `<rect width="${W}" height="${H.toFixed(0)}" fill="none"/>`, GRAD];
   // header: part title only, centered
   out.push(    `<text x="${W/2}" y="104" text-anchor="middle" font-family="${FONT}" font-size="104" fill="#111" letter-spacing="-3">${esc(state.part)}</text>`);
   if (view !== "full" && state.showNoRemapBadge !== false)
@@ -396,6 +396,6 @@ export function renderSVG(state, opts = {}) {
     W / 2 - specHalf, footLeft));
   const cropW = W - cropX * 2;
   out[0] = `<svg xmlns="http://www.w3.org/2000/svg" width="${cropW.toFixed(0)}" height="${H.toFixed(0)}" viewBox="${cropX.toFixed(0)} 0 ${cropW.toFixed(0)} ${H.toFixed(0)}">`;
-  out.splice(2, 0, `<rect x="${(cropX + 2).toFixed(0)}" y="2" width="${(cropW - 4).toFixed(0)}" height="${(H - 4).toFixed(0)}" fill="none" stroke="#5b6b7a" stroke-width="4"/>`);
+  out.splice(2, 0, `<rect x="${(cropX + 2).toFixed(0)}" y="2" width="${(cropW - 4).toFixed(0)}" height="${(H - 4).toFixed(0)}" fill="#ffffff" stroke="#5b6b7a" stroke-width="4"/>`);
   return out.join("\n");
 }
