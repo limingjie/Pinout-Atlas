@@ -216,7 +216,7 @@ export function renderSVG(state, opts = {}) {
     } }
   SETS = state.sets?.length ? state.sets : DEFAULT_SETS;
   CHIP_W = state.style?.chipW || 132; CHIP_H = state.style?.chipH || 54;
-  const W = 2800; // IC and title exactly centered at W/2
+  const W = isQFN ? 3400 : 2800; // QFN: wider fan-out area both sides // IC and title exactly centered at W/2
   const leadY = i => leadYs[i];
   const bodyBottom = pairTop[rows - 1] + pairH[rows - 1];
   const showFoot = state.showFootprint !== false;
@@ -247,7 +247,7 @@ export function renderSVG(state, opts = {}) {
   const badgeReserve = Math.max(0, ...state.pins.flatMap(p =>
     p.rows.map(row => row.filter(b => b.badge).length)));
   const GAP = PITCH() - CHIP_W, BP = 54 + GAP;
-  const stubW = isQFN ? 30 : 76;                       // short pin stub, number sits on it
+  const stubW = isQFN ? 300 : 76; // QFN bands pushed out so leaders run pure 45°                       // short pin stub, number sits on it
   const bandEndL = pkgX - stubW;
   const badge0 = bandEndL - 37;
   const fn0 = badge0 - (badgeReserve - 1) * BP - 27 - GAP - CHIP_W;
@@ -307,10 +307,10 @@ export function renderSVG(state, opts = {}) {
         const a = V[edge], b = V[(edge+1)%4];
         ex = a[0] + (b[0]-a[0]) * t; ey = a[1] + (b[1]-a[1]) * t;
       }
-      const nx = side === "L" ? bandEndL + 38 : W - bandEndL - 38;
-      const bendX = side === "L" ? ex - Math.abs(ly - ey) : ex + Math.abs(ly - ey);
-      const pts = Math.abs(ly - ey) < 2 ? `${nx},${ly} ${ex.toFixed(0)},${ey.toFixed(0)}`
-        : `${nx},${ly} ${bendX.toFixed(0)},${ly} ${ex.toFixed(0)},${ey.toFixed(0)}`;
+      // pure pin-direction line: 45° (or straight for pin 0), no horizontal
+      const nx = pin.n === 0 ? bandEndL + 38
+        : side === "L" ? ex - Math.abs(ly - ey) : ex + Math.abs(ly - ey);
+      const pts = `${nx.toFixed(0)},${ly} ${ex.toFixed(0)},${ey.toFixed(0)}`;
       out.push(`<polyline points="${pts}" fill="none" stroke="#888" stroke-width="2.5"/>` +
         `<circle cx="${nx}" cy="${ly}" r="24" fill="#fff" stroke="#888" stroke-width="2"/>` +
         `<text x="${nx}" y="${ly+11}" text-anchor="middle" font-family="${FONT}" font-size="${Math.round(28*TS)}" fill="#111">${pin.n}</text>`);
