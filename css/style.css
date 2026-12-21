@@ -347,3 +347,8 @@ body.comfortable input,body.comfortable select,body.comfortable button{font-size
 .fontRow .boldBtn{margin:0 0 0 2px!important}
 .ptField{display:inline-flex;align-items:center;gap:3px;border:1px solid #cbd5e1;border-radius:7px;padding:0 7px 0 2px;background:#fff;color:#64748b;font-size:12px}
 .ptField input{border:none!important;outline:none;width:44px;padding:5px 0 5px 6px;background:transparent}
+.fontRow .muted{flex:0 0 62px}
+.fontRow .fontSel{flex:1 1 90px!important;min-width:0}
+.ptField{flex:none}
+.ptField input{width:36px}
+@media(max-width:520px){.fontRow .muted{flex-basis:52px;font-size:12px}.ptField input{width:30px}}
