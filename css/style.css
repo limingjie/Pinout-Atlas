@@ -311,3 +311,4 @@ body.comfortable input,body.comfortable select,body.comfortable button{font-size
 .seg button:disabled{opacity:.35;cursor:not-allowed}
 .badgeGhost{visibility:hidden;pointer-events:none}
 .badgeSpacerChip{background:transparent;border:1.5px dashed #b0bec5}
+.fnChip .dupBtn{right:15px}

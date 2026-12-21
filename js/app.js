@@ -280,8 +280,7 @@ function openBlockPopup(pin, ri, ci, block, anchor, startType) {
     editRow.append(setWrap, input);
     const styleRow = document.createElement("label"); styleRow.className = "popStyle";
     styleRow.innerHTML = `<input type="checkbox" ${dashed ? "checked" : ""}>
-      <span class="dashIcon"></span>
-      <span>Dashed border — remap function, hidden in No Remapping view</span>`;
+      <span>Remapping (dashed)</span>`;
     styleRow.querySelector("input").addEventListener("change", e => {
       dashed = e.target.checked; paint(); });
     const note = document.createElement("div"); note.className = "muted";
