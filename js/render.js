@@ -310,7 +310,7 @@ export function renderSVG(state, opts = {}) {
       const ext = Math.max((bandEndL - fn0 - CHIP_W) + CHIP_W + (cols - 1) * PITCH() + cw + 14, badgeReserve * BP + 60);
       const ex0 = side === "L" ? Math.max(bx0, bandEndL - ext) : bx0;
       const ex1 = side === "L" ? bx1 : Math.min(bx1, W - bandEndL + ext);
-      out.push(`<rect x="${ex0.toFixed(0)}" y="${(top+li*LINE_H+2).toFixed(0)}" width="${(ex1-ex0).toFixed(0)}" height="${LINE_H-4}" fill="${fill}"/>`);
+      if (state.showPinBands !== false) out.push(`<rect x="${ex0.toFixed(0)}" y="${(top+li*LINE_H+2).toFixed(0)}" width="${(ex1-ex0).toFixed(0)}" height="${LINE_H-4}" fill="${fill}"/>`);
       const cy = top + li * LINE_H + LINE_H / 2;
       ln.badges.forEach((b, j) => { if (b.badgeSpacer) return; out.push(badge(
         side === "L" ? badge0 - j * BP

@@ -558,6 +558,7 @@ function buildEditor() {
   $("showFootprint").checked = state.showFootprint !== false;
   $("showGndPad").checked = state.showGndPad !== false;
   $("showLegend").checked = state.showLegend !== false;
+  $("showPinBands").checked = state.showPinBands !== false;
   $("showNoRemapBadge").checked = state.showNoRemapBadge !== false;
   $("leadColor").value = state.style?.leadColor || "Silver";
   $("pkgColor").value = state.style?.pkgColor || "Black";
@@ -778,6 +779,7 @@ $("showGndPad").addEventListener("change", e => { state.showGndPad = e.target.ch
 $("showFootprint").addEventListener("change", e => { state.showFootprint = e.target.checked; render(); });
 $("showGndPad").addEventListener("change", e => { state.showGndPad = e.target.checked; render(); });
 $("showLegend").addEventListener("change", e => { state.showLegend = e.target.checked; render(); });
+$("showPinBands").addEventListener("change", e => { state.showPinBands = e.target.checked; render(); });
 $("showNoRemapBadge").addEventListener("change", e => { state.showNoRemapBadge = e.target.checked; render(); });
 
 const download = (name, blob) => {
