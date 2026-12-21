@@ -68,7 +68,7 @@ export function renderSVG(state, opts = {}) {
   const _n = s => parseFloat(String(s).match(/[\d.]+/)?.[0] || 0);
   const _bw = _n(pkg.body), _bl = parseFloat(String(pkg.body).match(/[\d.]+/g)?.[1] || _bw);
   const footScale = Math.min(36, 400 / Math.max(_n(pkg.span), 1), 460 / Math.max(_bl, 1));
-  const footH = showFoot ? _n(pkg.span) * footScale + 170 : 0;
+  const footH = showFoot ? _n(pkg.span) * footScale + 230 : 0;
   const legendY = footY + footH + 26, H = legendY + 150;
   const pkgW = 340, pkgX = W/2 - pkgW/2, pkgTop = leadY(0) - 95, pkgBot = leadY(rows-1) + 95;
   const out = [`<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H.toFixed(0)}" viewBox="0 0 ${W} ${H.toFixed(0)}">`,
@@ -183,8 +183,8 @@ export function renderSVG(state, opts = {}) {
       ext(bx+bw+8, by+bh+leadLen, bx+bw+100, by+bh+leadLen) +                                       // span
       (per > 1 ? ext(leadX(0), by+bh+leadLen+6, leadX(0), dimY+14) +
                  ext(leadX(1), by+bh+leadLen+6, leadX(1), dimY+14) : "") +                         // pitch
-      ext(lastX-leadW*S/2, by+bh+leadLen+6, lastX-leadW*S/2, dimY+14) +
-      ext(lastX+leadW*S/2, by+bh+leadLen+6, lastX+leadW*S/2, dimY+14) +                             // lead width
+      ext(lastX-leadW*S/2, by+bh+leadLen+6, lastX-leadW*S/2, dimY+68) +
+      ext(lastX+leadW*S/2, by+bh+leadLen+6, lastX+leadW*S/2, dimY+68) +                             // lead width
       `</g>`);
     out.push(hDim(bx, bx+bw, by-leadLen-30, bodyL + " mm"));               // length
     out.push(vDim(by, by+bh, bx+bw+34, bodyW + " mm"));                    // body width
@@ -192,7 +192,7 @@ export function renderSVG(state, opts = {}) {
     // pitch on the first pair of leads, lead width on the last lead
     if (per > 1) out.push(hDim(leadX(0), leadX(1), by+bh+leadLen+44, pitch + " mm"));
     const last = leadX(per - 1);
-    out.push(hDim(last-leadW*S/2, last+leadW*S/2, by+bh+leadLen+44, leadW + " mm"));
+    out.push(hDim(last-leadW*S/2, last+leadW*S/2, by+bh+leadLen+98, leadW + " mm"));
   }
   // legend + spec + CC
   const legendCats = state.showLegend === false ? [] :
