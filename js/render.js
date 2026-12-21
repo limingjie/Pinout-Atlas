@@ -73,9 +73,9 @@ function footprintGroup(pkg, label, per, bx, by, S, colors = {}) {
     const leadLen = Math.max(0, (span - bodyW) / 2) * S;
     // QFN-style: leads barely visible; draw a small stub so pitch and
     // lead width stay meaningful as a legend
-    const stub = /^(QFN|DFN)/i.test(label) ? 6 : Math.max(leadLen, 14);
+    const stub = pkg.sides === 4 ? 6 : Math.max(leadLen, 14);
     const sameSpan = span <= bodyW + 0.01;
-    if (/^(QFN|DFN)/i.test(label)) per = Math.max(1, Math.round((pkg.pins || per * 2) / 4));
+    if (pkg.sides === 4) per = Math.max(1, Math.round((pkg.pins || per * 2) / 4));
     const firstLead = bx + bw / 2 - (per - 1) * pitch * S / 2;
     const leadX = k => firstLead + k * pitch * S;
     const dim = "#1e88c7", fs = 30;
@@ -99,12 +99,15 @@ function footprintGroup(pkg, label, per, bx, by, S, colors = {}) {
       return line +
       `<text x="${x+24}" y="${(y1+y2)/2}" font-family="${FONT}" font-size="${fs}" fill="${dim}" transform="rotate(-90 ${x+24} ${(y1+y2)/2})" text-anchor="middle">${label}</text>`;
     };
-    const isDIP = /^DIP/i.test(label), isQFN = /^(QFN|DFN)/i.test(label);
+    const isDIP = /^DIP/i.test(label), isQFN = pkg.sides === 4;
     const shoulderW = isDIP ? Math.min(pitch * .72, 1.55) * S : 0;
     const shoulderLen = isDIP ? stub * .55 : 0;
-    for (let k = 0; k < (isQFN ? 0 : per); k++) {
-      let s = `<rect x="${(leadX(k)-leadW*S/2).toFixed(1)}" y="${(by-stub).toFixed(1)}" width="${(leadW*S).toFixed(1)}" height="${stub.toFixed(1)}" fill="${colors.lead || 'url(#leadGrad)'}"/>` +
-              `<rect x="${(leadX(k)-leadW*S/2).toFixed(1)}" y="${(by+bh).toFixed(1)}" width="${(leadW*S).toFixed(1)}" height="${stub.toFixed(1)}" fill="${colors.lead || 'url(#leadGrad)'}"/>`;
+    const topN = pkg.lr ? pkg.lr[1] : per, botN = pkg.lr ? pkg.lr[0] : per;
+    const leadXt = k => bx + bw/2 - (topN-1)*pitch*S/2 + k*pitch*S;
+    const leadXb = k => bx + bw/2 - (botN-1)*pitch*S/2 + k*pitch*S;
+    for (let k = 0; k < (isQFN ? 0 : Math.max(topN, botN)); k++) {
+      let s = (k < topN ? `<rect x="${(leadXt(k)-leadW*S/2).toFixed(1)}" y="${(by-stub).toFixed(1)}" width="${(leadW*S).toFixed(1)}" height="${stub.toFixed(1)}" fill="${colors.lead || 'url(#leadGrad)'}"/>` : "") +
+              (k < botN ? `<rect x="${(leadXb(k)-leadW*S/2).toFixed(1)}" y="${(by+bh).toFixed(1)}" width="${(leadW*S).toFixed(1)}" height="${stub.toFixed(1)}" fill="${colors.lead || 'url(#leadGrad)'}"/>` : "");
       if (isDIP) // wide shoulder at body, narrow leg beyond the bend
         s += `<rect x="${(leadX(k)-shoulderW/2).toFixed(1)}" y="${(by-shoulderLen).toFixed(1)}" width="${shoulderW.toFixed(1)}" height="${shoulderLen.toFixed(1)}" fill="${colors.lead || 'url(#leadGrad)'}"/>` +
              `<rect x="${(leadX(k)-shoulderW/2).toFixed(1)}" y="${(by+bh).toFixed(1)}" width="${shoulderW.toFixed(1)}" height="${shoulderLen.toFixed(1)}" fill="${colors.lead || 'url(#leadGrad)'}"/>`;
@@ -198,7 +201,7 @@ export function renderSVG(state, opts = {}) {
         span:`${state.pkgCustom.span} mm`, pitch:`${state.pkgCustom.pitch} mm`,
         lead:`${state.pkgCustom.lead} mm` }
     : pkgById(state.pkg);
-  const isQFN = /^(QFN|DFN)/i.test(pkg.id);
+  const isQFN = pkg.sides === 4 || pkg.id === "QFN";
   const half = Math.ceil(state.pins.length / 2);
   let left = state.pins.slice(0, half), right = [...state.pins.slice(half)].reverse();
   if (isQFN) { // 45° diamond: left 22-28,[0],1-7 · right 21-15,14-8 (28-pin)
