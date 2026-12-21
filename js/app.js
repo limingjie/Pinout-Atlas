@@ -34,7 +34,15 @@ function render() {
   }, 350);
 }
 
-/* ---------- Function sets: dense chips + palette ---------- */
+/* ---------- Function sets: dense chips + palette dropdown ---------- */
+let customColors = false;
+$("paletteBtn").addEventListener("click", e => {
+  e.stopPropagation();
+  $("paletteMenu").hidden = !$("paletteMenu").hidden;
+});
+document.addEventListener("click", e => {
+  if (!e.target.closest(".paletteWrap")) $("paletteMenu").hidden = true;
+});
 function buildSets() {
   state.sets = state.sets?.length ? state.sets : structuredClone(DEFAULT_SETS);
   selectedSet = Math.min(selectedSet, state.sets.length - 1);
@@ -48,14 +56,27 @@ function buildSets() {
   });
   const cur = state.sets[selectedSet];
   $("setName").value = cur.name; $("setBg").value = cur.bg; $("setFg").value = cur.fg;
-  const pal = $("palette"); pal.innerHTML = "";
+  const isPredefined = PALETTE.some(([bg, fg]) => bg === cur.bg && fg === cur.fg);
+  if (!isPredefined) customColors = true;
+  $("customColors").hidden = !customColors;
+  $("paletteBtn").innerHTML =
+    `<span class="sw"><i style="background:${cur.bg}"></i><i style="background:${cur.fg}"></i></span>` +
+    `${customColors ? "Custom" : "Predefined"}<span class="caret">▾</span>`;
+  const menu = $("paletteMenu"); menu.innerHTML = "";
   for (const [bg, fg] of PALETTE) {
     const b = document.createElement("button");
     b.type = "button"; b.className = "pair"; b.title = `${bg} / ${fg}`;
     b.innerHTML = `<i style="background:${bg}"></i><i style="background:${fg}"></i>`;
-    b.addEventListener("click", () => { cur.bg = bg; cur.fg = fg; buildSets(); buildPins(); render(); });
-    pal.appendChild(b);
+    b.addEventListener("click", () => {
+      cur.bg = bg; cur.fg = fg; customColors = false; menu.hidden = true;
+      buildSets(); buildPins(); render();
+    });
+    menu.appendChild(b);
   }
+  const cb = document.createElement("button");
+  cb.type = "button"; cb.className = "customBtn"; cb.textContent = "Custom…";
+  cb.addEventListener("click", () => { customColors = true; menu.hidden = true; buildSets(); });
+  menu.appendChild(cb);
 }
 $("setName").addEventListener("input", e => {
   const cur = state.sets[selectedSet], old = cur.name;
