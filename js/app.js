@@ -34,35 +34,79 @@ function render() {
   }, 350);
 }
 
-/* ---------- Function sets: dense chips + bg/text color dropdowns ---------- */
-for (const [btn, menu] of [["bgBtn","bgMenu"],["fgBtn","fgMenu"]]) {
-  $(btn).addEventListener("click", e => {
-    e.stopPropagation();
-    const m = $(menu), was = m.hidden;
-    $("bgMenu").hidden = $("fgMenu").hidden = true;
-    m.hidden = !was;
-  });
-}
-document.addEventListener("click", e => {
-  if (!e.target.closest(".colorWrap")) $("bgMenu").hidden = $("fgMenu").hidden = true;
-});
-function colorDropdown(btnId, menuId, label, key, cur) {
-  $(btnId).innerHTML =
-    `<span class="sw" style="background:${cur[key]}"></span>${label}<span class="caret">▾</span>`;
-  const menu = $(menuId); menu.innerHTML = "";
+/* ---------- Function sets: dense chips, popup editor ---------- */
+// Same popup as the function-block editor: preview, name, colours.
+function makeColorDropdown(label, get, set) {
+  const wrap = document.createElement("span"); wrap.className = "colorWrap";
+  const btn = document.createElement("button"); btn.type = "button";
+  const menu = document.createElement("span"); menu.className = "colorMenu";
+  menu.hidden = true;
+  const paint = () => {
+    btn.innerHTML = `<span class="sw" style="background:${get()}"></span>${label}<span class="caret">▾</span>`;
+    menu.querySelectorAll(".swatch").forEach(el =>
+      el.classList.toggle("on", el.dataset.c === get()));
+  };
   for (const c of COLORS) {
     const b = document.createElement("button");
-    b.type = "button"; b.className = "swatch" + (c === cur[key] ? " on" : "");
+    b.type = "button"; b.className = "swatch"; b.dataset.c = c;
     b.style.background = c; b.title = c;
-    b.addEventListener("click", () => {
-      cur[key] = c; menu.hidden = true; buildSets(); buildPins(); render(); });
+    b.addEventListener("click", () => { set(c); menu.hidden = true; paint(); });
     menu.appendChild(b);
   }
   const custom = document.createElement("label"); custom.className = "customColor";
-  custom.innerHTML = `Custom <input type="color" value="${cur[key]}">`;
-  custom.querySelector("input").addEventListener("input", e => {
-    cur[key] = e.target.value; buildSets(); buildPins(); render(); });
+  custom.innerHTML = `Custom <input type="color" value="${get()}">`;
+  custom.querySelector("input").addEventListener("input", e => { set(e.target.value); paint(); });
   menu.appendChild(custom);
+  btn.addEventListener("click", e => {
+    e.stopPropagation();
+    const was = menu.hidden;
+    document.querySelectorAll(".colorMenu").forEach(m => m.hidden = true);
+    menu.hidden = !was;
+  });
+  wrap.append(btn, menu); paint();
+  return wrap;
+}
+function openSetPopup(i, anchor, isNew) {
+  const cur = state.sets[i], old = cur.name;
+  showPopup(anchor, pop => {
+    const preview = document.createElement("div"); preview.className = "popPreview";
+    const input = document.createElement("input"); input.value = cur.name;
+    input.placeholder = "set name";
+    const paint = () => {
+      preview.style.background = cur.bg; preview.style.color = cur.fg;
+      preview.textContent = input.value.trim() || "SET";
+    };
+    const apply = () => { paint(); buildSets(); buildPins(); render(); };
+    const row = document.createElement("div"); row.className = "popEditRow";
+    row.append(
+      makeColorDropdown("Background", () => cur.bg, v => { cur.bg = v; apply(); }),
+      makeColorDropdown("Text", () => cur.fg, v => { cur.fg = v; apply(); }));
+    input.addEventListener("input", () => {
+      cur.name = input.value;
+      for (const pin of state.pins) for (const b of pin.rows.flat())
+        if (b.cat === old) b.cat = cur.name;
+      apply();
+    });
+    input.addEventListener("keydown", e => {
+      if (e.key === "Enter") closePopup();
+      if (e.key === "Escape") closePopup();
+    });
+    const foot = document.createElement("div"); foot.className = "popFoot";
+    if (!isNew && state.sets.length > 1) {
+      const del = document.createElement("button"); del.type = "button";
+      del.className = "popDel"; del.textContent = "Delete set";
+      del.addEventListener("click", () => {
+        state.sets.splice(i, 1); selectedSet = 0;
+        closePopup(); buildSets(); buildPins(); render(); });
+      foot.appendChild(del);
+    }
+    const done = document.createElement("button"); done.type = "button";
+    done.className = "popDone"; done.textContent = "Done";
+    done.addEventListener("click", closePopup);
+    foot.appendChild(done);
+    pop.append(preview, input, row, foot);
+    paint();
+  });
 }
 function buildSets() {
   state.sets = state.sets?.length ? state.sets : structuredClone(DEFAULT_SETS);
@@ -72,29 +116,19 @@ function buildSets() {
     const b = document.createElement("button");
     b.type = "button"; b.className = "setChip" + (i === selectedSet ? " sel" : "");
     b.style.background = set.bg; b.style.color = set.fg; b.textContent = set.name;
-    b.addEventListener("click", () => { selectedSet = i; buildSets(); });
+    b.title = "Click to edit set";
+    b.addEventListener("click", () => { selectedSet = i; buildSets(); openSetPopup(i, b); });
     wrap.appendChild(b);
   });
-  const cur = state.sets[selectedSet];
-  $("setName").value = cur.name;
-  colorDropdown("bgBtn", "bgMenu", "Background", "bg", cur);
-  colorDropdown("fgBtn", "fgMenu", "Text", "fg", cur);
+  const add = document.createElement("button");
+  add.type = "button"; add.className = "setChip addSet"; add.textContent = "+ set";
+  add.addEventListener("click", () => {
+    state.sets.push({ name: "NewSet", bg: "#607d8b", fg: "#ffffff" });
+    selectedSet = state.sets.length - 1; buildSets(); render();
+    openSetPopup(selectedSet, add, true);
+  });
+  wrap.appendChild(add);
 }
-$("setName").addEventListener("input", e => {
-  const cur = state.sets[selectedSet], old = cur.name;
-  cur.name = e.target.value;
-  for (const pin of state.pins) for (const b of pin.rows.flat())
-    if (b.cat === old) b.cat = cur.name;
-  buildSets(); buildPins(); render();
-});
-$("addSet").addEventListener("click", () => {
-  state.sets.push({ name:"NewSet", bg:"#607d8b", fg:"#ffffff" });
-  selectedSet = state.sets.length - 1; buildSets(); render();
-});
-$("delSet").addEventListener("click", () => {
-  if (state.sets.length > 1) state.sets.splice(selectedSet, 1);
-  buildSets(); buildPins(); render();
-});
 
 /* ---------- Pin builder: rows of blocks, like a text editor ----------
    Each pin is rows of blocks. A block is a function chip or a spacer
