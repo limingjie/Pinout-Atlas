@@ -30,7 +30,7 @@ await test("badges lead rows, comments end rows, after normalize", () => {
   for (const part of CATALOGUE) {
     const s = normalizeState(structuredClone(part));
     for (const pin of s.pins) for (const row of pin.rows) {
-      const kinds = row.map(b => b.badge ? "B" : b.comment ? "C" : "F").join("");
+      const kinds = row.map(b => b.badge || b.badgeSpacer ? "B" : b.comment ? "C" : "F").join("");
       assert(/^B*F*C?$/.test(kinds), `row order ${kinds}`);
     }
   }

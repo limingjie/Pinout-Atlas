@@ -409,12 +409,6 @@ function buildPins() {
     pin.rows.forEach((row, ri) => {
       const rowEl = document.createElement("div");
       rowEl.className = "fnRow";
-      const pad = badgeReserve - row.filter(b => b.badge || b.badgeSpacer).length;
-      for (let i = 0; i < pad; i++) {
-        const ghost = document.createElement("span");
-        ghost.className = "fnChip badgeChip badgeGhost";
-        rowEl.appendChild(ghost);
-      }
       row.forEach((block, ci) => {
         const chip = document.createElement("span");
         chip.draggable = true;
@@ -674,10 +668,13 @@ for (const p of PACKAGES) $("pkg").add(new Option(`${p.id} (${p.pins} pins)`, p.
 $("pkg").add(new Option("Custom…", "Custom"));
 CATALOGUE.forEach(c => {
   const b = document.createElement("button");
-  b.type = "button"; b.textContent = c.part;
-  b.addEventListener("click", () => load(c));
-  $("examples").appendChild(b);
+  b.type = "button"; b.textContent = `${c.part} · ${c.pkg}`;
+  b.addEventListener("click", () => { $("examplesMenu").hidden = true; load(c); });
+  $("examplesMenu").appendChild(b);
 });
+$("examplesBtn").addEventListener("click", e => {
+  e.stopPropagation(); $("examplesMenu").hidden = !$("examplesMenu").hidden; });
+document.addEventListener("click", () => { $("examplesMenu").hidden = true; });
 $("part").addEventListener("input", e => { state.part = e.target.value; render(); });
 function growMarking() {
   const t = $("marking");

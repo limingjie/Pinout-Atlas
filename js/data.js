@@ -201,6 +201,15 @@ export function normalizeState(state) {
     for (const row of pin.rows) for (const b of row)
       if (b.badge && !b.cat && badgeCat[b.badge]) b.cat = badgeCat[b.badge];
   }
+  // badge spacers are real, visible blocks: pad short badge runs at the
+  // front so every row shows its slots (user can drag them anywhere)
+  const reserve = Math.max(0, ...(state.pins || []).flatMap(p =>
+    p.rows.map(r => r.filter(b => b.badge || b.badgeSpacer).length)));
+  for (const pin of state.pins || []) for (const row of pin.rows) {
+    if (!row.some(b => b.badge)) continue;
+    let run = row.filter(b => b.badge || b.badgeSpacer).length;
+    while (run++ < reserve) row.unshift({ badgeSpacer: true });
+  }
   return state;
 }
 export const pinFns = pin => (pin.rows || []).flat().filter(b => !b.spacer);
