@@ -63,6 +63,7 @@ function buildEditor() {
   $("pkg").value = state.pkg;
   $("marking").value = (state.marking || []).join(" / ");
   $("spec").value = state.spec || "";
+  $("showFootprint").checked = state.showFootprint !== false;
   $("chipW").value = state.style?.chipW || 132;
   $("chipH").value = state.style?.chipH || 54;
   buildAnnotations();
@@ -97,6 +98,9 @@ function load(newState) {
   $(id).addEventListener("input", e => {
     (state.style = state.style || {})[key] = +e.target.value || undefined; render();
   });
+$("showFootprint").addEventListener("change", e => {
+  state.showFootprint = e.target.checked; render();
+});
 $("viewFull").classList.toggle("on", view === "full");
   $("viewNoRemap").classList.toggle("on", view !== "full");
   buildEditor();
@@ -159,6 +163,9 @@ for (const [id, key] of [["chipW","chipW"],["chipH","chipH"]])
   $(id).addEventListener("input", e => {
     (state.style = state.style || {})[key] = +e.target.value || undefined; render();
   });
+$("showFootprint").addEventListener("change", e => {
+  state.showFootprint = e.target.checked; render();
+});
 $("viewFull").addEventListener("click", () => load({ ...state, view:"full" }));
 $("viewNoRemap").addEventListener("click", () => load({ ...state, view:"no-remap" }));
 $("query").addEventListener("input", e => { query = e.target.value; render(); });

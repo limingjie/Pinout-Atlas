@@ -32,7 +32,7 @@ function chip(x, cy, fn, dim) {
   const [fill] = CAT[fn.cat] || CAT.g;
   const dash = fn.kind === "r" ? ` stroke="#222" stroke-width="2.5" stroke-dasharray="7 5"` : "";
   const segs = segments(fn.label, fn.cat);
-  let fs = 40, total = segs.reduce((a,[t,,s]) => a + t.length * fs * .47 * s, 0);
+  let fs = 40, total = segs.reduce((a,[t,,s]) => a + t.length * fs * .53 * s, 0);
   if (total > CHIP_W - 14) { fs = Math.floor(fs * (CHIP_W - 14) / total); total = CHIP_W - 14; }
   const tx = x + (CHIP_W - total) / 2;
   const tspans = segs.map(([t,c,s]) => `<tspan fill="${c}" font-size="${(fs*s).toFixed(0)}">${esc(t)}</tspan>`).join("");
@@ -79,17 +79,15 @@ export function renderSVG(state, opts = {}) {
   const W = 2800, headerH = 210; // IC and title exactly centered at W/2
   const leadY = i => headerH + 190 + i * spacing;
   const bodyBottom = leadY(rows - 1) + spacing * .75;
-  const legendY = bodyBottom + 70, H = legendY + 150;
+  const showFoot = state.showFootprint !== false;
+  const footY = bodyBottom + 36, footH = showFoot ? 360 : 0;
+  const legendY = footY + footH + 26, H = legendY + 150;
   const pkgW = 340, pkgX = W/2 - pkgW/2, pkgTop = leadY(0) - 95, pkgBot = leadY(rows-1) + 95;
   const out = [`<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H.toFixed(0)}" viewBox="0 0 ${W} ${H.toFixed(0)}">`,
     `<title>${esc(state.part)} pinout (${esc(state.pkg)})</title>`,
     `<rect width="${W}" height="${H.toFixed(0)}" fill="#fff"/>`];
-  // header
-  out.push(`<rect x="40" y="38" width="265" height="74" rx="10" fill="#111"/>` +
-    `<text x="172" y="92" text-anchor="middle" font-family="${FONT}" font-size="56" fill="#fff">PINOUT</text>` +
-    `<text x="330" y="95" font-family="${FONT}" font-size="56" fill="#111">by Mingjie Li</text>` +
-    `<text x="40" y="162" font-family="${MONO}" font-size="38" fill="#111">https://limingjie.github.io/Pinout-Atlas/</text>` +
-    `<text x="${W/2}" y="158" text-anchor="middle" font-family="${FONT}" font-size="168" fill="#111" letter-spacing="-3">${esc(state.part)}</text>`);
+  // header: part title only, centered
+  out.push(    `<text x="${W/2}" y="158" text-anchor="middle" font-family="${FONT}" font-size="168" fill="#111" letter-spacing="-3">${esc(state.part)}</text>`);
   if (view !== "full")
     out.push(`<rect x="1935" y="42" width="445" height="82" rx="12" fill="#e8e8e8" stroke="#111" stroke-width="3" stroke-dasharray="12 8"/>` +
       `<text x="2157" y="102" text-anchor="middle" font-family="${FONT}" font-size="58" fill="#111">No Remapping</text>`);
@@ -150,23 +148,44 @@ export function renderSVG(state, opts = {}) {
     (state.marking||[]).map((m,i) => `<text x="${pkgX+pkgW/2}" y="${midY-58+i*66}" text-anchor="middle" font-family="${FONT}" font-size="62" fill="#fff">${esc(m)}</text>`).join("") +
     (state.logo ? `<text x="${pkgX+pkgW/2-170}" y="${midY+92}" text-anchor="middle" font-family="${FONT}" font-size="76" font-weight="700" font-style="italic" fill="#fff">${esc(state.logo)}</text>` : "") +
     `</g>`);
-  // dimension inset
-  const ix = 150, iy = legendY - 172;
-  out.push(`<g stroke="#1e88c7" stroke-width="2.5" fill="none">` +
-    `<line x1="${ix}" y1="${iy-28}" x2="${ix+190}" y2="${iy-28}"/>` +
-    `<line x1="${ix+230}" y1="${iy-40}" x2="${ix+230}" y2="${iy+205}"/></g>` +
-    `<rect x="${ix}" y="${iy}" width="190" height="150" fill="#111"/>` +
-    `<circle cx="${ix+28}" cy="${iy+118}" r="9" fill="#fff"/>`);
-  const per = Math.min(10, half);
-  for (let k = 0; k < per; k++) {
-    const lx = ix + 12 + k * (166 / Math.max(1, per - 1 || 1));
-    out.push(`<rect x="${lx.toFixed(0)}" y="${iy-26}" width="14" height="26" fill="#c9c9c9"/>` +
-      `<rect x="${lx.toFixed(0)}" y="${iy+150}" width="14" height="26" fill="#c9c9c9"/>`);
+  // footprint / package dimension drawing, in its own reserved zone
+  if (showFoot) {
+    const nums = (pkg.body.match(/[\d.]+/g) || []).map(Number);
+    const bodyW = nums[0], bodyL = nums[1] ?? nums[0];
+    const bx = 420, by = footY + 104, bw = 430, bh = 190, leadH = 40;
+    const per = Math.min(10, half);
+    const leadX = k => bx + 36 + k * ((bw - 72) / Math.max(1, per - 1));
+    const dim = "#1e88c7";
+    const hDim = (x1, x2, y, label) =>
+      `<line x1="${x1}" y1="${y}" x2="${x2}" y2="${y}" stroke="${dim}" stroke-width="2.5"/>` +
+      `<path d="M${x1} ${y} l14 -6 v12 z M${x2} ${y} l-14 -6 v12 z" fill="${dim}"/>` +
+      `<text x="${(x1+x2)/2}" y="${y-12}" text-anchor="middle" font-family="${FONT}" font-size="38" fill="${dim}">${label}</text>`;
+    const vDim = (y1, y2, x, label, side = 1) =>
+      `<line x1="${x}" y1="${y1}" x2="${x}" y2="${y2}" stroke="${dim}" stroke-width="2.5"/>` +
+      `<path d="M${x} ${y1} l-6 14 h12 z M${x} ${y2} l-6 -14 h12 z" fill="${dim}"/>` +
+      `<text x="${x + side*30}" y="${(y1+y2)/2}" font-family="${FONT}" font-size="38" fill="${dim}" transform="rotate(-90 ${x + side*30} ${(y1+y2)/2})" text-anchor="middle">${label}</text>`;
+    out.push(`<text x="120" y="${footY+52}" font-family="${FONT}" font-size="46" fill="#111">Footprint — ${esc(state.pkg)}</text>`);
+    for (let k = 0; k < per; k++) {
+      out.push(`<rect x="${(leadX(k)-13).toFixed(0)}" y="${by-leadH}" width="26" height="${leadH}" fill="#c9c9c9"/>` +
+               `<rect x="${(leadX(k)-13).toFixed(0)}" y="${by+bh}" width="26" height="${leadH}" fill="#c9c9c9"/>`);
+    }
+    out.push(`<rect x="${bx}" y="${by}" width="${bw}" height="${bh}" fill="#111"/>` +
+      `<circle cx="${bx+34}" cy="${by+bh-34}" r="13" fill="#fff"/>` +
+      `<text x="${bx+bw/2}" y="${by+bh/2+14}" text-anchor="middle" font-family="${FONT}" font-size="40" fill="#fff">${esc((state.marking||[state.part])[0])}</text>`);
+    // extension lines + dimensions: length, body width, width incl. leads, pitch
+    out.push(`<g stroke="${dim}" stroke-width="1.6" stroke-dasharray="6 5">` +
+      `<line x1="${bx}" y1="${by-leadH-64}" x2="${bx}" y2="${by-leadH-8}"/>` +
+      `<line x1="${bx+bw}" y1="${by-leadH-64}" x2="${bx+bw}" y2="${by-leadH-8}"/>` +
+      `<line x1="${bx+bw+18}" y1="${by}" x2="${bx+bw+86}" y2="${by}"/>` +
+      `<line x1="${bx+bw+18}" y1="${by+bh}" x2="${bx+bw+86}" y2="${by+bh}"/>` +
+      `<line x1="${bx+bw+18}" y1="${by-leadH}" x2="${bx+bw+150}" y2="${by-leadH}"/>` +
+      `<line x1="${bx+bw+18}" y1="${by+bh+leadH}" x2="${bx+bw+150}" y2="${by+bh+leadH}"/></g>`);
+    out.push(hDim(bx, bx+bw, by-leadH-34, `length ${bodyL} mm`));
+    out.push(vDim(by, by+bh, bx+bw+62, `body width ${bodyW} mm`, -1));
+    out.push(vDim(by-leadH, by+bh+leadH, bx+bw+126, `width incl. leads ${esc(pkg.span)}`));
+    if (per > 1) out.push(hDim(leadX(0), leadX(1), by+bh+leadH+52, `pitch ${esc(pkg.pitch)}`));
+    out.push(`<text x="${bx+bw+230}" y="${by+40}" font-family="${FONT}" font-size="38" fill="${dim}">lead width ${esc(pkg.lead)}</text>`);
   }
-  out.push(`<text x="${ix+95}" y="${iy+80}" text-anchor="middle" font-family="${FONT}" font-size="27" fill="#fff">${esc((state.marking||[state.part])[0])}</text>` +
-    `<text x="${ix+95}" y="${iy-42}" text-anchor="middle" font-family="${FONT}" font-size="38" fill="#1e88c7">${esc(pkg.body)}</text>` +
-    `<text x="${ix+262}" y="${iy+82}" text-anchor="middle" font-family="${FONT}" font-size="38" fill="#1e88c7" transform="rotate(-90 ${ix+262} ${iy+82})">span ${esc(pkg.span)}</text>` +
-    `<text x="${ix}" y="${iy+238}" font-family="${FONT}" font-size="38" fill="#1e88c7">lead ${esc(pkg.lead)}  pitch ${esc(pkg.pitch)}</text>`);
   // legend + spec + CC
   let x = 560;
   for (const cat of PRIORITY) {
@@ -179,16 +198,6 @@ export function renderSVG(state, opts = {}) {
     out.push(`<rect x="${x}" y="${legendY}" width="140" height="54" rx="9" fill="#fff" stroke="#222" stroke-width="2.5" stroke-dasharray="7 5"/>` +
       `<text x="${x+70}" y="${legendY+40}" text-anchor="middle" font-family="${FONT}" font-size="40" fill="#111">Remap</text>`);
   out.push(`<text x="560" y="${legendY+112}" font-family="${FONT}" font-size="42" fill="#111">${esc(state.spec||"")}</text>`);
-  const ccx = W - 360, ccy = legendY - 12;
-  out.push(`<rect x="${ccx}" y="${ccy}" width="320" height="118" rx="8" fill="#c9c9c9" stroke="#111" stroke-width="3"/>` +
-    `<rect x="${ccx}" y="${ccy+82}" width="320" height="36" fill="#111"/>`);
-  ["cc","i","$","↻"].forEach((t,j) => {
-    const cx2 = ccx + 48 + j * 76;
-    out.push(`<circle cx="${cx2}" cy="${ccy+42}" r="34" fill="#fff" stroke="#111" stroke-width="4"/>` +
-      `<text x="${cx2}" y="${ccy+56}" text-anchor="middle" font-family="${FONT}" font-size="38" font-weight="700" fill="#111">${t}</text>`);
-  });
-  ["","BY","NC","SA"].forEach((t,j) => { if (t)
-    out.push(`<text x="${ccx+48+j*76}" y="${ccy+108}" text-anchor="middle" font-family="${FONT}" font-size="28" fill="#fff">${t}</text>`); });
   out.push("</svg>");
   return out.join("\n");
 }

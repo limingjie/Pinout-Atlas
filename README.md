@@ -49,6 +49,5 @@ size test (full CH32V003J4M6 chart = 652-character link);
 - Labels: datasheet shorthand (UTX) or expanded (USART1_TX)?
 - Default view: Full or No Remapping?
 - Licence for code, data and generated charts
-  (existing WCH-MCU-Pinouts charts are CC BY-NC-SA 4.0).
 - Hosting: static editor + stateless SVG renderer (e.g. Cloudflare
   Workers) vs GitHub Pages only.

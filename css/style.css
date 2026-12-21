@@ -51,3 +51,5 @@ code{background:#eaf1f7;border-radius:4px;padding:1px 5px}
   #chart svg{height:auto}
   #panel{overflow:visible}
 }
+
+label.check{flex-direction:row;align-items:center;gap:8px;font-size:14px;color:var(--ink)}
