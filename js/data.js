@@ -199,6 +199,10 @@ export function normalizeState(state) {
       delete pin.badges; delete pin.note; delete pin.leadLine;
     }
     if (!pin.rows.length) pin.rows = [[]];
+    // badge colour is defined by its function set, everywhere
+    const badgeCat = { IO:"GPIO", A:"ADC", "5V":"Power", P:"Power", G:"Ground" };
+    for (const row of pin.rows) for (const b of row)
+      if (b.badge && !b.cat && badgeCat[b.badge]) b.cat = badgeCat[b.badge];
   }
   return state;
 }
