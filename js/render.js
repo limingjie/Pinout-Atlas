@@ -64,14 +64,26 @@ function footprintGroup(pkg, label, per, bx, by, S) {
     const firstLead = bx + bw / 2 - (per - 1) * pitch * S / 2;
     const leadX = k => firstLead + k * pitch * S;
     const dim = "#1e88c7", fs = 30;
-    const hDim = (x1, x2, y, label, below, anchor = "middle", lx = (x1+x2)/2) =>
-      `<line x1="${x1}" y1="${y}" x2="${x2}" y2="${y}" stroke="${dim}" stroke-width="2"/>` +
-      `<path d="M${x1} ${y} l11 -5 v10 z M${x2} ${y} l-11 -5 v10 z" fill="${dim}"/>` +
+    const hDim = (x1, x2, y, label, below, anchor = "middle", lx = (x1+x2)/2) => {
+      const narrow = x2 - x1 < 34;   // arrows outside, pointing in
+      const line = narrow
+        ? `<line x1="${x1-30}" y1="${y}" x2="${x2+30}" y2="${y}" stroke="${dim}" stroke-width="2"/>` +
+          `<path d="M${x1} ${y} l-12 -5 v10 z M${x2} ${y} l12 -5 v10 z" fill="${dim}"/>`
+        : `<line x1="${x1}" y1="${y}" x2="${x2}" y2="${y}" stroke="${dim}" stroke-width="2"/>` +
+          `<path d="M${x1} ${y} l11 -5 v10 z M${x2} ${y} l-11 -5 v10 z" fill="${dim}"/>`;
+      return line +
       `<text x="${lx}" y="${below ? y+38 : y-9}" text-anchor="${anchor}" font-family="${FONT}" font-size="${fs}" fill="${dim}">${label}</text>`;
-    const vDim = (y1, y2, x, label) =>
-      `<line x1="${x}" y1="${y1}" x2="${x}" y2="${y2}" stroke="${dim}" stroke-width="2"/>` +
-      `<path d="M${x} ${y1} l-5 11 h10 z M${x} ${y2} l-5 -11 h10 z" fill="${dim}"/>` +
+    };
+    const vDim = (y1, y2, x, label) => {
+      const narrow = y2 - y1 < 34;
+      const line = narrow
+        ? `<line x1="${x}" y1="${y1-30}" x2="${x}" y2="${y2+30}" stroke="${dim}" stroke-width="2"/>` +
+          `<path d="M${x} ${y1} l-5 -12 h10 z M${x} ${y2} l-5 12 h10 z" fill="${dim}"/>`
+        : `<line x1="${x}" y1="${y1}" x2="${x}" y2="${y2}" stroke="${dim}" stroke-width="2"/>` +
+          `<path d="M${x} ${y1} l-5 11 h10 z M${x} ${y2} l-5 -11 h10 z" fill="${dim}"/>`;
+      return line +
       `<text x="${x+24}" y="${(y1+y2)/2}" font-family="${FONT}" font-size="${fs}" fill="${dim}" transform="rotate(-90 ${x+24} ${(y1+y2)/2})" text-anchor="middle">${label}</text>`;
+    };
     for (let k = 0; k < per; k++)
       parts.push(`<rect x="${(leadX(k)-leadW*S/2).toFixed(1)}" y="${(by-stub).toFixed(1)}" width="${(leadW*S).toFixed(1)}" height="${stub.toFixed(1)}" fill="#c9c9c9"/>` +
                `<rect x="${(leadX(k)-leadW*S/2).toFixed(1)}" y="${(by+bh).toFixed(1)}" width="${(leadW*S).toFixed(1)}" height="${stub.toFixed(1)}" fill="#c9c9c9"/>`);
