@@ -303,14 +303,20 @@ export function renderSVG(state, opts = {}) {
   // package body
   const midY = (pkgTop + pkgBot) / 2;
   const silk = [...(state.marking || []), ...(state.logo ? [state.logo] : [])].filter(Boolean);
-  const silkFs = Math.max(20, Math.min(54,
-    (pkgW - 24) / Math.max(1, ...silk.map(s => s.length)) / 0.58,
-    (pkgBot - pkgTop - 70) / Math.max(1, silk.length) / 1.25));
+  const silkRot = state.style?.silkRot || 0;
+  const vertical = silkRot % 180 !== 0;
+  const silkW = (vertical ? pkgBot - pkgTop : pkgW) - 24;
+  const silkH = (vertical ? pkgW : pkgBot - pkgTop) - 40;
+  const silkFs = Math.max(16, Math.min(54,
+    silkW / Math.max(1, ...silk.map(s => s.length)) / 0.58,
+    silkH / Math.max(1, silk.length) / 1.25));
   out.push(`<rect x="${pkgX}" y="${pkgTop}" width="${pkgW}" height="${pkgBot-pkgTop}" fill="${pkgFill(state)}"/>` +
     (/^DIP/i.test(state.pkg)
       ? `<circle cx="${W/2}" cy="${pkgTop}" r="${Math.min(34, pkgW/5).toFixed(0)}" fill="${silkFill(state)}"/>`
       : `<circle cx="${pkgX+34}" cy="${pkgTop+34}" r="14" fill="${silkFill(state)}"/>`) +
-    silk.map((m,i) => `<text x="${W/2}" y="${(midY + (i-(silk.length-1)/2)*silkFs*1.25 + silkFs*.36).toFixed(0)}" text-anchor="middle" font-family="${FONT}" font-size="${silkFs.toFixed(0)}" fill="${silkFill(state)}">${esc(m)}</text>`).join(""));
+    `<g transform="rotate(${silkRot} ${W/2} ${midY})">` +
+    silk.map((m,i) => `<text x="${W/2}" y="${(midY + (i-(silk.length-1)/2)*silkFs*1.25 + silkFs*.36).toFixed(0)}" text-anchor="middle" font-family="${FONT}" font-size="${silkFs.toFixed(0)}" fill="${silkFill(state)}">${esc(m)}</text>`).join("") +
+    `</g>`);
   if (showFoot)
     out.push(footprintGroup(pkg, state.pkg, Math.max(1, half),
       contentX + 64, footY + 92, footScale,

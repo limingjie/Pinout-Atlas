@@ -278,3 +278,6 @@ body.comfortable input,body.comfortable select,body.comfortable button{font-size
 /* Row tools float right, aligned in a column across all pins */
 .fnRow{width:100%}
 .rowTools{margin-left:auto;flex:none}
+
+.markingRow{align-items:flex-start}
+#silkRotate{flex:none;background:#fff;color:var(--ink);border:1px solid var(--line)}

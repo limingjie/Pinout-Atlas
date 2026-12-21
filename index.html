@@ -26,8 +26,11 @@
     <details class="step" open>
       <summary><span>1</span> Part</summary>
       <label>Part name <input id="part"></label>
-      <label>Package marking (silkscreen, one line each)
-        <textarea id="marking" rows="2"></textarea></label>
+      <label>Package marking (silkscreen, one line each)</label>
+      <div class="row markingRow">
+        <textarea id="marking" rows="2" class="grow"></textarea>
+        <button id="silkRotate" type="button" title="Rotate silkscreen text">⟳ 0°</button>
+      </div>
       <label>Spec strip <input id="spec"></label>
     </details>
 

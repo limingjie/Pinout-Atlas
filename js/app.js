@@ -500,6 +500,8 @@ function buildEditor() {
   $("part").value = state.part;
   $("pkg").value = state.pkg;
   $("marking").value = [...(state.marking || []), ...(state.logo ? [state.logo] : [])].join("\n");
+  growMarking();
+  $("silkRotate").textContent = `⟳ ${state.style?.silkRot || 0}°`;
   $("spec").value = state.spec || "";
   $("showFootprint").checked = state.showFootprint !== false;
   $("showLegend").checked = state.showLegend !== false;
@@ -550,7 +552,18 @@ CATALOGUE.forEach(c => {
   $("examples").appendChild(b);
 });
 $("part").addEventListener("input", e => { state.part = e.target.value; render(); });
+function growMarking() {
+  const t = $("marking");
+  t.rows = Math.max(2, t.value.split("\n").length);
+}
+$("silkRotate").addEventListener("click", () => {
+  const rot = ((state.style?.silkRot || 0) + 90) % 360;
+  state.style = { ...(state.style || {}), silkRot: rot };
+  $("silkRotate").textContent = `⟳ ${rot}°`;
+  render();
+});
 $("marking").addEventListener("input", e => {
+  growMarking();
   state.marking = e.target.value.split(/[\n/]/).map(s => s.trim()).filter(Boolean);
   state.logo = ""; render(); });
 $("spec").addEventListener("input", e => { state.spec = e.target.value; render(); });
