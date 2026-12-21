@@ -192,8 +192,10 @@ export function renderSVG(state, opts = {}) {
     const N = Math.max(...state.pins.map(p => p.n)), side = Math.round(N / 4);
     const seq = (a, b) => Array.from({length: Math.abs(b-a)+1},
       (_, i) => byN(a + Math.sign(b-a) * i)).filter(Boolean);
-    left = [...seq(3*side+1, N), ...(byN(0) ? [byN(0)] : []), ...seq(1, side)];
-    right = [...seq(3*side, 2*side+1), ...seq(2*side, side+1), null]; // centre row = pin 0 / vertex pin, strict mirror
+    const showGnd = state.showGndPad !== false && byN(0);
+    left = [...seq(3*side+1, N), ...(showGnd ? [byN(0)] : []), ...seq(1, side)];
+    // pin 14 aligns with pin 1; pin 0 (GND pad) is the extra centre row
+    right = [...seq(3*side, 2*side+1), ...(showGnd ? [null] : []), ...seq(2*side, side+1)];
   }
   const rows = Math.max(left.length, right.length);
   const linesOf = p => pinLines(p, view);
@@ -225,7 +227,7 @@ export function renderSVG(state, opts = {}) {
   const H = footY + Math.max(footH, 260) + 24;
   // Body width from real proportion, clamped; height = lead span + margins
   const pkgTop = pairTop[0] - 6, pkgBot = bodyBottom + 6;
-  const pkgW = isQFN ? 560
+  const pkgW = isQFN ? 420
     : Math.max(150, Math.min(300, (pkgBot - pkgTop) * (_bw / Math.max(_bl, .1)))),
         pkgX = W/2 - pkgW/2;
   const out = [`<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H.toFixed(0)}" viewBox="0 0 ${W} ${H.toFixed(0)}">`,
@@ -241,7 +243,7 @@ export function renderSVG(state, opts = {}) {
   const badgeReserve = Math.max(0, ...state.pins.flatMap(p =>
     p.rows.map(row => row.filter(b => b.badge).length)));
   const GAP = PITCH() - CHIP_W, BP = 54 + GAP;
-  const stubW = 76;                       // short pin stub, number sits on it
+  const stubW = isQFN ? 30 : 76;                       // short pin stub, number sits on it
   const bandEndL = pkgX - stubW;
   const badge0 = bandEndL - 37;
   const fn0 = badge0 - (badgeReserve - 1) * BP - 27 - GAP - CHIP_W;

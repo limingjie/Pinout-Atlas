@@ -504,7 +504,9 @@ function buildEditor() {
   growMarking();
   $("silkRotate").textContent = `⟳ ${state.style?.silkRot || 0}°`;
   $("spec").value = state.spec || "";
+  $("showGndPad").checked = state.showGndPad !== false;
   $("showFootprint").checked = state.showFootprint !== false;
+  $("showGndPad").checked = state.showGndPad !== false;
   $("showLegend").checked = state.showLegend !== false;
   $("showNoRemapBadge").checked = state.showNoRemapBadge !== false;
   $("leadColor").value = state.style?.leadColor || "Silver";
@@ -586,7 +588,9 @@ $("query").addEventListener("input", e => { query = e.target.value; render(); })
 for (const [id, key] of [["chipW","chipW"],["chipH","chipH"]])
   $(id).addEventListener("input", e => {
     (state.style = state.style || {})[key] = +e.target.value || undefined; render(); });
+$("showGndPad").addEventListener("change", e => { state.showGndPad = e.target.checked; render(); });
 $("showFootprint").addEventListener("change", e => { state.showFootprint = e.target.checked; render(); });
+$("showGndPad").addEventListener("change", e => { state.showGndPad = e.target.checked; render(); });
 $("showLegend").addEventListener("change", e => { state.showLegend = e.target.checked; render(); });
 $("showNoRemapBadge").addEventListener("change", e => { state.showNoRemapBadge = e.target.checked; render(); });
 
