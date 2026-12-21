@@ -231,7 +231,8 @@ export function renderSVG(state, opts = {}) {
     } }
   SETS = state.sets?.length ? state.sets : DEFAULT_SETS;
   CHIP_W = state.style?.chipW || 132; CHIP_H = state.style?.chipH || 54;
-  const W = isQFN ? 3400 : 2800; // QFN: wider fan-out area both sides // IC and title exactly centered at W/2
+  const qfnSd = isQFN ? Math.max(1, Math.round(Math.max(...state.pins.map(p=>p.n)) / 4)) : 0;
+  const W = isQFN ? Math.max(3400, 2200 + qfnSd * 260) : 2800; // QFN: wider fan-out area both sides // IC and title exactly centered at W/2
   const leadY = i => leadYs[i];
   const bodyBottom = pairTop[rows - 1] + pairH[rows - 1];
   const showFoot = state.showFootprint !== false;
@@ -245,7 +246,7 @@ export function renderSVG(state, opts = {}) {
   const H = footY + Math.max(footH, 260 + Math.max(0, specLineCount - 1) * 52) + 24;
   // Body width from real proportion, clamped; height = lead span + margins
   const pkgTop = pairTop[0] - 6, pkgBot = bodyBottom + 6;
-  const pkgW = isQFN ? 420
+  const pkgW = isQFN ? Math.max(420, qfnSd * 110)
     : Math.max(150, Math.min(300, (pkgBot - pkgTop) * (_bw / Math.max(_bl, .1)))),
         pkgX = W/2 - pkgW/2;
   const out = [`<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H.toFixed(0)}" viewBox="0 0 ${W} ${H.toFixed(0)}">`,
@@ -260,7 +261,7 @@ export function renderSVG(state, opts = {}) {
   const badgeReserve = Math.max(0, ...state.pins.flatMap(p =>
     p.rows.map(row => row.filter(b => b.badge || b.badgeSpacer).length)));
   const GAP = PITCH() - CHIP_W, BP = 54 + GAP;
-  const stubW = isQFN ? 300 : 76; // QFN bands pushed out so leaders run pure 45°                       // short pin stub, number sits on it
+  const stubW = isQFN ? Math.max(300, qfnSd * 80) : 76; // QFN bands pushed out so leaders run pure 45°                       // short pin stub, number sits on it
   const bandEndL = pkgX - stubW;
   const badge0 = bandEndL - 37;
   const fn0 = badge0 - (badgeReserve - 1) * BP - 27 - GAP - CHIP_W;
