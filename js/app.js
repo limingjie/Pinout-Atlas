@@ -357,23 +357,28 @@ $("copyMd").addEventListener("click", async () => {
     `[![${state.part} pinout](${state.part}_pinout.svg)](${location.href})`);
   $("status").textContent = "Markdown copied — download the SVG next to your README; clicking it opens the editor.";
 });
-/* ---------- Splitter ---------- */
+/* ---------- Splitter: click-and-drag only ---------- */
 {
   const main = document.querySelector("main"), sp = $("splitter");
   const saved = localStorage.getItem("panelW");
   if (saved) main.style.setProperty("--panelW", saved + "px");
+  let dragging = false;
   sp.addEventListener("pointerdown", e => {
+    if (e.button !== 0) return;
+    dragging = true;
     sp.classList.add("drag"); sp.setPointerCapture(e.pointerId);
-    const move = ev => {
-      const w = Math.min(1000, Math.max(320, innerWidth - ev.clientX - 18));
-      main.style.setProperty("--panelW", w + "px");
-      localStorage.setItem("panelW", w);
-    };
-    const up = () => { sp.classList.remove("drag");
-      sp.removeEventListener("pointermove", move); sp.removeEventListener("pointerup", up); };
-    sp.addEventListener("pointermove", move);
-    sp.addEventListener("pointerup", up);
+    e.preventDefault();
   });
+  sp.addEventListener("pointermove", e => {
+    if (!dragging || !(e.buttons & 1)) return; // hover never moves it
+    const w = Math.min(1000, Math.max(320, innerWidth - e.clientX - 18));
+    main.style.setProperty("--panelW", w + "px");
+    localStorage.setItem("panelW", w);
+  });
+  const end = () => { dragging = false; sp.classList.remove("drag"); };
+  sp.addEventListener("pointerup", end);
+  sp.addEventListener("pointercancel", end);
+  sp.addEventListener("lostpointercapture", end);
 }
 
 (async () => {
