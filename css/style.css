@@ -365,3 +365,6 @@ details.step>*:not(summary){margin-left:16px!important;margin-right:16px!importa
 details.step>*:not(summary){margin-left:8px!important;margin-right:8px!important}
 .step textarea,.step input,.step select{box-sizing:border-box;max-width:100%}
 #spec{width:100%}
+details.step summary{padding:8px!important}
+.step label{display:block;width:auto}
+#spec{width:100%!important;box-sizing:border-box!important}
