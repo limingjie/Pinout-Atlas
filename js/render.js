@@ -159,6 +159,20 @@ export function renderSVG(state, opts = {}) {
     out.push(`<rect x="${bx}" y="${by}" width="${bw.toFixed(1)}" height="${bh.toFixed(1)}" fill="#111"/>` +
       `<circle cx="${bx+22}" cy="${by+bh-22}" r="9" fill="#fff"/>` +
       `<text x="${bx+bw/2}" y="${by+bh/2+11}" text-anchor="middle" font-family="${FONT}" font-size="30" fill="#fff">${esc(state.pkg)}</text>`);
+    // extension lines: exactly where each dimension starts and ends
+    const ext = (x1,y1,x2,y2) =>
+      `<line x1="${x1.toFixed(1)}" y1="${y1.toFixed(1)}" x2="${x2.toFixed(1)}" y2="${y2.toFixed(1)}"/>`;
+    const dimY = by + bh + leadLen + 44, lastX = leadX(per - 1);
+    out.push(`<g stroke="${dim}" stroke-width="1.4" stroke-dasharray="5 4">` +
+      ext(bx, by-leadLen-8, bx, by-leadLen-44) + ext(bx+bw, by-leadLen-8, bx+bw, by-leadLen-44) +   // length
+      ext(bx+bw+8, by, bx+bw+48, by) + ext(bx+bw+8, by+bh, bx+bw+48, by+bh) +                       // body width
+      ext(bx+bw+8, by-leadLen, bx+bw+100, by-leadLen) +
+      ext(bx+bw+8, by+bh+leadLen, bx+bw+100, by+bh+leadLen) +                                       // span
+      (per > 1 ? ext(leadX(0), by+bh+leadLen+6, leadX(0), dimY+14) +
+                 ext(leadX(1), by+bh+leadLen+6, leadX(1), dimY+14) : "") +                         // pitch
+      ext(lastX-leadW*S/2, by+bh+leadLen+6, lastX-leadW*S/2, dimY+14) +
+      ext(lastX+leadW*S/2, by+bh+leadLen+6, lastX+leadW*S/2, dimY+14) +                             // lead width
+      `</g>`);
     out.push(hDim(bx, bx+bw, by-leadLen-30, bodyL + " mm"));               // length
     out.push(vDim(by, by+bh, bx+bw+34, bodyW + " mm"));                    // body width
     out.push(vDim(by-leadLen, by+bh+leadLen, bx+bw+86, span + " mm"));     // width incl. leads
