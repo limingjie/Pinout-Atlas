@@ -597,6 +597,10 @@ $("localFonts").addEventListener("click", async () => {
     $("localFonts").textContent = `Local fonts (${names.length})`;
   } catch { $("localFonts").textContent = "Local fonts: permission denied"; }
 });
+$("resetFonts").addEventListener("click", () => {
+  if (state.style) for (const k of ["fonts","bold","titleFs","blockFs","specFs","silkFs","blockFont"])
+    delete state.style[k];
+  buildFontRows(); render(); });
 $("showPkgName").addEventListener("change", e => {
   (state.style = state.style || {}).showPkgName = e.target.checked; render(); });
 $("footLeft").addEventListener("click", () => setLayout("footPos","left"));
