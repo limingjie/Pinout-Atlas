@@ -175,7 +175,7 @@ function buildSets() {
     b.type = "button"; b.className = "setChip" + (i === selectedSet ? " sel" : "");
     b.style.background = set.bg; b.style.color = set.fg; b.textContent = set.name;
     b.title = "Click to edit set";
-    b.addEventListener("click", () => { selectedSet = i; buildSets(); openSetPopup(i, b); });
+    b.addEventListener("click", () => { selectedSet = i; buildSets(); openSetPopup(i, $("setChips").children[i]); });
     wrap.appendChild(b);
   });
   const add = document.createElement("button");
@@ -301,8 +301,12 @@ function openBlockPopup(pin, ri, ci, block, anchor, startType) {
                       ...row.filter(x => x.comment)];
       row.length = 0; row.push(...sorted);
       buildPins(); render();
-      if (next && type === "function")
-        openBlockPopup(pin, ri, row.length, null, anchor);
+      if (next && type === "function") {
+        const card = $("pinBuilder").children[state.pins.indexOf(pin)];
+        const live = card?.querySelectorAll(".fnRow")[ri]
+          ?.querySelector(".rowTools button") || anchor;
+        openBlockPopup(pin, ri, row.length, null, live);
+      }
       else closePopup();
     };
     if (block) {
