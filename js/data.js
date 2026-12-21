@@ -88,3 +88,21 @@ export function blankPart(pkgId) {
   return { part:"", pkg:pkgId, marking:[], logo:"",
     spec:"", pins:Array.from({length:p.pins},(_,i)=>pin(i+1,[],[pad("",[])])) };
 }
+
+// Generic starter example shown on first load: no specific part,
+// just enough to show every element (sets, shared pad, annotation, badges).
+export const GENERIC_EXAMPLE = {
+  part:"EXAMPLE", pkg:"SOP-8", marking:["EXAMPLE","SOP-8"], logo:"",
+  spec:"Generic example — edit anything, or open an example above",
+  annotations:[{type:"crystal", label:"8MHz", fromPin:2, toPin:3}],
+  pins:[
+    pin(1,["IO"],[pad("PA0",[F("PA0","GPIO",null,0,0),F("ADC0","ADC",null,1,0),F("TX","USART",null,2,0)])]),
+    pin(2,["IO"],[pad("PA1",[F("PA1","GPIO",null,0,0),F("OSCI","XTAL",null,1,0)])]),
+    pin(3,["IO"],[pad("PA2",[F("PA2","GPIO",null,0,0),F("OSCO","XTAL",null,1,0)])]),
+    pin(4,["P"],[pad("VDD",[F("VDD","Power",null,0,0)])],{note:"3.3V"}),
+    pin(5,["G"],[pad("GND",[F("GND","Ground",null,0,0)])]),
+    pin(6,["IO"],[pad("PB0",[F("PB0","GPIO",null,0,0),F("SDA","I2C",null,1,0),F("PWM0","PWM",null,2,0)])]),
+    pin(7,["IO"],[pad("PB1",[F("PB1","GPIO",null,0,0),F("SCL","I2C",null,1,0),F("RX_","USART","r",2,0)])]),
+    pin(8,["IO"],[pad("PB2",[F("PB2","GPIO",null,0,0),F("SWIO","Debug",null,1,0)])]),
+  ],
+};

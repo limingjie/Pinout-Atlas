@@ -1,4 +1,4 @@
-import { PACKAGES, CATALOGUE, blankPart, pkgById, DEFAULT_SETS } from "./data.js";
+import { PACKAGES, CATALOGUE, blankPart, pkgById, DEFAULT_SETS, GENERIC_EXAMPLE } from "./data.js";
 import { renderSVG } from "./render.js";
 import { encodeState, decodeState } from "./codec.js";
 
@@ -354,5 +354,5 @@ $("openFile").addEventListener("change", async e => {
     try { load(await decodeState(location.hash)); return; }
     catch { $("status").textContent = "That link looks incomplete — showing the catalogue instead."; }
   }
-  load(blankPart("SOP-8")); // default page starts empty
+  load(GENERIC_EXAMPLE); // default: generic example, no specific part
 })();
