@@ -232,7 +232,7 @@ export function renderSVG(state, opts = {}) {
   SETS = state.sets?.length ? state.sets : DEFAULT_SETS;
   CHIP_W = state.style?.chipW || 132; CHIP_H = state.style?.chipH || 54;
   const qfnSd = isQFN ? Math.max(1, Math.round(Math.max(...state.pins.map(p=>p.n)) / 4)) : 0;
-  const W = isQFN ? Math.max(3400, 2100 + qfnSd * 210) : 2800; // QFN: wider fan-out area both sides // IC and title exactly centered at W/2
+  const W = isQFN ? Math.max(3200, 2000 + qfnSd * 150) : 2800; // QFN: wider fan-out area both sides // IC and title exactly centered at W/2
   const leadY = i => leadYs[i];
   const bodyBottom = pairTop[rows - 1] + pairH[rows - 1];
   const showFoot = state.showFootprint !== false;
@@ -261,7 +261,7 @@ export function renderSVG(state, opts = {}) {
   const badgeReserve = Math.max(0, ...state.pins.flatMap(p =>
     p.rows.map(row => row.filter(b => b.badge || b.badgeSpacer).length)));
   const GAP = PITCH() - CHIP_W, BP = 54 + GAP;
-  const stubW = isQFN ? Math.max(300, qfnSd * 52) : 76; // QFN bands pushed out so leaders run pure 45°                       // short pin stub, number sits on it
+  const stubW = isQFN ? Math.max(260, qfnSd * 34) : 76; // QFN bands pushed out so leaders run pure 45°                       // short pin stub, number sits on it
   const bandEndL = pkgX - stubW;
   const badge0 = bandEndL - 37;
   const fn0 = badge0 - (badgeReserve - 1) * BP - 27 - GAP - CHIP_W;
@@ -331,7 +331,7 @@ export function renderSVG(state, opts = {}) {
       }
       // 45° out of the pad, then horizontal: pin numbers in one vertical column
       const nx = side === "L" ? bandEndL + 38 : W - bandEndL - 38;
-      const bendX = side === "L" ? ex - Math.abs(ly - ey) : ex + Math.abs(ly - ey);
+      const bendX = side === "L" ? ex - Math.abs(ly - ey) * .45 : ex + Math.abs(ly - ey) * .45;
       const pts = `${nx},${ly} ${bendX.toFixed(0)},${ly} ${ex.toFixed(0)},${ey.toFixed(0)}`;
       out.push(`<polyline points="${pts}" fill="none" stroke="#888" stroke-width="2.5"/>` +
         `<circle cx="${nx}" cy="${ly}" r="24" fill="#fff" stroke="#888" stroke-width="2"/>` +
