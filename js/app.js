@@ -131,17 +131,39 @@ function openLibraryPopup(anchor) {
       grid.appendChild(b);
     }
     if (!grid.children.length) grid.textContent = "All predefined sets added.";
+    // Custom set fields, directly in this popup
+    const sep = document.createElement("div"); sep.className = "muted";
+    sep.textContent = "…or define a custom set:";
+    const draft = { name: "", bg: "#607d8b", fg: "#ffffff" };
+    const preview = document.createElement("div"); preview.className = "popPreview";
+    const input = document.createElement("input");
+    input.placeholder = "custom set name";
+    const paint = () => {
+      preview.style.background = draft.bg; preview.style.color = draft.fg;
+      preview.textContent = input.value.trim() || "CUSTOM";
+    };
+    input.addEventListener("input", paint);
+    const row = document.createElement("div"); row.className = "popEditRow";
+    row.append(
+      makeColorDropdown("Background", () => draft.bg, v => { draft.bg = v; paint(); }),
+      makeColorDropdown("Text", () => draft.fg, v => { draft.fg = v; paint(); }));
     const foot = document.createElement("div"); foot.className = "popFoot";
-    const custom = document.createElement("button"); custom.type = "button";
-    custom.className = "popDone"; custom.textContent = "+ Custom set";
-    custom.addEventListener("click", () => {
-      state.sets.push({ name: "NewSet", bg: "#607d8b", fg: "#ffffff" });
+    const addBtn = document.createElement("button"); addBtn.type = "button";
+    addBtn.className = "popDone"; addBtn.textContent = "Add custom set";
+    const commitCustom = () => {
+      draft.name = input.value.trim() || "NewSet";
+      state.sets.push({ ...draft });
       selectedSet = state.sets.length - 1;
-      buildSets(); render();
-      openSetPopup(selectedSet, $("setChips").children[selectedSet], true);
+      closePopup(); buildSets(); render();
+    };
+    addBtn.addEventListener("click", commitCustom);
+    input.addEventListener("keydown", e => {
+      if (e.key === "Enter") commitCustom();
+      if (e.key === "Escape") closePopup();
     });
-    foot.appendChild(custom);
-    pop.append(title, grid, foot);
+    foot.appendChild(addBtn);
+    paint();
+    pop.append(title, grid, sep, preview, input, row, foot);
   });
 }
 function buildSets() {
