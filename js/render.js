@@ -416,7 +416,7 @@ export function renderSVG(state, opts = {}) {
     availX = Math.max(contentX, footRight + 40); availW = footLeftEdge - availX; }
   const perRow = Math.max(1, Math.floor((availW + 14) / (CHIP_W + 14)));
   const rowsTotal = Math.max(1, Math.ceil(items.length / perRow));
-  const vOff = Math.max(0, (Math.max(footH, 260) - (rowsTotal * 68 + 60)) / 2);
+  const vOff = Math.max(0, (Math.max(footH, 260) - (rowsTotal * 68 + (specLineCount ? 60 : 0))) / 2);
   items.forEach((it, i) => {
     const row = Math.floor(i / perRow), col = i % perRow;
     const rowCount = Math.min(perRow, items.length - row * perRow);
