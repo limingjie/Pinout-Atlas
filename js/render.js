@@ -53,7 +53,12 @@ function pinLines(pin, view) {
 export function renderSVG(state, opts = {}) {
   const view = opts.view || state.view || "full";
   const query = (opts.query || "").trim().toLowerCase();
-  const pkg = pkgById(state.pkg);
+  const pkg = state.pkg === "Custom" && state.pkgCustom
+    ? { id:"Custom", pins:state.pkgCustom.pins,
+        body:`${state.pkgCustom.bodyW} × ${state.pkgCustom.bodyL} mm`,
+        span:`${state.pkgCustom.span} mm`, pitch:`${state.pkgCustom.pitch} mm`,
+        lead:`${state.pkgCustom.lead} mm` }
+    : pkgById(state.pkg);
   const half = Math.ceil(state.pins.length / 2);
   const left = state.pins.slice(0, half), right = [...state.pins.slice(half)].reverse();
   const rows = Math.max(left.length, right.length);
