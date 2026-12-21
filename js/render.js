@@ -246,7 +246,7 @@ export function renderSVG(state, opts = {}) {
   SETS = state.sets?.length ? state.sets : DEFAULT_SETS;
   CHIP_W = state.style?.chipW || 132; CHIP_H = state.style?.chipH || 54;
   const qfnSd = isQFN ? Math.max(1, Math.round(Math.max(...state.pins.map(p=>p.n)) / 4)) : 0;
-  const W = isQFN ? Math.max(3200, 2000 + qfnSd * 150) : 2800; // QFN: wider fan-out area both sides // IC and title exactly centered at W/2
+  const W = isQFN ? Math.max(3400, 2100 + qfnSd * 230) : 2800; // QFN: wider fan-out area both sides // IC and title exactly centered at W/2
   const leadY = i => leadYs[i];
   const bodyBottom = pairTop[rows - 1] + pairH[rows - 1];
   const showFoot = state.showFootprint !== false;
