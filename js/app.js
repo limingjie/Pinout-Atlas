@@ -535,7 +535,11 @@ document.addEventListener("keydown", e => {
 /* ---------- Editor sync ---------- */
 function buildEditor() {
   $("part").value = state.part;
-  $("pkg").value = state.pkg;
+  const curType = state.pkg === "Custom"
+    ? ({SOIC:"SOIC",DIP:"DIP",QFN:"QFN",SOT:"SOT"}[state.pkgCustom?.type] || "SOIC")
+    : pkgById(state.pkg).type;
+  $("pkgType").value = curType;
+  fillPkgVariants(curType, state.pkg);
   $("marking").value = [...(state.marking || []), ...(state.logo ? [state.logo] : [])].join("\n");
   growMarking();
   $("silkRotate").title = `Rotate silkscreen text (${state.style?.silkRot || 0}°)`;
@@ -578,6 +582,8 @@ const CP_FAMILY = { SOIC:{bodyW:3.9,span:6.0,margin:0.8,pitch:1.27,lead:0.45},
   DIP:{bodyW:6.35,span:7.62,margin:1.2,pitch:2.54,lead:0.5},
   QFN:{bodyW:4,span:4,margin:0.6,pitch:0.4,lead:0.2},
   SOT:{bodyW:1.6,span:2.8,margin:0.5,pitch:0.95,lead:0.4} };
+const snapPins = (n, type) => type === "QFN"
+  ? Math.max(8, Math.round(n / 4) * 4) : Math.max(4, Math.round(n / 2) * 2);
 function cpAuto() { // derive untouched fields from pin count + pitch + family
   const c = state.pkgCustom, f = CP_FAMILY[c.type || "SOIC"];
   const per = c.type === "QFN" ? Math.ceil(c.pins / 4) : Math.ceil(c.pins / 2);
@@ -594,20 +600,29 @@ function syncCustomPkg() {
   const custom = state.pkg === "Custom";
   $("customPkg").hidden = !custom;
   if (custom) {
+    const shape = ({DIP:"DIP",QFN:"QFN",SOT:"SOT"})[$("pkgType").value] || "SOIC";
+    if (state.pkgCustom && state.pkgCustom.type !== shape) {
+      state.pkgCustom.type = shape;
+      const f = CP_FAMILY[shape];
+      state.pkgCustom.pitch = f.pitch; state.pkgCustom.lead = f.lead;
+      state.pkgCustom.auto = ["bodyW","bodyL","span"];
+      state.pkgCustom.pins = snapPins(state.pkgCustom.pins, shape);
+      resizePins(state.pkgCustom.pins);
+    }
     if (!state.pkgCustom) { // seed from the package being customized, pin 0 excluded
       const p = pkgById(state.prevPkg || "SOP-8"), _n = s => parseFloat(String(s).match(/[\d.]+/)?.[0] || 0);
       const nums = String(p.body).match(/[\d.]+/g).map(Number);
       state.pkgCustom = { pins: state.pins.filter(x => x.n !== 0).length,
-        type: /^DIP/.test(p.id) ? "DIP" : /^(QFN|DFN)/.test(p.id) ? "QFN"
-            : /^SOT/.test(p.id) ? "SOT" : "SOIC",
+        type: ({DIP:"DIP",QFN:"QFN",SOT:"SOT"})[$("pkgType").value] || "SOIC",
         bodyW: nums[0], bodyL: nums[1] || nums[0], span: _n(p.span) || nums[0],
         pitch: _n(p.pitch), lead: _n(p.lead), auto: [] };
     }
     if (state.pins.filter(x => x.n !== 0).length !== state.pkgCustom.pins)
       resizePins(state.pkgCustom.pins);
     cpAuto();
-    $("cpType").value = state.pkgCustom.type || "SOIC";
     $("cpPins").value = state.pkgCustom.pins;
+    $("cpPins").step = state.pkgCustom.type === "QFN" ? 4 : 2;
+    $("cpPins").min = state.pkgCustom.type === "QFN" ? 8 : 4;
     $("cpBodyW").value = state.pkgCustom.bodyW;
     $("cpBodyL").value = state.pkgCustom.bodyL;
     $("cpSpan").value = state.pkgCustom.span;
@@ -689,8 +704,19 @@ function setLayout(key, val) {
 }
 
 /* ---------- Controls ---------- */
-for (const p of PACKAGES) $("pkg").add(new Option(`${p.id} (${p.pins} pins)`, p.id));
-$("pkg").add(new Option("Custom…", "Custom"));
+const PKG_TYPES = [...new Set(PACKAGES.map(p => p.type))];
+for (const t of PKG_TYPES) $("pkgType").add(new Option(t, t));
+function fillPkgVariants(type, keep) {
+  $("pkg").innerHTML = "";
+  for (const p of PACKAGES.filter(p => p.type === type))
+    $("pkg").add(new Option(`${p.id} (${p.pins} pins)`, p.id));
+  $("pkg").add(new Option("Custom…", "Custom"));
+  if (keep && [...$("pkg").options].some(o => o.value === keep)) $("pkg").value = keep;
+}
+$("pkgType").addEventListener("change", e => {
+  fillPkgVariants(e.target.value);
+  $("pkg").dispatchEvent(new Event("change"));
+});
 CATALOGUE.forEach(c => {
   const b = document.createElement("button");
   b.type = "button"; b.textContent = `${c.part} · ${c.pkg}`;
@@ -727,15 +753,11 @@ for (const [id, key] of [["cpPins","pins"],["cpBodyW","bodyW"],["cpBodyL","bodyL
     state.pkgCustom[key] = +e.target.value || 0;
     if (["bodyW","bodyL","span"].includes(key)) // typed = yours, no longer auto
       state.pkgCustom.auto = (state.pkgCustom.auto || []).filter(k => k !== key);
-    if (key === "pins" && state.pkgCustom.pins >= 2) { resizePins(state.pkgCustom.pins); buildPins(); }
+    if (key === "pins") { state.pkgCustom.pins = snapPins(state.pkgCustom.pins, state.pkgCustom.type);
+      resizePins(state.pkgCustom.pins); buildPins(); }
     syncCustomPkg(); render();
   });
-$("cpType").addEventListener("change", e => {
-  state.pkgCustom.type = e.target.value;
-  const f = CP_FAMILY[e.target.value];
-  state.pkgCustom.pitch = f.pitch; state.pkgCustom.lead = f.lead;
-  state.pkgCustom.auto = ["bodyW","bodyL","span"]; // family defaults again
-  syncCustomPkg(); render(); });
+
 $("noRemapView").addEventListener("change", e =>
   load({ ...state, view: e.target.checked ? "full" : "no-remap" }));
 $("showSpec").addEventListener("change", e => {
