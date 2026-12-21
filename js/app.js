@@ -1,5 +1,5 @@
 import { PACKAGES, CATALOGUE, blankPart, pkgById, DEFAULT_SETS, GENERIC_EXAMPLE, normalizeState } from "./data.js";
-import { renderSVG } from "./render.js";
+import { renderSVG, renderPackagePreview } from "./render.js";
 import { encodeState, decodeState } from "./codec.js";
 
 const $ = id => document.getElementById(id);
@@ -19,6 +19,7 @@ const setOf = name => (state.sets || []).find(s => s.name === name)
 
 function render() {
   $("chart").innerHTML = renderSVG(state, { view, query });
+  $("pkgPreview").innerHTML = renderPackagePreview(state);
   const p = state.pkg === "Custom" && state.pkgCustom
     ? { body:`${state.pkgCustom.bodyW} × ${state.pkgCustom.bodyL} mm`,
         span:`${state.pkgCustom.span} mm`, pitch:`${state.pkgCustom.pitch} mm`,

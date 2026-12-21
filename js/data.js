@@ -9,7 +9,7 @@ export const PACKAGES = [
   { id:"DIP-14", aliases:["PDIP-14"],       pins:14, sides:2, body:"6.35 × 19 mm", span:"7.62 mm rows", pitch:"2.54 mm", lead:"0.5 mm" },
   { id:"DIP-16", aliases:["PDIP-16"],       pins:16, sides:2, body:"6.35 × 19 mm", span:"7.62 mm rows", pitch:"2.54 mm", lead:"0.5 mm" },
   { id:"SOT-23-6",aliases:["SOT23-6"],      pins:6,  sides:2, body:"1.6 × 2.9 mm", span:"2.8 mm", pitch:"0.95 mm", lead:"0.4 mm" },
-  { id:"QFN-28", aliases:["QFN28"],         pins:28, sides:4, body:"4.0 × 4.0 mm", span:"—", pitch:"0.4 mm", lead:"0.2 mm", note:"4-sided layout coming" },
+  { id:"QFN-28", aliases:["QFN28"],         pins:28, sides:4, body:"4.0 × 4.0 mm", span:"4.0 mm", pitch:"0.4 mm", lead:"0.2 mm", note:"4-sided layout coming" },
 ];
 // Function sets: name -> block/text colors. Fully user-defined in the editor;
 // the renderer makes no assumption about any label (T1, T2, ... treated equal).

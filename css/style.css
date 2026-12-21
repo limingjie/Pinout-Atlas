@@ -266,3 +266,6 @@ body.comfortable .fnRow{min-height:40px}
 body.comfortable .rowTools,body.comfortable .fnChip button{opacity:1}
 body.comfortable details.step summary{padding:9px 14px;font-size:15px}
 body.comfortable input,body.comfortable select,body.comfortable button{font-size:14px;padding:7px 10px}
+
+#pkgPreview{max-width:340px;margin:4px 0}
+#pkgPreview svg{display:block}
