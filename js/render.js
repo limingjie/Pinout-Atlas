@@ -166,7 +166,9 @@ export function renderPackagePreview(state) {
     : pkgById(state.pkg);
   const _n = s => parseFloat(String(s).match(/[\d.]+/)?.[0] || 0);
   const bl = parseFloat(String(pkg.body).match(/[\d.]+/g)?.[1] || _n(pkg.body));
-  const S = Math.min(64, 380 / Math.max(_n(pkg.span) || _n(pkg.body), 1), 420 / Math.max(bl, 1));
+  const per0 = Math.max(1, Math.ceil((pkg.pins || state.pins.length) / 2));
+  const rowLen = Math.max(bl, (per0 - 1) * _n(pkg.pitch) + _n(pkg.lead));
+  const S = Math.min(64, 380 / Math.max(_n(pkg.span) || _n(pkg.body), 1), 420 / Math.max(rowLen, 1));
   const per = Math.max(1, Math.ceil((pkg.pins || state.pins.length) / 2));
   const w = bl * S + 280, h = (_n(pkg.span) || _n(pkg.body)) * S + 330;
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w.toFixed(0)} ${h.toFixed(0)}" width="100%">` + GRAD +
@@ -226,7 +228,7 @@ export function renderSVG(state, opts = {}) {
   const footY = bodyBottom + 20;
   const _n = s => parseFloat(String(s).match(/[\d.]+/)?.[0] || 0);
   const _bw = _n(pkg.body), _bl = parseFloat(String(pkg.body).match(/[\d.]+/g)?.[1] || _bw);
-  const footScale = Math.min(36, 400 / Math.max(_n(pkg.span), 1), 460 / Math.max(_bl, 1));
+  const footScale = Math.min(36, 400 / Math.max(_n(pkg.span), 1), 460 / Math.max(_bl, (Math.ceil(state.pins.length/2)-1)*_n(pkg.pitch)+_n(pkg.lead), 1));
   const footH = showFoot ? Math.max(_n(pkg.span), _bw) * footScale + 216 : 0;
   const legendY = footY + 26;
   const H = footY + Math.max(footH, 260) + 24;

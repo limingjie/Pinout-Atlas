@@ -536,8 +536,13 @@ function syncCustomPkg() {
   const custom = state.pkg === "Custom";
   $("customPkg").hidden = !custom;
   if (custom) {
-    state.pkgCustom = state.pkgCustom ||
-      { pins: state.pins.length, bodyW: 3.9, bodyL: 5.0, span: 6.0, pitch: 1.27, lead: 0.45 };
+    if (!state.pkgCustom) { // seed from the package being customized, pin 0 excluded
+      const p = pkgById(state.prevPkg || "SOP-8"), _n = s => parseFloat(String(s).match(/[\d.]+/)?.[0] || 0);
+      const nums = String(p.body).match(/[\d.]+/g).map(Number);
+      state.pkgCustom = { pins: state.pins.filter(x => x.n !== 0).length,
+        bodyW: nums[0], bodyL: nums[1] || nums[0], span: _n(p.span) || nums[0],
+        pitch: _n(p.pitch), lead: _n(p.lead) };
+    }
     $("cpPins").value = state.pkgCustom.pins;
     $("cpBodyW").value = state.pkgCustom.bodyW;
     $("cpBodyL").value = state.pkgCustom.bodyL;
@@ -573,7 +578,7 @@ $("marking").addEventListener("input", e => {
   state.logo = ""; render(); });
 $("spec").addEventListener("input", e => { state.spec = e.target.value; render(); });
 $("pkg").addEventListener("change", e => {
-  state.pkg = e.target.value;
+  state.prevPkg = state.pkg; state.pkg = e.target.value;
   if (state.pkg !== "Custom") resizePins(pkgById(state.pkg).pins);
   syncCustomPkg(); buildPins(); render();
 });
