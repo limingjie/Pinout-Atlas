@@ -594,7 +594,8 @@ function syncCustomPkg() {
 
 
 const growSpec = () => { const el = $("spec");
-  el.rows = Math.max(2, el.value.split("\n").length); };
+  el.style.height = "auto";
+  el.style.height = Math.max(44, el.scrollHeight + 2) + "px"; };
 const FONT_ROWS = [["title","Title","titleFs",104],["block","Block","blockFs",40],
                    ["spec","Spec","specFs",38],["silk","Silkscreen","silkFs",0]];
 let FONT_PRESETS = ["Condensed","Mono","Sans","Serif","Arial","Arial Narrow","Avenir Next","Avenir Next Condensed","DIN Condensed","Futura","Gill Sans","Helvetica","Helvetica Neue","Impact","Optima","Palatino","Times New Roman","Georgia","Verdana","Tahoma","Trebuchet MS","Courier New","Menlo","Monaco","Consolas","SF Mono","Roboto","Open Sans","Noto Sans","Noto Sans Condensed","Inter","IBM Plex Sans","IBM Plex Mono","Source Code Pro","JetBrains Mono"];
