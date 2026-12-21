@@ -669,7 +669,9 @@ function buildFontRows() {
     size.value = state.style?.[fsKey] ?? def; size.title = label + " pt" + (key==="silk" ? " (0=auto)" : "");
     size.addEventListener("input", () => {
       (state.style = state.style || {})[fsKey] = +size.value || undefined; render(); });
-    const pt = document.createElement("span"); pt.className = "muted"; pt.textContent = "pt";
+    const sizeWrap = document.createElement("span"); sizeWrap.className = "ptField";
+    const pt = document.createElement("span"); pt.textContent = "pt";
+    sizeWrap.append(size, pt);
     const bold = document.createElement("button"); bold.type = "button"; bold.textContent = "B";
     bold.className = "boldBtn" + (state.style?.bold?.[key] ? " on" : "");
     bold.title = "Bold";
@@ -677,7 +679,7 @@ function buildFontRows() {
       state.style = state.style || {}; state.style.bold = state.style.bold || {};
       state.style.bold[key] = !state.style.bold[key];
       bold.classList.toggle("on", !!state.style.bold[key]); render(); });
-    row.append(name, font, size, pt, bold); wrap.appendChild(row);
+    row.append(name, font, sizeWrap, bold); wrap.appendChild(row);
   }
 }
 $("localFonts").addEventListener("click", async () => {
