@@ -7,6 +7,7 @@
 // pre-cleanup localStorage draft so work in progress is not lost; it
 // is not a file/link format and can be deleted next release.
 import { PACKAGES, DEFAULT_SETS, LEAD_COLORS, PKG_COLORS, pkgById, epOf } from "./data.js";
+import { THEMES } from "./themes.js";
 
 export const SPACING_KEYS = ["top", "bottom", "side", "titleGap", "footerGap", "legendSpecGap"];
 export const DEFAULT_SPACING = { top: 50, bottom: 50, side: 50, titleGap: 50, footerGap: 50, legendSpecGap: 25 };
@@ -139,8 +140,9 @@ export function canonicalizeState(input) {
     errs.push(`Unknown lead color "${st.leadColor}". Use one of: ${Object.keys(LEAD_COLORS).join(", ")}.`);
   if (st.pkgColor != null && !(st.pkgColor in PKG_COLORS))
     errs.push(`Unknown package color "${st.pkgColor}". Use one of: ${Object.keys(PKG_COLORS).join(", ")}.`);
-  if (st.chartTheme != null && st.chartTheme !== 0)
-    errs.push(`Unsupported chart theme ${st.chartTheme}. This version only supports chartTheme 0 (Classic).`);
+  if (st.chartTheme != null && (!Number.isInteger(st.chartTheme) ||
+      st.chartTheme < 0 || st.chartTheme >= THEMES.length))
+    errs.push(`Unsupported chart theme ${st.chartTheme}. Use 0-${THEMES.length - 1} (${THEMES.map(t => t.name).join(", ")}).`);
   const style = {
     chipW: num(st.chipW, "chipW", 150, { exclusive: true }),
     chipH: num(st.chipH, "chipH", 50, { exclusive: true }),
@@ -157,7 +159,7 @@ export function canonicalizeState(input) {
     showSpec: bool(st.showSpec, "showSpec", true),
     spacing,
     footW: st.footW == null ? undefined : num(st.footW, "footW", undefined, { exclusive: true }),
-    chartTheme: 0,
+    chartTheme: st.chartTheme ?? 0,
   };
 
   // custom package: only meaningful (and only kept) for pkg "Custom"

@@ -3,6 +3,8 @@
 // anchored on one sub-row, rich-text chips, badges, dimension inset, legend.
 import { pkgById, DEFAULT_SETS, LEAD_COLORS, PKG_COLORS, activePins } from "./data.js";
 import { DEFAULT_SPACING } from "./format.js";
+import { themeByIndex, themeSetColor, mix } from "./themes.js";
+export { THEMES } from "./themes.js";
 export { LEAD_COLORS, PKG_COLORS };
 
 const FONT = "'Noto Sans','Helvetica Neue',Arial,sans-serif";
@@ -16,24 +18,71 @@ let LINE_H = 68, BADGE_R = 27; // scale with block height (see renderSVG)
 
 let SETS = DEFAULT_SETS;
 const setOf = name => SETS.find(s => s.name === name) || { name, bg:"#78909c", fg:"#ffffff" };
-function chip(x, cy, fn, dim) {
-  const { bg:fill, fg } = setOf(fn.cat);
-  const dash = fn.kind === "r" ? ` stroke="#222" stroke-width="2.5" stroke-dasharray="7 5"` : "";
-  let fs = BFS, total = fn.label.length * fs * .62;
+let THEME = themeByIndex(0);
+const REDACT = () => THEME.id === "redacted";
+// Redacted: labels are stripped, not covered — nothing leaks into the
+// exported SVG text/metadata. First function + GND stay readable.
+let redactKeep = new Set();
+function chip(x, cy, fn, dim, legend = false) {
+  const set = setOf(fn.cat);
+  const { bg:fill, fg, edge } = themeSetColor(THEME, set);
+  const redacted = REDACT() && !redactKeep.has(fn._src || fn);
+  const label = redacted ? "REDACTED" : fn.label;
+  const dash = fn.kind === "r" ? ` stroke="${THEME.ink}" stroke-width="2.5" stroke-dasharray="7 5"` : "";
+  const rx = THEME.rx === "pill" ? CHIP_H / 2 : THEME.rx;
+  let fs = BFS, total = label.length * fs * .62;
   if (total > CHIP_W - 14) { fs = Math.floor(fs * (CHIP_W - 14) / total); total = CHIP_W - 14; }
+  const y = cy - CHIP_H / 2;
+  const stroke = dash || (edge ? ` stroke="${edge}" stroke-width="3"`
+    : THEME.chipStroke ? ` stroke="${THEME.chipStroke}" stroke-width="${THEME.chipStrokeW || 2.5}"` : "");
+  let shape;
+  if (redacted)
+    shape = `<rect x="${x}" y="${y}" width="${CHIP_W}" height="${CHIP_H}" fill="#111"/>`;
+  else if (THEME.form === "studs" || THEME.form === "roundStuds") {
+    // Studs + block = one merged silhouette, one border (prototype v6).
+    const sw = CHIP_W * .22, sh = 12, x1 = x + CHIP_W * .16, x2 = x + CHIP_W * .62;
+    const r = THEME.form === "roundStuds" ? 14 : 0;
+    shape = THEME.form === "studs"
+      ? `<path d="M${x} ${y+CHIP_H} V${y} H${x1} V${y-sh} H${x1+sw} V${y} H${x2} V${y-sh} H${x2+sw} V${y} H${x+CHIP_W} V${y+CHIP_H} Z" fill="${fill}"${stroke}/>`
+      : `<path d="M${x} ${y+CHIP_H} V${y+r} Q${x} ${y} ${x+r} ${y} H${x1} a${sw/2} ${sh} 0 0 1 ${sw} 0 H${x2} a${sw/2} ${sh} 0 0 1 ${sw} 0 H${x+CHIP_W-r} Q${x+CHIP_W} ${y} ${x+CHIP_W} ${y+r} V${y+CHIP_H} Z" fill="${fill}"${stroke}/>`;
+  } else
+    shape = `<rect x="${x}" y="${y}" width="${CHIP_W}" height="${CHIP_H}" rx="${rx}" fill="${fill}"${stroke}/>`;
+  let extra = "";
+  if (!redacted && THEME.form === "glow")
+    extra = `<rect x="${x-5}" y="${y-5}" width="${CHIP_W+10}" height="${CHIP_H+10}" rx="${rx+5}" fill="none" stroke="${edge || fill}" stroke-width="3" opacity=".45"/>`;
+  if (!redacted && THEME.form === "sticky")
+    extra = `<rect x="${x}" y="${y}" width="${CHIP_W}" height="11" fill="${edge || fill}"/>` +
+      `<circle cx="${x+CHIP_W/2}" cy="${y+5}" r="6" fill="#c62828" stroke="#7f0000" stroke-width="1.5"/>`;
+  if (!redacted && THEME.form === "stripe")
+    extra = `<rect x="${x}" y="${y}" width="12" height="${CHIP_H}" fill="${edge || fill}"/>`;
+  if (!redacted && THEME.form === "strip") // pattern strip: colour never the only cue
+    extra = `<rect x="${x}" y="${y+CHIP_H-9}" width="${CHIP_W}" height="9" fill="url(#hcPat${(set.name.length) % 4})"/>`;
+  if (!redacted && THEME.form === "hatch")
+    extra = `<rect x="${x}" y="${y}" width="${CHIP_W}" height="${CHIP_H}" fill="url(#bwPat${(set.name.length) % 4})" opacity=".35"/>`;
+  const tilt = THEME.form === "sticky" ? ` transform="rotate(${((x + cy) % 3) - 1} ${x+CHIP_W/2} ${cy})"` : "";
+  const textFill = redacted ? "#ffffff" : fg;
   // anchor at the exact centre: estimating text width drifts off-centre
-  return `<g opacity="${dim ? .18 : 1}"><rect x="${x}" y="${cy-CHIP_H/2}" width="${CHIP_W}" height="${CHIP_H}" rx="9" fill="${fill}"${dash}/>` +
-    `<text x="${(x+CHIP_W/2).toFixed(0)}" y="${(cy+fs*.36).toFixed(0)}" text-anchor="middle" font-family="${BFONT}" font-weight="${boldOf(STATE,'block')}" font-size="${fs}" fill="${fg}">${esc(fn.label)}</text></g>`;
+  return `<g opacity="${dim ? .18 : 1}"${tilt}>${THEME.form === "glow" ? extra + shape : shape + extra}` +
+    `<text x="${(x+CHIP_W/2).toFixed(0)}" y="${(cy+fs*.36).toFixed(0)}" text-anchor="middle" font-family="${BFONT}" font-weight="${boldOf(STATE,'block')}" font-size="${fs}" fill="${textFill}">${esc(label)}</text></g>`;
 }
 function badge(cx, cy, b) {
-  // Badge colour always comes from its function set (canonical state
-  // guarantees cat); no per-badge fallback colours.
-  const text = b.badge;
-  const s = setOf(b.cat);
-  const fill = s.bg, fg = s.fg;
+  const set = setOf(b.cat);
+  const { bg:fill, fg } = themeSetColor(THEME, set);
+  const text = REDACT() ? "█" : b.badge;
   const bfs = BADGE_R * 26 / 27;
-  return `<circle cx="${cx}" cy="${cy}" r="${BADGE_R}" fill="${fill}"/>` +
-    `<text x="${cx}" y="${(cy+bfs*.35).toFixed(1)}" text-anchor="middle" font-family="${FONT}" font-size="${bfs.toFixed(1)}" font-weight="700" fill="${fg}">${esc(text)}</text>`;
+  const label = `<text x="${cx}" y="${(cy+bfs*.35).toFixed(1)}" text-anchor="middle" font-family="${FONT}" font-size="${bfs.toFixed(1)}" font-weight="700" fill="${REDACT() ? "#fff" : fg}">${esc(text)}</text>`;
+  if (REDACT()) return `<rect x="${cx-BADGE_R}" y="${cy-BADGE_R}" width="${BADGE_R*2}" height="${BADGE_R*2}" fill="#111"/>` + label;
+  if (THEME.badgeForm === "tile") // round 1x1 toy tile + raised stud
+    return `<circle cx="${cx}" cy="${cy}" r="${BADGE_R}" fill="${fill}"/>` +
+      `<circle cx="${cx}" cy="${cy}" r="${BADGE_R*.68}" fill="${mix(fill, "#ffffff", .22)}"/>` + label;
+  if (THEME.badgeForm === "jam")
+    return `<path d="M${cx-BADGE_R} ${cy} a${BADGE_R} ${BADGE_R*.85} 0 1 1 ${BADGE_R*2} 0 q-${BADGE_R*.4} ${BADGE_R*.5} -${BADGE_R} ${BADGE_R*.35} q-${BADGE_R*.6} ${BADGE_R*.15} -${BADGE_R} -${BADGE_R*.35} Z" fill="${fill}"/>` + label;
+  if (THEME.badgeForm === "ring") // jumper-wire ring with centre hole
+    return `<circle cx="${cx}" cy="${cy}" r="${BADGE_R}" fill="${fill}"/>` +
+      `<circle cx="${cx}" cy="${cy}" r="${BADGE_R*.38}" fill="${THEME.bg}"/>` + label;
+  if (THEME.badgeForm === "square")
+    return `<rect x="${cx-BADGE_R}" y="${cy-BADGE_R}" width="${BADGE_R*2}" height="${BADGE_R*2}" fill="${fill}" stroke="#000" stroke-width="3"/>` + label;
+  return `<circle cx="${cx}" cy="${cy}" r="${BADGE_R}" fill="${fill}"/>` + label;
 }
 // Lines for a pin = its rows. Badges sit at the beginning of a row,
 // a comment (longer text) only at the end, functions/spacers between.
@@ -44,7 +93,7 @@ function pinLines(pin, view) {
     badges: row.filter(b => b.badge || b.badgeSpacer),
     comment: row.find(b => b.comment)?.comment,
     fns: row.filter(b => !b.badge && !b.badgeSpacer && !b.comment)
-            .map((b, col) => ({ ...b, col }))
+            .map((b, col) => ({ ...b, col, _src: b }))
             .filter(b => b.spacer || view === "full" || b.kind !== "r"),
   }));
 }
@@ -132,7 +181,7 @@ function footprintGroup(pkg, label, per, bx, by, S, colors = {}) {
     if (pkg.sides === 4) per = Math.max(1, Math.round((pkg.pins || per * 2) / 4));
     const firstLead = bx + bw / 2 - (per - 1) * pitch * S / 2;
     const leadX = k => firstLead + k * pitch * S;
-    const dim = "#1e88c7", fs = DIM_FS, aw = 11, ah = 5, k = 1;
+    const dim = colors.dim || "#1e88c7", fs = DIM_FS, aw = 11, ah = 5, k = 1;
     const hDim = (x1, x2, y, label, below, anchor = "middle", lx = (x1+x2)/2) => {
       const narrow = x2 - x1 < 34;   // arrows outside, pointing in
       const line = narrow
@@ -262,8 +311,75 @@ const fontOf = (st, key, def="Sans") => fontFamily(st?.style?.fonts?.[key] || de
 const boldOf = (st, key) => (st?.style?.bold?.[key] ?? key !== "silk") ? "700" : "400"; // silkscreen normal by default, others bold
 let STATE = null;
 let TS = 1, BFS = 36, BFONT = "ui-monospace,Menlo,Consolas,monospace"; // text scale, one control for every text size
+
+const THEME_DEFS = `<defs>` +
+  [0,1,2,3].map(i => `<pattern id="hcPat${i}" width="12" height="12" patternUnits="userSpaceOnUse" patternTransform="rotate(${i*45})"><rect width="12" height="12" fill="#fff"/><rect width="6" height="12" fill="#000"/></pattern>` +
+    `<pattern id="bwPat${i}" width="10" height="10" patternUnits="userSpaceOnUse" patternTransform="rotate(${i*45})"><rect width="4" height="10" fill="#000"/></pattern>`).join("") +
+  `<pattern id="thGrid" width="56" height="56" patternUnits="userSpaceOnUse"><path d="M56 0H0V56" fill="none" stroke="#ffffff" stroke-opacity=".16" stroke-width="1.5"/></pattern>` +
+  `<pattern id="thHoles" width="42" height="42" patternUnits="userSpaceOnUse"><circle cx="21" cy="21" r="5" fill="#bdbdbd"/></pattern>` +
+  `<pattern id="thScan" width="8" height="8" patternUnits="userSpaceOnUse"><rect width="8" height="3" fill="#000" opacity=".35"/></pattern>` +
+  `<radialGradient id="thVig" cx=".5" cy=".42" r=".85"><stop offset=".55" stop-color="#fff" stop-opacity=".07"/><stop offset="1" stop-color="#000" stop-opacity=".38"/></radialGradient></defs>`;
+function themeDecor(x, w, h, titleY) {
+  const t = THEME, R = (rx, ry, rw, rh, fill, extra="") =>
+    `<rect x="${rx}" y="${ry}" width="${rw}" height="${rh}" fill="${fill}"${extra}/>`;
+  const frame = (c, inset, sw=3, dash="") =>
+    `<rect x="${x+inset}" y="${inset}" width="${w-inset*2}" height="${h-inset*2}" fill="none" stroke="${c}" stroke-width="${sw}"${dash ? ` stroke-dasharray="${dash}"` : ""}/>`;
+  switch (t.decor) {
+    case "blueprint": return R(x,0,w,h,"url(#thGrid)") + frame("#ffffff",18,4) + frame("#ffffff",34,1.5);
+    case "poster": return R(x,0,w,titleY+70,"#0a1226") + frame("#ffd54f",16,4);
+    case "pcb": return frame("#ffffff",20,3) +
+      `<text x="${x+44}" y="52" font-family="${MONO}" font-size="30" fill="#c8e6c9">U1</text>`;
+    case "scanlines": case "neon": return R(x,0,w,h,"url(#thScan)");
+    case "vignette": return R(x,0,w,h,"url(#thVig)");
+    case "datasheet": return R(x,0,w,14,"#263238") +
+      `<line x1="${x+40}" y1="${titleY+56}" x2="${x+w-40}" y2="${titleY+56}" stroke="#263238" stroke-width="3"/>` +
+      `<line x1="${x+40}" y1="${h-64}" x2="${x+w-40}" y2="${h-64}" stroke="#90a4ae" stroke-width="2"/>`;
+    case "schematic": return frame("#b71c1c",18,2.5) +
+      `<text x="${x+w-44}" y="${h-40}" text-anchor="end" font-family="${MONO}" font-size="28" fill="#b71c1c">Rev A</text>`;
+    case "swiss": return R(x+40,18,120,14,"#d32f2f") +
+      `<line x1="${x+40}" y1="${titleY+52}" x2="${x+w-40}" y2="${titleY+52}" stroke="#111" stroke-width="2"/>`;
+    case "github": return frame(t.muted,14,2);
+    case "scope": case "night": return R(x,0,w,h,"url(#thGrid)") + frame(t.muted,22,2.5);
+    case "notebook": { let holes = "";
+      for (let y = 110; y < h - 60; y += 190)
+        holes += `<circle cx="${x+34}" cy="${y}" r="17" fill="#e0e0e0" stroke="#bdbdbd" stroke-width="2"/>`;
+      let lines = "";
+      for (let y = 150; y < h - 40; y += 68)
+        lines += `<line x1="${x+72}" y1="${y}" x2="${x+w-24}" y2="${y}" stroke="#90caf9" stroke-width="2"/>`;
+      return lines + `<line x1="${x+64}" y1="0" x2="${x+64}" y2="${h}" stroke="#ef9a9a" stroke-width="3"/>` +
+        `<line x1="${x+74}" y1="0" x2="${x+74}" y2="${h}" stroke="#ef9a9a" stroke-width="3"/>` + holes; }
+    case "retro": return frame("#8d6e63",22,3,"14 8") +
+      `<g transform="rotate(-8 ${x+w-260} 120)"><rect x="${x+w-430}" y="76" width="340" height="88" fill="none" stroke="#b71c1c" stroke-width="5"/><text x="${x+w-260}" y="136" text-anchor="middle" font-family="${MONO}" font-weight="700" font-size="44" fill="#b71c1c">ARCHIVE</text></g>`;
+    case "brick": return R(x,0,w,26,t.dim);
+    case "postit": return R(x,0,w,titleY+64,"#ffe082") +
+      `<path d="M${x+w-190} ${h} L${x+w} ${h-190} L${x+w} ${h} Z" fill="#f9a825"/>` +
+      `<path d="M${x+w-190} ${h} Q${x+w-60} ${h-60} ${x+w} ${h-190} L${x+w} ${h} Z" fill="#fffde7" opacity=".75"/>`;
+    case "cork": return frame("#6d4c41",0,34);
+    case "bread": return frame("#b26a2b",10,26) +
+      [0.18,0.42,0.66,0.86].map(f => `<ellipse cx="${x+w*f}" cy="30" rx="17" ry="8" fill="#ffe0b2" transform="rotate(24 ${x+w*f} 30)"/>`).join("");
+    case "breadboard": return R(x,0,w,h,"url(#thHoles)") +
+      R(x+30,26,w*.32,10,"#c62828") + R(x+w*.68,26,w*.32-30,10,"#c62828") +
+      R(x+30,48,w*.32,10,"#1565c0") + R(x+w*.68,48,w*.32-30,10,"#1565c0") +
+      R(x+30,h-58,w-60,10,"#1565c0") + R(x+30,h-36,w-60,10,"#c62828") +
+      `<text x="${x+44}" y="20" font-family="${MONO}" font-size="24" fill="#c62828">+</text><text x="${x+w-60}" y="20" font-family="${MONO}" font-size="24" fill="#1565c0">−</text>`;
+    case "redacted": { const stamp = (cx, cy, txt, rot) =>
+        `<g transform="rotate(${rot} ${cx} ${cy})"><rect x="${cx-260}" y="${cy-52}" width="520" height="104" fill="none" stroke="#b71c1c" stroke-width="6"/><text x="${cx}" y="${cy+20}" text-anchor="middle" font-family="${MONO}" font-weight="700" font-size="58" fill="#b71c1c">${txt}</text></g>`;
+      return frame("#616161",20,2.5) + stamp(x+w-330, 120, "TOP SECRET", -7) +
+        stamp(x+300, h-72, "EYES ONLY", 5); }
+    default: return "";
+  }
+}
+
 export function renderSVG(state, opts = {}) {
   TS = 1; STATE = state;
+  THEME = themeByIndex(state.style?.chartTheme ?? 0);
+  redactKeep = new Set();
+  if (REDACT()) { // keep first function + any GND readable, strip the rest
+    let kept = false;
+    for (const pin of state.pins || []) for (const row of pin.rows || [])
+      for (const b of row) if (b.label && (!kept || b.label === "GND")) {
+        redactKeep.add(b); kept = true; }
+  }
   BFS = (state.style?.blockFs || 36) * TS;
   BFONT = fontFamily(state.style?.fonts?.block || "Mono");
   const view = opts.view || state.view || "full";
@@ -322,7 +438,7 @@ export function renderSVG(state, opts = {}) {
   LINE_H = Math.max(68, CHIP_H + 14);          // rows never overlap tall blocks
   BADGE_R = Math.min(27, CHIP_H / 2);          // badges never exceed block height
   const titleFs = Math.round(Math.min(state.style?.titleFs || 100, 1500 / Math.max(1, String(state.part).length) / .52) * TS);
-  const specLines = state.style?.showSpec === false ? [] : String(state.spec || "").split("\n").filter(s => s.trim());
+  const specLines = state.style?.showSpec === false ? [] : REDACT() ? ["SPECIFICATION WITHHELD PENDING CLEARANCE"] : String(state.spec || "").split("\n").filter(s => s.trim());
   const specFs = Math.round(Math.min(state.style?.specFs || 36, 1500 / Math.max(1, ...specLines.map(s=>s.length), 1) / .30) * TS);
   const specLineH = Math.max(52, Math.ceil(specFs * 1.35));
   const specTotalW = Math.max(0, ...specLines.map(s => s.length)) * specFs * 0.52;
@@ -362,7 +478,7 @@ export function renderSVG(state, opts = {}) {
   const pkgW = 2 * Math.round((isQFN ? Math.max(420, qfnSd * 95)
     : Math.max(150, Math.min(300, (pkgBot - pkgTop) * (_bw / Math.max(_bl, .1))))) / 2);
   let pkgX = W/2 - pkgW/2;
-  const silk = [...(state.marking || []), ...(state.logo ? [state.logo] : [])].filter(Boolean);
+  const silk = REDACT() ? [state.part] : [...(state.marking || []), ...(state.logo ? [state.logo] : [])].filter(Boolean);
   const silkRot = state.style?.silkRot ?? 90; // default 90° CW
   const vertical = silkRot % 180 !== 0;
   const silkFs = Math.max(16, Math.min(state.style?.silkFs || 54,
@@ -438,10 +554,16 @@ export function renderSVG(state, opts = {}) {
   // whenever legend+spec is the taller column)
   const legendSpecY = footY + (footerH - legendSpecH) / 2;
   const H = Math.ceil((footerH ? footY + footerH + SP.bottom : pinoutBottom + SP.bottom) + brandExtra);
+  const cropX0 = contentX - sideMargin, cropW0 = W - cropX0 * 2;
+  const titleY = SP.top + titleFs * 0.72;
   const out = [`<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">`,
-    `<title>${esc(state.part)} pinout (${esc(state.pkg)})</title>`,
-    `<rect width="${W}" height="${H}" fill="none"/>`, GRAD];
-  out.push(`<text x="${W/2}" y="${SP.top + titleFs * 0.72}" text-anchor="middle" font-family="${fontOf(state,'title')}" font-weight="${boldOf(state,'title')}" font-size="${titleFs}" fill="#111" letter-spacing="-3">${esc(state.part)}</text>`);
+    `<title>${esc(state.part)} pinout (${esc(state.pkg)})</title>`, GRAD, THEME_DEFS,
+    `<rect x="${cropX0}" y="0" width="${cropW0}" height="${H}" fill="${THEME.bg}"/>`,
+    themeDecor(cropX0, cropW0, H, titleY)];
+  { const left = THEME.title.align === "left";
+    const fam = THEME.title.font === "serif" ? "Georgia,serif"
+      : THEME.title.font === "mono" ? MONO : fontOf(state, 'title');
+    out.push(`<text x="${left ? contentX : W/2}" y="${titleY}" text-anchor="${left ? "start" : "middle"}" font-family="${fam}" font-weight="${boldOf(state,'title')}" font-size="${titleFs}" fill="${THEME.ink}" letter-spacing="-3">${esc(state.part)}</text>`); }
   const drawPin = (pin, i, side) => {
     const lines = linesOf(pin);
     const leadIdx = Math.max(0, lines.findIndex(l => l.badges.length));
@@ -455,12 +577,12 @@ export function renderSVG(state, opts = {}) {
       ? fn0 - col * PITCH()
       : W - (fn0 - col * PITCH()) - CHIP_W;
     lines.forEach((ln, li) => {
-      const fill = lines.length > 1 && li % 2 === 0 ? "#d9d9d9" : "#e6e6e6";
+      const fill = lines.length > 1 && li % 2 === 0 ? THEME.bandAlt : THEME.band;
       const cols = Math.max(1, ln.fns.reduce((m,f)=>Math.max(m,f.col+1),0));
       const cw = ln.comment ? CHIP_W + 14 : 0;
       const ext = Math.max((bandEndL - fn0 - CHIP_W) + CHIP_W + (cols - 1) * PITCH() + cw + 14, badgeReserve * BP + 60);
       const ex0 = bx0, ex1 = bx1; // all pin bands same width: longest extent
-      if (state.showPinBands !== false) out.push(`<rect x="${ex0.toFixed(0)}" y="${(top+li*LINE_H).toFixed(0)}" width="${(ex1-ex0).toFixed(0)}" height="${LINE_H}" fill="${fill}"/>`);
+      if (state.showPinBands !== false) out.push(`<rect x="${ex0.toFixed(0)}" y="${(top+li*LINE_H).toFixed(0)}" width="${(ex1-ex0).toFixed(0)}" height="${LINE_H}" fill="${fill}"${THEME.bandStroke ? ` stroke="${THEME.bandStroke}" stroke-width="2"` : ""}/>`);
       const cy = top + li * LINE_H + LINE_H / 2;
       ln.badges.forEach((b, j) => { if (b.badgeSpacer) return; out.push(badge(
         side === "L" ? badge0 - j * BP
@@ -475,8 +597,9 @@ export function renderSVG(state, opts = {}) {
       if (ln.comment) {
         const w = CHIP_W;
         const x = side === "L" ? fnX(lastCol + 1) + CHIP_W - w : fnX(lastCol + 1);
-        out.push(`<rect x="${x}" y="${cy-CHIP_H/2}" width="${w}" height="${CHIP_H}" rx="10" fill="#fff" stroke="#bbb" stroke-width="2"/>` +
-          `<text x="${x+w/2}" y="${cy+13}" text-anchor="middle" font-family="${BFONT}" font-size="${Math.min(Math.round(36*TS), Math.floor((w-14)/(ln.comment.length*.62)))}" fill="#555">${esc(ln.comment)}</text>`);
+        const cLabel = REDACT() ? "REDACTED" : ln.comment;
+        out.push(`<rect x="${x}" y="${cy-CHIP_H/2}" width="${w}" height="${CHIP_H}" rx="${THEME.rx === "pill" ? CHIP_H/2 : Math.min(THEME.rx,10)}" fill="${REDACT() ? "#111" : THEME.bg}" stroke="${THEME.muted}" stroke-width="2"/>` +
+          `<text x="${x+w/2}" y="${cy+13}" text-anchor="middle" font-family="${BFONT}" font-size="${Math.min(Math.round(36*TS), Math.floor((w-14)/(cLabel.length*.62)))}" fill="${REDACT() ? "#fff" : THEME.muted}">${esc(cLabel)}</text>`);
       }
     });
     const ly = leadY(i);
@@ -497,17 +620,18 @@ export function renderSVG(state, opts = {}) {
       const nx = side === "L" ? bandEndL + 38 : W - bandEndL - 38;
       const bendX = side === "L" ? ex - Math.abs(ly - ey) : ex + Math.abs(ly - ey);
       const pts = `${nx},${ly} ${bendX.toFixed(0)},${ly} ${ex.toFixed(0)},${ey.toFixed(0)}`;
-      out.push(`<polyline points="${pts}" fill="none" stroke="#888" stroke-width="2.5"/>` +
-        `<circle cx="${nx}" cy="${ly}" r="24" fill="#fff" stroke="#888" stroke-width="2"/>` +
-        `<text x="${nx}" y="${ly+11}" text-anchor="middle" font-family="${FONT}" font-size="${Math.round(28*TS)}" fill="#111">${pin.n}</text>`);
+      const pLabel = REDACT() && pin.n % 2 === 0 ? "█" : pin.n;
+      out.push(`<polyline points="${pts}" fill="none" stroke="${THEME.muted}" stroke-width="2.5"/>` +
+        `<circle cx="${nx}" cy="${ly}" r="24" fill="${REDACT() && pin.n % 2 === 0 ? "#111" : THEME.bg}" stroke="${THEME.muted}" stroke-width="2"/>` +
+        `<text x="${nx}" y="${ly+11}" text-anchor="middle" font-family="${FONT}" font-size="${Math.round(28*TS)}" fill="${REDACT() && pin.n % 2 === 0 ? "#fff" : THEME.ink}">${pLabel}</text>`);
       return { top, lines };
     }
     if (side === "L")
-      out.push(`<rect x="${bandEndL.toFixed(0)}" y="${ly-stubH/2}" width="${stubW}" height="${stubH}" fill="${leadFill(state)}"/>` +
-        `<text x="${(bandEndL+stubW/2).toFixed(0)}" y="${ly+11}" text-anchor="middle" font-family="${FONT}" font-size="${Math.round(30*TS)}" fill="#111">${pin.n}</text>`);
+      out.push(`<rect x="${bandEndL.toFixed(0)}" y="${ly-stubH/2}" width="${stubW}" height="${stubH}" fill="${THEME.lead || leadFill(state)}"/>` +
+        `<text x="${(bandEndL+stubW/2).toFixed(0)}" y="${ly+11}" text-anchor="middle" font-family="${FONT}" font-size="${Math.round(30*TS)}" fill="${THEME.lead ? THEME.ink : "#111"}">${REDACT() && pin.n % 2 === 0 ? "█" : pin.n}</text>`);
     else
-      out.push(`<rect x="${(pkgX+pkgW).toFixed(0)}" y="${ly-stubH/2}" width="${stubW}" height="${stubH}" fill="${leadFill(state)}"/>` +
-        `<text x="${(pkgX+pkgW+stubW/2).toFixed(0)}" y="${ly+11}" text-anchor="middle" font-family="${FONT}" font-size="${Math.round(30*TS)}" fill="#111">${pin.n}</text>`);
+      out.push(`<rect x="${(pkgX+pkgW).toFixed(0)}" y="${ly-stubH/2}" width="${stubW}" height="${stubH}" fill="${THEME.lead || leadFill(state)}"/>` +
+        `<text x="${(pkgX+pkgW+stubW/2).toFixed(0)}" y="${ly+11}" text-anchor="middle" font-family="${FONT}" font-size="${Math.round(30*TS)}" fill="${THEME.lead ? THEME.ink : "#111"}">${REDACT() && pin.n % 2 === 0 ? "█" : pin.n}</text>`);
     return { top, lines };
   };
   const drawn = {};
@@ -518,7 +642,7 @@ export function renderSVG(state, opts = {}) {
     const chips = fns.length ? fns : [{ label:"GND", cat:"Ground" }];
     const totalW = chips.length * PITCH() - GAP;
     if (state.showPinBands !== false)
-      out.push(`<rect data-pin0-band="1" x="${(W/2 - totalW/2 - 14).toFixed(0)}" y="${gndBandTop.toFixed(0)}" width="${totalW + 28}" height="${LINE_H}" fill="#e6e6e6"/>`);
+      out.push(`<rect data-pin0-band="1" x="${(W/2 - totalW/2 - 14).toFixed(0)}" y="${gndBandTop.toFixed(0)}" width="${totalW + 28}" height="${LINE_H}" fill="${THEME.band}"/>`);
     chips.forEach((fn, i) =>
       out.push(chip(W/2 - totalW/2 + i * PITCH(), gndCy, fn,
         query && !(fn.label.toLowerCase().includes(query) || (fn.cat||"").toLowerCase().includes(query)))));
@@ -532,26 +656,26 @@ export function renderSVG(state, opts = {}) {
     ? `<polygon points="${W/2},${midY-pkgW/2} ${W/2+pkgW/2},${midY} ${W/2},${midY+pkgW/2} ${W/2-pkgW/2},${midY}" fill="${pkgFill(state)}"/>`
     : /^DIP/i.test(state.pkg)
       ? (() => { const nr = Math.min(34, pkgW/5);
-          return `<path d="M ${pkgX} ${pkgTop} H ${W/2-nr} A ${nr} ${nr} 0 0 0 ${W/2+nr} ${pkgTop} H ${pkgX+pkgW} V ${pkgBot} H ${pkgX} Z" fill="${pkgFill(state)}"/>`; })()
-      : `<rect x="${pkgX}" y="${pkgTop}" width="${pkgW}" height="${pkgBot-pkgTop}" fill="${pkgFill(state)}"/>`) +
+          return `<path d="M ${pkgX} ${pkgTop} H ${W/2-nr} A ${nr} ${nr} 0 0 0 ${W/2+nr} ${pkgTop} H ${pkgX+pkgW} V ${pkgBot} H ${pkgX} Z" fill="${THEME.body || pkgFill(state)}"/>`; })()
+      : `<rect x="${pkgX}" y="${pkgTop}" width="${pkgW}" height="${pkgBot-pkgTop}" fill="${THEME.body || pkgFill(state)}"/>`) +
     (isQFN
-      ? `<circle cx="${(W/2 - pkgW/2 + pkgW/2/14 + 26).toFixed(0)}" cy="${(midY + pkgW/2/14 - 26).toFixed(0)}" r="14" fill="${silkFill(state)}"/>`
+      ? `<circle cx="${(W/2 - pkgW/2 + pkgW/2/14 + 26).toFixed(0)}" cy="${(midY + pkgW/2/14 - 26).toFixed(0)}" r="14" fill="${THEME.body ? "#ffffff" : silkFill(state)}"/>`
       : /^DIP/i.test(pkg.id) ? ""
-      : `<circle cx="${pkgX+34}" cy="${pkgTop+34}" r="14" fill="${silkFill(state)}"/>`) +
+      : `<circle cx="${pkgX+34}" cy="${pkgTop+34}" r="14" fill="${THEME.body ? "#ffffff" : silkFill(state)}"/>`) +
     `<g transform="rotate(${(isQFN ? 45 : 0) + silkRot} ${W/2} ${midY})">` +
-    silk.map((m,i) => `<text x="${W/2}" y="${(midY + (i-(silk.length-1)/2)*silkFs*1.25 + silkFs*.36).toFixed(0)}" text-anchor="middle" font-family="${fontOf(state,'silk','Mono')}" font-weight="${boldOf(state,'silk')}" font-size="${silkFs.toFixed(0)}" fill="${silkFill(state)}">${esc(m)}</text>`).join("") +
+    silk.map((m,i) => `<text x="${W/2}" y="${(midY + (i-(silk.length-1)/2)*silkFs*1.25 + silkFs*.36).toFixed(0)}" text-anchor="middle" font-family="${fontOf(state,'silk','Mono')}" font-weight="${boldOf(state,'silk')}" font-size="${silkFs.toFixed(0)}" fill="${THEME.body ? "#ffffff" : silkFill(state)}">${esc(m)}</text>`).join("") +
     `</g>`);
   if (gndBottom) {
     const chipTop = gndCy - CHIP_H / 2, midY0 = (pkgBot + chipTop) / 2;
-    out.push(`<line data-pin0-line="1" x1="${W/2}" y1="${pkgBot}" x2="${W/2}" y2="${chipTop.toFixed(0)}" stroke="#888" stroke-width="2.5" stroke-dasharray="7 5"/>` +
-      `<circle data-pin0-circle="1" cx="${W/2}" cy="${midY0.toFixed(1)}" r="24" fill="#fff" stroke="#888" stroke-width="2"/>` +
-      `<text x="${W/2}" y="${(midY0 + 11).toFixed(1)}" text-anchor="middle" font-family="${FONT}" font-size="${Math.round(30*TS)}" fill="#111">0</text>`);
+    out.push(`<line data-pin0-line="1" x1="${W/2}" y1="${pkgBot}" x2="${W/2}" y2="${chipTop.toFixed(0)}" stroke="${THEME.muted}" stroke-width="2.5" stroke-dasharray="7 5"/>` +
+      `<circle data-pin0-circle="1" cx="${W/2}" cy="${midY0.toFixed(1)}" r="24" fill="${THEME.bg}" stroke="${THEME.muted}" stroke-width="2"/>` +
+      `<text x="${W/2}" y="${(midY0 + 11).toFixed(1)}" text-anchor="middle" font-family="${FONT}" font-size="${Math.round(30*TS)}" fill="${THEME.ink}">0</text>`);
   }
   if (showFoot)
     out.push(`<g transform="translate(${footX} ${footY.toFixed(1)}) scale(${footK})">` +
       footprintGroup(pkg, pkg.id || state.pkg, Math.max(1, Math.ceil((pkg.pins || half * 2) / 2)),
         box.left, box.top, box.S,
-        { lead:leadFill(state), pkg:pkgFill(state), silk:silkFill(state) }) + "</g>");
+        { lead:THEME.lead || leadFill(state), pkg:THEME.body || pkgFill(state), silk:THEME.body ? "#ffffff" : silkFill(state), dim:THEME.dim || undefined }) + "</g>");
   // Legend/spec: beside the package, vertically centred in the footer;
   // left origin and right edge are the exact content edges, centre is the
   // beside-area centre.
@@ -564,26 +688,26 @@ export function renderSVG(state, opts = {}) {
                                : areaL + Math.max(0, (areaW - rowW) / 2)) + col * PITCH();
     const y = legendSpecY + row * (CHIP_H + GAP), cy = y + CHIP_H / 2;
     out.push(it.remap
-      ? `<rect x="${x.toFixed(0)}" y="${y.toFixed(0)}" width="${CHIP_W}" height="${CHIP_H}" rx="9" fill="#fff" stroke="#222" stroke-width="2.5" stroke-dasharray="7 5"/>` +
-        `<text x="${(x+CHIP_W/2).toFixed(0)}" y="${(cy+40*.36).toFixed(1)}" text-anchor="middle" font-family="${FONT}" font-size="40" fill="#111">Remap</text>`
-      : chip(x, cy, it, false));
+      ? `<rect x="${x.toFixed(0)}" y="${y.toFixed(0)}" width="${CHIP_W}" height="${CHIP_H}" rx="${THEME.rx === "pill" ? CHIP_H/2 : THEME.rx}" fill="${REDACT() ? "#111" : THEME.bg}" stroke="${THEME.ink}" stroke-width="2.5" stroke-dasharray="7 5"/>` +
+        `<text x="${(x+CHIP_W/2).toFixed(0)}" y="${(cy+40*.36).toFixed(1)}" text-anchor="middle" font-family="${FONT}" font-size="40" fill="${REDACT() ? "#fff" : THEME.ink}">${REDACT() ? "REDACTED" : "Remap"}</text>`
+      : chip(x, cy, it, false, true));
   });
   const specTop = legendSpecY + (legendH ? legendH + SP.legendSpecGap : 0);
   const specX = lpos === "left" ? areaL : lpos === "right" ? areaR : (areaL + areaR) / 2;
   const specAnchor = lpos === "left" ? "start" : lpos === "right" ? "end" : "middle";
   specLines.forEach((line, i) =>
-    out.push(`<text x="${specX.toFixed(0)}" y="${(specTop + specFs * 0.72 + i * specLineH).toFixed(1)}" text-anchor="${specAnchor}" font-family="${fontOf(state,'spec')}" font-weight="${boldOf(state,'spec')}" font-size="${specFs}" fill="#111">${esc(line)}</text>`));
+    out.push(`<text x="${specX.toFixed(0)}" y="${(specTop + specFs * 0.72 + i * specLineH).toFixed(1)}" text-anchor="${specAnchor}" font-family="${fontOf(state,'spec')}" font-weight="${boldOf(state,'spec')}" font-size="${specFs}" fill="${THEME.ink}">${esc(line)}</text>`));
   if (showBrand) { // centred as one unit: icon + gap + text (0.55em/char est.)
     const fs = brandFs, totalW = fs * 8, x0 = W / 2 - totalW / 2;
     const pb = Math.max(10, Math.min(34, (SP.bottom + brandExtra - fs) / 2));
-    const y0 = H - pb - fs, k = fs / 64, c = "#90a4ae";
+    const y0 = H - pb - fs, k = fs / 64, c = THEME.muted;
     const r = (x, y, w, h, fill = c, extra = "") =>
       `<rect x="${(x0 + x * k).toFixed(1)}" y="${(y0 + y * k).toFixed(1)}" width="${(w * k).toFixed(1)}" height="${(h * k).toFixed(1)}" fill="${fill}"${extra}/>`;
     const pins = [15.5, 29.5, 43.5].map(v =>
       r(v, 10, 5, 7) + r(v, 47, 5, 7) + r(10, v, 7, 5) + r(47, v, 7, 5)).join("");
     out.push(`<g data-brand="1" opacity=".92">${pins}` +
       r(17, 17, 30, 30, c, ` rx="${(4 * k).toFixed(1)}"`) +
-      `<circle cx="${(x0 + 24 * k).toFixed(1)}" cy="${(y0 + 24 * k).toFixed(1)}" r="${(4 * k).toFixed(1)}" fill="#fff"/>` +
+      `<circle cx="${(x0 + 24 * k).toFixed(1)}" cy="${(y0 + 24 * k).toFixed(1)}" r="${(4 * k).toFixed(1)}" fill="${THEME.bg}"/>` +
       `<text x="${(x0 + fs * 1.4).toFixed(1)}" y="${(y0 + fs / 2).toFixed(1)}" dominant-baseline="central" font-family="${FONT}" font-weight="600" font-size="${fs}" fill="${c}">Pinout Atlas</text></g>`);
   }
   out.push("</svg>");
@@ -596,7 +720,6 @@ export function renderSVG(state, opts = {}) {
     (gndBottom ? ` data-pin0-cy="${gndCy.toFixed(1)}" data-pin0-band-top="${gndBandTop.toFixed(1)}"` : "") +
     ` data-footer-h="${footerH.toFixed(1)}" data-legend-spec-y="${legendSpecY.toFixed(1)}"` +
     (showBrand ? ` data-brand-fs="${brandFs}"` : "") +
-    ` data-legend-spec-h="${legendSpecH.toFixed(1)}">`;
-  out.splice(2, 0, `<rect x="${cropX}" y="0" width="${cropW}" height="${H}" fill="#ffffff"/>`);
+    ` data-legend-spec-h="${legendSpecH.toFixed(1)}" data-chart-theme="${THEME.id}">`;
   return out.join("\n");
 }

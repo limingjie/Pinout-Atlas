@@ -11,11 +11,12 @@
 // spacing6 = [top, bottom, side, titleGap, footerGap, legendSpecGap]
 // Flags: 1 hideFootprint, 2 hideLegend, 4 hideGndPad, 8 hidePinBands,
 //        16 ep, 32 hideBrand (brand default on).
-// chartTheme slot is reserved: 0 = Classic, no other value yet, no UI.
+// chartTheme: index into js/themes.js THEMES (0 = Signature); append only.
 // DEFAULT_SETS order, package ids, color names and custom-package
 // type order are frozen wire vocabulary — append only (see data.js).
 import { DEFAULT_SETS } from "./data.js";
 import { canonicalizeState, SPACING_KEYS, DEFAULT_SPACING, CUSTOM_PKG_TYPES, CUSTOM_AUTO_KEYS } from "./format.js";
+import { THEMES } from "./themes.js";
 
 const b64url = buf => {
   const bytes = new Uint8Array(buf);
@@ -114,7 +115,8 @@ export function unpack(a) {
       ![0, 1].includes(layout[2])) bad("layout");
   if (spacing6 !== 0 && (!Array.isArray(spacing6) || spacing6.length !== 6 ||
       spacing6.some(v => !isNum(v) || v < 0))) bad("spacing");
-  if (chartTheme !== 0) bad(`chart theme ${chartTheme} is not supported yet`);
+  if (!Number.isInteger(chartTheme) || chartTheme < 0 || chartTheme >= THEMES.length)
+    bad(`chart theme ${chartTheme} is not supported`);
 
   let sets;
   if (setsRaw === 0) sets = structuredClone(DEFAULT_SETS);

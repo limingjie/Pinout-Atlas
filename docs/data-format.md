@@ -59,7 +59,7 @@ Style slots:
                                          // [top, bottom, side, titleGap,
                                          //  footerGap, legendSpecGap]
  footW,                                  // 0 = auto (content width / 6)
- chartTheme]                             // reserved: 0 = Classic only, no UI yet
+ chartTheme]                             // index into js/themes.js THEMES (0 = Signature)
 ```
 
 v1 defaults: blocks 150×50, lead Silver, package Black, silkscreen

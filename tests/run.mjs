@@ -11,6 +11,7 @@ const CATALOGUE = EXAMPLE_INDEX.map(c =>
 const byPart = part => CATALOGUE.find(p => p.part === part);
 import { renderSVG, renderPackagePreview, footprintBox } from "../js/render.js";
 import { pack, unpack, encodeState, decodeState } from "../js/codec.js";
+import { THEMES, themeSetColor, contrast } from "../js/themes.js";
 
 let passed = 0, failed = 0;
 const test = (name, fn) => Promise.resolve()
@@ -188,7 +189,7 @@ await test("2026-12-22 defaults: Title/Block/Spec bold, silk normal, blocks 150x
   const back = await decodeState(await encodeState(regular));
   assert.equal(back.style.bold.block, false, "all-regular survives link");
   assert.equal(back.style.silkRot, 0, "silk 0 survives link");
-  assert.equal(pack(s)[6][14], 0, "chartTheme slot reserved 0");
+  assert.equal(pack(s)[6][14], 0, "chartTheme slot 0 = Signature");
   assert.equal(pack(s).length, 12, "p3 tuple has no annotations slot");
 });
 await test("alignment geometry: margins, package width, legend area, vertical centre", () => {
@@ -548,7 +549,7 @@ await test("malformed p3 payloads rejected with damaged-link errors", async () =
   const s = canonicalizeState(structuredClone(GENERIC_EXAMPLE));
   const mutations = [
     a => { a[6] = a[6].slice(0, 5); },                 // short style
-    a => { a[6][14] = 1; },                            // chartTheme unsupported
+    a => { a[6][14] = 99; },                           // chartTheme unsupported
     a => { a[7] = 64; },                               // flags out of range
     a => { a[8] = [999]; },                            // set index
     a => { a[8] = -1 << 25; },                         // set mask bits
@@ -597,6 +598,70 @@ await test("MIT license present; schema doc present", () => {
     new URL("../docs/pinout-atlas-v1.schema.json", import.meta.url), "utf8"));
   assert.equal(schema.properties.format.const, "pinout-atlas");
   assert.equal(schema.properties.version.const, 1);
+});
+
+await test("chart themes: all 25 render distinct, codec/JSON round-trip, contrast", async () => {
+  assert.equal(THEMES.length, 25);
+  assert.deepEqual(THEMES.map(t => t.name),
+    ["Signature","Datasheet","Blueprint","Poster","PCB","Terminal","Dark Studio",
+     "Schematic","Neon","Swiss","GitHub Light","GitHub Dark","Oscilloscope",
+     "Night Vision","Paper Notebook","High-Contrast","Retro","Brick","Round Brick",
+     "Print B/W","Post-it","Post-it Board","Bread","Breadboard","Redacted"]);
+  const svgs = new Set();
+  for (let i = 0; i < THEMES.length; i++) {
+    const s = canonicalizeState(structuredClone(GENERIC_EXAMPLE));
+    s.style.chartTheme = i;
+    const svg = renderSVG(s);
+    assert(svg.includes(`data-chart-theme="${THEMES[i].id}"`), THEMES[i].name + " marker");
+    svgs.add(svg);
+    assert.equal(pack(s)[6][14], i, THEMES[i].name + " codec slot");
+    assert.equal((await decodeState(await encodeState(s))).style.chartTheme, i,
+      THEMES[i].name + " link round-trip");
+    assert.equal(parseJsonV1(jsonV1Text(s)).style.chartTheme, i,
+      THEMES[i].name + " JSON round-trip");
+    assert.equal(renderSVG(await decodeState(await encodeState(s))), svg,
+      THEMES[i].name + " SVG identical after link");
+    // title/spec ink on theme bg, and every library set block, >= 4.5
+    // (Signature keeps the user's exact colours by design; Redacted
+    // blocks are black/white). High-Contrast is AAA >= 7.
+    const target = THEMES[i].id === "high-contrast" ? 7 : 4.5;
+    assert(contrast(THEMES[i].ink, THEMES[i].bg) >= 4.5, THEMES[i].name + " ink/bg");
+    if (i !== 0 && THEMES[i].id !== "redacted")
+      for (const set of DEFAULT_SETS) {
+        const c = themeSetColor(THEMES[i], set);
+        assert(contrast(c.bg, c.fg) >= target,
+          `${THEMES[i].name} ${set.name} ${c.bg}/${c.fg} = ${contrast(c.bg, c.fg).toFixed(2)}`);
+      }
+  }
+  assert.equal(svgs.size, 25, "every theme renders differently");
+  // dense QFN renders in every theme too
+  const q = byPart("CH592F");
+  for (let i = 0; i < THEMES.length; i++) {
+    const s = canonicalizeState(structuredClone(q)); s.style.chartTheme = i;
+    assert(renderSVG(s).includes(`data-chart-theme="${THEMES[i].id}"`), "CH592F " + THEMES[i].name);
+  }
+  // user-edited set colours win (except forced palettes)
+  const s = canonicalizeState(structuredClone(GENERIC_EXAMPLE));
+  s.sets[0] = { name: "GPIO", bg: "#123456", fg: "#abcdef" };
+  s.style.chartTheme = 2; // Blueprint
+  assert(renderSVG(s).includes("#123456"), "user colour wins over theme remap");
+  s.style.chartTheme = 15; // High-Contrast forces AAA palette
+  assert(!renderSVG(s).includes("#123456"), "High-Contrast forces palette");
+  assert.throws(() => canonicalizeState({ ...structuredClone(GENERIC_EXAMPLE),
+    style: { chartTheme: 25 } }), /Unsupported chart theme/);
+  const html = fs.readFileSync(new URL("../index.html", import.meta.url), "utf8");
+  assert(html.includes('id="themePicker"'), "theme picker in Display");
+});
+await test("Redacted strips labels from exported SVG, keeps first + GND", () => {
+  const s = canonicalizeState(structuredClone(GENERIC_EXAMPLE));
+  s.style.chartTheme = 24;
+  const svg = renderSVG(s);
+  for (const secret of ["ADC0","OSCI","OSCO","VDD","SDA","PWM0","SCL","RX_","SWIO","3.3V"])
+    assert(!svg.includes(secret), "redacted label leaked: " + secret);
+  assert(svg.includes("PA0") && svg.includes("GND"), "first + GND readable");
+  assert(svg.includes("REDACTED") && svg.includes("TOP SECRET"), "stamps present");
+  assert(svg.includes("SPECIFICATION WITHHELD"), "spec withheld");
+  assert(!svg.includes("Generic example"), "spec text stripped");
 });
 
 console.log(`\n${passed} passed, ${failed} failed`);

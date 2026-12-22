@@ -549,3 +549,12 @@ button:disabled,input:disabled{cursor:not-allowed}
 #themeBtn[aria-pressed="true"]{background:var(--onBg);color:#fff;border-color:var(--onBg)}
 :focus-visible{outline:2px solid var(--accent);outline-offset:1px}
 ::selection{background:var(--accent);color:#fff}
+
+/* Chart theme picker (Display) */
+#themePicker{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-bottom:8px}
+.themeGroup{grid-column:1/-1;font:700 11px system-ui;color:var(--muted);text-transform:uppercase;letter-spacing:.06em;margin-top:4px}
+.themeBtn{display:flex;align-items:center;gap:6px;padding:5px 6px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink);font:600 11px system-ui;cursor:pointer;text-align:left}
+.themeBtn:hover{border-color:var(--muted)}
+.themeBtn.on{outline:2px solid var(--onBg);outline-offset:-1px}
+.themeSw{display:inline-flex;gap:2px;padding:4px;border:1px solid var(--line);border-radius:5px;flex:0 0 auto}
+.themeSw i{width:8px;height:14px;border-radius:2px;display:block}

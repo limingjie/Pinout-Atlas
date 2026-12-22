@@ -2,6 +2,7 @@ import { PACKAGES, pkgById, epOf, DEFAULT_SETS, GENERIC_EXAMPLE, activePins, pkg
 import { renderSVG, renderPackagePreview, LEAD_COLORS, PKG_COLORS } from "./render.js";
 import { encodeState, decodeState } from "./codec.js";
 import { canonicalizeState, jsonV1Text, parseJsonV1, migrateLegacyState, DEFAULT_SPACING } from "./format.js";
+import { THEMES } from "./themes.js";
 
 const $ = id => document.getElementById(id);
 let state = canonicalizeState(structuredClone(GENERIC_EXAMPLE));
@@ -732,7 +733,7 @@ function buildEditor() {
   syncLayoutChart();
   document.querySelectorAll("[data-lpos]").forEach(b =>
     b.classList.toggle("on", b.dataset.lpos === (state.style?.legendPos || "centre")));
-  growSpec(); buildFontRows();
+  growSpec(); buildFontRows(); syncThemePicker();
   $("chipW").value = state.style?.chipW || 150;
   { const sp = { ...DEFAULT_SPACING, ...(state.style?.spacing || {}) };
     document.querySelectorAll("[data-sp]").forEach(x => x.value = sp[x.dataset.sp]);
@@ -945,6 +946,35 @@ function setLayout(key, val) {
     b.classList.toggle("on", b.dataset.lpos === (state.style.legendPos || "centre")));
   render();
 }
+
+/* Chart theme picker: thumbnail = theme bg + ink bar + set dots. */
+function buildThemePicker() {
+  const host = $("themePicker"); host.innerHTML = "";
+  let lastGroup = "";
+  THEMES.forEach((t, i) => {
+    if (t.group !== lastGroup) { lastGroup = t.group;
+      const h = document.createElement("div"); h.className = "themeGroup";
+      h.textContent = t.group; host.appendChild(h); }
+    const b = document.createElement("button");
+    b.type = "button"; b.className = "themeBtn"; b.dataset.theme = i;
+    b.setAttribute("role", "radio"); b.title = t.name;
+    b.innerHTML = `<span class="themeSw" style="background:${t.bg}">` +
+      `<i style="background:${t.ink}"></i><i style="background:${t.muted}"></i>` +
+      `<i style="background:${t.band}"></i></span><span>${t.name}</span>`;
+    b.addEventListener("click", () => {
+      (state.style = state.style || {}).chartTheme = i;
+      syncThemePicker(); render(); });
+    host.appendChild(b);
+  });
+}
+function syncThemePicker() {
+  const cur = state.style?.chartTheme ?? 0;
+  document.querySelectorAll(".themeBtn").forEach(b => {
+    const on = +b.dataset.theme === cur;
+    b.classList.toggle("on", on);
+    b.setAttribute("aria-checked", String(on)); });
+}
+buildThemePicker();
 
 /* ---------- Controls ---------- */
 const PKG_TYPES = [...new Set(PACKAGES.map(p => p.type))].sort((x,y)=>x.localeCompare(y,undefined,{numeric:true}));
