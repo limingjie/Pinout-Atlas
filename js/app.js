@@ -65,7 +65,6 @@ function render() {
       if (document.activeElement !== num) num.value = fw;
       num.classList.toggle("auto", auto);
       $("footAuto").classList.toggle("on", auto);
-      $("footPct").textContent = (100 * fw / cw).toFixed(1) + "% of chart";
     }
     const silkInp = document.querySelector('[data-fs-key="silkFs"]');
     if (silkInp && d.silkFs) silkInp.placeholder = d.silkFs;
