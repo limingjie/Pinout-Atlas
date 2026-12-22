@@ -376,3 +376,9 @@ details.step[open] summary{margin-bottom:8px!important}
 details.step>*:not(summary){margin:0 0 8px!important}
 details.step>*:last-child{margin-bottom:0!important}
 #silkRotate{top:50%;bottom:auto;transform:translateY(-50%)}
+.row:has(.seg){align-items:center}
+.row:has(.seg) .muted{flex:0 0 104px}
+.fontRow{align-items:center}
+.fontRow .muted{display:flex;align-items:center;height:32px}
+.fontRow .boldBtn{height:32px;display:grid;place-items:center;margin:0}
+.fontRow select,.fontRow .ptField{height:32px;box-sizing:border-box}
