@@ -26,9 +26,9 @@
   <aside id="panel">
     <details class="step" open>
       <summary><span>1</span> Part</summary>
-      <label class="field"><span>Part name</span><input id="part"></label>
-      <label class="field"><span>Package marking (silkscreen, one line each) <span id="silkRotate" title="Rotate silkscreen text (0°)">↻</span></span><textarea id="marking" rows="2"></textarea></label>
-      <label class="field"><span>Spec strip (one line each)</span><textarea id="spec" rows="2"></textarea></label>
+      <label class="field"><span>Part Name</span><input id="part"></label>
+      <label class="field"><span>Package Marking (Silkscreen, One Line Each) <span id="silkRotate" title="Rotate silkscreen text (0°)">↻</span></span><textarea id="marking" rows="2"></textarea></label>
+      <label class="field"><span>Spec Strip (One Line Each)</span><textarea id="spec" rows="2"></textarea></label>
     </details>
 
     <details class="step">
@@ -38,19 +38,19 @@
       <p id="pkgInfo" class="muted"></p>
       <div id="customPkg" hidden>
         <div class="cpGrid">
-          <label class="field"><span>Pin count</span><input id="cpPins" type="number" min="2" max="128" step="2"></label>
-          <label class="field"><span>Lead width</span><span class="unitField"><input id="cpLead" type="number" step="0.05"></span></label>
+          <label class="field"><span>Pin Count</span><input id="cpPins" type="number" min="2" max="128" step="2"></label>
+          <label class="field"><span>Lead Width</span><span class="unitField"><input id="cpLead" type="number" step="0.05"></span></label>
           <label class="field"><span>Pitch</span><span class="unitField"><input id="cpPitch" type="number" step="0.05"></span></label>
-          <label class="field"><span>Body length</span><span class="unitField"><input id="cpBodyL" type="number" step="0.1"></span></label>
-          <label class="field"><span>Body width</span><span class="unitField"><input id="cpBodyW" type="number" step="0.1"></span></label>
-          <label class="field"><span>With leads</span><span class="unitField"><input id="cpSpan" type="number" step="0.1"></span></label>
+          <label class="field"><span>Body Length</span><span class="unitField"><input id="cpBodyL" type="number" step="0.1"></span></label>
+          <label class="field"><span>Body Width</span><span class="unitField"><input id="cpBodyW" type="number" step="0.1"></span></label>
+          <label class="field"><span>With Leads</span><span class="unitField"><input id="cpSpan" type="number" step="0.1"></span></label>
         </div>
         <p id="cpWarn" class="muted"></p>
       </div>
       <div id="pkgPreview"></div>
       <div class="row">
-        <label class="field"><span>Lead colour</span><select id="leadColor"></select></label>
-        <label class="field"><span>Package colour</span><select id="pkgColor"></select></label>
+        <label class="field"><span>Lead Color</span><select id="leadColor"></select></label>
+        <label class="field"><span>Package Color</span><select id="pkgColor"></select></label>
       </div>
       <p class="muted">Coming later: upload a package image and define pin positions on it.</p>
     </details>
@@ -76,18 +76,18 @@
     <details class="step">
       <summary><span>5</span> Display</summary>
       <h3>Show</h3>
-      <label class="check"><input id="noRemapView" type="checkbox"> Remapping functions</label>
-      <label class="check"><input id="showNoRemapBadge" type="checkbox" checked> “No Remapping” badge</label>
-      <label class="check"><input id="showGndPad" type="checkbox" checked> GND pad (exposed pad, pin 0)</label>
-      <label class="check"><input id="showPinBands" type="checkbox" checked> Pin bands</label>
-      <label class="check"><input id="showFootprint" type="checkbox" checked> Footprint dimensions</label>
+      <label class="check"><input id="noRemapView" type="checkbox"> Remapping Functions</label>
+      <label class="check"><input id="showNoRemapBadge" type="checkbox" checked> “No Remapping” Badge</label>
+      <label class="check"><input id="showGndPad" type="checkbox" checked> GND Pad (Exposed Pad, Pin 0)</label>
+      <label class="check"><input id="showPinBands" type="checkbox" checked> Pin Bands</label>
+      <label class="check"><input id="showFootprint" type="checkbox" checked> Footprint Dimensions</label>
       <label class="check"><input id="showLegend" type="checkbox" checked> Legend</label>
-      <label class="check"><input id="showSpec" type="checkbox" checked> Spec strip</label>
+      <label class="check"><input id="showSpec" type="checkbox" checked> Spec Strip</label>
       <h3>Layout</h3>
-      <div class="row"><span class="muted">Package chart</span>
+      <div class="row"><span class="muted">Package Chart</span>
         <div class="seg"><button id="footLeft" class="on">Left</button><button id="footRight">Right</button></div></div>
-      <div class="row"><span class="muted">Legend + spec</span>
-        <div class="seg"><button data-lpos="left">Left</button><button data-lpos="centre" class="on">Centre</button><button data-lpos="right">Right</button></div></div>
+      <div class="row"><span class="muted">Legend + Spec</span>
+        <div class="seg"><button data-lpos="left">Left</button><button data-lpos="centre" class="on">Center</button><button data-lpos="right">Right</button></div></div>
       <h3>Fonts <button id="localFonts" type="button" class="miniBtn">Local…</button> <button id="resetFonts" type="button" class="miniBtn">Reset</button></h3>
       <div id="fontRows"></div>
       <h3>Blocks</h3>
@@ -99,7 +99,7 @@
     <details class="step">
       <summary><span>6</span> Share</summary>
       <div class="shareGrid">
-        <button id="copyLink">Copy editor link</button>
+        <button id="copyLink">Copy Editor Link</button>
         <button id="copyMd">Copy Markdown</button>
         <button id="dlSvg">Download SVG</button>
         <button id="dlPng">Download PNG</button>
