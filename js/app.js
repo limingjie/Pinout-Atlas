@@ -513,7 +513,7 @@ function buildPins() {
           pin.rows.splice(ri, 1); buildPins(); render(); });
       rowEl.title = "Click for cursor · Space = spacer · type = new function";
       rowEl.addEventListener("click", e => {
-        if (e.target !== rowEl) return;
+        if (e.target.closest(".fnChip,button")) return;
         caret = { pin: pin.n, ri, ci: row.length }; buildPins();
       });
       rowEl.addEventListener("dblclick", e => {
