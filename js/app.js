@@ -233,8 +233,9 @@ function showPopup(anchor, build) {
   closePopup();
   popupEl = document.createElement("div"); popupEl.className = "blockPopup";
   document.body.appendChild(popupEl);
+  const rect = anchor?.getBoundingClientRect?.();
+  popupEl._anchor = rect ? { getBoundingClientRect: () => rect } : anchor;
   build(popupEl);
-  popupEl._anchor = anchor;
   positionPopup(); requestAnimationFrame(positionPopup);
   popupEl.querySelector("input")?.focus();
   popupEl.querySelector("input")?.select();
