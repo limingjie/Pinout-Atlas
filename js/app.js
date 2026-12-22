@@ -363,7 +363,7 @@ function openBlockPopup(pin, ri, ci, block, anchor, startType, initLabel) {
       }
       else closePopup();
     };
-    foot.appendChild(styleRow);
+    foot.append(note, styleRow);
     if (block) {
       const del = document.createElement("button"); del.type = "button";
       del.className = "popDel"; del.textContent = "Delete";
@@ -387,7 +387,7 @@ function openBlockPopup(pin, ri, ci, block, anchor, startType, initLabel) {
         paint(); }
       if (e.key === "Escape") closePopup();
     });
-    pop.append(types, editRow, note, foot);
+    pop.append(types, editRow, foot);
     paint();
   });
 }
