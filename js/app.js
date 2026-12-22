@@ -542,7 +542,7 @@ function buildPins() {
         let best = { ci: row.length, d: 1e9 };
         for (const ch of chips) { const r = ch.getBoundingClientRect(), ci = +ch.dataset.ci;
           for (const [x, c] of [[r.left, ci], [r.right, ci + 1]]) {
-            const d = Math.abs(e.clientX - x); if (d < best.d) best = { ci: c, d }; } }
+            const d = Math.hypot(e.clientX - x, e.clientY - (r.top + r.height / 2)); if (d < best.d) best = { ci: c, d }; } }
         caret = { pin: pin.n, ri, ci: best.ci }; buildPins();
       });
       rowEl.addEventListener("dblclick", e => {
