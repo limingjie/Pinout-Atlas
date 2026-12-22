@@ -377,3 +377,4 @@ select{padding-right:28px}
 .popSetMenu{max-height:60vh;overflow-y:auto}
 /* Comfortable density must beat the 80x22 compact block size above. */
 body.comfortable .setChip,body.comfortable .fnRow .fnChip:not(.badgeChip){height:38px;font-size:14px}
+#pkgPreview{margin-left:auto!important;margin-right:auto!important;width:fit-content;max-width:170px}

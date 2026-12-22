@@ -206,7 +206,9 @@ function buildSets() {
   state.sets = state.sets?.length ? state.sets : structuredClone(DEFAULT_SETS);
   selectedSet = Math.min(selectedSet, state.sets.length - 1);
   const wrap = $("setChips"); wrap.innerHTML = "";
+  const used = new Set(state.pins.flatMap(p => p.rows.flat().map(b => b.cat).filter(Boolean)));
   state.sets.forEach((set, i) => {
+    if (!used.has(set.name) && i !== selectedSet) return;
     const b = document.createElement("button");
     b.type = "button"; b.className = "setChip" + (i === selectedSet ? " sel" : "");
     b.style.background = set.bg; b.style.color = set.fg; b.textContent = set.name;
