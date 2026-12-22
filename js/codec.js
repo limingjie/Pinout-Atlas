@@ -24,18 +24,22 @@ export function pack(state) {
   return [
     state.part, state.pkg, state.marking || [], state.logo || "", state.spec || "",
     state.view === "no-remap" ? 1 : 0,
+    // Style slot 16 = defaults version. v1 (2026-12-22): bold defaults on
+    // (slot 12 is the explicit effective mask, 0 = all regular), silkscreen
+    // Mono + 90° CW, Title 100 / Block 36 / Spec 36, blocks 150x50.
+    // Links without slot 16 keep the old defaults on decode (see unpack).
     state.style ? trim([state.style.chipW || 0, state.style.chipH || 0,
-      state.style.leadColor || "", state.style.pkgColor || "", state.style.silkRot || 0, 0, state.style.titleFs || 0,
+      state.style.leadColor || "", state.style.pkgColor || "", state.style.silkRot ?? 90, 0, state.style.titleFs || 0,
       state.style.blockFs || 0, state.style.specFs || 0, state.style.silkFs || 0,
       state.style.blockFont || "",
       [state.style.fonts?.title || "", state.style.fonts?.block || "",
        state.style.fonts?.spec || "", state.style.fonts?.silk || ""],
-      (state.style.bold?.title?1:0)|(state.style.bold?.block?2:0)|
-      (state.style.bold?.spec?4:0)|(state.style.bold?.silk?8:0),
+      ((state.style.bold?.title ?? true)?1:0)|((state.style.bold?.block ?? true)?2:0)|
+      ((state.style.bold?.spec ?? true)?4:0)|((state.style.bold?.silk ?? true)?8:0),
       [state.style.showPkgName === false ? 1 : 0,
        state.style.footPos === "right" ? 1 : 0,
        {left:1,centre:0,right:2}[state.style.legendPos] || 0, state.style.showSpec === false ? 1 : 0],
-      state.style.spacing || 0, state.style.footW || 0]) : 0,
+      state.style.spacing || 0, state.style.footW || 0, 1]) : 0,
     (state.showFootprint === false ? 1 : 0) | (state.showLegend === false ? 2 : 0) | (state.showNoRemapBadge === false ? 4 : 0) | (state.showGndPad === false ? 8 : 0) | (state.showPinBands === false ? 16 : 0),
     isDefaultSets ? 0 : libMask !== null && isLibrarySubset ? libMask : isLibrarySubset ? libIdx : sets.map(s => [s.name, s.bg.replace("#",""), s.fg.replace("#","")]),
     state.pkgCustom ? [state.pkgCustom.pins, state.pkgCustom.bodyW, state.pkgCustom.bodyL,
@@ -64,18 +68,26 @@ export function unpack(a) {
   return {
     part:a[0], pkg:a[1], marking:a[2], logo:a[3], spec:a[4],
     view: a[5] ? "no-remap" : "full",
-    style: a[6] ? { chipW:a[6][0] || undefined, chipH:a[6][1] || undefined,
+    // No slot 16 = link made before the 2026-12-22 defaults: pin the old
+    // defaults explicitly so it renders exactly as before. Slot 16 = 1:
+    // 0/absent means the new defaults; bold mask + silkRot are explicit.
+    style: a[6] ? { chipW:a[6][0] || (a[6][16] ? undefined : 132),
+      chipH:a[6][1] || (a[6][16] ? undefined : 54),
       leadColor:a[6][2] || undefined, pkgColor:a[6][3] || undefined,
-      silkRot:a[6][4] || undefined,
-      // legacy Text size % (slot 5) folds into the pt sizes
-      titleFs: a[6][5] ? Math.round((a[6][6] || 104) * a[6][5] / 100) : (a[6][6] || undefined),
-      blockFs: a[6][5] ? Math.round((a[6][7] || 40) * a[6][5] / 100) : (a[6][7] || undefined),
-      specFs: a[6][5] ? Math.round((a[6][8] || 38) * a[6][5] / 100) : (a[6][8] || undefined),
+      silkRot:a[6][16] ? (a[6][4] ?? 90) : (a[6][4] || 0),
+      // legacy Text size % (slot 5) folds into the pt sizes (old bases)
+      titleFs: a[6][5] ? Math.round((a[6][6] || 104) * a[6][5] / 100)
+        : (a[6][6] || (a[6][16] ? undefined : 104)),
+      blockFs: a[6][5] ? Math.round((a[6][7] || 40) * a[6][5] / 100)
+        : (a[6][7] || (a[6][16] ? undefined : 40)),
+      specFs: a[6][5] ? Math.round((a[6][8] || 38) * a[6][5] / 100)
+        : (a[6][8] || (a[6][16] ? undefined : 38)),
       silkFs:a[6][9] || undefined, blockFont:a[6][10] || undefined,
-      fonts: a[6][11] ? { title:a[6][11][0]||undefined, block:a[6][11][1]||undefined,
-        spec:a[6][11][2]||undefined, silk:a[6][11][3]||undefined } : undefined,
-      bold: a[6][12] ? { title:!!(a[6][12]&1), block:!!(a[6][12]&2),
-        spec:!!(a[6][12]&4), silk:!!(a[6][12]&8) } : undefined,
+      fonts: { title:a[6][11]?.[0]||undefined, block:a[6][11]?.[1]||undefined,
+        spec:a[6][11]?.[2]||undefined,
+        silk:a[6][11]?.[3] || (a[6][16] ? undefined : "Sans") },
+      bold: { title:!!(a[6][12]&1), block:!!(a[6][12]&2),
+        spec:!!(a[6][12]&4), silk:!!(a[6][12]&8) },
       showPkgName: a[6][13]?.[0] ? false : undefined,
       footPos: a[6][13]?.[1] ? "right" : undefined,
       legendPos: ["centre","left","right"][a[6][13]?.[2] || 0],
@@ -129,6 +141,13 @@ export async function decodeState(fragment) {
     : await pipe(bytes, new DecompressionStream("deflate-raw"));
   const data = JSON.parse(new TextDecoder().decode(raw));
   const state = Array.isArray(data) ? unpack(data) : data; // p2 tuple vs p1 object
+  if (!Array.isArray(data)) { // p1 predates 2026-12-22 defaults: pin old ones
+    state.style = { chipW:132, chipH:54, silkRot:0, titleFs:104, blockFs:40,
+      specFs:38, ...(state.style || {}) };
+    state.style.fonts = { silk:"Sans", ...(state.style.fonts || {}) };
+    state.style.bold = { title:false, block:false, spec:false, silk:false,
+      ...(state.style.bold || {}) };
+  }
   if (!state || !Array.isArray(state.pins) || !state.part) throw new Error("bad pinout data");
   return state;
 }

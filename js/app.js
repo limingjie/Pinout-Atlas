@@ -642,7 +642,7 @@ function buildEditor() {
   fillPkgVariants(curType, state.pkg);
   $("marking").value = [...(state.marking || []), ...(state.logo ? [state.logo] : [])].join("\n");
   growMarking();
-  $("silkRotate").title = `Rotate silkscreen text (${state.style?.silkRot || 0}°)`;
+  $("silkRotate").title = `Rotate silkscreen text (${state.style?.silkRot ?? 90}°)`;
   $("spec").value = state.spec || "";
   $("showGndPad").checked = state.showGndPad !== false;
   $("showFootprint").checked = state.showFootprint !== false;
@@ -657,12 +657,12 @@ function buildEditor() {
   document.querySelectorAll("[data-lpos]").forEach(b =>
     b.classList.toggle("on", b.dataset.lpos === (state.style?.legendPos || "centre")));
   growSpec(); buildFontRows();
-  $("chipW").value = state.style?.chipW || 132;
+  $("chipW").value = state.style?.chipW || 150;
   { const sp = state.style?.spacing || [50,50,50,50,50,50,25];
     document.querySelectorAll("[data-sp]").forEach(x => x.value = sp[+x.dataset.sp]);
     $("spMirror").textContent = sp[3];
     /* footW number/slider filled by render() from computed geometry */ }
-  $("chipH").value = state.style?.chipH || 54;
+  $("chipH").value = state.style?.chipH || 50;
   syncCustomPkg();
   buildSets(); buildPins(); render();
 }
@@ -739,8 +739,8 @@ function syncCustomPkg() {
 const growSpec = () => { const el = $("spec");
   el.style.height = "auto";
   el.style.height = Math.max(44, el.scrollHeight + 2) + "px"; };
-const FONT_ROWS = [["title","Title","titleFs",104],["block","Block","blockFs",40],
-                   ["spec","Spec","specFs",38],["silk","Silkscreen","silkFs",0]];
+const FONT_ROWS = [["title","Title","titleFs",100],["block","Block","blockFs",36],
+                   ["spec","Spec","specFs",36],["silk","Silkscreen","silkFs",0]];
 let FONT_PRESETS = ["Condensed","Mono","Sans","Serif","Arial","Arial Narrow","Avenir Next","Avenir Next Condensed","DIN Condensed","Futura","Gill Sans","Helvetica","Helvetica Neue","Impact","Optima","Palatino","Times New Roman","Georgia","Verdana","Tahoma","Trebuchet MS","Courier New","Menlo","Monaco","Consolas","SF Mono","Roboto","Open Sans","Noto Sans","Noto Sans Condensed","Inter","IBM Plex Sans","IBM Plex Mono","Source Code Pro","JetBrains Mono"];
 function buildFontRows() {
   const wrap = $("fontRows"); wrap.innerHTML = "";
@@ -748,7 +748,7 @@ function buildFontRows() {
     const row = document.createElement("div"); row.className = "row fontRow";
     const name = document.createElement("span"); name.className = "muted"; name.textContent = label;
     const font = document.createElement("select"); font.className = "fontSel";
-    const cur = state.style?.fonts?.[key] || (key === "block" ? (state.style?.blockFont || "Mono") : "Sans");
+    const cur = state.style?.fonts?.[key] || (key === "block" ? (state.style?.blockFont || "Mono") : key === "silk" ? "Mono" : "Sans");
     const names = FONT_PRESETS.includes(cur) ? FONT_PRESETS : [cur, ...FONT_PRESETS];
     font.innerHTML = names.map(f =>
       `<option ${f===cur?"selected":""} style="font-family:'${f.replace(/'/g,"")}'">${f}</option>`).join("");
@@ -767,11 +767,11 @@ function buildFontRows() {
     const pt = document.createElement("span"); pt.textContent = "pt";
     sizeWrap.append(size, pt);
     const bold = document.createElement("button"); bold.type = "button"; bold.textContent = "B";
-    bold.className = "boldBtn" + (state.style?.bold?.[key] ? " on" : "");
+    bold.className = "boldBtn" + ((state.style?.bold?.[key] ?? true) ? " on" : "");
     bold.title = "Bold";
     bold.addEventListener("click", () => {
       state.style = state.style || {}; state.style.bold = state.style.bold || {};
-      state.style.bold[key] = !state.style.bold[key];
+      state.style.bold[key] = !(state.style.bold[key] ?? true);
       bold.classList.toggle("on", !!state.style.bold[key]); render(); });
     row.append(name, font, sizeWrap, bold); wrap.appendChild(row);
   }
@@ -875,7 +875,7 @@ function growMarking() {
   t.rows = Math.max(2, t.value.split("\n").length);
 }
 $("silkRotate").addEventListener("click", () => {
-  const rot = ((state.style?.silkRot || 0) + 90) % 360;
+  const rot = ((state.style?.silkRot ?? 90) + 90) % 360;
   state.style = { ...(state.style || {}), silkRot: rot };
   $("silkRotate").title = `Rotate silkscreen text (${rot}°)`;
   render();

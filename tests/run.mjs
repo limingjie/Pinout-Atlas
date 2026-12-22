@@ -101,7 +101,9 @@ await test("packages have sane metadata", () => {
 await test("chart is mirror-symmetric in width and centered title", () => {
   const s = normalizeState(structuredClone(byPart("CH32V003J4M6")));
   const svg = renderSVG(s, { view: "full" });
-  assert(svg.includes('x="1400"'), "title at center of 2800-wide canvas");
+  const cx = +svg.match(/data-content-x="(\d+)"/)[1];
+  const cw = +svg.match(/data-content-w="(\d+)"/)[1];
+  assert(svg.includes(`x="${cx + cw / 2}"`), "title at exact content centre");
 });
 await test("link length stays reasonable", async () => {
   const frag = await encodeState(normalizeState(structuredClone(byPart("CH32V003J4M6"))));
@@ -115,7 +117,7 @@ await test("badge reserve from real badges only", () => {
     pin.rows[pin.rows.indexOf(row)] = row.filter(b => !b.badge);
   const noBadges = renderSVG(s, { view: "full" });
   const chipX = svg => { const footY = +svg.match(/data-foot-y="([\d.]+)"/)[1];
-    return Math.max(...[...svg.matchAll(/<rect x="([\d.]+)" y="([\d.]+)" width="132"/g)]
+    return Math.max(...[...svg.matchAll(/<rect x="([\d.]+)" y="([\d.]+)" width="150"/g)]
     .filter(m => +m[1] < 1400 && +m[2] < footY - 1).map(m => +m[1])); }; // pin area, not legend
   assert(chipX(noBadges) >= chipX(withBadges), "reserve kept");
 });
@@ -150,6 +152,27 @@ await test("grayed-out pins beyond package count do not affect chart", async () 
   const q16 = structuredClone(q); q16.pins = q16.pins.slice(0, 16);
   assert.equal(renderSVG(q), renderSVG(q16), "QFN chart identical");
 });
+await test("2026-12-22 defaults: fonts bold, blocks 150x50, silk 90 CW; old links keep old defaults", async () => {
+  const s = normalizeState(structuredClone(GENERIC_EXAMPLE));
+  const svg = renderSVG(s);
+  assert(svg.includes('width="150" height="50"'), "block 150x50");
+  assert(svg.includes('font-size="100"'), "title 100");
+  assert(svg.includes('rotate(90 '), "silkscreen 90 CW");
+  assert(!svg.includes('font-weight="600"'), "no 600 block weight");
+  const regular = structuredClone(s);
+  regular.style = { bold:{ title:false, block:false, spec:false, silk:false }, silkRot:0 };
+  const rsvg = renderSVG(regular);
+  assert(rsvg.includes('font-weight="400"'), "regular = 400, visibly lighter than bold 700");
+  const back = await decodeState(await encodeState(regular));
+  assert.equal(back.style.bold.block, false, "all-regular survives link");
+  assert.equal(back.style.silkRot, 0, "silk 0 survives link");
+  const old = pack(structuredClone(s)); old[6] = (old[6] || []).slice(0, 16);
+  while (old[6].length < 16) old[6].push(0);
+  old[6][4] = 0; old[6][12] = 0;
+  const oldBack = unpack(old);
+  assert.equal(oldBack.style.chipW, 132); assert.equal(oldBack.style.silkRot, 0);
+  assert.equal(oldBack.style.bold.block, false); assert.equal(oldBack.style.fonts.silk, "Sans");
+});
 await test("alignment geometry: margins, package width, legend area, vertical centre", () => {
   const attr = (svg, k) => +svg.match(new RegExp(`data-${k}="([\\d.-]+)"`))[1];
   for (const part of [...CATALOGUE, GENERIC_EXAMPLE])
@@ -179,7 +202,7 @@ await test("alignment geometry: margins, package width, legend area, vertical ce
         // legend+spec block centre = footer centre
         assert(Math.abs((lsY + lsH / 2) - (footY + footerH / 2)) < 1,
           tag + " legend+spec vertically centred in footer");
-        const legendY = Math.min(...[...svg.matchAll(/<rect x="[\d.]+" y="([\d.]+)" width="132"/g)]
+        const legendY = Math.min(...[...svg.matchAll(/<rect x="[\d.]+" y="([\d.]+)" width="150"/g)]
           .map(m => +m[1]).filter(y => y >= footY - 1));
         assert(Math.abs(legendY - lsY) < 1, tag + " first legend row at block top");
       }

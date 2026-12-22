@@ -8,7 +8,7 @@ const MONO = "'DejaVu Sans Mono',monospace";
 const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 // One uniform block size for every pin function (legend included).
 // Customize via state.style = {chipW, chipH} or the Style controls in the editor.
-let CHIP_W = 132, CHIP_H = 54;
+let CHIP_W = 150, CHIP_H = 50;
 const PITCH = () => CHIP_W + 14;
 let LINE_H = 68, BADGE_R = 27; // scale with block height (see renderSVG)
 
@@ -21,7 +21,7 @@ function chip(x, cy, fn, dim) {
   if (total > CHIP_W - 14) { fs = Math.floor(fs * (CHIP_W - 14) / total); total = CHIP_W - 14; }
   // anchor at the exact centre: estimating text width drifts off-centre
   return `<g opacity="${dim ? .18 : 1}"><rect x="${x}" y="${cy-CHIP_H/2}" width="${CHIP_W}" height="${CHIP_H}" rx="9" fill="${fill}"${dash}/>` +
-    `<text x="${(x+CHIP_W/2).toFixed(0)}" y="${(cy+fs*.36).toFixed(0)}" text-anchor="middle" font-family="${BFONT}" font-weight="${boldOf(STATE,'block','600')}" font-size="${fs}" fill="${fg}">${esc(fn.label)}</text></g>`;
+    `<text x="${(x+CHIP_W/2).toFixed(0)}" y="${(cy+fs*.36).toFixed(0)}" text-anchor="middle" font-family="${BFONT}" font-weight="${boldOf(STATE,'block')}" font-size="${fs}" fill="${fg}">${esc(fn.label)}</text></g>`;
 }
 function badge(cx, cy, b) {
   const text = typeof b === "string" ? b : b.badge;
@@ -254,12 +254,14 @@ const fontFamily = name => ({ mono:"ui-monospace,Menlo,Consolas,monospace",
   condensed:FONT, sans:"system-ui,sans-serif", serif:"Georgia,serif" }
   [String(name||"").toLowerCase()] || `'${String(name).replace(/'/g,"")}',sans-serif`);
 const fontOf = (st, key, def="Sans") => fontFamily(st?.style?.fonts?.[key] || def);
-const boldOf = (st, key, def) => st?.style?.bold?.[key] ? "700" : def;
+// Bold is the default for every text row; explicit false = regular 400.
+// (Block text used to default to 600, so Bold 700 looked almost identical.)
+const boldOf = (st, key) => (st?.style?.bold?.[key] ?? true) ? "700" : "400";
 let STATE = null;
-let TS = 1, BFS = 40, BFONT = "ui-monospace,Menlo,Consolas,monospace"; // text scale, one control for every text size
+let TS = 1, BFS = 36, BFONT = "ui-monospace,Menlo,Consolas,monospace"; // text scale, one control for every text size
 export function renderSVG(state, opts = {}) {
   TS = 1; STATE = state;
-  BFS = (state.style?.blockFs || 40) * TS;
+  BFS = (state.style?.blockFs || 36) * TS;
   BFONT = fontFamily(state.style?.fonts?.block || state.style?.blockFont || "Mono");
   normalizeState(state);
   const view = opts.view || state.view || "full";
@@ -298,13 +300,13 @@ export function renderSVG(state, opts = {}) {
   const SP = [50,50,50,50,50,50,25].map((d,i) => state.style?.spacing?.[i] ?? d);
   const sideMargin = SP[3];
   SETS = state.sets?.length ? state.sets : DEFAULT_SETS;
-  CHIP_W = Math.max(60, Math.min(260, state.style?.chipW || 132));
-  CHIP_H = Math.max(36, Math.min(80, state.style?.chipH || 54));
+  CHIP_W = Math.max(60, Math.min(260, state.style?.chipW || 150));
+  CHIP_H = Math.max(36, Math.min(80, state.style?.chipH || 50));
   LINE_H = Math.max(68, CHIP_H + 14);          // rows never overlap tall blocks
   BADGE_R = Math.min(27, CHIP_H / 2);          // badges never exceed block height
-  const titleFs = Math.round(Math.min(state.style?.titleFs || 104, 1500 / Math.max(1, String(state.part).length) / .52) * TS);
+  const titleFs = Math.round(Math.min(state.style?.titleFs || 100, 1500 / Math.max(1, String(state.part).length) / .52) * TS);
   const specLines = state.style?.showSpec === false ? [] : String(state.spec || "").split("\n").filter(s => s.trim());
-  const specFs = Math.round(Math.min(state.style?.specFs || 38, 1500 / Math.max(1, ...specLines.map(s=>s.length), 1) / .30) * TS);
+  const specFs = Math.round(Math.min(state.style?.specFs || 36, 1500 / Math.max(1, ...specLines.map(s=>s.length), 1) / .30) * TS);
   const specLineH = Math.max(52, Math.ceil(specFs * 1.35));
   const specTotalW = Math.max(0, ...specLines.map(s => s.length)) * specFs * 0.52;
   const leadIdxOf = p => Math.max(0, linesOf(p).findIndex(l => l.badges.length));
@@ -336,7 +338,7 @@ export function renderSVG(state, opts = {}) {
     : Math.max(150, Math.min(300, (pkgBot - pkgTop) * (_bw / Math.max(_bl, .1))))) / 2);
   let pkgX = W/2 - pkgW/2;
   const silk = [...(state.marking || []), ...(state.logo ? [state.logo] : [])].filter(Boolean);
-  const silkRot = state.style?.silkRot || 0;
+  const silkRot = state.style?.silkRot ?? 90; // default 90° CW
   const vertical = silkRot % 180 !== 0;
   const silkFs = Math.max(16, Math.min(state.style?.silkFs || 54,
     ((vertical ? pkgBot - pkgTop : pkgW) - 24) / Math.max(1, ...silk.map(s => s.length)) / 0.58,
@@ -406,7 +408,7 @@ export function renderSVG(state, opts = {}) {
   const out = [`<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">`,
     `<title>${esc(state.part)} pinout (${esc(state.pkg)})</title>`,
     `<rect width="${W}" height="${H}" fill="none"/>`, GRAD];
-  out.push(`<text x="${W/2}" y="${SP[0] + titleFs * 0.72}" text-anchor="middle" font-family="${fontOf(state,'title')}" font-weight="${boldOf(state,'title','400')}" font-size="${titleFs}" fill="#111" letter-spacing="-3">${esc(state.part)}</text>`);
+  out.push(`<text x="${W/2}" y="${SP[0] + titleFs * 0.72}" text-anchor="middle" font-family="${fontOf(state,'title')}" font-weight="${boldOf(state,'title')}" font-size="${titleFs}" fill="#111" letter-spacing="-3">${esc(state.part)}</text>`);
   if (view !== "full" && state.showNoRemapBadge !== false)
     out.push(`<rect x="${W-contentX-445}" y="${SP[0]}" width="445" height="72" rx="12" fill="#e8e8e8" stroke="#111" stroke-width="3" stroke-dasharray="12 8"/>` +
       `<text x="${W-contentX-222}" y="${SP[0]+36}" text-anchor="middle" dominant-baseline="central" font-family="${FONT}" font-size="58" fill="#111">No Remapping</text>`);
@@ -495,7 +497,7 @@ export function renderSVG(state, opts = {}) {
       : /^DIP/i.test(pkg.id) ? ""
       : `<circle cx="${pkgX+34}" cy="${pkgTop+34}" r="14" fill="${silkFill(state)}"/>`) +
     `<g transform="rotate(${(isQFN ? 45 : 0) + silkRot} ${W/2} ${midY})">` +
-    silk.map((m,i) => `<text x="${W/2}" y="${(midY + (i-(silk.length-1)/2)*silkFs*1.25 + silkFs*.36).toFixed(0)}" text-anchor="middle" font-family="${fontOf(state,'silk')}" font-weight="${boldOf(state,'silk','400')}" font-size="${silkFs.toFixed(0)}" fill="${silkFill(state)}">${esc(m)}</text>`).join("") +
+    silk.map((m,i) => `<text x="${W/2}" y="${(midY + (i-(silk.length-1)/2)*silkFs*1.25 + silkFs*.36).toFixed(0)}" text-anchor="middle" font-family="${fontOf(state,'silk','Mono')}" font-weight="${boldOf(state,'silk')}" font-size="${silkFs.toFixed(0)}" fill="${silkFill(state)}">${esc(m)}</text>`).join("") +
     `</g>`);
   if (showFoot)
     out.push(`<g transform="translate(${footX} ${footY.toFixed(1)}) scale(${footK})">` +
@@ -522,7 +524,7 @@ export function renderSVG(state, opts = {}) {
   const specX = lpos === "left" ? areaL : lpos === "right" ? areaR : (areaL + areaR) / 2;
   const specAnchor = lpos === "left" ? "start" : lpos === "right" ? "end" : "middle";
   specLines.forEach((line, i) =>
-    out.push(`<text x="${specX.toFixed(0)}" y="${(specTop + specFs * 0.72 + i * specLineH).toFixed(1)}" text-anchor="${specAnchor}" font-family="${fontOf(state,'spec')}" font-weight="${boldOf(state,'spec','400')}" font-size="${specFs}" fill="#111">${esc(line)}</text>`));
+    out.push(`<text x="${specX.toFixed(0)}" y="${(specTop + specFs * 0.72 + i * specLineH).toFixed(1)}" text-anchor="${specAnchor}" font-family="${fontOf(state,'spec')}" font-weight="${boldOf(state,'spec')}" font-size="${specFs}" fill="#111">${esc(line)}</text>`));
   out.push("</svg>");
   // Crop: symmetric, side margin exactly spacing[3] on both sides.
   const cropX = contentX - sideMargin, cropW = W - cropX * 2;

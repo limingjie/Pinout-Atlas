@@ -5,7 +5,7 @@ Recorded 2026-12-21. Check this file before changing UI behavior.
 ## Chart
 - Static vanilla-JS site, free for anybody. No author header, URL, or CC badge on charts.
 - IC and title exactly centered, perfect mirror symmetry. Margin 48 units all sides.
-- Every function is an equal-size block (default 132x54, user-adjustable). Legend blocks are the same size.
+- Every function is an equal-size block (default 150x50 (2026-12-22), user-adjustable). Legend blocks are the same size.
 - No pill/pad/annotation concepts. SWIO is an ordinary function block. Pin 0 (exposed pad) shows `*`, toggleable.
 - User defines function sets and colors; no assumed label coloring. Legend auto-built from used sets, excludes Ground/Reset.
 - Definition order runs outward from IC. Badge columns: A/5V first, P/IO/G second.
@@ -14,7 +14,7 @@ Recorded 2026-12-21. Check this file before changing UI behavior.
 - Pin bands plain gray, no stroke, toggleable, on by default.
 - White chart area, no border, on gray page, top-aligned.
 - Default lead Silver, package Black. Gold is an option, not default.
-- Fonts: Sans default for all text except function blocks Mono. Title 104, Block 40, Spec 38, Silkscreen 0=auto pt.
+- Fonts (2026-12-22): Title Sans 100 Bold, Block Mono 36 Bold, Spec Sans 36 Bold, Silkscreen Mono auto Bold, rotation 90° CW.
 - Footprint dimension drawing small, true proportion, mm + extension lines, never overlaps pinout, toggleable. Asymmetric packages: more-pins side at bottom.
 - QFN: pin 14 aligns with pin 1 (pin 0 GND is different). Leaders pure 45 degrees + short horizontal + circled number column.
 
@@ -69,3 +69,4 @@ Recorded 2026-12-21. Check this file before changing UI behavior.
 - Legend/spec vertically centred (2026-12-22): legend+spec block is vertically centred in the footer area beside the package (footer height still max(package, legend+spec)); supersedes the top-align rule from the alignment geometry pass above. Horizontal left/centre/right alignment within the beside-package area unchanged.
 - Layout Package controls Option A (2026-12-22, prototype approved): Package block in Layout diagram is label-only and proportional (no controls inside, so no truncation); its move button shares the Legend/Spec ⇤ [25] ⇥ row, centred in the Package column and travelling with it, using the same ⇤/⇥ direction icons (arrow = side it moves to). Package Size slider + number + % of chart + Auto button on its own row under the Layout chart; Auto = chart content width/6, greyed number = auto, clearing the number restores Auto. Narrow panel (chart ≤350px) or Package column <58px: vertical "Pkg" label, 36px buttons, size row wraps — nothing hidden.
 - Narrow Layout diagram (2026-12-22): Package column floored at 64px when chart ≤350px (full "Package" label, button comfortable; Legend/Spec keep the rest); normal view remains exactly proportional to footW/contentW.
+- Font/block defaults (2026-12-22, user screenshot): Title Sans 100pt Bold, Block Mono 36pt Bold, Spec Sans 36pt Bold, Silkscreen Mono auto-size Bold, blocks 150x50, silkscreen rotation 90° CW by default. Bold is default for all four rows; explicit off = regular 400 (block text previously defaulted to weight 600, so Bold 700 looked almost identical in Mono — that was the bug). Codec style slot 16 = defaults version 1: slot 12 bold mask and silkRot are explicit effective values (all-regular and silk 0° survive links); links without slot 16 (and p1 objects) decode with old defaults pinned (132x54, 104/40/38, silk Sans 0°, no bold) so they render as before.
