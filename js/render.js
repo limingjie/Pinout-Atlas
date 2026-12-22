@@ -258,7 +258,7 @@ export function renderSVG(state, opts = {}) {
   const _n = s => parseFloat(String(s).match(/[\d.]+/)?.[0] || 0);
   const _bw = _n(pkg.body), _bl = parseFloat(String(pkg.body).match(/[\d.]+/g)?.[1] || _bw);
   const footScale = 520 / Math.max(_bl,1); const footK = (state.style?.footW || Math.round(W/6)) / (520 + 160);
-  const footH = showFoot ? (Math.max(_n(pkg.span), _bw) * footScale + 150) * footK : 0;
+  const _leadLen = Math.max(0, ((_n(pkg.span)||_bw)-_bw)/2)*footScale; const _stub = pkg.sides===4?6:Math.max(_leadLen,14); const footH = showFoot ? (80 + _stub + _bw * footScale + _stub + 80) * footK : 0;
   const legendY = footY + 26;
   const specLineCount = state.style?.showSpec === false ? 0 : String(state.spec || "").split("\n").filter(s=>s.trim()).length;
   const showLegend = state.showLegend !== false;
@@ -398,7 +398,7 @@ export function renderSVG(state, opts = {}) {
   const footX = state.style?.footPos === "right" ? W - contentX - footW : contentX;
   if (showFoot)
     out.push(`<g transform="translate(${footX} ${footY}) scale(${footK})">` + footprintGroup(pkg, pkg.id || state.pkg, Math.max(1, Math.ceil((pkg.pins || half * 2) / 2)),
-      80, 190, footScale,
+      80, 80 + (pkg.sides===4?6:Math.max(Math.max(0, ((_n(pkg.span)||_bw)-_bw)/2)*footScale,14)), footScale,
       { lead:leadFill(state), pkg:pkgFill(state), silk:silkFill(state) }) + "</g>");
   // Footer row: footprint left, legend/spec right of it — never overlapping.
   // Legend shifts right (not centred) when footprint is wide; wraps if needed.
