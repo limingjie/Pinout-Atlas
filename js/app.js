@@ -588,6 +588,10 @@ document.addEventListener("keydown", e => {
     buildPins();
     document.querySelector(".rowCaret")?.scrollIntoView({ block: "nearest" });
   }
+  else if (e.key === "Backspace" && ci === 0 && caret.ri > 0) {
+    e.preventDefault(); const prev = pin.rows[caret.ri - 1], at = prev.length;
+    prev.push(...row); pin.rows.splice(caret.ri, 1);
+    caret = { pin: pin.n, ri: caret.ri - 1, ci: at }; buildPins(); render(); }
   else if (e.key === "Backspace" && ci > 0) {
     e.preventDefault(); row.splice(ci - 1, 1); caret.ci = ci - 1; buildPins(); render(); }
   else if (e.key === "Delete" && ci < row.length) {
