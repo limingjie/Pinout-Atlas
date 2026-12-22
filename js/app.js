@@ -433,6 +433,8 @@ function buildPins() {
       const badgeCol = document.createElement("span"); badgeCol.className = "badgeCol";
       badgeCol.style.flexBasis = (badgeReserve * 30 - 4) + "px";
       if (badgeReserve) rowEl.appendChild(badgeCol);
+      const funcWrap = document.createElement("span"); funcWrap.className = "funcWrap";
+      rowEl.appendChild(funcWrap);
       const runLen = row.filter(b => b.badge || b.badgeSpacer).length;
       const displayRow = [...row.slice(0, runLen),
         ...Array(ri===0?Math.max(0, badgeReserve - runLen):0).fill(null), ...row.slice(runLen)];
@@ -492,7 +494,7 @@ function buildPins() {
           e.preventDefault(); e.stopPropagation();
           dropBlock(e, pin, ri, ci);
         });
-        (block.badge||block.badgeSpacer?badgeCol:rowEl).appendChild(chip);
+        (block.badge||block.badgeSpacer?badgeCol:funcWrap).appendChild(chip);
       });
       if (caret && caret.pin === pin.n && caret.ri === ri) {
         // Absolute overlay: takes no layout space. Anchor on the actual
@@ -531,7 +533,7 @@ function buildPins() {
         const x = document.createElement("button"); x.textContent = "×"; x.className = "dupBtn";
         x.addEventListener("click", ev => { ev.stopPropagation();
           row.push(...pin.rows[ri + 1]); pin.rows.splice(ri + 1, 1); buildPins(); render(); });
-        nl.appendChild(x); rowEl.appendChild(nl);
+        nl.appendChild(x); funcWrap.appendChild(nl);
       }
       rowEl.title = "Click for cursor · Space = spacer · type = new function";
       rowEl.addEventListener("click", e => {
@@ -553,7 +555,7 @@ function buildPins() {
       });
       rowEl.addEventListener("dragover", e => e.preventDefault());
       rowEl.addEventListener("drop", e => { e.preventDefault(); dropBlock(e, pin, ri, row.length); });
-      rowEl.appendChild(tools);
+      funcWrap.appendChild(tools);
       rowsWrap.appendChild(rowEl);
     });
     wrap.appendChild(card);
