@@ -798,16 +798,12 @@ function syncLayoutChart() {
 }
 function setLayout(key, val) {
   (state.style = state.style || {})[key] = val;
-  // package chart and legend+spec never share a side
-  if (state.style.footPos !== "right" && state.style.legendPos === "left")
-    state.style.legendPos = "centre";
-  if (state.style.footPos === "right" && state.style.legendPos === "right")
-    state.style.legendPos = "centre";
+  // legend/spec align within the area beside the package: left = that
+  // area's left edge, right = its right edge, neither = centre. Both
+  // buttons always work, whichever side the package is on.
   syncLayoutChart();
-  document.querySelectorAll("[data-lpos]").forEach(b => {
-    b.classList.toggle("on", b.dataset.lpos === (state.style.legendPos || "centre"));
-    b.disabled = (state.style.footPos !== "right" && b.dataset.lpos === "left") ||
-                 (state.style.footPos === "right" && b.dataset.lpos === "right"); });
+  document.querySelectorAll("[data-lpos]").forEach(b =>
+    b.classList.toggle("on", b.dataset.lpos === (state.style.legendPos || "centre")));
   render();
 }
 
