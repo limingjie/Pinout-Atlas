@@ -78,26 +78,26 @@ function footprintGroup(pkg, label, per, bx, by, S, colors = {}) {
     if (pkg.sides === 4) per = Math.max(1, Math.round((pkg.pins || per * 2) / 4));
     const firstLead = bx + bw / 2 - (per - 1) * pitch * S / 2;
     const leadX = k => firstLead + k * pitch * S;
-    const dim = "#1e88c7", fs = S * 1.2, aw = S * 0.44, ah = S * 0.2;
+    const dim = "#1e88c7", fs = S * 1.2, aw = S * 0.44, ah = S * 0.2, k = S / 25;
     const hDim = (x1, x2, y, label, below, anchor = "middle", lx = (x1+x2)/2) => {
       const narrow = x2 - x1 < 34;   // arrows outside, pointing in
       const line = narrow
-        ? `<line x1="${x1-30}" y1="${y}" x2="${x2+30}" y2="${y}" stroke="${dim}" stroke-width="2"/>` +
+        ? `<line x1="${x1-30*k}" y1="${y}" x2="${x2+30*k}" y2="${y}" stroke="${dim}" stroke-width="2"/>` +
           `<path d="M${x1} ${y} l-${aw} -${ah} v${ah*2} z M${x2} ${y} l${aw} -${ah} v${ah*2} z" fill="${dim}"/>`
         : `<line x1="${x1}" y1="${y}" x2="${x2}" y2="${y}" stroke="${dim}" stroke-width="2"/>` +
           `<path d="M${x1} ${y} l${aw} -${ah} v${ah*2} z M${x2} ${y} l-${aw} -${ah} v${ah*2} z" fill="${dim}"/>`;
       return line +
-      `<text x="${lx}" y="${below ? y+38 : y-9}" text-anchor="${anchor}" font-family="${FONT}" font-size="${fs}" fill="${dim}">${label}</text>`;
+      `<text x="${lx}" y="${below ? y+38*k : y-9*k}" text-anchor="${anchor}" font-family="${FONT}" font-size="${fs}" fill="${dim}">${label}</text>`;
     };
     const vDim = (y1, y2, x, label) => {
       const narrow = y2 - y1 < 34;
       const line = narrow
-        ? `<line x1="${x}" y1="${y1-30}" x2="${x}" y2="${y2+30}" stroke="${dim}" stroke-width="2"/>` +
+        ? `<line x1="${x}" y1="${y1-30*k}" x2="${x}" y2="${y2+30*k}" stroke="${dim}" stroke-width="2"/>` +
           `<path d="M${x} ${y1} l-5 -12 h10 z M${x} ${y2} l-5 12 h10 z" fill="${dim}"/>`
         : `<line x1="${x}" y1="${y1}" x2="${x}" y2="${y2}" stroke="${dim}" stroke-width="2"/>` +
           `<path d="M${x} ${y1} l-5 11 h10 z M${x} ${y2} l-5 -11 h10 z" fill="${dim}"/>`;
       return line +
-      `<text x="${x+24}" y="${(y1+y2)/2}" font-family="${FONT}" font-size="${fs}" fill="${dim}" transform="rotate(-90 ${x+24} ${(y1+y2)/2})" text-anchor="middle">${label}</text>`;
+      `<text x="${x+24*k}" y="${(y1+y2)/2}" font-family="${FONT}" font-size="${fs}" fill="${dim}" transform="rotate(-90 ${x+24*k} ${(y1+y2)/2})" text-anchor="middle">${label}</text>`;
     };
     const isDIP = /^DIP/i.test(label), isQFN = pkg.sides === 4;
     const shoulderW = isDIP ? Math.min(pitch * .72, 1.55) * S : 0;
