@@ -65,6 +65,8 @@
 
     <details class="step">
       <summary><span>4</span> Pins</summary>
+      <label class="check"><input id="noRemapView" type="checkbox"> Remapping Functions</label>
+      <label class="check" id="gndPadCheck" hidden><input id="showGndPad" type="checkbox" checked> GND Pad (Exposed Pad, Pin 0)</label>
       <div class="pinToolbar">
         <span class="muted">+ add · ↵ row · − remove row · drag · double-click empty space to add</span>
         <span class="spacerFlex"></span>
@@ -76,14 +78,6 @@
 
     <details class="step">
       <summary><span>5</span> Display</summary>
-      <h3>Show</h3>
-      <label class="check"><input id="noRemapView" type="checkbox"> Remapping Functions</label>
-      <label class="check"><input id="showNoRemapBadge" type="checkbox" checked> “No Remapping” Badge</label>
-      <label class="check"><input id="showGndPad" type="checkbox" checked> GND Pad (Exposed Pad, Pin 0)</label>
-      <label class="check"><input id="showPinBands" type="checkbox" checked> Pin Bands</label>
-      <label class="check"><input id="showFootprint" type="checkbox" checked> Footprint Dimensions</label>
-      <label class="check"><input id="showLegend" type="checkbox" checked> Legend</label>
-      <label class="check"><input id="showSpec" type="checkbox" checked> Spec Strip</label>
       <h3>Layout (pt)</h3>
       <div class="layoutChart">
         <input class="sp posT" data-sp="0" value="50"><input class="sp posB" data-sp="2" value="50">
@@ -91,12 +85,12 @@
         <div class="layoutInner">
           <div class="lsec" style="background:#a8d8ea">Title</div>
           <div class="lgap"><input class="sp" data-sp="4" value="50"></div>
-          <div class="lsec" style="background:#7fc8bc">Pinout</div>
+          <div class="lsec" id="pinoutSec" style="background:#7fc8bc"><span class="lsecLabel">Pinout</span><button type="button" class="tog" data-show="bands" role="switch" aria-checked="true" title="Show/Hide Pin Bands"><span class="cap">Bands</span><span class="sw"></span></button></div>
           <div class="lgap"><input class="sp" data-sp="5" value="50"></div>
           <div id="layoutRow" class="layoutFooter">
-            <div id="pkgSec" class="lsec pkgSec" style="background:#f9e29c"><span class="full">Package</span><span class="abbr">Pkg</span></div>
-            <div id="legendSec" class="lsec" style="background:#f7c59f">Legend</div>
-            <div id="specSec" class="lsec" style="background:#b5d99c">Spec</div>
+            <div id="pkgSec" class="lsec pkgSec" style="background:#f9e29c"><span class="full">Package</span><span class="abbr">Pkg</span><button type="button" class="tog" data-show="pkg" role="switch" aria-checked="true" title="Show/Hide Package"><span class="sw"></span></button></div>
+            <div id="legendSec" class="lsec" style="background:#f7c59f"><span class="lsecLabel">Legend</span><button type="button" class="tog" data-show="legend" role="switch" aria-checked="true" title="Show/Hide Legend"><span class="sw"></span></button></div>
+            <div id="specSec" class="lsec" style="background:#b5d99c"><span class="lsecLabel">Spec</span><button type="button" class="tog" data-show="spec" role="switch" aria-checked="true" title="Show/Hide Spec"><span class="sw"></span></button></div>
             <div class="sharedRow" id="sharedRow">
               <span class="pkgBtnWrap" id="pkgBtnWrap"><button id="footMove" title="Move Package to the Right">⇥</button></span>
               <span class="lsBtns" id="legendGap"><button data-lpos="left" title="Legend/Spec Left">⇤</button><input class="sp" data-sp="6" value="25" title="Legend to Spec Gap"><button data-lpos="right" title="Legend/Spec Right">⇥</button></span>
@@ -104,7 +98,7 @@
           </div>
         </div>
       </div>
-      <div class="sizeRow">
+      <div class="sizeRow" id="sizeRow">
         <label for="footSlider">Package Size</label>
         <input type="range" id="footSlider" min="80" max="900" step="1" title="Package Size">
         <span class="num"><input type="number" id="footW" min="80" step="5" title="Package Size (pt)"><span class="muted">pt</span></span>

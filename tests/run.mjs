@@ -241,5 +241,43 @@ await test("footprint box: per-side reserves, labels inside, preview matches", (
       p.id + " preview box");
   }
 });
+
+await test("show/hide switches geometry: all Package/Legend/Spec/Bands combos", () => {
+  for (let mask = 0; mask < 16; mask++) {
+    const s = normalizeState(structuredClone(GENERIC_EXAMPLE));
+    s.showFootprint = !(mask & 1); s.showLegend = !(mask & 2);
+    s.showPinBands = !(mask & 4);
+    s.style = { ...(s.style || {}), showSpec: !(mask & 8) };
+    const svg = renderSVG(s);
+    assert(!svg.includes("NaN") && !svg.includes("undefined"), "combo " + mask);
+    const cx = +svg.match(/data-content-x="(\d+)"/)[1];
+    const aL = +svg.match(/data-area-l="([\d.-]+)"/)[1];
+    if (!s.showFootprint) assert.equal(aL, cx, "package hidden: legend area full width");
+    if (!s.showFootprint && !s.showLegend && mask & 8)
+      assert.equal(+svg.match(/data-footer-h="([\d.]+)"/)[1], 0, "all footer hidden collapses");
+  }
+});
+await test("No Remapping badge removed; GND pad is Pin 0 (QFN centre, 2-sided top)", () => {
+  const q = normalizeState(structuredClone(byPart("CH592F")));
+  for (const view of ["full", "no-remap"]) {
+    const svg = renderSVG(q, { view });
+    assert(!svg.includes("No Remapping"), view + ": no badge");
+    assert(!svg.includes(">*</text>"), view + ": no * pin number");
+    assert(svg.includes(">0</text>"), view + ": pin 0 labelled 0");
+  }
+  assert(renderSVG(q, { view: "full" }).includes(">Remap</text>"), "legend Remap chip remains");
+  const s = normalizeState(structuredClone(GENERIC_EXAMPLE)); // SOP-8 + EP data
+  s.pins.push({ n: 0, rows: [[{ label: "GND", cat: "Ground" }]] });
+  const svg = renderSVG(s);
+  const yOf = label => Math.min(...[...svg.matchAll(new RegExp(`y="([0-9.]+)"[^>]*>${label}</text>`, "g"))].map(m => +m[1]));
+  assert(svg.includes(">0</text>") && !svg.includes(">*</text>"), "2-sided pin 0 labelled 0");
+  assert(yOf("GND") < yOf("PA0"), "2-sided GND top centre row above Pin 1");
+  const hidden = structuredClone(s); hidden.showGndPad = false;
+  assert(!renderSVG(hidden).includes(">0</text>"), "GND pad toggle hides Pin 0");
+  // codec bit 4 stays reserved/round-trips, never reused
+  const legacy = structuredClone(s); legacy.showNoRemapBadge = false;
+  assert(pack(legacy)[7] & 4, "reserved badge bit preserved in pack");
+  assert.equal(unpack(pack(legacy)).showNoRemapBadge, false);
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

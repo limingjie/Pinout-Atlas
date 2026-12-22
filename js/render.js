@@ -274,8 +274,15 @@ export function renderSVG(state, opts = {}) {
     : pkgById(state.pkg);
   const isQFN = pkg.sides === 4 || pkg.id === "QFN";
   const active = activePins(state);
-  const half = Math.ceil(active.filter(p=>p.n).length / 2);
-  let left = active.slice(0, half), right = [...active.slice(half)].reverse();
+  const numbered = active.filter(p => p.n !== 0);
+  const half = Math.ceil(numbered.length / 2);
+  let left = numbered.slice(0, half), right = [...numbered.slice(half)].reverse();
+  const gndPin = active.find(p => p.n === 0);
+  const showGndPad = state.showGndPad !== false && !!gndPin;
+  // 2-sided packages: Pin 0 (GND pad) is a top centre row above Pin 1.
+  // QFN keeps its centre row (below). Name is 0 / GND, never *.
+  const gndTop = !isQFN && showGndPad ? gndPin : null;
+  const rowOffset = gndTop ? 1 : 0;
   if (pkg.chartL) { const byN2 = n => state.pins.find(p => p.n === n);
     left = pkg.chartL.map(byN2).filter(Boolean);
     right = pkg.chartR.map(n => n ? byN2(n) : null); }
@@ -284,12 +291,12 @@ export function renderSVG(state, opts = {}) {
     const N = pkg.pins, side = Math.round(N / 4);
     const seq = (a, b) => Array.from({length: Math.abs(b-a)+1},
       (_, i) => byN(a + Math.sign(b-a) * i)).filter(Boolean);
-    const showGnd = state.showGndPad !== false && byN(0);
+    const showGnd = showGndPad;
     left = [...seq(3*side+1, N), ...(showGnd ? [byN(0)] : []), ...seq(1, side)];
     // pin 14 aligns with pin 1; pin 0 (GND pad) is the extra centre row
     right = [...seq(3*side, 2*side+1), ...(showGnd ? [null] : []), ...seq(2*side, side+1)];
   }
-  const rows = Math.max(left.length, right.length);
+  const rows = Math.max(left.length, right.length) + rowOffset;
   const linesOf = p => pinLines(p, view);
   // ---- single geometry source ----
   // Spacing semantics (Layout fields = visual gaps between named edges):
@@ -314,7 +321,8 @@ export function renderSVG(state, opts = {}) {
   const chipInset = 8 + (LINE_H - CHIP_H) / 2; // pair top -> first chip top
   { let y = SP[0] + titleFs * 0.72 + SP[4] - chipInset;
     for (let i = 0; i < rows; i++) {
-      const lp = left[i], rp = right[i];
+      const lp = i < rowOffset ? gndTop : left[i - rowOffset],
+            rp = i < rowOffset ? null : right[i - rowOffset];
       const lines = Math.max(lp ? linesOf(lp).length : 1, rp ? linesOf(rp).length : 1);
       const leadIdx = Math.max(lp ? leadIdxOf(lp) : 0, rp ? leadIdxOf(rp) : 0);
       const h = (LINE_H + 16) + (lines - 1) * LINE_H;
@@ -326,7 +334,7 @@ export function renderSVG(state, opts = {}) {
   let W = isQFN ? Math.max(3600, 2400 + qfnSd * 280) : 2800; // widened below if content needs it
   const leadY = i => leadYs[i];
   const bodyBottom = pairTop[rows - 1] + pairH[rows - 1];
-  const bandBottom = bodyBottom - 8, bandTop = pairTop[0] + 8;
+  const bandBottom = bodyBottom - 8, bandTop = pairTop[rowOffset] + 8;
   const showFoot = state.showFootprint !== false;
   const footY = bandBottom + SP[5];
   const _n = s => parseFloat(String(s).match(/[\d.]+/)?.[0] || 0);
@@ -343,7 +351,7 @@ export function renderSVG(state, opts = {}) {
   const silkFs = Math.max(16, Math.min(state.style?.silkFs || 54,
     ((vertical ? pkgBot - pkgTop : pkgW) - 24) / Math.max(1, ...silk.map(s => s.length)) / 0.58,
     ((vertical ? pkgW : pkgBot - pkgTop) - 40) / Math.max(1, silk.length) / 1.25));
-  const badgeReserve = Math.max(0, ...active.flatMap(p =>
+  const badgeReserve = Math.max(0, ...active.filter(p => p !== gndTop).flatMap(p =>
     p.rows.map(row => row.filter(b => b.badge || b.badgeSpacer).length)));
   const GAP = PITCH() - CHIP_W, BP = BADGE_R * 2 + GAP;
   const stubW = isQFN ? Math.max(180, qfnSd * 22) : 76;
@@ -353,11 +361,11 @@ export function renderSVG(state, opts = {}) {
     ? badge0 - (badgeReserve - 1) * BP - BADGE_R - GAP - CHIP_W
     : bandEndL - GAP - CHIP_W;
   let maxExtent = 1;
-  for (const pin of active) for (const ln of linesOf(pin)) {
+  for (const pin of active) { if (pin === gndTop) continue; for (const ln of linesOf(pin)) {
     const cols = ln.fns.reduce((m,f)=>Math.max(m,f.col+1),0);
     const commentCols = ln.comment ? Math.max(1, Math.ceil((CHIP_W + GAP) / PITCH())) : 0;
     maxExtent = Math.max(maxExtent, cols + commentCols);
-  }
+  } }
   // content edge = pin-band edge; title/spec wider than the pinout widen
   // the content (bands/footer stretch), never just the crop
   const titleHalf = String(state.part).length * titleFs * 0.30;
@@ -409,9 +417,6 @@ export function renderSVG(state, opts = {}) {
     `<title>${esc(state.part)} pinout (${esc(state.pkg)})</title>`,
     `<rect width="${W}" height="${H}" fill="none"/>`, GRAD];
   out.push(`<text x="${W/2}" y="${SP[0] + titleFs * 0.72}" text-anchor="middle" font-family="${fontOf(state,'title')}" font-weight="${boldOf(state,'title')}" font-size="${titleFs}" fill="#111" letter-spacing="-3">${esc(state.part)}</text>`);
-  if (view !== "full" && state.showNoRemapBadge !== false)
-    out.push(`<rect x="${W-contentX-445}" y="${SP[0]}" width="445" height="72" rx="12" fill="#e8e8e8" stroke="#111" stroke-width="3" stroke-dasharray="12 8"/>` +
-      `<text x="${W-contentX-222}" y="${SP[0]+36}" text-anchor="middle" dominant-baseline="central" font-family="${FONT}" font-size="58" fill="#111">No Remapping</text>`);
   const drawPin = (pin, i, side) => {
     const lines = linesOf(pin);
     const leadIdx = Math.max(0, lines.findIndex(l => l.badges.length));
@@ -469,20 +474,33 @@ export function renderSVG(state, opts = {}) {
       const pts = `${nx},${ly} ${bendX.toFixed(0)},${ly} ${ex.toFixed(0)},${ey.toFixed(0)}`;
       out.push(`<polyline points="${pts}" fill="none" stroke="#888" stroke-width="2.5"/>` +
         `<circle cx="${nx}" cy="${ly}" r="24" fill="#fff" stroke="#888" stroke-width="2"/>` +
-        `<text x="${nx}" y="${ly+11}" text-anchor="middle" font-family="${FONT}" font-size="${Math.round(28*TS)}" fill="#111">${pin.n === 0 ? "*" : pin.n}</text>`);
+        `<text x="${nx}" y="${ly+11}" text-anchor="middle" font-family="${FONT}" font-size="${Math.round(28*TS)}" fill="#111">${pin.n}</text>`);
       return { top, lines };
     }
     if (side === "L")
       out.push(`<rect x="${bandEndL.toFixed(0)}" y="${ly-stubH/2}" width="${stubW}" height="${stubH}" fill="${leadFill(state)}"/>` +
-        `<text x="${(bandEndL+stubW/2).toFixed(0)}" y="${ly+11}" text-anchor="middle" font-family="${FONT}" font-size="${Math.round(30*TS)}" fill="#111">${pin.n === 0 ? "*" : pin.n}</text>`);
+        `<text x="${(bandEndL+stubW/2).toFixed(0)}" y="${ly+11}" text-anchor="middle" font-family="${FONT}" font-size="${Math.round(30*TS)}" fill="#111">${pin.n}</text>`);
     else
       out.push(`<rect x="${(pkgX+pkgW).toFixed(0)}" y="${ly-stubH/2}" width="${stubW}" height="${stubH}" fill="${leadFill(state)}"/>` +
-        `<text x="${(pkgX+pkgW+stubW/2).toFixed(0)}" y="${ly+11}" text-anchor="middle" font-family="${FONT}" font-size="${Math.round(30*TS)}" fill="#111">${pin.n === 0 ? "*" : pin.n}</text>`);
+        `<text x="${(pkgX+pkgW+stubW/2).toFixed(0)}" y="${ly+11}" text-anchor="middle" font-family="${FONT}" font-size="${Math.round(30*TS)}" fill="#111">${pin.n}</text>`);
     return { top, lines };
   };
   const drawn = {};
-  left.forEach((p,i) => drawn[p.n] = drawPin(p,i,"L"));
-  right.forEach((p,i) => { if (p) drawn[p.n] = drawPin(p,i,"R"); });
+  left.forEach((p,i) => drawn[p.n] = drawPin(p,i + rowOffset,"L"));
+  right.forEach((p,i) => { if (p) drawn[p.n] = drawPin(p,i + rowOffset,"R"); });
+  if (gndTop) { // top centre row: [0] [GND ...], stub down into body top
+    const cy = leadY(0);
+    if (state.showPinBands !== false)
+      out.push(`<rect x="${contentX}" y="${(pairTop[0] + 8).toFixed(0)}" width="${contentW}" height="${LINE_H}" fill="#e6e6e6"/>`);
+    const fns = linesOf(gndTop).flatMap(ln => ln.fns).filter(f => !f.spacer);
+    const chips = fns.length ? fns : [{ label:"GND", cat:"Ground" }];
+    const totalW = chips.length * PITCH() - GAP;
+    chips.forEach((fn, i) =>
+      out.push(chip(W/2 - totalW/2 + i * PITCH(), cy, fn, false)));
+    out.push(`<circle cx="${(W/2 - totalW/2 - GAP - 24).toFixed(0)}" cy="${cy}" r="24" fill="#fff" stroke="#888" stroke-width="2"/>` +
+      `<text x="${(W/2 - totalW/2 - GAP - 24).toFixed(0)}" y="${cy + 11}" text-anchor="middle" font-family="${FONT}" font-size="${Math.round(30*TS)}" fill="#111">0</text>` +
+      `<rect x="${W/2 - 20}" y="${cy + CHIP_H/2}" width="40" height="${Math.max(0, pkgTop - (cy + CHIP_H/2)).toFixed(0)}" fill="${leadFill(state)}"/>`);
+  }
 
   // package body
   const midY = (pkgTop + pkgBot) / 2;

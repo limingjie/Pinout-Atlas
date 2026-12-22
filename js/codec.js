@@ -40,7 +40,7 @@ export function pack(state) {
        state.style.footPos === "right" ? 1 : 0,
        {left:1,centre:0,right:2}[state.style.legendPos] || 0, state.style.showSpec === false ? 1 : 0],
       state.style.spacing || 0, state.style.footW || 0, 1]) : 0,
-    (state.showFootprint === false ? 1 : 0) | (state.showLegend === false ? 2 : 0) | (state.showNoRemapBadge === false ? 4 : 0) | (state.showGndPad === false ? 8 : 0) | (state.showPinBands === false ? 16 : 0),
+    (state.showFootprint === false ? 1 : 0) | (state.showLegend === false ? 2 : 0) | (state.showNoRemapBadge === false ? 4 : 0) /* bit 4 reserved: No Remapping badge removed 2026-12-22, never reuse */ | (state.showGndPad === false ? 8 : 0) | (state.showPinBands === false ? 16 : 0),
     isDefaultSets ? 0 : libMask !== null && isLibrarySubset ? libMask : isLibrarySubset ? libIdx : sets.map(s => [s.name, s.bg.replace("#",""), s.fg.replace("#","")]),
     state.pkgCustom ? [state.pkgCustom.pins, state.pkgCustom.bodyW, state.pkgCustom.bodyL,
                        state.pkgCustom.span, state.pkgCustom.pitch, state.pkgCustom.lead,

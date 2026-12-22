@@ -486,3 +486,24 @@ input.badgeInput{border-radius:5px!important;width:auto!important;height:auto!im
    number) is exactly the same W x H: 42x22, 36x22 in narrow view. */
 .layoutChart input.sp,.layoutChart .spMirror,.sizeRow #footW{width:42px!important;height:22px!important;padding:0!important;box-sizing:border-box}
 .layoutChart.narrow input.sp,.layoutChart.narrow .spMirror,.layoutChart.narrow + .sizeRow #footW{width:36px!important;height:22px!important}
+
+/* Show/hide switches on Layout blocks (prototype v6, A switch).
+   Pinout block has NO bands background/stripes — plain block colour. */
+.lsec{position:relative}
+.lsec .lsecLabel{display:block;text-align:center}
+.layoutChart button.tog{position:absolute;top:50%;right:8px;transform:translateY(-50%);
+  width:38px!important;height:26px!important;border:none;background:transparent;
+  cursor:pointer;padding:0;display:flex;align-items:center;justify-content:center;z-index:3}
+.pkgSec button.tog{top:auto;bottom:7px;right:auto;left:50%;transform:translateX(-50%)}
+.tog .sw{width:36px;height:20px;border-radius:10px;background:#2e7d4f;position:relative;transition:background .15s;flex:0 0 auto}
+.tog .sw::after{content:"";position:absolute;top:2px;left:18px;width:16px;height:16px;border-radius:50%;background:#fff;transition:left .15s}
+.tog[aria-checked="false"] .sw{background:#b9c2ca}
+.tog[aria-checked="false"] .sw::after{left:2px}
+.tog .cap{position:absolute;right:46px;top:50%;transform:translateY(-50%);font-size:11px;font-weight:700;color:#245;white-space:nowrap}
+.lsec.hiddenSec{background:#eef0f2!important;color:#9aa3ab;outline:2px dashed #c3cad1;outline-offset:-2px}
+.sizeRow.disabled{opacity:.45}
+.layoutChart.narrow button.tog{right:4px}
+.layoutChart.narrow .pkgSec button.tog{right:auto}
+.layoutChart.narrow .tog .cap{display:none}
+button:disabled,input:disabled{cursor:not-allowed}
+.sharedRow button:disabled{opacity:.35}

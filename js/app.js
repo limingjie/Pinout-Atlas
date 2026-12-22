@@ -373,7 +373,7 @@ function openBlockPopup(pin, ri, ci, block, anchor, startType, initLabel) {
       caret = { pin: pin.n, ri, ci: row.indexOf(b) + 1 }; // cursor after last added
       buildPins(); render();
       if (next && type === "function") {
-        const card = $("pinBuilder").children[state.pins.indexOf(pin)];
+        const card = [...$("pinBuilder").children].find(c => +c.dataset.n === pin.n);
         const live = card?.querySelectorAll(".fnRow")[ri]
           ?.querySelector(".rowTools button") || anchor;
         openBlockPopup(pin, ri, row.length, null, live);
@@ -429,12 +429,13 @@ function buildPins() {
   // badge reserve like the chart: every row pads to the longest badge run
   const badgeReserve = Math.max(0, ...activePins(state).flatMap(p =>
     p.rows.map(r => r.filter(b => b.badge || b.badgeSpacer).length)));
-  for (const pin of state.pins) {
-    const card = document.createElement("div"); card.className = "pinCard";
+  const orderedPins = [...state.pins.filter(p => p.n === 0), ...state.pins.filter(p => p.n !== 0)];
+  for (const pin of orderedPins) {
+    const card = document.createElement("div"); card.className = "pinCard"; card.dataset.n = pin.n;
     const pkgPins = pkgPinCount(state);
     if (pin.n > pkgPins) { card.classList.add("pinInactive"); card.title = "Beyond package pin count — kept in case you revert"; }
     const num = document.createElement("div"); num.className = "pinNum";
-    num.textContent = pin.n === 0 ? "*" : pin.n;
+    num.textContent = pin.n;
     const rowsWrap = document.createElement("div"); rowsWrap.className = "pinRows";
     card.append(num, rowsWrap);
 
@@ -575,7 +576,7 @@ function buildPins() {
 
 
 function caretAnchor(pin, ci) {
-  const card = $("pinBuilder").children[state.pins.indexOf(pin)];
+  const card = [...$("pinBuilder").children].find(c => +c.dataset.n === pin.n);
   const rowEl = card?.querySelectorAll(".fnRow")[caret.ri];
   if (!rowEl) return rowEl;
   const chips = [...rowEl.querySelectorAll(".fnChip[data-ci]")];
@@ -645,14 +646,10 @@ function buildEditor() {
   $("silkRotate").title = `Rotate silkscreen text (${state.style?.silkRot ?? 90}°)`;
   $("spec").value = state.spec || "";
   $("showGndPad").checked = state.showGndPad !== false;
-  $("showFootprint").checked = state.showFootprint !== false;
-  $("showGndPad").checked = state.showGndPad !== false;
-  $("showLegend").checked = state.showLegend !== false;
-  $("showPinBands").checked = state.showPinBands !== false;
-  $("showNoRemapBadge").checked = state.showNoRemapBadge !== false;
+  $("gndPadCheck").hidden = !state.pins.some(p => p.n === 0);
+  $("noRemapView").checked = view === "full";
   $("leadColor").value = state.style?.leadColor || "Silver";
   $("pkgColor").value = state.style?.pkgColor || "Black";
-  $("showSpec").checked = state.style?.showSpec !== false;
   syncLayoutChart();
   document.querySelectorAll("[data-lpos]").forEach(b =>
     b.classList.toggle("on", b.dataset.lpos === (state.style?.legendPos || "centre")));
@@ -820,7 +817,27 @@ function syncLayoutChart() {
   if (mv) { mv.textContent = right ? "⇤" : "⇥";
     mv.title = right ? "Move Package to the Left" : "Move Package to the Right"; }
   const align = state.style?.legendPos || "centre";
-  for (const id of ["legendSec","specSec"]) { const el = $(id); if (el) el.style.textAlign = align === "centre" ? "center" : align; }
+  // Block labels stay exactly centred (switch floats at the right);
+  // alignment buttons move the chart legend/spec, not the block text.
+  for (const id of ["pinoutSec","legendSec","specSec"]) { const el = $(id); if (el) el.style.textAlign = "center"; }
+  // Show/hide switches + hidden blocks + disabled dependents.
+  const shown = { bands: state.showPinBands !== false,
+    pkg: state.showFootprint !== false, legend: state.showLegend !== false,
+    spec: state.style?.showSpec !== false };
+  document.querySelectorAll(".tog[data-show]").forEach(b =>
+    b.setAttribute("aria-checked", String(!!shown[b.dataset.show])));
+  $("pkgSec")?.classList.toggle("hiddenSec", !shown.pkg);
+  $("legendSec")?.classList.toggle("hiddenSec", !shown.legend);
+  $("specSec")?.classList.toggle("hiddenSec", !shown.spec);
+  // Pinout block never greys: its switch is Pin Bands only, no bands bg.
+  if (mv) mv.disabled = !shown.pkg;
+  const sizeRow = $("sizeRow");
+  if (sizeRow) { sizeRow.classList.toggle("disabled", !shown.pkg);
+    sizeRow.querySelectorAll("input,button").forEach(el => el.disabled = !shown.pkg); }
+  document.querySelectorAll("[data-lpos]").forEach(b =>
+    b.disabled = !(shown.legend || shown.spec));
+  const gapInp = document.querySelector('[data-sp="6"]');
+  if (gapInp) gapInp.disabled = !(shown.legend && shown.spec);
   const gap = $("legendGap");
   if (gap) gap.style.justifyContent = align === "left" ? "flex-start" : align === "right" ? "flex-end" : "center";
 }
@@ -906,8 +923,6 @@ for (const [id, key] of [["cpPins","pins"],["cpBodyW","bodyW"],["cpBodyL","bodyL
 
 $("noRemapView").addEventListener("change", e =>
   load({ ...state, view: e.target.checked ? "full" : "no-remap" }));
-$("showSpec").addEventListener("change", e => {
-  (state.style = state.style || {}).showSpec = e.target.checked; render(); });
 $("query").addEventListener("input", e => { query = e.target.value; render(); });
 $("footW").addEventListener("input", e => {
   const st = state.style = state.style || {}, v = parseFloat(e.target.value);
@@ -934,11 +949,19 @@ for (const [id, key] of [["chipW","chipW"],["chipH","chipH"]])
   $(id).addEventListener("input", e => {
     (state.style = state.style || {})[key] = +e.target.value || undefined; render(); });
 $("showGndPad").addEventListener("change", e => { state.showGndPad = e.target.checked; render(); });
-$("showFootprint").addEventListener("change", e => { state.showFootprint = e.target.checked; render(); });
-$("showGndPad").addEventListener("change", e => { state.showGndPad = e.target.checked; render(); });
-$("showLegend").addEventListener("change", e => { state.showLegend = e.target.checked; render(); });
-$("showPinBands").addEventListener("change", e => { state.showPinBands = e.target.checked; render(); });
-$("showNoRemapBadge").addEventListener("change", e => { state.showNoRemapBadge = e.target.checked; render(); });
+/* Show/hide switches on the Layout blocks (prototype v6). */
+const SHOW_TOGGLES = {
+  bands: [() => state.showPinBands !== false, v => state.showPinBands = v],
+  pkg:   [() => state.showFootprint !== false, v => state.showFootprint = v],
+  legend:[() => state.showLegend !== false, v => state.showLegend = v],
+  spec:  [() => state.style?.showSpec !== false,
+          v => (state.style = state.style || {}).showSpec = v],
+};
+document.querySelectorAll(".tog[data-show]").forEach(b =>
+  b.addEventListener("click", () => {
+    const [get, set] = SHOW_TOGGLES[b.dataset.show];
+    set(!get()); syncLayoutChart(); render();
+  }));
 
 const download = (name, blob) => {
   const a = document.createElement("a");
