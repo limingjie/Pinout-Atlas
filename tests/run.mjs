@@ -862,5 +862,18 @@ await test("Redacted strips labels from exported SVG, keeps first + GND", () => 
   assert(!svg.includes("Generic example"), "spec text stripped");
 });
 
+await test("Caret ArrowUp/Down walks display order (Pin 0 first)", () => {
+  const app = fs.readFileSync(new URL("../js/app.js", import.meta.url), "utf8");
+  assert(app.includes("function displayPins()"), "displayPins helper exists");
+  assert(app.includes("const orderedPins = displayPins();"),
+    "buildPins renders Pin 0 first via displayPins");
+  assert(app.includes("const flat = displayPins().flatMap"),
+    "caret ArrowUp/Down flat list is display order, not state order");
+  assert(!app.includes("const flat = state.pins.flatMap"),
+    "caret must not walk state.pins (Pin 0 last: Down stuck, Up jumps to last pin)");
+  assert(app.includes("if (caret) return;"),
+    "pinBuilder focus-jump yields ArrowUp/Down to the caret handler");
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

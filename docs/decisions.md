@@ -63,7 +63,7 @@ Recorded 2026-12-21, summary updated 2026-12-22. Check this file before changing
 - Editor block sizes: set chip = pin block = function spacer = comment, all 80x22. Badge/badge-spacer/newline 26x26. Fixed size, never scaled.
 - Rotate icon vertically centered on textarea height, moves as textarea grows.
 - Separate badge column in Pins editor; trailing spacers allowed in both badge and function columns.
-- Edit caret takes no layout space: absolute overlay between blocks, anchored on the actual block chips (badges are inside the badge column, so row child indices are not row indices); height matches the block line it is on, including wrapped rows.
+- Edit caret takes no layout space: absolute overlay between blocks, anchored on the actual block chips (badges are inside the badge column, so row child indices are not row indices); height matches the block line it is on, including wrapped rows. Caret ArrowUp/Down walks display order via displayPins() (Pin 0 first, as rendered); state.pins keeps Pin 0 last and must never be walked visually (Down from Pin 0 clamped, Up jumped to last pin). With a caret active, ArrowUp/Down belong to the caret only — the pinBuilder focus-jump handler yields.
 - Labels shown exactly as entered; never auto-convert to upper case.
 - Function Sets section shows only sets the part uses (plus the selected one).
 - Test real page with Playwright headless Chromium (/tmp/pwvenv), not user's browser.

@@ -780,13 +780,22 @@ function moveBlock(fromPin, fromRi, fromCi, toPin, toRi, toCi) {
   caret = { pin: toPin.n, ri: toRi, ci: row.indexOf(moved) + 1 };
   buildPins(); render();
 }
+// Pins in editor display order: Pin 0 (EP) first, then 1..N.
+// state.pins keeps Pin 0 last, so anything walking rows visually
+// (buildPins, caret ArrowUp/Down) must use this, not state order —
+// otherwise Down from the top Pin 0 row clamps and Up jumps to the
+// last pin.
+function displayPins() {
+  return [...state.pins.filter(p => p.n === 0),
+          ...state.pins.filter(p => p.n !== 0)];
+}
 function buildPins() {
   pruneEmptyPin0(); // empty Pin 0 + EP off: row hidden/pruned
   const wrap = $("pinBuilder"); wrap.innerHTML = "";
   // badge reserve like the chart: every row pads to the longest badge run
   const badgeReserve = Math.max(0, ...activePins(state).flatMap(p =>
     p.rows.map(r => r.filter(b => b.badge || b.badgeSpacer).length)));
-  const orderedPins = [...state.pins.filter(p => p.n === 0), ...state.pins.filter(p => p.n !== 0)];
+  const orderedPins = displayPins();
   for (const pin of orderedPins) {
     const card = document.createElement("div"); card.className = "pinCard"; card.dataset.n = pin.n;
     const pkgPins = pkgPinCount(state);
@@ -1040,11 +1049,11 @@ document.addEventListener("keydown", e => {
     buildPins(); caretHistory[historyIdx] = {...caret}; }
   else if (e.key === "ArrowUp" || e.key === "ArrowDown") {
     e.preventDefault();
-    const flat = state.pins.flatMap(p => p.rows.map((r, ri) => ({ pin: p.n, ri, len: r.length })));
+    const flat = displayPins().flatMap(p => p.rows.map((r, ri) => ({ pin: p.n, ri, len: r.length })));
     const i = flat.findIndex(x => x.pin === caret.pin && x.ri === caret.ri);
     const j = Math.max(0, Math.min(flat.length - 1, i + (e.key === "ArrowDown" ? 1 : -1)));
     caret = { pin: flat[j].pin, ri: flat[j].ri, ci: Math.min(ci, flat[j].len) };
-    buildPins();
+    buildPins(); caretHistory[historyIdx] = {...caret};
     document.querySelector(".rowCaret")?.scrollIntoView({ block: "nearest" });
   }
   else if (e.key === "Backspace" && ci === 0 && caret.ri > 0) {
@@ -1768,6 +1777,10 @@ document.querySelectorAll("details.step").forEach(step => {
     const card = e.target.closest(".pinCard");
     const i = cards.indexOf(card);
     if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+      // With an edit caret active, ArrowUp/Down move the caret
+      // (document handler); also jumping focus here would fight it
+      // and buildPins() would destroy the focused button anyway.
+      if (caret) return;
       e.preventDefault();
       const next = cards[i + (e.key === "ArrowDown" ? 1 : -1)];
       next?.querySelector(".rowTools button")?.focus();
