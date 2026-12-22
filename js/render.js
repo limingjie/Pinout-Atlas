@@ -186,9 +186,9 @@ export function renderPackagePreview(state) {
   const rowLen = Math.max(bl, (per0 - 1) * _n(pkg.pitch) + _n(pkg.lead));
   const S = 520 / Math.max(bl,1);
   const per = Math.max(1, Math.ceil((pkg.pins || state.pins.length) / 2));
-  const w = bl * S + 280, h = (_n(pkg.span) || _n(pkg.body)) * S + 330;
+  const w = bl * S + 160, h = (_n(pkg.span) || _n(pkg.body)) * S + 160;
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w.toFixed(0)} ${h.toFixed(0)}" width="100%">` + GRAD +
-    footprintGroup(pkg, pkg.id || state.pkg, per, 70, 170, S,
+    footprintGroup(pkg, pkg.id || state.pkg, per, 80, 190, S,
       { lead:leadFill(state), pkg:pkgFill(state), silk:silkFill(state) }) + "</svg>";
 }
 
@@ -257,7 +257,7 @@ export function renderSVG(state, opts = {}) {
   const footY = bodyBottom + SP2[5];
   const _n = s => parseFloat(String(s).match(/[\d.]+/)?.[0] || 0);
   const _bw = _n(pkg.body), _bl = parseFloat(String(pkg.body).match(/[\d.]+/g)?.[1] || _bw);
-  const footScale = 520 / Math.max(_bl,1); const footK = (state.style?.footW || 600) / (_bl * 40 + 300);
+  const footScale = 520 / Math.max(_bl,1); const footK = (state.style?.footW || 600) / (520 + 160);
   const footH = showFoot ? (Math.max(_n(pkg.span), _bw) * footScale + 150) * footK : 0;
   const legendY = footY + 26;
   const specLineCount = state.style?.showSpec === false ? 0 : String(state.spec || "").split("\n").filter(s=>s.trim()).length;
@@ -398,7 +398,7 @@ export function renderSVG(state, opts = {}) {
   const footX = state.style?.footPos === "right" ? W - contentX - footW : contentX;
   if (showFoot)
     out.push(`<g transform="translate(${footX} ${footY}) scale(${footK})">` + footprintGroup(pkg, pkg.id || state.pkg, Math.max(1, Math.ceil((pkg.pins || half * 2) / 2)),
-      0, 92, footScale,
+      80, 190, footScale,
       { lead:leadFill(state), pkg:pkgFill(state), silk:silkFill(state) }) + "</g>");
   // Footer row: footprint left, legend/spec right of it — never overlapping.
   // Legend shifts right (not centred) when footprint is wide; wraps if needed.
