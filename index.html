@@ -94,20 +94,20 @@ document.documentElement.dataset.theme=t==="auto"?(matchMedia("(prefers-color-sc
       <summary><span>5</span> Display</summary>
       <h3>Layout (pt)</h3>
       <div class="layoutChart">
-        <input class="sp posT" type="number" min="0" step="5" data-sp="0" value="50" title="Top Margin (pt)"><input class="sp posB" type="number" min="0" step="5" data-sp="2" value="50" title="Bottom Margin (pt)">
-        <input class="sp posL" type="number" min="0" step="5" data-sp="3" value="50" title="Side Margin (mirrored)"><span class="sp posR spMirror" id="spMirror" title="Side Margin (mirrored)">50</span>
+        <input class="sp posT" type="number" min="0" step="5" data-sp="top" value="50" title="Top Margin (pt)"><input class="sp posB" type="number" min="0" step="5" data-sp="bottom" value="50" title="Bottom Margin (pt)">
+        <input class="sp posL" type="number" min="0" step="5" data-sp="side" value="50" title="Side Margin (mirrored)"><span class="sp posR spMirror" id="spMirror" title="Side Margin (mirrored)">50</span>
         <div class="layoutInner">
           <div class="lsec" style="background:#a8d8ea">Title</div>
-          <div class="lgap"><input class="sp" type="number" min="0" step="5" data-sp="4" value="50" title="Title to Pinout Gap (pt)"></div>
+          <div class="lgap"><input class="sp" type="number" min="0" step="5" data-sp="titleGap" value="50" title="Title to Pinout Gap (pt)"></div>
           <div class="lsec" id="pinoutSec" style="background:#7fc8bc"><span class="lsecLabel">Pinout</span><button type="button" class="tog" data-show="bands" role="switch" aria-checked="true" title="Show/Hide Pin Bands"><span class="cap">Bands</span><span class="sw"></span></button></div>
-          <div class="lgap"><input class="sp" type="number" min="0" step="5" data-sp="5" value="50" title="Pinout to Footer Gap (pt)"></div>
+          <div class="lgap"><input class="sp" type="number" min="0" step="5" data-sp="footerGap" value="50" title="Pinout to Footer Gap (pt)"></div>
           <div id="layoutRow" class="layoutFooter">
             <div id="pkgSec" class="lsec pkgSec" style="background:#f9e29c"><span class="full">Package</span><span class="abbr">Pkg</span><button type="button" class="tog" data-show="pkg" role="switch" aria-checked="true" title="Show/Hide Package"><span class="sw"></span></button></div>
             <div id="legendSec" class="lsec" style="background:#f7c59f"><span class="lsecLabel">Legend</span><button type="button" class="tog" data-show="legend" role="switch" aria-checked="true" title="Show/Hide Legend"><span class="sw"></span></button></div>
             <div id="specSec" class="lsec" style="background:#b5d99c"><span class="lsecLabel">Spec</span><button type="button" class="tog" data-show="spec" role="switch" aria-checked="true" title="Show/Hide Spec"><span class="sw"></span></button></div>
             <div class="sharedRow" id="sharedRow">
               <span class="pkgBtnWrap" id="pkgBtnWrap"><button id="footMove" title="Move Package to the Right">⇥</button></span>
-              <span class="lsBtns" id="legendGap"><button data-lpos="left" title="Legend/Spec Left">⇤</button><input class="sp" type="number" min="0" step="5" data-sp="6" value="25" title="Legend to Spec Gap"><button data-lpos="right" title="Legend/Spec Right">⇥</button></span>
+              <span class="lsBtns" id="legendGap"><button data-lpos="left" title="Legend/Spec Left">⇤</button><input class="sp" type="number" min="0" step="5" data-sp="legendSpecGap" value="25" title="Legend to Spec Gap"><button data-lpos="right" title="Legend/Spec Right">⇥</button></span>
             </div>
           </div>
         </div>
@@ -139,10 +139,13 @@ document.documentElement.dataset.theme=t==="auto"?(matchMedia("(prefers-color-sc
         <button id="dlSvg">Download SVG</button>
         <button id="dlPng">Download PNG</button>
         <button id="dlJson">Download JSON</button>
+        <button id="openJson">Open JSON…</button>
+        <input id="openJsonFile" type="file" accept=".json,application/json" hidden>
       </div>
       <p id="status" class="muted" aria-live="polite"></p>
-      <p class="muted">The link encodes the whole pinout (<code>#p2.…</code>) —
-        it is the source of truth. Always verify against the datasheet.</p>
+      <p class="muted">The link encodes the whole pinout (<code>#p3.…</code>).
+        JSON v1 files reopen with Open JSON or by dropping the file on
+        this page. Always verify against the datasheet.</p>
     </details>
     <footer class="panelFooter muted">Free for anyone to use — the link is the file, nothing is stored.</footer>
   </aside>

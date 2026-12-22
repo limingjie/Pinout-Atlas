@@ -1,40 +1,148 @@
-# Share-link data format (`#p2.…`)
+# Data formats: share link `#p3.…` and JSON v1
 
-`#p2.` + base64url(deflate-raw(UTF-8(JSON(tuple)))) — no padding.
+Latest format everywhere (2026-12-22 pre-publication cleanup, user
+approved). There is exactly one link format and one file format:
+
+- **Share link** `#p3.…` — the whole pinout in the URL fragment.
+- **JSON v1** — Download JSON / Open JSON (file picker or drag-drop),
+  and the example submission format in `examples/`.
+
+Old `p0.`/`p1.`/`p2.` links and unversioned JSON are **not** opened;
+they produce an explicit old-format error instead of silently showing
+something else. The only compatibility shim is a one-time migration
+of a pre-cleanup browser draft (`localStorage "draft"` → `"draftV3"`)
+so work in progress is not lost; it is not a file/link format.
+
+`js/format.js` is the one format layer: `canonicalizeState()` validates
+and normalizes editor state, `toJsonV1()`/`fromJsonV1()` convert files,
+`js/codec.js` packs/unpacks links. Canonicalization auto-adds a
+function set for any category the pins use that is not in `sets`
+(library colours for predefined names, grey otherwise), clears a
+stale EP flag / stale `pkgCustom`, normalizes colours to lowercase
+`#rrggbb`, and rejects duplicate set names, duplicate pin numbers,
+unknown packages and other unrecoverable problems with human-readable
+errors. Packing never mutates the caller's state.
+
+## Share link (`#p3.…`)
+
+`#p3.` + base64url(deflate-raw(UTF-8(JSON(tuple)))) — no padding.
 Deflate-raw is the compression inside zip, without the zip container,
-via the browser's built-in `CompressionStream`. `p1.` (plain-object
-JSON, deflated) and `p0.` (uncompressed) links still decode.
-
-## Tuple schema (position means everything, no keys)
+via the browser's built-in `CompressionStream`.
 
 ```
 [part, pkg, marking, logo, spec,
  view,          // 0 = Full, 1 = No Remapping
- [chipW, chipH] // or 0 for defaults
- flags,         // bit0 hide footprint, bit1 hide legend,
-                // bit2 hide "No Remapping" badge
- sets,          // 0 if default sets, else [[name, bg, fg], …] (no '#')
- pkgCustom,     // 0, or [pins, bodyW, bodyL, span, pitch, lead]
- annotations,   // [[type, fromPin, toPin, label, color?], …]
- pins]          // pin number implied by position
+ style,         // 15 slots, below
+ flags,         // 1 hideFootprint, 2 hideLegend, 4 hideGndPad,
+                // 8 hidePinBands, 16 ep, 32 hideBrand (default on)
+ sets,          // 0 = DEFAULT_SETS, negative = library bitmask,
+                // [indices] = library subset in order,
+                // [[name, bg, fg], …] = custom (no '#')
+ pkgCustom,     // 0, or [pins, bodyW, bodyL, span, pitch, lead,
+                // typeIndex, autoMask]
+ pins,          // rows of blocks, below
+ pinNumbers]    // 0 if sequential from 1, else [n, …] (Pin 0, gaps,
+                // greyed beyond-count pins)
 ```
 
-A pin is an array of rows; a row is an array of blocks:
+Style slots:
+
+```
+[chipW, chipH, leadColor, pkgColor, silkRot,
+ titleFs, blockFs, specFs, silkFs,       // 0 = v1 default; silkFs 0 = auto
+ [fontTitle, fontBlock, fontSpec, fontSilk],  // "" = v1 default
+ boldMask,                               // 1 title, 2 block, 4 spec, 8 silk
+ [footPos, legendPos, showSpec],         // footPos 0 left/1 right,
+                                         // legendPos 0 centre/1 left/2 right,
+                                         // showSpec 0 shown/1 hidden
+ spacing6,                               // 0 = defaults, else
+                                         // [top, bottom, side, titleGap,
+                                         //  footerGap, legendSpecGap]
+ footW,                                  // 0 = auto (content width / 6)
+ chartTheme]                             // reserved: 0 = Classic only, no UI yet
+```
+
+v1 defaults: blocks 150×50, lead Silver, package Black, silkscreen
+Mono 90° CW auto-size, Title Sans 100 Bold, Block Mono 36 Bold, Spec
+Sans 36 Bold, spacing 50/50/50/50/50/25. Bold mask and `silkRot` are
+explicit effective values (all-regular and silk 0° survive links).
+
+A pin is an array of rows; a row is an array of blocks (badges first,
+at most one comment last):
 
 | Block | Encoding |
 |---|---|
 | function | `["PD1", setIndex]`; `["URX_", setIndex, 1]` = dashed/remap |
-| badge | `["IO", -1]` or `["IO", -1, setIndex]` (unified colour) |
+| badge | `["IO", -1, setIndex]` (colour from its set) |
 | comment | `["2.7-5.5V", -2]` |
 | spacer | `0` |
+| badge spacer | `["", -3]` |
 
-Trailing defaults are trimmed. Example: full CH32V003J4M6 chart is a
-~613-character link (editor JSON would be ~5,177 bytes).
+Decoding validates the whole tuple (lengths, ranges, set indices,
+custom-package type/auto, pin numbers, chartTheme) and rejects
+damaged payloads with a "damaged or uses unsupported data" error.
+Example: the full CH32V003J4M6 chart is a ~642-character link.
 
-## Compatibility rules
+**Frozen wire vocabulary:** `DEFAULT_SETS` order/names/colours,
+package ids, lead/package colour names and custom-package type order
+(`SOIC, DIP, QFN, SOT`) are encoded by index/mask/name. Append only;
+never reorder, rename or recolour. A future breaking change gets a
+new prefix (`p4.`) and, pre-publication, may again drop the old one
+only with explicit user approval and an explicit old-link error.
 
-- Never reuse a position or flag bit with a new meaning.
-- New fields append at the end; decoders must tolerate absence.
-- Legacy pin shapes (pads, `[badges, note, leadLine, rows]`, `"L"` lead
-  rows) decode through `normalizeState` migrations — keep them.
-- A future breaking change gets a new prefix (`p3.`), old decoders stay.
+Viewer state is never in the link or JSON: highlight query, panel /
+Read-Only, density, editor theme, accordion step, caret, undo history.
+`meta` (below) is JSON-only and is not carried by share links.
+
+## JSON v1
+
+```json
+{
+  "format": "pinout-atlas",
+  "version": 1,
+  "meta": { "author": "", "source": "", "license": "", "notes": "" },
+  "part": "CH32V003J4M6", "pkg": "SOP-8", "pkgCustom": null,
+  "marking": ["CH32V003", "J4M6"], "logo": "WCH", "spec": "...",
+  "view": "full", "ep": false,
+  "display": { "footprint": true, "legend": true, "spec": true,
+               "pinBands": true, "gndPad": true, "brand": true },
+  "style": {
+    "chipW": 150, "chipH": 50, "leadColor": "Silver", "pkgColor": "Black",
+    "silkRot": 90,
+    "fonts": { "title": "Sans", "block": "Mono", "spec": "Sans", "silk": "Mono" },
+    "fontSizes": { "title": 100, "block": 36, "spec": 36, "silk": null },
+    "bold": { "title": true, "block": true, "spec": true, "silk": false },
+    "footPos": "left", "legendPos": "centre", "footW": null,
+    "spacing": { "top": 50, "bottom": 50, "side": 50, "titleGap": 50,
+                 "footerGap": 50, "legendSpecGap": 25 },
+    "chartTheme": 0
+  },
+  "sets": [ { "name": "GPIO", "bg": "#1e9bf0", "fg": "#ffffff" } ],
+  "pins": [ { "n": 1, "rows": [ [ { "badge": "IO", "cat": "GPIO" },
+                                  { "label": "PA0", "cat": "GPIO" } ] ] } ]
+}
+```
+
+Rules:
+
+- `version` pins the defaults table above. Changing a default bumps
+  the version or migrates the in-repo examples in the same change.
+- Sparse files are accepted on import (omitted = v1 default, e.g. a
+  hand-written submission needs only `format`, `version`, `part`,
+  `pkg`, `pins`). The Download JSON writer always emits the full
+  canonical form with stable key order, so download → open → download
+  is byte-identical, and every file in `examples/` is already
+  canonical (enforced by tests).
+- `meta` is optional, renderer-ignored and preserved on round-trip;
+  extra keys are allowed inside `meta` only. Unknown fields anywhere
+  else are rejected as likely typos.
+- `pkgCustom` is an object only when `pkg` is `"Custom"`, else `null`.
+  `footW: null` and `fontSizes.silk: null` mean auto.
+- Blocks are exactly one of function `{label, cat, kind?}` (`kind:"r"`
+  = remapping), badge `{badge, cat}`, comment `{comment}`, spacer
+  `{spacer:true}`, badge spacer `{badgeSpacer:true}`. Pin `n: 0` is
+  the exposed pad (Pin 0 / GND); pin numbers are unique, gaps and
+  greyed beyond-count pins are kept.
+- Schema: [pinout-atlas-v1.schema.json](pinout-atlas-v1.schema.json).
+  The site validator is stricter than the schema in places (duplicate
+  names/pins, unknown package/fields).

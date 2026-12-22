@@ -72,6 +72,9 @@ export const PACKAGES = [
 ];
 // Function sets: name -> block/text colors. Fully user-defined in the editor;
 // the renderer makes no assumption about any label (T1, T2, ... treated equal).
+// FROZEN WIRE VOCABULARY: DEFAULT_SETS order/names/colors, package ids,
+// lead/package color names and custom-package type order are encoded in
+// p3 share links by index/mask/name. Append only; never reorder or rename.
 export const DEFAULT_SETS = [
   { name:"GPIO", bg:"#1e9bf0", fg:"#ffffff" }, { name:"Power", bg:"#ff0000", fg:"#ffffff" },
   { name:"Ground", bg:"#424242", fg:"#ffffff" }, { name:"Debug", bg:"#ff7043", fg:"#ffffff" },
@@ -84,6 +87,12 @@ export const DEFAULT_SETS = [
   { name:"Output", bg:"#37474f", fg:"#ffffff" }, { name:"LCD", bg:"#9e9d24", fg:"#111111" },
   { name:"Default", bg:"#78909c", fg:"#ffffff" }, { name:"ANT", bg:"#b6f000", fg:"#111111" },
 ];
+export const LEAD_COLORS = {
+  "Shiny gold":"url(#leadGrad)", "Gold":"#d4a017", "Silver":"#c0c0c0",
+  "Warm silver":"#c9bfae", "Copper":"#b87333" };
+export const PKG_COLORS = {
+  "Black":"#111111", "Charcoal":"#2b2b2b", "Dark blue":"#1a237e",
+  "Dark green":"#1b3a2a", "White":"#f5f5f5" };
 export const epOf = pkg => !pkg?.ep ? null
   : { inherent: pkg.ep === "inherent",
       size: pkg.ep === "inherent" || pkg.ep === "varies" ? null : pkg.ep,
@@ -98,122 +107,41 @@ export const activePins = state => {
   return (state.pins || []).filter(p => p.n === 0 || count == null || p.n <= count);
 };
 
-// fn: [label, category, kind?, column?, line?]  kind "r" = remap (dashed + _)
-const F = (label, cat, kind, col, line) => ({ label, cat, kind, col, line });
-const pad = (name, fns) => ({ name, fns });
-const pin = (n, badges, pads, extra={}) => ({ n, badges, pads, ...extra });
+// Rows model: a pin is a list of rows of blocks, like lines in a text
+// editor. A block is a function {label,cat,kind?} (kind "r" = remap,
+// dashed), a badge {badge,cat} at the row beginning, a comment
+// {comment} at the row end, or a spacer/badgeSpacer holding one slot.
+// js/format.js canonicalizeState() is the only entry point that
+// validates/normalizes state; there is no legacy pad model any more.
+const fn = (label, cat, kind) => kind ? { label, cat, kind } : { label, cat };
+const badge = (text, cat) => ({ badge: text, cat });
+const setsNamed = names => structuredClone(names.map(n =>
+  DEFAULT_SETS.find(s => s.name === n)));
 
 export function blankPart(pkgId) {
   const p = pkgById(pkgId);
-  return { part:"", pkg:pkgId, marking:[], logo:"",
-    spec:"", pins:Array.from({length:p.pins},(_,i)=>pin(i+1,[],[pad("",[])])) };
+  return { part: "", pkg: pkgId, marking: [], logo: "", spec: "",
+    sets: setsNamed(["GPIO", "Power", "Ground", "Default"]),
+    pins: Array.from({ length: p.pins }, (_, i) => ({ n: i + 1, rows: [[]] })) };
 }
 
 // Generic starter example shown on first load: no specific part,
-// just enough to show every element (sets, shared pad, badges).
+// just enough to show every element (sets, badges, comment, remap).
+// Carries only the sets it uses, in legend order; the rest stay in the
+// predefined library (DEFAULT_SETS) for the user to add when needed.
 export const GENERIC_EXAMPLE = {
-  part:"EXAMPLE", pkg:"SOP-8", marking:["EXAMPLE","SOP-8"], logo:"",
-  spec:"Generic example — edit anything, or open an example above",
-  pins:[
-    pin(1,["IO"],[pad("PA0",[F("PA0","GPIO",null,0,0),F("ADC0","ADC",null,1,0),F("TX","USART",null,2,0)])]),
-    pin(2,["IO"],[pad("PA1",[F("PA1","GPIO",null,0,0),F("OSCI","XTAL",null,1,0)])]),
-    pin(3,["IO"],[pad("PA2",[F("PA2","GPIO",null,0,0),F("OSCO","XTAL",null,1,0)])]),
-    pin(4,["P"],[pad("VDD",[F("VDD","Power",null,0,0)])],{note:"3.3V"}),
-    pin(5,["G"],[pad("GND",[F("GND","Ground",null,0,0)])]),
-    pin(6,["IO"],[pad("PB0",[F("PB0","GPIO",null,0,0),F("SDA","I2C",null,1,0),F("PWM0","PWM",null,2,0)])]),
-    pin(7,["IO"],[pad("PB1",[F("PB1","GPIO",null,0,0),F("SCL","I2C",null,1,0),F("RX_","USART","r",2,0)])]),
-    pin(8,["IO"],[pad("PB2",[F("PB2","GPIO",null,0,0),F("SWIO","Debug",null,1,0)])]),
+  part: "EXAMPLE", pkg: "SOP-8", marking: ["EXAMPLE", "SOP-8"], logo: "",
+  spec: "Generic example — edit anything, or open an example above",
+  sets: setsNamed(["GPIO", "Power", "XTAL", "Debug", "I2C", "PWM", "USART", "ADC", "Ground"]),
+  pins: [
+    { n: 1, rows: [[badge("IO", "GPIO"), fn("PA0", "GPIO"), fn("ADC0", "ADC"), fn("TX", "USART")]] },
+    { n: 2, rows: [[badge("IO", "GPIO"), fn("PA1", "GPIO"), fn("OSCI", "XTAL")]] },
+    { n: 3, rows: [[badge("IO", "GPIO"), fn("PA2", "GPIO"), fn("OSCO", "XTAL")]] },
+    { n: 4, rows: [[badge("P", "Power"), fn("VDD", "Power"), { comment: "3.3V" }]] },
+    { n: 5, rows: [[badge("G", "Ground"), fn("GND", "Ground")]] },
+    { n: 6, rows: [[badge("IO", "GPIO"), fn("PB0", "GPIO"), fn("SDA", "I2C"), fn("PWM0", "PWM")]] },
+    { n: 7, rows: [[badge("IO", "GPIO"), fn("PB1", "GPIO"), fn("SCL", "I2C"), fn("RX_", "USART", "r")]] },
+    { n: 8, rows: [[badge("IO", "GPIO"), fn("PB2", "GPIO"), fn("SWIO", "Debug")]] },
   ],
 };
-
-// Rows model: a pin is a list of rows of blocks, like lines in a text
-// editor. A block is a function {label,cat,kind} or a spacer {spacer:true}
-// occupying one block slot. Old pad-based data converts: each pad line
-// becomes a row, column gaps become spacers.
-
-// Each part carries only the function sets it uses; the rest stay in the
-// predefined library (DEFAULT_SETS) for the user to add when needed.
-function usedSets(part) {
-  const cats = new Set();
-  JSON.stringify(part.pins, (k, v) => { if (k === "cat") cats.add(v); return v; });
-  const ORDER = part.setsOrder || ["GPIO","Power","XTAL","ANT","USB","Timer","Debug","SPI","I2C","PWM","USART","ADC","LCD"];
-  const sets = DEFAULT_SETS.filter(s => cats.has(s.name))
-    .sort((a,b) => (ORDER.indexOf(a.name)+99*(ORDER.indexOf(a.name)<0)) -
-                   (ORDER.indexOf(b.name)+99*(ORDER.indexOf(b.name)<0)));
-  return sets.length ? structuredClone(sets)
-    : structuredClone(DEFAULT_SETS.filter(s =>
-        ["GPIO", "Power", "Ground", "Default"].includes(s.name)));
-}
-for (const part of [GENERIC_EXAMPLE])
-  if (!part.sets) part.sets = usedSets(part);
-
-export function normalizeState(state) {
-  for (const pin of state.pins || []) {
-    if (pin.rows) continue;
-    pin.rows = [];
-    for (const pad of pin.pads || []) {
-      const byLine = {};
-      for (const f of pad.fns) (byLine[f.line || 0] ||= []).push(f);
-      const keys = Object.keys(byLine).map(Number).sort((a,b) => a-b);
-      if (!keys.length) { pin.rows.push([]); continue; }
-      for (const k of keys) {
-        const row = [];
-        for (const f of byLine[k].sort((a,b) => (a.col||0)-(b.col||0))) {
-          while (row.length < (f.col || 0)) row.push({ spacer:true });
-          row.push({ label:f.label, cat:f.cat, kind:f.kind });
-        }
-        pin.rows.push(row);
-      }
-    }
-    if (!pin.rows.length) pin.rows = [[]];
-    delete pin.pads;
-  }
-  for (const pin of state.pins || []) {
-    // legacy lead rows merge into the following function row:
-    // badges lead the row, comment ends it
-    for (let i = pin.rows.length - 1; i >= 0; i--) {
-      if (!pin.rows[i].lead) continue;
-      const [leadRow] = pin.rows.splice(i, 1);
-      const target = pin.rows[i] || pin.rows[i - 1] || (pin.rows[0] = []);
-      target.unshift(...leadRow.filter(b => b.badge));
-      target.push(...leadRow.filter(b => b.comment));
-    }
-    if (pin.badges?.length || pin.note || pin.leadLine) {
-      const target = pin.rows[Math.min(pin.leadLine || 0, pin.rows.length - 1)];
-      target.unshift(...(pin.badges || []).map(label => ({ badge: label })));
-      if (pin.note) target.push({ comment: pin.note });
-      delete pin.badges; delete pin.note; delete pin.leadLine;
-    }
-    if (!pin.rows.length) pin.rows = [[]];
-    // badge colour is defined by its function set, everywhere
-    const badgeCat = { IO:"GPIO", A:"ADC", "5V":"Power", P:"Power", G:"Ground" };
-    for (const row of pin.rows) for (const b of row)
-      if (b.badge && !b.cat && badgeCat[b.badge]) b.cat = badgeCat[b.badge];
-  }
-  // CH592F column corrections for drafts saved before the audit
-  if (state.part === "CH592F") for (const pin of state.pins || [])
-    for (const row of pin.rows) {
-      const fns = row.filter(b => b.label);
-      const setCol = (label, col) => { const f = fns.find(b => b.label === label);
-        if (f) f.col = col; };
-      for (const f of fns) {
-        if (/^(SEG|COM)/.test(f.label)) f.col = 6;
-        if (/^AIN/.test(f.label)) f.col = 5;
-      }
-      setCol("RI_",5); setCol("DCD_",5);
-      setCol("TXD0",3); setCol("RXD0",3); setCol("PWM9",4); setCol("PWM7",4);
-      setCol("PWM5",2); setCol("PWM4",2);
-      for (const f of fns) if (/^P[AB]\d+$/.test(f.label)) f.col = 0;
-      setCol("ANT",0); setCol("VINTA",0); setCol("X32MO",0); setCol("X32MI",0);
-      setCol("VDCID",0); setCol("VSW",0); setCol("VDCIA",0); setCol("GND",0);
-      const rx = fns.find(b => b.label === "RXD1" && pin.n === 11);
-      if (rx) { rx.label = "RXD1_"; rx.kind = "r"; }
-    }
-  // definition order is outward from the IC: A/5V first, IO second
-  for (const pin of state.pins || []) for (const row of pin.rows) {
-    const bi = row.findIndex(b => b.badge === "IO");
-    if (bi >= 0 && row[bi + 1]?.badge) [row[bi], row[bi + 1]] = [row[bi + 1], row[bi]];
-  }
-  return state;
-}
 export const pinFns = pin => (pin.rows || []).flat().filter(b => !b.spacer);

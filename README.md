@@ -23,9 +23,10 @@ vanilla JS, no build step. Run locally with any static server, e.g.
   custom package with your own dimensions. The footprint dimension
   drawing is drawn in true proportion, toggleable.
 - **No persistence**: the whole pinout is encoded in the URL,
-  Falstad-style — `#p2.…` (compact tuples + deflate + base64url,
-  ~613 chars for CH32V003J4M6). The link is the file; nothing is
-  stored on a server. Export SVG / PNG / JSON for embedding.
+  Falstad-style — `#p3.…` (compact tuples + deflate + base64url,
+  ~642 chars for CH32V003J4M6). Nothing is stored on a server.
+  Export SVG / PNG for embedding, or Download JSON (v1) and reopen
+  it later with Open JSON / drag-drop.
 
 ## Develop
 
@@ -35,9 +36,15 @@ vanilla JS, no build step. Run locally with any static server, e.g.
 
 Docs: [architecture](docs/architecture.md) ·
 [data format](docs/data-format.md) ·
+[JSON v1 schema](docs/pinout-atlas-v1.schema.json) ·
 [requirements](docs/requirements.md) ·
 [user journey](docs/user-journey.md) ·
 [ideas](docs/ideas.md)
 
 `prototype/` holds the first renderer sketches; `examples/` their
 outputs.
+
+## License
+
+[MIT](LICENSE) © 2026 Mingjie Li. Generated charts are yours to use
+freely — they carry no attribution or licence badge.

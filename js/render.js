@@ -1,7 +1,9 @@
 // SVG renderer simulating the WCH-MCU-Pinouts PNG design language:
 // category columns, overflow wrap lines, shared-pad sub-rows with the lead
 // anchored on one sub-row, rich-text chips, badges, dimension inset, legend.
-import { pkgById, DEFAULT_SETS, normalizeState, activePins } from "./data.js";
+import { pkgById, DEFAULT_SETS, LEAD_COLORS, PKG_COLORS, activePins } from "./data.js";
+import { DEFAULT_SPACING } from "./format.js";
+export { LEAD_COLORS, PKG_COLORS };
 
 const FONT = "'Noto Sans','Helvetica Neue',Arial,sans-serif";
 const MONO = "'DejaVu Sans Mono',monospace";
@@ -24,10 +26,11 @@ function chip(x, cy, fn, dim) {
     `<text x="${(x+CHIP_W/2).toFixed(0)}" y="${(cy+fs*.36).toFixed(0)}" text-anchor="middle" font-family="${BFONT}" font-weight="${boldOf(STATE,'block')}" font-size="${fs}" fill="${fg}">${esc(fn.label)}</text></g>`;
 }
 function badge(cx, cy, b) {
-  const text = typeof b === "string" ? b : b.badge;
-  const s = b.cat ? setOf(b.cat) : null;
-  const fill = s?.bg || {IO:"#1e9bf0",A:"#ffc400","5V":"#ff0000",P:"#ff0000",G:"#424242"}[text] || "#607d8b";
-  const fg = s?.fg || (text === "A" ? "#111" : "#fff");
+  // Badge colour always comes from its function set (canonical state
+  // guarantees cat); no per-badge fallback colours.
+  const text = b.badge;
+  const s = setOf(b.cat);
+  const fill = s.bg, fg = s.fg;
   const bfs = BADGE_R * 26 / 27;
   return `<circle cx="${cx}" cy="${cy}" r="${BADGE_R}" fill="${fill}"/>` +
     `<text x="${cx}" y="${(cy+bfs*.35).toFixed(1)}" text-anchor="middle" font-family="${FONT}" font-size="${bfs.toFixed(1)}" font-weight="700" fill="${fg}">${esc(text)}</text>`;
@@ -46,12 +49,6 @@ function pinLines(pin, view) {
   }));
 }
 
-export const LEAD_COLORS = {
-  "Shiny gold":"url(#leadGrad)", "Gold":"#d4a017", "Silver":"#c0c0c0",
-  "Warm silver":"#c9bfae", "Copper":"#b87333" };
-export const PKG_COLORS = {
-  "Black":"#111111", "Charcoal":"#2b2b2b", "Dark blue":"#1a237e",
-  "Dark green":"#1b3a2a", "White":"#f5f5f5" };
 const leadFill = st => LEAD_COLORS[st?.style?.leadColor] || "#c0c0c0";
 const pkgFill = st => PKG_COLORS[st?.style?.pkgColor] || "#111111";
 const silkFill = st => (st?.style?.pkgColor === "White" ? "#111111" : "#ffffff");
@@ -268,8 +265,7 @@ let TS = 1, BFS = 36, BFONT = "ui-monospace,Menlo,Consolas,monospace"; // text s
 export function renderSVG(state, opts = {}) {
   TS = 1; STATE = state;
   BFS = (state.style?.blockFs || 36) * TS;
-  BFONT = fontFamily(state.style?.fonts?.block || state.style?.blockFont || "Mono");
-  normalizeState(state);
+  BFONT = fontFamily(state.style?.fonts?.block || "Mono");
   const view = opts.view || state.view || "full";
   const query = (opts.query || "").trim().toLowerCase();
   const pkg = state.pkg === "Custom" && state.pkgCustom
@@ -289,8 +285,9 @@ export function renderSVG(state, opts = {}) {
   // no EP checkbox (SSOP, SOP-20W/28W, DIP...). Inherent-EP packages
   // (DFN/WSON/QFN) show Pin 0 when data exists (thermal-only pads may
   // legitimately have none). Name is 0 / GND, never *.
+  const epOptional = !!pkg.ep && pkg.ep !== "inherent";
   const gndPin = active.find(p => p.n === 0) ||
-    (state.ep ? { n: 0, rows: [[{ label: "GND", cat: "Ground" }]] } : null);
+    (state.ep && epOptional ? { n: 0, rows: [[{ label: "GND", cat: "Ground" }]] } : null);
   const showGndPad = state.showGndPad !== false && !!gndPin;
   // 4-sided QFN keeps its existing centre row. Every other package:
   // Pin 0 is a bottom centre row below the last pin pair (drawn below),
@@ -313,12 +310,12 @@ export function renderSVG(state, opts = {}) {
   const linesOf = p => pinLines(p, view);
   // ---- single geometry source ----
   // Spacing semantics (Layout fields = visual gaps between named edges):
-  // [0] border->title cap top, [2] footer/band bottom->border,
-  // [3] side margin border->pin band (mirrored; [1] is legacy, ignored),
-  // [4] title baseline->first chip top, [5] band bottom->footer top,
-  // [6] legend chip bottom->spec cap top.
-  const SP = [50,50,50,50,50,50,25].map((d,i) => state.style?.spacing?.[i] ?? d);
-  const sideMargin = SP[3];
+  // top border->title cap, bottom footer/band bottom->border, side
+  // margin border->pin band (mirrored), titleGap title baseline->first
+  // chip top, footerGap band bottom->footer top, legendSpecGap legend
+  // chip bottom->spec cap top.
+  const SP = { ...DEFAULT_SPACING, ...(state.style?.spacing || {}) };
+  const sideMargin = SP.side;
   SETS = state.sets?.length ? state.sets : DEFAULT_SETS;
   CHIP_W = Math.max(60, Math.min(260, state.style?.chipW || 150));
   CHIP_H = Math.max(36, Math.min(80, state.style?.chipH || 50));
@@ -332,7 +329,7 @@ export function renderSVG(state, opts = {}) {
   const leadIdxOf = p => Math.max(0, linesOf(p).findIndex(l => l.badges.length));
   const pairH = [], pairTop = [], leadYs = [];
   const chipInset = 8 + (LINE_H - CHIP_H) / 2; // pair top -> first chip top
-  { let y = SP[0] + titleFs * 0.72 + SP[4] - chipInset;
+  { let y = SP.top + titleFs * 0.72 + SP.titleGap - chipInset;
     for (let i = 0; i < rows; i++) {
       const lp = left[i], rp = right[i];
       const lines = Math.max(lp ? linesOf(lp).length : 1, rp ? linesOf(rp).length : 1);
@@ -356,7 +353,7 @@ export function renderSVG(state, opts = {}) {
   const gndCy = gndBottom ? gndBandTop + LINE_H / 2 : 0;
   const pinoutBottom = gndBottom ? gndBandTop + LINE_H : bandBottom;
   const showFoot = state.showFootprint !== false;
-  const footY = pinoutBottom + SP[5];
+  const footY = pinoutBottom + SP.footerGap;
   const _n = s => parseFloat(String(s).match(/[\d.]+/)?.[0] || 0);
   const _bw = _n(pkg.body), _bl = parseFloat(String(pkg.body).match(/[\d.]+/g)?.[1] || _bw);
   const box = footprintBox(pkg, pkg.id || state.pkg);
@@ -426,7 +423,7 @@ export function renderSVG(state, opts = {}) {
   const legendRows = items.length ? Math.ceil(items.length / perRow) : 0;
   const legendH = legendRows ? legendRows * CHIP_H + (legendRows - 1) * GAP : 0;
   const specBlockH = specLines.length ? specFs + (specLines.length - 1) * specLineH : 0;
-  const legendSpecH = legendH + (legendH && specBlockH ? SP[6] : 0) + specBlockH;
+  const legendSpecH = legendH + (legendH && specBlockH ? SP.legendSpecGap : 0) + specBlockH;
   const footerH = Math.max(footH, legendSpecH);
   // Chart brand: small muted chip mark + "Pinout Atlas", bottom centre,
   // no URL (Display toggle, default on). Font ~1.8% of chart width.
@@ -435,16 +432,16 @@ export function renderSVG(state, opts = {}) {
   // by exactly the shortfall.
   const showBrand = state.showBrand !== false;
   const brandFs = Math.max(18, Math.min(72, Math.round((contentW + sideMargin * 2) * 0.018)));
-  const brandExtra = showBrand ? Math.max(0, brandFs + 20 - SP[2]) : 0;
+  const brandExtra = showBrand ? Math.max(0, brandFs + 20 - SP.bottom) : 0;
   // legend+spec block vertically centred in the footer area beside the
   // package (footer height = max(package, legend+spec), so this is 0
   // whenever legend+spec is the taller column)
   const legendSpecY = footY + (footerH - legendSpecH) / 2;
-  const H = Math.ceil((footerH ? footY + footerH + SP[2] : pinoutBottom + SP[2]) + brandExtra);
+  const H = Math.ceil((footerH ? footY + footerH + SP.bottom : pinoutBottom + SP.bottom) + brandExtra);
   const out = [`<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">`,
     `<title>${esc(state.part)} pinout (${esc(state.pkg)})</title>`,
     `<rect width="${W}" height="${H}" fill="none"/>`, GRAD];
-  out.push(`<text x="${W/2}" y="${SP[0] + titleFs * 0.72}" text-anchor="middle" font-family="${fontOf(state,'title')}" font-weight="${boldOf(state,'title')}" font-size="${titleFs}" fill="#111" letter-spacing="-3">${esc(state.part)}</text>`);
+  out.push(`<text x="${W/2}" y="${SP.top + titleFs * 0.72}" text-anchor="middle" font-family="${fontOf(state,'title')}" font-weight="${boldOf(state,'title')}" font-size="${titleFs}" fill="#111" letter-spacing="-3">${esc(state.part)}</text>`);
   const drawPin = (pin, i, side) => {
     const lines = linesOf(pin);
     const leadIdx = Math.max(0, lines.findIndex(l => l.badges.length));
@@ -571,14 +568,14 @@ export function renderSVG(state, opts = {}) {
         `<text x="${(x+CHIP_W/2).toFixed(0)}" y="${(cy+40*.36).toFixed(1)}" text-anchor="middle" font-family="${FONT}" font-size="40" fill="#111">Remap</text>`
       : chip(x, cy, it, false));
   });
-  const specTop = legendSpecY + (legendH ? legendH + SP[6] : 0);
+  const specTop = legendSpecY + (legendH ? legendH + SP.legendSpecGap : 0);
   const specX = lpos === "left" ? areaL : lpos === "right" ? areaR : (areaL + areaR) / 2;
   const specAnchor = lpos === "left" ? "start" : lpos === "right" ? "end" : "middle";
   specLines.forEach((line, i) =>
     out.push(`<text x="${specX.toFixed(0)}" y="${(specTop + specFs * 0.72 + i * specLineH).toFixed(1)}" text-anchor="${specAnchor}" font-family="${fontOf(state,'spec')}" font-weight="${boldOf(state,'spec')}" font-size="${specFs}" fill="#111">${esc(line)}</text>`));
   if (showBrand) { // centred as one unit: icon + gap + text (0.55em/char est.)
     const fs = brandFs, totalW = fs * 8, x0 = W / 2 - totalW / 2;
-    const pb = Math.max(10, Math.min(34, (SP[2] + brandExtra - fs) / 2));
+    const pb = Math.max(10, Math.min(34, (SP.bottom + brandExtra - fs) / 2));
     const y0 = H - pb - fs, k = fs / 64, c = "#90a4ae";
     const r = (x, y, w, h, fill = c, extra = "") =>
       `<rect x="${(x0 + x * k).toFixed(1)}" y="${(y0 + y * k).toFixed(1)}" width="${(w * k).toFixed(1)}" height="${(h * k).toFixed(1)}" fill="${fill}"${extra}/>`;
@@ -590,7 +587,7 @@ export function renderSVG(state, opts = {}) {
       `<text x="${(x0 + fs * 1.4).toFixed(1)}" y="${(y0 + fs / 2).toFixed(1)}" dominant-baseline="central" font-family="${FONT}" font-weight="600" font-size="${fs}" fill="${c}">Pinout Atlas</text></g>`);
   }
   out.push("</svg>");
-  // Crop: symmetric, side margin exactly spacing[3] on both sides.
+  // Crop: symmetric, side margin exactly spacing.side on both sides.
   const cropX = contentX - sideMargin, cropW = W - cropX * 2;
   out[0] = `<svg xmlns="http://www.w3.org/2000/svg" width="${cropW}" height="${H}" viewBox="${cropX} 0 ${cropW} ${H}"` +
     ` data-content-x="${contentX}" data-content-w="${contentW}" data-foot-w="${footW}"` +

@@ -39,7 +39,7 @@ synonym for it.
 | **Remap** | Dashed-border function: alternate mapping, hidden in No Remapping view. |
 | **View** | Full (all functions) or No Remapping (dashed hidden, rows reflow). |
 | **Package** | Predefined (SOP-8, QFN-28…) with real dimensions, or Custom with user dimensions. |
-| **Share link** | `#p2.…` — the whole design compressed in the URL fragment. The link is the file; no storage. |
+| **Share link** | `#p3.…` — the whole design compressed in the URL fragment. The link is the file; no storage. |
 | **Catalogue / Example** | Built-in parts in the header (CH32V003J4M6, CH552/4E, 74HC00, CH592F). Default page is a generic EXAMPLE. |
 
 ## Naming rules

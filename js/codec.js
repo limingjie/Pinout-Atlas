@@ -1,153 +1,224 @@
 // Falstad-style URL sharing, no persistence — the link is the file.
-// p2: compact tuple schema -> deflate-raw -> base64url (no padding).
-// p1 (plain JSON) and p0 (uncompressed) links still decode.
-import { DEFAULT_SETS, normalizeState } from "./data.js";
+// p3 only (2026-12-22 pre-publication cleanup): compact tuple schema
+// -> deflate-raw -> base64url (no padding). p0/p1/p2 links are
+// rejected with an explicit old-format error, never silently replaced.
+// Tuple: [part, pkg, marking, logo, spec, view, style, flags, sets,
+//         pkgCustom, pins, pinNumbers?]
+// Style: [chipW, chipH, leadColor, pkgColor, silkRot, titleFs,
+//         blockFs, specFs, silkFs(0=auto), [fontTitle, fontBlock,
+//         fontSpec, fontSilk], boldMask, [footPos, legendPos,
+//         showSpec], spacing6, footW(0=auto), chartTheme]
+// spacing6 = [top, bottom, side, titleGap, footerGap, legendSpecGap]
+// Flags: 1 hideFootprint, 2 hideLegend, 4 hideGndPad, 8 hidePinBands,
+//        16 ep, 32 hideBrand (brand default on).
+// chartTheme slot is reserved: 0 = Classic, no other value yet, no UI.
+// DEFAULT_SETS order, package ids, color names and custom-package
+// type order are frozen wire vocabulary — append only (see data.js).
+import { DEFAULT_SETS } from "./data.js";
+import { canonicalizeState, SPACING_KEYS, DEFAULT_SPACING, CUSTOM_PKG_TYPES, CUSTOM_AUTO_KEYS } from "./format.js";
 
-const b64url = buf => btoa(String.fromCharCode(...new Uint8Array(buf)))
-  .replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"");
-const unb64url = s => Uint8Array.from(atob(s.replace(/-/g,"+").replace(/_/g,"/")), c => c.charCodeAt(0));
+const b64url = buf => {
+  const bytes = new Uint8Array(buf);
+  let bin = "";
+  for (let i = 0; i < bytes.length; i += 0x8000) // chunk: spread overflows on big payloads
+    bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  return btoa(bin).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+};
+const unb64url = s => {
+  if (s.length % 4 === 1) throw new Error("bad base64url length");
+  return Uint8Array.from(atob(s.replace(/-/g, "+").replace(/_/g, "/")),
+    c => c.charCodeAt(0));
+};
 const pipe = async (bytes, stream) =>
   new Response(new Blob([bytes]).stream().pipeThrough(stream)).arrayBuffer();
-const trim = a => { while (a.length && (a[a.length-1] == null || a[a.length-1] === "")) a.pop(); return a; };
 
 // Compact packing: tuples instead of objects, set names -> indices,
-// default function sets omitted entirely, trailing defaults trimmed.
-export function pack(state) {
-  const sets = state.sets?.length ? state.sets : DEFAULT_SETS;
+// default function sets omitted entirely. Input is canonicalized on a
+// clone first (unknown categories auto-added, stale EP/pkgCustom
+// dropped, duplicate set names rejected) — pack never mutates or
+// silently corrupts the caller's state.
+export function pack(input) {
+  const state = canonicalizeState(input);
+  const sets = state.sets;
   const isDefaultSets = JSON.stringify(sets) === JSON.stringify(DEFAULT_SETS);
   const libIdx = sets.map(s => DEFAULT_SETS.findIndex(d =>
     d.name === s.name && d.bg === s.bg && d.fg === s.fg));
   const isLibrarySubset = libIdx.every(i => i >= 0);
   const ascending = libIdx.every((v, i) => i === 0 || v > libIdx[i - 1]);
   const libMask = ascending ? -libIdx.reduce((m, i) => m | (1 << i), 0) : null;
-  const idx = name => Math.max(0, sets.findIndex(s => s.name === name));
+  const idx = name => sets.findIndex(s => s.name === name); // canonical: always found
+  const st = state.style;
   return [
-    state.part, state.pkg, state.marking || [], state.logo || "", state.spec || "",
+    state.part, state.pkg, state.marking, state.logo, state.spec,
     state.view === "no-remap" ? 1 : 0,
-    // Style slot 16 = defaults version. v1 (2026-12-22): Title/Block/Spec bold by default, silkscreen normal
-    // (slot 12 is the explicit effective mask, 0 = all regular), silkscreen
-    // Mono + 90° CW, Title 100 / Block 36 / Spec 36, blocks 150x50.
-    // Links without slot 16 keep the old defaults on decode (see unpack).
-    state.style ? trim([state.style.chipW || 0, state.style.chipH || 0,
-      state.style.leadColor || "", state.style.pkgColor || "", state.style.silkRot ?? 90, 0, state.style.titleFs || 0,
-      state.style.blockFs || 0, state.style.specFs || 0, state.style.silkFs || 0,
-      state.style.blockFont || "",
-      [state.style.fonts?.title || "", state.style.fonts?.block || "",
-       state.style.fonts?.spec || "", state.style.fonts?.silk || ""],
-      ((state.style.bold?.title ?? true)?1:0)|((state.style.bold?.block ?? true)?2:0)|
-      ((state.style.bold?.spec ?? true)?4:0)|((state.style.bold?.silk ?? false)?8:0),
-      [state.style.showPkgName === false ? 1 : 0,
-       state.style.footPos === "right" ? 1 : 0,
-       {left:1,centre:0,right:2}[state.style.legendPos] || 0, state.style.showSpec === false ? 1 : 0],
-      state.style.spacing || 0, state.style.footW || 0, 1]) : 0,
-    (state.showFootprint === false ? 1 : 0) | (state.showLegend === false ? 2 : 0) | (state.showNoRemapBadge === false ? 4 : 0) /* bit 4 reserved: No Remapping badge removed 2026-12-22, never reuse */ | (state.showGndPad === false ? 8 : 0) | (state.showPinBands === false ? 16 : 0) | (state.ep ? 32 : 0) | (state.showBrand === false ? 64 : 0), // bit 32: EP on (default off); bit 64: chart brand OFF (default on, incl. old links; stage-2 p3 will carry it natively)
-    isDefaultSets ? 0 : libMask !== null && isLibrarySubset ? libMask : isLibrarySubset ? libIdx : sets.map(s => [s.name, s.bg.replace("#",""), s.fg.replace("#","")]),
+    // 0/"" = v1 default (150x50, Silver/Black, 100/36/36, Sans/Mono/Sans/Mono)
+    [st.chipW === 150 ? 0 : st.chipW, st.chipH === 50 ? 0 : st.chipH,
+     st.leadColor === "Silver" ? "" : st.leadColor,
+     st.pkgColor === "Black" ? "" : st.pkgColor, st.silkRot,
+     st.titleFs === 100 ? 0 : st.titleFs, st.blockFs === 36 ? 0 : st.blockFs,
+     st.specFs === 36 ? 0 : st.specFs, st.silkFs || 0,
+     [st.fonts.title === "Sans" ? "" : st.fonts.title,
+      st.fonts.block === "Mono" ? "" : st.fonts.block,
+      st.fonts.spec === "Sans" ? "" : st.fonts.spec,
+      st.fonts.silk === "Mono" ? "" : st.fonts.silk],
+     (st.bold.title ? 1 : 0) | (st.bold.block ? 2 : 0) |
+     (st.bold.spec ? 4 : 0) | (st.bold.silk ? 8 : 0),
+     [st.footPos === "right" ? 1 : 0,
+      { left: 1, centre: 0, right: 2 }[st.legendPos],
+      st.showSpec ? 0 : 1],
+     SPACING_KEYS.every(k => st.spacing[k] === DEFAULT_SPACING[k])
+       ? 0 : SPACING_KEYS.map(k => st.spacing[k]),
+     st.footW || 0,
+     st.chartTheme],
+    (state.showFootprint ? 0 : 1) | (state.showLegend ? 0 : 2) |
+    (state.showGndPad ? 0 : 4) | (state.showPinBands ? 0 : 8) |
+    (state.ep ? 16 : 0) | (state.showBrand ? 0 : 32),
+    isDefaultSets ? 0 : libMask !== null && isLibrarySubset ? libMask
+      : isLibrarySubset ? libIdx
+      : sets.map(s => [s.name, s.bg.slice(1), s.fg.slice(1)]),
     state.pkgCustom ? [state.pkgCustom.pins, state.pkgCustom.bodyW, state.pkgCustom.bodyL,
                        state.pkgCustom.span, state.pkgCustom.pitch, state.pkgCustom.lead,
-                       ["SOIC","DIP","QFN","SOT"].indexOf(state.pkgCustom.type || "SOIC"),
-                       (state.pkgCustom.auto || []).reduce((m,k) =>
-                         m | (1 << ["bodyW","bodyL","span"].indexOf(k)), 0)] : 0,
-    0, // slot 10: annotations, removed; kept for link compatibility
-    normalizeState(state).pins.map(pin => pin.rows.map(row => [
-      ...(row.lead ? ["L"] : []),
-      ...row.map(b => b.badgeSpacer ? ["",-3] : b.spacer ? 0 : b.badge ? trim([b.badge, -1, b.cat ? idx(b.cat) : undefined])
-        : b.comment ? [b.comment, -2]
-        : trim([b.label, idx(b.cat), b.kind === "r" ? 1 : 0])),
-    ])),
-    state.pins.some(p => p.n !== state.pins.indexOf(p) + 1)
-      ? state.pins.map(p => p.n) : 0,
+                       CUSTOM_PKG_TYPES.indexOf(state.pkgCustom.type),
+                       state.pkgCustom.auto.reduce((m, k) =>
+                         m | (1 << CUSTOM_AUTO_KEYS.indexOf(k)), 0)] : 0,
+    state.pins.map(pin => pin.rows.map(row => row.map(b =>
+      b.badgeSpacer ? ["", -3] : b.spacer ? 0
+      : b.badge ? [b.badge, -1, idx(b.cat)]
+      : b.comment ? [b.comment, -2]
+      : b.kind === "r" ? [b.label, idx(b.cat), 1] : [b.label, idx(b.cat)]))),
+    state.pins.some((p, i) => p.n !== i + 1) ? state.pins.map(p => p.n) : 0,
   ];
 }
+
+const bad = msg => { throw new Error(`This share link is damaged or uses unsupported data (${msg}).`); };
+const isNum = v => typeof v === "number" && Number.isFinite(v);
+
 export function unpack(a) {
-  const sets = !a[8] ? structuredClone(DEFAULT_SETS)
-    : typeof a[8] === "number"
-      ? DEFAULT_SETS.filter((_, i) => (-a[8]) & (1 << i)).map(s => structuredClone(s))
-    : typeof a[8][0] === "number"
-      ? a[8].map(i => structuredClone(DEFAULT_SETS[i]))
-      : a[8].map(([name,bg,fg]) => ({ name, bg:"#"+bg, fg:"#"+fg }));
-  return {
-    part:a[0], pkg:a[1], marking:a[2], logo:a[3], spec:a[4],
-    view: a[5] ? "no-remap" : "full",
-    // No slot 16 = link made before the 2026-12-22 defaults: pin the old
-    // defaults explicitly so it renders exactly as before. Slot 16 = 1:
-    // 0/absent means the new defaults; bold mask + silkRot are explicit.
-    style: a[6] ? { chipW:a[6][0] || (a[6][16] ? undefined : 132),
-      chipH:a[6][1] || (a[6][16] ? undefined : 54),
-      leadColor:a[6][2] || undefined, pkgColor:a[6][3] || undefined,
-      silkRot:a[6][16] ? (a[6][4] ?? 90) : (a[6][4] || 0),
-      // legacy Text size % (slot 5) folds into the pt sizes (old bases)
-      titleFs: a[6][5] ? Math.round((a[6][6] || 104) * a[6][5] / 100)
-        : (a[6][6] || (a[6][16] ? undefined : 104)),
-      blockFs: a[6][5] ? Math.round((a[6][7] || 40) * a[6][5] / 100)
-        : (a[6][7] || (a[6][16] ? undefined : 40)),
-      specFs: a[6][5] ? Math.round((a[6][8] || 38) * a[6][5] / 100)
-        : (a[6][8] || (a[6][16] ? undefined : 38)),
-      silkFs:a[6][9] || undefined, blockFont:a[6][10] || undefined,
-      fonts: { title:a[6][11]?.[0]||undefined, block:a[6][11]?.[1]||undefined,
-        spec:a[6][11]?.[2]||undefined,
-        silk:a[6][11]?.[3] || (a[6][16] ? undefined : "Sans") },
-      bold: { title:!!(a[6][12]&1), block:!!(a[6][12]&2),
-        spec:!!(a[6][12]&4), silk:!!(a[6][12]&8) },
-      showPkgName: a[6][13]?.[0] ? false : undefined,
-      footPos: a[6][13]?.[1] ? "right" : undefined,
-      legendPos: ["centre","left","right"][a[6][13]?.[2] || 0],
-      spacing: a[6][14] || undefined, footW: a[6][15] || undefined,
-      showSpec: a[6][13]?.[3] ? false : undefined } : undefined,
-    showFootprint: !(a[7] & 1), showLegend: !(a[7] & 2), showNoRemapBadge: !(a[7] & 4), showGndPad: !(a[7] & 8), showPinBands: !(a[7] & 16), ep: !!(a[7] & 32), showBrand: !(a[7] & 64), sets,
-    pkgCustom: a[9] ? { pins:a[9][0], bodyW:a[9][1], bodyL:a[9][2],
-                        span:a[9][3], pitch:a[9][4], lead:a[9][5],
-                        type:["SOIC","DIP","QFN","SOT"][a[9][6] || 0],
-                        auto:["bodyW","bodyL","span"].filter((_,i) => (a[9][7] || 0) & (1 << i)) } : undefined,
-    pins: a[11].map((pin, i) => {
-      const pinNo = a[12] ? a[12][i] : i + 1;
-      // current: pin = rows; legacy: [badges, note, leadLine, padsOrRows]
-      const rowsData = Array.isArray(pin[0]) || pin[0] === "L" || !pin.length ? pin : pin[3];
-      const legacy = rowsData !== pin
-        ? { badges: pin[0] ? pin[0].split(" ") : [], note: pin[1] || undefined, leadLine: pin[2] || 0 }
-        : {};
-      if (typeof rowsData?.[0]?.[0] === "string" && Array.isArray(rowsData[0][1]?.[0]))
-        return { n: pinNo, ...legacy, pads: rowsData.map(([name, fns]) => ({ name,
-          fns: fns.map(([label, si, r, col, line]) => ({
-            label, cat: sets[si]?.name || "Default",
-            kind: r ? "r" : undefined, col: col || 0, line: line || 0 })) })) };
-      return { n: pinNo, ...legacy, rows: (rowsData || [[]]).map(rowData => {
-        const row = rowData.filter(b => b !== "L").map(b =>
-          b === 0 ? { spacer:true }
-          : b[1] === -3 ? { badgeSpacer:true }
-          : b[1] === -1 ? { badge: b[0], cat: b[2] != null ? sets[b[2]]?.name : undefined }
-          : b[1] === -2 ? { comment: b[0] }
-          : { label: b[0], cat: sets[b[1]]?.name || "Default",
-              kind: b[2] ? "r" : undefined });
-        if (rowData[0] === "L") row.lead = true;
-        return row;
-      }) };
-    }),
+  if (!Array.isArray(a) || a.length < 11 || a.length > 12) bad("tuple length");
+  const [part, pkg, marking, logo, spec, view, style, flags, setsRaw, pkgCustomRaw, pinsRaw, pinNumbers] = a;
+  if (typeof part !== "string" || typeof pkg !== "string" ||
+      !Array.isArray(marking) || marking.some(x => typeof x !== "string") ||
+      typeof logo !== "string" || typeof spec !== "string") bad("part fields");
+  if (view !== 0 && view !== 1) bad("view");
+  if (!Number.isInteger(flags) || flags < 0 || flags > 63) bad("flags");
+  if (!Array.isArray(style) || style.length !== 15) bad("style");
+  const [chipW, chipH, leadColor, pkgColor, silkRot, titleFs, blockFs, specFs,
+    silkFs, fonts, boldMask, layout, spacing6, footW, chartTheme] = style;
+  if (![chipW, chipH, silkRot, titleFs, blockFs, specFs, silkFs, footW].every(isNum) ||
+      typeof leadColor !== "string" || typeof pkgColor !== "string") bad("style values");
+  if (!Array.isArray(fonts) || fonts.length !== 4 || fonts.some(f => typeof f !== "string"))
+    bad("fonts");
+  if (!Number.isInteger(boldMask) || boldMask < 0 || boldMask > 15) bad("bold mask");
+  if (!Array.isArray(layout) || layout.length !== 3 ||
+      ![0, 1].includes(layout[0]) || ![0, 1, 2].includes(layout[1]) ||
+      ![0, 1].includes(layout[2])) bad("layout");
+  if (spacing6 !== 0 && (!Array.isArray(spacing6) || spacing6.length !== 6 ||
+      spacing6.some(v => !isNum(v) || v < 0))) bad("spacing");
+  if (chartTheme !== 0) bad(`chart theme ${chartTheme} is not supported yet`);
+
+  let sets;
+  if (setsRaw === 0) sets = structuredClone(DEFAULT_SETS);
+  else if (typeof setsRaw === "number") {
+    if (!Number.isInteger(setsRaw) || setsRaw >= 0 ||
+        (-setsRaw) >= (1 << DEFAULT_SETS.length)) bad("set mask");
+    sets = DEFAULT_SETS.filter((_, i) => (-setsRaw) & (1 << i)).map(s => structuredClone(s));
+  } else if (Array.isArray(setsRaw) && setsRaw.length && setsRaw.every(x => Number.isInteger(x))) {
+    if (setsRaw.some(i => i < 0 || i >= DEFAULT_SETS.length)) bad("set index out of range");
+    if (new Set(setsRaw).size !== setsRaw.length) bad("duplicate set index");
+    sets = setsRaw.map(i => structuredClone(DEFAULT_SETS[i]));
+  } else if (Array.isArray(setsRaw) && setsRaw.length &&
+             setsRaw.every(x => Array.isArray(x) && x.length === 3)) {
+    sets = setsRaw.map(([name, bg, fg]) => {
+      if (typeof name !== "string" || !name ||
+          !/^[0-9a-f]{6}$/i.test(bg) || !/^[0-9a-f]{6}$/i.test(fg)) bad("custom set");
+      return { name, bg: "#" + bg.toLowerCase(), fg: "#" + fg.toLowerCase() };
+    });
+  } else bad("sets");
+
+  let pkgCustom;
+  if (pkgCustomRaw !== 0) {
+    if (!Array.isArray(pkgCustomRaw) || pkgCustomRaw.length !== 8 ||
+        pkgCustomRaw.slice(0, 6).some(v => !isNum(v) || v <= 0) ||
+        !Number.isInteger(pkgCustomRaw[6]) || pkgCustomRaw[6] < 0 ||
+        pkgCustomRaw[6] >= CUSTOM_PKG_TYPES.length ||
+        !Number.isInteger(pkgCustomRaw[7]) || pkgCustomRaw[7] < 0 || pkgCustomRaw[7] > 7)
+      bad("custom package");
+    pkgCustom = { pins: pkgCustomRaw[0], bodyW: pkgCustomRaw[1], bodyL: pkgCustomRaw[2],
+      span: pkgCustomRaw[3], pitch: pkgCustomRaw[4], lead: pkgCustomRaw[5],
+      type: CUSTOM_PKG_TYPES[pkgCustomRaw[6]],
+      auto: CUSTOM_AUTO_KEYS.filter((_, i) => pkgCustomRaw[7] & (1 << i)) };
+  }
+
+  if (!Array.isArray(pinsRaw) || !pinsRaw.length) bad("pins");
+  if (pinNumbers !== 0 && pinNumbers != null &&
+      (!Array.isArray(pinNumbers) || pinNumbers.length !== pinsRaw.length ||
+       pinNumbers.some(n => !Number.isInteger(n) || n < 0))) bad("pin numbers");
+  const setName = i => {
+    if (!Number.isInteger(i) || i < 0 || i >= sets.length) bad("block set index out of range");
+    return sets[i].name;
   };
+  const pins = pinsRaw.map((rowsRaw, pi) => {
+    if (!Array.isArray(rowsRaw)) bad("pin rows");
+    return { n: pinNumbers ? pinNumbers[pi] : pi + 1,
+      rows: rowsRaw.map(rowRaw => {
+        if (!Array.isArray(rowRaw)) bad("row");
+        return rowRaw.map(b => {
+          if (b === 0) return { spacer: true };
+          if (!Array.isArray(b) || typeof b[0] !== "string" || !Number.isInteger(b[1]))
+            bad("block");
+          if (b[1] === -3) return { badgeSpacer: true };
+          if (b[1] === -1) return { badge: b[0], cat: setName(b[2]) };
+          if (b[1] === -2) return { comment: b[0] };
+          if (b[1] < 0) bad("block type");
+          if (b[2] != null && b[2] !== 1) bad("block kind");
+          return b[2] ? { label: b[0], cat: setName(b[1]), kind: "r" }
+                      : { label: b[0], cat: setName(b[1]) };
+        });
+      }) };
+  });
+
+  return canonicalizeState({
+    part, pkg, marking, logo, spec, view: view ? "no-remap" : "full",
+    style: { chipW: chipW || 150, chipH: chipH || 50,
+      leadColor: leadColor || "Silver", pkgColor: pkgColor || "Black", silkRot,
+      titleFs: titleFs || 100, blockFs: blockFs || 36, specFs: specFs || 36,
+      silkFs: silkFs || undefined,
+      fonts: { title: fonts[0] || "Sans", block: fonts[1] || "Mono",
+               spec: fonts[2] || "Sans", silk: fonts[3] || "Mono" },
+      bold: { title: !!(boldMask & 1), block: !!(boldMask & 2),
+              spec: !!(boldMask & 4), silk: !!(boldMask & 8) },
+      footPos: layout[0] ? "right" : "left",
+      legendPos: ["centre", "left", "right"][layout[1]],
+      showSpec: !layout[2],
+      spacing: spacing6 === 0 ? undefined
+        : Object.fromEntries(SPACING_KEYS.map((k, i) => [k, spacing6[i]])),
+      footW: footW || undefined, chartTheme },
+    showFootprint: !(flags & 1), showLegend: !(flags & 2),
+    showGndPad: !(flags & 4), showPinBands: !(flags & 8),
+    ep: !!(flags & 16), showBrand: !(flags & 32),
+    sets, pkgCustom, pins,
+  });
 }
 
 export async function encodeState(state) {
+  if (typeof CompressionStream === "undefined")
+    throw new Error("This browser cannot create share links (no CompressionStream). Download the JSON instead.");
   const json = new TextEncoder().encode(JSON.stringify(pack(state)));
-  if (typeof CompressionStream !== "undefined") {
-    const packed = await pipe(json, new CompressionStream("deflate-raw"));
-    return "p2." + b64url(packed);
-  }
-  return "p0." + b64url(json);
+  const packed = await pipe(json, new CompressionStream("deflate-raw"));
+  return "p3." + b64url(packed);
 }
 export async function decodeState(fragment) {
-  const m = /^#?(p[012])\.([A-Za-z0-9\-_]+)$/.exec(fragment.trim());
-  if (!m) throw new Error("not a pinout link");
-  const bytes = unb64url(m[2]);
-  const raw = m[1] === "p0" ? bytes
-    : await pipe(bytes, new DecompressionStream("deflate-raw"));
-  const data = JSON.parse(new TextDecoder().decode(raw));
-  const state = Array.isArray(data) ? unpack(data) : data; // p2 tuple vs p1 object
-  if (!Array.isArray(data)) { // p1 predates 2026-12-22 defaults: pin old ones
-    state.style = { chipW:132, chipH:54, silkRot:0, titleFs:104, blockFs:40,
-      specFs:38, ...(state.style || {}) };
-    state.style.fonts = { silk:"Sans", ...(state.style.fonts || {}) };
-    state.style.bold = { title:false, block:false, spec:false, silk:false,
-      ...(state.style.bold || {}) };
-  }
-  if (!state || !Array.isArray(state.pins) || !state.part) throw new Error("bad pinout data");
-  return state;
+  const text = String(fragment).trim();
+  const old = /^#?(p[012])\./.exec(text);
+  if (old)
+    throw new Error(`This link uses the old ${old[1]} format from before the ` +
+      "format cleanup and can't be opened. Ask for a new link or the JSON file.");
+  const m = /^#?p3\.([A-Za-z0-9\-_]+)$/.exec(text);
+  if (!m) throw new Error("That link is not a Pinout Atlas share link.");
+  let data;
+  try {
+    const raw = await pipe(unb64url(m[1]), new DecompressionStream("deflate-raw"));
+    data = JSON.parse(new TextDecoder().decode(raw));
+  } catch { bad("payload does not decode"); }
+  return unpack(data);
 }

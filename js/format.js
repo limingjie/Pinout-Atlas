@@ -1,0 +1,427 @@
+// Canonical state, JSON v1, and validation — the one format layer.
+//
+// Latest format everywhere (2026-12-22, pre-publication cleanup):
+// share links are p3 only (codec.js), files are JSON v1 only, and the
+// editor state is the canonical shape produced here. The single
+// compatibility shim is migrateLegacyState(), used once to rescue a
+// pre-cleanup localStorage draft so work in progress is not lost; it
+// is not a file/link format and can be deleted next release.
+import { PACKAGES, DEFAULT_SETS, LEAD_COLORS, PKG_COLORS, pkgById, epOf } from "./data.js";
+
+export const SPACING_KEYS = ["top", "bottom", "side", "titleGap", "footerGap", "legendSpecGap"];
+export const DEFAULT_SPACING = { top: 50, bottom: 50, side: 50, titleGap: 50, footerGap: 50, legendSpecGap: 25 };
+export const CUSTOM_PKG_TYPES = ["SOIC", "DIP", "QFN", "SOT"];
+export const CUSTOM_AUTO_KEYS = ["bodyW", "bodyL", "span"];
+const FONT_KEYS = ["title", "block", "spec", "silk"];
+const META_KEYS = ["author", "source", "license", "notes"];
+const BADGE_CAT = { IO: "GPIO", A: "ADC", "5V": "Power", P: "Power", G: "Ground" };
+
+const isObj = v => v !== null && typeof v === "object" && !Array.isArray(v);
+export function normalizeColor(c) {
+  if (typeof c !== "string") return null;
+  const m = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(c.trim());
+  if (!m) return null;
+  const h = m[1].toLowerCase();
+  return "#" + (h.length === 3 ? [...h].map(x => x + x).join("") : h);
+}
+const fail = msgs => { throw new Error(msgs.join(" ")); };
+
+// EP checkbox eligibility: optional-EP catalogue packages and custom
+// SOIC. Inherent-EP (QFN/DFN/WSON, custom QFN) never uses the flag —
+// Pin 0 data alone decides. A stale ep flag anywhere else is cleared
+// here (Pin 0 data itself is preserved and still renders).
+export function epOptional(state) {
+  if (state.pkg === "Custom") return state.pkgCustom?.type === "SOIC";
+  const ep = epOf(pkgById(state.pkg));
+  return !!ep && !ep.inherent;
+}
+
+function canonBlock(b, where, errs) {
+  if (!isObj(b)) { errs.push(`${where}: block must be an object.`); return null; }
+  const types = [b.spacer === true, b.badgeSpacer === true,
+    typeof b.badge === "string", typeof b.comment === "string",
+    typeof b.label === "string"].filter(Boolean).length;
+  if (types !== 1) {
+    errs.push(`${where}: block must be exactly one of function (label), badge, comment, spacer, badgeSpacer.`);
+    return null;
+  }
+  if (b.spacer) return { spacer: true };
+  if (b.badgeSpacer) return { badgeSpacer: true };
+  if (typeof b.badge === "string") {
+    if (!b.badge.trim()) errs.push(`${where}: badge text is empty.`);
+    const cat = typeof b.cat === "string" && b.cat ? b.cat : BADGE_CAT[b.badge] || "Default";
+    return { badge: b.badge, cat };
+  }
+  if (typeof b.comment === "string") {
+    if (!b.comment.trim()) errs.push(`${where}: comment text is empty.`);
+    return { comment: b.comment };
+  }
+  if (!b.label.trim()) errs.push(`${where}: function label is empty.`);
+  if (typeof b.cat !== "string" || !b.cat) errs.push(`${where}: function "${b.label}" has no function set (cat).`);
+  if (b.kind != null && b.kind !== "r") errs.push(`${where}: kind must be "r" (remapping) or omitted.`);
+  return b.kind === "r" ? { label: b.label, cat: b.cat, kind: "r" }
+                        : { label: b.label, cat: b.cat };
+}
+
+// Validate + normalize any editor-shaped state into the canonical
+// shape. Returns a fresh object; never mutates the input. Unknown
+// categories are auto-added as sets (library colours when the name is
+// a predefined set, grey otherwise) instead of silently collapsing to
+// set 0. Duplicate set names, unknown packages, bad colours and other
+// unrecoverable problems throw one human-readable Error.
+export function canonicalizeState(input) {
+  const errs = [];
+  if (!isObj(input)) fail(["Pinout data must be an object."]);
+  if (typeof input.part !== "string") errs.push('Missing "part" (part name).');
+  const pkgIds = PACKAGES.map(p => p.id);
+  if (typeof input.pkg !== "string" || (input.pkg !== "Custom" && !pkgIds.includes(input.pkg)))
+    errs.push(`Unknown package "${input.pkg}". Use a catalogue package (${pkgIds.slice(0, 4).join(", ")}, …) or "Custom" with pkgCustom dimensions.`);
+  const strArr = (v, name) => {
+    if (v == null) return [];
+    if (!Array.isArray(v) || v.some(x => typeof x !== "string")) {
+      errs.push(`"${name}" must be an array of strings.`); return [];
+    }
+    return [...v];
+  };
+  const str = (v, name) => {
+    if (v == null) return "";
+    if (typeof v !== "string") { errs.push(`"${name}" must be a string.`); return ""; }
+    return v;
+  };
+  const bool = (v, name, def) => {
+    if (v == null) return def;
+    if (typeof v !== "boolean") { errs.push(`"${name}" must be true or false.`); return def; }
+    return v;
+  };
+  if (input.view != null && !["full", "no-remap"].includes(input.view))
+    errs.push('"view" must be "full" or "no-remap".');
+
+  // meta: preserved verbatim (JSON only; share links do not carry it)
+  const meta = {};
+  if (input.meta != null) {
+    if (!isObj(input.meta)) errs.push('"meta" must be an object.');
+    else for (const k of [...META_KEYS, ...Object.keys(input.meta).filter(k => !META_KEYS.includes(k)).sort()])
+      if (input.meta[k] !== undefined) meta[k] = input.meta[k];
+  }
+  for (const k of META_KEYS) if (typeof meta[k] !== "string") meta[k] = meta[k] == null ? "" : String(meta[k]);
+
+  // style
+  const st = isObj(input.style) ? input.style : {};
+  if (input.style != null && !isObj(input.style)) errs.push('"style" must be an object.');
+  const num = (v, name, def, { min = 0, exclusive = false } = {}) => {
+    if (v == null) return def;
+    if (typeof v !== "number" || !Number.isFinite(v) || (exclusive ? v <= min : v < min)) {
+      errs.push(`"${name}" must be a number ${exclusive ? ">" : ">="} ${min}.`); return def;
+    }
+    return v;
+  };
+  const fontsIn = isObj(st.fonts) ? st.fonts : {};
+  const fonts = { title: "Sans", block: "Mono", spec: "Sans", silk: "Mono" };
+  for (const k of FONT_KEYS) {
+    if (fontsIn[k] == null) continue;
+    if (typeof fontsIn[k] !== "string" || !fontsIn[k]) errs.push(`Font "${k}" must be a font name.`);
+    else fonts[k] = fontsIn[k];
+  }
+  const boldIn = isObj(st.bold) ? st.bold : {};
+  const bold = {};
+  for (const k of FONT_KEYS) bold[k] = bool(boldIn[k], `bold.${k}`, k !== "silk");
+  const spacingIn = isObj(st.spacing) ? st.spacing : {};
+  if (st.spacing != null && !isObj(st.spacing))
+    errs.push('"style.spacing" must be an object with top/bottom/side/titleGap/footerGap/legendSpecGap.');
+  const spacing = {};
+  for (const k of SPACING_KEYS) spacing[k] = num(spacingIn[k], `spacing.${k}`, DEFAULT_SPACING[k]);
+  const legendPos = st.legendPos === "center" ? "centre" : st.legendPos ?? "centre";
+  if (!["left", "centre", "right"].includes(legendPos))
+    errs.push('"legendPos" must be "left", "centre" or "right".');
+  if (st.footPos != null && !["left", "right"].includes(st.footPos))
+    errs.push('"footPos" must be "left" or "right".');
+  if (st.leadColor != null && !(st.leadColor in LEAD_COLORS))
+    errs.push(`Unknown lead color "${st.leadColor}". Use one of: ${Object.keys(LEAD_COLORS).join(", ")}.`);
+  if (st.pkgColor != null && !(st.pkgColor in PKG_COLORS))
+    errs.push(`Unknown package color "${st.pkgColor}". Use one of: ${Object.keys(PKG_COLORS).join(", ")}.`);
+  if (st.chartTheme != null && st.chartTheme !== 0)
+    errs.push(`Unsupported chart theme ${st.chartTheme}. This version only supports chartTheme 0 (Classic).`);
+  const style = {
+    chipW: num(st.chipW, "chipW", 150, { exclusive: true }),
+    chipH: num(st.chipH, "chipH", 50, { exclusive: true }),
+    leadColor: st.leadColor || "Silver",
+    pkgColor: st.pkgColor || "Black",
+    silkRot: ((num(st.silkRot, "silkRot", 90, { min: -Infinity }) % 360) + 360) % 360,
+    titleFs: num(st.titleFs, "titleFs", 100, { exclusive: true }),
+    blockFs: num(st.blockFs, "blockFs", 36, { exclusive: true }),
+    specFs: num(st.specFs, "specFs", 36, { exclusive: true }),
+    silkFs: st.silkFs == null ? undefined : num(st.silkFs, "silkFs", undefined, { exclusive: true }),
+    fonts, bold,
+    footPos: st.footPos || "left",
+    legendPos,
+    showSpec: bool(st.showSpec, "showSpec", true),
+    spacing,
+    footW: st.footW == null ? undefined : num(st.footW, "footW", undefined, { exclusive: true }),
+    chartTheme: 0,
+  };
+
+  // custom package: only meaningful (and only kept) for pkg "Custom"
+  let pkgCustom;
+  if (input.pkg === "Custom") {
+    const c = input.pkgCustom;
+    if (!isObj(c)) errs.push('Package "Custom" needs "pkgCustom" dimensions.');
+    else {
+      if (!Number.isInteger(c.pins) || c.pins < 2) errs.push('"pkgCustom.pins" must be an integer >= 2.');
+      for (const k of ["bodyW", "bodyL", "span", "pitch", "lead"])
+        if (typeof c[k] !== "number" || !Number.isFinite(c[k]) || c[k] <= 0)
+          errs.push(`"pkgCustom.${k}" must be a number > 0 (mm).`);
+      const type = c.type ?? "SOIC";
+      if (!CUSTOM_PKG_TYPES.includes(type))
+        errs.push(`Unknown custom package type "${c.type}". Use one of: ${CUSTOM_PKG_TYPES.join(", ")}.`);
+      const auto = c.auto ?? [];
+      if (!Array.isArray(auto) || auto.some(k => !CUSTOM_AUTO_KEYS.includes(k)))
+        errs.push(`"pkgCustom.auto" may only contain: ${CUSTOM_AUTO_KEYS.join(", ")}.`);
+      pkgCustom = { pins: c.pins, bodyW: c.bodyW, bodyL: c.bodyL, span: c.span,
+        pitch: c.pitch, lead: c.lead, type,
+        auto: CUSTOM_AUTO_KEYS.filter(k => Array.isArray(auto) && auto.includes(k)) };
+    }
+  }
+
+  // sets
+  const sets = [];
+  if (input.sets != null) {
+    if (!Array.isArray(input.sets)) errs.push('"sets" must be an array.');
+    else input.sets.forEach((s, i) => {
+      if (!isObj(s) || typeof s.name !== "string" || !s.name.trim()) {
+        errs.push(`Set ${i + 1}: "name" must be a non-empty string.`); return;
+      }
+      const bg = normalizeColor(s.bg), fg = normalizeColor(s.fg);
+      if (!bg || !fg) errs.push(`Set "${s.name}": bg/fg must be hex colors like "#1e9bf0".`);
+      sets.push({ name: s.name, bg: bg || "#78909c", fg: fg || "#ffffff" });
+    });
+  }
+  const seenSets = new Set();
+  for (const s of sets) {
+    if (seenSets.has(s.name)) errs.push(`Duplicate function set name "${s.name}". Set names must be unique.`);
+    seenSets.add(s.name);
+  }
+
+  // pins
+  const pins = [];
+  if (!Array.isArray(input.pins) || !input.pins.length)
+    errs.push('"pins" must be a non-empty array.');
+  else {
+    const seenPins = new Set();
+    input.pins.forEach((pin, pi) => {
+      if (!isObj(pin) || !Number.isInteger(pin.n) || pin.n < 0) {
+        errs.push(`Pin ${pi + 1}: "n" must be an integer >= 0 (0 = exposed pad).`); return;
+      }
+      if (seenPins.has(pin.n)) errs.push(`Duplicate pin number ${pin.n}. Pin numbers must be unique.`);
+      seenPins.add(pin.n);
+      if (!Array.isArray(pin.rows)) { errs.push(`Pin ${pin.n}: "rows" must be an array of rows.`); return; }
+      const rows = pin.rows.map((row, ri) => {
+        if (!Array.isArray(row)) { errs.push(`Pin ${pin.n} row ${ri + 1}: row must be an array of blocks.`); return []; }
+        const blocks = row.map((b, bi) => canonBlock(b, `Pin ${pin.n} row ${ri + 1} block ${bi + 1}`, errs))
+          .filter(Boolean);
+        if (blocks.filter(b => b.comment).length > 1)
+          errs.push(`Pin ${pin.n} row ${ri + 1}: at most one comment per row.`);
+        // invariant: badges first, comment last (stable within each group)
+        return [...blocks.filter(b => b.badge || b.badgeSpacer),
+                ...blocks.filter(b => !b.badge && !b.badgeSpacer && !b.comment),
+                ...blocks.filter(b => b.comment)];
+      });
+      pins.push({ n: pin.n, rows: rows.length ? rows : [[]] });
+    });
+  }
+
+  // auto-add sets for categories the pins use (encounter order)
+  for (const pin of pins) for (const row of pin.rows) for (const b of row)
+    if (b.cat && !seenSets.has(b.cat)) {
+      seenSets.add(b.cat);
+      const lib = DEFAULT_SETS.find(s => s.name === b.cat);
+      sets.push(lib ? structuredClone(lib) : { name: b.cat, bg: "#78909c", fg: "#ffffff" });
+    }
+  if (!sets.length)
+    sets.push(...structuredClone(DEFAULT_SETS.filter(s =>
+      ["GPIO", "Power", "Ground", "Default"].includes(s.name))));
+
+  const state = {
+    part: typeof input.part === "string" ? input.part : "",
+    pkg: input.pkg, marking: strArr(input.marking, "marking"),
+    logo: str(input.logo, "logo"), spec: str(input.spec, "spec"),
+    view: input.view || "full",
+    ep: bool(input.ep, "ep", false),
+    showFootprint: bool(input.showFootprint, "showFootprint", true),
+    showLegend: bool(input.showLegend, "showLegend", true),
+    showGndPad: bool(input.showGndPad, "showGndPad", true),
+    showPinBands: bool(input.showPinBands, "showPinBands", true),
+    showBrand: bool(input.showBrand, "showBrand", true),
+    style, sets, pins, meta,
+  };
+  if (pkgCustom) state.pkgCustom = pkgCustom;
+  if (state.ep && !epOptional(state)) state.ep = false; // stale EP flag
+  if (errs.length) fail(errs);
+  return state;
+}
+
+/* ---------- JSON v1 ---------- */
+// Envelope: {format:"pinout-atlas", version:1, meta, part, pkg,
+// pkgCustom, marking, logo, spec, view, ep, display, style, sets,
+// pins}. Sparse files are accepted (omitted = v1 default); the writer
+// always emits the full canonical form with stable key order, so
+// download -> open -> download is byte-identical.
+export function toJsonV1(input) {
+  const s = canonicalizeState(input);
+  return {
+    format: "pinout-atlas", version: 1, meta: s.meta,
+    part: s.part, pkg: s.pkg, pkgCustom: s.pkgCustom ?? null,
+    marking: s.marking, logo: s.logo, spec: s.spec, view: s.view, ep: s.ep,
+    display: { footprint: s.showFootprint, legend: s.showLegend,
+      spec: s.style.showSpec, pinBands: s.showPinBands,
+      gndPad: s.showGndPad, brand: s.showBrand },
+    style: {
+      chipW: s.style.chipW, chipH: s.style.chipH,
+      leadColor: s.style.leadColor, pkgColor: s.style.pkgColor,
+      silkRot: s.style.silkRot, fonts: s.style.fonts,
+      fontSizes: { title: s.style.titleFs, block: s.style.blockFs,
+        spec: s.style.specFs, silk: s.style.silkFs ?? null },
+      bold: s.style.bold, footPos: s.style.footPos, legendPos: s.style.legendPos,
+      footW: s.style.footW ?? null, spacing: s.style.spacing,
+      chartTheme: s.style.chartTheme,
+    },
+    sets: s.sets, pins: s.pins,
+  };
+}
+export const jsonV1Text = state => JSON.stringify(toJsonV1(state), null, 2) + "\n";
+
+const unknownKeys = (obj, allowed, where, errs) => {
+  if (!isObj(obj)) return;
+  for (const k of Object.keys(obj))
+    if (!allowed.includes(k)) errs.push(`${where}: unknown field "${k}" (typo?).`);
+};
+export function fromJsonV1(obj) {
+  const errs = [];
+  if (!isObj(obj)) fail(["This file is not a Pinout Atlas JSON object."]);
+  if (obj.format !== "pinout-atlas" || obj.version == null)
+    fail(['This JSON has no Pinout Atlas "format"/"version" header. ' +
+      "Unversioned JSON from before the format cleanup cannot be opened; " +
+      "re-download it from a current share link, or add the v1 header (see docs/data-format.md)."]);
+  if (obj.version !== 1)
+    fail([`Unsupported Pinout Atlas JSON version ${obj.version}. This version of the site opens version 1.`]);
+  unknownKeys(obj, ["format", "version", "meta", "part", "pkg", "pkgCustom",
+    "marking", "logo", "spec", "view", "ep", "display", "style", "sets", "pins"], "JSON", errs);
+  unknownKeys(obj.display, ["footprint", "legend", "spec", "pinBands", "gndPad", "brand"], "display", errs);
+  unknownKeys(obj.style, ["chipW", "chipH", "leadColor", "pkgColor", "silkRot",
+    "fonts", "fontSizes", "bold", "footPos", "legendPos", "footW", "spacing", "chartTheme"], "style", errs);
+  unknownKeys(obj.style?.fonts, FONT_KEYS, "style.fonts", errs);
+  unknownKeys(obj.style?.fontSizes, FONT_KEYS, "style.fontSizes", errs);
+  unknownKeys(obj.style?.bold, FONT_KEYS, "style.bold", errs);
+  unknownKeys(obj.style?.spacing, SPACING_KEYS, "style.spacing", errs);
+  unknownKeys(obj.pkgCustom, ["pins", "bodyW", "bodyL", "span", "pitch", "lead", "type", "auto"], "pkgCustom", errs);
+  if (Array.isArray(obj.sets)) obj.sets.forEach((s, i) =>
+    unknownKeys(s, ["name", "bg", "fg"], `sets[${i}]`, errs));
+  if (Array.isArray(obj.pins)) obj.pins.forEach((pin, pi) => {
+    unknownKeys(pin, ["n", "rows"], `pins[${pi}]`, errs);
+    if (Array.isArray(pin?.rows)) pin.rows.forEach((row, ri) => {
+      if (Array.isArray(row)) row.forEach((b, bi) => {
+        unknownKeys(b, ["label", "cat", "kind", "badge", "comment", "spacer", "badgeSpacer"],
+          `pin ${pin.n} row ${ri + 1} block ${bi + 1}`, errs);
+        if (isObj(b) && (b.label || b.badge) && typeof b.cat !== "string")
+          errs.push(`Pin ${pin.n} row ${ri + 1} block ${bi + 1}: "${b.label || b.badge}" needs a function set ("cat").`);
+      });
+    });
+  });
+  if (obj.pkgCustom != null && obj.pkg !== "Custom")
+    errs.push('"pkgCustom" is only used when "pkg" is "Custom"; remove it or set the package to Custom.');
+  if (errs.length) fail(errs);
+  const d = isObj(obj.display) ? obj.display : {};
+  const st = isObj(obj.style) ? obj.style : {};
+  const fs = isObj(st.fontSizes) ? st.fontSizes : {};
+  return canonicalizeState({
+    part: obj.part, pkg: obj.pkg, pkgCustom: obj.pkgCustom ?? undefined,
+    marking: obj.marking, logo: obj.logo, spec: obj.spec, view: obj.view,
+    ep: obj.ep, meta: obj.meta,
+    showFootprint: d.footprint, showLegend: d.legend, showPinBands: d.pinBands,
+    showGndPad: d.gndPad, showBrand: d.brand,
+    style: {
+      chipW: st.chipW, chipH: st.chipH, leadColor: st.leadColor,
+      pkgColor: st.pkgColor, silkRot: st.silkRot, fonts: st.fonts,
+      titleFs: fs.title, blockFs: fs.block, specFs: fs.spec,
+      silkFs: fs.silk ?? undefined, bold: st.bold, footPos: st.footPos,
+      legendPos: st.legendPos, showSpec: d.spec,
+      footW: st.footW ?? undefined, spacing: st.spacing, chartTheme: st.chartTheme,
+    },
+    sets: obj.sets, pins: obj.pins,
+  });
+}
+export function parseJsonV1(text) {
+  let obj;
+  try { obj = JSON.parse(text); }
+  catch (e) { throw new Error(`This file is not valid JSON (${e.message}).`); }
+  return fromJsonV1(obj);
+}
+
+/* ---------- one-time legacy draft rescue (not a format) ---------- */
+// Converts a pre-cleanup editor state (old localStorage draft) to the
+// canonical shape: pad model, badges/note/lead rows, spacing array
+// (side margin was index 3, index 1 was a dead mirror), blockFont,
+// dead fields, and the CH592F RXD1 correction that used to run on
+// every render. Used only for the draft shim in app.js.
+export function migrateLegacyState(old) {
+  if (!isObj(old)) fail(["Saved draft is not an object."]);
+  const s = structuredClone(old);
+  for (const pin of s.pins || []) {
+    if (!pin.rows) {
+      pin.rows = [];
+      for (const pad of pin.pads || []) {
+        const byLine = {};
+        for (const f of pad.fns || []) (byLine[f.line || 0] ||= []).push(f);
+        const keys = Object.keys(byLine).map(Number).sort((a, b) => a - b);
+        if (!keys.length) { pin.rows.push([]); continue; }
+        for (const k of keys) {
+          const row = [];
+          for (const f of byLine[k].sort((a, b) => (a.col || 0) - (b.col || 0))) {
+            while (row.length < (f.col || 0)) row.push({ spacer: true });
+            row.push(f.kind === "r" ? { label: f.label, cat: f.cat, kind: "r" }
+                                    : { label: f.label, cat: f.cat });
+          }
+          pin.rows.push(row);
+        }
+      }
+      if (!pin.rows.length) pin.rows = [[]];
+    }
+    for (let i = pin.rows.length - 1; i >= 0; i--) {
+      if (!pin.rows[i].lead) continue;
+      const [leadRow] = pin.rows.splice(i, 1);
+      const target = pin.rows[i] || pin.rows[i - 1] || (pin.rows[0] = []);
+      target.unshift(...leadRow.filter(b => b.badge));
+      target.push(...leadRow.filter(b => b.comment));
+    }
+    if (pin.badges?.length || pin.note || pin.leadLine) {
+      const target = pin.rows[Math.min(pin.leadLine || 0, pin.rows.length - 1)];
+      target.unshift(...(pin.badges || []).map(label => ({ badge: label })));
+      if (pin.note) target.push({ comment: pin.note });
+    }
+    for (const row of pin.rows) {
+      // definition order outward: A/5V/P/G before IO (old normalize swap)
+      const bi = row.findIndex(b => b.badge === "IO");
+      if (bi >= 0 && row[bi + 1]?.badge) [row[bi], row[bi + 1]] = [row[bi + 1], row[bi]];
+      for (const b of row) {
+        delete b.col;
+        if (b.kind == null) delete b.kind;
+        if (b.badge && !b.cat && BADGE_CAT[b.badge]) b.cat = BADGE_CAT[b.badge];
+      }
+    }
+    delete pin.pads; delete pin.badges; delete pin.note; delete pin.leadLine;
+  }
+  if (s.part === "CH592F") // bake the old render-time correction once
+    for (const pin of s.pins || []) if (pin.n === 11)
+      for (const row of pin.rows) for (const b of row)
+        if (b.label === "RXD1") { b.label = "RXD1_"; b.kind = "r"; }
+  const st = isObj(s.style) ? s.style : {};
+  if (Array.isArray(st.spacing)) {
+    const a = st.spacing;
+    st.spacing = { top: a[0] ?? 50, bottom: a[2] ?? 50, side: a[3] ?? 50,
+      titleGap: a[4] ?? 50, footerGap: a[5] ?? 50, legendSpecGap: a[6] ?? 25 };
+  }
+  if (st.blockFont && !st.fonts?.block) st.fonts = { ...(st.fonts || {}), block: st.blockFont };
+  delete st.blockFont; delete st.showPkgName;
+  s.style = st;
+  delete s.setsOrder; delete s.prevPkg; delete s.showNoRemapBadge;
+  return canonicalizeState(s);
+}

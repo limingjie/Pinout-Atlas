@@ -1,9 +1,12 @@
-import { PACKAGES, blankPart, pkgById, epOf, DEFAULT_SETS, GENERIC_EXAMPLE, normalizeState, activePins, pkgPinCount } from "./data.js";
+import { PACKAGES, pkgById, epOf, DEFAULT_SETS, GENERIC_EXAMPLE, activePins, pkgPinCount } from "./data.js";
 import { renderSVG, renderPackagePreview, LEAD_COLORS, PKG_COLORS } from "./render.js";
 import { encodeState, decodeState } from "./codec.js";
+import { canonicalizeState, jsonV1Text, parseJsonV1, migrateLegacyState, DEFAULT_SPACING } from "./format.js";
 
 const $ = id => document.getElementById(id);
-let state = structuredClone(GENERIC_EXAMPLE);
+let state = canonicalizeState(structuredClone(GENERIC_EXAMPLE));
+let prevPkg = state.pkg; // editor-only: seeds Custom package, never saved
+let startupResolved = false; // draft writes wait until startup load decides
 let view = "full", query = "", linkTimer = null, selectedSet = 0, skipStatusOnce = false;
 let layoutPct = 100 / 6; // Package column % of Layout diagram (from chart geometry)
 
@@ -43,7 +46,7 @@ function syncUndoButtons() {
 function restore(idx) {
   if (idx < 0 || idx >= history.length) return;
   historyIdx = idx; restoring = true;
-  state = normalizeState(JSON.parse(history[idx])); caret = caretHistory[idx] ? {...caretHistory[idx]} : caret;
+  state = canonicalizeState(JSON.parse(history[idx])); caret = caretHistory[idx] ? {...caretHistory[idx]} : caret;
   closePopup(); buildEditor();
   restoring = false; syncUndoButtons();
 }
@@ -121,13 +124,19 @@ function render() {
     (ep?.size ? ` · EP ${ep.size}` : ep?.inherent ? " · EP inherent" : ep ? " · EP available" : "") +
     (p.aliases?.length ? ` · aka ${p.aliases.join(", ")}` : "");
   syncEpControls(); syncRemapControl();
-  try { localStorage.setItem("draft", JSON.stringify({ frag: location.hash.replace(/^#/, ""), state, view })); } catch {}
+  const saveDraft = frag => {
+    if (!startupResolved) return;
+    try { localStorage.setItem("draftV3", JSON.stringify({ version: 3, frag, state, view })); } catch {}
+  };
+  saveDraft(location.hash.replace(/^#/, ""));
   clearTimeout(linkTimer);
   linkTimer = setTimeout(async () => {
-    const frag = await encodeState({ ...state, view });
+    let frag;
+    try { frag = await encodeState({ ...state, view }); }
+    catch (e) { $("status").textContent = e.message; return; }
     window.history.replaceState(null, "", "#" + frag);
-    try { localStorage.setItem("draft", JSON.stringify({ frag, state, view })); } catch {}
-    if (skipStatusOnce) skipStatusOnce = false; // keep the incomplete-link warning
+    saveDraft(frag);
+    if (skipStatusOnce) skipStatusOnce = false; // keep the link warning visible
     else $("status").textContent = `Share link ready (${frag.length} chars) — nothing is stored on a server.`;
   }, 350);
 }
@@ -165,7 +174,8 @@ function makeColorDropdown(label, get, set) {
   return wrap;
 }
 function openSetPopup(i, anchor, isNew) {
-  const cur = state.sets[i], old = cur.name;
+  const cur = state.sets[i];
+  let prevName = cur.name;
   showPopup(anchor, pop => {
     const preview = document.createElement("div"); preview.className = "setPreview";
     const input = document.createElement("input"); input.value = cur.name;
@@ -179,10 +189,20 @@ function openSetPopup(i, anchor, isNew) {
     row.append(
       makeColorDropdown("Background", () => cur.bg, v => { cur.bg = v; apply(); }),
       makeColorDropdown("Text", () => cur.fg, v => { cur.fg = v; apply(); }));
+    const nameNote = document.createElement("div"); nameNote.className = "muted";
     input.addEventListener("input", () => {
-      cur.name = input.value;
+      const name = input.value.trim();
+      // Duplicate/empty names would corrupt block->set references:
+      // preview the typed name but do not apply it until it is valid.
+      const dup = state.sets.some((s, j) => j !== i && s.name === name);
+      nameNote.textContent = !name ? "Set name cannot be empty."
+        : dup ? `Another set is already named "${name}".` : "";
+      input.setAttribute("aria-invalid", String(!!nameNote.textContent));
+      if (nameNote.textContent) { paint(); return; }
+      cur.name = name;
       for (const pin of state.pins) for (const b of pin.rows.flat())
-        if (b.cat === old) b.cat = cur.name;
+        if (b.cat === prevName) b.cat = name;
+      prevName = name;
       apply();
     });
     input.addEventListener("keydown", e => {
@@ -195,7 +215,12 @@ function openSetPopup(i, anchor, isNew) {
       const del = document.createElement("button"); del.type = "button";
       del.className = "popDel"; del.textContent = "Delete set";
       del.addEventListener("click", () => {
-        state.sets.splice(i, 1); selectedSet = 0;
+        const [gone] = state.sets.splice(i, 1);
+        // Blocks using the deleted set move to the first remaining set
+        // instead of becoming an unknown category.
+        for (const pin of state.pins) for (const b of pin.rows.flat())
+          if (b.cat === gone.name) b.cat = state.sets[0].name;
+        selectedSet = 0;
         closePopup(); buildSets(); buildPins(); render(); });
       foot.appendChild(del);
     }
@@ -203,7 +228,7 @@ function openSetPopup(i, anchor, isNew) {
     done.className = "popDone"; done.textContent = "Done";
     done.addEventListener("click", closePopup);
     foot.appendChild(done);
-    pop.append(preview, input, row, foot);
+    pop.append(preview, input, nameNote, row, foot);
     paint();
   });
 }
@@ -248,8 +273,13 @@ function openLibraryPopup(anchor) {
     const foot = document.createElement("div"); foot.className = "popFoot";
     const addBtn = document.createElement("button"); addBtn.type = "button";
     addBtn.className = "popDone"; addBtn.textContent = "Add custom set";
+    const customNote = document.createElement("div"); customNote.className = "muted";
     const commitCustom = () => {
       draft.name = input.value.trim() || "NewSet";
+      if (state.sets.some(s => s.name === draft.name)) {
+        customNote.textContent = `Another set is already named "${draft.name}".`;
+        input.focus(); return;
+      }
       state.sets.push({ ...draft });
       selectedSet = state.sets.length - 1;
       closePopup(); buildSets(); render();
@@ -262,11 +292,11 @@ function openLibraryPopup(anchor) {
     });
     foot.appendChild(addBtn);
     paint();
-    pop.append(title, grid, sep, input, row, foot);
+    pop.append(title, grid, sep, input, customNote, row, foot);
   });
 }
 function buildSets() {
-  state.sets = state.sets?.length ? state.sets : structuredClone(DEFAULT_SETS);
+  if (!state.sets?.length) state.sets = structuredClone(DEFAULT_SETS);
   selectedSet = Math.min(selectedSet, state.sets.length - 1);
   const wrap = $("setChips"); wrap.innerHTML = "";
   const used = new Set(state.pins.flatMap(p => p.rows.flat().map(b => b.cat).filter(Boolean)));
@@ -469,7 +499,6 @@ function dropBlock(e, pin, ri, ci) {
   buildPins(); render();
 }
 function buildPins() {
-  normalizeState(state);
   const wrap = $("pinBuilder"); wrap.innerHTML = "";
   // badge reserve like the chart: every row pads to the longest badge run
   const badgeReserve = Math.max(0, ...activePins(state).flatMap(p =>
@@ -705,9 +734,9 @@ function buildEditor() {
     b.classList.toggle("on", b.dataset.lpos === (state.style?.legendPos || "centre")));
   growSpec(); buildFontRows();
   $("chipW").value = state.style?.chipW || 150;
-  { const sp = state.style?.spacing || [50,50,50,50,50,50,25];
-    document.querySelectorAll("[data-sp]").forEach(x => x.value = sp[+x.dataset.sp]);
-    $("spMirror").textContent = sp[3];
+  { const sp = { ...DEFAULT_SPACING, ...(state.style?.spacing || {}) };
+    document.querySelectorAll("[data-sp]").forEach(x => x.value = sp[x.dataset.sp]);
+    $("spMirror").textContent = sp.side;
     /* footW number/slider filled by render() from computed geometry */ }
   $("chipH").value = state.style?.chipH || 50;
   syncCustomPkg();
@@ -715,9 +744,13 @@ function buildEditor() {
 }
 function load(newState) {
   history = []; historyIdx = -1; lastSnapAt = 0;
-  state = normalizeState(structuredClone(newState));
+  state = canonicalizeState(structuredClone(newState));
+  prevPkg = state.pkg;
   view = state.view || "full";
+  selectedSet = 0; caret = null;
+  query = ""; $("query").value = "";
   $("noRemapView").checked = view === "full";
+  startupResolved = true;
   buildEditor();
 }
 function resizePins(count) {
@@ -761,7 +794,7 @@ function syncCustomPkg() {
       resizePins(state.pkgCustom.pins);
     }
     if (!state.pkgCustom) { // seed from the package being customized, pin 0 excluded
-      const p = pkgById(state.prevPkg || "SOP-8"), _n = s => parseFloat(String(s).match(/[\d.]+/)?.[0] || 0);
+      const p = pkgById(prevPkg || "SOP-8"), _n = s => parseFloat(String(s).match(/[\d.]+/)?.[0] || 0);
       const nums = String(p.body).match(/[\d.]+/g).map(Number);
       state.pkgCustom = { pins: p.pins,
         type: ({DIP:"DIP",QFN:"QFN",SOT:"SOT"})[$("pkgType").value] || "SOIC",
@@ -796,7 +829,7 @@ function buildFontRows() {
     const row = document.createElement("div"); row.className = "row fontRow";
     const name = document.createElement("span"); name.className = "muted"; name.textContent = label;
     const font = document.createElement("select"); font.className = "fontSel";
-    const cur = state.style?.fonts?.[key] || (key === "block" ? (state.style?.blockFont || "Mono") : key === "silk" ? "Mono" : "Sans");
+    const cur = state.style?.fonts?.[key] || (key === "block" || key === "silk" ? "Mono" : "Sans");
     const names = FONT_PRESETS.includes(cur) ? FONT_PRESETS : [cur, ...FONT_PRESETS];
     font.innerHTML = names.map(f =>
       `<option ${f===cur?"selected":""} style="font-family:'${f.replace(/'/g,"")}'">${f}</option>`).join("");
@@ -835,7 +868,7 @@ $("localFonts").addEventListener("click", async () => {
   } catch { $("localFonts").textContent = "System Fonts: Permission Denied"; }
 });
 $("resetFonts").addEventListener("click", () => {
-  if (state.style) for (const k of ["fonts","bold","titleFs","blockFs","specFs","silkFs","blockFont"])
+  if (state.style) for (const k of ["fonts","bold","titleFs","blockFs","specFs","silkFs"])
     delete state.style[k];
   FONT_PRESETS = [...DEFAULT_FONT_PRESETS]; // forget loaded system fonts too
   $("localFonts").textContent = "System Fonts";
@@ -886,7 +919,7 @@ function syncLayoutChart() {
     sizeRow.querySelectorAll("input,button").forEach(el => el.disabled = !shown.pkg); }
   document.querySelectorAll("[data-lpos]").forEach(b =>
     b.disabled = !(shown.legend || shown.spec));
-  const gapInp = document.querySelector('[data-sp="6"]');
+  const gapInp = document.querySelector('[data-sp="legendSpecGap"]');
   if (gapInp) gapInp.disabled = !(shown.legend && shown.spec);
   const gap = $("legendGap");
   if (gap) gap.style.justifyContent = align === "left" ? "flex-start" : align === "right" ? "flex-end" : "center";
@@ -932,7 +965,8 @@ fetch("examples/index.json").then(r=>r.json()).then(idx=>{
     const b=document.createElement("button"); b.type="button";
     b.textContent=`${c.part} · ${c.pkg}`;
     b.addEventListener("click", async () => { $("examplesMenu").hidden=true;
-      load(await (await fetch("examples/"+c.file)).json()); });
+      try { load(parseJsonV1(await (await fetch("examples/"+c.file)).text())); }
+      catch (e) { $("shareStep").open = true; $("status").textContent = e.message; } });
     $("examplesMenu").appendChild(b);
   });
 }).catch(()=>{});
@@ -956,7 +990,10 @@ $("marking").addEventListener("input", e => {
   state.logo = ""; render(); });
 $("spec").addEventListener("input", e => { growSpec(); state.spec = e.target.value; render(); });
 $("pkg").addEventListener("change", e => {
-  state.prevPkg = state.pkg; state.pkg = e.target.value;
+  prevPkg = state.pkg; state.pkg = e.target.value;
+  // Switching away from an EP package clears the EP flag (Pin 0 data
+  // is kept); canonicalizeState enforces the same on save/share.
+  if (state.ep && (!currentEp() || currentEp().inherent)) state.ep = false;
   if (state.pkg !== "Custom") resizePins(pkgById(state.pkg).pins);
   syncCustomPkg(); syncEpControls(); buildPins(); render();
 });
@@ -990,10 +1027,10 @@ $("footAuto").addEventListener("click", () => {
   if (state.style) delete state.style.footW; render(); });
 document.querySelectorAll("[data-sp]").forEach(inp => inp.addEventListener("input", () => {
   const st = state.style = state.style || {};
-  st.spacing = st.spacing || [50,50,50,50,50,50,25];
-  const v = parseFloat(inp.value) || 0, i = +inp.dataset.sp;
-  st.spacing[i] = v;
-  if (i === 3) { st.spacing[1] = v; $("spMirror").textContent = v; } // side margin mirrored
+  st.spacing = { ...DEFAULT_SPACING, ...(st.spacing || {}) };
+  const v = parseFloat(inp.value) || 0, key = inp.dataset.sp;
+  st.spacing[key] = v;
+  if (key === "side") $("spMirror").textContent = v; // side margin mirrored
   render(); }));
 for (const [id, key] of [["chipW","chipW"],["chipH","chipH"]])
   $(id).addEventListener("input", e => {
@@ -1029,9 +1066,34 @@ const download = (name, blob) => {
 const svgText = () => renderSVG(state, { view });
 $("dlSvg").addEventListener("click", async () =>
   download(`${state.part}_pinout.svg`, new Blob([svgText()], {type:"image/svg+xml"})));
-$("dlJson").addEventListener("click", () =>
-  download(`${state.part}.pinout.json`,
-    new Blob([JSON.stringify({ ...state, view }, null, 2)], {type:"application/json"})));
+$("dlJson").addEventListener("click", () => {
+  try {
+    download(`${state.part || "pinout"}.pinout.json`,
+      new Blob([jsonV1Text({ ...state, view })], { type: "application/json" }));
+    $("status").textContent = "JSON v1 downloaded — reopen it any time with Open JSON.";
+  } catch (e) { $("status").textContent = e.message; }
+});
+async function openJsonFile(file) {
+  if (!file) return;
+  try {
+    if (file.size > 5 * 1024 * 1024) throw new Error("That JSON file is larger than 5 MB.");
+    load(parseJsonV1(await file.text()));
+    $("shareStep").open = true; skipStatusOnce = true;
+    $("status").textContent = `Opened ${file.name} — ${state.part} (${state.pkg}).`;
+  } catch (e) {
+    $("shareStep").open = true; skipStatusOnce = true;
+    $("status").textContent = `Could not open ${file.name}: ${e.message}`;
+  }
+}
+$("openJson").addEventListener("click", () => $("openJsonFile").click());
+$("openJsonFile").addEventListener("change", e => {
+  openJsonFile(e.target.files[0]); e.target.value = "";
+});
+for (const ev of ["dragover", "drop"]) document.addEventListener(ev, e => {
+  if (![...(e.dataTransfer?.types || [])].includes("Files")) return;
+  e.preventDefault();
+  if (ev === "drop") openJsonFile(e.dataTransfer.files[0]);
+});
 $("dlPng").addEventListener("click", async () => {
   const img = new Image();
   img.onload = () => {
@@ -1105,21 +1167,54 @@ $("copyMd").addEventListener("click", async () => {
 }
 
 (async () => {
-  const draft = (() => { try { return JSON.parse(localStorage.getItem("draft")); } catch { return null; } })();
+  // Draft rescue: current drafts live under draftV3 {version:3,...}.
+  // A pre-cleanup draft under "draft" is migrated once through
+  // migrateLegacyState (the only compatibility shim), saved as
+  // draftV3, and the old key removed — work in progress is not lost.
+  // If migration fails the old draft is left untouched for rescue.
+  let draft = null, draftError = null;
+  try { draft = JSON.parse(localStorage.getItem("draftV3")); } catch {}
+  if (!draft?.state) {
+    let old = null;
+    try { old = JSON.parse(localStorage.getItem("draft")); } catch {}
+    if (old?.state) {
+      try {
+        draft = { version: 3, frag: old.frag || "",
+          state: migrateLegacyState(old.state), view: old.view || "full" };
+        localStorage.setItem("draftV3", JSON.stringify(draft));
+        localStorage.removeItem("draft");
+      } catch (e) { draftError = e; }
+    }
+  } else {
+    try { draft.state = canonicalizeState(draft.state); }
+    catch (e) { draftError = e; draft = null; }
+  }
   const hashFrag = location.hash.replace(/^#/, "");
   const sameTab = sessionStorage.getItem("pinoutTab") === "1";
   sessionStorage.setItem("pinoutTab", "1");
   // Refresh in the same tab always restores the draft, whatever the hash
   // says; a shared link opened fresh (new tab) still loads the link.
   if (draft?.state && (sameTab || !hashFrag || hashFrag === draft.frag)) {
-    view = draft.view || "full"; load(draft.state); return;
+    load({ ...draft.state, view: draft.view || draft.state.view }); return;
   }
   if (location.hash.length > 4) {
     try { load(await decodeState(location.hash)); return; }
-    catch { $("shareStep").open = true; skipStatusOnce = true; // status lives in Share — open it so the warning is seen
-      $("status").textContent = "That link looks incomplete — showing the catalogue instead."; }
+    catch (e) {
+      // Old/damaged link: explicit error, and fall back to the saved
+      // draft when there is one instead of overwriting it.
+      load(draft?.state ? { ...draft.state, view: draft.view || draft.state.view }
+                        : GENERIC_EXAMPLE);
+      $("shareStep").open = true; skipStatusOnce = true;
+      $("status").textContent = e.message +
+        (draft?.state ? " Showing your saved draft instead." : " Showing the generic example instead.");
+      return;
+    }
   }
   load(GENERIC_EXAMPLE); // default: generic example, no specific part
+  if (draftError) {
+    $("shareStep").open = true; skipStatusOnce = true;
+    $("status").textContent = `Your saved draft could not be migrated (${draftError.message}) It was left untouched in this browser.`;
+  }
 })();
 
 // Accordion: opening a step auto-collapses the others.

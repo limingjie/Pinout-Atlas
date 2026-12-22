@@ -30,7 +30,7 @@ anybody.
 
 ## Medium (days)
 
-- **Embed endpoint** `/pinout.svg?p=p2.…` (+PNG) via a stateless
+- **Embed endpoint** `/pinout.svg?p=p3.…` (+PNG) via a stateless
   Cloudflare Worker reusing `render.js`; immutable caching, ETag =
   payload hash, CSP `default-src 'none'`. Biggest distribution lever.
 - **Catalogue growth**: finish the WCH nine (F4P6, CH591F, CH592F,
@@ -60,7 +60,7 @@ anybody.
   exposed pad, NC/DNC, per-label provenance) — enables the planner.
 - **Datasheet-assisted import** with review UI and confidence marks.
 - **Community catalogue via PR** with rendered previews, validation
-  CI and golden-image regression. Needs the repo LICENSE decided.
+  CI and golden-image regression. Repo LICENSE is MIT (2026-12-22).
 - **Board layer**: dev-board silkscreen names ↔ chip pins, front/back.
 - **Package image upload + pin positions** (breaks pure URL model
   unless the image stays local/export-only).
@@ -71,5 +71,5 @@ Link robustness + lint + undo (trust) → pin table + a11y → embed
 endpoint → catalogue/QFN → SEO pages → import/export → planner only
 after the pad/package data model.
 
-Open decisions unchanged: repo LICENSE (MIT suggested), audience
+Open decisions unchanged: audience
 scope, default labels (UTX vs USART1_TX), custom domain.

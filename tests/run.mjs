@@ -1,12 +1,13 @@
 // Test harness: node tests/run.mjs  (no dependencies, Node >= 18)
 import assert from "node:assert";
 import fs from "node:fs";
-import { GENERIC_EXAMPLE, PACKAGES, normalizeState, epOf, pkgById } from "../js/data.js";
+import { GENERIC_EXAMPLE, PACKAGES, DEFAULT_SETS, blankPart, epOf, pkgById } from "../js/data.js";
+import { canonicalizeState, toJsonV1, jsonV1Text, parseJsonV1, fromJsonV1, migrateLegacyState } from "../js/format.js";
 // Examples are standalone JSON (the submission format); tests load the
 // same files the site loads, so a broken submission fails here.
 const EXAMPLE_INDEX = JSON.parse(fs.readFileSync(new URL("../examples/index.json", import.meta.url), "utf8"));
 const CATALOGUE = EXAMPLE_INDEX.map(c =>
-  JSON.parse(fs.readFileSync(new URL("../examples/" + c.file, import.meta.url), "utf8")));
+  parseJsonV1(fs.readFileSync(new URL("../examples/" + c.file, import.meta.url), "utf8")));
 const byPart = part => CATALOGUE.find(p => p.part === part);
 import { renderSVG, renderPackagePreview, footprintBox } from "../js/render.js";
 import { pack, unpack, encodeState, decodeState } from "../js/codec.js";
@@ -28,9 +29,19 @@ await test("examples index matches files, sorted, part/pkg agree", () => {
     assert.equal(CATALOGUE[i].pkg, c.pkg, c.file + " pkg");
   });
 });
-await test("examples + generic example normalize and render both views", () => {
+await test("examples are canonical JSON v1; generic + blank are clean rows", () => {
+  for (const c of EXAMPLE_INDEX) {
+    const text = fs.readFileSync(new URL("../examples/" + c.file, import.meta.url), "utf8");
+    assert.equal(jsonV1Text(parseJsonV1(text)), text, c.file + " canonical byte-identical");
+    assert(!/"kind": null|"col":|"badges":|"setsOrder"|"showNoRemapBadge"|"blockFont"|"showPkgName"/.test(text),
+      c.file + " no dead fields");
+  }
+  for (const s of [canonicalizeState(structuredClone(GENERIC_EXAMPLE)), canonicalizeState(blankPart("SOP-8"))])
+    for (const pin of s.pins) assert(Array.isArray(pin.rows), "rows model");
+});
+await test("examples + generic example canonicalize and render both views", () => {
   for (const part of [...CATALOGUE, GENERIC_EXAMPLE]) {
-    const s = normalizeState(structuredClone(part));
+    const s = canonicalizeState(structuredClone(part));
     for (const view of ["full", "no-remap"]) {
       const svg = renderSVG(s, { view });
       assert(svg.startsWith("<svg"), "svg root");
@@ -40,13 +51,13 @@ await test("examples + generic example normalize and render both views", () => {
   }
 });
 await test("no-remap view hides dashed functions, full view shows them", () => {
-  const s = normalizeState(structuredClone(byPart("CH32V003J4M6")));
+  const s = canonicalizeState(structuredClone(byPart("CH32V003J4M6")));
   assert(renderSVG(s, { view: "full" }).includes("T2CH3_"));
   assert(!renderSVG(s, { view: "no-remap" }).includes("T2CH3_"));
 });
-await test("badges lead rows, comments end rows, after normalize", () => {
+await test("badges lead rows, comments end rows, after canonicalize", () => {
   for (const part of CATALOGUE) {
-    const s = normalizeState(structuredClone(part));
+    const s = canonicalizeState(structuredClone(part));
     for (const pin of s.pins) for (const row of pin.rows) {
       const kinds = row.map(b => b.badge || b.badgeSpacer ? "B" : b.comment ? "C" : "F").join("");
       assert(/^B*F*C?$/.test(kinds), `row order ${kinds}`);
@@ -55,41 +66,39 @@ await test("badges lead rows, comments end rows, after normalize", () => {
 });
 await test("codec round-trip preserves blocks, flags, sets", async () => {
   for (const part of [...CATALOGUE, GENERIC_EXAMPLE]) {
-    const s = normalizeState(structuredClone(part));
-    s.showLegend = false; s.showNoRemapBadge = false;
+    const s = canonicalizeState(structuredClone(part));
+    s.showLegend = false;
     const back = await decodeState(await encodeState(s));
     assert.equal(blocks(back).length, blocks(s).length, "block count");
-    assert.equal(back.showLegend, false); assert.equal(back.showNoRemapBadge, false);
+    assert.equal(back.showLegend, false); assert.equal(back.showBrand, true);
     assert.equal(back.part, s.part);
   }
 });
 await test("badge set (unified color) round-trips", async () => {
-  const s = normalizeState(structuredClone(byPart("CH32V003J4M6")));
+  const s = canonicalizeState(structuredClone(byPart("CH32V003J4M6")));
   const badge = blocks(s).find(b => b.badge); badge.cat = "Timer";
   const back = await decodeState(await encodeState(s));
   assert.equal(blocks(back).find(b => b.badge).cat, "Timer");
 });
 await test("custom sets and custom package round-trip", async () => {
-  const s = normalizeState(structuredClone(GENERIC_EXAMPLE));
+  const s = canonicalizeState(structuredClone(GENERIC_EXAMPLE));
   s.sets = [{ name: "Mine", bg: "#123456", fg: "#abcdef" }];
+  for (const b of blocks(s)) if (b.cat) b.cat = "Mine";
   s.pkg = "Custom";
   s.pkgCustom = { pins: 8, bodyW: 3.9, bodyL: 5, span: 6, pitch: 1.27, lead: 0.45, type: "DIP", auto: ["bodyL"] };
   const back = await decodeState(await encodeState(s));
   assert.deepEqual(back.sets, s.sets); assert.deepEqual(back.pkgCustom, s.pkgCustom);
 });
-await test("legacy p1 object link still decodes", async () => {
-  const s = normalizeState(structuredClone(byPart("CH32V003J4M6")));
-  const bytes = new TextEncoder().encode(JSON.stringify(s));
-  const stream = new Blob([bytes]).stream()
-    .pipeThrough(new CompressionStream("deflate-raw"));
-  const buf = Buffer.from(await new Response(stream).arrayBuffer());
-  const frag = "p1." + buf.toString("base64url");
-  const back = await decodeState(frag);
-  assert.equal(back.part, s.part);
+await test("old p0/p1/p2 links get an explicit old-format error", async () => {
+  for (const old of ["p0.abc", "p1.abc", "p2.abc", "#p2.xyz"])
+    await assert.rejects(decodeState(old), /old p[012] format.*can't be opened/);
+  await assert.rejects(decodeState("hello"), /not a Pinout Atlas share link/);
+  await assert.rejects(decodeState("p3.!!!"), /not a Pinout Atlas share link/);
+  await assert.rejects(decodeState("p3.aGVsbG8"), /damaged or uses unsupported/);
 });
 await test("pack/unpack is lossless for pins", () => {
-  const s = normalizeState(structuredClone(byPart("CH32V003J4M6")));
-  const back = normalizeState(unpack(pack(s)));
+  const s = canonicalizeState(structuredClone(byPart("CH32V003J4M6")));
+  const back = canonicalizeState(unpack(pack(s)));
   assert.equal(blocks(back).length, blocks(s).length);
 });
 await test("packages have sane metadata", () => {
@@ -103,19 +112,19 @@ await test("packages have sane metadata", () => {
   }
 });
 await test("chart is mirror-symmetric in width and centered title", () => {
-  const s = normalizeState(structuredClone(byPart("CH32V003J4M6")));
+  const s = canonicalizeState(structuredClone(byPart("CH32V003J4M6")));
   const svg = renderSVG(s, { view: "full" });
   const cx = +svg.match(/data-content-x="(\d+)"/)[1];
   const cw = +svg.match(/data-content-w="(\d+)"/)[1];
   assert(svg.includes(`x="${cx + cw / 2}"`), "title at exact content centre");
 });
 await test("link length stays reasonable", async () => {
-  const frag = await encodeState(normalizeState(structuredClone(byPart("CH32V003J4M6"))));
+  const frag = await encodeState(canonicalizeState(structuredClone(byPart("CH32V003J4M6"))));
   assert(frag.length < 900, `J4M6 link ${frag.length} chars`);
   console.log("     J4M6 link:", frag.length, "chars");
 });
 await test("badge reserve from real badges only", () => {
-  const s = normalizeState(structuredClone(byPart("74HC00")));
+  const s = canonicalizeState(structuredClone(byPart("74HC00")));
   const withBadges = renderSVG(s, { view: "full" });
   for (const pin of s.pins) for (const row of pin.rows)
     pin.rows[pin.rows.indexOf(row)] = row.filter(b => !b.badge);
@@ -126,14 +135,14 @@ await test("badge reserve from real badges only", () => {
   assert(chipX(noBadges) >= chipX(withBadges), "reserve kept");
 });
 await test("chart canvas crops to content with a boundary", () => {
-  const s = normalizeState(structuredClone(byPart("74HC00"))); // 1-2 cols
+  const s = canonicalizeState(structuredClone(byPart("74HC00"))); // 1-2 cols
   const svg = renderSVG(s, { view: "full" });
   const w = +svg.match(/width="(\d+)"/)[1];
   assert(w < 1700, `74HC00 width ${w}, was 2800`);
   assert(svg.includes('fill="#ffffff"/>'), "boundary border");
 });
 await test("grayed-out pins beyond package count do not affect chart", async () => {
-  const base = normalizeState(structuredClone(GENERIC_EXAMPLE)); // SOP-8
+  const base = canonicalizeState(structuredClone(GENERIC_EXAMPLE)); // SOP-8
   const s = structuredClone(base);
   for (let n = 9; n <= 12; n++) s.pins.push({ n, rows: [[
     { badge: "A", cat: "ADC" }, { badge: "IO", cat: "GPIO" },
@@ -146,7 +155,7 @@ await test("grayed-out pins beyond package count do not affect chart", async () 
     "chart identical with greyed pins present");
   assert.equal(s.pins[0].rows[0].filter(b => b.badgeSpacer).length,
     base.pins[0].rows[0].filter(b => b.badgeSpacer).length,
-    "normalize adds no badge spacers from grayed pins");
+    "canonicalize adds no badge spacers from grayed pins");
   const back = await decodeState(await encodeState(s));
   assert.equal(back.pins.length, 12, "grayed pins survive share link");
   // QFN: greyed pins must not widen the diamond fan-out either
@@ -156,8 +165,8 @@ await test("grayed-out pins beyond package count do not affect chart", async () 
   const q16 = structuredClone(q); q16.pins = q16.pins.slice(0, 16);
   assert.equal(renderSVG(q), renderSVG(q16), "QFN chart identical");
 });
-await test("2026-12-22 defaults: Title/Block/Spec bold, silk normal, blocks 150x50, silk 90 CW; old links keep old defaults", async () => {
-  const s = normalizeState(structuredClone(GENERIC_EXAMPLE));
+await test("2026-12-22 defaults: Title/Block/Spec bold, silk normal, blocks 150x50, silk 90 CW", async () => {
+  const s = canonicalizeState(structuredClone(GENERIC_EXAMPLE));
   const svg = renderSVG(s);
   assert(svg.includes('width="150" height="50"'), "block 150x50");
   assert(svg.includes('font-size="100"'), "title 100");
@@ -179,19 +188,15 @@ await test("2026-12-22 defaults: Title/Block/Spec bold, silk normal, blocks 150x
   const back = await decodeState(await encodeState(regular));
   assert.equal(back.style.bold.block, false, "all-regular survives link");
   assert.equal(back.style.silkRot, 0, "silk 0 survives link");
-  const old = pack(structuredClone(s)); old[6] = (old[6] || []).slice(0, 16);
-  while (old[6].length < 16) old[6].push(0);
-  old[6][4] = 0; old[6][12] = 0;
-  const oldBack = unpack(old);
-  assert.equal(oldBack.style.chipW, 132); assert.equal(oldBack.style.silkRot, 0);
-  assert.equal(oldBack.style.bold.block, false); assert.equal(oldBack.style.fonts.silk, "Sans");
+  assert.equal(pack(s)[6][14], 0, "chartTheme slot reserved 0");
+  assert.equal(pack(s).length, 12, "p3 tuple has no annotations slot");
 });
 await test("alignment geometry: margins, package width, legend area, vertical centre", () => {
   const attr = (svg, k) => +svg.match(new RegExp(`data-${k}="([\\d.-]+)"`))[1];
   for (const part of [...CATALOGUE, GENERIC_EXAMPLE])
     for (const footPos of ["left", "right"])
       for (const legendPos of ["left", "centre", "right"]) {
-        const s = normalizeState(structuredClone(part));
+        const s = canonicalizeState(structuredClone(part));
         s.style = { ...(s.style || {}), footPos, legendPos };
         delete s.style.footW;
         const svg = renderSVG(s);
@@ -220,16 +225,17 @@ await test("alignment geometry: margins, package width, legend area, vertical ce
         assert(Math.abs(legendY - lsY) < 1, tag + " first legend row at block top");
       }
 });
-await test("right-margin spacing slot is legacy/ignored (mirrored side margin)", () => {
-  const a = normalizeState(structuredClone(byPart("CH32V003J4M6")));
-  a.style = { spacing: [50, 50, 50, 50, 50, 50, 25] };
-  const b = structuredClone(a); b.style.spacing[1] = 150;
-  assert.equal(renderSVG(b), renderSVG(a));
-  const c = structuredClone(a); c.style.spacing[3] = 80;
+await test("spacing is named spacing6; side margin mirrored", () => {
+  const a = canonicalizeState(structuredClone(byPart("CH32V003J4M6")));
+  assert.deepEqual(Object.keys(a.style.spacing),
+    ["top", "bottom", "side", "titleGap", "footerGap", "legendSpecGap"]);
+  const c = structuredClone(a); c.style.spacing.side = 80;
   const svg = renderSVG(c);
   const cx = +svg.match(/data-content-x="(\d+)"/)[1];
   const cropX = +svg.match(/viewBox="(-?\d+) 0/)[1];
   assert.equal(cx - cropX, 80, "side margin field drives both sides");
+  assert.equal(pack(c)[6][12].length, 6, "codec spacing6");
+  assert.deepEqual(unpack(pack(c)).style.spacing, c.style.spacing);
 });
 await test("footprint box: per-side reserves, labels inside, preview matches", () => {
   for (const p of PACKAGES) {
@@ -240,7 +246,7 @@ await test("footprint box: per-side reserves, labels inside, preview matches", (
       assert(box.left === 8, p.id + " left is pad only, left=" + box.left);
     if (/^QFN/.test(p.id)) // left pads (stub 6) + pad
       assert(box.left === 14, p.id + " left is stub+pad, left=" + box.left);
-    const s = normalizeState({ ...structuredClone(GENERIC_EXAMPLE), pkg: p.id });
+    const s = canonicalizeState({ ...structuredClone(GENERIC_EXAMPLE), pkg: p.id });
     const vb = renderPackagePreview(s).match(/viewBox="0 0 ([\d.]+) ([\d.]+)"/);
     assert(Math.abs(+vb[1] - box.width) < .1 && Math.abs(+vb[2] - box.height) < .1,
       p.id + " preview box");
@@ -249,7 +255,7 @@ await test("footprint box: per-side reserves, labels inside, preview matches", (
 
 await test("show/hide switches geometry: all Package/Legend/Spec/Bands combos", () => {
   for (let mask = 0; mask < 16; mask++) {
-    const s = normalizeState(structuredClone(GENERIC_EXAMPLE));
+    const s = canonicalizeState(structuredClone(GENERIC_EXAMPLE));
     s.showFootprint = !(mask & 1); s.showLegend = !(mask & 2);
     s.showPinBands = !(mask & 4);
     s.style = { ...(s.style || {}), showSpec: !(mask & 8) };
@@ -263,7 +269,7 @@ await test("show/hide switches geometry: all Package/Legend/Spec/Bands combos", 
   }
 });
 await test("No Remapping badge removed; GND pad is Pin 0 (QFN centre, 2-sided bottom)", () => {
-  const q = normalizeState(structuredClone(byPart("CH592F")));
+  const q = canonicalizeState(structuredClone(byPart("CH592F")));
   for (const view of ["full", "no-remap"]) {
     const svg = renderSVG(q, { view });
     assert(!svg.includes("No Remapping"), view + ": no badge");
@@ -272,7 +278,7 @@ await test("No Remapping badge removed; GND pad is Pin 0 (QFN centre, 2-sided bo
     assert(!svg.includes("data-pin0-band"), view + ": QFN keeps centre row, no bottom band");
   }
   assert(renderSVG(q, { view: "full" }).includes(">Remap</text>"), "legend Remap chip remains");
-  const s = normalizeState(structuredClone(GENERIC_EXAMPLE)); // SOP-8 + EP data
+  const s = canonicalizeState(structuredClone(GENERIC_EXAMPLE)); // SOP-8 + EP data
   s.pins.push({ n: 0, rows: [[{ label: "GND", cat: "Ground" }]] });
   const svg = renderSVG(s);
   const yOf = label => Math.min(...[...svg.matchAll(new RegExp(`y="([0-9.]+)"[^>]*>${label}</text>`, "g"))].map(m => +m[1]));
@@ -297,10 +303,9 @@ await test("No Remapping badge removed; GND pad is Pin 0 (QFN centre, 2-sided bo
   const noBands = structuredClone(s); noBands.showPinBands = false;
   const nb = renderSVG(noBands);
   assert(!nb.includes("data-pin0-band=\"1\"") && nb.includes("data-pin0-line"), "bands off: band gone, line+0 remain");
-  // codec bit 4 stays reserved/round-trips, never reused
-  const legacy = structuredClone(s); legacy.showNoRemapBadge = false;
-  assert(pack(legacy)[7] & 4, "reserved badge bit preserved in pack");
-  assert.equal(unpack(pack(legacy)).showNoRemapBadge, false);
+  // p3 flags renumbered clean: 4 = hideGndPad (no reserved badge bit)
+  assert(pack(hidden)[7] & 4, "hideGndPad is flag bit 4 in p3");
+  assert.equal(unpack(pack(hidden)).showGndPad, false);
 });
 await test("EP: property on existing packages, codec flag, Pin 0 synthesis, footprint clean", async () => {
   const optional = ["SOP-8","SOP-14","SOP-16","SOP-20W","SOP-24W","SOP-28W","SSOP-36",
@@ -316,25 +321,25 @@ await test("EP: property on existing packages, codec flag, Pin 0 synthesis, foot
     assert(epOf(pkgById(id))?.inherent, id + " EP inherent");
   for (const id of ["SSOP-16","SSOP-20","SSOP-24","SSOP-28","DIP-8","SOT-223"])
     assert.equal(epOf(pkgById(id)), null, id + " no EP checkbox");
-  // EP on, no Pin 0 data: synthesized bottom GND; codec bit 32 round-trips
-  const s = normalizeState(structuredClone(GENERIC_EXAMPLE));
+  // EP on, no Pin 0 data: synthesized bottom GND; codec bit 16 round-trips
+  const s = canonicalizeState(structuredClone(GENERIC_EXAMPLE));
   assert(!renderSVG(s).includes("data-pin0-band"), "EP default off: no Pin 0");
   s.ep = true;
   const svg = renderSVG(s);
   assert(svg.includes("data-pin0-band") && svg.includes(">GND</text>"), "EP on synthesizes Pin 0");
-  assert(pack(s)[7] & 32, "codec EP bit 32");
+  assert(pack(s)[7] & 16, "codec EP bit 16 in p3");
   const back = await decodeState(await encodeState(s));
   assert.equal(back.ep, true, "EP survives link");
-  const off = await decodeState(await encodeState(normalizeState(structuredClone(GENERIC_EXAMPLE))));
-  assert.equal(off.ep, false, "EP off survives link / old links default off");
+  const off = await decodeState(await encodeState(canonicalizeState(structuredClone(GENERIC_EXAMPLE))));
+  assert.equal(off.ep, false, "EP off survives link");
   // SSOP with imported Pin 0 data renders bottom style, no EP flag needed
-  const ssop = normalizeState(structuredClone(GENERIC_EXAMPLE));
+  const ssop = canonicalizeState(structuredClone(GENERIC_EXAMPLE));
   ssop.pkg = "SSOP-16";
   for (let n = 9; n <= 16; n++) ssop.pins.push({ n, rows: [[{ label: "P" + n, cat: "GPIO" }]] });
   ssop.pins.push({ n: 0, rows: [[{ label: "GND", cat: "Ground" }]] });
   assert(renderSVG(ssop).includes("data-pin0-band"), "SSOP imported Pin 0 bottom style");
   // DFN inherent with Pin 0 data: bottom style; without data: no row
-  const dfn = normalizeState(structuredClone(GENERIC_EXAMPLE)); dfn.pkg = "DFN-8";
+  const dfn = canonicalizeState(structuredClone(GENERIC_EXAMPLE)); dfn.pkg = "DFN-8";
   assert(!renderSVG(dfn).includes("data-pin0-band"), "DFN no Pin 0 data: no row");
   dfn.pins.push({ n: 0, rows: [[{ label: "GND", cat: "Ground" }]] });
   assert(renderSVG(dfn).includes("data-pin0-band"), "DFN Pin 0 bottom style");
@@ -347,8 +352,8 @@ await test("EP: property on existing packages, codec flag, Pin 0 synthesis, foot
   const mb = renderSVG(multi).match(/data-pin0-band="1" x="[\d.]+" y="[\d.]+" width="([\d.]+)"/);
   assert.equal(+mb[1], 2 * 150 + 14 + 28, "multi-chip band widens");
 });
-await test("chart brand: bottom centre, default on, ~1.8% width, zero height change, codec bit 64", async () => {
-  const s = normalizeState(structuredClone(GENERIC_EXAMPLE));
+await test("chart brand: bottom centre, default on, ~1.8% width, zero height change, codec bit 32", async () => {
+  const s = canonicalizeState(structuredClone(GENERIC_EXAMPLE));
   const on = renderSVG(s);
   assert(on.includes('data-brand="1"') && on.includes(">Pinout Atlas</text>"), "brand on by default");
   assert(!/limingjie|github\.io/.test(on), "no URL on chart");
@@ -366,18 +371,17 @@ await test("chart brand: bottom centre, default on, ~1.8% width, zero height cha
   assert.equal(on.match(/width="(\d+)"/)[1], offSvg.match(/width="(\d+)"/)[1],
     "zero chart width change");
   // too-small bottom margin grows by exactly the shortfall, no more
-  const tight = structuredClone(s); tight.style = { spacing: [50,50,0,50,50,50,25] };
+  const tight = structuredClone(s); tight.style = { ...tight.style, spacing: { ...tight.style.spacing, bottom: 0 } };
   const tightOff = structuredClone(tight); tightOff.showBrand = false;
   const dh = +renderSVG(tight).match(/height="(\d+)"/)[1] -
              +renderSVG(tightOff).match(/height="(\d+)"/)[1];
   assert.equal(dh, fs + 20, "minimal growth = brand height + clearances");
-  // codec: bit 64 = brand OFF; old links (bit clear) default ON
-  assert(!(pack(s)[7] & 64), "brand on: bit 64 clear");
-  assert(pack(off)[7] & 64, "brand off: bit 64 set");
+  // codec: bit 32 = brand OFF (default on)
+  assert(!(pack(s)[7] & 32), "brand on: bit 32 clear");
+  assert(pack(off)[7] & 32, "brand off: bit 32 set");
   assert.equal((await decodeState(await encodeState(off))).showBrand, false, "brand off survives link");
   assert.equal((await decodeState(await encodeState(s))).showBrand, true, "brand on survives link");
-  const legacy = pack(structuredClone(s)); legacy[7] &= ~64;
-  assert.equal(unpack(legacy).showBrand, true, "old link defaults brand on");
+  assert.equal(unpack(pack(structuredClone(s))).showBrand, true, "brand defaults on");
 });
 await test("nav, favicon, native spinner statics", () => {
   const html = fs.readFileSync(new URL("../index.html", import.meta.url), "utf8");
@@ -389,6 +393,8 @@ await test("nav, favicon, native spinner statics", () => {
   assert(html.includes('rel="apple-touch-icon" href="apple-touch-icon.png"'), "apple touch icon");
   assert(html.includes('src="favicon.svg"'), "nav icon reuses favicon");
   assert(html.includes('data-show="brand"'), "Chart Brand switch in Display");
+  assert(html.includes('id="openJson"') && html.includes('id="openJsonFile"'), "Open JSON in Share");
+  assert(html.includes("#p3."), "Share text says p3");
   const sp = [...html.matchAll(/<input class="sp[^"]*"[^>]*>/g)].map(m => m[0]);
   assert(sp.length >= 6 && sp.every(t => t.includes('type="number"') && t.includes('step="5"')),
     "Layout spacing inputs are native number steppers: " + sp.join(" "));
@@ -396,5 +402,202 @@ await test("nav, favicon, native spinner statics", () => {
   for (const f of ["favicon.svg","favicon-32.png","apple-touch-icon.png"])
     assert(fs.existsSync(new URL("../" + f, import.meta.url)), f + " exists");
 });
+
+/* ---- Stage 2: JSON v1 + p3 exhaustive round-trips ---- */
+const canonEq = (a, b, msg) =>
+  assert.equal(JSON.stringify(canonicalizeState(a)), JSON.stringify(canonicalizeState(b)), msg);
+await test("exhaustive style/flags/view round-trip: JSON v1 and p3 link, SVG identical", async () => {
+  for (let mask = 0; mask < 64; mask++) {
+    const s = canonicalizeState(structuredClone(GENERIC_EXAMPLE));
+    s.showFootprint = !(mask & 1); s.showLegend = !(mask & 2);
+    s.showGndPad = !(mask & 4); s.showPinBands = !(mask & 8);
+    s.ep = !!(mask & 16); s.showBrand = !(mask & 32);
+    s.view = mask % 2 ? "no-remap" : "full";
+    const viaLink = await decodeState(await encodeState(s));
+    canonEq(viaLink, s, "link flags mask " + mask);
+    assert.equal(renderSVG(viaLink, { view: viaLink.view }),
+                 renderSVG(s, { view: s.view }), "svg mask " + mask);
+    canonEq(parseJsonV1(jsonV1Text(s)), s, "json flags mask " + mask);
+  }
+  for (const silkRot of [0, 90, 180, 270])
+    for (let boldMask = 0; boldMask < 16; boldMask++)
+      for (const footPos of ["left", "right"])
+        for (const legendPos of ["left", "centre", "right"]) {
+          const s = canonicalizeState(structuredClone(GENERIC_EXAMPLE));
+          s.style = { ...s.style, chipW: 123, chipH: 44, leadColor: "Gold",
+            pkgColor: "White", silkRot, titleFs: 88, blockFs: 30, specFs: 28,
+            silkFs: 40, fonts: { title: "Georgia", block: "JetBrains Mono",
+              spec: "Inter", silk: "Courier New" },
+            bold: { title: !!(boldMask & 1), block: !!(boldMask & 2),
+                    spec: !!(boldMask & 4), silk: !!(boldMask & 8) },
+            footPos, legendPos, showSpec: boldMask % 2 === 0, footW: 321,
+            spacing: { top: 10, bottom: 20, side: 30, titleGap: 40,
+                       footerGap: 60, legendSpecGap: 15 } };
+          canonEq(await decodeState(await encodeState(s)), s, "style combo");
+          canonEq(parseJsonV1(jsonV1Text(s)), s, "style combo json");
+          assert.equal(renderSVG(await decodeState(await encodeState(s))), renderSVG(s));
+        }
+});
+await test("sets encodings: default/mask/index/custom/unused/reordered round-trip", async () => {
+  const mk = sets => { const s = canonicalizeState(structuredClone(GENERIC_EXAMPLE));
+    s.sets = sets; return canonicalizeState(s); };
+  const cases = [
+    structuredClone(DEFAULT_SETS),                                  // 0 = default
+    structuredClone(DEFAULT_SETS.filter(s => ["GPIO", "Power", "Ground"].includes(s.name))
+      .concat(DEFAULT_SETS.filter(s => ["XTAL", "Debug", "I2C", "PWM", "USART", "ADC"].includes(s.name)))), // ascending mask-ish
+    [...GENERIC_EXAMPLE.sets].reverse(),                            // index array
+    [{ name: "Mine", bg: "#123456", fg: "#abcdef" },
+     ...structuredClone(GENERIC_EXAMPLE.sets)],                     // custom + unused first
+  ];
+  for (const sets of cases) {
+    const s = mk(sets);
+    canonEq(await decodeState(await encodeState(s)), s, "sets link");
+    canonEq(parseJsonV1(jsonV1Text(s)), s, "sets json");
+  }
+  assert.equal(pack(mk(structuredClone(DEFAULT_SETS)))[8], 0, "default sets encode 0");
+});
+await test("pkgCustom all types x auto subsets; unknown type/auto rejected", async () => {
+  for (const type of ["SOIC", "DIP", "QFN", "SOT"])
+    for (let m = 0; m < 8; m++) {
+      const s = canonicalizeState(structuredClone(GENERIC_EXAMPLE));
+      s.pkg = "Custom";
+      s.pkgCustom = { pins: 8, bodyW: 3.9, bodyL: 5, span: 6, pitch: 1.27,
+        lead: 0.45, type,
+        auto: ["bodyW", "bodyL", "span"].filter((_, i) => m & (1 << i)) };
+      const c = canonicalizeState(s);
+      canonEq(await decodeState(await encodeState(c)), c, type + " auto " + m);
+      canonEq(parseJsonV1(jsonV1Text(c)), c, type + " json");
+    }
+  const badType = canonicalizeState(structuredClone(GENERIC_EXAMPLE));
+  badType.pkg = "Custom";
+  badType.pkgCustom = { pins: 8, bodyW: 1, bodyL: 2, span: 3, pitch: 1, lead: 1, type: "BGA", auto: [] };
+  assert.throws(() => canonicalizeState(badType), /Unknown custom package type "BGA"/);
+  badType.pkgCustom.type = "SOIC"; badType.pkgCustom.auto = ["bogus"];
+  assert.throws(() => canonicalizeState(badType), /pkgCustom\.auto/);
+});
+await test("pins round-trip: Pin 0 first/last, greyed, gaps, empty rows, all block types, unicode", async () => {
+  const s = canonicalizeState(structuredClone(GENERIC_EXAMPLE));
+  s.part = "Ünïcode/Part"; s.marking = ["A/B", "líne2"]; s.logo = "Lögo";
+  s.spec = "spéc / with slash";
+  s.pins.push({ n: 0, rows: [[{ label: "GND", cat: "Ground" }]] });
+  s.pins.push({ n: 12, rows: [[], [{ badgeSpacer: true }, { spacer: true },
+    { label: "FAR", cat: "Timer", kind: "r" }, { comment: "greyed" }]] });
+  const c = canonicalizeState(s);
+  canonEq(await decodeState(await encodeState(c)), c, "pins link");
+  canonEq(parseJsonV1(jsonV1Text(c)), c, "pins json");
+  const pin0First = structuredClone(c);
+  pin0First.pins = [pin0First.pins.at(-2), ...pin0First.pins.filter(p => p.n !== 0)];
+  canonEq(await decodeState(await encodeState(pin0First)), pin0First, "pin0 first");
+  for (const part of CATALOGUE) {
+    const ex = canonicalizeState(structuredClone(part));
+    canonEq(await decodeState(await encodeState(ex)), ex, ex.part + " link");
+    assert.equal(renderSVG(await decodeState(await encodeState(ex))), renderSVG(ex), ex.part + " svg");
+    assert.equal(jsonV1Text(parseJsonV1(jsonV1Text(ex))), jsonV1Text(ex), ex.part + " json canonical");
+  }
+});
+await test("silent-loss fixes: unknown cat auto-adds, duplicate sets/pins rejected, stale EP/pkgCustom dropped", async () => {
+  const s = canonicalizeState(structuredClone(GENERIC_EXAMPLE));
+  s.pins[0].rows[0].push({ label: "X", cat: "Nope" }, { label: "Y", cat: "Timer" });
+  const c = canonicalizeState(s);
+  assert(c.sets.some(x => x.name === "Nope" && x.bg === "#78909c"), "unknown cat auto-added grey");
+  assert(c.sets.some(x => x.name === "Timer"), "library cat auto-added with library colour");
+  const back = await decodeState(await encodeState(c));
+  assert.equal(blocks(back).find(b => b.label === "X").cat, "Nope", "cat survives link, not set 0");
+  const dup = structuredClone(c); dup.sets.push({ ...dup.sets[0] });
+  assert.throws(() => canonicalizeState(dup), /Duplicate function set name/);
+  assert.throws(() => pack(dup), /Duplicate function set name/);
+  const dupPin = structuredClone(c); dupPin.pins.push(structuredClone(dupPin.pins[0]));
+  assert.throws(() => canonicalizeState(dupPin), /Duplicate pin number/);
+  const stale = structuredClone(c); stale.pkg = "DIP-8"; stale.ep = true;
+  stale.pkgCustom = { pins: 8, bodyW: 1, bodyL: 2, span: 3, pitch: 1, lead: 1, type: "SOIC", auto: [] };
+  const cleaned = canonicalizeState(stale);
+  assert.equal(cleaned.ep, false, "stale EP cleared on DIP");
+  assert.equal(cleaned.pkgCustom, undefined, "stale pkgCustom dropped");
+  assert(!renderSVG(cleaned).includes("data-pin0-band"), "stale EP does not synthesize Pin 0");
+  const before = JSON.stringify(s);
+  pack(s); assert.equal(JSON.stringify(s), before, "pack does not mutate input");
+});
+await test("JSON v1 validation: human errors, sparse accepted, meta preserved, unknown fields rejected", () => {
+  assert.throws(() => parseJsonV1('{"part":"X"}'), /no Pinout Atlas "format"\/"version" header/);
+  assert.throws(() => parseJsonV1('{"format":"pinout-atlas","version":2}'), /Unsupported .* version 2/);
+  assert.throws(() => parseJsonV1("not json"), /not valid JSON/);
+  const sparse = { format: "pinout-atlas", version: 1, part: "SPARSE", pkg: "SOP-8",
+    meta: { author: "A", source: "datasheet", license: "MIT", notes: "n", extra: 1 },
+    pins: [{ n: 1, rows: [[{ badge: "IO", cat: "GPIO" }, { label: "PA0", cat: "GPIO" }]] }] };
+  const s = fromJsonV1(structuredClone(sparse));
+  assert.equal(s.meta.author, "A"); assert.equal(s.meta.extra, 1, "meta extras preserved");
+  assert.equal(s.style.spacing.side, 50, "sparse defaults filled");
+  assert.equal(toJsonV1(s).meta.extra, 1, "meta round-trips");
+  const typo = structuredClone(sparse); typo.pkgs = "SOP-8";
+  assert.throws(() => fromJsonV1(typo), /unknown field "pkgs"/);
+  const badPkg = structuredClone(sparse); badPkg.pkg = "BGA-64";
+  assert.throws(() => fromJsonV1(badPkg), /Unknown package "BGA-64"/);
+  const noCat = structuredClone(sparse); delete noCat.pins[0].rows[0][1].cat;
+  assert.throws(() => fromJsonV1(noCat), /needs a function set/);
+  const staleCustom = structuredClone(sparse);
+  staleCustom.pkgCustom = { pins: 8, bodyW: 1, bodyL: 2, span: 3, pitch: 1, lead: 1, type: "SOIC", auto: [] };
+  assert.throws(() => fromJsonV1(staleCustom), /only used when "pkg" is "Custom"/);
+  const badColor = structuredClone(sparse);
+  badColor.sets = [{ name: "GPIO", bg: "blue", fg: "#fff" }];
+  assert.throws(() => fromJsonV1(badColor), /hex colors/);
+  const short = structuredClone(sparse);
+  short.sets = [{ name: "GPIO", bg: "#ABC", fg: "#FFF" }];
+  assert.equal(fromJsonV1(short).sets[0].bg, "#aabbcc", "colours normalized #rrggbb");
+});
+await test("malformed p3 payloads rejected with damaged-link errors", async () => {
+  const s = canonicalizeState(structuredClone(GENERIC_EXAMPLE));
+  const mutations = [
+    a => { a[6] = a[6].slice(0, 5); },                 // short style
+    a => { a[6][14] = 1; },                            // chartTheme unsupported
+    a => { a[7] = 64; },                               // flags out of range
+    a => { a[8] = [999]; },                            // set index
+    a => { a[8] = -1 << 25; },                         // set mask bits
+    a => { a[9] = [8, 1, 2, 3, 1, 1, 9, 0]; },         // pkgCustom type
+    a => { a[10][0][0][1][1] = 999; },                 // block set index
+    a => { a[11] = [1, 2]; },                          // pin numbers length
+    a => { a[5] = 7; },                                // view
+    a => { a[1] = "NOPE-1"; },                         // unknown package
+  ];
+  for (const mutate of mutations) {
+    const a = pack(structuredClone(s)); mutate(a);
+    assert.throws(() => unpack(a), /damaged|Unknown package/, JSON.stringify(a).slice(0, 80));
+  }
+});
+await test("legacy draft migration: pads, spacing array, dead fields, CH592F bake", () => {
+  const old = {
+    part: "CH592F", pkg: "QFN-28", marking: ["CH592F"], logo: "", spec: "",
+    setsOrder: ["GPIO"], prevPkg: "SOP-8", showNoRemapBadge: false,
+    style: { blockFont: "Georgia", showPkgName: false,
+             spacing: [10, 999, 20, 30, 40, 50, 15] },
+    sets: [{ name: "GPIO", bg: "#1e9bf0", fg: "#fff" },
+           { name: "USART", bg: "#ec008c", fg: "#ffffff" },
+           { name: "Ground", bg: "#424242", fg: "#ffffff" }],
+    pins: [
+      { n: 1, badges: ["IO"], note: "hi", pads: [{ name: "PA0", fns: [
+        { label: "PA0", cat: "GPIO", kind: null, col: 0, line: 0 }] }] },
+      { n: 11, rows: [[{ label: "RXD1", cat: "USART", kind: null, col: 3 }]] },
+      { n: 0, badges: [], rows: [[{ label: "GND", cat: "Ground" }]] },
+    ],
+  };
+  const s = migrateLegacyState(old);
+  assert.equal(s.pins[0].rows[0][0].badge, "IO");
+  assert.equal(s.pins[0].rows[0].at(-1).comment, "hi");
+  assert.deepEqual(s.style.spacing,
+    { top: 10, bottom: 20, side: 30, titleGap: 40, footerGap: 50, legendSpecGap: 15 });
+  assert.equal(s.style.fonts.block, "Georgia", "blockFont folded into fonts.block");
+  assert.equal(s.pins[1].rows[0][0].label, "RXD1_");
+  assert.equal(s.pins[1].rows[0][0].kind, "r");
+  assert(!JSON.stringify(s).includes("showNoRemapBadge"), "dead fields gone");
+  assert.equal(s.sets[0].fg, "#ffffff", "colours normalized");
+});
+await test("MIT license present; schema doc present", () => {
+  const lic = fs.readFileSync(new URL("../LICENSE", import.meta.url), "utf8");
+  assert(lic.includes("MIT License") && lic.includes("Copyright (c) 2026 Mingjie Li"));
+  const schema = JSON.parse(fs.readFileSync(
+    new URL("../docs/pinout-atlas-v1.schema.json", import.meta.url), "utf8"));
+  assert.equal(schema.properties.format.const, "pinout-atlas");
+  assert.equal(schema.properties.version.const, 1);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
