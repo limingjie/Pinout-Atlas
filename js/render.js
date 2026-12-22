@@ -235,7 +235,7 @@ export function renderSVG(state, opts = {}) {
   const leadIdxOf = p => Math.max(0, linesOf(p).findIndex(l => l.badges.length));
   const pairH = [], pairTop = [], leadYs = [];
   const titleFs0 = Math.round(Math.min(state.style?.titleFs || 104, 1500 / Math.max(1, String(state.part).length) / .52));
-  { let y = 48 + titleFs0 + 48;
+  { let y = 48 + titleFs0 * 0.72 + 48;
     for (let i = 0; i < rows; i++) {
       const lp = left[i], rp = right[i];
       const lines = Math.max(lp ? linesOf(lp).length : 1, rp ? linesOf(rp).length : 1);
@@ -276,7 +276,7 @@ export function renderSVG(state, opts = {}) {
   const titleFs = Math.round(Math.min(state.style?.titleFs || 104, (1500) / Math.max(1, String(state.part).length) / .52) * TS);
   const specLines = state.style?.showSpec === false ? [] : String(state.spec || "").split("\n").filter(s => s.trim());
   const specFs = Math.round(Math.min(state.style?.specFs || 38, (1500) / Math.max(1, ...specLines.map(s=>s.length), 1) / .30) * TS);
-  out.push(    `<text x="${W/2}" y="${48 + titleFs}" text-anchor="middle" font-family="${fontOf(state,'title')}" font-weight="${boldOf(state,'title','400')}" font-size="${titleFs}" fill="#111" letter-spacing="-3">${esc(state.part)}</text>`);
+  out.push(    `<text x="${W/2}" y="${48 + titleFs * 0.72}" text-anchor="middle" font-family="${fontOf(state,'title')}" font-weight="${boldOf(state,'title','400')}" font-size="${titleFs}" fill="#111" letter-spacing="-3">${esc(state.part)}</text>`);
   const usedCats = new Set();
   const badgeReserve = Math.max(0, ...active.flatMap(p =>
     p.rows.map(row => row.filter(b => b.badge || b.badgeSpacer).length)));
