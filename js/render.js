@@ -102,11 +102,16 @@ export function footprintBox(pkg, label) {
   lo = Math.min(lo, ll, leadW * S < 34 ? lastX - leadW * S / 2 - DIM_ARROW : lastX);
   hi = Math.max(hi, lr2, leadW * S < 34 ? lastX + leadW * S / 2 + DIM_ARROW : lastX);
   const sideNeed = DIM_ARROW + DIM_TEXT + DIM_FS / 2; // arrow line + text centre + half text
+  // Left reserve is only what is actually drawn left of the body:
+  // span dimension text (span > body), or the left pads of a 4-sided
+  // package. A 2-sided no-lead package (DFN/WSON) draws nothing there,
+  // so its left reserve is just the pad — no stub, no text reserve.
+  const leftBase = sameSpan ? (pkg.sides === 4 ? stub : 0) : sideNeed;
   // pitch/lead labels are clamped inward in footprintGroup, so they never
   // widen the box beyond the base reserves
-  lo = Math.max(lo, -(sameSpan ? stub : sideNeed));
+  lo = Math.max(lo, -leftBase);
   hi = Math.min(hi, bw + sideNeed);
-  const left = DIM_PAD + Math.max(sameSpan ? stub : sideNeed, -lo);
+  const left = DIM_PAD + Math.max(leftBase, -lo);
   const right = DIM_PAD + Math.max(sideNeed, hi - bw);
   const top = DIM_PAD + stub + sideNeed, bottom = top;
   return { S, bw, bh, stub, leadLen, sameSpan, left, right, top, bottom,

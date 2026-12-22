@@ -195,8 +195,10 @@ await test("footprint box: per-side reserves, labels inside, preview matches", (
     const box = footprintBox(p, p.id);
     assert(box.left >= 8 && box.right >= 8 && box.top >= 8, p.id + " pad");
     assert(Math.abs(box.width - (box.left + 520 + box.right)) < .01, p.id + " width");
-    if (/^(QFN|DFN|WSON)/.test(p.id))
-      assert(box.left < 40, p.id + " no empty span reserve, left=" + box.left);
+    if (/^(DFN|WSON)/.test(p.id)) // 2-sided, nothing drawn left of body
+      assert(box.left === 8, p.id + " left is pad only, left=" + box.left);
+    if (/^QFN/.test(p.id)) // left pads (stub 6) + pad
+      assert(box.left === 14, p.id + " left is stub+pad, left=" + box.left);
     const s = normalizeState({ ...structuredClone(GENERIC_EXAMPLE), pkg: p.id });
     const vb = renderPackagePreview(s).match(/viewBox="0 0 ([\d.]+) ([\d.]+)"/);
     assert(Math.abs(+vb[1] - box.width) < .1 && Math.abs(+vb[2] - box.height) < .1,
