@@ -4,7 +4,7 @@
 import { pkgById, DEFAULT_SETS, LEAD_COLORS, PKG_COLORS, activePins } from "./data.js";
 import { DEFAULT_SPACING } from "./format.js";
 import { themeByIndex, themeSetColor, mix } from "./themes.js";
-import { brandGroup } from "./brand.js";
+import { brandGroup, brandWidth } from "./brand.js";
 export { THEMES } from "./themes.js";
 export { LEAD_COLORS, PKG_COLORS };
 
@@ -539,11 +539,22 @@ export function renderSVG(state, opts = {}) {
   const specBlockH = specLines.length ? specFs + (specLines.length - 1) * specLineH : 0;
   const legendSpecH = legendH + (legendH && specBlockH ? SP.legendSpecGap : 0) + specBlockH;
   const footerH = Math.max(footH, legendSpecH);
-  // Chart brand: B2 wordmark (I resistor, O chip) top-left, no URL
-  // (Display toggle, default on). Font ~1.8% of chart width, shrunk to
-  // fit the top margin so chart size never changes.
+  // Chart brand B (2026-12-22): B2 wordmark in the title row, 0.42x
+  // title size, cap-top aligned with title. Flexible side: centred
+  // title -> brand left; left title (Datasheet/Swiss) -> brand right.
+  // Shrinks to available width; bounds keep it inside crop/banner frame
+  // (Poster banner right crop fix) and follow content edge/margin.
   const showBrand = state.showBrand !== false;
-  const brandFs = Math.max(14, Math.min(72, Math.round((contentW + sideMargin * 2) * 0.018), SP.top - 12));
+  const brandLeftTitle = THEME.title.align === "left";
+  const cropX0b = contentX - sideMargin, cropW0b = W - cropX0b * 2;
+  const brandBoundL = Math.max(contentX, cropX0b + 24);
+  const brandBoundR = Math.min(contentX + contentW, cropX0b + cropW0b - 24);
+  const titleW = String(state.part).length * titleFs * 0.60;
+  const brandAvail = brandLeftTitle
+    ? brandBoundR - (contentX + titleW + 48)
+    : (W / 2 - titleW / 2 - 48) - brandBoundL;
+  const brandFs = Math.max(12, Math.min(titleFs * 0.42, brandAvail / 7.12));
+  const brandX = brandLeftTitle ? brandBoundR - brandWidth(brandFs) : brandBoundL;
   // legend+spec block vertically centred in the footer area beside the
   // package (footer height = max(package, legend+spec), so this is 0
   // whenever legend+spec is the taller column)
@@ -692,10 +703,11 @@ export function renderSVG(state, opts = {}) {
   const specAnchor = lpos === "left" ? "start" : lpos === "right" ? "end" : "middle";
   specLines.forEach((line, i) =>
     out.push(`<text x="${specX.toFixed(0)}" y="${(specTop + specFs * 0.72 + i * specLineH).toFixed(1)}" text-anchor="${specAnchor}" font-family="${fontOf(state,'spec')}" font-weight="${boldOf(state,'spec')}" font-size="${specFs}" fill="${THEME.ink}">${esc(line)}</text>`));
-  if (showBrand) { // top-left corner, inside top margin, title stays centred
-    const fs = brandFs, x0 = cropX0 + 20, base = Math.min(SP.top - 6, fs + 8);
-    out.push(`<g data-brand="1" font-family="${FONT}">` +
-      brandGroup(x0, base, fs, { ink: THEME.ink, hole: THEME.bg }) + `</g>`);
+  if (showBrand) { // title row, cap-top aligned; side flexible (above)
+    const base = titleY - (titleFs - brandFs) * 0.716;
+    const hole = THEME.decor === "poster" ? "#0a1226" : THEME.decor === "postit" ? "#ffe082" : THEME.bg;
+    out.push(`<g data-brand="1" data-brand-side="${brandLeftTitle ? "right" : "left"}" font-family="${FONT}">` +
+      brandGroup(brandX, base, brandFs, { ink: THEME.ink, hole }) + `</g>`);
   }
   out.push("</svg>");
   // Crop: symmetric, side margin exactly spacing.side on both sides.
@@ -706,7 +718,7 @@ export function renderSVG(state, opts = {}) {
     ` data-area-l="${areaL}" data-area-r="${areaR}" data-silk-fs="${Math.round(silkFs)}"` +
     (gndBottom ? ` data-pin0-cy="${gndCy.toFixed(1)}" data-pin0-band-top="${gndBandTop.toFixed(1)}"` : "") +
     ` data-footer-h="${footerH.toFixed(1)}" data-legend-spec-y="${legendSpecY.toFixed(1)}"` +
-    (showBrand ? ` data-brand-fs="${brandFs}"` : "") +
+    (showBrand ? ` data-brand-fs="${brandFs.toFixed(1)}" data-brand-x="${brandX.toFixed(1)}"` : "") +
     ` data-legend-spec-h="${legendSpecH.toFixed(1)}" data-chart-theme="${THEME.id}">`;
   return out.join("\n");
 }

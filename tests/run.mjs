@@ -364,17 +364,33 @@ await test("EP: property on existing packages, codec flag, Pin 0 synthesis, foot
   const mb = renderSVG(multi).match(/data-pin0-band="1" x="[\d.]+" y="[\d.]+" width="([\d.]+)"/);
   assert.equal(+mb[1], 2 * 150 + 14 + 28, "multi-chip band widens");
 });
-await test("chart brand: B2 top-left, default on, ~1.8% width, zero height change, codec bit 32", async () => {
+await test("chart brand B: title row 0.42x top-aligned, flexible side, banner not cropped, codec bit 32", async () => {
   const s = canonicalizeState(structuredClone(GENERIC_EXAMPLE));
   const on = renderSVG(s);
   assert(on.includes('data-brand="1"') && on.includes('data-brand-mark="1"'), "brand on by default");
   assert(!/limingjie|github\.io/.test(on), "no URL on chart");
-  const fs = +on.match(/data-brand-fs="(\d+)"/)[1];
-  const cropW = +on.match(/viewBox="-?\d+ 0 (\d+)/)[1];
-  assert(Math.abs(fs / cropW - 0.018) < 0.002, `brand fs ${fs} ~1.8% of ${cropW}`);
-  const bx = +on.match(/data-brand="1"[^>]*><g data-brand-mark="1"><text x="([\d.-]+)"/)[1];
-  const cropX = +on.match(/viewBox="(-?\d+) 0/)[1];
-  assert(Math.abs(bx - (cropX + 20)) < 1, "brand at top-left corner");
+  const fs = +on.match(/data-brand-fs="([\d.]+)"/)[1];
+  assert(Math.abs(fs - 42) < 0.1, `brand fs ${fs} = 0.42 x title 100`);
+  const bx = +on.match(/data-brand-x="([\d.-]+)"/)[1];
+  const contentX = +on.match(/data-content-x="([\d.-]+)"/)[1];
+  assert(Math.abs(bx - contentX) < 1, "centred title: brand left at content edge");
+  assert(on.includes('data-brand-side="left"'), "brand side left");
+  // cap-top aligned: brand baseline = titleY - (100-42)*0.716
+  const titleY = +on.match(/<text x="[\d.-]+" y="([\d.-]+)" text-anchor="middle"[^>]*>EXAMPLE<\/text>/)[1];
+  const brandBase = +on.match(/data-brand="1"[\s\S]*?<text x="[\d.-]+" y="([\d.-]+)"/)[1];
+  assert(Math.abs((brandBase - fs * 0.716) - (titleY - 100 * 0.716)) < 0.2, "cap tops aligned");
+  // left-title themes: brand right, inside crop (banner right-crop fix)
+  for (const id of ["datasheet", "swiss", "poster"]) {
+    const t = structuredClone(s); t.style.chartTheme = THEMES.findIndex(x => x.id === id);
+    const svg = renderSVG(t);
+    const cx = +svg.match(/viewBox="(-?[\d.]+) 0 ([\d.]+)/)[1];
+    const cw = +svg.match(/viewBox="-?[\d.]+ 0 ([\d.]+)/)[1];
+    const x = +svg.match(/data-brand-x="([\d.-]+)"/)[1];
+    const f2 = +svg.match(/data-brand-fs="([\d.]+)"/)[1];
+    assert(x + f2 * 7.12 <= cx + cw - 23, id + " brand right edge inside banner/crop");
+    assert(x >= cx + 23, id + " brand left edge inside crop");
+    if (id !== "poster") assert(svg.includes('data-brand-side="right"'), id + " title left -> brand right");
+  }
   const off = structuredClone(s); off.showBrand = false;
   const offSvg = renderSVG(off);
   assert(!offSvg.includes('data-brand="1"'), "brand toggle off hides it");
@@ -386,7 +402,7 @@ await test("chart brand: B2 top-left, default on, ~1.8% width, zero height chang
   const tightOff = structuredClone(tight); tightOff.showBrand = false;
   assert.equal(renderSVG(tight).match(/height="(\d+)"/)[1],
                renderSVG(tightOff).match(/height="(\d+)"/)[1],
-    "brand fits top margin, zero height change even when tight");
+    "zero height change even when tight");
   // codec: bit 32 = brand OFF (default on)
   assert(!(pack(s)[7] & 32), "brand on: bit 32 clear");
   assert(pack(off)[7] & 32, "brand off: bit 32 set");

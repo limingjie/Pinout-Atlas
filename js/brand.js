@@ -1,6 +1,6 @@
 // Pinout Atlas brand (B2, 2026-12-22): I = resistor, O = round QFN chip
 // with leads on all 4 sides, N/U tight so side leads nearly touch them.
-// One geometry for nav wordmark, chart top-left brand and favicon O chip.
+// One geometry for nav wordmark, chart title-row brand and favicon O chip.
 export const BRAND_BLUE = "#1e9bf0";
 const f = n => (+n).toFixed(1);
 
@@ -21,7 +21,7 @@ export function chipGroup(cx, cy, r, { ink = "#111820", blue = BRAND_BLUE, hole 
 // Approx bold-sans glyph advances (em) — wordmark only, letters placed
 // individually so the resistor/chip slots are exact.
 const ADV = { P: .66, N: .76, U: .76, T: .66, A: .72, t: .36, l: .28, a: .60, s: .55 };
-export const brandWidth = fs => fs * 7.02;
+export const brandWidth = fs => fs * 7.12; // sum of advances + chip slot (was 7.02: right edge cropped)
 
 export function brandGroup(x, base, fs, { ink = "#111820", blue = BRAND_BLUE, hole = "#ffffff" } = {}) {
   const cap = fs * 0.716, out = [];
