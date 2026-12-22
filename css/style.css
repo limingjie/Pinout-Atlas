@@ -228,7 +228,7 @@ button,.fileBtn{font-size:12.5px;padding:5px 10px;border-radius:5px}
 .pinCard:hover{box-shadow:inset 2px 0 0 var(--accent)}
 .pinNum{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:13px;
   min-width:36px;padding:5px 8px 0 0;border-right:1px solid #e3eaf0;align-self:stretch}
-.pinRows{gap:3px;padding-left:8px}
+.pinRows{gap:3px;padding-left:4px}
 .fnRow{margin:0;gap:4px;min-height:28px}
 .fnRow .fnChip{flex:0 0 96px}
 .fnChip{border-radius:5px;padding:5px 4px;font-size:13px;height:26px;
