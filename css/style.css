@@ -30,6 +30,10 @@ main{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) 8px va
 #status{margin:8px 2px 0}
 #panel{min-height:0;overflow-y:auto;display:flex;flex-direction:column;gap:14px;padding-right:2px}
 #panel>*{flex:none} /* never shrink steps: panel scrolls instead */
+/* Header toggle hides the configuration panel; chart takes the full width.
+   --panelW is untouched, so showing it again restores the splitter width. */
+body.panelHidden main{grid-template-columns:minmax(0,1fr)}
+body.panelHidden #panel,body.panelHidden #splitter{display:none}
 .step{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px 16px}
 .step h2{margin:0 0 12px;font-size:18px;display:flex;align-items:center;gap:10px}
 .step h2 span{background:var(--accent);color:#fff;border-radius:50%;width:26px;height:26px;
@@ -203,8 +207,9 @@ header{padding:4px 12px;gap:10px;flex-wrap:nowrap}
 .brand .tag{font-size:12px}
 #examples{font-size:12px;gap:8px;white-space:nowrap}
 #examples button{font-size:12px}
-#densityBtn{background:#fff;color:var(--muted);border:1px solid var(--line);
-  border-radius:5px;padding:2px 8px;font-size:12px;cursor:pointer}
+#densityBtn,#panelBtn{background:#fff;color:var(--muted);border:1px solid var(--line);
+  border-radius:5px;padding:2px 8px;font-size:12px;cursor:pointer;white-space:nowrap}
+#panelBtn[aria-pressed="true"]{background:#37474f;color:#fff;border-color:#37474f}
 main{padding:8px 10px;gap:4px}
 #chartWrap{border-radius:8px;padding:6px}
 #panel{gap:6px}

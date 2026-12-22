@@ -949,6 +949,27 @@ $("copyMd").addEventListener("click", async () => {
   sp.addEventListener("lostpointercapture", end);
 }
 
+/* ---------- Header toggle: hide/show configuration panel ---------- */
+{
+  const btn = $("panelBtn");
+  const apply = hidden => {
+    document.body.classList.toggle("panelHidden", hidden);
+    btn.textContent = hidden ? "Show Panel" : "Hide Panel";
+    btn.title = (hidden ? "Show" : "Hide") + " Configuration Panel (Ctrl/⌘+\\)";
+    btn.setAttribute("aria-pressed", String(hidden));
+    try { localStorage.setItem("panelHidden", hidden ? "1" : "0"); } catch {}
+  };
+  apply(localStorage.getItem("panelHidden") === "1");
+  btn.addEventListener("click", () =>
+    apply(!document.body.classList.contains("panelHidden")));
+  document.addEventListener("keydown", e => {
+    if ((e.ctrlKey || e.metaKey) && e.code === "Backslash") {
+      e.preventDefault();
+      apply(!document.body.classList.contains("panelHidden"));
+    }
+  });
+}
+
 (async () => {
   const draft = (() => { try { return JSON.parse(localStorage.getItem("draft")); } catch { return null; } })();
   const hashFrag = location.hash.replace(/^#/, "");
