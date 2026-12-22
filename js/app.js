@@ -482,12 +482,6 @@ function buildPins() {
           row.splice(ci + 1, 0, JSON.parse(JSON.stringify(block)));
           buildPins(); render(); });
         chip.querySelector("button:not(.dupBtn)").addEventListener("click", () => {
-          if (block.badgeSpacer) {
-            const maxRun = Math.max(0, ...activePins(state).flatMap(p =>
-              p.rows.map(r => r.filter(x => x.badge || x.badgeSpacer).length)));
-            const run = row.filter(x => x.badge || x.badgeSpacer).length;
-            if (run - 1 < maxRun) return; // keep badge columns aligned
-          }
           row.splice(ci, 1); buildPins(); render(); });
         chip.addEventListener("click", () => { caret = { pin: pin.n, ri, ci: ci + 1 }; });
         chip.addEventListener("dragstart", e =>
