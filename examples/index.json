@@ -18,5 +18,25 @@
     "part": "CH592F",
     "pkg": "QFN-28",
     "file": "CH592F.json"
+  },
+  {
+    "part": "CH32V003F4P6",
+    "pkg": "TSSOP-20",
+    "file": "CH32V003F4P6.json"
+  },
+  {
+    "part": "CH591F",
+    "pkg": "QFN-28",
+    "file": "CH591F.json"
+  },
+  {
+    "part": "CH552/4G",
+    "pkg": "SOP-16",
+    "file": "CH552_4G.json"
+  },
+  {
+    "part": "CH552/4T",
+    "pkg": "TSSOP-20",
+    "file": "CH552_4T.json"
   }
 ]
