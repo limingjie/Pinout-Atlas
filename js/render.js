@@ -273,13 +273,13 @@ export function renderSVG(state, opts = {}) {
   const specFs = Math.round(Math.min(state.style?.specFs || 38, (1500) / Math.max(1, ...specLines.map(s=>s.length), 1) / .30) * TS);
   out.push(    `<text x="${W/2}" y="120" text-anchor="middle" font-family="${fontOf(state,'title')}" font-weight="${boldOf(state,'title','400')}" font-size="${titleFs}" fill="#111" letter-spacing="-3">${esc(state.part)}</text>`);
   const usedCats = new Set();
-  const badgeReserve = Math.max(0, ...active.flatMap(p =>
-    p.rows.map(row => row.filter(b => b.badge || b.badgeSpacer).length)));
+  const badgeReserve = state.badgeReserve ?? Math.max(0, ...active.flatMap(p =>
+    p.rows.map(row => row.filter(b => b.badge).length)));
   const GAP = PITCH() - CHIP_W, BP = 54 + GAP;
   const stubW = isQFN ? Math.max(180, qfnSd * 22) : 76; // QFN bands pushed out so leaders run pure 45°                       // short pin stub, number sits on it
   const bandEndL = pkgX - stubW;
   const badge0 = bandEndL - 37;
-  const fn0 = badge0 - (badgeReserve - 1) * BP - 27 - GAP - CHIP_W;
+  const fn0 = badge0 - Math.max(0, badgeReserve - 1) * BP + (badgeReserve ? 0 : 27 + GAP) - 27 - GAP - CHIP_W;
   // outermost content column (functions + comment) on either side
   let maxExtent = 1;
   for (const pin of active) for (const ln of linesOf(pin)) {

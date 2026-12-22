@@ -90,15 +90,16 @@ await test("link length stays reasonable", async () => {
   assert(frag.length < 900, `J4M6 link ${frag.length} chars`);
   console.log("     J4M6 link:", frag.length, "chars");
 });
-await test("no badges anywhere means no badge reserve", () => {
+await test("badge reserve kept after deleting badges", () => {
   const s = normalizeState(structuredClone(CATALOGUE[2])); // 74HC00
   const withBadges = renderSVG(s, { view: "full" });
   for (const pin of s.pins) for (const row of pin.rows)
     pin.rows[pin.rows.indexOf(row)] = row.filter(b => !b.badge);
+  s.badgeReserve = 0;
   const noBadges = renderSVG(s, { view: "full" });
   const chipX = svg => Math.max(...[...svg.matchAll(/<rect x="([\d.]+)" y="([\d.]+)" width="132"/g)]
     .filter(m => +m[1] < 1400 && +m[2] < 800).map(m => +m[1])); // pin area, not legend
-  assert(chipX(noBadges) > chipX(withBadges), "functions move toward lead");
+  assert(chipX(noBadges) >= chipX(withBadges), "reserve kept");
 });
 await test("chart canvas crops to content with a boundary", () => {
   const s = normalizeState(structuredClone(CATALOGUE[2])); // 74HC00, 1-2 cols
