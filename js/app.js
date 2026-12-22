@@ -741,7 +741,8 @@ const growSpec = () => { const el = $("spec");
   el.style.height = Math.max(44, el.scrollHeight + 2) + "px"; };
 const FONT_ROWS = [["title","Title","titleFs",100],["block","Block","blockFs",36],
                    ["spec","Spec","specFs",36],["silk","Silkscreen","silkFs",0]];
-let FONT_PRESETS = ["Condensed","Mono","Sans","Serif","Arial","Arial Narrow","Avenir Next","Avenir Next Condensed","DIN Condensed","Futura","Gill Sans","Helvetica","Helvetica Neue","Impact","Optima","Palatino","Times New Roman","Georgia","Verdana","Tahoma","Trebuchet MS","Courier New","Menlo","Monaco","Consolas","SF Mono","Roboto","Open Sans","Noto Sans","Noto Sans Condensed","Inter","IBM Plex Sans","IBM Plex Mono","Source Code Pro","JetBrains Mono"];
+const DEFAULT_FONT_PRESETS = ["Condensed","Mono","Sans","Serif","Arial","Arial Narrow","Avenir Next","Avenir Next Condensed","DIN Condensed","Futura","Gill Sans","Helvetica","Helvetica Neue","Impact","Optima","Palatino","Times New Roman","Georgia","Verdana","Tahoma","Trebuchet MS","Courier New","Menlo","Monaco","Consolas","SF Mono","Roboto","Open Sans","Noto Sans","Noto Sans Condensed","Inter","IBM Plex Sans","IBM Plex Mono","Source Code Pro","JetBrains Mono"];
+let FONT_PRESETS = [...DEFAULT_FONT_PRESETS];
 function buildFontRows() {
   const wrap = $("fontRows"); wrap.innerHTML = "";
   for (const [key, label, fsKey, def] of FONT_ROWS) {
@@ -767,28 +768,30 @@ function buildFontRows() {
     const pt = document.createElement("span"); pt.textContent = "pt";
     sizeWrap.append(size, pt);
     const bold = document.createElement("button"); bold.type = "button"; bold.textContent = "B";
-    bold.className = "boldBtn" + ((state.style?.bold?.[key] ?? true) ? " on" : "");
+    bold.className = "boldBtn" + ((state.style?.bold?.[key] ?? key !== "silk") ? " on" : "");
     bold.title = "Bold";
     bold.addEventListener("click", () => {
       state.style = state.style || {}; state.style.bold = state.style.bold || {};
-      state.style.bold[key] = !(state.style.bold[key] ?? true);
+      state.style.bold[key] = !(state.style.bold[key] ?? key !== "silk");
       bold.classList.toggle("on", !!state.style.bold[key]); render(); });
     row.append(name, font, sizeWrap, bold); wrap.appendChild(row);
   }
 }
 $("localFonts").addEventListener("click", async () => {
-  if (!window.queryLocalFonts) { $("localFonts").textContent = "Local fonts: Chrome only"; return; }
+  if (!window.queryLocalFonts) { $("localFonts").textContent = "System Fonts: Chrome Only"; return; }
   try {
     const fonts = await window.queryLocalFonts();
     const names = [...new Set(fonts.map(f => f.family))].sort();
     FONT_PRESETS = ["Condensed","Mono","Sans","Serif", ...names];
     buildFontRows();
-    $("localFonts").textContent = `Local fonts (${names.length})`;
-  } catch { $("localFonts").textContent = "Local fonts: permission denied"; }
+    $("localFonts").textContent = `System Fonts (${names.length})`;
+  } catch { $("localFonts").textContent = "System Fonts: Permission Denied"; }
 });
 $("resetFonts").addEventListener("click", () => {
   if (state.style) for (const k of ["fonts","bold","titleFs","blockFs","specFs","silkFs","blockFont"])
     delete state.style[k];
+  FONT_PRESETS = [...DEFAULT_FONT_PRESETS]; // forget loaded system fonts too
+  $("localFonts").textContent = "System Fonts";
   buildFontRows(); render(); });
 $("footMove").addEventListener("click", () => setLayout("footPos", state.style?.footPos === "right" ? "left" : "right"));
 document.querySelectorAll("[data-lpos]").forEach(b =>

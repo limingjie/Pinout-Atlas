@@ -256,7 +256,7 @@ const fontFamily = name => ({ mono:"ui-monospace,Menlo,Consolas,monospace",
 const fontOf = (st, key, def="Sans") => fontFamily(st?.style?.fonts?.[key] || def);
 // Bold is the default for every text row; explicit false = regular 400.
 // (Block text used to default to 600, so Bold 700 looked almost identical.)
-const boldOf = (st, key) => (st?.style?.bold?.[key] ?? true) ? "700" : "400";
+const boldOf = (st, key) => (st?.style?.bold?.[key] ?? key !== "silk") ? "700" : "400"; // silkscreen normal by default, others bold
 let STATE = null;
 let TS = 1, BFS = 36, BFONT = "ui-monospace,Menlo,Consolas,monospace"; // text scale, one control for every text size
 export function renderSVG(state, opts = {}) {

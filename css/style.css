@@ -328,6 +328,8 @@ body.comfortable input,body.comfortable select,body.comfortable button{font-size
 .popFoot .popStyle{margin-right:auto}
 .fnChip.spacer,.fnChip.badgeSpacerChip{background:transparent!important;border:1.5px dashed #90a4ae;color:#78909c}
 .miniBtn{font-size:11px;padding:2px 8px;vertical-align:middle}
+.fontsHead{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.fontsBtns{display:flex;gap:6px;margin-left:auto}
 .fontRow .boldBtn{margin-left:2px}
 .fontSel{flex:0 1 220px}
 .pinCard.pinInactive{opacity:.38;filter:grayscale(1)}

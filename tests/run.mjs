@@ -152,13 +152,21 @@ await test("grayed-out pins beyond package count do not affect chart", async () 
   const q16 = structuredClone(q); q16.pins = q16.pins.slice(0, 16);
   assert.equal(renderSVG(q), renderSVG(q16), "QFN chart identical");
 });
-await test("2026-12-22 defaults: fonts bold, blocks 150x50, silk 90 CW; old links keep old defaults", async () => {
+await test("2026-12-22 defaults: Title/Block/Spec bold, silk normal, blocks 150x50, silk 90 CW; old links keep old defaults", async () => {
   const s = normalizeState(structuredClone(GENERIC_EXAMPLE));
   const svg = renderSVG(s);
   assert(svg.includes('width="150" height="50"'), "block 150x50");
   assert(svg.includes('font-size="100"'), "title 100");
   assert(svg.includes('rotate(90 '), "silkscreen 90 CW");
   assert(!svg.includes('font-weight="600"'), "no 600 block weight");
+  assert(/rotate\(90 [^)]*\)"><text[^>]*font-weight="400"/.test(svg), "silkscreen normal by default");
+  const silkBold = structuredClone(s); silkBold.style = { bold:{ silk:true } };
+  assert(/rotate\(90 [^)]*\)"><text[^>]*font-weight="700"/.test(renderSVG(silkBold)), "explicit silk bold renders bold");
+  const silkBack = await decodeState(await encodeState(silkBold));
+  assert.equal(silkBack.style.bold.silk, true, "explicit silk bold survives link");
+  const silkDef = structuredClone(s); silkDef.style = {};
+  const silkDefBack = await decodeState(await encodeState(silkDef));
+  assert.equal(silkDefBack.style.bold.silk, false, "silk normal default survives link");
   const regular = structuredClone(s);
   regular.style = { bold:{ title:false, block:false, spec:false, silk:false }, silkRot:0 };
   const rsvg = renderSVG(regular);

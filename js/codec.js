@@ -24,7 +24,7 @@ export function pack(state) {
   return [
     state.part, state.pkg, state.marking || [], state.logo || "", state.spec || "",
     state.view === "no-remap" ? 1 : 0,
-    // Style slot 16 = defaults version. v1 (2026-12-22): bold defaults on
+    // Style slot 16 = defaults version. v1 (2026-12-22): Title/Block/Spec bold by default, silkscreen normal
     // (slot 12 is the explicit effective mask, 0 = all regular), silkscreen
     // Mono + 90° CW, Title 100 / Block 36 / Spec 36, blocks 150x50.
     // Links without slot 16 keep the old defaults on decode (see unpack).
@@ -35,7 +35,7 @@ export function pack(state) {
       [state.style.fonts?.title || "", state.style.fonts?.block || "",
        state.style.fonts?.spec || "", state.style.fonts?.silk || ""],
       ((state.style.bold?.title ?? true)?1:0)|((state.style.bold?.block ?? true)?2:0)|
-      ((state.style.bold?.spec ?? true)?4:0)|((state.style.bold?.silk ?? true)?8:0),
+      ((state.style.bold?.spec ?? true)?4:0)|((state.style.bold?.silk ?? false)?8:0),
       [state.style.showPkgName === false ? 1 : 0,
        state.style.footPos === "right" ? 1 : 0,
        {left:1,centre:0,right:2}[state.style.legendPos] || 0, state.style.showSpec === false ? 1 : 0],
