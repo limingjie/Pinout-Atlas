@@ -229,16 +229,16 @@ button.navBtn svg{width:19px;height:19px;flex:none}
 #downloadMenu[hidden]{display:none}
 #downloadMenu button{text-align:left;background:none;color:var(--ink);border:none;padding:7px 10px;border-radius:6px;font:inherit;cursor:pointer;white-space:nowrap}
 #downloadMenu button:hover{background:var(--hover);color:var(--ink)}
-body.readOnly header,html[data-readOnly="1"] header{background:transparent;border-bottom-color:transparent}
-body.readOnly .navRight>*,body.readOnly #examples,html[data-readOnly="1"] .navRight>*,html[data-readOnly="1"] #examples{display:none}
-body.readOnly .navRight>#editBtn,body.readOnly .navRight>#copyNavBtn,html[data-readOnly="1"] .navRight>#editBtn,html[data-readOnly="1"] .navRight>#copyNavBtn{display:inline-flex}
-body.readOnly .navRight>#downloadWrap,html[data-readOnly="1"] .navRight>#downloadWrap{display:inline-flex}
-body.readOnly main,html[data-readOnly="1"] main{grid-template-columns:minmax(0,1fr)}
-body.readOnly #panel,body.readOnly #splitter,html[data-readOnly="1"] #panel,html[data-readOnly="1"] #splitter{display:none}
+body.readOnly header,html[data-read-only="1"] header{background:transparent;border-bottom-color:transparent}
+body.readOnly .navRight>*,body.readOnly #examples,html[data-read-only="1"] .navRight>*,html[data-read-only="1"] #examples{display:none}
+body.readOnly .navRight>#editBtn,body.readOnly .navRight>#copyNavBtn,html[data-read-only="1"] .navRight>#editBtn,html[data-read-only="1"] .navRight>#copyNavBtn{display:inline-flex}
+body.readOnly .navRight>#downloadWrap,html[data-read-only="1"] .navRight>#downloadWrap{display:inline-flex}
+body.readOnly main,html[data-read-only="1"] main{grid-template-columns:minmax(0,1fr)}
+body.readOnly #panel,body.readOnly #splitter,html[data-read-only="1"] #panel,html[data-read-only="1"] #splitter{display:none}
 /* Read-Only contain fill: largest size fitting width+height, centred,
    aspect preserved (SVG preserveAspectRatio meet), no 1180 cap. */
-body.readOnly #chart,html[data-readOnly="1"] #chart{align-items:center;justify-content:center}
-body.readOnly #chart svg,html[data-readOnly="1"] #chart svg{width:100%;height:100%;max-width:none;max-height:100%;margin:0 auto}
+body.readOnly #chart,html[data-read-only="1"] #chart{align-items:center;justify-content:center}
+body.readOnly #chart svg,html[data-read-only="1"] #chart svg{width:100%;height:100%;max-width:none;max-height:100%;margin:0 auto}
 @media(max-width:820px){
   .navSpec{display:none}
   #query{width:130px}
@@ -591,18 +591,16 @@ body.blockDragging #tip{display:none!important}
 .layoutChart{padding:30px 34px;overflow:hidden}
 .layoutInner{min-width:0}
 .lsec{min-width:0;overflow:hidden}
-#footW{width:52px}
 .layoutChart .lgap{display:flex;justify-content:center;gap:4px;align-items:center}
 .layoutChart{padding:34px 30px}
 .layoutChart input.sp{width:58px}
-#footW{width:58px}
 .layoutChart{background:var(--layoutBg);padding:24px}
 .layoutInner{background:var(--card);padding:3px}
 .layoutChart input.sp,.layoutChart button{width:42px;height:22px}
 .posT{top:1px}.posB{bottom:1px}.posL{left:-10px}.posR{right:-10px}
 .layoutChart{background:var(--layoutBg)!important}
 .layoutInner{background:var(--card)fff!important}
-.layoutChart input.sp,.layoutChart button,#footW{width:42px!important;height:22px!important}
+.layoutChart input.sp,.layoutChart button{width:42px!important;height:22px!important}
 #pkgPreview svg{max-height:220px}
 .layoutChart .spMirror{display:inline-block;width:42px;height:22px;line-height:22px;text-align:center;border:1px solid #b0bec5;border-radius:6px;background:var(--layoutBg);color:#607d8b;font:600 12px system-ui}
 .posL{left:-9px}.posR{right:-9px}
@@ -826,3 +824,37 @@ details.step summary{font-weight:700}
   background:#17202a;color:#eef3f9;border-radius:7px;padding:5px 9px;
   font-size:12px;line-height:1.4;box-shadow:0 6px 20px rgba(0,0,0,.35);white-space:normal}
 html[data-theme="dark"] #tip{background:#0d1117;border:1px solid #30363d}
+
+/* Bundle 2026-12-22 late: shared max width, unified dropdown handle,
+   header-style Package Width / Block Dimension, nav ellipsis priority. */
+:root{--ctlMax:400px}
+.segRow,.fontRow{grid-template-columns:60px minmax(0,var(--ctlMax))}
+.pkgPreviewRow{max-width:calc(var(--ctlMax) + 68px);padding-left:68px;box-sizing:border-box}
+.ctlIndent{padding-left:68px;max-width:calc(var(--ctlMax) + 68px);box-sizing:border-box} /* padding: step>* margin !important kills margin-left */
+#themePicker,.layoutChart,.shareGrid,.step .field,.fontsHead{max-width:calc(var(--ctlMax) + 68px)}
+.sizeRow{width:100%}
+.blockDimSeg{grid-template-columns:1fr 1fr;width:100%}
+/* One dropdown handle everywhere: 24px zone, 1px divider, no bg,
+   14px SVG chevron. Native selects render the same via background. */
+.ddHandle{width:var(--ctlZone);flex:none;align-self:stretch;display:grid;place-items:center;
+  border-left:1px solid var(--line);box-sizing:border-box}
+.ddSvg{display:block;flex:none}
+.colorCaret{width:var(--ctlZone);font-size:0}
+.themeCaret{font-size:0}
+.chev .ddSvg{width:14px;height:14px}
+#examplesBtn{gap:2px}
+#examplesBtn .ddSvg{width:14px;height:14px}
+.colorWrap>button{padding:0 0 0 10px}
+.colorWrap .ddLabel{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:left}
+.colorWrap .caret{margin-left:0}
+.popSetBtn{display:inline-flex;align-items:center;gap:6px;padding:0 0 0 10px}
+.popSetBtn .ddLabel{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.popSetBtn .ddHandle{border-left-color:rgba(0,0,0,.18)}
+/* Nav: subtitle ellipsizes first; title only when alone too long. */
+.navTitleRow b{flex:0 1 auto;min-width:0}
+#navSubtitle{flex:1 1000 auto;min-width:0}
+@media(max-width:520px){
+  .segRow,.fontRow{grid-template-columns:48px minmax(0,var(--ctlMax))}
+  .ctlIndent{padding-left:56px}
+  .pkgPreviewRow{padding-left:0}
+}

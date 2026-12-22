@@ -14,7 +14,7 @@ import { THEMES } from "./themes.js";
 // below the title block: subtitle baseline -> pinout when a subtitle
 // is present, title baseline -> pinout when it is empty (zero height).
 export const SPACING_KEYS = ["top", "bottom", "side", "titleGap", "footerGap", "legendSpecGap", "subtitleGap"];
-export const DEFAULT_SPACING = { top: 50, bottom: 50, side: 50, titleGap: 50, footerGap: 50, legendSpecGap: 25, subtitleGap: 12 };
+export const DEFAULT_SPACING = { top: 50, bottom: 50, side: 50, titleGap: 50, footerGap: 50, legendSpecGap: 25, subtitleGap: 20 };
 export const CUSTOM_PKG_TYPES = ["SOIC", "DIP", "QFN", "SOT"];
 export const CUSTOM_AUTO_KEYS = ["bodyW", "bodyL", "span"];
 const FONT_KEYS = ["title", "subtitle", "block", "spec", "silk"];

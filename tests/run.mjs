@@ -507,8 +507,8 @@ await test("nav, favicon, unified controls statics", () => {
   const sp = [...html.matchAll(/<input class="sp[^"]*"[^>]*>/g)].map(m => m[0]);
   assert(sp.length >= 7 && sp.every(t => t.includes('type="number"')) &&
     sp.filter(t => t.includes('step="5"')).length >= 6 &&
-    sp.some(t => t.includes('data-sp="subtitleGap"') && t.includes('step="1"')),
-    "Layout spacing inputs number fields (gaps step 5, subtitleGap step 1)");
+    sp.some(t => t.includes('data-sp="subtitleGap"') && t.includes('step="5"')),
+    "Layout spacing inputs number fields (all gaps step 5)");
   // unified controls v9: stacked +/- hover, 24px line zones, 32px height
   const js = fs.readFileSync(new URL("../js/app.js", import.meta.url), "utf8");
   assert(css.includes("--ctlH:32px") && css.includes("--ctlZone:24px") &&
@@ -835,7 +835,7 @@ await test("legacy draft migration: pads, spacing array, dead fields, CH592F bak
   assert.equal(s.pins[0].rows[0][0].badge, "IO");
   assert.equal(s.pins[0].rows[0].at(-1).comment, "hi");
   assert.deepEqual(s.style.spacing,
-    { top: 10, bottom: 20, side: 30, titleGap: 40, footerGap: 50, legendSpecGap: 15, subtitleGap: 12 });
+    { top: 10, bottom: 20, side: 30, titleGap: 40, footerGap: 50, legendSpecGap: 15, subtitleGap: 20 });
   assert.equal(s.style.fonts.block, "Georgia", "blockFont folded into fonts.block");
   assert.equal(s.pins[1].rows[0][0].label, "RXD1_");
   assert.equal(s.pins[1].rows[0][0].kind, "r");
@@ -1049,15 +1049,25 @@ await test("bundle: subtitle, marking color, B/I, segmented controls", async () 
     css.includes("details.step summary{font-weight:700}") &&
     css.includes(".step h3{font-size:12.5px;font-weight:700"),
     "+ centred (specificity fix) + heading ladder A");
-  assert(html.includes('class="segRow sizeBlock"') &&
+  assert(html.includes("<h3>Package Width</h3>") &&
+    html.includes("<h3>Block Dimension</h3>") &&
     html.includes('class="segCtl footSeg"') &&
-    css.includes(".sizeBlock{display:grid;grid-template-columns:104px") &&
+    css.includes(".ctlIndent{padding-left:68px;max-width:calc(var(--ctlMax) + 68px)") &&
     css.includes(".footSeg #footAuto.on{background:var(--btn)"),
-    "Package Width C: label left 104, Auto segmented zone");
-  assert(css.includes('body.readOnly #chart svg,html[data-readOnly="1"] #chart svg{width:100%;height:100%;max-width:none') &&
+    "Package Width + Block Dimension headers, Auto segmented zone");
+  assert(css.includes('body.readOnly #chart svg,html[data-read-only="1"] #chart svg{width:100%;height:100%;max-width:none') && !css.includes('data-readOnly') &&
     html.includes('dataset.readOnly="1"') &&
     js.includes('document.documentElement.dataset.readOnly'),
     "read-only contain fill + hide panel before first paint");
+  assert(css.includes("--ctlMax:400px") && css.includes(".ddHandle{width:var(--ctlZone)") &&
+    js.includes("DD_SVG") && !js.includes("▾") && !html.includes("▾"),
+    "shared max 400 + unified dropdown handle, no text chevrons");
+  assert(!css.includes("#footW{width:") && !css.includes("button,#footW"),
+    "Package Width number vertical alignment: legacy footW cap removed");
+  assert(js.includes("growPartText") && js.includes('new ResizeObserver(() => growPartText())'),
+    "Part textareas auto-grow on resize/open");
+  assert(css.includes("#navSubtitle{flex:1 1000 auto"),
+    "nav subtitle ellipsizes before title");
   assert(js.includes('$("navSpec").textContent = specTxt;') &&
     css.includes("#navSubtitle{color:var(--muted);font-size:12px;font-weight:500;letter-spacing:.05em"),
     "nav row 2 spec only; subtitle distinct 12px/500/tracked vs title");

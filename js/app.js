@@ -6,6 +6,7 @@ import { THEMES } from "./themes.js";
 import { brandGroup, brandWidth } from "./brand.js";
 
 const $ = id => document.getElementById(id);
+const DD_SVG = `<svg class="ddSvg" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="#7a8a99" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 9l7 7 7-7"/></svg>`;
 /* Unified controls v9: [value | stacked +/- | unit]. Stack hidden
    idle, instant on hover/focus; buttons step the input itself and
    fire input/change so existing listeners update the chart live. */
@@ -41,8 +42,9 @@ function wrapLayoutNums() {
       wrap.classList.add(c); input.classList.remove(c); }
     input.parentNode.insertBefore(wrap, input); wrap.appendChild(input);
     const stack = document.createElement("span"); stack.className = "layStack";
-    for (const [label, dir] of [["+", 1], ["−", -1]]) {
-      const b = document.createElement("button"); b.type = "button"; b.textContent = label;
+    for (const dir of [1, -1]) {
+      const b = document.createElement("button"); b.type = "button";
+      b.innerHTML = `<svg width="8" height="8" viewBox="0 0 8 8" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="${dir > 0 ? "M4 1v6M1 4h6" : "M1 4h6"}"/></svg>`;
       b.setAttribute("aria-label", (dir < 0 ? "Decrease " : "Increase ") +
         (input.getAttribute("aria-label") || "value"));
       b.addEventListener("click", () => { dir < 0 ? input.stepDown() : input.stepUp();
@@ -73,7 +75,7 @@ function syncColorZones() {
     btn.dataset.value = name;
     btn.dataset.tip = `${label}: ${name}`;
     btn.innerHTML = `<span class="colorDot" style="background:${dotBg(colors, name)}"></span>` +
-      `<span class="colorName">${name}</span><span class="colorCaret" aria-hidden="true">▾</span>`;
+      `<span class="colorName">${name}</span><span class="colorCaret ddHandle" aria-hidden="true">${DD_SVG}</span>`;
   }
 }
 let state = canonicalizeState(structuredClone(GENERIC_EXAMPLE));
@@ -243,7 +245,7 @@ function makeColorDropdown(label, get, set) {
   const menu = document.createElement("span"); menu.className = "colorMenu";
   menu.hidden = true;
   const paint = () => {
-    btn.innerHTML = `<span class="sw" style="background:${get()}"></span>${label}<span class="caret">▾</span>`;
+    btn.innerHTML = `<span class="sw" style="background:${get()}"></span><span class="ddLabel">${label}</span><span class="caret ddHandle" aria-hidden="true">${DD_SVG}</span>`;
     menu.querySelectorAll(".swatch").forEach(el =>
       el.classList.toggle("on", el.dataset.c === get()));
   };
@@ -792,7 +794,7 @@ function openBlockPopup(pin, ri, ci, block, anchor, startType, initLabel) {
         el.classList.toggle("on", el.dataset.type === type));
       pop.querySelectorAll(".popSet").forEach(el =>
         el.classList.toggle("on", el.dataset.name === cat));
-      { const s = setOf(cat); setBtn.textContent = cat + " ▾";
+      { const s = setOf(cat); setBtn.innerHTML = `<span class="ddLabel">${cat}</span><span class="ddHandle" aria-hidden="true">${DD_SVG}</span>`;
         setBtn.style.background = s.bg; setBtn.style.color = s.fg; }
       setWrap.style.display = (type === "comment" || type === "spacer" || type === "badgeSpacer" || type === "newline") ? "none" : "";
       styleRow.style.display = type === "function" ? "" : "none";
@@ -1299,9 +1301,11 @@ function syncCustomPkg() {
 }
 
 
-const growSpec = () => { const el = $("spec");
+const growText = el => { if (!el) return;
   el.style.height = "auto";
   el.style.height = Math.max(44, el.scrollHeight + 2) + "px"; };
+const growSpec = () => growText($("spec"));
+const growPartText = () => { growText($("marking")); growText($("spec")); };
 const FONT_ROWS = [["title","Title","titleFs",100],["subtitle","Subtitle","subtitleFs",42],
                    ["block","Block","blockFs",36],
                    ["spec","Spec","specFs",36],["silk","Silkscreen","silkFs",0]];
@@ -1596,10 +1600,7 @@ document.addEventListener("click", () => { $("examplesMenu").hidden = true; });
 $("part").addEventListener("input", e => { state.part = e.target.value; render(); });
 $("subtitle").addEventListener("input", e => {
   state.subtitle = e.target.value; syncLayoutChart(); render(); });
-function growMarking() {
-  const t = $("marking");
-  t.rows = Math.max(2, t.value.split("\n").length);
-}
+function growMarking() { growText($("marking")); }
 $("silkRotate").addEventListener("click", () => {
   const rot = ((state.style?.silkRot ?? 90) + 90) % 360;
   state.style = { ...(state.style || {}), silkRot: rot };
@@ -1959,6 +1960,14 @@ $("copyReadOnly").addEventListener("click", copyReadOnlyLink);
     });
   });
 }
+
+/* Part textareas: regrow when width/visibility changes (example load
+   while Part collapsed, splitter drag, section open) so no line clips. */
+document.querySelectorAll("details.step").forEach(step =>
+  step.addEventListener("toggle", () => requestAnimationFrame(growPartText)));
+addEventListener("resize", growPartText);
+if (typeof ResizeObserver !== "undefined")
+  new ResizeObserver(() => growPartText()).observe($("panel"));
 
 /* Pin keyboard navigation (Compact is the only density) */
 {

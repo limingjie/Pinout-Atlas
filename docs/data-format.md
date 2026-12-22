@@ -66,7 +66,7 @@ Style slots:
  subtitleFs, fontSubtitle,               // 0 = 42, "" = Sans
  italicMask, underlineMask(reserved 0),  // italic bits 1 title, 2 subtitle, 4 block, 8 spec, 16 silk; underline removed, slot ignored
  markingColor,                           // "" = Auto
- subtitleGap, subtitleBold]              // 12 default; 0/1
+ subtitleGap, subtitleBold]              // 20 default; 0/1
 ```
 
 Read-only share link: same fragment with `?view=readonly` before it;
@@ -74,7 +74,7 @@ the fragment itself is identical to the editor link.
 
 v1 defaults: blocks 150×50, lead Silver, package Black, silkscreen
 Mono 90° CW auto-size, Title Sans 100 Bold, Block Mono 36 Bold, Spec
-Sans 36 Bold, Subtitle Sans 42 regular, marking Auto, spacing 50/50/50/50/50/25 + subtitleGap 12. Bold mask and `silkRot` are
+Sans 36 Bold, Subtitle Sans 42 regular, marking Auto, spacing 50/50/50/50/50/25 + subtitleGap 20. Bold mask and `silkRot` are
 explicit effective values (all-regular and silk 0° survive links).
 
 A pin is an array of rows; a row is an array of blocks (badges first,
@@ -125,7 +125,7 @@ Read-Only, editor theme, accordion step, caret, undo history.
     "italic": { "title": false, "subtitle": false, "block": false, "spec": false, "silk": false },
     "footPos": "left", "legendPos": "centre", "footW": null,
     "spacing": { "top": 50, "bottom": 50, "side": 50, "titleGap": 50,
-                 "footerGap": 50, "legendSpecGap": 25, "subtitleGap": 12 },
+                 "footerGap": 50, "legendSpecGap": 25, "subtitleGap": 20 },
     "chartTheme": 0
   },
   "sets": [ { "name": "GPIO", "bg": "#1e9bf0", "fg": "#ffffff" } ],

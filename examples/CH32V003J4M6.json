@@ -70,7 +70,7 @@
       "titleGap": 50,
       "footerGap": 50,
       "legendSpecGap": 25,
-      "subtitleGap": 12
+      "subtitleGap": 20
     },
     "chartTheme": 0
   },
