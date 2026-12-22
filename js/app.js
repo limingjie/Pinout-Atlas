@@ -540,7 +540,7 @@ function buildPins() {
         caret = { pin: pin.n, ri, ci: best.ci }; buildPins();
       });
       rowEl.addEventListener("dblclick", e => {
-        if (e.target !== rowEl) return;   // empty space only, not chips/tools
+        if (e.target.closest(".fnChip,button")) return;
         // anchor at the click point itself, not the far-away row tools
         const pt = { getBoundingClientRect: () =>
           ({ left: e.clientX, right: e.clientX, top: e.clientY,
