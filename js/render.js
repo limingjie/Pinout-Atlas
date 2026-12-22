@@ -78,7 +78,7 @@ function footprintGroup(pkg, label, per, bx, by, S, colors = {}) {
     if (pkg.sides === 4) per = Math.max(1, Math.round((pkg.pins || per * 2) / 4));
     const firstLead = bx + bw / 2 - (per - 1) * pitch * S / 2;
     const leadX = k => firstLead + k * pitch * S;
-    const dim = "#1e88c7", fs = 30 * S / 40, aw = 11 * S / 40, ah = 5 * S / 40, k = S / 40;
+    const dim = "#1e88c7", fs = 30, aw = 11, ah = 5, k = 1;
     const hDim = (x1, x2, y, label, below, anchor = "middle", lx = (x1+x2)/2) => {
       const narrow = x2 - x1 < 34;   // arrows outside, pointing in
       const line = narrow
@@ -149,8 +149,8 @@ function footprintGroup(pkg, label, per, bx, by, S, colors = {}) {
     parts.push(`<g stroke="${dim}" stroke-width="1.4" stroke-dasharray="5 4">` +
       ext(bx, by-leadLen-8, bx, by-leadLen-44) + ext(bx+bw, by-leadLen-8, bx+bw, by-leadLen-44) +   // length
       ext(bx+bw+8, by, bx+bw+44, by) + ext(bx+bw+8, by+bh, bx+bw+44, by+bh) +                       // body width
-      (sameSpan ? "" : ext(bx+bw+8, by-leadLen, bx+bw+124, by-leadLen) +
-      ext(bx+bw+8, by+bh+leadLen, bx+bw+124, by+bh+leadLen)) +                                      // span
+      (sameSpan ? "" : ext(bx-44, by-leadLen, bx-8, by-leadLen) +
+      ext(bx-44, by+bh+leadLen, bx-8, by+bh+leadLen)) +                                      // span
       (botN > 1 ? ext(pitchX0, by+bh+stub+6, pitchX0, dimY-16) +
                  ext(pitchX1, by+bh+stub+6, pitchX1, dimY-16) : "") +                         // pitch
       ext(lastX-leadW*S/2, by+bh+stub+6, lastX-leadW*S/2, dimY-16) +
@@ -158,16 +158,16 @@ function footprintGroup(pkg, label, per, bx, by, S, colors = {}) {
       `</g>`);
     parts.push(hDim(bx, bx+bw, by-leadLen-30, bodyL + " mm"));               // length
     parts.push(vDim(by, by+bh, bx+bw+34, bodyW + " mm"));                    // body width
-    if (!sameSpan) parts.push(vDim(by-leadLen, by+bh+leadLen, bx+bw+112, span + " mm")); // incl. leads
+    if (!sameSpan) parts.push(vDim(by-leadLen, by+bh+leadLen, bx-34, span + " mm")); // incl. leads
     // pitch on the first pair of bottom leads, lead width on the last one
     const last = lastX, dimLineY = by + bh + stub + 30;
     const pitchCx = botN > 1 ? (pitchX0 + pitchX1) / 2 : 0;
-    const collide = botN > 1 && Math.abs(last - pitchCx) < 210;
+    const collide = botN > 1 && Math.abs(last - pitchCx) < 120;
     const pitchLabel = pitchVal.toFixed(2).replace(/0$/, "") + " mm";
     if (botN > 1) parts.push(collide
       ? hDim(pitchX0, pitchX1, dimLineY, pitchLabel, true, "end", pitchX1 - 6)
       : hDim(pitchX0, pitchX1, dimLineY, pitchLabel, true));
-    const leadDimY = botN <= 3 ? dimLineY + 56 : dimLineY;
+    const leadDimY = dimLineY;
     parts.push(collide
       ? hDim(last-leadW*S/2, last+leadW*S/2, leadDimY, leadW + " mm", true, "start", last + leadW*S/2 + 6)
       : hDim(last-leadW*S/2, last+leadW*S/2, leadDimY, leadW + " mm", true));
@@ -184,7 +184,7 @@ export function renderPackagePreview(state) {
   const bl = parseFloat(String(pkg.body).match(/[\d.]+/g)?.[1] || _n(pkg.body));
   const per0 = Math.max(1, Math.ceil((pkg.pins || state.pins.length) / 2));
   const rowLen = Math.max(bl, (per0 - 1) * _n(pkg.pitch) + _n(pkg.lead));
-  const S = Math.max(18, Math.min(64, 420 / Math.max(bl,1)));
+  const S = 520 / Math.max(bl,1);
   const per = Math.max(1, Math.ceil((pkg.pins || state.pins.length) / 2));
   const w = bl * S + 280, h = (_n(pkg.span) || _n(pkg.body)) * S + 330;
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w.toFixed(0)} ${h.toFixed(0)}" width="100%">` + GRAD +
@@ -257,7 +257,7 @@ export function renderSVG(state, opts = {}) {
   const footY = bodyBottom + SP2[5];
   const _n = s => parseFloat(String(s).match(/[\d.]+/)?.[0] || 0);
   const _bw = _n(pkg.body), _bl = parseFloat(String(pkg.body).match(/[\d.]+/g)?.[1] || _bw);
-  const footScale = Math.max(18, Math.min(64, 420 / Math.max(_bl,1))); const footK = (state.style?.footW || 600) / (_bl * 40 + 300);
+  const footScale = 520 / Math.max(_bl,1); const footK = (state.style?.footW || 600) / (_bl * 40 + 300);
   const footH = showFoot ? (Math.max(_n(pkg.span), _bw) * footScale + 150) * footK : 0;
   const legendY = footY + 26;
   const specLineCount = state.style?.showSpec === false ? 0 : String(state.spec || "").split("\n").filter(s=>s.trim()).length;
