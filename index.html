@@ -86,17 +86,17 @@
       <h3>Layout (pt)</h3>
       <div class="layoutChart">
         <input class="sp posT" data-sp="0" value="50"><input class="sp posB" data-sp="2" value="50">
-        <input class="sp posL" data-sp="3" value="50"><input class="sp posR" data-sp="1" value="50">
+        <input class="sp posL" data-sp="3" value="50" title="Side Margin (mirrored)"><span class="sp posR spMirror" id="spMirror" title="Side Margin (mirrored)">50</span>
         <div class="layoutInner">
           <div class="lsec" style="background:#a8d8ea">Title</div>
           <div class="lgap"><input class="sp" data-sp="4" value="50"></div>
           <div class="lsec" style="background:#7fc8bc">Pinout</div>
           <div class="lgap"><input class="sp" data-sp="5" value="50"></div>
           <div id="layoutRow" style="display:flex;gap:6px">
-            <div id="pkgSec" class="lsec" style="background:#f9e29c;flex:0 0 32%">Package<div><input id="footW" value="467" title="Footprint Width"></div><div><button id="footMove" title="Move Package">◨</button></div></div>
+            <div id="pkgSec" class="lsec" style="background:#f9e29c;flex:0 0 17%">Package<div><input id="footW" placeholder="auto" title="Footprint Width (blank = chart width / 6)"></div><div><button id="footMove" title="Move Package">◨</button></div></div>
             <div style="flex:1;min-width:0;display:flex;flex-direction:column;justify-content:space-between">
               <div id="legendSec" class="lsec" style="background:#f7c59f">Legend</div>
-              <div class="lgap"><button data-lpos="left" title="Left">⇤</button> <input class="sp" data-sp="6" value="25"> <button data-lpos="right" title="Right">⇥</button></div>
+              <div class="lgap" id="legendGap"><button data-lpos="left" title="Left">⇤</button> <input class="sp" data-sp="6" value="25"> <button data-lpos="right" title="Right">⇥</button></div>
               <div id="specSec" class="lsec" style="background:#b5d99c">Spec</div>
             </div>
           </div>

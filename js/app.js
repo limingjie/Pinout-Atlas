@@ -52,6 +52,16 @@ const redo = () => restore(historyIdx + 1);
 function render() {
   snapshot();
   $("chart").innerHTML = renderSVG(state, { view, query });
+  { // reflect computed geometry: auto footW, Package block proportion, silk size
+    const svg = $("chart").querySelector("svg"), d = svg?.dataset || {};
+    if (d.footW) {
+      $("footW").placeholder = d.footW;
+      const pct = Math.max(12, Math.min(60, 100 * +d.footW / +d.contentW));
+      $("pkgSec").style.flex = `0 0 ${pct}%`;
+    }
+    const silkInp = document.querySelector('[data-fs-key="silkFs"]');
+    if (silkInp && d.silkFs) silkInp.placeholder = d.silkFs;
+  }
   $("pkgPreview").innerHTML = renderPackagePreview(state);
   const p = state.pkg === "Custom" && state.pkgCustom
     ? { body:`${state.pkgCustom.bodyW} × ${state.pkgCustom.bodyL} mm`,
@@ -643,7 +653,8 @@ function buildEditor() {
   $("chipW").value = state.style?.chipW || 132;
   { const sp = state.style?.spacing || [50,50,50,50,50,50,25];
     document.querySelectorAll("[data-sp]").forEach(x => x.value = sp[+x.dataset.sp]);
-    $("footW").value = state.style?.footW || 467; }
+    $("spMirror").textContent = sp[3];
+    $("footW").value = state.style?.footW || ""; }
   $("chipH").value = state.style?.chipH || 54;
   syncCustomPkg();
   buildSets(); buildPins(); render();
@@ -739,7 +750,10 @@ function buildFontRows() {
       state.style = state.style || {}; state.style.fonts = state.style.fonts || {};
       state.style.fonts[key] = font.value; render(); });
     const size = document.createElement("input"); size.type = "number"; size.step = 2;
-    size.value = state.style?.[fsKey] ?? def; size.title = label + " pt" + (key==="silk" ? " (0=auto)" : "");
+    size.dataset.fsKey = fsKey;
+    size.value = state.style?.[fsKey] ?? (key === "silk" ? "" : def);
+    if (key === "silk") size.placeholder = "auto";
+    size.title = label + " pt" + (key==="silk" ? " (blank=auto)" : "");
     size.addEventListener("input", () => {
       (state.style = state.style || {})[fsKey] = +size.value || undefined; render(); });
     const sizeWrap = document.createElement("span"); sizeWrap.className = "ptField";
@@ -779,6 +793,8 @@ function syncLayoutChart() {
   const mv = $("footMove"); if (mv) mv.textContent = right ? "◧" : "◨";
   const align = state.style?.legendPos || "centre";
   for (const id of ["legendSec","specSec"]) { const el = $(id); if (el) el.style.textAlign = align === "centre" ? "center" : align; }
+  const gap = $("legendGap");
+  if (gap) gap.style.justifyContent = align === "left" ? "flex-start" : align === "right" ? "flex-end" : "center";
 }
 function setLayout(key, val) {
   (state.style = state.style || {})[key] = val;
@@ -858,14 +874,16 @@ $("noRemapView").addEventListener("change", e =>
 $("showSpec").addEventListener("change", e => {
   (state.style = state.style || {}).showSpec = e.target.checked; render(); });
 $("query").addEventListener("input", e => { query = e.target.value; render(); });
-$("footW").addEventListener("input", e => { (state.style = state.style || {}).footW = parseFloat(e.target.value) || 600; render(); });
+$("footW").addEventListener("input", e => {
+  const st = state.style = state.style || {}, v = parseFloat(e.target.value);
+  if (v > 0) st.footW = v; else delete st.footW; // blank = auto (chart width / 6)
+  render(); });
 document.querySelectorAll("[data-sp]").forEach(inp => inp.addEventListener("input", () => {
   const st = state.style = state.style || {};
   st.spacing = st.spacing || [50,50,50,50,50,50,25];
   const v = parseFloat(inp.value) || 0, i = +inp.dataset.sp;
   st.spacing[i] = v;
-  if (i === 1 || i === 3) { st.spacing[1] = st.spacing[3] = v;
-    document.querySelectorAll("[data-sp='1'],[data-sp='3']").forEach(x => x.value = v); }
+  if (i === 3) { st.spacing[1] = v; $("spMirror").textContent = v; } // side margin mirrored
   render(); }));
 for (const [id, key] of [["chipW","chipW"],["chipH","chipH"]])
   $(id).addEventListener("input", e => {

@@ -8,7 +8,7 @@ const EXAMPLE_INDEX = JSON.parse(fs.readFileSync(new URL("../examples/index.json
 const CATALOGUE = EXAMPLE_INDEX.map(c =>
   JSON.parse(fs.readFileSync(new URL("../examples/" + c.file, import.meta.url), "utf8")));
 const byPart = part => CATALOGUE.find(p => p.part === part);
-import { renderSVG } from "../js/render.js";
+import { renderSVG, renderPackagePreview, footprintBox } from "../js/render.js";
 import { pack, unpack, encodeState, decodeState } from "../js/codec.js";
 
 let passed = 0, failed = 0;
@@ -114,8 +114,9 @@ await test("badge reserve from real badges only", () => {
   for (const pin of s.pins) for (const row of pin.rows)
     pin.rows[pin.rows.indexOf(row)] = row.filter(b => !b.badge);
   const noBadges = renderSVG(s, { view: "full" });
-  const chipX = svg => Math.max(...[...svg.matchAll(/<rect x="([\d.]+)" y="([\d.]+)" width="132"/g)]
-    .filter(m => +m[1] < 1400 && +m[2] < 800).map(m => +m[1])); // pin area, not legend
+  const chipX = svg => { const footY = +svg.match(/data-foot-y="([\d.]+)"/)[1];
+    return Math.max(...[...svg.matchAll(/<rect x="([\d.]+)" y="([\d.]+)" width="132"/g)]
+    .filter(m => +m[1] < 1400 && +m[2] < footY - 1).map(m => +m[1])); }; // pin area, not legend
   assert(chipX(noBadges) >= chipX(withBadges), "reserve kept");
 });
 await test("chart canvas crops to content with a boundary", () => {
@@ -148,6 +149,59 @@ await test("grayed-out pins beyond package count do not affect chart", async () 
     q.pins.push({ n, rows: [[{ label: "P" + n, cat: "GPIO" }]] });
   const q16 = structuredClone(q); q16.pins = q16.pins.slice(0, 16);
   assert.equal(renderSVG(q), renderSVG(q16), "QFN chart identical");
+});
+await test("alignment geometry: margins, package width, legend area, top-align", () => {
+  const attr = (svg, k) => +svg.match(new RegExp(`data-${k}="([\\d.-]+)"`))[1];
+  for (const part of [...CATALOGUE, GENERIC_EXAMPLE])
+    for (const footPos of ["left", "right"])
+      for (const legendPos of ["left", "centre", "right"]) {
+        const s = normalizeState(structuredClone(part));
+        s.style = { ...(s.style || {}), footPos, legendPos };
+        delete s.style.footW;
+        const svg = renderSVG(s);
+        const cx = attr(svg, "content-x"), cw = attr(svg, "content-w");
+        const fw = attr(svg, "foot-w"), fx = attr(svg, "foot-x");
+        const W = 2 * cx + cw, tag = `${s.part} ${footPos}/${legendPos}`;
+        assert.equal(fw, Math.round(cw / 6), tag + " auto footW = content/6");
+        assert.equal(fx, footPos === "right" ? W - cx - fw : cx, tag + " package edge at margin");
+        const scale = +svg.match(/scale\(([\d.]+)\)/)[1];
+        assert(Math.abs(scale * attr(svg, "foot-box-w") - fw) < 1, tag + " drawn = reserved width");
+        const aL = attr(svg, "area-l"), aR = attr(svg, "area-r");
+        if (footPos === "left") assert(aL >= cx + fw, tag + " legend clears package");
+        else assert(aR <= W - cx - fw, tag + " legend clears package");
+        assert(aL >= cx && aR <= W - cx, tag + " legend area inside margins");
+        const [cropX, cropW] = svg.match(/viewBox="(-?\d+) 0 (\d+)/).slice(1).map(Number);
+        assert.equal(cx - cropX, 50, tag + " left margin = spacing");
+        assert.equal(cropX + cropW - (W - cx), 50, tag + " right margin = spacing");
+        const footY = attr(svg, "foot-y");
+        const legendY = Math.min(...[...svg.matchAll(/<rect x="[\d.]+" y="([\d.]+)" width="132"/g)]
+          .map(m => +m[1]).filter(y => y >= footY - 1));
+        assert(Math.abs(legendY - footY) < 1, tag + " legend top-aligns with package");
+      }
+});
+await test("right-margin spacing slot is legacy/ignored (mirrored side margin)", () => {
+  const a = normalizeState(structuredClone(byPart("CH32V003J4M6")));
+  a.style = { spacing: [50, 50, 50, 50, 50, 50, 25] };
+  const b = structuredClone(a); b.style.spacing[1] = 150;
+  assert.equal(renderSVG(b), renderSVG(a));
+  const c = structuredClone(a); c.style.spacing[3] = 80;
+  const svg = renderSVG(c);
+  const cx = +svg.match(/data-content-x="(\d+)"/)[1];
+  const cropX = +svg.match(/viewBox="(-?\d+) 0/)[1];
+  assert.equal(cx - cropX, 80, "side margin field drives both sides");
+});
+await test("footprint box: per-side reserves, labels inside, preview matches", () => {
+  for (const p of PACKAGES) {
+    const box = footprintBox(p, p.id);
+    assert(box.left >= 8 && box.right >= 8 && box.top >= 8, p.id + " pad");
+    assert(Math.abs(box.width - (box.left + 520 + box.right)) < .01, p.id + " width");
+    if (/^(QFN|DFN|WSON)/.test(p.id))
+      assert(box.left < 40, p.id + " no empty span reserve, left=" + box.left);
+    const s = normalizeState({ ...structuredClone(GENERIC_EXAMPLE), pkg: p.id });
+    const vb = renderPackagePreview(s).match(/viewBox="0 0 ([\d.]+) ([\d.]+)"/);
+    assert(Math.abs(+vb[1] - box.width) < .1 && Math.abs(+vb[2] - box.height) < .1,
+      p.id + " preview box");
+  }
 });
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

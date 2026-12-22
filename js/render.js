@@ -9,7 +9,8 @@ const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">"
 // One uniform block size for every pin function (legend included).
 // Customize via state.style = {chipW, chipH} or the Style controls in the editor.
 let CHIP_W = 132, CHIP_H = 54;
-const PITCH = () => CHIP_W + 14, LINE_H = 68;
+const PITCH = () => CHIP_W + 14;
+let LINE_H = 68, BADGE_R = 27; // scale with block height (see renderSVG)
 
 let SETS = DEFAULT_SETS;
 const setOf = name => SETS.find(s => s.name === name) || { name, bg:"#78909c", fg:"#ffffff" };
@@ -27,8 +28,9 @@ function badge(cx, cy, b) {
   const s = b.cat ? setOf(b.cat) : null;
   const fill = s?.bg || {IO:"#1e9bf0",A:"#ffc400","5V":"#ff0000",P:"#ff0000",G:"#424242"}[text] || "#607d8b";
   const fg = s?.fg || (text === "A" ? "#111" : "#fff");
-  return `<circle cx="${cx}" cy="${cy}" r="27" fill="${fill}"/>` +
-    `<text x="${cx}" y="${cy+9}" text-anchor="middle" font-family="${FONT}" font-size="26" font-weight="700" fill="${fg}">${esc(text)}</text>`;
+  const bfs = BADGE_R * 26 / 27;
+  return `<circle cx="${cx}" cy="${cy}" r="${BADGE_R}" fill="${fill}"/>` +
+    `<text x="${cx}" y="${(cy+bfs*.35).toFixed(1)}" text-anchor="middle" font-family="${FONT}" font-size="${bfs.toFixed(1)}" font-weight="700" fill="${fg}">${esc(text)}</text>`;
 }
 // Lines for a pin = its rows. Badges sit at the beginning of a row,
 // a comment (longer text) only at the end, functions/spacers between.
@@ -60,6 +62,56 @@ const GRAD = `<defs><linearGradient id="leadGrad" x1="0" y1="0" x2="0" y2="1">` 
 
 // Package dimension drawing: true proportions, values only (mm).
 // bx,by = body top-left; S = px per mm; per = leads per side.
+// One geometry source: footprintBox() computes the exact box (per-side
+// reserves from the dimensions actually drawn, label widths included,
+// uniform pad); preview and chart both draw inside that box, so the
+// drawn width always equals the reserved width.
+const DIM_FS = 60.75, DIM_PAD = 8, DIM_ARROW = 30, DIM_TEXT = 27;
+const dimTextW = s => String(s).length * DIM_FS * 0.60;
+export function footprintBox(pkg, label) {
+  const _n = s => parseFloat(String(s).match(/[\d.]+/)?.[0] || 0);
+  const bodyW = _n(pkg.body), bodyL = parseFloat(String(pkg.body).match(/[\d.]+/g)?.[1] || bodyW);
+  const span = _n(pkg.span) || bodyW, pitch = _n(pkg.pitch), leadW = _n(pkg.lead);
+  const S = 520 / Math.max(bodyL, 1), bw = bodyL * S, bh = bodyW * S;
+  const leadLen = Math.max(0, (span - bodyW) / 2) * S;
+  const stub = pkg.sides === 4 ? 6 : Math.max(leadLen, 14);
+  const sameSpan = span <= bodyW + 0.01;
+  const per = Math.max(1, Math.ceil((pkg.pins || 8) / (pkg.sides === 4 ? 4 : 2)));
+  const topN = pkg.lr ? pkg.lr[1] : per, botN = pkg.lr ? pkg.lr[0] : per;
+  const posB = pkg.leadPos?.[0], posT = pkg.leadPos?.[1];
+  const maxPos = Math.max(...(posT || [topN - 1]), ...(posB || [botN - 1]));
+  const grid0 = bw / 2 - maxPos * pitch * S / 2;
+  const leadXb = k => grid0 + (posB ? posB[k] : botN === 1 && topN > 1 ? .5 : k) * pitch * S;
+  const pitchX0 = leadXb(0), pitchX1 = pitchX0 + pitch * S, lastX = leadXb(botN - 1);
+  const collide = botN > 1 && Math.abs(lastX - (pitchX0 + pitchX1) / 2) < 120;
+  const pitchLabel = pitch.toFixed(2).replace(/0$/, "") + " mm";
+  const leadLabel = leadW + " mm", lenLabel = bodyL + " mm";
+  // horizontal extents of every label/arrow, relative to body left (bx)
+  let lo = Math.min(0, bw / 2 - dimTextW(lenLabel) / 2, leadXb(0) - leadW * S / 2);
+  let hi = Math.max(bw, bw / 2 + dimTextW(lenLabel) / 2, lastX + leadW * S / 2);
+  if (botN > 1) {
+    const pl = collide ? pitchX1 - 6 - dimTextW(pitchLabel)
+                       : (pitchX0 + pitchX1) / 2 - dimTextW(pitchLabel) / 2;
+    const pr = collide ? pitchX1 - 6
+                       : (pitchX0 + pitchX1) / 2 + dimTextW(pitchLabel) / 2;
+    lo = Math.min(lo, pl, pitch * S < 34 ? pitchX0 - DIM_ARROW : pitchX0);
+    hi = Math.max(hi, pr, pitch * S < 34 ? pitchX1 + DIM_ARROW : pitchX1);
+  }
+  const ll = collide ? lastX + leadW * S / 2 + 6 : lastX - dimTextW(leadLabel) / 2;
+  const lr2 = collide ? ll + dimTextW(leadLabel) : lastX + dimTextW(leadLabel) / 2;
+  lo = Math.min(lo, ll, leadW * S < 34 ? lastX - leadW * S / 2 - DIM_ARROW : lastX);
+  hi = Math.max(hi, lr2, leadW * S < 34 ? lastX + leadW * S / 2 + DIM_ARROW : lastX);
+  const sideNeed = DIM_ARROW + DIM_TEXT + DIM_FS / 2; // arrow line + text centre + half text
+  // pitch/lead labels are clamped inward in footprintGroup, so they never
+  // widen the box beyond the base reserves
+  lo = Math.max(lo, -(sameSpan ? stub : sideNeed));
+  hi = Math.min(hi, bw + sideNeed);
+  const left = DIM_PAD + Math.max(sameSpan ? stub : sideNeed, -lo);
+  const right = DIM_PAD + Math.max(sideNeed, hi - bw);
+  const top = DIM_PAD + stub + sideNeed, bottom = top;
+  return { S, bw, bh, stub, leadLen, sameSpan, left, right, top, bottom,
+           width: left + bw + right, height: top + bh + bottom };
+}
 function footprintGroup(pkg, label, per, bx, by, S, colors = {}) {
   const parts = [];
   const _n = s => parseFloat(String(s).match(/[\d.]+/)?.[0] || 0);
@@ -78,7 +130,7 @@ function footprintGroup(pkg, label, per, bx, by, S, colors = {}) {
     if (pkg.sides === 4) per = Math.max(1, Math.round((pkg.pins || per * 2) / 4));
     const firstLead = bx + bw / 2 - (per - 1) * pitch * S / 2;
     const leadX = k => firstLead + k * pitch * S;
-    const dim = "#1e88c7", fs = 60.75, aw = 11, ah = 5, k = 1;
+    const dim = "#1e88c7", fs = DIM_FS, aw = 11, ah = 5, k = 1;
     const hDim = (x1, x2, y, label, below, anchor = "middle", lx = (x1+x2)/2) => {
       const narrow = x2 - x1 < 34;   // arrows outside, pointing in
       const line = narrow
@@ -87,17 +139,17 @@ function footprintGroup(pkg, label, per, bx, by, S, colors = {}) {
         : `<line x1="${x1}" y1="${y}" x2="${x2}" y2="${y}" stroke="${dim}" stroke-width="2"/>` +
           `<path d="M${x1} ${y} l${aw} -${ah} v${ah*2} z M${x2} ${y} l-${aw} -${ah} v${ah*2} z" fill="${dim}"/>`;
       return line +
-      `<text x="${lx}" y="${below ? y+27 : y-27}" text-anchor="${anchor}" font-family="${FONT}" font-size="${fs}" fill="${dim}" dominant-baseline="central">${label}</text>`;
+      `<text x="${lx}" y="${below ? y+DIM_TEXT : y-DIM_TEXT}" text-anchor="${anchor}" font-family="${FONT}" font-size="${fs}" fill="${dim}" dominant-baseline="central">${label}</text>`;
     };
     const vDim = (y1, y2, x, label, left) => {
       const narrow = y2 - y1 < 34;
       const line = narrow
         ? `<line x1="${x}" y1="${y1-30*k}" x2="${x}" y2="${y2+30*k}" stroke="${dim}" stroke-width="2"/>` +
-          `<path d="M${x} ${y1} l-5 -12 h10 z M${x} ${y2} l-5 12 h10 z" fill="${dim}"/>`
+          `<path d="M${x} ${y1} l-5.5 -10 h11 z M${x} ${y2} l-5.5 10 h11 z" fill="${dim}"/>`
         : `<line x1="${x}" y1="${y1}" x2="${x}" y2="${y2}" stroke="${dim}" stroke-width="2"/>` +
-          `<path d="M${x} ${y1} l-5 11 h10 z M${x} ${y2} l-5 -11 h10 z" fill="${dim}"/>`;
+          `<path d="M${x} ${y1} l-5.5 10 h11 z M${x} ${y2} l-5.5 -10 h11 z" fill="${dim}"/>`;
       return line +
-      `<text x="${left ? x-27 : x+27}" y="${(y1+y2)/2}" font-family="${FONT}" font-size="${fs}" fill="${dim}" transform="rotate(-90 ${left ? x-27 : x+27} ${(y1+y2)/2})" text-anchor="middle" dominant-baseline="central">${label}</text>`;
+      `<text x="${left ? x-DIM_TEXT : x+DIM_TEXT}" y="${(y1+y2)/2}" font-family="${FONT}" font-size="${fs}" fill="${dim}" transform="rotate(-90 ${left ? x-DIM_TEXT : x+DIM_TEXT} ${(y1+y2)/2})" text-anchor="middle" dominant-baseline="central">${label}</text>`;
     };
     const isDIP = /^DIP/i.test(label), isQFN = pkg.sides === 4;
     const shoulderW = isDIP ? Math.min(pitch * .72, 1.55) * S : 0;
@@ -145,32 +197,38 @@ function footprintGroup(pkg, label, per, bx, by, S, colors = {}) {
     const botPos = k => posB ? posB[k] : k;
     const pitchX0 = leadXb(0), pitchX1 = pitchX0 + pitch * S;
     const pitchVal = pitch;
-    const dimY = by + bh + stub + 44, lastX = leadXb(botN - 1);
+    const dimY = by + bh + stub + DIM_ARROW + 5, lastX = leadXb(botN - 1);
     parts.push(`<g stroke="${dim}" stroke-width="1.4">` +
-      ext(bx, by-leadLen, bx, by-leadLen-35) + ext(bx+bw, by-leadLen, bx+bw, by-leadLen-35) +   // length
-      ext(bx+bw, by, bx+bw+35, by) + ext(bx+bw, by+bh, bx+bw+35, by+bh) +                       // body width
-      (sameSpan ? "" : ext(bx-35, by-leadLen, bx, by-leadLen) +
-      ext(bx-35, by+bh+leadLen, bx, by+bh+leadLen)) +                                      // span
-      (botN > 1 ? ext(pitchX0, by+bh+stub, pitchX0, dimY-9) +
-                 ext(pitchX1, by+bh+stub, pitchX1, dimY-9) : "") +                         // pitch
-      ext(lastX-leadW*S/2, by+bh+stub, lastX-leadW*S/2, dimY-9) +
-      ext(lastX+leadW*S/2, by+bh+stub, lastX+leadW*S/2, dimY-9) +                             // lead width
+      ext(bx, by-stub, bx, by-stub-DIM_ARROW-5) + ext(bx+bw, by-stub, bx+bw, by-stub-DIM_ARROW-5) + // length
+      ext(bx+bw, by, bx+bw+DIM_ARROW+5, by) + ext(bx+bw, by+bh, bx+bw+DIM_ARROW+5, by+bh) +         // body width
+      (sameSpan ? "" : ext(bx-DIM_ARROW-5, by-stub, bx, by-stub) +
+      ext(bx-DIM_ARROW-5, by+bh+stub, bx, by+bh+stub)) +                                            // span
+      (botN > 1 ? ext(pitchX0, by+bh+stub, pitchX0, dimY) +
+                 ext(pitchX1, by+bh+stub, pitchX1, dimY) : "") +                                   // pitch
+      ext(lastX-leadW*S/2, by+bh+stub, lastX-leadW*S/2, dimY) +
+      ext(lastX+leadW*S/2, by+bh+stub, lastX+leadW*S/2, dimY) +                                     // lead width
       `</g>`);
-    parts.push(hDim(bx, bx+bw, by-leadLen-30, bodyL + " mm"));               // length
-    parts.push(vDim(by, by+bh, bx+bw+30, bodyW + " mm"));                    // body width
-    if (!sameSpan) parts.push(vDim(by-leadLen, by+bh+leadLen, bx-30, span + " mm", true)); // incl. leads
+    parts.push(hDim(bx, bx+bw, by-stub-DIM_ARROW, bodyL + " mm"));           // length
+    parts.push(vDim(by, by+bh, bx+bw+DIM_ARROW, bodyW + " mm"));             // body width
+    if (!sameSpan) parts.push(vDim(by-stub, by+bh+stub, bx-DIM_ARROW, span + " mm", true)); // incl. leads
     // pitch on the first pair of bottom leads, lead width on the last one
-    const last = lastX, dimLineY = by + bh + stub + 30;
+    const last = lastX, dimLineY = by + bh + stub + DIM_ARROW;
     const pitchCx = botN > 1 ? (pitchX0 + pitchX1) / 2 : 0;
     const collide = botN > 1 && Math.abs(last - pitchCx) < 120;
     const pitchLabel = pitchVal.toFixed(2).replace(/0$/, "") + " mm";
+    // clamp pitch/lead labels inside the box instead of overflowing it
+    const labelLo = DIM_PAD, labelHi = bx + bw + DIM_ARROW + DIM_TEXT + DIM_FS / 2;
     if (botN > 1) parts.push(collide
-      ? hDim(pitchX0, pitchX1, dimLineY, pitchLabel, true, "end", pitchX1 - 6)
-      : hDim(pitchX0, pitchX1, dimLineY, pitchLabel, true));
-    const leadDimY = dimLineY;
+      ? hDim(pitchX0, pitchX1, dimLineY, pitchLabel, true, "end",
+             Math.max(pitchX1 - 6, labelLo + dimTextW(pitchLabel)))
+      : hDim(pitchX0, pitchX1, dimLineY, pitchLabel, true, "middle",
+             Math.max(pitchCx, labelLo + dimTextW(pitchLabel) / 2)));
+    const leadDimY = dimLineY, leadLabel = leadW + " mm";
     parts.push(collide
-      ? hDim(last-leadW*S/2, last+leadW*S/2, leadDimY, leadW + " mm", true, "start", last + leadW*S/2 + 6)
-      : hDim(last-leadW*S/2, last+leadW*S/2, leadDimY, leadW + " mm", true));
+      ? hDim(last-leadW*S/2, last+leadW*S/2, leadDimY, leadLabel, true, "start",
+             Math.min(last + leadW*S/2 + 6, labelHi - dimTextW(leadLabel)))
+      : hDim(last-leadW*S/2, last+leadW*S/2, leadDimY, leadLabel, true, "middle",
+             Math.min(last, labelHi - dimTextW(leadLabel) / 2)));
 
   return parts.join("\n");
 }
@@ -180,15 +238,10 @@ export function renderPackagePreview(state) {
         span:`${state.pkgCustom.span} mm`, pitch:`${state.pkgCustom.pitch} mm`,
         lead:`${state.pkgCustom.lead} mm`, pins: state.pkgCustom.pins, id: state.pkgCustom.type || "SOIC" }
     : pkgById(state.pkg);
-  const _n = s => parseFloat(String(s).match(/[\d.]+/)?.[0] || 0);
-  const bl = parseFloat(String(pkg.body).match(/[\d.]+/g)?.[1] || _n(pkg.body));
-  const per0 = Math.max(1, Math.ceil((pkg.pins || state.pins.length) / 2));
-  const rowLen = Math.max(bl, (per0 - 1) * _n(pkg.pitch) + _n(pkg.lead));
-  const S = 520 / Math.max(bl,1);
   const per = Math.max(1, Math.ceil((pkg.pins || state.pins.length) / 2));
-  const leadLen = Math.max(0, ((_n(pkg.span)||_n(pkg.body)) - _n(pkg.body)) / 2) * S; const stub = pkg.sides===4?6:Math.max(leadLen,14); const w = bl * S + 160; const by = 80 + stub; const h = by + _n(pkg.body) * S + stub + 80;
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w.toFixed(0)} ${h.toFixed(0)}" width="100%">` + GRAD +
-    footprintGroup(pkg, pkg.id || state.pkg, per, 80, by, S,
+  const box = footprintBox(pkg, pkg.id || state.pkg);
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${box.width.toFixed(1)} ${box.height.toFixed(1)}" width="100%">` + GRAD +
+    footprintGroup(pkg, pkg.id || state.pkg, per, box.left, box.top, box.S,
       { lead:leadFill(state), pkg:pkgFill(state), silk:silkFill(state) }) + "</svg>";
 }
 
@@ -231,74 +284,123 @@ export function renderSVG(state, opts = {}) {
   }
   const rows = Math.max(left.length, right.length);
   const linesOf = p => pinLines(p, view);
-  // Row height from content: 84 base, +68 per extra line on taller side
+  // ---- single geometry source ----
+  // Spacing semantics (Layout fields = visual gaps between named edges):
+  // [0] border->title cap top, [2] footer/band bottom->border,
+  // [3] side margin border->pin band (mirrored; [1] is legacy, ignored),
+  // [4] title baseline->first chip top, [5] band bottom->footer top,
+  // [6] legend chip bottom->spec cap top.
+  const SP = [50,50,50,50,50,50,25].map((d,i) => state.style?.spacing?.[i] ?? d);
+  const sideMargin = SP[3];
+  SETS = state.sets?.length ? state.sets : DEFAULT_SETS;
+  CHIP_W = Math.max(60, Math.min(260, state.style?.chipW || 132));
+  CHIP_H = Math.max(36, Math.min(80, state.style?.chipH || 54));
+  LINE_H = Math.max(68, CHIP_H + 14);          // rows never overlap tall blocks
+  BADGE_R = Math.min(27, CHIP_H / 2);          // badges never exceed block height
+  const titleFs = Math.round(Math.min(state.style?.titleFs || 104, 1500 / Math.max(1, String(state.part).length) / .52) * TS);
+  const specLines = state.style?.showSpec === false ? [] : String(state.spec || "").split("\n").filter(s => s.trim());
+  const specFs = Math.round(Math.min(state.style?.specFs || 38, 1500 / Math.max(1, ...specLines.map(s=>s.length), 1) / .30) * TS);
+  const specLineH = Math.max(52, Math.ceil(specFs * 1.35));
+  const specTotalW = Math.max(0, ...specLines.map(s => s.length)) * specFs * 0.52;
   const leadIdxOf = p => Math.max(0, linesOf(p).findIndex(l => l.badges.length));
   const pairH = [], pairTop = [], leadYs = [];
-  const SP = state.style?.spacing || [50,50,50,50,50,50,25];
-  const titleFs0 = Math.round(Math.min(state.style?.titleFs || 104, 1500 / Math.max(1, String(state.part).length) / .52));
-  { let y = SP[0] + titleFs0 * 0.72 + SP[4];
+  const chipInset = 8 + (LINE_H - CHIP_H) / 2; // pair top -> first chip top
+  { let y = SP[0] + titleFs * 0.72 + SP[4] - chipInset;
     for (let i = 0; i < rows; i++) {
       const lp = left[i], rp = right[i];
       const lines = Math.max(lp ? linesOf(lp).length : 1, rp ? linesOf(rp).length : 1);
       const leadIdx = Math.max(lp ? leadIdxOf(lp) : 0, rp ? leadIdxOf(rp) : 0);
-      const h = 84 + (lines - 1) * 68;
+      const h = (LINE_H + 16) + (lines - 1) * LINE_H;
       pairH.push(h); pairTop.push(y);
-      leadYs.push(y + leadIdx * 68 + 42);
+      leadYs.push(y + 8 + leadIdx * LINE_H + LINE_H / 2);
       y += h;
     } }
-  SETS = state.sets?.length ? state.sets : DEFAULT_SETS;
-  CHIP_W = state.style?.chipW || 132; CHIP_H = state.style?.chipH || 54;
   const qfnSd = isQFN ? Math.max(1, Math.round(pkg.pins / 4)) : 0;
-  const W = isQFN ? Math.max(3600, 2400 + qfnSd * 280) : 2800; // QFN: wider fan-out area both sides // IC and title exactly centered at W/2
+  let W = isQFN ? Math.max(3600, 2400 + qfnSd * 280) : 2800; // widened below if content needs it
   const leadY = i => leadYs[i];
   const bodyBottom = pairTop[rows - 1] + pairH[rows - 1];
+  const bandBottom = bodyBottom - 8, bandTop = pairTop[0] + 8;
   const showFoot = state.showFootprint !== false;
-  const SP2 = state.style?.spacing || [50,50,50,50,50,50,25];
-  const footY = bodyBottom + SP2[5];
+  const footY = bandBottom + SP[5];
   const _n = s => parseFloat(String(s).match(/[\d.]+/)?.[0] || 0);
   const _bw = _n(pkg.body), _bl = parseFloat(String(pkg.body).match(/[\d.]+/g)?.[1] || _bw);
-  const footScale = 520 / Math.max(_bl,1); const footK = (state.style?.footW || 300) / (520 + 160);
-  const _leadLen = Math.max(0, ((_n(pkg.span)||_bw)-_bw)/2)*footScale; const _stub = pkg.sides===4?6:Math.max(_leadLen,14); const footH = showFoot ? (80 + _stub + _bw * footScale + _stub + 80) * footK : 0;
-  const legendY = footY + 26;
-  const specLineCount = state.style?.showSpec === false ? 0 : String(state.spec || "").split("\n").filter(s=>s.trim()).length;
-  const showLegend = state.showLegend !== false;
-  const legendH = showLegend ? 68 : 0;
-  const specH = specLineCount ? (state.style?.spacing?.[6] ?? 25) + 19 + specLineCount * 52 : 0;
-  const footerH = Math.max(footH, legendH + specH);
-  const H = footerH ? footY + footerH + SP2[2] : bodyBottom + SP2[2];
-  // Body width from real proportion, clamped; height = lead span + margins
-  const pkgTop = pairTop[0] - 6, pkgBot = bodyBottom + 6;
-  const pkgW = isQFN ? Math.max(420, qfnSd * 95)
-    : Math.max(150, Math.min(300, (pkgBot - pkgTop) * (_bw / Math.max(_bl, .1)))),
-        pkgX = W/2 - pkgW/2;
-  const out = [`<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H.toFixed(0)}" viewBox="0 0 ${W} ${H.toFixed(0)}">`,
-    `<title>${esc(state.part)} pinout (${esc(state.pkg)})</title>`,
-    `<rect width="${W}" height="${H.toFixed(0)}" fill="none"/>`, GRAD];
-  // header: part title only, centered
-  const titleFs = Math.round(Math.min(state.style?.titleFs || 104, (1500) / Math.max(1, String(state.part).length) / .52) * TS);
-  const specLines = state.style?.showSpec === false ? [] : String(state.spec || "").split("\n").filter(s => s.trim());
-  const specFs = Math.round(Math.min(state.style?.specFs || 38, (1500) / Math.max(1, ...specLines.map(s=>s.length), 1) / .30) * TS);
-  out.push(    `<text x="${W/2}" y="${(state.style?.spacing?.[0] ?? 50) + titleFs * 0.72}" text-anchor="middle" font-family="${fontOf(state,'title')}" font-weight="${boldOf(state,'title','400')}" font-size="${titleFs}" fill="#111" letter-spacing="-3">${esc(state.part)}</text>`);
-  const usedCats = new Set();
+  const box = footprintBox(pkg, pkg.id || state.pkg);
+  // package body aligns with the pin-band edges, width even for exact centre
+  const pkgTop = bandTop, pkgBot = bandBottom;
+  const pkgW = 2 * Math.round((isQFN ? Math.max(420, qfnSd * 95)
+    : Math.max(150, Math.min(300, (pkgBot - pkgTop) * (_bw / Math.max(_bl, .1))))) / 2);
+  let pkgX = W/2 - pkgW/2;
+  const silk = [...(state.marking || []), ...(state.logo ? [state.logo] : [])].filter(Boolean);
+  const silkRot = state.style?.silkRot || 0;
+  const vertical = silkRot % 180 !== 0;
+  const silkFs = Math.max(16, Math.min(state.style?.silkFs || 54,
+    ((vertical ? pkgBot - pkgTop : pkgW) - 24) / Math.max(1, ...silk.map(s => s.length)) / 0.58,
+    ((vertical ? pkgW : pkgBot - pkgTop) - 40) / Math.max(1, silk.length) / 1.25));
   const badgeReserve = Math.max(0, ...active.flatMap(p =>
     p.rows.map(row => row.filter(b => b.badge || b.badgeSpacer).length)));
-  const GAP = PITCH() - CHIP_W, BP = 54 + GAP;
-  const stubW = isQFN ? Math.max(180, qfnSd * 22) : 76; // QFN bands pushed out so leaders run pure 45°                       // short pin stub, number sits on it
-  const bandEndL = pkgX - stubW;
-  const badge0 = bandEndL - 37;
-  const fn0 = badge0 - Math.max(0, badgeReserve - 1) * BP + (badgeReserve ? 0 : 27 + GAP) - 27 - GAP - CHIP_W;
-  // outermost content column (functions + comment) on either side
+  const GAP = PITCH() - CHIP_W, BP = BADGE_R * 2 + GAP;
+  const stubW = isQFN ? Math.max(180, qfnSd * 22) : 76;
+  let bandEndL = pkgX - stubW;
+  let badge0 = bandEndL - BADGE_R - GAP; // badge-to-stub gap = every other gap
+  let fn0 = badgeReserve
+    ? badge0 - (badgeReserve - 1) * BP - BADGE_R - GAP - CHIP_W
+    : bandEndL - GAP - CHIP_W;
   let maxExtent = 1;
   for (const pin of active) for (const ln of linesOf(pin)) {
     const cols = ln.fns.reduce((m,f)=>Math.max(m,f.col+1),0);
-    const commentCols = ln.comment
-      ? Math.max(1, Math.ceil((CHIP_W + GAP) / PITCH())) : 0;
+    const commentCols = ln.comment ? Math.max(1, Math.ceil((CHIP_W + GAP) / PITCH())) : 0;
     maxExtent = Math.max(maxExtent, cols + commentCols);
   }
-  const contentX = Math.max(24, fn0 - (maxExtent - 1) * PITCH() - 7);
+  // content edge = pin-band edge; title/spec wider than the pinout widen
+  // the content (bands/footer stretch), never just the crop
+  const titleHalf = String(state.part).length * titleFs * 0.30;
+  const specContentNeed = specLines.length
+    ? (showFoot ? (state.style?.footW ? specTotalW + state.style.footW + 40
+                                       : (specTotalW + 40) * 6 / 5)
+                : specTotalW) / 2 : 0;
+  const contentHalf = Math.max(W/2 - (fn0 - (maxExtent - 1) * PITCH() - 7),
+                               titleHalf, specContentNeed);
+  let contentX = Math.round(W/2 - contentHalf);
+  if (contentX < sideMargin + 8) { // many columns: widen canvas, keep margins
+    const shift = sideMargin + 8 - contentX;
+    W += shift * 2; pkgX += shift; bandEndL += shift; badge0 += shift;
+    fn0 += shift; contentX += shift;
+  }
+  const contentW = W - contentX * 2;
+  // package width: one value for scale, position, height and the field.
+  // Auto = actual chart content width / 6; user value overrides.
+  const footWAuto = Math.round(contentW / 6);
+  const maxFootW = Math.max(80, contentW - (state.showLegend !== false || specLines.length ? 40 + CHIP_W : 0));
+  const footW = Math.min(maxFootW, Math.max(80, state.style?.footW || footWAuto));
+  const footK = footW / box.width;
+  const footH = showFoot ? box.height * footK : 0;
+  const footX = state.style?.footPos === "right" ? W - contentX - footW : contentX;
+  // legend/spec live beside the package, top-aligned with it
+  const usedCats = new Set();
+  for (const pin of active) for (const ln of linesOf(pin))
+    for (const fn of ln.fns) if (!fn.spacer) usedCats.add(fn.cat);
+  const legendCats = state.showLegend === false ? [] :
+    SETS.map(s => s.name).filter(c => usedCats.has(c) && c !== "Ground" && c !== "Reset");
+  const hasRemap = state.showLegend !== false && view === "full" && active.some(p => p.rows.flat().some(f => f.kind === "r"));
+  const items = [...legendCats.map(c => ({label:c, cat:c})),
+                 ...(hasRemap ? [{label:"Remap", remap:true}] : [])];
+  const areaL = showFoot && state.style?.footPos !== "right" ? contentX + footW + 40 : contentX;
+  const areaR = showFoot && state.style?.footPos === "right" ? W - contentX - footW - 40 : W - contentX;
+  const areaW = Math.max(CHIP_W, areaR - areaL);
+  const perRow = Math.max(1, Math.floor((areaW + GAP) / PITCH()));
+  const legendRows = items.length ? Math.ceil(items.length / perRow) : 0;
+  const legendH = legendRows ? legendRows * CHIP_H + (legendRows - 1) * GAP : 0;
+  const specBlockH = specLines.length ? specFs + (specLines.length - 1) * specLineH : 0;
+  const legendSpecH = legendH + (legendH && specBlockH ? SP[6] : 0) + specBlockH;
+  const footerH = Math.max(footH, legendSpecH);
+  const H = Math.ceil(footerH ? footY + footerH + SP[2] : bandBottom + SP[2]);
+  const out = [`<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">`,
+    `<title>${esc(state.part)} pinout (${esc(state.pkg)})</title>`,
+    `<rect width="${W}" height="${H}" fill="none"/>`, GRAD];
+  out.push(`<text x="${W/2}" y="${SP[0] + titleFs * 0.72}" text-anchor="middle" font-family="${fontOf(state,'title')}" font-weight="${boldOf(state,'title','400')}" font-size="${titleFs}" fill="#111" letter-spacing="-3">${esc(state.part)}</text>`);
   if (view !== "full" && state.showNoRemapBadge !== false)
-    out.push(`<rect x="${W-contentX-445}" y="24" width="445" height="72" rx="12" fill="#e8e8e8" stroke="#111" stroke-width="3" stroke-dasharray="12 8"/>` +
-      `<text x="${W-contentX-222}" y="76" text-anchor="middle" font-family="${FONT}" font-size="58" fill="#111">No Remapping</text>`);
+    out.push(`<rect x="${W-contentX-445}" y="${SP[0]}" width="445" height="72" rx="12" fill="#e8e8e8" stroke="#111" stroke-width="3" stroke-dasharray="12 8"/>` +
+      `<text x="${W-contentX-222}" y="${SP[0]+36}" text-anchor="middle" dominant-baseline="central" font-family="${FONT}" font-size="58" fill="#111">No Remapping</text>`);
   const drawPin = (pin, i, side) => {
     const lines = linesOf(pin);
     const leadIdx = Math.max(0, lines.findIndex(l => l.badges.length));
@@ -373,14 +475,6 @@ export function renderSVG(state, opts = {}) {
 
   // package body
   const midY = (pkgTop + pkgBot) / 2;
-  const silk = [...(state.marking || []), ...(state.logo ? [state.logo] : [])].filter(Boolean);
-  const silkRot = state.style?.silkRot || 0;
-  const vertical = silkRot % 180 !== 0;
-  const silkW = (vertical ? pkgBot - pkgTop : pkgW) - 24;
-  const silkH = (vertical ? pkgW : pkgBot - pkgTop) - 40;
-  const silkFs = Math.max(16, Math.min(state.style?.silkFs || 54,
-    silkW / Math.max(1, ...silk.map(s => s.length)) / 0.58,
-    silkH / Math.max(1, silk.length) / 1.25));
   out.push((isQFN
     ? `<polygon points="${W/2},${midY-pkgW/2} ${W/2+pkgW/2},${midY} ${W/2},${midY+pkgW/2} ${W/2-pkgW/2},${midY}" fill="${pkgFill(state)}"/>`
     : /^DIP/i.test(state.pkg)
@@ -394,61 +488,38 @@ export function renderSVG(state, opts = {}) {
     `<g transform="rotate(${(isQFN ? 45 : 0) + silkRot} ${W/2} ${midY})">` +
     silk.map((m,i) => `<text x="${W/2}" y="${(midY + (i-(silk.length-1)/2)*silkFs*1.25 + silkFs*.36).toFixed(0)}" text-anchor="middle" font-family="${fontOf(state,'silk')}" font-weight="${boldOf(state,'silk','400')}" font-size="${silkFs.toFixed(0)}" fill="${silkFill(state)}">${esc(m)}</text>`).join("") +
     `</g>`);
-  const footW = state.style?.footW || Math.round((W - contentX*2)/6);
-  const footX = state.style?.footPos === "right" ? W - contentX - footW : contentX;
   if (showFoot)
-    out.push(`<g transform="translate(${footX} ${footY}) scale(${footK})">` + footprintGroup(pkg, pkg.id || state.pkg, Math.max(1, Math.ceil((pkg.pins || half * 2) / 2)),
-      80, 80 + (pkg.sides===4?6:Math.max(Math.max(0, ((_n(pkg.span)||_bw)-_bw)/2)*footScale,14)), footScale,
-      { lead:leadFill(state), pkg:pkgFill(state), silk:silkFill(state) }) + "</g>");
-  // Footer row: footprint left, legend/spec right of it — never overlapping.
-  // Legend shifts right (not centred) when footprint is wide; wraps if needed.
-  const legendCats = state.showLegend === false ? [] :
-    SETS.map(s => s.name).filter(c => usedCats.has(c) && c !== "Ground" && c !== "Reset");
-  const hasRemap = state.showLegend !== false && view === "full" && active.some(p => p.rows.flat().some(f => f.kind === "r"));
-  const items = [...legendCats.map(c => ({label:c, cat:c})),
-                 ...(hasRemap ? [{label:"Remap", remap:true}] : [])];
-  const footRight = showFoot && state.style?.footPos !== "right" ? contentX + footW : contentX;
-  const footLeftEdge = showFoot && state.style?.footPos === "right" ? W - contentX - footW : W - contentX;
-  const legendTotalW = items.length * (CHIP_W + 14) - 14;
-  const specTotalW = Math.max(0, ...specLines.map(s=>s.length)) * 11.5;
-  const blockW = Math.max(legendTotalW, specTotalW);
-  const centredX = (W - blockW) / 2;
-  let availX = contentX, availW = (W - contentX) - contentX;
+    out.push(`<g transform="translate(${footX} ${footY.toFixed(1)}) scale(${footK})">` +
+      footprintGroup(pkg, pkg.id || state.pkg, Math.max(1, Math.ceil((pkg.pins || half * 2) / 2)),
+        box.left, box.top, box.S,
+        { lead:leadFill(state), pkg:pkgFill(state), silk:silkFill(state) }) + "</g>");
+  // Legend/spec: beside the package, top-aligned with it; left origin and
+  // right edge are the exact content edges, centre is the beside-area centre.
   const lpos = state.style?.legendPos || "centre";
-  if (lpos === "left") { availX = Math.max(contentX, footRight + 40); availW = footLeftEdge - availX; }
-  else if (lpos === "right") { availW = Math.min(footLeftEdge - contentX, Math.max(blockW, 600));
-    availX = Math.max(contentX, Math.min(footLeftEdge - availW, W - contentX - availW)); }
-  else { availX = contentX; availW = W - contentX * 2; }
-  const perRow = Math.max(1, Math.floor((availW + 14) / (CHIP_W + 14)));
-  const rowsTotal = Math.max(1, Math.ceil(items.length / perRow));
-  const vOff = Math.max(0, (footerH - (rowsTotal * 68 + (specLineCount ? 60 : 0))) / 2);
   items.forEach((it, i) => {
     const row = Math.floor(i / perRow), col = i % perRow;
     const rowCount = Math.min(perRow, items.length - row * perRow);
-    const rowW = rowCount * (CHIP_W + 14) - 14;
-    const x = availX + (lpos==="left" ? 0 : lpos==="right" ? Math.max(0, availW-rowW) : Math.max(0,(availW-rowW)/2)) + col * (CHIP_W + 14);
-    const y = legendY + row * 68 + vOff;
+    const rowW = rowCount * PITCH() - GAP;
+    const x = (lpos === "left" ? areaL : lpos === "right" ? areaR - rowW
+                               : areaL + Math.max(0, (areaW - rowW) / 2)) + col * PITCH();
+    const y = footY + row * (CHIP_H + GAP), cy = y + CHIP_H / 2;
     out.push(it.remap
-      ? `<rect x="${x.toFixed(0)}" y="${y+27-CHIP_H/2}" width="${CHIP_W}" height="${CHIP_H}" rx="9" fill="#fff" stroke="#222" stroke-width="2.5" stroke-dasharray="7 5"/>` +
-        `<text x="${(x+CHIP_W/2).toFixed(0)}" y="${y+40}" text-anchor="middle" font-family="${FONT}" font-size="${Math.round(40*TS)}" fill="#111">Remap</text>`
-      : chip(x, y + 27, it, false));
+      ? `<rect x="${x.toFixed(0)}" y="${y.toFixed(0)}" width="${CHIP_W}" height="${CHIP_H}" rx="9" fill="#fff" stroke="#222" stroke-width="2.5" stroke-dasharray="7 5"/>` +
+        `<text x="${(x+CHIP_W/2).toFixed(0)}" y="${(cy+40*.36).toFixed(1)}" text-anchor="middle" font-family="${FONT}" font-size="40" fill="#111">Remap</text>`
+      : chip(x, cy, it, false));
   });
-  const legendRows = Math.max(1, Math.ceil(items.length / perRow));
-  const specX = lpos==="left" ? availX : lpos==="right" ? availX+availW : availX+availW/2;
-  const specAnchor = lpos==="left" ? "start" : lpos==="right" ? "end" : "middle";
-  const specY0 = items.length ? legendY + vOff + legendRows*68 + (state.style?.spacing?.[6] ?? 25) + 19
-    : legendY + footerH/2 + 14;
+  const specTop = footY + (legendH ? legendH + SP[6] : 0);
+  const specX = lpos === "left" ? areaL : lpos === "right" ? areaR : (areaL + areaR) / 2;
+  const specAnchor = lpos === "left" ? "start" : lpos === "right" ? "end" : "middle";
   specLines.forEach((line, i) =>
-    out.push(`<text x="${specX.toFixed(0)}" y="${specY0 + i*52}" text-anchor="${specAnchor}" font-family="${fontOf(state,'spec')}" font-weight="${boldOf(state,'spec','400')}" font-size="${specFs}" fill="#111">${esc(line)}</text>`));
+    out.push(`<text x="${specX.toFixed(0)}" y="${(specTop + specFs * 0.72 + i * specLineH).toFixed(1)}" text-anchor="${specAnchor}" font-family="${fontOf(state,'spec')}" font-weight="${boldOf(state,'spec','400')}" font-size="${specFs}" fill="#111">${esc(line)}</text>`));
   out.push("</svg>");
-  // Crop to content (symmetric, so centre stays exact) + clear boundary.
-  const titleHalf = String(state.part).length * titleFs * 0.30 + 48;
-  const specHalf = Math.max(0, ...specLines.map(s=>s.length)) * 11 + 30;
-  const footLeft = showFoot ? contentX + 8 : W / 2;
-  const cropX = Math.max(8, Math.min(contentX - (state.style?.spacing?.[3] ?? 50), W / 2 - titleHalf,
-    W / 2 - specHalf, footLeft - 20));
-  const cropW = W - cropX * 2;
-  out[0] = `<svg xmlns="http://www.w3.org/2000/svg" width="${cropW.toFixed(0)}" height="${H.toFixed(0)}" viewBox="${cropX.toFixed(0)} 0 ${cropW.toFixed(0)} ${H.toFixed(0)}">`;
-  out.splice(2, 0, `<rect x="${cropX.toFixed(0)}" y="0" width="${cropW.toFixed(0)}" height="${H.toFixed(0)}" fill="#ffffff"/>`);
+  // Crop: symmetric, side margin exactly spacing[3] on both sides.
+  const cropX = contentX - sideMargin, cropW = W - cropX * 2;
+  out[0] = `<svg xmlns="http://www.w3.org/2000/svg" width="${cropW}" height="${H}" viewBox="${cropX} 0 ${cropW} ${H}"` +
+    ` data-content-x="${contentX}" data-content-w="${contentW}" data-foot-w="${footW}"` +
+    ` data-foot-x="${footX}" data-foot-y="${footY.toFixed(1)}" data-foot-box-w="${box.width.toFixed(1)}"` +
+    ` data-area-l="${areaL}" data-area-r="${areaR}" data-silk-fs="${Math.round(silkFs)}">`;
+  out.splice(2, 0, `<rect x="${cropX}" y="0" width="${cropW}" height="${H}" fill="#ffffff"/>`);
   return out.join("\n");
 }
