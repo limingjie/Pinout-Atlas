@@ -16,7 +16,7 @@ const setOf = name => SETS.find(s => s.name === name) || { name, bg:"#78909c", f
 function chip(x, cy, fn, dim) {
   const { bg:fill, fg } = setOf(fn.cat);
   const dash = fn.kind === "r" ? ` stroke="#222" stroke-width="2.5" stroke-dasharray="7 5"` : "";
-  let fs = BFS, total = fn.label.length * fs * .53;
+  let fs = BFS, total = fn.label.length * fs * .62;
   if (total > CHIP_W - 14) { fs = Math.floor(fs * (CHIP_W - 14) / total); total = CHIP_W - 14; }
   // anchor at the exact centre: estimating text width drifts off-centre
   return `<g opacity="${dim ? .18 : 1}"><rect x="${x}" y="${cy-CHIP_H/2}" width="${CHIP_W}" height="${CHIP_H}" rx="9" fill="${fill}"${dash}/>` +
