@@ -61,3 +61,4 @@ Recorded 2026-12-21. Check this file before changing UI behavior.
 - Labels shown exactly as entered; never auto-convert to upper case.
 - Function Sets section shows only sets the part uses (plus the selected one).
 - Test real page with Playwright headless Chromium (/tmp/pwvenv), not user's browser.
+- Workflow: change, validate in Playwright, iterate until effective, then push.
