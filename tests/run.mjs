@@ -273,7 +273,7 @@ await test("No Remapping badge removed; GND pad is Pin 0 (QFN centre, 2-sided bo
   const yOf = label => Math.min(...[...svg.matchAll(new RegExp(`y="([0-9.]+)"[^>]*>${label}</text>`, "g"))].map(m => +m[1]));
   assert(svg.includes(">0</text>") && !svg.includes(">*</text>"), "2-sided pin 0 labelled 0");
   assert(yOf("GND") > yOf("PB1"), "2-sided GND bottom row below last pin pair");
-  // narrow band + dashed connector + circled 0 on the line, +44 gap
+  // narrow band + dashed connector + circled 0 on the line, derived gap
   const band = svg.match(/data-pin0-band="1" x="([\d.]+)" y="([\d.]+)" width="([\d.]+)"/);
   assert(band, "narrow pin0 band present");
   assert.equal(+band[3], 150 + 28, "narrow band = chip + 14 each side");
@@ -283,8 +283,10 @@ await test("No Remapping badge removed; GND pad is Pin 0 (QFN centre, 2-sided bo
   assert(line, "dashed connector present");
   const circle = svg.match(/data-pin0-circle="1" cx="([\d.]+)" cy="([\d.]+)" r="24"/);
   assert(circle && +circle[1] === +line[1], "circled 0 on the line");
-  assert(+circle[2] > +line[2] + 24 && +circle[2] < +line[4] - 24, "circle fits between body and chip");
-  assert.equal(+svg.match(/data-pin0-band-top="([\d.]+)"/)[1] - +line[2], 44, "+44 gap body bottom -> band");
+  assert(+circle[2] - 24 >= +line[2] + 15, "circle >=15 clear of body");
+  assert(+circle[2] + 24 <= +line[4] - 15, "circle >=15 clear of chip");
+  assert(+circle[2] + 24 <= +band[2] - 8, "circle 8 clear of narrow band");
+  assert.equal(+svg.match(/data-pin0-band-top="([\d.]+)"/)[1] - +line[2], 73, "derived gap body bottom -> band (64 + chip inset 9)");
   const hidden = structuredClone(s); hidden.showGndPad = false;
   assert(!renderSVG(hidden).includes(">0</text>"), "GND pad toggle hides Pin 0");
   const noBands = structuredClone(s); noBands.showPinBands = false;

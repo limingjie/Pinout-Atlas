@@ -347,9 +347,12 @@ export function renderSVG(state, opts = {}) {
   const leadY = i => leadYs[i];
   const bodyBottom = pairTop[rows - 1] + pairH[rows - 1];
   const bandBottom = bodyBottom - 8, bandTop = pairTop[0] + 8;
-  // Pin 0 bottom row: +44 gap below the last pin band so the circled 0
-  // (r24) sits cleanly on the dashed connector between body and chip.
-  const gndBandTop = gndBottom ? bandBottom + 44 : 0;
+  // Pin 0 bottom row: gap below the last pin band derived from the
+  // circled 0 (r24) on the dashed connector. With chip inset
+  // d=(LINE_H-CHIP_H)/2, gap=64+d puts the circle bottom exactly 8
+  // above the narrow band and >=15 clear of body and chip.
+  const gndGap = 64 + (LINE_H - CHIP_H) / 2;
+  const gndBandTop = gndBottom ? bandBottom + gndGap : 0;
   const gndCy = gndBottom ? gndBandTop + LINE_H / 2 : 0;
   const pinoutBottom = gndBottom ? gndBandTop + LINE_H : bandBottom;
   const showFoot = state.showFootprint !== false;
