@@ -4,7 +4,7 @@ import { encodeState, decodeState } from "./codec.js";
 
 const $ = id => document.getElementById(id);
 let state = structuredClone(GENERIC_EXAMPLE);
-let view = "full", query = "", linkTimer = null, selectedSet = 0;
+let view = "full", query = "", linkTimer = null, selectedSet = 0, skipStatusOnce = false;
 let layoutPct = 100 / 6; // Package column % of Layout diagram (from chart geometry)
 
 const COLORS = [...new Set([ // predefined colors for bg / text dropdowns
@@ -121,7 +121,8 @@ function render() {
     const frag = await encodeState({ ...state, view });
     window.history.replaceState(null, "", "#" + frag);
     try { localStorage.setItem("draft", JSON.stringify({ frag, state, view })); } catch {}
-    $("status").textContent = `Share link ready (${frag.length} chars) — nothing is stored on a server.`;
+    if (skipStatusOnce) skipStatusOnce = false; // keep the incomplete-link warning
+    else $("status").textContent = `Share link ready (${frag.length} chars) — nothing is stored on a server.`;
   }, 350);
 }
 
@@ -1100,7 +1101,8 @@ $("copyMd").addEventListener("click", async () => {
   }
   if (location.hash.length > 4) {
     try { load(await decodeState(location.hash)); return; }
-    catch { $("status").textContent = "That link looks incomplete — showing the catalogue instead."; }
+    catch { $("shareStep").open = true; skipStatusOnce = true; // status lives in Share — open it so the warning is seen
+      $("status").textContent = "That link looks incomplete — showing the catalogue instead."; }
   }
   load(GENERIC_EXAMPLE); // default: generic example, no specific part
 })();

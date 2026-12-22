@@ -13,7 +13,6 @@ document.documentElement.dataset.theme=t==="auto"?(matchMedia("(prefers-color-sc
 <body>
 <header>
   <div class="brand"><span class="badge">PINOUT</span> <strong>Atlas</strong></div>
-  <span class="muted">Free for anyone to use — the link is the file, nothing is stored.</span>
   <button id="themeBtn" type="button" title="Editor Theme: Auto (click for Light)" aria-pressed="false">◐ Auto</button>
   <button id="densityBtn" type="button" title="Toggle compact / comfortable density">Compact</button>
     <input id="query" type="search" placeholder="🔍 Highlight: name or set, e.g. UART, Timer…">
@@ -24,7 +23,6 @@ document.documentElement.dataset.theme=t==="auto"?(matchMedia("(prefers-color-sc
 <main>
   <section id="chartWrap">
     <div id="chart" aria-label="Pinout chart"></div>
-    <p id="status" class="muted"></p>
   </section>
   <div id="splitter" title="Drag to resize"></div>
 
@@ -117,7 +115,7 @@ document.documentElement.dataset.theme=t==="auto"?(matchMedia("(prefers-color-sc
         <label class="field"><span>Height</span><input id="chipH" type="number" min="36" max="80" step="2"></label>
       </div>
     </details>
-    <details class="step">
+    <details class="step" id="shareStep">
       <summary><span>6</span> Share</summary>
       <div class="shareGrid">
         <button id="copyLink">Copy Editor Link</button>
@@ -126,9 +124,11 @@ document.documentElement.dataset.theme=t==="auto"?(matchMedia("(prefers-color-sc
         <button id="dlPng">Download PNG</button>
         <button id="dlJson">Download JSON</button>
       </div>
+      <p id="status" class="muted" aria-live="polite"></p>
       <p class="muted">The link encodes the whole pinout (<code>#p2.…</code>) —
         it is the source of truth. Always verify against the datasheet.</p>
     </details>
+    <footer class="panelFooter muted">Free for anyone to use — the link is the file, nothing is stored.</footer>
   </aside>
 </main>
 <script type="module" src="js/app.js"></script>
