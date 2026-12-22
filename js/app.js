@@ -18,17 +18,18 @@ const setOf = name => (state.sets || []).find(s => s.name === name)
   || { name, bg:"#78909c", fg:"#ffffff" };
 
 /* Undo/redo: snapshot state on every change (typing coalesced) */
-let history = [], historyIdx = -1, restoring = false, lastSnapAt = 0;
+let caret = null;
+let history = [], historyIdx = -1, restoring = false, lastSnapAt = 0, caretHistory = [];
 function snapshot() {
   if (restoring) return;
   const json = JSON.stringify(state), now = Date.now();
   if (history[historyIdx] === json) return;
   if (now - lastSnapAt < 700 && historyIdx === history.length - 1 && historyIdx > 0)
-    history[historyIdx] = json;               // coalesce rapid typing
+  { history[historyIdx] = json; caretHistory[historyIdx] = caret ? {...caret} : null; }
   else {
     history = history.slice(0, historyIdx + 1);
-    history.push(json);
-    if (history.length > 100) history.shift();
+    history.push(json); caretHistory.push(caret ? {...caret} : null);
+    if (history.length > 100) { history.shift(); caretHistory.shift(); }
     historyIdx = history.length - 1;
   }
   lastSnapAt = now;
@@ -41,7 +42,7 @@ function syncUndoButtons() {
 function restore(idx) {
   if (idx < 0 || idx >= history.length) return;
   historyIdx = idx; restoring = true;
-  state = normalizeState(JSON.parse(history[idx]));
+  state = normalizeState(JSON.parse(history[idx])); caret = caretHistory[idx] ? {...caretHistory[idx]} : caret;
   closePopup(); buildEditor();
   restoring = false; syncUndoButtons();
 }
@@ -227,7 +228,6 @@ function buildSets() {
    holding one slot. Add: pick the function set from the dropdown first,
    then type the label inside the chip; Enter commits and opens the next. */
 let popupEl = null;
-let caret = null; // {pin, ri, ci} insertion point in a pin row, like a text cursor
 function closePopup() { popupEl?.remove(); popupEl = null; }
 document.addEventListener("pointerdown", e => {
   if (popupEl && !popupEl.contains(e.target)) closePopup();
