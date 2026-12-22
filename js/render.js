@@ -285,7 +285,7 @@ export function renderSVG(state, opts = {}) {
   for (const pin of active) for (const ln of linesOf(pin)) {
     const cols = ln.fns.reduce((m,f)=>Math.max(m,f.col+1),0);
     const commentCols = ln.comment
-      ? Math.max(1, Math.ceil((Math.max(150, ln.comment.length * 19 + 36) + GAP) / PITCH())) : 0;
+      ? Math.max(1, Math.ceil((CHIP_W + GAP) / PITCH())) : 0;
     maxExtent = Math.max(maxExtent, cols + commentCols);
   }
   const contentX = Math.max(24, fn0 - (maxExtent - 1) * PITCH());
@@ -307,7 +307,7 @@ export function renderSVG(state, opts = {}) {
     lines.forEach((ln, li) => {
       const fill = lines.length > 1 && li % 2 === 0 ? "#d9d9d9" : "#e6e6e6";
       const cols = Math.max(1, ln.fns.reduce((m,f)=>Math.max(m,f.col+1),0));
-      const cw = ln.comment ? Math.max(150, ln.comment.length * 19 + 36) + 14 : 0;
+      const cw = ln.comment ? CHIP_W + 14 : 0;
       const ext = Math.max((bandEndL - fn0 - CHIP_W) + CHIP_W + (cols - 1) * PITCH() + cw + 14, badgeReserve * BP + 60);
       const ex0 = side === "L" ? Math.max(bx0, bandEndL - ext) : bx0;
       const ex1 = side === "L" ? bx1 : Math.min(bx1, W - bandEndL + ext);
@@ -324,9 +324,9 @@ export function renderSVG(state, opts = {}) {
         out.push(chip(fnX(fn.col), cy, fn, query && !(fn.label.toLowerCase().includes(query) || (fn.cat||"").toLowerCase().includes(query))));
       }
       if (ln.comment) {
-        const w = Math.max(150, ln.comment.length * 19 + 36);
+        const w = CHIP_W;
         const x = side === "L" ? fnX(lastCol + 1) + CHIP_W - w : fnX(lastCol + 1);
-        out.push(`<rect x="${x}" y="${cy-27}" width="${w}" height="54" rx="10" fill="#fff" stroke="#bbb" stroke-width="2"/>` +
+        out.push(`<rect x="${x}" y="${cy-CHIP_H/2}" width="${w}" height="${CHIP_H}" rx="10" fill="#fff" stroke="#bbb" stroke-width="2"/>` +
           `<text x="${x+w/2}" y="${cy+13}" text-anchor="middle" font-family="${FONT}" font-size="${Math.round(36*TS)}" fill="#555">${esc(ln.comment)}</text>`);
       }
     });
