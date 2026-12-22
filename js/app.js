@@ -321,7 +321,7 @@ function clearDropMarks() {
     .forEach(el => el.classList.remove("dropTarget", "dropBefore", "dropAfter"));
 }
 function attachBlockInteraction(el, { badge = false, canRemove = true,
-    edit, duplicate, remove, drop, dragOver } = {}) {
+    edit, duplicate, remove, drop, dragOver, dragStart, dragCancel } = {}) {
   el.classList.add("blkInteract", badge ? "badgeEars" : "stripBlock");
   if (!canRemove) el.classList.add("noRemove");
   for (const [cls, glyph] of [["dup", "⧉"], ["del", "×"]]) {
@@ -362,8 +362,11 @@ function attachBlockInteraction(el, { badge = false, canRemove = true,
       if (Math.hypot(e.clientX - press.x, e.clientY - press.y) < 4) return;
       press.active = true;
       closePopup();
+      document.querySelectorAll(".blkGhost").forEach(g => g.remove());
+      dragStart?.();
       const ghost = el.cloneNode(true);
-      ghost.classList.add("blkGhost"); ghost.classList.remove("sel");
+      ghost.classList.add("blkGhost");
+      ghost.classList.remove("sel", "setDragHidden", "dragSource");
       ghost.removeAttribute("id");
       ghost.style.width = press.w + "px"; ghost.style.height = press.h + "px";
       document.body.appendChild(ghost);
@@ -379,7 +382,7 @@ function attachBlockInteraction(el, { badge = false, canRemove = true,
     if (!press || e.pointerId !== press.id) return;
     const was = press;
     cleanup();
-    if (cancelled || was.cancelled) return;
+    if (cancelled || was.cancelled) { if (was.active) dragCancel?.(); return; }
     if (!was.active) {
       if (was.zone === "dup") duplicate?.();
       else if (was.zone === "del") remove?.();
@@ -390,7 +393,8 @@ function attachBlockInteraction(el, { badge = false, canRemove = true,
   el.addEventListener("pointercancel", e => finish(e, true));
   el.addEventListener("keydown", e => {
     if (e.key === "Escape" && press?.active) {
-      press.cancelled = true; cleanup(); e.preventDefault(); e.stopPropagation();
+      press.cancelled = true; cleanup(); dragCancel?.();
+      e.preventDefault(); e.stopPropagation();
     } else if (e.key === "Enter") {
       e.preventDefault(); e.stopPropagation(); edit?.();
     } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "d") {
@@ -444,28 +448,57 @@ function buildSets() {
         selectedSet = Math.min(i, state.sets.length - 1);
         closePopup(); buildSets(); buildPins(); render(); refocus();
       },
-      dragOver: (x, y) => {
-        clearDropMarks();
-        const t = document.elementFromPoint(x, y)?.closest?.(".setChip[data-i]");
-        if (t && t !== b) {
-          const r = t.getBoundingClientRect();
-          t.classList.add(x < r.left + r.width / 2 ? "dropBefore" : "dropAfter");
-        } else if (document.elementFromPoint(x, y)?.closest?.("#setChips"))
-          wrap.classList.add("dropTarget");
+      // Live sortable: a dashed placeholder occupies the exact slot the
+      // set will land in and the other chips shift around it, so the
+      // ghost never just overlaps a chip with a hidden 3px mark.
+      // Only used+selected sets are visible; on drop the visible order
+      // is written back into the visible slots of state.sets (hidden
+      // sets keep their slots), so legend order = chip order exactly.
+      dragStart: () => {
+        const ph = document.createElement("div");
+        ph.className = "setDropPlaceholder"; ph.dataset.forI = i;
+        ph.textContent = set.name;
+        b.after(ph);
+        b.classList.add("setDragHidden");
       },
+      dragOver: (x, y) => {
+        const ph = wrap.querySelector(".setDropPlaceholder");
+        if (!ph) return;
+        const chips = [...wrap.querySelectorAll(".setChip[data-i]")]
+          .filter(c => c !== b);
+        let before = null;
+        for (const c of chips) {
+          const r = c.getBoundingClientRect();
+          if (y < r.top || (y <= r.bottom && x < r.left + r.width / 2)) {
+            before = c; break;
+          }
+        }
+        const addBtn = wrap.querySelector(".addSet");
+        if (before) { if (ph.nextSibling !== before) wrap.insertBefore(ph, before); }
+        else if (ph.nextSibling !== addBtn) wrap.insertBefore(ph, addBtn);
+      },
+      dragCancel: () => buildSets(),
       drop: (x, y) => {
-        const t = document.elementFromPoint(x, y)?.closest?.(".setChip[data-i]");
-        let at;
-        if (t && t !== b) {
-          const r = t.getBoundingClientRect();
-          at = +t.dataset.i + (x < r.left + r.width / 2 ? 0 : 1);
-        } else if (document.elementFromPoint(x, y)?.closest?.("#setChips"))
-          at = state.sets.length;
-        else return; // dropped outside: cancel, nothing moves
+        const ph = wrap.querySelector(".setDropPlaceholder");
+        if (!ph) return;
+        const wr = wrap.getBoundingClientRect();
+        if (x < wr.left - 24 || x > wr.right + 24 ||
+            y < wr.top - 24 || y > wr.bottom + 24) {
+          buildSets(); return; // dropped outside: cancel, nothing moves
+        }
+        // New visible order = DOM order with the placeholder as the
+        // moved set; the source chip itself is excluded.
+        const visibleSlots = [...wrap.querySelectorAll(".setChip[data-i]")]
+          .map(c => +c.dataset.i);
+        const newVisible = [];
+        for (const node of wrap.children) {
+          if (node === ph) newVisible.push(i);
+          else if (node !== b && node.dataset?.i != null)
+            newVisible.push(+node.dataset.i);
+        }
         const selectedObj = state.sets[selectedSet];
-        const [moved] = state.sets.splice(i, 1);
-        if (i < at) at--;
-        state.sets.splice(at, 0, moved);
+        const objs = newVisible.map(k => state.sets[k]);
+        visibleSlots.forEach((slot, k) => { state.sets[slot] = objs[k]; });
         selectedSet = state.sets.indexOf(selectedObj);
         buildSets(); render(); refocus();
       },

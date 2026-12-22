@@ -496,6 +496,10 @@ await test("unified block interaction statics: strips, Mickey ears, drag thresho
   assert(css.includes(".badgeEars .blkZone{top:-8px;width:16px;height:16px;border-radius:50%"),
     "badge: 16px Mickey ears straddling top corners");
   assert(!/\.blkZone\{[^}]*transition/.test(css), "overlay instant, no animation");
+  assert(js.includes("setDropPlaceholder") && js.includes("visibleSlots"),
+    "set drag: live placeholder, visible order written to visible slots (legend order)");
+  assert(css.includes(".setDropPlaceholder{width:80px"),
+    "set drop placeholder is one 80x22 slot");
 });
 
 /* ---- Stage 2: JSON v1 + p3 exhaustive round-trips ---- */
