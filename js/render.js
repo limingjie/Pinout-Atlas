@@ -4,6 +4,7 @@
 import { pkgById, DEFAULT_SETS, LEAD_COLORS, PKG_COLORS, activePins } from "./data.js";
 import { DEFAULT_SPACING } from "./format.js";
 import { themeByIndex, themeSetColor, mix } from "./themes.js";
+import { brandGroup } from "./brand.js";
 export { THEMES } from "./themes.js";
 export { LEAD_COLORS, PKG_COLORS };
 
@@ -541,19 +542,16 @@ export function renderSVG(state, opts = {}) {
   const specBlockH = specLines.length ? specFs + (specLines.length - 1) * specLineH : 0;
   const legendSpecH = legendH + (legendH && specBlockH ? SP.legendSpecGap : 0) + specBlockH;
   const footerH = Math.max(footH, legendSpecH);
-  // Chart brand: small muted chip mark + "Pinout Atlas", bottom centre,
-  // no URL (Display toggle, default on). Font ~1.8% of chart width.
-  // Fits inside the existing bottom margin at default spacing, so the
-  // chart size does not change; only a too-small bottom margin grows,
-  // by exactly the shortfall.
+  // Chart brand: B2 wordmark (I resistor, O chip) top-left, no URL
+  // (Display toggle, default on). Font ~1.8% of chart width, shrunk to
+  // fit the top margin so chart size never changes.
   const showBrand = state.showBrand !== false;
-  const brandFs = Math.max(18, Math.min(72, Math.round((contentW + sideMargin * 2) * 0.018)));
-  const brandExtra = showBrand ? Math.max(0, brandFs + 20 - SP.bottom) : 0;
+  const brandFs = Math.max(14, Math.min(72, Math.round((contentW + sideMargin * 2) * 0.018), SP.top - 12));
   // legend+spec block vertically centred in the footer area beside the
   // package (footer height = max(package, legend+spec), so this is 0
   // whenever legend+spec is the taller column)
   const legendSpecY = footY + (footerH - legendSpecH) / 2;
-  const H = Math.ceil((footerH ? footY + footerH + SP.bottom : pinoutBottom + SP.bottom) + brandExtra);
+  const H = Math.ceil(footerH ? footY + footerH + SP.bottom : pinoutBottom + SP.bottom);
   const cropX0 = contentX - sideMargin, cropW0 = W - cropX0 * 2;
   const titleY = SP.top + titleFs * 0.72;
   const out = [`<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">`,
@@ -697,18 +695,10 @@ export function renderSVG(state, opts = {}) {
   const specAnchor = lpos === "left" ? "start" : lpos === "right" ? "end" : "middle";
   specLines.forEach((line, i) =>
     out.push(`<text x="${specX.toFixed(0)}" y="${(specTop + specFs * 0.72 + i * specLineH).toFixed(1)}" text-anchor="${specAnchor}" font-family="${fontOf(state,'spec')}" font-weight="${boldOf(state,'spec')}" font-size="${specFs}" fill="${THEME.ink}">${esc(line)}</text>`));
-  if (showBrand) { // centred as one unit: icon + gap + text (0.55em/char est.)
-    const fs = brandFs, totalW = fs * 8, x0 = W / 2 - totalW / 2;
-    const pb = Math.max(10, Math.min(34, (SP.bottom + brandExtra - fs) / 2));
-    const y0 = H - pb - fs, k = fs / 64, c = THEME.muted;
-    const r = (x, y, w, h, fill = c, extra = "") =>
-      `<rect x="${(x0 + x * k).toFixed(1)}" y="${(y0 + y * k).toFixed(1)}" width="${(w * k).toFixed(1)}" height="${(h * k).toFixed(1)}" fill="${fill}"${extra}/>`;
-    const pins = [15.5, 29.5, 43.5].map(v =>
-      r(v, 10, 5, 7) + r(v, 47, 5, 7) + r(10, v, 7, 5) + r(47, v, 7, 5)).join("");
-    out.push(`<g data-brand="1" opacity=".92">${pins}` +
-      r(17, 17, 30, 30, c, ` rx="${(4 * k).toFixed(1)}"`) +
-      `<circle cx="${(x0 + 24 * k).toFixed(1)}" cy="${(y0 + 24 * k).toFixed(1)}" r="${(4 * k).toFixed(1)}" fill="${THEME.bg}"/>` +
-      `<text x="${(x0 + fs * 1.4).toFixed(1)}" y="${(y0 + fs / 2).toFixed(1)}" dominant-baseline="central" font-family="${FONT}" font-weight="600" font-size="${fs}" fill="${c}">Pinout Atlas</text></g>`);
+  if (showBrand) { // top-left corner, inside top margin, title stays centred
+    const fs = brandFs, x0 = cropX0 + 20, base = Math.min(SP.top - 6, fs + 8);
+    out.push(`<g data-brand="1" font-family="${FONT}">` +
+      brandGroup(x0, base, fs, { ink: THEME.ink, hole: THEME.bg }) + `</g>`);
   }
   out.push("</svg>");
   // Crop: symmetric, side margin exactly spacing.side on both sides.

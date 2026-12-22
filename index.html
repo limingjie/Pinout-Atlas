@@ -15,20 +15,22 @@ document.documentElement.dataset.theme=t==="auto"?(matchMedia("(prefers-color-sc
 </head>
 <body>
 <header>
-  <div class="brand"><img class="brandIcon" src="favicon.svg" alt="" width="26" height="26"><span class="badge">PINOUT</span> <strong class="brandWord">Atlas</strong></div>
+  <div class="brand" role="img" aria-label="Pinout Atlas"><span id="brandMark" aria-hidden="true"></span></div>
   <span class="navDiv" aria-hidden="true"></span>
   <div class="titleSpec" title="Part / Spec / Package">
     <b id="navTitle">EXAMPLE</b>
     <div class="navSpec" id="navSpec"></div>
   </div>
-  <div class="navRight">
-    <button id="themeBtn" type="button" title="Editor Theme: Auto (click for Light)" aria-pressed="false">◐ Auto</button>
-    <span id="examples"><button id="examplesBtn" type="button">Examples ▾</button><span id="examplesMenu" hidden></span></span>
-    <input id="query" type="search" placeholder="🔍 Highlight: name or set, e.g. UART, Timer…">
-    <button id="densityBtn" type="button" title="Toggle compact / comfortable density">Compact</button>
-    <button id="panelBtn" type="button" title="Read-Only: distraction-free chart (Ctrl/⌘+\)" aria-pressed="false">👁 Read-Only</button>
-  </div>
-  <button id="editBtn" type="button" title="Back to Editor (Esc or Ctrl/⌘+\)">✎ Edit</button>
+  <nav class="navRight" aria-label="Editor">
+    <span id="examples"><button id="examplesBtn" class="navBtn navLabel" type="button" title="Examples">Examples ▾</button><span id="examplesMenu" hidden></span></span>
+    <span class="highlightWrap"><button id="queryBtn" class="navBtn" type="button" title="Highlight: Name or Set" aria-label="Highlight"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 5 5"/></svg></button><input id="query" type="search" placeholder="Highlight: name or set…" aria-label="Highlight: name or set" hidden></span>
+    <span class="navSep" aria-hidden="true"></span>
+    <button id="densityBtn" class="navBtn" type="button" title="Density: Compact (click for Comfortable)" aria-label="Density: Compact" aria-pressed="false"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 3v18M2 5l2-2 2 2M2 19l2 2 2-2"/><path class="densRows" d="M10 7h10M10 12h10M10 17h10"/></svg></button>
+    <button id="themeBtn" class="navBtn navGlyph" type="button" title="Editor Theme: Auto (click for Light)" aria-label="Editor Theme: Auto" aria-pressed="false">◐</button>
+    <span class="navSep" aria-hidden="true"></span>
+    <button id="panelBtn" class="navBtn" type="button" title="Read-Only: distraction-free chart (Ctrl/⌘+\)" aria-label="Read-Only" aria-pressed="false"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 3.5 20.5 7 9 18.5H5.5V15Z"/><path d="m14.5 6 3.5 3.5"/><path d="M4 4l16 16"/></svg></button>
+    <button id="editBtn" class="navBtn" type="button" title="Edit (Esc or Ctrl/⌘+\)" aria-label="Edit"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 3.5 20.5 7 9 18.5H5.5V15Z"/><path d="m14.5 6 3.5 3.5"/></svg></button>
+  </nav>
 </header>
 
 <main>
@@ -130,7 +132,7 @@ document.documentElement.dataset.theme=t==="auto"?(matchMedia("(prefers-color-sc
       <div class="brandRow">
         <span>Chart Brand</span>
         <button type="button" class="tog brandTog" data-show="brand" role="switch" aria-checked="true" title="Show/Hide Pinout Atlas Brand on Chart"><span class="sw"></span></button>
-        <span class="muted">small “Pinout Atlas” at chart bottom centre, no URL</span>
+        <span class="muted">Pinout Atlas brand at chart top-left, no URL</span>
       </div>
       <h3 class="fontsHead"><span>Fonts</span><span class="fontsBtns"><button id="localFonts" type="button" class="miniBtn" title="Load Fonts Installed on This Computer">System Fonts</button><button id="resetFonts" type="button" class="miniBtn" title="Reset Fonts to Defaults">Reset</button></span></h3>
       <div id="fontRows"></div>

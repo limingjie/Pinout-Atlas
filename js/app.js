@@ -3,8 +3,14 @@ import { renderSVG, renderPackagePreview, LEAD_COLORS, PKG_COLORS } from "./rend
 import { encodeState, decodeState } from "./codec.js";
 import { canonicalizeState, jsonV1Text, parseJsonV1, migrateLegacyState, DEFAULT_SPACING } from "./format.js";
 import { THEMES } from "./themes.js";
+import { brandGroup } from "./brand.js";
 
 const $ = id => document.getElementById(id);
+{ // B2 wordmark in nav (always, incl. Read-Only: it is our IP)
+  const fs = 22;
+  $("brandMark").innerHTML = `<svg viewBox="0 0 ${fs * 7.1} ${fs}" width="${fs * 7.1}" height="${fs}" font-family="system-ui,sans-serif" aria-hidden="true">` +
+    brandGroup(2, fs - 3, fs, { ink: "currentColor", hole: "var(--card)" }) + `</svg>`;
+}
 let state = canonicalizeState(structuredClone(GENERIC_EXAMPLE));
 let prevPkg = state.pkg; // editor-only: seeds Custom package, never saved
 let startupResolved = false; // draft writes wait until startup load decides
@@ -1126,6 +1132,12 @@ for (const [id, key] of [["cpPins","pins"],["cpBodyW","bodyW"],["cpBodyL","bodyL
 $("noRemapView").addEventListener("change", e =>
   load({ ...state, view: e.target.checked ? "full" : "no-remap" }));
 $("query").addEventListener("input", e => { query = e.target.value; render(); });
+{ const q = $("query"), qb = $("queryBtn");
+  qb.addEventListener("click", () => { q.hidden = false; qb.hidden = true; q.focus(); });
+  const collapse = () => { if (!q.value) { q.hidden = true; qb.hidden = false; } };
+  q.addEventListener("blur", collapse);
+  q.addEventListener("keydown", e => { if (e.key === "Escape") { q.value = ""; query = ""; render(); q.blur(); } });
+}
 $("footW").addEventListener("input", e => {
   const st = state.style = state.style || {}, v = parseFloat(e.target.value);
   if (v > 0) { st.footW = v; render(); } // blank handled on change -> Auto
@@ -1347,7 +1359,11 @@ document.querySelectorAll("details.step").forEach(step => {
   const btn = $("densityBtn");
   const apply = comfy => {
     document.body.classList.toggle("comfortable", comfy);
-    btn.textContent = comfy ? "Comfortable" : "Compact";
+    btn.title = `Density: ${comfy ? "Comfortable" : "Compact"} (click for ${comfy ? "Compact" : "Comfortable"})`;
+    btn.setAttribute("aria-label", `Density: ${comfy ? "Comfortable" : "Compact"}`);
+    btn.setAttribute("aria-pressed", String(comfy));
+    btn.querySelector(".densRows")?.setAttribute("d",
+      comfy ? "M10 5h10M10 12h10M10 19h10" : "M10 7h10M10 12h10M10 17h10");
     localStorage.setItem("density", comfy ? "comfortable" : "compact");
   };
   apply(localStorage.getItem("density") === "comfortable");
@@ -1376,7 +1392,7 @@ document.querySelectorAll("details.step").forEach(step => {
 {
   const btn = $("themeBtn"), mq = matchMedia("(prefers-color-scheme: dark)");
   const order = ["auto", "light", "dark"];
-  const label = { auto: "◐ Auto", light: "☀ Light", dark: "☾ Dark" };
+  const label = { auto: "◐", light: "☀", dark: "☾" };
   const apply = pref => {
     document.documentElement.dataset.themePref = pref;
     document.documentElement.dataset.theme =
@@ -1386,6 +1402,7 @@ document.querySelectorAll("details.step").forEach(step => {
       (pref === "auto" ? ` (system: ${mq.matches ? "Dark" : "Light"})` : "") +
       ` — click for ${order[(order.indexOf(pref) + 1) % 3]}`;
     btn.setAttribute("aria-pressed", String(pref !== "auto"));
+    btn.setAttribute("aria-label", `Editor Theme: ${pref[0].toUpperCase() + pref.slice(1)}`);
     try { localStorage.setItem("uiTheme", pref); } catch {}
   };
   apply(localStorage.getItem("uiTheme") || "auto");

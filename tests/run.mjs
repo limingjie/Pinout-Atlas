@@ -353,17 +353,17 @@ await test("EP: property on existing packages, codec flag, Pin 0 synthesis, foot
   const mb = renderSVG(multi).match(/data-pin0-band="1" x="[\d.]+" y="[\d.]+" width="([\d.]+)"/);
   assert.equal(+mb[1], 2 * 150 + 14 + 28, "multi-chip band widens");
 });
-await test("chart brand: bottom centre, default on, ~1.8% width, zero height change, codec bit 32", async () => {
+await test("chart brand: B2 top-left, default on, ~1.8% width, zero height change, codec bit 32", async () => {
   const s = canonicalizeState(structuredClone(GENERIC_EXAMPLE));
   const on = renderSVG(s);
-  assert(on.includes('data-brand="1"') && on.includes(">Pinout Atlas</text>"), "brand on by default");
+  assert(on.includes('data-brand="1"') && on.includes('data-brand-mark="1"'), "brand on by default");
   assert(!/limingjie|github\.io/.test(on), "no URL on chart");
   const fs = +on.match(/data-brand-fs="(\d+)"/)[1];
   const cropW = +on.match(/viewBox="-?\d+ 0 (\d+)/)[1];
   assert(Math.abs(fs / cropW - 0.018) < 0.002, `brand fs ${fs} ~1.8% of ${cropW}`);
-  const cx = +on.match(/data-content-x="(\d+)"/)[1], cw = +on.match(/data-content-w="(\d+)"/)[1];
-  const textX = +on.match(/<text x="([\d.]+)"[^>]*>Pinout Atlas<\/text>/)[1];
-  assert(Math.abs(textX + 2.6 * fs - (cx + cw / 2)) < 1, "brand group centred");
+  const bx = +on.match(/data-brand="1"[^>]*><g data-brand-mark="1"><text x="([\d.-]+)"/)[1];
+  const cropX = +on.match(/viewBox="(-?\d+) 0/)[1];
+  assert(Math.abs(bx - (cropX + 20)) < 1, "brand at top-left corner");
   const off = structuredClone(s); off.showBrand = false;
   const offSvg = renderSVG(off);
   assert(!offSvg.includes('data-brand="1"'), "brand toggle off hides it");
@@ -371,12 +371,11 @@ await test("chart brand: bottom centre, default on, ~1.8% width, zero height cha
     "zero chart height change at default spacing");
   assert.equal(on.match(/width="(\d+)"/)[1], offSvg.match(/width="(\d+)"/)[1],
     "zero chart width change");
-  // too-small bottom margin grows by exactly the shortfall, no more
-  const tight = structuredClone(s); tight.style = { ...tight.style, spacing: { ...tight.style.spacing, bottom: 0 } };
+  const tight = structuredClone(s); tight.style = { ...tight.style, spacing: { ...tight.style.spacing, bottom: 0, top: 20 } };
   const tightOff = structuredClone(tight); tightOff.showBrand = false;
-  const dh = +renderSVG(tight).match(/height="(\d+)"/)[1] -
-             +renderSVG(tightOff).match(/height="(\d+)"/)[1];
-  assert.equal(dh, fs + 20, "minimal growth = brand height + clearances");
+  assert.equal(renderSVG(tight).match(/height="(\d+)"/)[1],
+               renderSVG(tightOff).match(/height="(\d+)"/)[1],
+    "brand fits top margin, zero height change even when tight");
   // codec: bit 32 = brand OFF (default on)
   assert(!(pack(s)[7] & 32), "brand on: bit 32 clear");
   assert(pack(off)[7] & 32, "brand off: bit 32 set");
@@ -389,10 +388,16 @@ await test("nav, favicon, native spinner statics", () => {
   const css = fs.readFileSync(new URL("../css/style.css", import.meta.url), "utf8");
   for (const id of ["navTitle","navSpec","editBtn","panelBtn","themeBtn","densityBtn","query","examplesBtn"])
     assert(html.includes(`id="${id}"`), "nav control " + id);
-  assert(html.includes("Read-Only") && html.includes("✎ Edit"), "Read-Only / Edit naming");
+  assert(html.includes('aria-label="Read-Only"') && html.includes('aria-label="Edit"'), "pen-slash Read-Only / pen Edit");
+  assert(!html.includes("👁"), "no scary eye");
+  const order = ["examplesBtn","queryBtn","densityBtn","themeBtn","panelBtn","editBtn"]
+    .map(id => html.indexOf(`id="${id}"`));
+  assert(order.every((v,i) => v >= 0 && (i === 0 || v > order[i-1])), "nav order Examples Highlight Density Theme ReadOnly");
+  assert(html.includes('id="brandMark"'), "B2 brand mark in nav");
   assert(html.includes('rel="icon" href="favicon.svg"'), "favicon svg link");
   assert(html.includes('rel="apple-touch-icon" href="apple-touch-icon.png"'), "apple touch icon");
-  assert(html.includes('src="favicon.svg"'), "nav icon reuses favicon");
+  const fav = fs.readFileSync(new URL("../favicon.svg", import.meta.url), "utf8");
+  assert(fav.includes("<circle") && !fav.includes('width="64" height="64" rx'), "favicon round O chip, no square bg");
   assert(html.includes('data-show="brand"'), "Chart Brand switch in Display");
   assert(html.includes('id="openJson"') && html.includes('id="openJsonFile"'), "Open JSON in Share");
   assert(html.includes("#p3."), "Share text says p3");
