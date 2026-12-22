@@ -480,3 +480,7 @@ input.badgeInput{border-radius:5px!important;width:auto!important;height:auto!im
 .layoutChart .posR{right:12px;transform:translate(50%,-50%) rotate(90deg)}
 .layoutChart .spMirror{display:flex;align-items:center;justify-content:center;padding:0;line-height:1}
 .layoutChart.narrow .spMirror{width:36px!important}
+/* Every Layout input (diagram fields, mirrored side margin, Package Size
+   number) is exactly the same W x H: 42x22, 36x22 in narrow view. */
+.layoutChart input.sp,.layoutChart .spMirror,.sizeRow #footW{width:42px!important;height:22px!important;padding:0!important;box-sizing:border-box}
+.layoutChart.narrow input.sp,.layoutChart.narrow .spMirror,.layoutChart.narrow + .sizeRow #footW{width:36px!important;height:22px!important}
