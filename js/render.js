@@ -289,7 +289,7 @@ export function renderSVG(state, opts = {}) {
       ? Math.max(1, Math.ceil((CHIP_W + GAP) / PITCH())) : 0;
     maxExtent = Math.max(maxExtent, cols + commentCols);
   }
-  const contentX = Math.max(24, fn0 - (maxExtent - 1) * PITCH());
+  const contentX = Math.max(24, fn0 - (maxExtent - 1) * PITCH() - 14);
   if (view !== "full" && state.showNoRemapBadge !== false)
     out.push(`<rect x="${W-contentX-445}" y="24" width="445" height="72" rx="12" fill="#e8e8e8" stroke="#111" stroke-width="3" stroke-dasharray="12 8"/>` +
       `<text x="${W-contentX-222}" y="76" text-anchor="middle" font-family="${FONT}" font-size="58" fill="#111">No Remapping</text>`);
