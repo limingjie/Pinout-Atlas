@@ -395,3 +395,6 @@ details.step>*:last-child{margin-bottom:0!important}
 .fnRow .fnChip.commentChip{width:80px;min-width:80px;flex:0 0 80px;box-sizing:border-box}
 #pkgPreview{display:flex;justify-content:center}
 #pkgPreview svg{display:block;margin:0 auto}
+.fnRow{align-items:center}
+.fnRow .fnChip{display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box}
+.fnRow .fnChip:not(.badgeChip){height:22px}
