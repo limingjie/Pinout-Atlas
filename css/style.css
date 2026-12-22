@@ -425,3 +425,8 @@ input.badgeInput{border-radius:5px!important;width:auto!important;height:auto!im
 .layoutChart{padding:32px 38px}.layoutInner{padding:5px}.lsec{padding:4px}.lgap{padding:3px}
 .layoutChart input.sp,.layoutChart button{height:22px}
 .posT{top:5px}.posB{bottom:5px}
+.layoutChart{padding:30px 34px;overflow:hidden}
+.layoutInner{min-width:0}
+.lsec{min-width:0;overflow:hidden}
+#footW{width:52px}
+.layoutChart .lgap{display:flex;justify-content:center;gap:4px;align-items:center}

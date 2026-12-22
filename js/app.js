@@ -773,7 +773,8 @@ $("resetFonts").addEventListener("click", () => {
 $("footLeft").addEventListener("click", () => setLayout("footPos","left"));
 $("footRight").addEventListener("click", () => setLayout("footPos","right"));
 document.querySelectorAll("[data-lpos]").forEach(b =>
-  b.addEventListener("click", () => setLayout("legendPos", b.dataset.lpos)));
+  b.addEventListener("click", () => setLayout("legendPos",
+    state.style?.legendPos === b.dataset.lpos ? "centre" : b.dataset.lpos)));
 function setLayout(key, val) {
   (state.style = state.style || {})[key] = val;
   // package chart and legend+spec never share a side
