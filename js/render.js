@@ -89,7 +89,7 @@ function footprintGroup(pkg, label, per, bx, by, S, colors = {}) {
       return line +
       `<text x="${lx}" y="${below ? y+38*k : y-9*k}" text-anchor="${anchor}" font-family="${FONT}" font-size="${fs}" fill="${dim}">${label}</text>`;
     };
-    const vDim = (y1, y2, x, label) => {
+    const vDim = (y1, y2, x, label, left) => {
       const narrow = y2 - y1 < 34;
       const line = narrow
         ? `<line x1="${x}" y1="${y1-30*k}" x2="${x}" y2="${y2+30*k}" stroke="${dim}" stroke-width="2"/>` +
@@ -97,7 +97,7 @@ function footprintGroup(pkg, label, per, bx, by, S, colors = {}) {
         : `<line x1="${x}" y1="${y1}" x2="${x}" y2="${y2}" stroke="${dim}" stroke-width="2"/>` +
           `<path d="M${x} ${y1} l-5 11 h10 z M${x} ${y2} l-5 -11 h10 z" fill="${dim}"/>`;
       return line +
-      `<text x="${x+24*k}" y="${(y1+y2)/2}" font-family="${FONT}" font-size="${fs}" fill="${dim}" transform="rotate(-90 ${x+24*k} ${(y1+y2)/2})" text-anchor="middle">${label}</text>`;
+      `<text x="${left ? x-24*k : x+24*k}" y="${(y1+y2)/2}" font-family="${FONT}" font-size="${fs}" fill="${dim}" transform="rotate(-90 ${left ? x-24*k : x+24*k} ${(y1+y2)/2})" text-anchor="middle">${label}</text>`;
     };
     const isDIP = /^DIP/i.test(label), isQFN = pkg.sides === 4;
     const shoulderW = isDIP ? Math.min(pitch * .72, 1.55) * S : 0;
@@ -158,7 +158,7 @@ function footprintGroup(pkg, label, per, bx, by, S, colors = {}) {
       `</g>`);
     parts.push(hDim(bx, bx+bw, by-leadLen-30, bodyL + " mm"));               // length
     parts.push(vDim(by, by+bh, bx+bw+34, bodyW + " mm"));                    // body width
-    if (!sameSpan) parts.push(vDim(by-leadLen, by+bh+leadLen, bx-34, span + " mm")); // incl. leads
+    if (!sameSpan) parts.push(vDim(by-leadLen, by+bh+leadLen, bx-34, span + " mm", true)); // incl. leads
     // pitch on the first pair of bottom leads, lead width on the last one
     const last = lastX, dimLineY = by + bh + stub + 30;
     const pitchCx = botN > 1 ? (pitchX0 + pitchX1) / 2 : 0;
