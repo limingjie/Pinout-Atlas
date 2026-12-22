@@ -318,7 +318,7 @@ function openBlockPopup(pin, ri, ci, block, anchor, startType, initLabel) {
       editRow.style.display = (type === "spacer" || type === "badgeSpacer" || type === "newline") ? "none" : "";
       input.placeholder = type === "badge" ? "IO, A, 5V, P, G…"
         : type === "comment" ? "2.7-5.5V" : "label, e.g. T2CH3_";
-      input.className = "blockInput" + (type === "badge" ? " badgeInput" : "")
+      input.className = "blockInput"
         + (type === "function" && dashed ? " remap" : "");
       if (type === "function" || type === "badge") { const s = setOf(cat);
         input.style.background = s.bg; input.style.color = s.fg;
