@@ -25,6 +25,11 @@
       "fg": "#fff"
     },
     {
+      "name": "SWIO",
+      "bg": "#ff7043",
+      "fg": "#fff"
+    },
+    {
       "name": "XTAL",
       "bg": "#bbdefb",
       "fg": "#0d2a6b"
@@ -847,7 +852,7 @@
         [
           {
             "label": "SWIO",
-            "cat": "S"
+            "cat": "SWIO"
           }
         ]
       ]
