@@ -340,6 +340,8 @@ function attachBlockInteraction(el, { badge = false, canRemove = true,
   };
   let press = null;
   const cleanup = () => {
+    if (press?.onBlur) removeEventListener("blur", press.onBlur);
+    if (press?.onKey) removeEventListener("keydown", press.onKey, true);
     press?.ghost?.remove();
     el.classList.remove("dragSource");
     document.body.classList.remove("blockDragging");
@@ -351,7 +353,24 @@ function attachBlockInteraction(el, { badge = false, canRemove = true,
     const r = el.getBoundingClientRect();
     press = { id: e.pointerId, x: e.clientX, y: e.clientY, zone: zoneOf(e),
       dx: e.clientX - r.left, dy: e.clientY - r.top, w: r.width, h: r.height,
-      active: false, ghost: null, cancelled: false };
+      active: false, ghost: null, cancelled: false, onBlur: null, onKey: null };
+    // Window blur mid-drag can strand the ghost/placeholder if the
+    // release happens outside the browser: cancel like Esc.
+    press.onBlur = () => {
+      if (!press) return;
+      const wasActive = press.active;
+      press.cancelled = true; cleanup();
+      if (wasActive) dragCancel?.();
+    };
+    addEventListener("blur", press.onBlur);
+    // Esc must cancel even when focus is not on the dragged block
+    // (pointer capture does not guarantee keyboard focus).
+    press.onKey = ev => {
+      if (ev.key !== "Escape" || !press?.active) return;
+      press.cancelled = true; cleanup(); dragCancel?.();
+      ev.preventDefault(); ev.stopPropagation();
+    };
+    addEventListener("keydown", press.onKey, true);
     try { el.setPointerCapture(e.pointerId); } catch {}
     el.focus?.({ preventScroll: true });
     e.preventDefault(); // no text selection / native drag; click handled on release
@@ -376,7 +395,7 @@ function attachBlockInteraction(el, { badge = false, canRemove = true,
     }
     press.ghost.style.left = (e.clientX - press.dx) + "px";
     press.ghost.style.top = (e.clientY - press.dy) + "px";
-    dragOver?.(e.clientX, e.clientY);
+    dragOver?.(e.clientX, e.clientY, press.ghost.getBoundingClientRect());
   });
   const finish = (e, cancelled) => {
     if (!press || e.pointerId !== press.id) return;
@@ -391,6 +410,9 @@ function attachBlockInteraction(el, { badge = false, canRemove = true,
   };
   el.addEventListener("pointerup", e => finish(e, false));
   el.addEventListener("pointercancel", e => finish(e, true));
+  el.addEventListener("lostpointercapture", e => {
+    if (press?.active) finish(e, true);
+  });
   el.addEventListener("keydown", e => {
     if (e.key === "Escape" && press?.active) {
       press.cancelled = true; cleanup(); dragCancel?.();
@@ -416,6 +438,10 @@ function chipLabel(text) {
 function buildSets() {
   if (!state.sets?.length) state.sets = structuredClone(DEFAULT_SETS);
   selectedSet = Math.min(selectedSet, state.sets.length - 1);
+  // Rebuilding the chips ends any set drag: never leave a stale ghost
+  // or dashed placeholder behind (wrap.innerHTML clears the latter).
+  document.querySelectorAll(".blkGhost").forEach(g => g.remove());
+  document.body.classList.remove("blockDragging");
   const wrap = $("setChips"); wrap.innerHTML = "";
   const used = new Set(state.pins.flatMap(p => p.rows.flat().map(b => b.cat).filter(Boolean)));
   state.sets.forEach((set, i) => {
@@ -461,7 +487,7 @@ function buildSets() {
         b.after(ph);
         b.classList.add("setDragHidden");
       },
-      dragOver: (x, y) => {
+      dragOver: (x, y, ghostRect) => {
         const ph = wrap.querySelector(".setDropPlaceholder");
         if (!ph) return;
         const chips = [...wrap.querySelectorAll(".setChip[data-i]")]
@@ -476,11 +502,21 @@ function buildSets() {
         const addBtn = wrap.querySelector(".addSet");
         if (before) { if (ph.nextSibling !== before) wrap.insertBefore(ph, before); }
         else if (ph.nextSibling !== addBtn) wrap.insertBefore(ph, addBtn);
+        // When the ghost mostly covers its landing slot, hide the
+        // dashed outline: otherwise it peeks out from behind the
+        // chip (offset by the grab point) and looks like a stray
+        // dashed box. The slot still holds its space in the row.
+        const r = ph.getBoundingClientRect();
+        const overlap = ghostRect
+          ? Math.max(0, Math.min(r.right, ghostRect.right) - Math.max(r.left, ghostRect.left)) *
+            Math.max(0, Math.min(r.bottom, ghostRect.bottom) - Math.max(r.top, ghostRect.top))
+          : 0;
+        ph.classList.toggle("covered", overlap > 0.2 * r.width * r.height);
       },
       dragCancel: () => buildSets(),
       drop: (x, y) => {
         const ph = wrap.querySelector(".setDropPlaceholder");
-        if (!ph) return;
+        if (!ph) { buildSets(); return; } // never strand the hidden source chip
         const wr = wrap.getBoundingClientRect();
         if (x < wr.left - 24 || x > wr.right + 24 ||
             y < wr.top - 24 || y > wr.bottom + 24) {

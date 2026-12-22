@@ -506,6 +506,12 @@ await test("unified block interaction statics: strips, Mickey ears, drag thresho
     "set drag: live placeholder, visible order written to visible slots (legend order)");
   assert(css.includes(".setDropPlaceholder{width:80px"),
     "set drop placeholder is one 80x22 slot");
+  assert(css.includes(".setDropPlaceholder.covered{border-color:transparent") &&
+    js.includes('ph.classList.toggle("covered"'),
+    "placeholder outline hides when ghost covers its slot (no dashed peek behind chip)");
+  assert(js.includes("lostpointercapture") && js.includes('addEventListener("blur", press.onBlur)') &&
+    js.includes("if (!ph) { buildSets(); return; }"),
+    "drag cleanup on blur/capture-loss/missing placeholder: no stranded ghost or hidden chip");
 });
 
 /* ---- Stage 2: JSON v1 + p3 exhaustive round-trips ---- */

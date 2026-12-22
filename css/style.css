@@ -507,6 +507,7 @@ body.blockDragging,body.blockDragging *{cursor:grabbing!important}
   display:inline-flex;align-items:center;justify-content:center;
   font-size:12px;font-weight:600;color:var(--accent);background:transparent;
   overflow:hidden;white-space:nowrap;text-overflow:ellipsis;padding:2px 4px}
+.setDropPlaceholder.covered{border-color:transparent;color:transparent;background:transparent}
 .dropBefore{box-shadow:-3px 0 0 0 var(--accent)}
 .dropAfter{box-shadow:3px 0 0 0 var(--accent)}
 /* room for badge ears on the first pin row (pinBuilder clips its corners) */
