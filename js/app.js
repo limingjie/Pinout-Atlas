@@ -568,7 +568,7 @@ document.addEventListener("keydown", e => {
   const runLen0 = row.filter(b => b.badge || b.badgeSpacer).length;
   if (e.key === "ArrowLeft") {
     if (ci === runLen0 && caret.side === "func") caret.side = "badge";
-    else { caret.ci = Math.max(0, ci - 1); caret.side = caret.ci === runLen0 ? "badge" : undefined; }
+    else { caret.ci = Math.max(0, ci - 1); caret.side = caret.ci === runLen0 ? "func" : undefined; }
     buildPins(); }
   else if (e.key === "ArrowRight") {
     if (ci === runLen0 && caret.side !== "func") caret.side = "func";
