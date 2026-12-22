@@ -381,3 +381,4 @@ body.comfortable .setChip,body.comfortable .fnRow .fnChip:not(.badgeChip){height
 .fnRow{position:relative}
 .rowCaret{position:absolute;width:2px;margin:0;border:none;background:#1e88e5;border-radius:1px;z-index:2;pointer-events:none;animation:caretBlink 1.1s steps(1) infinite}
 .badgeCol{padding:0;margin:0}
+.badgeCol{flex:0 0 auto;width:max-content;box-sizing:content-box}
