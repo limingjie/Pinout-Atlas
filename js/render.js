@@ -513,8 +513,13 @@ export function renderSVG(state, opts = {}) {
     ? (showFoot ? (state.style?.footW ? specTotalW + state.style.footW + 40
                                        : (specTotalW + 40) * 6 / 5)
                 : specTotalW) / 2 : 0;
-  const contentHalf = Math.max(W/2 - (fn0 - (maxExtent - 1) * PITCH() - 7),
-                               titleHalf, specContentNeed);
+  const pinoutHalf = W/2 - (fn0 - (maxExtent - 1) * PITCH() - 7);
+  const contentHalf = Math.max(pinoutHalf, titleHalf, specContentNeed);
+  // Width independent of footW (pinout/title/spec only): the Package
+  // Size slider max derives from this, so it cannot recede as the
+  // package grows (thumb reaches both ends).
+  const baseContentW = Math.round(2 * Math.max(pinoutHalf, titleHalf,
+    specLines.length ? specTotalW / 2 : 0));
   let contentX = Math.round(W/2 - contentHalf);
   if (contentX < sideMargin + 8) { // many columns: widen canvas, keep margins
     const shift = sideMargin + 8 - contentX;
@@ -555,12 +560,12 @@ export function renderSVG(state, opts = {}) {
   const specBlockH = specLines.length ? specFs + (specLines.length - 1) * specLineH : 0;
   const legendSpecH = legendH + (legendH && specBlockH ? SP.legendSpecGap : 0) + specBlockH;
   const footerH = Math.max(footH, legendSpecH);
-  // Chart brand B (2026-12-22): B2 wordmark in the title row, 0.42x
+  // Chart brand B (2026-12-22): always on (our IP, no option), B2
+  // wordmark in the title row, 0.42x
   // title size, cap-top aligned with title. Flexible side: centred
   // title -> brand left; left title (Datasheet/Swiss) -> brand right.
   // Shrinks to available width; bounds keep it inside crop/banner frame
   // (Poster banner right crop fix) and follow content edge/margin.
-  const showBrand = state.showBrand !== false;
   const brandLeftTitle = THEME.title.align === "left";
   const cropX0b = cropLeft, cropW0b = cropRight - cropLeft;
   const brandBoundL = Math.max(contentX, cropX0b + 24);
@@ -766,7 +771,7 @@ export function renderSVG(state, opts = {}) {
   const specAnchor = lpos === "left" ? "start" : lpos === "right" ? "end" : "middle";
   specLines.forEach((line, i) =>
     out.push(`<text x="${specX.toFixed(0)}" y="${(specTop + specFs * 0.72 + i * specLineH).toFixed(1)}" text-anchor="${specAnchor}" font-family="${fontOf(state,'spec')}" font-weight="${boldOf(state,'spec')}" font-size="${specFs}" fill="${THEME.ink}">${esc(line)}</text>`));
-  if (showBrand) { // title row, cap-top aligned; side flexible (above)
+  { // brand always: title row, cap-top aligned; side flexible (above)
     const base = titleY - (titleFs - brandFs) * 0.716;
     const hole = THEME.decor === "poster" ? "#0a1226" : THEME.decor === "postit" ? "#ffe082" : THEME.bg;
     out.push(`<g data-brand="1" data-brand-side="${brandLeftTitle ? "right" : "left"}" font-family="${FONT}">` +
@@ -782,7 +787,7 @@ export function renderSVG(state, opts = {}) {
     ` data-area-l="${areaL}" data-area-r="${areaR}" data-silk-fs="${Math.round(silkFs)}"` +
     (gndBottom ? ` data-pin0-cy="${gndCy.toFixed(1)}" data-pin0-band-top="${gndBandTop.toFixed(1)}"` : "") +
     ` data-footer-h="${footerH.toFixed(1)}" data-legend-spec-y="${legendSpecY.toFixed(1)}"` +
-    (showBrand ? ` data-brand-fs="${brandFs.toFixed(1)}" data-brand-x="${brandX.toFixed(1)}"` : "") +
+    ` data-brand-fs="${brandFs.toFixed(1)}" data-brand-x="${brandX.toFixed(1)}" data-base-content-w="${baseContentW}"` +
     ` data-legend-spec-h="${legendSpecH.toFixed(1)}" data-chart-theme="${THEME.id}">`;
   return out.join("\n");
 }

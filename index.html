@@ -40,25 +40,25 @@ document.documentElement.dataset.theme=t==="auto"?(matchMedia("(prefers-color-sc
 
   <aside id="panel">
     <details class="step" open>
-      <summary><span class="stepNum">1</span><span class="stepTitle">Part</span><span class="hdrOpts"><span class="hdrChip" id="hdrPartChip">EXAMPLE</span></span><button type="button" class="infoBtn" data-help="Part" data-tip="Part Help" aria-label="Part Help" aria-haspopup="dialog" aria-expanded="false">i</button><span class="chev" aria-hidden="true">▾</span></summary>
+      <summary><span class="stepNum">1</span><span class="stepTitle">Part</span><span class="hdrSummary"><span class="hdrChip" id="hdrPartChip">EXAMPLE</span></span><button type="button" class="infoBtn" data-help="Part" data-tip="Part Help" aria-label="Part Help" aria-haspopup="dialog" aria-expanded="false">i</button><span class="chev" aria-hidden="true">▾</span></summary>
       <label class="field"><span>Part Name</span><input id="part"></label>
       <label class="field"><span>Package Marking (Silkscreen, One Line Each)</span><span class="markingWrap"><textarea id="marking" rows="2"></textarea><span id="silkRotate" aria-label="Rotate Silkscreen Text (90°)">↻</span></span></label>
       <label class="field"><span>Spec Strip (One Line Each)</span><textarea id="spec" rows="2"></textarea></label>
     </details>
 
     <details class="step">
-      <summary><span class="stepNum">2</span><span class="stepTitle">Package</span><span class="hdrOpts"><span class="hdrChip" id="hdrPkgChip">SOP-8 (8 pins)</span></span><button type="button" class="infoBtn" data-help="Package" data-tip="Package Help" aria-label="Package Help" aria-haspopup="dialog" aria-expanded="false">i</button><span class="chev" aria-hidden="true">▾</span></summary>
+      <summary><span class="stepNum">2</span><span class="stepTitle">Package</span><span class="hdrSummary"><span class="hdrChip" id="hdrPkgChip">SOP-8 · 8 pins</span></span><button type="button" class="infoBtn" data-help="Package" data-tip="Package Help" aria-label="Package Help" aria-haspopup="dialog" aria-expanded="false">i</button><span class="chev" aria-hidden="true">▾</span></summary>
       <div class="row"><label class="field"><span>Type</span><select id="pkgType"></select></label>
       <label class="field"><span>Package</span><select id="pkg"></select></label></div>
       <p id="pkgInfo" class="muted"></p>
       <div id="customPkg" hidden>
         <div class="cpGrid">
           <label class="field"><span>Pin Count</span><input id="cpPins" type="number" min="2" max="128" step="2"></label>
-          <label class="field"><span>Lead Width</span><span class="unitField"><input id="cpLead" type="number" step="0.05"></span></label>
-          <label class="field"><span>Pitch</span><span class="unitField"><input id="cpPitch" type="number" step="0.05"></span></label>
-          <label class="field"><span>Body Length</span><span class="unitField"><input id="cpBodyL" type="number" step="0.1"></span></label>
-          <label class="field"><span>Body Width</span><span class="unitField"><input id="cpBodyW" type="number" step="0.1"></span></label>
-          <label class="field"><span>With Leads</span><span class="unitField"><input id="cpSpan" type="number" step="0.1"></span></label>
+          <label class="field"><span>Lead Width</span><input id="cpLead" type="number" step="0.05"></label>
+          <label class="field"><span>Pitch</span><input id="cpPitch" type="number" step="0.05"></label>
+          <label class="field"><span>Body Length</span><input id="cpBodyL" type="number" step="0.1"></label>
+          <label class="field"><span>Body Width</span><input id="cpBodyW" type="number" step="0.1"></label>
+          <label class="field"><span>With Leads</span><input id="cpSpan" type="number" step="0.1"></label>
         </div>
         <p id="cpWarn" class="muted"></p>
       </div>
@@ -70,18 +70,18 @@ document.documentElement.dataset.theme=t==="auto"?(matchMedia("(prefers-color-sc
     </details>
 
     <details class="step">
-      <summary><span class="stepNum">3</span><span class="stepTitle">Function Sets</span><span class="hdrOpts"><button type="button" class="miniBtn" id="addSetBtn">+ Add Set</button></span><button type="button" class="infoBtn" data-help="Function Sets" data-tip="Function Sets Help" aria-label="Function Sets Help" aria-haspopup="dialog" aria-expanded="false">i</button><span class="chev" aria-hidden="true">▾</span></summary>
+      <summary><span class="stepNum">3</span><span class="stepTitle">Function Sets</span><span class="hdrSummary"><span class="hdrChip" id="hdrSetsChip">0 sets</span></span><span class="hdrOpts"><button type="button" class="miniBtn" id="addSetBtn">+ Add Set</button></span><button type="button" class="infoBtn" data-help="Function Sets" data-tip="Function Sets Help" aria-label="Function Sets Help" aria-haspopup="dialog" aria-expanded="false">i</button><span class="chev" aria-hidden="true">▾</span></summary>
       <div id="setChips"></div>
 
     </details>
 
     <details class="step">
-      <summary><span class="stepNum">4</span><span class="stepTitle">Pins</span><span class="hdrOpts"><label class="check" id="remapCheck" data-tip="Show Remapping Functions"><input id="noRemapView" type="checkbox"> <span class="lbl">Remapping</span></label><label class="check" id="epCheck" data-tip="Show Exposed Pad (EP / Pin 0)" hidden><input id="epToggle" type="checkbox"> <span class="lbl">EP / Pin 0</span></label><button id="undoBtn" type="button" data-tip="Undo (Ctrl/⌘+Z)" aria-label="Undo">↩</button><button id="redoBtn" type="button" data-tip="Redo (Ctrl/⌘+Shift+Z)" aria-label="Redo">↪</button></span><button type="button" class="infoBtn" data-help="Pins" data-tip="Pins Help" aria-label="Pins Help" aria-haspopup="dialog" aria-expanded="false">i</button><span class="chev" aria-hidden="true">▾</span></summary>
+      <summary><span class="stepNum">4</span><span class="stepTitle">Pins</span><span class="hdrSummary"><span class="hdrChip" id="hdrPinsChip">8 pins</span></span><span class="hdrOpts"><label class="check" id="remapCheck" data-tip="Show Remapping Functions"><input id="noRemapView" type="checkbox"> <span class="lbl">Remapping</span></label><label class="check" id="epCheck" data-tip="Show Exposed Pad (EP / Pin 0)" hidden><input id="epToggle" type="checkbox"> <span class="lbl">EP / Pin 0</span></label><button id="undoBtn" type="button" data-tip="Undo (Ctrl/⌘+Z)" aria-label="Undo">↩</button><button id="redoBtn" type="button" data-tip="Redo (Ctrl/⌘+Shift+Z)" aria-label="Redo">↪</button></span><button type="button" class="infoBtn" data-help="Pins" data-tip="Pins Help" aria-label="Pins Help" aria-haspopup="dialog" aria-expanded="false">i</button><span class="chev" aria-hidden="true">▾</span></summary>
       <div id="pinBuilder"></div>
     </details>
 
     <details class="step">
-      <summary><span class="stepNum">5</span><span class="stepTitle">Display</span><span class="hdrOpts"><span class="hdrChip" id="hdrThemeChip">Signature ▾</span></span><button type="button" class="infoBtn" data-help="Display" data-tip="Display Help" aria-label="Display Help" aria-haspopup="dialog" aria-expanded="false">i</button><span class="chev" aria-hidden="true">▾</span></summary>
+      <summary><span class="stepNum">5</span><span class="stepTitle">Display</span><span class="hdrSummary"><span class="hdrChip" id="hdrThemeChip">Signature</span></span><button type="button" class="infoBtn" data-help="Display" data-tip="Display Help" aria-label="Display Help" aria-haspopup="dialog" aria-expanded="false">i</button><span class="chev" aria-hidden="true">▾</span></summary>
       <h3>Chart Theme</h3>
       <div id="themePicker" class="themeDropdown">
         <button id="themeSelectBtn" type="button" aria-haspopup="listbox" aria-expanded="false" aria-controls="themeMenu" aria-label="Select Chart Theme">
@@ -114,24 +114,19 @@ document.documentElement.dataset.theme=t==="auto"?(matchMedia("(prefers-color-sc
       <div class="sizeRow" id="sizeRow">
         <label for="footSlider">Package Size</label>
         <input type="range" id="footSlider" min="80" max="900" step="1" aria-label="Package Size">
-        <span class="num"><input type="number" id="footW" min="80" step="5" aria-label="Package Size (pt)"><span class="muted">pt</span></span>
+        <input type="number" id="footW" min="80" step="5" aria-label="Package Size (pt)">
         <button id="footAuto" type="button">Auto</button>
-      </div>
-      <div class="brandRow">
-        <span>Chart Brand</span>
-        <button type="button" class="tog brandTog" data-show="brand" role="switch" aria-checked="true" aria-label="Show/Hide Pinout Atlas Brand on Chart"><span class="sw"></span></button>
-        <span class="muted">small “Pinout Atlas” in chart title row, no URL</span>
       </div>
       <h3 class="fontsHead"><span>Fonts</span><span class="fontsBtns"><button id="localFonts" type="button" class="miniBtn">System Fonts</button><button id="resetFonts" type="button" class="miniBtn">Reset</button></span></h3>
       <div id="fontRows"></div>
-      <h3>Blocks</h3>
+      <h3>Block Size</h3>
       <div class="row">
         <label class="field"><span>Width</span><input id="chipW" type="number" min="90" max="200" step="2"></label>
         <label class="field"><span>Height</span><input id="chipH" type="number" min="36" max="80" step="2"></label>
       </div>
     </details>
     <details class="step" id="shareStep">
-      <summary><span class="stepNum">6</span><span class="stepTitle">Share</span><span class="hdrOpts"><button id="copyLink" type="button">Copy Editor Link</button></span><button type="button" class="infoBtn" data-help="Share" data-tip="Share Help" aria-label="Share Help" aria-haspopup="dialog" aria-expanded="false">i</button><span class="chev" aria-hidden="true">▾</span></summary>
+      <summary><span class="stepNum">6</span><span class="stepTitle">Share</span><span class="hdrOpts hdrAlways"><button id="copyLink" type="button">Copy Editor Link</button></span><button type="button" class="infoBtn" data-help="Share" data-tip="Share Help" aria-label="Share Help" aria-haspopup="dialog" aria-expanded="false">i</button><span class="chev" aria-hidden="true">▾</span></summary>
       <div class="shareGrid">
         <button id="copyMd">Copy Markdown</button>
         <button id="dlSvg">Download SVG</button>

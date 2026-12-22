@@ -258,7 +258,6 @@ export function canonicalizeState(input) {
     showFootprint: bool(input.showFootprint, "showFootprint", true),
     showLegend: bool(input.showLegend, "showLegend", true),
     showPinBands: bool(input.showPinBands, "showPinBands", true),
-    showBrand: bool(input.showBrand, "showBrand", true),
     style, sets, pins, meta,
   };
   if (pkgCustom) state.pkgCustom = pkgCustom;
@@ -285,8 +284,7 @@ export function toJsonV1(input) {
     part: s.part, pkg: s.pkg, pkgCustom: s.pkgCustom ?? null,
     marking: s.marking, logo: s.logo, spec: s.spec, view: s.view, ep: s.ep,
     display: { footprint: s.showFootprint, legend: s.showLegend,
-      spec: s.style.showSpec, pinBands: s.showPinBands,
-      brand: s.showBrand },
+      spec: s.style.showSpec, pinBands: s.showPinBands },
     style: {
       chipW: s.style.chipW, chipH: s.style.chipH,
       leadColor: s.style.leadColor, pkgColor: s.style.pkgColor,
@@ -350,7 +348,7 @@ export function fromJsonV1(obj) {
     marking: obj.marking, logo: obj.logo, spec: obj.spec, view: obj.view,
     ep: obj.ep, meta: obj.meta,
     showFootprint: d.footprint, showLegend: d.legend, showPinBands: d.pinBands,
-    showGndPad: d.gndPad, showBrand: d.brand, // legacy gndPad merges into ep
+    showGndPad: d.gndPad, // legacy gndPad merges into ep; legacy brand ignored (always on)
     style: {
       chipW: st.chipW, chipH: st.chipH, leadColor: st.leadColor,
       pkgColor: st.pkgColor, silkRot: st.silkRot, fonts: st.fonts,

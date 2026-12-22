@@ -76,7 +76,6 @@ details.step summary .stepNum{background:var(--accent);color:#fff;border-radius:
   width:26px;height:26px;display:inline-flex;align-items:center;justify-content:center;font-size:15px}
 #setChips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}
 .setChip{border:2px solid transparent;border-radius:8px;padding:6px 12px;font-weight:600;cursor:pointer}
-.setChip.sel{border-color:var(--ink);box-shadow:0 0 0 2px var(--card) inset}
 #palette{display:flex;flex-wrap:wrap;gap:5px;margin:4px 0 12px}
 .pair{display:flex;padding:0;border:1px solid var(--line);border-radius:6px;overflow:hidden;background:var(--card)}
 .pair i{width:18px;height:22px;display:block}
@@ -235,14 +234,6 @@ body.readOnly #chart svg{max-width:1180px;margin:0 auto}
   .navSpec{display:none}
   #query{width:130px}
 }
-/* Chart Brand switch row (Display): same A-switch as Layout blocks, static. */
-.brandRow{display:flex;align-items:center;gap:8px;font-weight:700}
-.brandRow .muted{font-weight:400}
-button.tog.brandTog{width:38px;height:26px;border:none;background:transparent;cursor:pointer;
-  padding:0;display:flex;align-items:center;justify-content:center;flex:none}
-/* Native number spinner everywhere (settled): always visible, not hover-only. */
-input[type=number]::-webkit-inner-spin-button,
-input[type=number]::-webkit-outer-spin-button{opacity:1}
 main{padding:8px 10px;gap:4px}
 #chartWrap{border-radius:8px;padding:6px}
 #panel{gap:6px}
@@ -364,13 +355,15 @@ details.step summary{padding:0!important;margin:0!important}
 details.step[open] summary{margin-bottom:8px!important}
 details.step>*:not(summary){margin:0 0 8px!important}
 details.step>*:last-child{margin-bottom:0!important}
-/* Unified section headers (2026-12-22, prototype section-headers-exact
-   approved "ship it"): number + title, options in the title bar only
-   when expanded, info icon (floating popup, never inline), chevron.
-   Collapsed = number + title + info + chevron only. */
+/* Unified section headers (2026-12-22, prototypes section-headers-exact
+   + section-header-collapsed-expanded, user "ship it"): collapsed =
+   summary chip, expanded = controls (never both: chips duplicate the
+   expanded content). Share Copy Editor Link is primary, always shown.
+   Info icon (floating popup, never inline) + chevron always, same spot. */
 details.step summary .stepTitle{flex:none}
-.hdrOpts{margin-left:auto;display:none;align-items:center;gap:7px;font-weight:400;min-width:0}
-details.step[open] .hdrOpts{display:flex}
+.hdrOpts,.hdrSummary{margin-left:auto;display:none;align-items:center;gap:7px;font-weight:400;min-width:0}
+details.step[open] .hdrOpts,details.step:not([open]) .hdrSummary,
+details.step:not([open]) .hdrOpts.hdrAlways{display:flex}
 .hdrOpts label.check{margin:0;font-size:12px;white-space:nowrap;gap:4px}
 .hdrOpts button{padding:2px 7px;white-space:nowrap}
 .hdrOpts #undoBtn,.hdrOpts #redoBtn{width:24px;height:24px;min-width:24px;font-size:14px;padding:0}
@@ -380,7 +373,7 @@ details.step[open] .hdrOpts{display:flex}
 .infoBtn{width:19px;height:19px;border-radius:50%;border:1px solid var(--line);background:var(--card);
   color:var(--muted);display:grid;place-items:center;font:italic 12px Georgia,serif;padding:0;flex:none;cursor:pointer}
 .infoBtn:hover,.infoBtn[aria-expanded="true"]{color:var(--accent);border-color:var(--accent);background:var(--card)}
-details.step:not([open]) .infoBtn{margin-left:auto}
+details.step[open] summary:not(:has(.hdrOpts)) .infoBtn{margin-left:auto}
 .chev{color:var(--muted);font-size:11px;flex:none}
 details.step:not([open]) .chev{transform:rotate(-90deg)}
 #infoPop{position:fixed;z-index:9999;width:300px;max-width:calc(100vw - 16px);background:#17202a;color:#eef3f9;
@@ -399,18 +392,67 @@ html[data-theme="dark"] #infoPop{background:#0d1117;border:1px solid #30363d}
 .cpGrid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
 label.check{display:flex;flex-direction:row;align-items:center;gap:7px;margin:0 0 6px;font-size:12.5px;color:var(--ink)}
 label.check input{width:auto;flex:none;margin:0}
-select{padding-right:28px}
-.unitField{position:relative;display:block}
-.unitField::after{content:"mm";position:absolute;right:24px;top:50%;transform:translateY(-50%);color:var(--muted);pointer-events:none}
-.unitField input{width:100%;box-sizing:border-box;padding-right:58px}
-.ptField{display:inline-flex;align-items:center;border:1px solid var(--line);border-radius:6px;padding:0 6px;background:var(--card)}
-.ptField input{border:none!important;width:58px;padding:5px 2px}
-.ptField span{color:var(--muted)}
+/* Unified controls v9 (2026-12-22, prototype unified-controls-v9,
+   user "ship it"): one 32px height; dropdown chevron and unit each in
+   a 24px line-divider zone (no background); number = [value | +/-
+   stacked | unit], stack 18px, hidden idle, instant on hover/focus,
+   outer width fixed. Layout diagram numbers: same stacked +/- as a
+   floating overlay on hover/focus, idle field stays 42x22. */
+:root{--ctlH:32px;--ctlZone:24px}
+.field input:not([type=checkbox]),.field select{min-height:var(--ctlH)}
+select{appearance:none;-webkit-appearance:none;height:var(--ctlH);box-sizing:border-box;
+  padding:4px calc(var(--ctlZone) + 8px) 4px 8px;cursor:pointer;background-color:var(--card);
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%237a8a99' stroke-width='2.6' stroke-linecap='round'%3E%3Cpath d='M5 9l7 7 7-7'/%3E%3C/svg%3E"),linear-gradient(var(--line),var(--line));
+  background-repeat:no-repeat,no-repeat;background-position:right 5px center,right var(--ctlZone) center;
+  background-size:14px 14px,1px 100%}
+select:hover{background-color:var(--hover)}
+.chipEditor select{background-image:none;height:auto}
+.numCtl{display:flex;align-items:stretch;height:var(--ctlH);box-sizing:border-box;width:100%;
+  border:1px solid var(--line);border-radius:6px;overflow:hidden;background:var(--card)}
+.numCtl input{flex:1;min-width:0;width:auto!important;border:none!important;border-radius:0;
+  padding:4px 2px 4px 8px;background:transparent;height:auto;min-height:0;
+  -moz-appearance:textfield;appearance:textfield}
+.numCtl input::-webkit-inner-spin-button,.numCtl input::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
+.numCtl .unit{display:grid;place-items:center;width:var(--ctlZone);padding:0;color:var(--muted);font-size:12px;
+  border-left:1px solid var(--line);background:transparent;flex:none;box-sizing:border-box}
+.numCtl .arrows{display:flex;flex-direction:column;flex:none;width:0;height:100%;align-self:stretch;overflow:hidden;border-left:0;box-sizing:border-box}
+.numCtl:hover .arrows,.numCtl:focus-within .arrows{width:18px;border-left:1px solid var(--line)}
+.numCtl .arrows button{margin:0;flex:1;min-height:0;width:18px;height:auto;max-height:none;padding:0;border:none;overflow:hidden;
+  background:transparent;color:var(--muted);font-size:13px;font-weight:600;line-height:1;cursor:pointer;border-radius:0;
+  display:grid;place-items:center}
+.numCtl .arrows button+button{border-top:1px solid var(--line)}
+.numCtl .arrows button:hover{background:var(--hover);color:var(--accent)}
+.numCtl .arrows button:active{background:var(--accent);color:#fff}
+.numCtl .arrows button:disabled{opacity:.35;cursor:not-allowed}
+.fontRow .numCtl{width:128px;flex:none}
+.sizeRow .numCtl{width:150px;flex:none}
+.cpGrid .numCtl input{padding-left:6px}
+.layoutChart input.sp{-moz-appearance:textfield;appearance:textfield}
+.layoutChart input.sp::-webkit-inner-spin-button,.layoutChart input.sp::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
+.layCtl{position:relative;display:inline-flex;align-items:stretch;width:42px;height:22px;box-sizing:border-box;
+  border:1px solid #b0bec5;border-radius:6px;background:var(--card);overflow:visible;vertical-align:middle;flex:none}
+.layoutChart .layCtl input.sp{border:none!important;background:transparent;width:auto!important;height:20px!important;flex:1;min-width:0;padding:0!important;text-align:center}
+.layCtl .layStack{position:absolute;left:calc(100% + 3px);top:50%;transform:translateY(-50%);
+  display:flex;flex-direction:column;width:20px;height:36px;box-sizing:border-box;overflow:hidden;
+  background:var(--card);border:1px solid #b0bec5;border-radius:6px;opacity:0;pointer-events:none;z-index:9;
+  box-shadow:0 2px 8px rgba(0,0,0,.18)}
+.layCtl .layStack button{position:static;width:20px!important;height:auto!important;flex:1;min-height:0;padding:0;
+  background:transparent;border:none;color:var(--muted);font-size:13px;font-weight:600;line-height:1;cursor:pointer;
+  display:grid;place-items:center;border-radius:0}
+.layCtl .layStack button+button{border-top:1px solid var(--line)}
+.layCtl .layStack button:hover{background:var(--hover);color:var(--accent)}
+.layCtl .layStack button:disabled{opacity:.35;cursor:not-allowed}
+/* side fields are rotated; counter-rotate stack so + stays screen-top */
+.layCtl.posL .layStack{transform:translateY(-50%) rotate(90deg)}
+.layCtl.posR .layStack{transform:translateY(-50%) rotate(-90deg)}
+.layCtl:hover .layStack,.layCtl:focus-within .layStack{opacity:1;pointer-events:auto}
+.layoutChart.narrow .layCtl{width:36px}
+.layoutChart.narrow .layCtl input.sp{width:auto!important}
 .shareGrid button{white-space:nowrap}
 .fontRow{display:flex;align-items:center;justify-content:flex-start;gap:5px;margin:0 0 6px}
 .fontRow .muted{flex:0 0 72px;display:flex;align-items:center;height:32px}
 .fontRow .fontSel{flex:1;min-width:0}
-.fontRow select,.fontRow .ptField{height:32px;box-sizing:border-box}
+.fontRow select{height:32px;box-sizing:border-box}
 .fontRow .boldBtn{height:32px;display:grid;place-items:center;margin:0}
 .step h3{margin:12px 0 6px}
 .markingWrap{position:relative;display:block}
@@ -569,11 +611,14 @@ body.blockDragging #tip{display:none!important}
 .layoutChart.narrow input.sp,.layoutChart.narrow button{width:36px!important}
 .sizeRow{display:flex;align-items:center;gap:8px;margin:10px 0;flex-wrap:wrap}
 .sizeRow label{font-weight:700;white-space:nowrap}
-.sizeRow input[type=range]{flex:1;min-width:60px;accent-color:var(--onBg)}
-.sizeRow .num{display:flex;align-items:center;gap:3px}
-.sizeRow #footW{width:58px!important;height:24px!important;text-align:center;border:1px solid #b0bec5;border-radius:6px;font:600 12px system-ui;color:var(--ink);background:var(--card)}
+.sizeRow input[type=range]{flex:1;min-width:60px;appearance:none;-webkit-appearance:none;height:32px;margin:0;padding:0;background:transparent;cursor:pointer}
+.sizeRow input[type=range]::-webkit-slider-runnable-track{height:4px;border-radius:2px;background:linear-gradient(var(--line),var(--line)) center/calc(100% - 18px) 4px no-repeat}
+.sizeRow input[type=range]::-webkit-slider-thumb{appearance:none;-webkit-appearance:none;width:18px;height:18px;border-radius:50%;background:var(--onBg);border:2px solid var(--card);box-shadow:0 0 0 1px var(--line);margin-top:-7px}
+.sizeRow input[type=range]::-moz-range-track{height:4px;border-radius:2px;background:var(--line)}
+.sizeRow input[type=range]::-moz-range-thumb{width:14px;height:14px;border-radius:50%;background:var(--onBg);border:2px solid var(--card)}
+.sizeRow input[type=range]:disabled{cursor:not-allowed}
 .sizeRow #footW.auto{color:#90a4ae}
-.sizeRow button{height:24px;padding:0 10px;border:1px solid #b0bec5;border-radius:6px;background:var(--card);color:var(--ink);cursor:pointer;font:600 12px system-ui}
+.sizeRow>button{height:32px;padding:0 10px;border:1px solid #b0bec5;border-radius:6px;background:var(--card);color:var(--ink);cursor:pointer;font:600 12px system-ui}
 .sizeRow button.on{background:var(--onBg);color:#fff}
 /* Arrow buttons: flex-centre the glyph (default button padding 5px 10px
    + line-height normal left ⇤/⇥ ~4px low); .5px pad offsets glyph ink. */
@@ -586,10 +631,12 @@ body.blockDragging #tip{display:none!important}
 .layoutChart .posR{right:12px;transform:translate(50%,-50%) rotate(90deg)}
 .layoutChart .spMirror{display:flex;align-items:center;justify-content:center;padding:0;line-height:1}
 .layoutChart.narrow .spMirror{width:36px!important}
-/* Every Layout input (diagram fields, mirrored side margin, Package Size
-   number) is exactly the same W x H: 42x22, 36x22 in narrow view. */
-.layoutChart input.sp,.layoutChart .spMirror,.sizeRow #footW{width:42px!important;height:22px!important;padding:0!important;box-sizing:border-box}
-.layoutChart.narrow input.sp,.layoutChart.narrow .spMirror,.layoutChart.narrow + .sizeRow #footW{width:36px!important;height:22px!important}
+/* Layout diagram fields + mirrored side margin: 42x22, 36x22 narrow.
+   Package Size number is a full 32px numCtl (unified controls v9). */
+.layoutChart input.sp,.layoutChart .spMirror{width:42px!important;height:22px!important;padding:0!important;box-sizing:border-box}
+.layoutChart .layCtl input.sp{width:auto!important;height:20px!important}
+.layoutChart.narrow input.sp,.layoutChart.narrow .spMirror{width:36px!important;height:22px!important}
+.layoutChart.narrow .layCtl input.sp{width:auto!important}
 
 /* Show/hide switches on Layout blocks (prototype v6, A switch).
    Pinout block has NO bands background/stripes — plain block colour. */
@@ -619,12 +666,12 @@ button:disabled,input:disabled{cursor:not-allowed}
 
 /* Chart theme picker (Display): dropdown button + grouped popup menu */
 #themePicker{position:relative;margin-bottom:8px}
-#themeSelectBtn{width:100%;display:flex;align-items:center;gap:8px;padding:6px 10px;
+#themeSelectBtn{width:100%;height:var(--ctlH);box-sizing:border-box;display:flex;align-items:center;gap:8px;padding:4px 0 4px 10px;
   border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink);
   font:600 13px system-ui;cursor:pointer;text-align:left}
 #themeSelectBtn:hover{border-color:var(--muted);background:var(--hover)}
 #themeSelectName{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.themeCaret{color:var(--muted);font-size:11px;flex:0 0 auto}
+.themeCaret{color:var(--muted);font-size:13px;flex:0 0 auto;display:grid;place-items:center;width:var(--ctlZone);align-self:stretch;margin:-4px 0;border-left:1px solid var(--line)}
 #themeMenu{position:fixed;z-index:60;overflow-y:auto;overscroll-behavior:contain;
   background:var(--card);border:1px solid var(--line);border-radius:10px;
   box-shadow:0 12px 34px var(--shadow);padding:6px}

@@ -10,7 +10,8 @@
 //         showSpec], spacing6, footW(0=auto), chartTheme]
 // spacing6 = [top, bottom, side, titleGap, footerGap, legendSpecGap]
 // Flags: 1 hideFootprint, 2 hideLegend, 8 hidePinBands,
-//        16 ep (merged EP/Pin 0 option), 32 hideBrand (default on).
+//        16 ep (merged EP/Pin 0 option). Bit 32 was hideBrand;
+//        brand is always on now (our IP), bit reserved, ignored.
 //        Bit 4 was hideGndPad before the 2026-12-22 merge; pack now
 //        sets it as !ep so merged-off with Pin 0 data stays off, while
 //        earlier p3 links (bit4 clear, Pin 0 shown) keep appearance.
@@ -76,7 +77,7 @@ export function pack(input) {
      st.chartTheme],
     (state.showFootprint ? 0 : 1) | (state.showLegend ? 0 : 2) |
     (state.ep ? 0 : 4) | (state.showPinBands ? 0 : 8) |
-    (state.ep ? 16 : 0) | (state.showBrand ? 0 : 32),
+    (state.ep ? 16 : 0),
     isDefaultSets ? 0 : libMask !== null && isLibrarySubset ? libMask
       : isLibrarySubset ? libIdx
       : sets.map(s => [s.name, s.bg.slice(1), s.fg.slice(1)]),
@@ -201,7 +202,7 @@ export function unpack(a) {
     showFootprint: !(flags & 1), showLegend: !(flags & 2),
     // legacy bit 4 (hideGndPad) merges into ep via canonicalizeState
     showGndPad: !(flags & 4), showPinBands: !(flags & 8),
-    ep: !!(flags & 16), showBrand: !(flags & 32),
+    ep: !!(flags & 16), // bit 32 (old hideBrand) ignored: brand always on
     sets, pkgCustom, pins,
   });
 }

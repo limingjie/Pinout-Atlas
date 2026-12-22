@@ -6,6 +6,51 @@ import { THEMES } from "./themes.js";
 import { brandGroup, brandWidth } from "./brand.js";
 
 const $ = id => document.getElementById(id);
+/* Unified controls v9: [value | stacked +/- | unit]. Stack hidden
+   idle, instant on hover/focus; buttons step the input itself and
+   fire input/change so existing listeners update the chart live. */
+function makeNumCtl(input, unit) {
+  const wrap = document.createElement("span"); wrap.className = "numCtl";
+  const arrows = document.createElement("span"); arrows.className = "arrows";
+  for (const [label, dir] of [["+", 1], ["−", -1]]) {
+    const b = document.createElement("button"); b.type = "button"; b.textContent = label;
+    b.setAttribute("aria-label", (dir < 0 ? "Decrease " : "Increase ") +
+      (input.getAttribute("aria-label") || "value"));
+    b.addEventListener("click", () => { dir < 0 ? input.stepDown() : input.stepUp();
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+      input.dispatchEvent(new Event("change", { bubbles: true })); });
+    arrows.appendChild(b);
+  }
+  wrap.append(input, arrows);
+  if (unit) { const u = document.createElement("span"); u.className = "unit";
+    u.textContent = unit; wrap.appendChild(u); }
+  return wrap;
+}
+function wrapNum(input, unit) {
+  if (!input || input.closest(".numCtl")) return;
+  const parent = input.parentNode, next = input.nextSibling;
+  parent.insertBefore(makeNumCtl(input, unit), next);
+}
+function wrapLayoutNums() {
+  document.querySelectorAll(".layoutChart input.sp").forEach(input => {
+    if (input.closest(".layCtl")) return;
+    const wrap = document.createElement("span"); wrap.className = "layCtl";
+    for (const c of [...input.classList]) if (c.startsWith("pos")) {
+      wrap.classList.add(c); input.classList.remove(c); }
+    input.parentNode.insertBefore(wrap, input); wrap.appendChild(input);
+    const stack = document.createElement("span"); stack.className = "layStack";
+    for (const [label, dir] of [["+", 1], ["−", -1]]) {
+      const b = document.createElement("button"); b.type = "button"; b.textContent = label;
+      b.setAttribute("aria-label", (dir < 0 ? "Decrease " : "Increase ") +
+        (input.getAttribute("aria-label") || "value"));
+      b.addEventListener("click", () => { dir < 0 ? input.stepDown() : input.stepUp();
+        input.dispatchEvent(new Event("input", { bubbles: true }));
+        input.dispatchEvent(new Event("change", { bubbles: true })); });
+      stack.appendChild(b);
+    }
+    wrap.appendChild(stack);
+  });
+}
 { // B2 wordmark in nav (always, incl. Read-Only: it is our IP)
   const fs = 22, w = brandWidth(fs) + 4; // 2px padding each side, s not cropped
   $("brandMark").innerHTML = `<svg viewBox="0 0 ${w} ${fs}" width="${w}" height="${fs}" font-family="system-ui,sans-serif" aria-hidden="true">` +
@@ -108,8 +153,12 @@ function render() {
   // The chart keeps its own big centred title (exports stand alone).
   $("navTitle").textContent = state.part || "Untitled";
   $("hdrPartChip").textContent = state.part || "Untitled";
-  $("hdrPkgChip").textContent =
-    $("pkg").selectedOptions?.[0]?.textContent || state.pkg;
+  $("hdrPkgChip").textContent = `${state.pkg} · ${pkgPinCount(state)} pins`;
+  $("hdrPinsChip").textContent = `${pkgPinCount(state)} pins` +
+    (state.ep ? " · EP on" : "");
+  { const used = new Set(state.pins.flatMap(pn => pn.rows.flat().map(b => b.cat).filter(Boolean)));
+    const n = state.sets.filter((st, i) => used.has(st.name) || i === selectedSet).length;
+    $("hdrSetsChip").textContent = `${n} set${n === 1 ? "" : "s"}`; }
   const specTxt = String(state.spec || "").split("\n").map(x => x.trim()).filter(Boolean).join(" / ");
   $("navSpec").textContent = [specTxt, state.pkg].filter(Boolean).join(" · ");
   document.title = `${state.part || "Untitled"} · ${state.pkg} — Pinout Atlas`;
@@ -121,7 +170,10 @@ function render() {
       layoutPct = Math.max(8, Math.min(60, 100 * fw / cw));
       syncLayoutChart();
       const slider = $("footSlider"), num = $("footW");
-      slider.max = Math.max(200, Math.round(cw * 0.6 / 5) * 5);
+      // Max from pinout/title/spec width only (data-base-content-w):
+      // contentW grows with footW, so a contentW-derived max recedes
+      // and the thumb can never reach the right end.
+      slider.max = Math.max(200, Math.round((+d.baseContentW || cw) * 0.6 / 5) * 5);
       if (document.activeElement !== slider) slider.value = fw;
       if (document.activeElement !== num) num.value = fw;
       num.classList.toggle("auto", auto);
@@ -461,7 +513,13 @@ function attachBlockInteraction(el, { badge = false, canRemove = true,
     }
     press.ghost.style.left = (e.clientX - press.dx) + "px";
     press.ghost.style.top = (e.clientY - press.dy) + "px";
-    dragOver?.(e.clientX, e.clientY, press.ghost.getBoundingClientRect());
+    // Insertion follows the GHOST centre, not the pointer: grabbing a
+    // block near its left edge otherwise lets the ghost cover the next
+    // chip while the pointer is still left of its centre, so the
+    // placeholder never moves and the drop returns to the original.
+    press.gx = e.clientX - press.dx + press.w / 2;
+    press.gy = e.clientY - press.dy + press.h / 2;
+    dragOver?.(press.gx, press.gy, press.ghost.getBoundingClientRect());
   });
   const finish = (e, cancelled) => {
     if (!press || e.pointerId !== press.id) return;
@@ -472,7 +530,7 @@ function attachBlockInteraction(el, { badge = false, canRemove = true,
       if (was.zone === "dup") duplicate?.();
       else if (was.zone === "del") remove?.();
       else edit?.();
-    } else drop?.(e.clientX, e.clientY);
+    } else drop?.(was.gx ?? e.clientX, was.gy ?? e.clientY);
   };
   el.addEventListener("pointerup", e => finish(e, false));
   el.addEventListener("pointercancel", e => finish(e, true));
@@ -513,7 +571,7 @@ function buildSets() {
   state.sets.forEach((set, i) => {
     if (!used.has(set.name) && i !== selectedSet) return;
     const b = document.createElement("button");
-    b.type = "button"; b.className = "setChip" + (i === selectedSet ? " sel" : "");
+    b.type = "button"; b.className = "setChip"; // no selected border: click edits, drag moves
     b.dataset.i = i;
     b.style.background = set.bg; b.style.color = set.fg;
     b.appendChild(chipLabel(set.name));
@@ -556,14 +614,14 @@ function buildSets() {
         if (!ph) return;
         const chips = [...wrap.querySelectorAll(".setChip[data-i]")]
           .filter(c => c !== b);
-        movePlaceholder(ph, wrap, chips, x, y, wrap.querySelector(".addSet"));
+        movePlaceholder(ph, wrap, chips, x, y, null);
         placeholderCovered(ph, ghostRect);
       },
       dragCancel: () => buildSets(),
       drop: (x, y) => {
         const ph = wrap.querySelector(".dropPlaceholder");
         if (!ph) { buildSets(); return; } // never strand the hidden source chip
-        const wr = wrap.getBoundingClientRect();
+        const wr = (wrap.closest("details.step") || wrap).getBoundingClientRect();
         if (x < wr.left - 24 || x > wr.right + 24 ||
             y < wr.top - 24 || y > wr.bottom + 24) {
           buildSets(); return; // dropped outside: cancel, nothing moves
@@ -587,10 +645,7 @@ function buildSets() {
     });
     wrap.appendChild(b);
   });
-  const add = document.createElement("button");
-  add.type = "button"; add.className = "setChip addSet"; add.textContent = "+ set";
-  add.addEventListener("click", () => openLibraryPopup(add));
-  wrap.appendChild(add);
+  // No inner "+ set": + Add Set lives in the expanded section header.
 }
 
 /* ---------- Pin builder: rows of blocks, like a text editor ----------
@@ -866,7 +921,8 @@ function buildPins() {
         let ph = null;
         const placePh = (x, y, ghostRect) => {
           if (!ph) return;
-          const builder = $("pinBuilder"), br = builder.getBoundingClientRect();
+          const builder = $("pinBuilder");
+          const br = (builder.closest("details.step") || builder).getBoundingClientRect();
           const outside = x < br.left - 24 || x > br.right + 24 ||
                           y < br.top - 24 || y > br.bottom + 24;
           ph.classList.toggle("invalid", outside);
@@ -934,7 +990,8 @@ function buildPins() {
           dragOver: placePh,
           dragCancel: () => buildPins(),
           drop: (x, y) => {
-            const builder = $("pinBuilder"), br = builder.getBoundingClientRect();
+            const builder = $("pinBuilder");
+            const br = (builder.closest("details.step") || builder).getBoundingClientRect();
             if (!ph?.isConnected || ph.classList.contains("invalid") ||
                 x < br.left - 24 || x > br.right + 24 ||
                 y < br.top - 24 || y > br.bottom + 24) {
@@ -1212,9 +1269,7 @@ function buildFontRows() {
     size.setAttribute("aria-label", label + " size (pt)" + (key==="silk" ? ", blank = auto" : ""));
     size.addEventListener("input", () => {
       (state.style = state.style || {})[fsKey] = +size.value || undefined; render(); });
-    const sizeWrap = document.createElement("span"); sizeWrap.className = "ptField";
-    const pt = document.createElement("span"); pt.textContent = "pt";
-    sizeWrap.append(size, pt);
+    const sizeWrap = makeNumCtl(size, "pt");
     const bold = document.createElement("button"); bold.type = "button"; bold.textContent = "B";
     bold.className = "boldBtn" + ((state.style?.bold?.[key] ?? key !== "silk") ? " on" : "");
     bold.setAttribute("aria-label", label + " bold");
@@ -1274,7 +1329,7 @@ function syncLayoutChart() {
   // Show/hide switches + hidden blocks + disabled dependents.
   const shown = { bands: state.showPinBands !== false,
     pkg: state.showFootprint !== false, legend: state.showLegend !== false,
-    spec: state.style?.showSpec !== false, brand: state.showBrand !== false };
+    spec: state.style?.showSpec !== false };
   document.querySelectorAll(".tog[data-show]").forEach(b =>
     b.setAttribute("aria-checked", String(!!shown[b.dataset.show])));
   $("pkgSec")?.classList.toggle("hiddenSec", !shown.pkg);
@@ -1288,7 +1343,9 @@ function syncLayoutChart() {
   document.querySelectorAll("[data-lpos]").forEach(b =>
     b.disabled = !(shown.legend || shown.spec));
   const gapInp = document.querySelector('[data-sp="legendSpecGap"]');
-  if (gapInp) gapInp.disabled = !(shown.legend && shown.spec);
+  if (gapInp) { gapInp.disabled = !(shown.legend && shown.spec);
+    gapInp.closest(".layCtl")?.querySelectorAll(".layStack button")
+      .forEach(b => b.disabled = gapInp.disabled); }
   const gap = $("legendGap");
   if (gap) gap.style.justifyContent = align === "left" ? "flex-start" : align === "right" ? "flex-end" : "center";
 }
@@ -1355,7 +1412,7 @@ function syncThemePicker() {
   $("themeSelectSw").outerHTML =
     themeSwatch(t).replace('class="themeSw"', 'id="themeSelectSw" class="themeSw"');
   $("themeSelectName").textContent = t.name;
-  $("hdrThemeChip").textContent = t.name + " ▾";
+  $("hdrThemeChip").textContent = t.name;
   document.querySelectorAll(".themeOption").forEach(o => {
     const on = +o.dataset.theme === cur;
     o.classList.toggle("on", on);
@@ -1536,7 +1593,6 @@ const SHOW_TOGGLES = {
   legend:[() => state.showLegend !== false, v => state.showLegend = v],
   spec:  [() => state.style?.showSpec !== false,
           v => (state.style = state.style || {}).showSpec = v],
-  brand: [() => state.showBrand !== false, v => state.showBrand = v],
 };
 document.querySelectorAll(".tog[data-show]").forEach(b =>
   b.addEventListener("click", () => {
@@ -1758,15 +1814,24 @@ $("copyMd").addEventListener("click", async () => {
   $("addSetBtn").addEventListener("click", () => openLibraryPopup($("addSetBtn")));
 }
 
-// Accordion: opening a step auto-collapses the others.
-document.querySelectorAll("details.step").forEach(step => {
-  step.addEventListener("toggle", () => {
-    if (!step.open) return;
-    document.querySelectorAll("details.step").forEach(other => {
-      if (other !== step) other.open = false;
+// Accordion: opening a step auto-collapses the others. The opened
+// section is remembered (localStorage openSection, viewer preference
+// only) so a page refresh keeps editing where you left off.
+{
+  const steps = [...document.querySelectorAll("details.step")];
+  const titleOf = st => st.querySelector(".stepTitle").textContent.trim();
+  let saved = null;
+  try { saved = localStorage.getItem("openSection"); } catch {}
+  if (saved && steps.some(st => titleOf(st) === saved))
+    steps.forEach(st => { st.open = titleOf(st) === saved; });
+  steps.forEach(step => {
+    step.addEventListener("toggle", () => {
+      if (!step.open) return;
+      try { localStorage.setItem("openSection", titleOf(step)); } catch {}
+      steps.forEach(other => { if (other !== step) other.open = false; });
     });
   });
-});
+}
 
 /* Pin keyboard navigation (Compact is the only density) */
 {
@@ -1858,7 +1923,7 @@ for (const [id, colors, key] of [["leadColor", LEAD_COLORS, "leadColor"],
   const tip = $("tip"); let timer = null, anchor = null;
   const hide = () => { clearTimeout(timer); tip.hidden = true; anchor = null; };
   const truncatedText = el => {
-    const cand = el.closest?.(".setChip,.fnChip,.hdrChip,.themeOption,#navTitle,#navSpec");
+    const cand = el.closest?.(".setChip,.fnChip,.themeOption,#navTitle,#navSpec");
     if (!cand) return null;
     const label = cand.querySelector(".chipLabel,.themeOptName") || cand;
     return label.scrollWidth > label.clientWidth + 1
@@ -1885,4 +1950,10 @@ for (const [id, colors, key] of [["leadColor", LEAD_COLORS, "leadColor"],
   document.addEventListener("scroll", hide, true);
   addEventListener("resize", hide);
 }
+// Unified number controls for the static fields (font rows build
+// their own in buildFontRows; Layout numbers get the overlay stack).
+wrapNum($("cpPins"), "");
+for (const id of ["cpLead", "cpPitch", "cpBodyL", "cpBodyW", "cpSpan"]) wrapNum($(id), "mm");
+wrapNum($("chipW"), "pt"); wrapNum($("chipH"), "pt"); wrapNum($("footW"), "pt");
+wrapLayoutNums();
 render();

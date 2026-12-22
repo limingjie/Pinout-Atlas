@@ -35,7 +35,7 @@ via the browser's built-in `CompressionStream`.
  style,         // 15 slots, below
  flags,         // 1 hideFootprint, 2 hideLegend, 4 = !ep (legacy
                 // hideGndPad, merged 2026-12-22), 8 hidePinBands,
-                // 16 ep (Show Exposed Pad EP/Pin 0), 32 hideBrand
+                // 16 ep (Show Exposed Pad EP/Pin 0), 32 reserved (was hideBrand; brand always on, ignored)
  sets,          // 0 = DEFAULT_SETS, negative = library bitmask,
                 // [indices] = library subset in order,
                 // [[name, bg, fg], …] = custom (no '#')
@@ -106,7 +106,7 @@ Read-Only, editor theme, accordion step, caret, undo history.
   "marking": ["CH32V003", "J4M6"], "logo": "WCH", "spec": "...",
   "view": "full", "ep": false,
   "display": { "footprint": true, "legend": true, "spec": true,
-               "pinBands": true, "brand": true },
+               "pinBands": true },
   "style": {
     "chipW": 150, "chipH": 50, "leadColor": "Silver", "pkgColor": "Black",
     "silkRot": 90,

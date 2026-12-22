@@ -23,8 +23,7 @@
     "footprint": true,
     "legend": true,
     "spec": true,
-    "pinBands": true,
-    "brand": true
+    "pinBands": true
   },
   "style": {
     "chipW": 150,

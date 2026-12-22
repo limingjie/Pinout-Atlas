@@ -87,7 +87,7 @@ await test("codec round-trip preserves blocks, flags, sets", async () => {
     s.showLegend = false;
     const back = await decodeState(await encodeState(s));
     assert.equal(blocks(back).length, blocks(s).length, "block count");
-    assert.equal(back.showLegend, false); assert.equal(back.showBrand, true);
+    assert.equal(back.showLegend, false); assert(!("showBrand" in back), "brand always on, no flag");
     assert.equal(back.part, s.part);
   }
 });
@@ -445,7 +445,7 @@ await test("EP Pin 0 row rule: visible only if EP checked or row has a function"
   assert(/function buildPins\(\) \{\s*\n\s*pruneEmptyPin0\(\);/.test(app),
     "buildPins prunes empty Pin 0");
 });
-await test("chart brand B: title row 0.42x top-aligned, flexible side, banner not cropped, codec bit 32", async () => {
+await test("chart brand B: always on, title row 0.42x top-aligned, flexible side, banner not cropped", async () => {
   const s = canonicalizeState(structuredClone(GENERIC_EXAMPLE));
   const on = renderSVG(s);
   assert(on.includes('data-brand="1"') && on.includes('data-brand-mark="1"'), "brand on by default");
@@ -472,26 +472,18 @@ await test("chart brand B: title row 0.42x top-aligned, flexible side, banner no
     assert(x >= cx + 23, id + " brand left edge inside crop");
     if (id !== "poster") assert(svg.includes('data-brand-side="right"'), id + " title left -> brand right");
   }
+  // brand is IP: always on, no option/flag anywhere. A legacy
+  // showBrand:false / display.brand:false / codec bit 32 is ignored.
   const off = structuredClone(s); off.showBrand = false;
-  const offSvg = renderSVG(off);
-  assert(!offSvg.includes('data-brand="1"'), "brand toggle off hides it");
-  assert.equal(on.match(/height="(\d+)"/)[1], offSvg.match(/height="(\d+)"/)[1],
-    "zero chart height change at default spacing");
-  assert.equal(on.match(/width="(\d+)"/)[1], offSvg.match(/width="(\d+)"/)[1],
-    "zero chart width change");
-  const tight = structuredClone(s); tight.style = { ...tight.style, spacing: { ...tight.style.spacing, bottom: 0, top: 20 } };
-  const tightOff = structuredClone(tight); tightOff.showBrand = false;
-  assert.equal(renderSVG(tight).match(/height="(\d+)"/)[1],
-               renderSVG(tightOff).match(/height="(\d+)"/)[1],
-    "zero height change even when tight");
-  // codec: bit 32 = brand OFF (default on)
-  assert(!(pack(s)[7] & 32), "brand on: bit 32 clear");
-  assert(pack(off)[7] & 32, "brand off: bit 32 set");
-  assert.equal((await decodeState(await encodeState(off))).showBrand, false, "brand off survives link");
-  assert.equal((await decodeState(await encodeState(s))).showBrand, true, "brand on survives link");
-  assert.equal(unpack(pack(structuredClone(s))).showBrand, true, "brand defaults on");
+  assert(renderSVG(off).includes('data-brand="1"'), "legacy showBrand:false still shows brand");
+  assert(!("showBrand" in canonicalizeState(off)), "canonical state has no showBrand");
+  assert(!(pack(s)[7] & 32), "pack never sets reserved bit 32");
+  const legacy = pack(structuredClone(s)); legacy[7] |= 32;
+  assert(renderSVG(unpack(legacy)).includes('data-brand="1"'),
+    "old link with hideBrand bit still shows brand");
+  assert(!jsonV1Text(s).includes('"brand"'), "JSON writer emits no brand flag");
 });
-await test("nav, favicon, native spinner statics", () => {
+await test("nav, favicon, unified controls statics", () => {
   const html = fs.readFileSync(new URL("../index.html", import.meta.url), "utf8");
   const css = fs.readFileSync(new URL("../css/style.css", import.meta.url), "utf8");
   for (const id of ["navTitle","navSpec","editBtn","panelBtn","themeBtn","query","examplesBtn"])
@@ -506,32 +498,51 @@ await test("nav, favicon, native spinner statics", () => {
   assert(html.includes('rel="apple-touch-icon" href="apple-touch-icon.png"'), "apple touch icon");
   const fav = fs.readFileSync(new URL("../favicon.svg", import.meta.url), "utf8");
   assert(fav.includes("<circle") && !fav.includes('width="64" height="64" rx'), "favicon round O chip, no square bg");
-  assert(html.includes('data-show="brand"'), "Chart Brand switch in Display");
+  assert(!html.includes('data-show="brand"') && !html.includes("Chart Brand"),
+    "no Chart Brand option: brand is IP, always on");
+  assert(html.includes("<h3>Block Size</h3>"), "Blocks renamed Block Size");
   assert(html.includes('id="openJson"') && html.includes('id="openJsonFile"'), "Open JSON in Share");
   const sp = [...html.matchAll(/<input class="sp[^"]*"[^>]*>/g)].map(m => m[0]);
   assert(sp.length >= 6 && sp.every(t => t.includes('type="number"') && t.includes('step="5"')),
-    "Layout spacing inputs are native number steppers: " + sp.join(" "));
-  assert(css.includes("::-webkit-inner-spin-button"), "spinner always visible");
+    "Layout spacing inputs are number fields step 5: " + sp.join(" "));
+  // unified controls v9: stacked +/- hover, 24px line zones, 32px height
+  const js = fs.readFileSync(new URL("../js/app.js", import.meta.url), "utf8");
+  assert(css.includes("--ctlH:32px") && css.includes("--ctlZone:24px") &&
+    css.includes(".numCtl:hover .arrows,.numCtl:focus-within .arrows{width:18px"),
+    "number stack 18px hidden idle, instant on hover/focus");
+  assert(css.includes(".numCtl .unit{display:grid;place-items:center;width:var(--ctlZone)") &&
+    css.includes("background-position:right 5px center,right var(--ctlZone) center"),
+    "dropdown chevron + unit: same 24px line-divider zone, no background");
+  assert(js.includes("makeNumCtl") && js.includes("wrapLayoutNums") &&
+    css.includes(".layCtl:hover .layStack"),
+    "Layout numbers: same stacked +/- as hover overlay, idle 42x22");
+  assert(css.includes("calc(100% - 18px) 4px") && js.includes("d.baseContentW"),
+    "slider track inset by thumb; max from base width, thumb reaches both ends");
+  assert(!css.includes(".setChip.sel"), "no selected border on set blocks");
+  assert(js.includes('localStorage.getItem("openSection")') &&
+    js.includes('localStorage.setItem("openSection"'),
+    "refresh keeps the opened section");
   assert(!html.includes("densityBtn") && !css.includes("comfortable"),
     "Compact only, no Comfortable mode or density button");
   assert(!html.includes("navGlyph"), "theme icon is fixed-size SVG, not a text glyph");
   for (const f of ["favicon.svg","favicon-32.png","apple-touch-icon.png"])
     assert(fs.existsSync(new URL("../" + f, import.meta.url)), f + " exists");
 });
-await test("unified section headers statics: title-bar options, info popup", () => {
+await test("unified section headers statics: collapsed summary, expanded controls, info popup", () => {
   const html = fs.readFileSync(new URL("../index.html", import.meta.url), "utf8");
   const js = fs.readFileSync(new URL("../js/app.js", import.meta.url), "utf8");
   const css = fs.readFileSync(new URL("../css/style.css", import.meta.url), "utf8");
   const summaries = [...html.matchAll(/<summary>(.*?)<\/summary>/g)].map(m => m[1]);
   assert.equal(summaries.length, 6, "six section headers");
   for (const sum of summaries) {
-    assert(sum.includes('class="stepNum"') && sum.includes('class="hdrOpts"') &&
+    assert(sum.includes('class="stepNum"') &&
+      (sum.includes("hdrOpts") || sum.includes("hdrSummary")) &&
       sum.includes('class="infoBtn"') && sum.includes('class="chev"'),
-      "header = number + title + options + info + chevron: " + sum);
+      "header = number + title + summary/controls + info + chevron: " + sum);
   }
   // real controls moved into the Pins / Share title bars, not copied
   for (const id of ["remapCheck","epCheck","undoBtn","redoBtn","copyLink","addSetBtn",
-                    "hdrPartChip","hdrPkgChip","hdrThemeChip","infoPop"])
+                    "hdrPartChip","hdrPkgChip","hdrSetsChip","hdrPinsChip","hdrThemeChip","infoPop"])
     assert.equal(html.split(`id="${id}"`).length - 1, 1, id + " exactly once");
   assert(summaries[3].includes('id="remapCheck"') && summaries[3].includes('id="epCheck"') &&
     summaries[3].includes('id="undoBtn"'), "Pins options in title bar");
@@ -540,9 +551,16 @@ await test("unified section headers statics: title-bar options, info popup", () 
     !html.includes("Coming later: upload a package image") &&
     !html.includes("The link encodes the whole pinout"),
     "inline help lines removed, refined behind info popup");
-  assert(css.includes("details.step[open] .hdrOpts{display:flex}") &&
-    css.includes(".hdrOpts{margin-left:auto;display:none"),
-    "options only when expanded");
+  assert(css.includes("details.step[open] .hdrOpts,details.step:not([open]) .hdrSummary") &&
+    css.includes(".hdrOpts,.hdrSummary{margin-left:auto;display:none") &&
+    css.includes("details.step:not([open]) .hdrOpts.hdrAlways"),
+    "collapsed = summary, expanded = controls, Share copy always");
+  assert(summaries[0].includes("hdrSummary") && !summaries[0].includes("hdrOpts") &&
+    summaries[3].includes("hdrSummary") && summaries[3].includes("hdrOpts") &&
+    summaries[5].includes("hdrAlways"),
+    "Part summary-only, Pins summary+controls, Share always");
+  assert(!js.includes('className = "setChip addSet"'),
+    "inner dashed + set dropped (header + Add Set only)");
   assert(css.includes("#infoPop{position:fixed"), "info help is a floating popup, not inline");
   assert(css.includes("#examplesMenu button{text-align:left;background:none;color:var(--ink)") &&
     css.includes("#undoBtn,#redoBtn,.rowTools button{width:28px;height:28px;min-width:28px;padding:0;border:none;background:transparent;color:var(--ink)"),
@@ -593,6 +611,9 @@ await test("unified block interaction statics: strips, Mickey ears, drag thresho
     !js.includes("rowEl.title") && !js.includes("chip.title") &&
     !js.includes("card.title") && !js.includes("Empty badge slot — click"),
     "no block/set/badge/row/cursor tooltips (overlapping, distracting)");
+  assert(js.includes("press.gx = e.clientX - press.dx + press.w / 2") &&
+    js.includes("dragOver?.(press.gx, press.gy"),
+    "insertion follows ghost centre, not pointer (grab-edge drags land)");
   assert(js.includes("Click empty row for cursor") &&
     js.includes("drag to reorder legend"),
     "block guidance lives in the section info-icon help only");
@@ -606,7 +627,7 @@ await test("exhaustive style/flags/view round-trip: JSON v1 and p3 link, SVG ide
     const s = canonicalizeState(structuredClone(GENERIC_EXAMPLE));
     s.showFootprint = !(mask & 1); s.showLegend = !(mask & 2);
     s.showPinBands = !(mask & 8);
-    s.ep = !!(mask & 16); s.showBrand = !(mask & 32);
+    s.ep = !!(mask & 16);
     s.view = mask % 2 ? "no-remap" : "full";
     const viaLink = await decodeState(await encodeState(s));
     canonEq(viaLink, s, "link flags mask " + mask);
