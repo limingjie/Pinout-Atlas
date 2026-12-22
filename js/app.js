@@ -1701,4 +1701,32 @@ for (const [id, colors, key] of [["leadColor", LEAD_COLORS, "leadColor"],
   });
   sel.value = state.style?.[key] || (key === "leadColor" ? "Silver" : "Black");
 }
+
+/* Custom tooltip for every [title]: native tooltips clip at the right
+   viewport edge. Title moves to data-tip on first hover/focus (so no
+   double tooltip); the tip is fixed and clamped inside the viewport. */
+{
+  const tip = $("tip"); let timer = null, anchor = null;
+  const hide = () => { clearTimeout(timer); tip.hidden = true; anchor = null; };
+  const show = el => {
+    if (el.title) { el.dataset.tip = el.title; el.removeAttribute("title"); }
+    const text = el.dataset.tip; if (!text) return;
+    anchor = el; tip.textContent = text; tip.hidden = false;
+    const r = el.getBoundingClientRect(), w = tip.offsetWidth, h = tip.offsetHeight;
+    tip.style.left = Math.max(8, Math.min(r.left + r.width / 2 - w / 2, innerWidth - w - 8)) + "px";
+    tip.style.top = (r.bottom + 6 + h <= innerHeight - 8 ? r.bottom + 6 : r.top - h - 6) + "px";
+  };
+  const arm = e => {
+    const el = e.target.closest?.("[title],[data-tip]");
+    if (!el || el === anchor) return;
+    hide(); timer = setTimeout(() => show(el), 350);
+  };
+  document.addEventListener("mouseover", arm);
+  document.addEventListener("focusin", arm);
+  document.addEventListener("mouseout", e => { if (anchor && !anchor.contains(e.relatedTarget)) hide(); });
+  document.addEventListener("focusout", hide);
+  document.addEventListener("click", hide, true);
+  document.addEventListener("scroll", hide, true);
+  addEventListener("resize", hide);
+}
 render();

@@ -338,8 +338,8 @@ button,.fileBtn{font-size:12.5px;padding:5px 10px;border-radius:5px}
 #examples{position:relative}
 #examplesMenu{position:absolute;right:0;top:calc(100% + 6px);background:var(--card);border:1px solid var(--line);border-radius:10px;box-shadow:0 10px 30px var(--shadow);padding:6px;display:flex;flex-direction:column;gap:2px;z-index:50;min-width:210px}
 #examplesMenu[hidden]{display:none}
-#examplesMenu button{text-align:left;background:none;border:none;padding:7px 10px;border-radius:6px;font:inherit;cursor:pointer}
-#examplesMenu button:hover{background:var(--hover)}
+#examplesMenu button{text-align:left;background:none;color:var(--ink);border:none;padding:7px 10px;border-radius:6px;font:inherit;cursor:pointer}
+#examplesMenu button:hover{background:var(--hover);color:var(--ink)}
 #spec,#marking{width:100%;box-sizing:border-box;resize:none;overflow:hidden}
 #cpWarn{color:var(--danger);margin:4px 0 0}
 #spec{display:block;max-width:100%}
@@ -438,7 +438,7 @@ select{padding-right:28px}
 .badgeCol{flex:0 0 auto;width:max-content;box-sizing:content-box}
 .badgeCol .badgeChip{flex:0 0 26px;width:26px;min-width:26px;max-width:26px}
 .badgeCol .badgeChip{height:26px;min-height:26px;max-height:26px;border-radius:50%}
-#undoBtn,#redoBtn,.rowTools button{width:28px;height:28px;min-width:28px;padding:0;border:none;background:transparent;border-radius:6px;display:inline-grid;place-items:center;font-size:16px}
+#undoBtn,#redoBtn,.rowTools button{width:28px;height:28px;min-width:28px;padding:0;border:none;background:transparent;color:var(--ink);border-radius:6px;display:inline-grid;place-items:center;font-size:16px}
 #undoBtn:hover,#redoBtn:hover,.rowTools button:hover{background:var(--hover)}
 .newlineChip{flex:0 0 28px;width:28px;min-width:28px;background:transparent;border:1px dashed #b0bec5;color:#607d8b;position:relative}
 .rowTools{opacity:1!important}
@@ -631,3 +631,11 @@ button:disabled,input:disabled{cursor:not-allowed}
 .themeOption.on .themeCheck{visibility:visible}
 .themeSw{display:inline-flex;gap:2px;padding:4px;border:1px solid var(--line);border-radius:5px;flex:0 0 auto}
 .themeSw i{width:8px;height:14px;border-radius:2px;display:block}
+
+/* Custom tooltip: native title tooltips clip at the right viewport edge
+   (Pins undo/redo, nav icons). Fixed, clamped inside the viewport,
+   dark card + light text in both editor themes (like #infoPop). */
+#tip{position:fixed;z-index:10000;max-width:min(320px,calc(100vw - 16px));pointer-events:none;
+  background:#17202a;color:#eef3f9;border-radius:7px;padding:5px 9px;
+  font-size:12px;line-height:1.4;box-shadow:0 6px 20px rgba(0,0,0,.35);white-space:normal}
+html[data-theme="dark"] #tip{background:#0d1117;border:1px solid #30363d}

@@ -479,6 +479,12 @@ await test("unified section headers statics: title-bar options, info popup", () 
     css.includes(".hdrOpts{margin-left:auto;display:none"),
     "options only when expanded");
   assert(css.includes("#infoPop{position:fixed"), "info help is a floating popup, not inline");
+  assert(css.includes("#examplesMenu button{text-align:left;background:none;color:var(--ink)") &&
+    css.includes("#undoBtn,#redoBtn,.rowTools button{width:28px;height:28px;min-width:28px;padding:0;border:none;background:transparent;color:var(--ink)"),
+    "transparent-background buttons use ink, not white btnInk (invisible text)");
+  assert(html.includes('id="tip"') && css.includes("#tip{position:fixed") &&
+    js.includes("data-tip") && js.includes("innerWidth - w - 8"),
+    "custom tooltip clamped inside viewport, native title does not clip");
   assert(js.includes("HELP = {") && js.includes("closeInfo") &&
     js.includes('opts.addEventListener("click", e => e.stopPropagation())'),
     "info popup logic + header click isolation");
