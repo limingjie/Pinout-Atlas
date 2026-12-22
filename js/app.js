@@ -336,7 +336,7 @@ function openBlockPopup(pin, ri, ci, block, anchor, startType, initLabel) {
     const foot = document.createElement("div"); foot.className = "popFoot";
     const commit = next => {
       const label = input.value.trim();
-      if (type === "newline") { const row = pin.rows[ri]; pin.rows.splice(ri + 1, 0, row.splice(ci)); caret = { pin: pin.n, ri: ri + 1, ci: 0 }; buildPins(); render(); closePopup(); return; }
+      if (type === "newline") { const row = pin.rows[ri]; pin.rows.splice(ri + 1, 0, row.splice(ci)); caret = { pin: pin.n, ri: ri + 1, ci: 0, side: "func" }; buildPins(); render(); closePopup(); return; }
       if (!label && type !== "spacer" && type !== "badgeSpacer") { closePopup(); return; }
       const b = type === "badgeSpacer" ? { badgeSpacer: true }
         : type === "spacer" ? { spacer: true }
@@ -612,7 +612,7 @@ document.addEventListener("keydown", e => {
     row.splice(ci, 0, b); caret.ci = ci + 1; buildPins(); render(); }
   else if (e.key === "Enter") {
     pin.rows.splice(caret.ri + 1, 0, row.splice(ci));
-    caret = { pin: pin.n, ri: caret.ri + 1, ci: 0 }; buildPins(); render(); }
+    caret = { pin: pin.n, ri: caret.ri + 1, ci: 0, side: "func" }; buildPins(); render(); }
   else if (e.key.length === 1 && !e.metaKey && !e.ctrlKey) {
     const runLen = row.filter(b => b.badge || b.badgeSpacer).length;
     openBlockPopup(pin, caret.ri, ci, null, caretAnchor(pin, ci),
