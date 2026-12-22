@@ -172,7 +172,7 @@ function footprintGroup(pkg, label, per, bx, by, S, colors = {}) {
       ? hDim(last-leadW*S/2, last+leadW*S/2, leadDimY, leadW + " mm", true, "start", last + leadW*S/2 + 6)
       : hDim(last-leadW*S/2, last+leadW*S/2, leadDimY, leadW + " mm", true));
 
-  return parts.join("\n");
+  return `<g transform="translate(${bx} ${by}) scale(${S/25}) translate(${-bx} ${-by})">` + parts.join("\n") + "</g>";
 }
 export function renderPackagePreview(state) {
   const pkg = state.pkg === "Custom" && state.pkgCustom
