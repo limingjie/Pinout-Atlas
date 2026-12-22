@@ -274,7 +274,7 @@ export function renderSVG(state, opts = {}) {
   out.push(    `<text x="${W/2}" y="120" text-anchor="middle" font-family="${fontOf(state,'title')}" font-weight="${boldOf(state,'title','400')}" font-size="${titleFs}" fill="#111" letter-spacing="-3">${esc(state.part)}</text>`);
   const usedCats = new Set();
   const badgeReserve = Math.max(0, ...active.flatMap(p =>
-    p.rows.map(row => row.filter(b => b.badge).length)));
+    p.rows.map(row => row.filter(b => b.badge || b.badgeSpacer).length)));
   const GAP = PITCH() - CHIP_W, BP = 54 + GAP;
   const stubW = isQFN ? Math.max(180, qfnSd * 22) : 76; // QFN bands pushed out so leaders run pure 45°                       // short pin stub, number sits on it
   const bandEndL = pkgX - stubW;

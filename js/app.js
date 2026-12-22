@@ -416,7 +416,7 @@ function buildPins() {
   const wrap = $("pinBuilder"); wrap.innerHTML = "";
   // badge reserve like the chart: every row pads to the longest badge run
   const badgeReserve = Math.max(0, ...activePins(state).flatMap(p =>
-    p.rows.map(r => r.filter(b => b.badge).length)));
+    p.rows.map(r => r.filter(b => b.badge || b.badgeSpacer).length)));
   for (const pin of state.pins) {
     const card = document.createElement("div"); card.className = "pinCard";
     const pkgPins = pkgPinCount(state);
