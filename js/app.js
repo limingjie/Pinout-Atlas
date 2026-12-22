@@ -595,7 +595,8 @@ document.addEventListener("keydown", e => {
   else if (e.key === " ") {
     e.preventDefault();
     const prev = row[ci - 1];
-    const b = (prev?.badge || prev?.badgeSpacer || ci === 0 && row[0]?.badge)
+    const runLenS = row.filter(x => x.badge || x.badgeSpacer).length;
+    const b = (ci < runLenS || (ci === runLenS && caret.side !== "func") || prev?.badge || prev?.badgeSpacer)
       ? { badgeSpacer: true } : { spacer: true };
     row.splice(ci, 0, b); caret.ci = ci + 1; buildPins(); render(); }
   else if (e.key === "Enter") {
