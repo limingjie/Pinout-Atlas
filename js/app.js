@@ -565,8 +565,15 @@ document.addEventListener("keydown", e => {
   const pin = state.pins.find(p => p.n === caret.pin);
   const row = pin?.rows[caret.ri]; if (!row) return;
   const ci = Math.min(caret.ci, row.length);
-  if (e.key === "ArrowLeft") { caret.ci = Math.max(0, ci - 1); buildPins(); }
-  else if (e.key === "ArrowRight") { caret.ci = Math.min(row.length, ci + 1); buildPins(); }
+  const runLen0 = row.filter(b => b.badge || b.badgeSpacer).length;
+  if (e.key === "ArrowLeft") {
+    if (ci === runLen0 && caret.side === "func") caret.side = "badge";
+    else { caret.ci = Math.max(0, ci - 1); caret.side = caret.ci === runLen0 ? "badge" : undefined; }
+    buildPins(); }
+  else if (e.key === "ArrowRight") {
+    if (ci === runLen0 && caret.side !== "func") caret.side = "func";
+    else { caret.ci = Math.min(row.length, ci + 1); caret.side = undefined; }
+    buildPins(); }
   else if (e.key === "ArrowUp" || e.key === "ArrowDown") {
     e.preventDefault();
     const flat = state.pins.flatMap(p => p.rows.map((r, ri) => ({ pin: p.n, ri, len: r.length })));
@@ -592,7 +599,7 @@ document.addEventListener("keydown", e => {
   else if (e.key.length === 1 && !e.metaKey && !e.ctrlKey) {
     const runLen = row.filter(b => b.badge || b.badgeSpacer).length;
     openBlockPopup(pin, caret.ri, ci, null, caretAnchor(pin, ci),
-      ci <= runLen ? "badge" : "function", e.key);
+      (ci < runLen || (ci === runLen && caret.side !== "func")) ? "badge" : "function", e.key);
   }
 });
 
