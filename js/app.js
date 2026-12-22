@@ -798,14 +798,20 @@ document.querySelectorAll("[data-lpos]").forEach(b =>
 function syncLayoutChart() {
   const right = state.style?.footPos === "right", row = $("layoutRow");
   if (row) {
-    row.style.gridTemplateColumns = right ? `1fr ${layoutPct}%` : `${layoutPct}% 1fr`;
+    // Narrow panel: proportional column (~38px at 300px panel) is too
+    // cramped for the label/button, so floor it at 64px (full "Package"
+    // label fits); Legend/Spec keep the rest. Normal view stays exact %.
+    const chart = document.querySelector(".layoutChart");
+    const narrow = chart && chart.clientWidth <= 350;
+    const pkgCol = narrow ? `minmax(64px, ${layoutPct}%)` : `${layoutPct}%`;
+    row.style.gridTemplateColumns = right ? `1fr ${pkgCol}` : `${pkgCol} 1fr`;
     $("pkgSec").style.gridColumn = right ? "2" : "1";
     for (const [id, r] of [["legendSec", "1"], ["specSec", "3"]]) {
       $(id).style.gridColumn = right ? "1" : "2"; $(id).style.gridRow = r;
     }
     const shared = $("sharedRow");
     shared.style.flexDirection = right ? "row-reverse" : "row";
-    $("pkgBtnWrap").style.flexBasis = layoutPct + "%";
+    $("pkgBtnWrap").style.flexBasis = narrow ? `max(64px, ${layoutPct}%)` : layoutPct + "%";
   }
   // Same direction icons as Legend/Spec: arrow shows where Package moves to.
   const mv = $("footMove");
@@ -822,6 +828,7 @@ if (typeof ResizeObserver !== "undefined") {
   new ResizeObserver(() => {
     if (chart) chart.classList.toggle("narrow", chart.clientWidth <= 350);
     if (pkg) pkg.classList.toggle("mini", pkg.clientWidth < 58);
+    syncLayoutChart(); // crossing narrow threshold changes the 64px floor
   }).observe(chart);
   if (pkg) new ResizeObserver(() =>
     pkg.classList.toggle("mini", pkg.clientWidth < 58)).observe(pkg);
