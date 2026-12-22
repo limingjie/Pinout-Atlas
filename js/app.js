@@ -430,7 +430,7 @@ function buildPins() {
       const rowEl = document.createElement("div");
       rowEl.className = "fnRow";
       const badgeCol = document.createElement("span"); badgeCol.className = "badgeCol";
-      badgeCol.style.flexBasis = (badgeReserve * 38 - 4) + "px";
+      badgeCol.style.flexBasis = (badgeReserve * 30 - 4) + "px";
       if (badgeReserve) rowEl.appendChild(badgeCol);
       const runLen = row.filter(b => b.badge || b.badgeSpacer).length;
       const displayRow = [...row.slice(0, runLen),
