@@ -529,6 +529,12 @@ await test("unified section headers statics: title-bar options, info popup", () 
   assert(html.includes('id="tip"') && css.includes("#tip{position:fixed") &&
     js.includes("data-tip") && js.includes("innerWidth - w - 8"),
     "custom tooltip clamped inside viewport, native title does not clip");
+  assert(!html.includes(' title="') &&
+    js.split(".title =").length - 1 === 1 && js.includes("document.title ="),
+    "native title killed everywhere (only document.title remains)");
+  assert(js.includes("setTimeout(() => show(el,") && js.includes("), 400)") &&
+    js.includes("truncatedText") && js.includes("label.scrollWidth > label.clientWidth"),
+    "custom tips: 400ms delay, truncated labels show full text only when clipped");
   assert(js.includes("HELP = {") && js.includes("closeInfo") &&
     js.includes('opts.addEventListener("click", e => e.stopPropagation())'),
     "info popup logic + header click isolation");
@@ -546,11 +552,17 @@ await test("unified block interaction statics: strips, Mickey ears, drag thresho
   assert(css.includes(".badgeEars .blkZone{top:-8px;width:16px;height:16px;border-radius:50%"),
     "badge: 16px Mickey ears straddling top corners");
   assert(!/\.blkZone\{[^}]*transition/.test(css), "overlay instant, no animation");
-  assert(js.includes("setDropPlaceholder") && js.includes("visibleSlots"),
-    "set drag: live placeholder, visible order written to visible slots (legend order)");
-  assert(css.includes(".setDropPlaceholder{width:80px"),
-    "set drop placeholder is one 80x22 slot");
-  assert(css.includes(".setDropPlaceholder.covered{border-color:transparent") &&
+  assert(js.includes("makeDropPlaceholder") && js.includes("movePlaceholder") &&
+    js.includes("visibleSlots"),
+    "one live placeholder sortable for sets, pin blocks and badges");
+  assert(css.includes(".dropPlaceholder{width:80px") &&
+    css.includes(".dropPlaceholder.badgePh{width:26px"),
+    "drop placeholder is exactly the dragged slot (80x22 / badge 26x26)");
+  assert(js.includes('chip.classList.add("dragHidden")') &&
+    js.includes('b.classList.add("dragHidden")') &&
+    !js.includes("elementFromPoint"),
+    "source hides during drag (ghost only, no duplicate); insertion never from elementFromPoint");
+  assert(css.includes(".dropPlaceholder.covered{border-color:transparent") &&
     js.includes('ph.classList.toggle("covered"'),
     "placeholder outline hides when ghost covers its slot (no dashed peek behind chip)");
   assert(js.includes("lostpointercapture") && js.includes('addEventListener("blur", press.onBlur)') &&

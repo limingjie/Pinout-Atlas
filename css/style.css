@@ -501,13 +501,22 @@ input.badgeInput{border-radius:5px!important;width:auto!important;height:auto!im
 body.blockDragging,body.blockDragging *{cursor:grabbing!important}
 .fnRow.dropTarget{box-shadow:inset 0 0 0 2px var(--accent);border-radius:6px}
 #setChips.dropTarget{box-shadow:inset 0 0 0 2px var(--accent);border-radius:6px}
-.setChip.setDragHidden{display:none}
-.setDropPlaceholder{width:80px;min-width:80px;max-width:80px;flex:0 0 80px;height:22px;
+.dragHidden{display:none!important}
+.emptySlot.phHidden{display:none!important}
+/* One live placeholder for sets, pin blocks and badges: dashed slot
+   of exactly the dragged size; source hides so only the ghost shows. */
+.dropPlaceholder{width:80px;min-width:80px;max-width:80px;flex:0 0 80px;height:22px;
   box-sizing:border-box;border:2px dashed var(--accent);border-radius:5px;
   display:inline-flex;align-items:center;justify-content:center;
   font-size:12px;font-weight:600;color:var(--accent);background:transparent;
-  overflow:hidden;white-space:nowrap;text-overflow:ellipsis;padding:2px 4px}
-.setDropPlaceholder.covered{border-color:transparent;color:transparent;background:transparent}
+  overflow:hidden;white-space:nowrap;text-overflow:ellipsis;padding:2px 4px;
+  pointer-events:none}
+.dropPlaceholder.badgePh{width:26px;min-width:26px;max-width:26px;flex:0 0 26px;
+  height:26px;border-radius:50%;padding:0;font-size:11px}
+.dropPlaceholder.covered{border-color:transparent;color:transparent;background:transparent}
+.dropPlaceholder.invalid{opacity:.25}
+body.blockDragging .blkZone,body.blockDragging .rowCaret,
+body.blockDragging #tip{display:none!important}
 .dropBefore{box-shadow:-3px 0 0 0 var(--accent)}
 .dropAfter{box-shadow:3px 0 0 0 var(--accent)}
 /* room for badge ears on the first pin row (pinBuilder clips its corners) */

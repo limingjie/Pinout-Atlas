@@ -100,7 +100,7 @@ function syncRemapControl() {
   const has = state.pins.some(p => p.rows?.flat().some(b => b.kind === "r"));
   $("noRemapView").disabled = !has;
   $("remapCheck").classList.toggle("checkDisabled", !has);
-  $("remapCheck").title = has ? "Show Remapping Functions" : "No remapping functions defined";
+  $("remapCheck").dataset.tip = has ? "Show Remapping Functions" : "No remapping functions";
 }
 function render() {
   snapshot();
@@ -173,7 +173,7 @@ function makeColorDropdown(label, get, set) {
   for (const c of COLORS) {
     const b = document.createElement("button");
     b.type = "button"; b.className = "swatch"; b.dataset.c = c;
-    b.style.background = c; b.title = c;
+    b.style.background = c; b.dataset.tip = c; b.setAttribute("aria-label", c);
     b.addEventListener("click", () => { set(c); menu.hidden = true; paint(); });
     menu.appendChild(b);
   }
@@ -329,6 +329,56 @@ function clearDropMarks() {
   document.querySelectorAll(".dropTarget,.dropBefore,.dropAfter")
     .forEach(el => el.classList.remove("dropTarget", "dropBefore", "dropAfter"));
 }
+/* Live sortable placeholder, shared by pin blocks, badges and sets:
+   the source hides, a dashed slot of the same size occupies the exact
+   landing position and neighbours shift around it. Insertion is by
+   visual row (wrapped lines) then chip centre, computed from the
+   other chips only — never from elementFromPoint at release, which
+   disagreed with the marks shown during the drag. The placeholder
+   width gives hysteresis, so it cannot oscillate between two slots. */
+function makeDropPlaceholder(label, badge) {
+  const ph = document.createElement("span");
+  ph.className = "dropPlaceholder" + (badge ? " badgePh" : "");
+  ph.textContent = label;
+  return ph;
+}
+function movePlaceholder(ph, parent, items, x, y, endAnchor) {
+  const rows = [];
+  for (const el of items) {
+    const r = el.getBoundingClientRect();
+    const row = rows.find(q => Math.abs(q.top - r.top) < 4);
+    if (row) row.items.push({ el, r });
+    else rows.push({ top: r.top, cy: r.top + r.height / 2, items: [{ el, r }] });
+  }
+  let before = null;
+  if (rows.length) {
+    let ri = 0, best = 1e9;
+    rows.forEach((row, i) => {
+      const d = Math.abs(y - row.cy);
+      if (d < best) { best = d; ri = i; }
+    });
+    const hit = rows[ri].items.find(q => x < q.r.left + q.r.width / 2);
+    before = hit ? hit.el : (rows[ri + 1]?.items[0]?.el || null);
+  }
+  if (before) {
+    if (ph.parentNode !== parent || ph.nextSibling !== before)
+      parent.insertBefore(ph, before);
+  } else {
+    const anchor = endAnchor?.parentNode === parent ? endAnchor : null;
+    if (ph.parentNode !== parent || ph.nextSibling !== anchor)
+      parent.insertBefore(ph, anchor);
+  }
+}
+function placeholderCovered(ph, ghostRect) {
+  if (!ghostRect) return;
+  const r = ph.getBoundingClientRect();
+  const overlap =
+    Math.max(0, Math.min(r.right, ghostRect.right) - Math.max(r.left, ghostRect.left)) *
+    Math.max(0, Math.min(r.bottom, ghostRect.bottom) - Math.max(r.top, ghostRect.top));
+  // Ghost mostly over its slot: hide the dashed outline so it cannot
+  // peek out behind the chip and look like a stray dashed box.
+  ph.classList.toggle("covered", overlap > 0.2 * r.width * r.height);
+}
 function attachBlockInteraction(el, { badge = false, canRemove = true,
     edit, duplicate, remove, drop, dragOver, dragStart, dragCancel } = {}) {
   el.classList.add("blkInteract", badge ? "badgeEars" : "stripBlock");
@@ -352,7 +402,7 @@ function attachBlockInteraction(el, { badge = false, canRemove = true,
     if (press?.onBlur) removeEventListener("blur", press.onBlur);
     if (press?.onKey) removeEventListener("keydown", press.onKey, true);
     press?.ghost?.remove();
-    el.classList.remove("dragSource");
+    el.classList.remove("dragSource", "dragHidden");
     document.body.classList.remove("blockDragging");
     clearDropMarks();
     press = null;
@@ -394,7 +444,7 @@ function attachBlockInteraction(el, { badge = false, canRemove = true,
       dragStart?.();
       const ghost = el.cloneNode(true);
       ghost.classList.add("blkGhost");
-      ghost.classList.remove("sel", "setDragHidden", "dragSource");
+      ghost.classList.remove("sel", "dragHidden", "dragSource");
       ghost.removeAttribute("id");
       ghost.style.width = press.w + "px"; ghost.style.height = press.h + "px";
       document.body.appendChild(ghost);
@@ -489,41 +539,22 @@ function buildSets() {
       // is written back into the visible slots of state.sets (hidden
       // sets keep their slots), so legend order = chip order exactly.
       dragStart: () => {
-        const ph = document.createElement("div");
-        ph.className = "setDropPlaceholder"; ph.dataset.forI = i;
-        ph.textContent = set.name;
+        const ph = makeDropPlaceholder(set.name, false);
+        ph.dataset.forI = i;
         b.after(ph);
-        b.classList.add("setDragHidden");
+        b.classList.add("dragHidden");
       },
       dragOver: (x, y, ghostRect) => {
-        const ph = wrap.querySelector(".setDropPlaceholder");
+        const ph = wrap.querySelector(".dropPlaceholder");
         if (!ph) return;
         const chips = [...wrap.querySelectorAll(".setChip[data-i]")]
           .filter(c => c !== b);
-        let before = null;
-        for (const c of chips) {
-          const r = c.getBoundingClientRect();
-          if (y < r.top || (y <= r.bottom && x < r.left + r.width / 2)) {
-            before = c; break;
-          }
-        }
-        const addBtn = wrap.querySelector(".addSet");
-        if (before) { if (ph.nextSibling !== before) wrap.insertBefore(ph, before); }
-        else if (ph.nextSibling !== addBtn) wrap.insertBefore(ph, addBtn);
-        // When the ghost mostly covers its landing slot, hide the
-        // dashed outline: otherwise it peeks out from behind the
-        // chip (offset by the grab point) and looks like a stray
-        // dashed box. The slot still holds its space in the row.
-        const r = ph.getBoundingClientRect();
-        const overlap = ghostRect
-          ? Math.max(0, Math.min(r.right, ghostRect.right) - Math.max(r.left, ghostRect.left)) *
-            Math.max(0, Math.min(r.bottom, ghostRect.bottom) - Math.max(r.top, ghostRect.top))
-          : 0;
-        ph.classList.toggle("covered", overlap > 0.2 * r.width * r.height);
+        movePlaceholder(ph, wrap, chips, x, y, wrap.querySelector(".addSet"));
+        placeholderCovered(ph, ghostRect);
       },
       dragCancel: () => buildSets(),
       drop: (x, y) => {
-        const ph = wrap.querySelector(".setDropPlaceholder");
+        const ph = wrap.querySelector(".dropPlaceholder");
         if (!ph) { buildSets(); return; } // never strand the hidden source chip
         const wr = wrap.getBoundingClientRect();
         if (x < wr.left - 24 || x > wr.right + 24 ||
@@ -601,7 +632,8 @@ function openBlockPopup(pin, ri, ci, block, anchor, startType, initLabel) {
       const b = document.createElement("button"); b.type = "button";
       b.className = "popType " + SAMPLES[t][1]; b.dataset.type = t;
       b.textContent = SAMPLES[t][0];
-      b.title = t === "badgeSpacer" ? "Badge Spacer" : t[0].toUpperCase() + t.slice(1);
+      b.dataset.tip = t === "badgeSpacer" ? "Badge Spacer" : t[0].toUpperCase() + t.slice(1);
+      b.setAttribute("aria-label", b.dataset.tip);
       b.addEventListener("click", () => { type = t; paint(); input.focus(); });
       types.appendChild(b);
     }
@@ -810,20 +842,58 @@ function buildPins() {
           document.querySelector(
             `.fnChip[data-pin="${n}"][data-ri="${r2}"][data-ci="${c2}"]`)
             ?.focus({ preventScroll: true }));
-        const dropTargetAt = (x, y) => {
-          const t = document.elementFromPoint(x, y);
-          const rowEl = t?.closest?.(".fnRow");
-          if (!rowEl) return null;
-          const toPin = state.pins.find(p2 => p2.n === +rowEl.dataset.pin);
-          const toRi = +rowEl.dataset.ri;
-          if (!toPin?.rows[toRi]) return null;
-          const over = t.closest(".fnChip[data-ci]");
-          let toCi = toPin.rows[toRi].length;
-          if (over && rowEl.contains(over)) {
-            const r = over.getBoundingClientRect();
-            toCi = +over.dataset.ci + (x < r.left + r.width / 2 ? 0 : 1);
+        /* Pin drag = same live sortable as sets. Placeholder is
+           constrained to the block's valid zone (badges in the badge
+           column, functions before any comment, comment at the end),
+           so the slot shown is exactly where the block lands. */
+        const isComment = !!block.comment;
+        let ph = null;
+        const placePh = (x, y, ghostRect) => {
+          if (!ph) return;
+          const builder = $("pinBuilder"), br = builder.getBoundingClientRect();
+          const outside = x < br.left - 24 || x > br.right + 24 ||
+                          y < br.top - 24 || y > br.bottom + 24;
+          ph.classList.toggle("invalid", outside);
+          if (outside) return; // slot stays; drop outside cancels
+          // nearest pin row by vertical centre (gaps between cards
+          // belong to the closer row, never to "end of some row")
+          let target = null, best = 1e9;
+          for (const rEl of builder.querySelectorAll(".fnRow")) {
+            const r = rEl.getBoundingClientRect();
+            const d = y < r.top ? r.top - y : y > r.bottom ? y - r.bottom : 0;
+            if (d < best) { best = d; target = rEl; }
           }
-          return { rowEl, over, toPin, toRi, toCi };
+          if (!target) return;
+          builder.querySelectorAll(".fnRow.dropTarget")
+            .forEach(rEl => { if (rEl !== target) rEl.classList.remove("dropTarget"); });
+          target.classList.add("dropTarget");
+          // restore any badge empty-slot hidden for a previous slot
+          builder.querySelectorAll(".emptySlot.phHidden")
+            .forEach(e => e.classList.remove("phHidden"));
+          if (isBadge) {
+            const col = target.querySelector(".badgeCol");
+            if (!col) return;
+            const items = [...col.querySelectorAll(".fnChip[data-ci]")]
+              .filter(c => c !== chip);
+            movePlaceholder(ph, col, items, x, y,
+              col.querySelector(".emptySlot"));
+            // placeholder replaces one reserve slot: hide an empty
+            // slot so the badge column width never grows mid-drag
+            col.querySelector(".emptySlot")?.classList.add("phHidden");
+          } else {
+            const fw = target.querySelector(".funcWrap");
+            const anchor = fw.querySelector(".newlineChip, .rowTools");
+            if (isComment) {
+              movePlaceholder(ph, fw, [], x, y, anchor);
+            } else {
+              const items = [...fw.querySelectorAll(".fnChip[data-ci]")]
+                .filter(c => c !== chip && !c.classList.contains("commentChip"));
+              const comment = fw.querySelector(".commentChip:not(.dragHidden)");
+              movePlaceholder(ph, fw, items, x, y,
+                comment && comment !== chip ? comment : anchor);
+            }
+          }
+          placeholderCovered(ph, ghostRect);
         };
         attachBlockInteraction(chip, {
           badge: isBadge,
@@ -840,19 +910,34 @@ function buildPins() {
             buildPins(); render();
             refocusAt(pin.n, ri, Math.min(ci, row.length - 1));
           },
-          dragOver: (x, y) => {
-            clearDropMarks();
-            const d = dropTargetAt(x, y);
-            if (!d) return;
-            d.rowEl.classList.add("dropTarget");
-            if (d.over && d.over !== chip) {
-              const r = d.over.getBoundingClientRect();
-              d.over.classList.add(x < r.left + r.width / 2 ? "dropBefore" : "dropAfter");
-            }
+          dragStart: () => {
+            ph = makeDropPlaceholder(label, isBadge);
+            chip.after(ph);
+            chip.classList.add("dragHidden");
           },
+          dragOver: placePh,
+          dragCancel: () => buildPins(),
           drop: (x, y) => {
-            const d = dropTargetAt(x, y);
-            if (d) moveBlock(pin, ri, ci, d.toPin, d.toRi, d.toCi);
+            const builder = $("pinBuilder"), br = builder.getBoundingClientRect();
+            if (!ph?.isConnected || ph.classList.contains("invalid") ||
+                x < br.left - 24 || x > br.right + 24 ||
+                y < br.top - 24 || y > br.bottom + 24) {
+              buildPins(); return; // outside: cancel, nothing moves
+            }
+            const target = ph.closest(".fnRow");
+            const toPin = state.pins.find(p2 => p2.n === +target.dataset.pin);
+            const toRi = +target.dataset.ri;
+            // final index = real chips before the placeholder in DOM
+            // order (badge column, then function wrap), source excluded
+            let count = 0;
+            for (const c of target.querySelectorAll(".fnChip[data-ci]")) {
+              if (c === chip) continue;
+              if (ph.compareDocumentPosition(c) & Node.DOCUMENT_POSITION_PRECEDING)
+                count++;
+            }
+            const sameRow = toPin === pin && toRi === ri;
+            moveBlock(pin, ri, ci, toPin, toRi,
+              sameRow && ci <= count ? count + 1 : count);
           },
         });
         (block.badge||block.badgeSpacer?badgeCol:funcWrap).appendChild(chip);
@@ -990,7 +1075,7 @@ function buildEditor() {
   fillPkgVariants(curType, state.pkg);
   $("marking").value = [...(state.marking || []), ...(state.logo ? [state.logo] : [])].join("\n");
   growMarking();
-  $("silkRotate").title = `Rotate silkscreen text (${state.style?.silkRot ?? 90}°)`;
+  $("silkRotate").setAttribute("aria-label", `Rotate silkscreen text (${state.style?.silkRot ?? 90}°)`);
   $("spec").value = state.spec || "";
   syncEpControls();
   $("noRemapView").checked = view === "full";
@@ -1100,7 +1185,7 @@ function buildFontRows() {
     const names = FONT_PRESETS.includes(cur) ? FONT_PRESETS : [cur, ...FONT_PRESETS];
     font.innerHTML = names.map(f =>
       `<option ${f===cur?"selected":""} style="font-family:'${f.replace(/'/g,"")}'">${f}</option>`).join("");
-    font.title = "Font";
+    font.setAttribute("aria-label", label + " font");
     font.addEventListener("change", () => {
       state.style = state.style || {}; state.style.fonts = state.style.fonts || {};
       state.style.fonts[key] = font.value; render(); });
@@ -1108,7 +1193,7 @@ function buildFontRows() {
     size.dataset.fsKey = fsKey;
     size.value = state.style?.[fsKey] ?? (key === "silk" ? "" : def);
     if (key === "silk") size.placeholder = "auto";
-    size.title = label + " pt" + (key==="silk" ? " (blank=auto)" : "");
+    size.setAttribute("aria-label", label + " size (pt)" + (key==="silk" ? ", blank = auto" : ""));
     size.addEventListener("input", () => {
       (state.style = state.style || {})[fsKey] = +size.value || undefined; render(); });
     const sizeWrap = document.createElement("span"); sizeWrap.className = "ptField";
@@ -1116,7 +1201,7 @@ function buildFontRows() {
     sizeWrap.append(size, pt);
     const bold = document.createElement("button"); bold.type = "button"; bold.textContent = "B";
     bold.className = "boldBtn" + ((state.style?.bold?.[key] ?? key !== "silk") ? " on" : "");
-    bold.title = "Bold";
+    bold.setAttribute("aria-label", label + " bold");
     bold.addEventListener("click", () => {
       state.style = state.style || {}; state.style.bold = state.style.bold || {};
       state.style.bold[key] = !(state.style.bold[key] ?? key !== "silk");
@@ -1165,7 +1250,7 @@ function syncLayoutChart() {
   // Same direction icons as Legend/Spec: arrow shows where Package moves to.
   const mv = $("footMove");
   if (mv) { mv.textContent = right ? "⇤" : "⇥";
-    mv.title = right ? "Move Package to the Left" : "Move Package to the Right"; }
+    mv.setAttribute("aria-label", right ? "Move Package to the Left" : "Move Package to the Right"); }
   const align = state.style?.legendPos || "centre";
   // Block labels stay exactly centred (switch floats at the right);
   // alignment buttons move the chart legend/spec, not the block text.
@@ -1240,7 +1325,7 @@ function buildThemePicker() {
     const o = document.createElement("div");
     o.className = "themeOption"; o.dataset.theme = i; o.tabIndex = -1;
     o.id = "themeOpt" + i;
-    o.setAttribute("role", "option"); o.title = t.name;
+    o.setAttribute("role", "option"); o.setAttribute("aria-label", t.name);
     o.innerHTML = themeSwatch(t) +
       `<span class="themeOptName">${t.name}</span><span class="themeCheck" aria-hidden="true">✓</span>`;
     o.addEventListener("click", () => selectTheme(i));
@@ -1255,7 +1340,6 @@ function syncThemePicker() {
     themeSwatch(t).replace('class="themeSw"', 'id="themeSelectSw" class="themeSw"');
   $("themeSelectName").textContent = t.name;
   $("hdrThemeChip").textContent = t.name + " ▾";
-  $("themeSelectBtn").title = "Chart Theme: " + t.name + " (click to change)";
   document.querySelectorAll(".themeOption").forEach(o => {
     const on = +o.dataset.theme === cur;
     o.classList.toggle("on", on);
@@ -1363,7 +1447,7 @@ function growMarking() {
 $("silkRotate").addEventListener("click", () => {
   const rot = ((state.style?.silkRot ?? 90) + 90) % 360;
   state.style = { ...(state.style || {}), silkRot: rot };
-  $("silkRotate").title = `Rotate silkscreen text (${rot}°)`;
+  $("silkRotate").setAttribute("aria-label", `Rotate silkscreen text (${rot}°)`);
   render();
 });
 $("marking").addEventListener("input", e => {
@@ -1609,11 +1693,11 @@ $("copyMd").addEventListener("click", async () => {
    header options/info must not toggle the section. */
 {
   const HELP = {
-    Part: "<b>Part</b> — name is the chart title. Marking is silkscreen on the body, one line each. Spec is the strip under the pinout.",
+    Part: "<b>Part</b> — name is the chart title. Marking is silkscreen on the body, one line each; ↻ rotates it. Spec is the strip under the pinout.",
     Package: "<b>Package</b> — outline, leads and dimensions. Custom = your own body / pitch / lead sizes in mm. Exposed pad is toggled in Pins.",
     "Function Sets": "<b>Function Sets</b> — colour groups you define; legend is built from sets actually used. Click centre to edit, drag to reorder legend, left ⧉ duplicate, right × remove.",
     Pins: "<b>Pins</b> — one row per pin, blocks in definition order.<br>Centre click edit · drag move · left ⧉ duplicate · right × remove.<br>Click empty row for cursor · Space = spacer · type = new function.<br>+ add block · ↵ new row (× joins next row) · double-click empty space to add.<br>Badge ears duplicate/remove. Greyed pins exceed the package or have EP off; data is kept.",
-    Display: "<b>Display</b> — chart theme, layout spacing (pt), fonts, block size. Brand sits in the title row.",
+    Display: "<b>Display</b> — chart theme, fonts, block size. Layout diagram = chart areas in pt: margins and gaps are the small number boxes, switches show/hide Package, Legend, Spec and Pin Bands, ⇤/⇥ move Package and Legend/Spec. Brand sits in the title row.",
     Share: "<b>Share</b> — the link is the file; nothing is stored on a server. JSON reopens with Open JSON or drag-drop. Verify against the datasheet.",
   };
   const pop = $("infoPop");
@@ -1710,9 +1794,8 @@ document.querySelectorAll("details.step").forEach(step => {
     document.documentElement.dataset.themePref = pref;
     document.documentElement.dataset.theme = effective;
     btn.innerHTML = pref === "auto" ? icon[effective === "dark" ? "autoDark" : "autoLight"] : icon[pref];
-    btn.title = `Editor Theme: ${pref[0].toUpperCase() + pref.slice(1)}` +
-      (pref === "auto" ? ` (system: ${mq.matches ? "Dark" : "Light"})` : "") +
-      ` — click for ${order[(order.indexOf(pref) + 1) % 3]}`;
+    btn.dataset.tip = `Editor Theme: ${pref[0].toUpperCase() + pref.slice(1)}` +
+      (pref === "auto" ? ` (system ${mq.matches ? "Dark" : "Light"})` : "");
     btn.setAttribute("aria-pressed", String(pref !== "auto"));
     btn.setAttribute("aria-label", `Editor Theme: ${pref[0].toUpperCase() + pref.slice(1)}` +
       (pref === "auto" ? `, currently ${effective}` : ""));
@@ -1745,24 +1828,34 @@ for (const [id, colors, key] of [["leadColor", LEAD_COLORS, "leadColor"],
   sel.value = state.style?.[key] || (key === "leadColor" ? "Silver" : "Black");
 }
 
-/* Custom tooltip for every [title]: native tooltips clip at the right
-   viewport edge. Title moves to data-tip on first hover/focus (so no
-   double tooltip); the tip is fixed and clamped inside the viewport. */
+/* Custom tooltip only — native title is never used (it clips at the
+   viewport edge and overlaps). Short labels only: nav icons, undo/redo,
+   info icons, header checkboxes, colour/type identity, and labels that
+   are actually truncated (full text, nothing instructional). Block /
+   set / cursor guidance lives in the section info-icon help.
+   400ms delay so passing the mouse over the editor shows nothing. */
 {
   const tip = $("tip"); let timer = null, anchor = null;
   const hide = () => { clearTimeout(timer); tip.hidden = true; anchor = null; };
-  const show = el => {
-    if (el.title) { el.dataset.tip = el.title; el.removeAttribute("title"); }
-    const text = el.dataset.tip; if (!text) return;
+  const truncatedText = el => {
+    const cand = el.closest?.(".setChip,.fnChip,.hdrChip,.themeOption,#navTitle,#navSpec");
+    if (!cand) return null;
+    const label = cand.querySelector(".chipLabel,.themeOptName") || cand;
+    return label.scrollWidth > label.clientWidth + 1
+      ? { el: cand, text: label.textContent.trim() } : null;
+  };
+  const show = (el, text) => {
     anchor = el; tip.textContent = text; tip.hidden = false;
     const r = el.getBoundingClientRect(), w = tip.offsetWidth, h = tip.offsetHeight;
     tip.style.left = Math.max(8, Math.min(r.left + r.width / 2 - w / 2, innerWidth - w - 8)) + "px";
     tip.style.top = (r.bottom + 6 + h <= innerHeight - 8 ? r.bottom + 6 : r.top - h - 6) + "px";
   };
   const arm = e => {
-    const el = e.target.closest?.("[title],[data-tip]");
+    const tipped = e.target.closest?.("[data-tip]");
+    const trunc = tipped ? null : truncatedText(e.target);
+    const el = tipped || trunc?.el;
     if (!el || el === anchor) return;
-    hide(); timer = setTimeout(() => show(el), 350);
+    hide(); timer = setTimeout(() => show(el, tipped ? el.dataset.tip : trunc.text), 400);
   };
   document.addEventListener("mouseover", arm);
   document.addEventListener("focusin", arm);
