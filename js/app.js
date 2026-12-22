@@ -502,6 +502,8 @@ function buildPins() {
         const c = document.createElement("span"); c.className = "rowCaret";
         const at = caret.ci >= row.length ? rowEl.children.length : Math.min(caret.ci, rowEl.children.length);
         rowEl.insertBefore(c, rowEl.children[at] || null);
+        requestAnimationFrame(() => { const prev = c.previousElementSibling;
+          c.style.left = prev ? (prev.offsetLeft + prev.offsetWidth + 1) + "px" : "0px"; });
       }
       const tools = document.createElement("span"); tools.className = "rowTools";
       const mk = (label, title, fn) => {

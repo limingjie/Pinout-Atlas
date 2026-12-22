@@ -380,3 +380,5 @@ body.comfortable .setChip,body.comfortable .fnRow .fnChip:not(.badgeChip){height
 #pkgPreview{margin-left:auto!important;margin-right:auto!important;width:fit-content;max-width:170px}
 .rowCaret{width:0;margin:0 -2px;border-left:2px solid #1e88e5;background:none;flex:none;z-index:2}
 .badgeCol{display:flex;gap:4px;flex:none;border-right:1px solid #dde3ea;padding-right:6px;margin-right:2px;align-items:center}
+.fnRow{position:relative}
+.rowCaret{position:absolute;top:2px;bottom:2px;width:2px;margin:0;border:none;background:#1e88e5}
