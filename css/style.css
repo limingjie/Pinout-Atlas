@@ -334,6 +334,8 @@ body.comfortable input,body.comfortable select,body.comfortable button{font-size
 .fontRow .boldBtn{margin-left:2px}
 .fontSel{flex:0 1 220px}
 .pinCard.pinInactive{opacity:.38;filter:grayscale(1)}
+label.check.checkDisabled{opacity:.45;cursor:not-allowed}
+label.check.checkDisabled input{cursor:not-allowed}
 /* Unified controls + editor blocks (prototype-approved, decisions.md).
    Single authoritative block: edit here, do not append overrides below.
    Editor block size: set chip = pin block = spacer = comment, 80x22.

@@ -77,6 +77,14 @@ function syncEpControls() {
   $("gndPadCheck").hidden = !(hasPin0 || state.ep || ep?.inherent);
   $("showGndPad").checked = (hasPin0 || state.ep) && state.showGndPad !== false;
 }
+/* Show Remapping Functions greyed out when no remapping function is
+   defined anywhere (kind "r" block); toggling would change nothing. */
+function syncRemapControl() {
+  const has = state.pins.some(p => p.rows?.flat().some(b => b.kind === "r"));
+  $("noRemapView").disabled = !has;
+  $("remapCheck").classList.toggle("checkDisabled", !has);
+  $("remapCheck").title = has ? "" : "No remapping functions defined";
+}
 function render() {
   snapshot();
   $("chart").innerHTML = renderSVG(state, { view, query });
@@ -106,7 +114,7 @@ function render() {
   $("pkgInfo").textContent = `${p.body} · incl. leads ${p.span} · pitch ${p.pitch} · lead ${p.lead}` +
     (ep?.size ? ` · EP ${ep.size}` : ep?.inherent ? " · EP inherent" : ep ? " · EP available" : "") +
     (p.aliases?.length ? ` · aka ${p.aliases.join(", ")}` : "");
-  syncEpControls();
+  syncEpControls(); syncRemapControl();
   try { localStorage.setItem("draft", JSON.stringify({ frag: location.hash.replace(/^#/, ""), state, view })); } catch {}
   clearTimeout(linkTimer);
   linkTimer = setTimeout(async () => {
@@ -464,6 +472,12 @@ function buildPins() {
     const card = document.createElement("div"); card.className = "pinCard"; card.dataset.n = pin.n;
     const pkgPins = pkgPinCount(state);
     if (pin.n > pkgPins) { card.classList.add("pinInactive"); card.title = "Beyond package pin count — kept in case you revert"; }
+    // Pin 0 defined but EP/GND Pad disabled: grey like beyond-count pins
+    // (data kept and still editable, excluded from chart, revives on enable)
+    if (pin.n === 0 && state.showGndPad === false) {
+      card.classList.add("pinInactive");
+      card.title = "Exposed Pad hidden — data kept, enable Show Exposed Pad (EP) / GND Pad to show";
+    }
     const num = document.createElement("div"); num.className = "pinNum";
     num.textContent = pin.n;
     const rowsWrap = document.createElement("div"); rowsWrap.className = "pinRows";
