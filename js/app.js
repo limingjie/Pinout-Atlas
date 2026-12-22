@@ -947,34 +947,119 @@ function setLayout(key, val) {
   render();
 }
 
-/* Chart theme picker: thumbnail = theme bg + ink bar + set dots. */
+/* Chart theme picker: one dropdown button (current swatch + name);
+   custom popup menu, grouped, swatch per theme. Keyboard: arrows /
+   Home / End move, Enter/Space select, Esc closes, letter typeahead. */
+const themeSwatch = t =>
+  `<span class="themeSw" aria-hidden="true" style="background:${t.bg}">` +
+  `<i style="background:${t.ink}"></i><i style="background:${t.muted}"></i>` +
+  `<i style="background:${t.band}"></i></span>`;
 function buildThemePicker() {
-  const host = $("themePicker"); host.innerHTML = "";
-  let lastGroup = "";
-  THEMES.forEach((t, i) => {
+  const menu = $("themeMenu"); menu.innerHTML = "";
+  // Menu order is grouped; theme index (wire format) is not, so walk
+  // groups in display order and keep index order inside each group.
+  const groups = ["Professional", "Screen", "Accessibility", "Print", "Fun"]
+    .filter(g => THEMES.some(t => t.group === g));
+  const order = groups.flatMap(g =>
+    THEMES.map((t, i) => [t, i]).filter(([t]) => t.group === g));
+  let lastGroup = "", groupEl = null;
+  order.forEach(([t, i]) => {
     if (t.group !== lastGroup) { lastGroup = t.group;
+      groupEl = document.createElement("div");
+      groupEl.className = "themeGroupWrap";
+      groupEl.setAttribute("role", "group");
+      groupEl.setAttribute("aria-label", t.group);
       const h = document.createElement("div"); h.className = "themeGroup";
-      h.textContent = t.group; host.appendChild(h); }
-    const b = document.createElement("button");
-    b.type = "button"; b.className = "themeBtn"; b.dataset.theme = i;
-    b.setAttribute("role", "radio"); b.title = t.name;
-    b.innerHTML = `<span class="themeSw" style="background:${t.bg}">` +
-      `<i style="background:${t.ink}"></i><i style="background:${t.muted}"></i>` +
-      `<i style="background:${t.band}"></i></span><span>${t.name}</span>`;
-    b.addEventListener("click", () => {
-      (state.style = state.style || {}).chartTheme = i;
-      syncThemePicker(); render(); });
-    host.appendChild(b);
+      h.textContent = t.group; groupEl.appendChild(h); menu.appendChild(groupEl); }
+    const o = document.createElement("div");
+    o.className = "themeOption"; o.dataset.theme = i; o.tabIndex = -1;
+    o.id = "themeOpt" + i;
+    o.setAttribute("role", "option"); o.title = t.name;
+    o.innerHTML = themeSwatch(t) +
+      `<span class="themeOptName">${t.name}</span><span class="themeCheck" aria-hidden="true">✓</span>`;
+    o.addEventListener("click", () => selectTheme(i));
+    o.addEventListener("mousemove", () => { if (document.activeElement !== o) o.focus(); });
+    groupEl.appendChild(o);
   });
 }
 function syncThemePicker() {
-  const cur = state.style?.chartTheme ?? 0;
-  document.querySelectorAll(".themeBtn").forEach(b => {
-    const on = +b.dataset.theme === cur;
-    b.classList.toggle("on", on);
-    b.setAttribute("aria-checked", String(on)); });
+  const cur = Math.min(THEMES.length - 1, Math.max(0, state.style?.chartTheme ?? 0));
+  const t = THEMES[cur];
+  $("themeSelectSw").outerHTML =
+    themeSwatch(t).replace('class="themeSw"', 'id="themeSelectSw" class="themeSw"');
+  $("themeSelectName").textContent = t.name;
+  $("themeSelectBtn").title = "Chart Theme: " + t.name + " (click to change)";
+  document.querySelectorAll(".themeOption").forEach(o => {
+    const on = +o.dataset.theme === cur;
+    o.classList.toggle("on", on);
+    o.setAttribute("aria-selected", String(on)); });
+}
+function selectTheme(i) {
+  (state.style = state.style || {}).chartTheme = i;
+  syncThemePicker(); closeThemeMenu(); render();
+  $("themeSelectBtn").focus();
+}
+function positionThemeMenu() {
+  const btn = $("themeSelectBtn"), menu = $("themeMenu");
+  const r = btn.getBoundingClientRect();
+  const below = innerHeight - r.bottom - 12, above = r.top - 12;
+  const up = below < 240 && above > below;
+  menu.style.left = Math.max(8, Math.min(r.left, innerWidth - r.width - 8)) + "px";
+  menu.style.width = r.width + "px";
+  menu.style.maxHeight = Math.max(160, Math.min(440, up ? above : below)) + "px";
+  menu.style.top = up ? "" : (r.bottom + 6) + "px";
+  menu.style.bottom = up ? (innerHeight - r.top + 6) + "px" : "";
+}
+function openThemeMenu(focusCur = true) {
+  const menu = $("themeMenu");
+  menu.hidden = false; positionThemeMenu();
+  $("themeSelectBtn").setAttribute("aria-expanded", "true");
+  if (focusCur) {
+    const cur = menu.querySelector(".themeOption.on") || menu.querySelector(".themeOption");
+    cur?.focus(); cur?.scrollIntoView({ block: "nearest" });
+  }
+}
+function closeThemeMenu() {
+  $("themeMenu").hidden = true;
+  $("themeSelectBtn").setAttribute("aria-expanded", "false");
 }
 buildThemePicker();
+$("themeSelectBtn").addEventListener("click", () =>
+  $("themeMenu").hidden ? openThemeMenu() : closeThemeMenu());
+$("themeSelectBtn").addEventListener("keydown", e => {
+  if (["ArrowDown", "ArrowUp", "Enter", " "].includes(e.key)) {
+    e.preventDefault(); openThemeMenu(); } });
+$("themeMenu").addEventListener("keydown", e => {
+  const opts = [...document.querySelectorAll(".themeOption")];
+  const i = opts.indexOf(document.activeElement);
+  const move = j => { e.preventDefault();
+    const o = opts[Math.max(0, Math.min(opts.length - 1, j))];
+    o.focus(); o.scrollIntoView({ block: "nearest" }); };
+  if (e.key === "ArrowDown") move(i + 1);
+  else if (e.key === "ArrowUp") move(i - 1);
+  else if (e.key === "Home") move(0);
+  else if (e.key === "End") move(opts.length - 1);
+  else if (e.key === "PageDown") move(i + 8);
+  else if (e.key === "PageUp") move(i - 8);
+  else if ((e.key === "Enter" || e.key === " ") && i >= 0) {
+    e.preventDefault(); selectTheme(+opts[i].dataset.theme); }
+  else if (e.key === "Escape") { e.preventDefault(); closeThemeMenu();
+    $("themeSelectBtn").focus(); }
+  else if (e.key === "Tab") closeThemeMenu();
+  else if (/^[a-z0-9]$/i.test(e.key)) { // typeahead by first letter
+    const from = i + 1;
+    const hit = [...opts.slice(from), ...opts.slice(0, from)]
+      .find(o => THEMES[+o.dataset.theme].name.toLowerCase()
+        .startsWith(e.key.toLowerCase()));
+    if (hit) move(opts.indexOf(hit)); }
+});
+document.addEventListener("click", e => {
+  if (!$("themeMenu").hidden && !$("themePicker").contains(e.target))
+    closeThemeMenu(); });
+addEventListener("resize", () => { if (!$("themeMenu").hidden) positionThemeMenu(); });
+document.addEventListener("scroll", e => {
+  if (!$("themeMenu").hidden && e.target !== $("themeMenu")) positionThemeMenu();
+}, true);
 
 /* ---------- Controls ---------- */
 const PKG_TYPES = [...new Set(PACKAGES.map(p => p.type))].sort((x,y)=>x.localeCompare(y,undefined,{numeric:true}));

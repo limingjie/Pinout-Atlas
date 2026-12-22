@@ -651,6 +651,14 @@ await test("chart themes: all 25 render distinct, codec/JSON round-trip, contras
     style: { chartTheme: 25 } }), /Unsupported chart theme/);
   const html = fs.readFileSync(new URL("../index.html", import.meta.url), "utf8");
   assert(html.includes('id="themePicker"'), "theme picker in Display");
+  assert(html.includes('id="themeSelectBtn"') &&
+    html.includes('aria-haspopup="listbox"') &&
+    html.includes('id="themeMenu" role="listbox"'),
+    "theme picker is a dropdown, not a grid");
+  const app = fs.readFileSync(new URL("../js/app.js", import.meta.url), "utf8");
+  assert(app.includes('role", "option"') && app.includes("themeSwatch") &&
+    app.includes("ArrowDown") && app.includes("Escape"),
+    "theme dropdown: grouped options, swatches, keyboard");
 });
 await test("Redacted strips labels from exported SVG, keeps first + GND", () => {
   const s = canonicalizeState(structuredClone(GENERIC_EXAMPLE));

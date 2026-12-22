@@ -93,7 +93,14 @@ document.documentElement.dataset.theme=t==="auto"?(matchMedia("(prefers-color-sc
     <details class="step">
       <summary><span>5</span> Display</summary>
       <h3>Chart Theme</h3>
-      <div id="themePicker" role="radiogroup" aria-label="Chart Theme"></div>
+      <div id="themePicker" class="themeDropdown">
+        <button id="themeSelectBtn" type="button" aria-haspopup="listbox" aria-expanded="false" aria-controls="themeMenu" title="Select Chart Theme">
+          <span id="themeSelectSw" class="themeSw" aria-hidden="true"></span>
+          <span id="themeSelectName">Signature</span>
+          <span class="themeCaret" aria-hidden="true">▾</span>
+        </button>
+        <div id="themeMenu" role="listbox" aria-label="Chart Theme" hidden></div>
+      </div>
       <h3>Layout (pt)</h3>
       <div class="layoutChart">
         <input class="sp posT" type="number" min="0" step="5" data-sp="top" value="50" title="Top Margin (pt)"><input class="sp posB" type="number" min="0" step="5" data-sp="bottom" value="50" title="Bottom Margin (pt)">
