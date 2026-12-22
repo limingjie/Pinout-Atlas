@@ -64,7 +64,7 @@ Style slots:
  chartTheme,                             // index into js/themes.js THEMES (0 = Signature)
  // extension slots 15-21, omitted when all default:
  subtitleFs, fontSubtitle,               // 0 = 42, "" = Sans
- italicMask, underlineMask,              // 1 title, 2 subtitle, 4 block, 8 spec, 16 silk
+ italicMask, underlineMask(reserved 0),  // italic bits 1 title, 2 subtitle, 4 block, 8 spec, 16 silk; underline removed, slot ignored
  markingColor,                           // "" = Auto
  subtitleGap, subtitleBold]              // 12 default; 0/1
 ```
@@ -123,7 +123,6 @@ Read-Only, editor theme, accordion step, caret, undo history.
     "fontSizes": { "title": 100, "subtitle": 42, "block": 36, "spec": 36, "silk": null },
     "bold": { "title": true, "subtitle": false, "block": true, "spec": true, "silk": false },
     "italic": { "title": false, "subtitle": false, "block": false, "spec": false, "silk": false },
-    "underline": { "title": false, "subtitle": false, "block": false, "spec": false, "silk": false },
     "footPos": "left", "legendPos": "centre", "footW": null,
     "spacing": { "top": 50, "bottom": 50, "side": 50, "titleGap": 50,
                  "footerGap": 50, "legendSpecGap": 25, "subtitleGap": 12 },

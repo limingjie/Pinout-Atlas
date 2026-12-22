@@ -7,8 +7,10 @@
 // Style extension slots 15..21 (appended 2026-12-22 bundle, omitted
 // when all default so default-state links are byte-identical to
 // before): [subtitleFs(0=42), fontSubtitle(""=Sans), italicMask,
-// underlineMask, markingColor(""=Auto), subtitleGap, subtitleBold].
-// italic/underline mask bits: title 1, subtitle 2, block 4, spec 8,
+// underlineMask(reserved 0, ignored), markingColor(""=Auto),
+// subtitleGap, subtitleBold]. Underline removed 2026-12-22; the slot
+// stays so earlier p3 links still decode (mask ignored).
+// italic mask bits: title 1, subtitle 2, block 4, spec 8,
 // silk 16. Subtitle rides as tuple slot 12, omitted when empty.
 // Old links (style length 15, tuple length 11-12) decode with the
 // new defaults; new-feature links need the current site.
@@ -65,7 +67,7 @@ export function pack(input) {
     (o.block ? 4 : 0) | (o.spec ? 8 : 0) | (o.silk ? 16 : 0);
   const styleExt = [st.subtitleFs === 42 ? 0 : st.subtitleFs,
     st.fonts.subtitle === "Sans" ? "" : st.fonts.subtitle,
-    maskOf(st.italic), maskOf(st.underline),
+    maskOf(st.italic), 0,
     st.markingColor === "Auto" ? "" : st.markingColor,
     st.spacing.subtitleGap, st.bold.subtitle ? 1 : 0];
   // 0/"" = v1 default (150x50, Silver/Black, 100/36/36, Sans/Mono/Sans/Mono)
@@ -229,7 +231,7 @@ export function unpack(a) {
       bold: { title: !!(boldMask & 1), subtitle: !!subtitleBold,
               block: !!(boldMask & 2),
               spec: !!(boldMask & 4), silk: !!(boldMask & 8) },
-      italic: maskObj(italicMask || 0), underline: maskObj(underlineMask || 0),
+      italic: maskObj(italicMask || 0), // underlineMask ignored (removed)
       footPos: layout[0] ? "right" : "left",
       legendPos: ["centre", "left", "right"][layout[1]],
       showSpec: !layout[2],

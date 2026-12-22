@@ -58,6 +58,24 @@ function wrapLayoutNums() {
   $("brandMark").innerHTML = `<svg viewBox="0 0 ${w} ${fs}" width="${w}" height="${fs}" font-family="system-ui,sans-serif" aria-hidden="true">` +
     brandGroup(2, fs - 3, fs, { ink: "currentColor", hole: "var(--card)" }) + `</svg>`;
 }
+const COLOR_ZONES = [["leadColor", LEAD_COLORS, "leadColor", "Silver", "Lead Color"],
+                     ["pkgColor", PKG_COLORS, "pkgColor", "Black", "Package Color"],
+                     ["markingColor", MARKING_COLORS, "markingColor", "Auto", "Marking Color"]];
+const dotBg = (colors, name) => name === "Auto"
+  ? "linear-gradient(135deg,#111 50%,#fff 50%)"
+  : colors[name] === "url(#leadGrad)"
+    ? "linear-gradient(180deg,#f6e27a,#d4af37 45%,#aa771c 55%,#f6e27a)"
+    : colors[name];
+function syncColorZones() {
+  for (const [id, colors, key, def, label] of COLOR_ZONES) {
+    const btn = $(id); if (!btn) continue;
+    const name = state.style?.[key] || def;
+    btn.dataset.value = name;
+    btn.dataset.tip = `${label}: ${name}`;
+    btn.innerHTML = `<span class="colorDot" style="background:${dotBg(colors, name)}"></span>` +
+      `<span class="colorName">${name}</span><span class="colorCaret" aria-hidden="true">▾</span>`;
+  }
+}
 let state = canonicalizeState(structuredClone(GENERIC_EXAMPLE));
 let prevPkg = state.pkg; // editor-only: seeds Custom package, never saved
 let startupResolved = false; // draft writes wait until startup load decides
@@ -164,7 +182,7 @@ function render() {
     const n = state.sets.filter((st, i) => used.has(st.name) || i === selectedSet).length;
     $("hdrSetsChip").textContent = `${n} set${n === 1 ? "" : "s"}`; }
   const specTxt = String(state.spec || "").split("\n").map(x => x.trim()).filter(Boolean).join(" / ");
-  $("navSpec").textContent = [specTxt, state.pkg].filter(Boolean).join(" · ");
+  $("navSpec").textContent = specTxt; // nav row 2: spec only, no package
   document.title = `${state.part || "Untitled"}${state.subtitle?.trim() ? " — " + state.subtitle.trim() : ""} · ${state.pkg} — Pinout Atlas`;
   $("chart").innerHTML = renderSVG(state, { view, query });
   { // reflect computed geometry: auto footW, Package block proportion, silk size
@@ -181,6 +199,7 @@ function render() {
       if (document.activeElement !== num) num.value = fw;
       num.classList.toggle("auto", auto);
       $("footAuto").classList.toggle("on", auto);
+      $("footAuto").setAttribute("aria-pressed", String(auto));
     }
     const silkInp = document.querySelector('[data-fs-key="silkFs"]');
     if (silkInp && d.silkFs) silkInp.placeholder = d.silkFs;
@@ -192,9 +211,12 @@ function render() {
         lead:`${state.pkgCustom.lead} mm`, aliases:[] }
     : pkgById(state.pkg);
   const ep = currentEp();
-  $("pkgInfo").textContent = `${p.body} · incl. leads ${p.span} · pitch ${p.pitch} · lead ${p.lead}` +
-    (ep?.size ? ` · EP ${ep.size}` : ep?.inherent ? " · EP inherent" : ep ? " · EP available" : "") +
-    (p.aliases?.length ? ` · aka ${p.aliases.join(", ")}` : "");
+  { const rows = [["Body", p.body], ["Incl. leads", p.span], ["Pitch", p.pitch],
+      ["Lead", p.lead],
+      ...(ep ? [["EP", ep.size || (ep.inherent ? "inherent" : "available")]] : []),
+      ...(p.aliases?.length ? [["Also known", p.aliases.join(", ")]] : [])];
+    $("pkgSizes").innerHTML = rows.map(([k, v]) =>
+      `<div><dt>${k}</dt><dd>${v}</dd></div>`).join(""); }
   syncEpControls(); syncRemapControl();
   const saveDraft = frag => {
     if (!startupResolved) return;
@@ -1190,9 +1212,7 @@ function buildEditor() {
   $("spec").value = state.spec || "";
   syncEpControls();
   $("noRemapView").checked = view === "full";
-  $("leadColor").value = state.style?.leadColor || "Silver";
-  $("pkgColor").value = state.style?.pkgColor || "Black";
-  $("markingColor").value = state.style?.markingColor || "Auto";
+  syncColorZones();
   syncLayoutChart();
   document.querySelectorAll("[data-lpos]").forEach(b =>
     b.classList.toggle("on", b.dataset.lpos === (state.style?.legendPos || "centre")));
@@ -1246,7 +1266,6 @@ function cpAuto() { // derive untouched fields from pin count + pitch + family
 function syncCustomPkg() {
   const custom = state.pkg === "Custom";
   $("customPkg").hidden = !custom;
-  $("pkgInfo").hidden = custom;
   if (custom) {
     const shape = ({DIP:"DIP",QFN:"QFN",SOT:"SOT"})[$("pkgType").value] || "SOIC";
     if (state.pkgCustom && state.pkgCustom.type !== shape) {
@@ -1289,8 +1308,8 @@ const FONT_ROWS = [["title","Title","titleFs",100],["subtitle","Subtitle","subti
 const DEFAULT_FONT_PRESETS = ["Condensed","Mono","Sans","Serif","Arial","Arial Narrow","Avenir Next","Avenir Next Condensed","DIN Condensed","Futura","Gill Sans","Helvetica","Helvetica Neue","Impact","Optima","Palatino","Times New Roman","Georgia","Verdana","Tahoma","Trebuchet MS","Courier New","Menlo","Monaco","Consolas","SF Mono","Roboto","Open Sans","Noto Sans","Noto Sans Condensed","Inter","IBM Plex Sans","IBM Plex Mono","Source Code Pro","JetBrains Mono"];
 let FONT_PRESETS = [...DEFAULT_FONT_PRESETS];
 function buildFontRows() {
-  // Fonts A (attached segmented table): label | family | size pt | B I U.
-  // Italic/underline added at zero extra width; dividers align all rows.
+  // Fonts A (attached segmented table): label | family | size pt | B I.
+  // Size zone shrunk to 3 digits; family takes the freed width.
   const wrap = $("fontRows"); wrap.innerHTML = "";
   for (const [key, label, fsKey, def] of FONT_ROWS) {
     const row = document.createElement("div"); row.className = "fontRow";
@@ -1315,8 +1334,7 @@ function buildFontRows() {
       (state.style = state.style || {})[fsKey] = +size.value || undefined; render(); });
     const sizeWrap = makeNumCtl(size, "pt");
     const fmt = document.createElement("span"); fmt.className = "fmtBtns";
-    for (const [prop, glyph, word] of [["bold","B","Bold"],["italic","I","Italic"],
-                                       ["underline","U","Underline"]]) {
+    for (const [prop, glyph, word] of [["bold","B","Bold"],["italic","I","Italic"]]) {
       const b = document.createElement("button"); b.type = "button";
       b.textContent = glyph;
       const defOn = prop === "bold" &&
@@ -1348,7 +1366,7 @@ $("localFonts").addEventListener("click", async () => {
   } catch { $("localFonts").textContent = "System Fonts: Permission Denied"; }
 });
 $("resetFonts").addEventListener("click", () => {
-  if (state.style) for (const k of ["fonts","bold","italic","underline","titleFs","subtitleFs","blockFs","specFs","silkFs"])
+  if (state.style) for (const k of ["fonts","bold","italic","titleFs","subtitleFs","blockFs","specFs","silkFs"])
     delete state.style[k];
   FONT_PRESETS = [...DEFAULT_FONT_PRESETS]; // forget loaded system fonts too
   $("localFonts").textContent = "System Fonts";
@@ -1715,8 +1733,8 @@ const downloadPng = () => {
 $("dlPng").addEventListener("click", downloadPng);
 /* Share links: editor link opens editable; read-only link adds
    ?view=readonly (same p3 fragment) and opens distraction-free.
-   Share grid rows: Links / Images / JSON; Markdown is a small text
-   link under the grid. Read-Only nav copy icon copies the read-only
+   Share grid rows: Links / Images / JSON. Read-Only nav copy icon
+   copies the read-only
    link (you are already viewing it that way). */
 const linkFor = readOnly => {
   const url = new URL(location.href);
@@ -1758,11 +1776,6 @@ $("copyReadOnly").addEventListener("click", copyReadOnlyLink);
     if (!dlMenu.hidden && !$("downloadWrap").contains(e.target)) closeDl(); });
   document.addEventListener("keydown", e => { if (e.key === "Escape") closeDl(); });
 }
-$("copyMd").addEventListener("click", async () => {
-  await navigator.clipboard.writeText(
-    `[![${state.part} pinout](${state.part}_pinout.svg)](${linkFor(false)})`);
-  $("status").textContent = "Markdown copied — download the SVG next to your README; clicking it opens the editor.";
-});
 /* ---------- Splitter: click-and-drag only ---------- */
 {
   const main = document.querySelector("main"), sp = $("splitter");
@@ -1797,6 +1810,7 @@ $("copyMd").addEventListener("click", async () => {
   const btn = $("panelBtn"), edit = $("editBtn");
   const apply = ro => {
     document.body.classList.toggle("readOnly", ro);
+    document.documentElement.dataset.readOnly = ro ? "1" : "0";
     btn.setAttribute("aria-pressed", String(ro));
     try { localStorage.setItem("readOnly", ro ? "1" : "0");
           localStorage.removeItem("panelHidden"); } catch {}
@@ -2016,17 +2030,65 @@ document.addEventListener("keydown", e => {
   else if ((k === "z" && e.shiftKey) || k === "y") { e.preventDefault(); redo(); }
 });
 
-for (const [id, colors, key] of [["leadColor", LEAD_COLORS, "leadColor"],
-                                 ["pkgColor", PKG_COLORS, "pkgColor"],
-                                 ["markingColor", MARKING_COLORS, "markingColor"]]) {
-  const sel = $(id);
-  sel.innerHTML = Object.keys(colors).map(n => `<option>${n}</option>`).join("");
-  sel.addEventListener("change", e => {
-    state.style = { ...(state.style || {}), [key]: e.target.value }; render();
-  });
-  sel.value = state.style?.[key] ||
-    (key === "leadColor" ? "Silver" : key === "markingColor" ? "Auto" : "Black");
+/* Colors Lead | Package | Marking: custom popup zones with a colour
+   dot + name + chevron (native select cannot show a dot). Popup is
+   the theme-dropdown language: dot + name + check, keyboard
+   arrows/Home/End/Enter/Esc, flips up when space below is short. */
+let colorMenu = null, colorAnchor = null;
+function closeColorMenu() {
+  colorMenu?.remove(); colorMenu = null;
+  colorAnchor?.setAttribute("aria-expanded", "false"); colorAnchor = null;
 }
+function openColorMenu(id, colors, key, def, label) {
+  const btn = $(id), cur = state.style?.[key] || def;
+  if (colorAnchor === btn) { closeColorMenu(); return; }
+  closeColorMenu();
+  const menu = document.createElement("div");
+  menu.className = "colorPopup"; menu.setAttribute("role", "listbox");
+  menu.setAttribute("aria-label", label);
+  for (const name of Object.keys(colors)) {
+    const o = document.createElement("div");
+    o.className = "colorOption" + (name === cur ? " on" : "");
+    o.setAttribute("role", "option"); o.tabIndex = -1;
+    o.setAttribute("aria-selected", String(name === cur));
+    o.innerHTML = `<span class="colorDot" style="background:${dotBg(colors, name)}"></span>` +
+      `<span class="colorName">${name}</span><span class="themeCheck">✓</span>`;
+    o.addEventListener("click", () => pick(name));
+    menu.appendChild(o);
+  }
+  document.body.appendChild(menu);
+  const r = btn.getBoundingClientRect();
+  menu.style.width = Math.max(r.width, 168) + "px";
+  menu.style.left = Math.max(8, Math.min(r.left, innerWidth - menu.offsetWidth - 8)) + "px";
+  const below = innerHeight - r.bottom - 8;
+  menu.style.top = (menu.offsetHeight <= below ? r.bottom + 4
+    : Math.max(8, r.top - menu.offsetHeight - 4)) + "px";
+  colorMenu = menu; colorAnchor = btn;
+  btn.setAttribute("aria-expanded", "true");
+  const opts = [...menu.children];
+  (opts.find(o => o.classList.contains("on")) || opts[0])?.focus();
+  function pick(name) {
+    state.style = { ...(state.style || {}), [key]: name };
+    closeColorMenu(); syncColorZones(); render(); btn.focus();
+  }
+  menu.addEventListener("keydown", e => {
+    const i = opts.indexOf(document.activeElement);
+    if (e.key === "Escape") { e.preventDefault(); closeColorMenu(); btn.focus(); }
+    else if (e.key === "ArrowDown") { e.preventDefault(); opts[Math.min(opts.length - 1, i + 1)]?.focus(); }
+    else if (e.key === "ArrowUp") { e.preventDefault(); opts[Math.max(0, i - 1)]?.focus(); }
+    else if (e.key === "Home") { e.preventDefault(); opts[0]?.focus(); }
+    else if (e.key === "End") { e.preventDefault(); opts[opts.length - 1]?.focus(); }
+    else if (e.key === "Enter" || e.key === " ") {
+      e.preventDefault(); if (i >= 0) pick(Object.keys(colors)[i]); }
+  });
+}
+for (const zone of COLOR_ZONES)
+  $(zone[0]).addEventListener("click", e => { e.stopPropagation(); openColorMenu(...zone); });
+document.addEventListener("click", e => {
+  if (colorMenu && !colorMenu.contains(e.target)) closeColorMenu(); });
+document.addEventListener("scroll", () => closeColorMenu(), true);
+addEventListener("resize", closeColorMenu);
+syncColorZones();
 
 /* Custom tooltip only — native title is never used (it clips at the
    viewport edge and overlaps). Short labels only: nav icons, undo/redo,
@@ -2067,10 +2129,10 @@ for (const [id, colors, key] of [["leadColor", LEAD_COLORS, "leadColor"],
 }
 // Unified number controls for the static fields (font rows build
 // their own in buildFontRows; Layout numbers get the overlay stack).
-wrapNum($("cpPins"), "", "COUNT");
-wrapNum($("cpPitch"), "mm", "PITCH"); wrapNum($("cpLead"), "mm", "LEAD");
-wrapNum($("cpBodyL"), "mm", "L"); wrapNum($("cpBodyW"), "mm", "W");
-wrapNum($("cpSpan"), "mm", "SPAN");
+wrapNum($("cpPins"), "");
+wrapNum($("cpPitch"), "mm"); wrapNum($("cpLead"), "mm");
+wrapNum($("cpBodyL"), "mm"); wrapNum($("cpBodyW"), "mm");
+wrapNum($("cpSpan"), "mm");
 wrapNum($("chipW"), "×", "W"); wrapNum($("chipH"), "pt", "H");
 wrapNum($("footW"), "pt");
 wrapLayoutNums();

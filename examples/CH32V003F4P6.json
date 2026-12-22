@@ -61,13 +61,6 @@
       "spec": false,
       "silk": false
     },
-    "underline": {
-      "title": false,
-      "subtitle": false,
-      "block": false,
-      "spec": false,
-      "silk": false
-    },
     "footPos": "left",
     "legendPos": "centre",
     "footW": null,

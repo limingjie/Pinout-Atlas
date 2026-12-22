@@ -134,12 +134,9 @@ export function canonicalizeState(input) {
   for (const k of FONT_KEYS) bold[k] = bool(boldIn[k], `bold.${k}`,
     k === "title" || k === "block" || k === "spec");
   const italicIn = isObj(st.italic) ? st.italic : {};
-  const underlineIn = isObj(st.underline) ? st.underline : {};
-  const italic = {}, underline = {};
-  for (const k of FONT_KEYS) {
-    italic[k] = bool(italicIn[k], `italic.${k}`, false);
-    underline[k] = bool(underlineIn[k], `underline.${k}`, false);
-  }
+  const italic = {};
+  for (const k of FONT_KEYS) italic[k] = bool(italicIn[k], `italic.${k}`, false);
+  // legacy underline (removed 2026-12-22) is accepted and stripped
   const spacingIn = isObj(st.spacing) ? st.spacing : {};
   if (st.spacing != null && !isObj(st.spacing))
     errs.push('"style.spacing" must be an object with top/bottom/side/titleGap/footerGap/legendSpecGap/subtitleGap.');
@@ -171,7 +168,7 @@ export function canonicalizeState(input) {
     blockFs: num(st.blockFs, "blockFs", 36, { exclusive: true }),
     specFs: num(st.specFs, "specFs", 36, { exclusive: true }),
     silkFs: st.silkFs == null ? undefined : num(st.silkFs, "silkFs", undefined, { exclusive: true }),
-    fonts, bold, italic, underline,
+    fonts, bold, italic,
     footPos: st.footPos || "left",
     legendPos,
     showSpec: bool(st.showSpec, "showSpec", true),
@@ -309,7 +306,7 @@ export function toJsonV1(input) {
       silkRot: s.style.silkRot, fonts: s.style.fonts,
       fontSizes: { title: s.style.titleFs, subtitle: s.style.subtitleFs,
         block: s.style.blockFs, spec: s.style.specFs, silk: s.style.silkFs ?? null },
-      bold: s.style.bold, italic: s.style.italic, underline: s.style.underline,
+      bold: s.style.bold, italic: s.style.italic,
       footPos: s.style.footPos, legendPos: s.style.legendPos,
       footW: s.style.footW ?? null, spacing: s.style.spacing,
       chartTheme: s.style.chartTheme,
@@ -376,7 +373,7 @@ export function fromJsonV1(obj) {
       silkRot: st.silkRot, fonts: st.fonts,
       titleFs: fs.title, subtitleFs: fs.subtitle, blockFs: fs.block, specFs: fs.spec,
       silkFs: fs.silk ?? undefined, bold: st.bold, italic: st.italic,
-      underline: st.underline, footPos: st.footPos,
+      footPos: st.footPos,
       legendPos: st.legendPos, showSpec: d.spec,
       footW: st.footW ?? undefined, spacing: st.spacing, chartTheme: st.chartTheme,
     },

@@ -512,20 +512,21 @@ await test("nav, favicon, unified controls statics", () => {
   // unified controls v9: stacked +/- hover, 24px line zones, 32px height
   const js = fs.readFileSync(new URL("../js/app.js", import.meta.url), "utf8");
   assert(css.includes("--ctlH:32px") && css.includes("--ctlZone:24px") &&
-    css.includes(".numCtl:hover .arrows,.numCtl:focus-within .arrows{width:18px"),
-    "number stack 18px hidden idle, instant on hover/focus");
-  assert(css.includes(".numCtl .unit{display:grid;place-items:center;width:var(--ctlZone)") &&
+    css.includes(".numCtl:hover .arrows,.numCtl:focus-within .arrows{display:flex}") &&
+    css.includes(".numCtl .arrows{position:absolute;right:0;top:0;display:none"),
+    "+/- overlays the unit on hover/focus, value width never changes");
+  assert(css.includes(".numCtl .unit{display:grid;place-items:center;width:22px") &&
     css.includes("background-position:right 5px center,right var(--ctlZone) center"),
     "dropdown chevron + unit: same 24px line-divider zone, no background");
   assert(js.includes("makeNumCtl") && js.includes("wrapLayoutNums") &&
-    css.includes(".layCtl:hover .layStack,.layCtl:focus-within .layStack{width:14px"),
+    css.includes(".layCtl:hover .layStack,.layCtl:focus-within .layStack{width:16px"),
     "Layout numbers: stacked +/- inside field on hover, idle 42x22");
-  assert(css.includes(".sizeRow .numCtl{width:96px") &&
-    css.includes(".fontSeg{grid-template-columns:minmax(0,1fr) 84px 84px") &&
+  assert(css.includes(".footSeg{grid-template-columns:58px 52px") &&
+    css.includes(".fontSeg{grid-template-columns:minmax(0,1fr) 58px 56px") &&
     css.includes("border:none;cursor:pointer}") &&
     css.includes(".tog .sw{width:28px;height:16px") &&
     js.includes("const layoutPct = 30"),
-    "unified 96px numbers, borderless slider, mini switch, Layout Package fixed 30%");
+    "Package Width C + Fonts size 58, borderless slider, mini switch, Layout Package fixed 30%");
   assert(css.includes("calc(100% - 18px) 4px") && js.includes("d.baseContentW"),
     "slider track inset by thumb; max from base width, thumb reaches both ends");
   assert(!css.includes(".setChip.sel"), "no selected border on set blocks");
@@ -563,8 +564,8 @@ await test("unified section headers statics: collapsed summary, expanded control
     html.indexOf('id="copyReadOnly"') < html.indexOf('id="dlSvg"') &&
     html.indexOf('id="dlPng"') < html.indexOf('id="openJson"') &&
     html.indexOf('id="openJson"') < html.indexOf('id="dlJson"') &&
-    html.indexOf('id="dlJson"') < html.indexOf('id="copyMd"'),
-    "Share rows Links/Images/JSON, Markdown small link under grid");
+    !html.includes('id="copyMd"') && !html.includes("Copy Markdown"),
+    "Share rows Links/Images/JSON, Markdown removed");
   assert(summaries[2].includes('id="addSetBtn"') &&
     summaries[2].includes('aria-label="Add Set"><svg') &&
     summaries[2].includes('d="M12 5v14M5 12h14"'),
@@ -960,7 +961,7 @@ await test("Caret ArrowUp/Down walks display order (Pin 0 first)", () => {
     "pinBuilder focus-jump yields ArrowUp/Down to the caret handler");
 });
 
-await test("bundle: subtitle, marking color, B/I/U, segmented controls", async () => {
+await test("bundle: subtitle, marking color, B/I, segmented controls", async () => {
   const base = canonicalizeState(structuredClone(GENERIC_EXAMPLE));
   const emptySvg = renderSVG(base);
   assert(!emptySvg.includes('data-subtitle="1"'), "empty subtitle renders nothing");
@@ -980,8 +981,8 @@ await test("bundle: subtitle, marking color, B/I/U, segmented controls", async (
     "subtitle under title");
   assert(Math.abs(+svg.match(/data-subtitle-extra="([\d.]+)"/)[1] - (20 + 50 * .72)) < .2,
     "subtitle extra = gap + cap height");
-  assert(svg.includes('font-style="italic"') && svg.includes('text-decoration="underline"'),
-    "italic + underline render");
+  assert(svg.includes('font-style="italic"') && !svg.includes('text-decoration="underline"'),
+    "italic renders, underline removed (legacy data stripped)");
   assert(svg.includes("#d4a017"), "marking Gold renders (silk/dot)");
   // round-trips: JSON v1 + p3 link, SVG identical
   assert.equal(renderSVG(parseJsonV1(jsonV1Text(c))), svg, "JSON round-trip SVG");
@@ -1025,12 +1026,44 @@ await test("bundle: subtitle, marking color, B/I/U, segmented controls", async (
     html.includes('<span class="lbl">EP</span>') &&
     html.includes('data-tip="Show Remapping Functions"'),
     "Pins header B short labels Remap / EP, full names in tooltip");
-  assert(js.includes('"COUNT"') && js.includes('"PITCH"') && js.includes('"SPAN"') &&
+  assert(js.includes('wrapNum($("cpPitch"), "mm")') &&
     js.includes('wrapNum($("chipW"), "×", "W")'),
-    "custom G2 tags + Block Dimension W x H");
+    "custom labels on top (no tags) + Block Dimension W x H");
   assert(js.includes('["subtitle","Subtitle","subtitleFs",42]') &&
-    js.includes('"underline","U","Underline"') && css.includes(".fmtBtns{"),
-    "Fonts subtitle row + B/I/U segmented");
+    !js.includes('"underline","U","Underline"') && css.includes(".fmtBtns{") &&
+    css.includes(".fmtBtns{display:grid;grid-template-columns:1fr 1fr;"),
+    "Fonts subtitle row + B/I segmented, underline removed");
+  // evening bundle statics
+  assert(html.includes('id="pkgSizes"') && html.includes("pkgPreviewRow") &&
+    !html.includes('id="pkgInfo"') && js.includes('"Incl. leads"') &&
+    js.includes('"Also known"'), "preview sizes A: label/value list right of drawing");
+  assert(html.includes('class="colorZone" id="leadColor"') &&
+    html.includes('class="colorZone" id="markingColor"') &&
+    js.includes("colorDot") && js.includes("openColorMenu") &&
+    css.includes(".colorPopup{"), "colour dots: custom popup zones for the 3 colours");
+  assert(html.includes("<span>Count</span><span>Pitch</span><span>Lead</span>") &&
+    html.includes("<span>Length</span><span>Width</span><span>Span</span>") &&
+    !js.includes('"COUNT"') && css.includes(".customLabels{"),
+    "custom fields A: small label above each field, no tag inside");
+  assert(css.includes(".hdrOpts .hdrCircle{padding:0}") &&
+    css.includes("details.step summary{font-weight:700}") &&
+    css.includes(".step h3{font-size:12.5px;font-weight:700"),
+    "+ centred (specificity fix) + heading ladder A");
+  assert(html.includes('class="segRow sizeBlock"') &&
+    html.includes('class="segCtl footSeg"') &&
+    css.includes(".sizeBlock{display:grid;grid-template-columns:104px") &&
+    css.includes(".footSeg #footAuto.on{background:var(--btn)"),
+    "Package Width C: label left 104, Auto segmented zone");
+  assert(css.includes('body.readOnly #chart svg,html[data-readOnly="1"] #chart svg{width:100%;height:100%;max-width:none') &&
+    html.includes('dataset.readOnly="1"') &&
+    js.includes('document.documentElement.dataset.readOnly'),
+    "read-only contain fill + hide panel before first paint");
+  assert(js.includes('$("navSpec").textContent = specTxt;') &&
+    css.includes("#navSubtitle{color:var(--muted);font-size:12px;font-weight:500;letter-spacing:.05em"),
+    "nav row 2 spec only; subtitle distinct 12px/500/tracked vs title");
+  assert(css.includes(":focus{outline:none}") &&
+    css.includes(".segCtl :focus-visible,.numCtl input:focus-visible{outline:none;box-shadow:inset"),
+    "focus subtle: mouse no ring, keyboard soft inset in zones");
   assert(js.includes('url.searchParams.set("view", "readonly")') &&
     js.includes("copyReadOnlyLink") &&
     html.includes("Copy Read-Only Link"),

@@ -313,12 +313,12 @@ const fontOf = (st, key, def="Sans") => fontFamily(st?.style?.fonts?.[key] || de
 // (Block text used to default to 600, so Bold 700 looked almost identical.)
 const boldOf = (st, key) => (st?.style?.bold?.[key] ??
   (key === "title" || key === "block" || key === "spec")) ? "700" : "400";
-// B/I/U per font row (Fonts segmented control): subtitle + silkscreen
-// normal by default, Title/Block/Spec bold; italic/underline off.
+// B/I per font row (Fonts segmented control): subtitle + silkscreen
+// normal by default, Title/Block/Spec bold; italic off. Underline
+// was removed 2026-12-22 (legacy data is stripped on canonicalize).
 const textAttrs = (st, key) =>
   `font-weight="${boldOf(st, key)}"` +
-  (st?.style?.italic?.[key] ? ` font-style="italic"` : "") +
-  (st?.style?.underline?.[key] ? ` text-decoration="underline"` : "");
+  (st?.style?.italic?.[key] ? ` font-style="italic"` : "");
 let STATE = null;
 let TS = 1, BFS = 36, BFONT = "ui-monospace,Menlo,Consolas,monospace"; // text scale, one control for every text size
 
