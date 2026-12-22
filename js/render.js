@@ -423,7 +423,7 @@ export function renderSVG(state, opts = {}) {
     const x = availX + (lpos==="left" ? 0 : lpos==="right" ? Math.max(0, availW-rowW) : Math.max(0,(availW-rowW)/2)) + col * (CHIP_W + 14);
     const y = legendY + row * 68 + vOff;
     out.push(it.remap
-      ? `<rect x="${x.toFixed(0)}" y="${y}" width="${CHIP_W}" height="54" rx="9" fill="#fff" stroke="#222" stroke-width="2.5" stroke-dasharray="7 5"/>` +
+      ? `<rect x="${x.toFixed(0)}" y="${y+27-CHIP_H/2}" width="${CHIP_W}" height="${CHIP_H}" rx="9" fill="#fff" stroke="#222" stroke-width="2.5" stroke-dasharray="7 5"/>` +
         `<text x="${(x+CHIP_W/2).toFixed(0)}" y="${y+40}" text-anchor="middle" font-family="${FONT}" font-size="${Math.round(40*TS)}" fill="#111">Remap</text>`
       : chip(x, y + 27, it, false));
   });

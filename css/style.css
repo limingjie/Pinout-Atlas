@@ -327,79 +327,53 @@ body.comfortable input,body.comfortable select,body.comfortable button{font-size
 .fontRow .boldBtn{margin-left:2px}
 .fontSel{flex:0 1 220px}
 .pinCard.pinInactive{opacity:.38;filter:grayscale(1)}
-/* unified controls (prototype-approved) */
-details.step{padding:0 8px 8px}
-details.step summary{padding:8px 0;margin:0}
-details.step>*:not(summary){margin:0 0 8px}
-.field{display:flex;flex-direction:column;gap:4px;flex:1;min-width:0;margin:0}
-.field>span{color:#667;font-size:13px}
-.field input,.field select,.field textarea{width:100%;box-sizing:border-box;margin:0}
-.row{display:flex;gap:8px;align-items:end}
-.cpGrid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
-label.check{display:flex;flex-direction:row;align-items:center;gap:7px;margin:0 0 6px;font-size:12.5px;color:var(--ink)}
-label.check input{width:auto;flex:none;margin:0}
-#pkgPreview{text-align:center}
-.fontRow{display:flex;align-items:center;justify-content:flex-start;gap:5px;margin:0 0 6px}
-.fontRow .muted{flex:0 0 72px}
-.fontRow .fontSel{flex:1;min-width:0}
-.step h3{margin:12px 0 6px}
-#silkRotate{cursor:pointer;color:var(--accent)}
-
-details.step:not([open]){padding-bottom:0}
-details.step summary{padding:8px 0}
-.field{position:relative}
-#silkRotate{position:absolute;right:8px;bottom:8px;border:none;background:none;font-size:18px;z-index:2}
-select{padding-right:28px}
-.unitField{position:relative;display:block}
-.unitField::after{content:"mm";position:absolute;right:8px;top:50%;transform:translateY(-50%);color:#889;pointer-events:none}
-.unitField input{padding-right:34px}
-.row:has(.seg){align-items:center}
-.ptField{display:inline-flex;align-items:center;border:1px solid #ccd;border-radius:6px;padding:0 6px;background:#fff}
-.ptField input{border:none!important;width:44px;padding:5px 2px}
-.ptField span{color:#889}
-.shareGrid button{white-space:nowrap}
-.fnChip.commentChip{min-width:92px;text-align:center;box-sizing:border-box}
-.badgeSpacerChip{color:#78909c!important}
-
-.unitField{position:relative;display:block}
-.unitField input{width:100%;box-sizing:border-box;padding-right:36px}
-details.step[open]{padding-bottom:16px}
-.fnRow .badgeChip{flex:0 0 34px;width:34px;height:34px;border-radius:50%;padding:0}
-.setChip{flex:0 0 96px;height:26px;padding:5px 4px;border-radius:5px;font-size:13px;text-align:center;box-sizing:border-box}
-details.step{padding:8px}
-details.step summary{padding:0 0 8px}
-details.step:not([open]) summary{padding-bottom:0}
-details.step>*:last-child{margin-bottom:0}
+/* Unified controls + editor blocks (prototype-approved, decisions.md).
+   Single authoritative block: edit here, do not append overrides below.
+   Editor block size: set chip = pin block = spacer = comment, 80x22.
+   Badge column: fixed 34px circles. Section padding 8px all sides. */
 details.step{padding:8px!important}
 details.step summary{padding:0!important;margin:0!important}
 details.step[open] summary{margin-bottom:8px!important}
 details.step>*:not(summary){margin:0 0 8px!important}
 details.step>*:last-child{margin-bottom:0!important}
-#silkRotate{top:50%;bottom:auto;transform:translateY(-50%)}
+.field{display:flex;flex-direction:column;gap:4px;flex:1;min-width:0;margin:0;position:relative}
+.field>span{color:#667;font-size:13px}
+.field input,.field select,.field textarea{width:100%;box-sizing:border-box;margin:0}
+.row{display:flex;gap:8px;align-items:end}
 .row:has(.seg){align-items:center}
 .row:has(.seg) .muted{flex:0 0 104px}
-.fontRow{align-items:center}
-.fontRow .muted{display:flex;align-items:center;height:32px}
-.fontRow .boldBtn{height:32px;display:grid;place-items:center;margin:0}
+.cpGrid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+label.check{display:flex;flex-direction:row;align-items:center;gap:7px;margin:0 0 6px;font-size:12.5px;color:var(--ink)}
+label.check input{width:auto;flex:none;margin:0}
+select{padding-right:28px}
+.unitField{position:relative;display:block}
+.unitField::after{content:"mm";position:absolute;right:8px;top:50%;transform:translateY(-50%);color:#889;pointer-events:none}
+.unitField input{width:100%;box-sizing:border-box;padding-right:36px}
+.ptField{display:inline-flex;align-items:center;border:1px solid #ccd;border-radius:6px;padding:0 6px;background:#fff}
+.ptField input{border:none!important;width:44px;padding:5px 2px}
+.ptField span{color:#889}
+.shareGrid button{white-space:nowrap}
+.fontRow{display:flex;align-items:center;justify-content:flex-start;gap:5px;margin:0 0 6px}
+.fontRow .muted{flex:0 0 72px;display:flex;align-items:center;height:32px}
+.fontRow .fontSel{flex:1;min-width:0}
 .fontRow select,.fontRow .ptField{height:32px;box-sizing:border-box}
-.emptySlot{border:1px dotted #cfd8dc!important;background:#fafafa;cursor:pointer;flex:0 0 34px}
-.setChip{width:96px;min-width:96px;max-width:96px;flex:0 0 96px}
-.fnRow .fnChip:not(.badgeChip){width:96px;flex:0 0 96px}
-.setPreview{height:26px;border-radius:5px;display:grid;place-items:center;font-weight:600}
-.fnRow .fnChip.badgeSpacerChip,.fnRow .fnChip.emptySlot{background:transparent!important;color:#78909c}
-.setChip{width:80px;min-width:80px;max-width:80px;flex:0 0 80px;height:22px;font-size:12px;padding:2px 4px}
-.fnRow .fnChip:not(.badgeChip){width:80px;flex:0 0 80px;height:22px;font-size:12px;padding:2px 4px}
+.fontRow .boldBtn{height:32px;display:grid;place-items:center;margin:0}
+.step h3{margin:12px 0 6px}
 .markingWrap{position:relative;display:block}
-#silkRotate{position:absolute;right:8px;top:50%;bottom:auto;transform:translateY(-50%)}
-.fnRow .fnChip.spacer{width:80px;flex:0 0 80px;box-sizing:border-box}
-.fnRow .fnChip.commentChip{width:80px;min-width:80px;flex:0 0 80px;box-sizing:border-box}
-#pkgPreview{display:flex;justify-content:center}
+#silkRotate{position:absolute;right:8px;top:50%;bottom:auto;transform:translateY(-50%);border:none;background:none;font-size:18px;z-index:2;cursor:pointer;color:var(--accent)}
+#pkgPreview{display:flex;justify-content:center;text-align:center}
 #pkgPreview svg{display:block;margin:0 auto}
+.setChip{width:80px;min-width:80px;max-width:80px;flex:0 0 80px;height:22px;font-size:12px;padding:2px 4px;border-radius:5px;text-align:center;box-sizing:border-box}
+.setPreview{height:26px;border-radius:5px;display:grid;place-items:center;font-weight:600}
 .fnRow{align-items:center}
 .fnRow .fnChip{display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box}
-.fnRow .fnChip:not(.badgeChip){height:22px}
-.fnRow .fnChip.spacer,.fnRow .fnChip.commentChip{min-width:80px;max-width:80px}
+.fnRow .fnChip:not(.badgeChip){width:80px;min-width:80px;max-width:80px;flex:0 0 80px;height:22px;font-size:12px;padding:2px 4px}
+.fnRow .badgeChip{flex:0 0 34px;width:34px;height:34px;border-radius:50%;padding:0}
+.fnRow .fnChip.spacer,.fnRow .fnChip.badgeSpacerChip{border:1.5px dashed #90a4ae!important}
+.fnRow .fnChip.badgeSpacerChip,.fnRow .fnChip.emptySlot{background:transparent!important;color:#78909c}
+.emptySlot{border:1px dotted #cfd8dc!important;background:#fafafa;cursor:pointer;flex:0 0 34px}
 .fnRow .fnChip.commentChip{font-family:ui-monospace,Menlo,monospace}
 .blockPopup{overflow:visible;max-height:none}
 .popSetMenu{max-height:60vh;overflow-y:auto}
-.fnRow .fnChip.spacer{border:1.5px dashed #90a4ae!important}
+/* Comfortable density must beat the 80x22 compact block size above. */
+body.comfortable .setChip,body.comfortable .fnRow .fnChip:not(.badgeChip){height:38px;font-size:14px}
