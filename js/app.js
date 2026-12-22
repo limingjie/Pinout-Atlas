@@ -264,8 +264,8 @@ function openBlockPopup(pin, ri, ci, block, anchor, startType, initLabel) {
   showPopup(anchor, pop => {
     const types = document.createElement("div"); types.className = "popTypes";
     const SAMPLES = { badge:["IO","tBadge"], badgeSpacer:["␣","tBadgeSpacer"],
-      function:["PA0","tFunction"], spacer:["␣","tSpacer"], comment:["Comment","tComment"] };
-    for (const t of ["badge", "badgeSpacer", "function", "spacer", "comment"]) {
+      function:["PA0","tFunction"], spacer:["␣","tSpacer"], comment:["Comment","tComment"], newline:["↵","tNewline"] };
+    for (const t of ["badge", "badgeSpacer", "function", "spacer", "comment", "newline"]) {
       const b = document.createElement("button"); b.type = "button";
       b.className = "popType " + SAMPLES[t][1]; b.dataset.type = t;
       b.textContent = SAMPLES[t][0];
@@ -315,13 +315,13 @@ function openBlockPopup(pin, ri, ci, block, anchor, startType, initLabel) {
         el.classList.toggle("on", el.dataset.name === cat));
       { const s = setOf(cat); setBtn.textContent = cat + " ▾";
         setBtn.style.background = s.bg; setBtn.style.color = s.fg; }
-      setWrap.style.display = (type === "comment" || type === "spacer" || type === "badgeSpacer") ? "none" : "";
+      setWrap.style.display = (type === "comment" || type === "spacer" || type === "badgeSpacer" || type === "newline") ? "none" : "";
       styleRow.style.display = type === "function" ? "" : "none";
       note.textContent = type === "badge" ? "Circle at the beginning of the row."
         : type === "comment" ? "Longer text at the end of the row."
         : type === "spacer" ? "Empty slot, holds one block position for alignment."
         : type === "badgeSpacer" ? "Empty badge slot — place badges flexibly." : "";
-      editRow.style.display = (type === "spacer" || type === "badgeSpacer") ? "none" : "";
+      editRow.style.display = (type === "spacer" || type === "badgeSpacer" || type === "newline") ? "none" : "";
       input.placeholder = type === "badge" ? "IO, A, 5V, P, G…"
         : type === "comment" ? "2.7-5.5V" : "label, e.g. T2CH3_";
       input.className = "blockInput" + (type === "badge" ? " badgeInput" : "")
@@ -336,6 +336,7 @@ function openBlockPopup(pin, ri, ci, block, anchor, startType, initLabel) {
     const foot = document.createElement("div"); foot.className = "popFoot";
     const commit = next => {
       const label = input.value.trim();
+      if (type === "newline") { const row = pin.rows[ri]; pin.rows.splice(ri + 1, 0, row.splice(ci)); caret = { pin: pin.n, ri: ri + 1, ci: 0 }; buildPins(); render(); closePopup(); return; }
       if (!label && type !== "spacer" && type !== "badgeSpacer") { closePopup(); return; }
       const b = type === "badgeSpacer" ? { badgeSpacer: true }
         : type === "spacer" ? { spacer: true }
