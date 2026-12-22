@@ -257,8 +257,8 @@ export function renderSVG(state, opts = {}) {
   const footY = bodyBottom + SP2[5];
   const _n = s => parseFloat(String(s).match(/[\d.]+/)?.[0] || 0);
   const _bw = _n(pkg.body), _bl = parseFloat(String(pkg.body).match(/[\d.]+/g)?.[1] || _bw);
-  const footScale = Math.max(1, ((state.style?.footW || 600) - 300) / Math.max(_bl, 1));
-  const footH = showFoot ? Math.max(_n(pkg.span), _bw) * footScale + 150 : 0;
+  const footScale = 40; const footK = (state.style?.footW || 600) / (_bl * 40 + 300);
+  const footH = showFoot ? (Math.max(_n(pkg.span), _bw) * footScale + 150) * footK : 0;
   const legendY = footY + 26;
   const specLineCount = state.style?.showSpec === false ? 0 : String(state.spec || "").split("\n").filter(s=>s.trim()).length;
   const showLegend = state.showLegend !== false;
@@ -394,12 +394,12 @@ export function renderSVG(state, opts = {}) {
     `<g transform="rotate(${(isQFN ? 45 : 0) + silkRot} ${W/2} ${midY})">` +
     silk.map((m,i) => `<text x="${W/2}" y="${(midY + (i-(silk.length-1)/2)*silkFs*1.25 + silkFs*.36).toFixed(0)}" text-anchor="middle" font-family="${fontOf(state,'silk')}" font-weight="${boldOf(state,'silk','400')}" font-size="${silkFs.toFixed(0)}" fill="${silkFill(state)}">${esc(m)}</text>`).join("") +
     `</g>`);
-  const footW = _bl * footScale + 300;
+  const footW = state.style?.footW || 600;
   const footX = state.style?.footPos === "right" ? W - contentX - footW : contentX;
   if (showFoot)
-    out.push(footprintGroup(pkg, pkg.id || state.pkg, Math.max(1, Math.ceil((pkg.pins || half * 2) / 2)),
-      footX, footY + 92, footScale,
-      { lead:leadFill(state), pkg:pkgFill(state), silk:silkFill(state) }));
+    out.push(`<g transform="translate(${footX} ${footY}) scale(${footK})">` + footprintGroup(pkg, pkg.id || state.pkg, Math.max(1, Math.ceil((pkg.pins || half * 2) / 2)),
+      0, 92, footScale,
+      { lead:leadFill(state), pkg:pkgFill(state), silk:silkFill(state) }) + "</g>");
   // Footer row: footprint left, legend/spec right of it — never overlapping.
   // Legend shifts right (not centred) when footprint is wide; wraps if needed.
   const legendCats = state.showLegend === false ? [] :
