@@ -22,7 +22,6 @@
     "legend": true,
     "spec": true,
     "pinBands": true,
-    "gndPad": true,
     "brand": true
   },
   "style": {

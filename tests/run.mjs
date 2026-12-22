@@ -280,6 +280,7 @@ await test("No Remapping badge removed; GND pad is Pin 0 (QFN centre, 2-sided bo
   }
   assert(renderSVG(q, { view: "full" }).includes(">Remap</text>"), "legend Remap chip remains");
   const s = canonicalizeState(structuredClone(GENERIC_EXAMPLE)); // SOP-8 + EP data
+  s.ep = true;
   s.pins.push({ n: 0, rows: [[{ label: "GND", cat: "Ground" }]] });
   const svg = renderSVG(s);
   const yOf = label => Math.min(...[...svg.matchAll(new RegExp(`y="([0-9.]+)"[^>]*>${label}</text>`, "g"))].map(m => +m[1]));
@@ -299,14 +300,21 @@ await test("No Remapping badge removed; GND pad is Pin 0 (QFN centre, 2-sided bo
   assert(+circle[2] + 24 <= +line[4] - 15, "circle >=15 clear of chip");
   assert(+circle[2] + 24 <= +band[2] - 8, "circle 8 clear of narrow band");
   assert.equal(+svg.match(/data-pin0-band-top="([\d.]+)"/)[1] - +line[2], 73, "derived gap body bottom -> band (64 + chip inset 9)");
-  const hidden = structuredClone(s); hidden.showGndPad = false;
-  assert(!renderSVG(hidden).includes(">0</text>"), "GND pad toggle hides Pin 0");
+  const hidden = structuredClone(s); hidden.ep = false;
+  assert(!renderSVG(hidden).includes(">0</text>"), "merged EP option off hides Pin 0");
   const noBands = structuredClone(s); noBands.showPinBands = false;
   const nb = renderSVG(noBands);
   assert(!nb.includes("data-pin0-band=\"1\"") && nb.includes("data-pin0-line"), "bands off: band gone, line+0 remain");
-  // p3 flags renumbered clean: 4 = hideGndPad (no reserved badge bit)
-  assert(pack(hidden)[7] & 4, "hideGndPad is flag bit 4 in p3");
-  assert.equal(unpack(pack(hidden)).showGndPad, false);
+  // merged EP option: bit16 = ep, bit4 = !ep (legacy hideGndPad)
+  assert(pack(hidden)[7] & 4 && !(pack(hidden)[7] & 16), "EP off: bit4 set, bit16 clear");
+  assert.equal(unpack(pack(hidden)).ep, false, "EP off with Pin 0 data survives link");
+  assert.equal(unpack(pack(s)).ep, true, "EP on survives link");
+  // earlier p3 link (ep bit clear, hideGndPad clear, Pin 0 data shown,
+  // e.g. inherent QFN) still shows Pin 0 after the merge
+  const legacy = pack(s); legacy[7] &= ~16; legacy[7] &= ~4;
+  assert.equal(unpack(legacy).ep, true, "legacy shown Pin 0 merges to EP on");
+  const legacyHidden = pack(s); legacyHidden[7] |= 4; // EP on but pad hidden
+  assert.equal(unpack(legacyHidden).ep, false, "legacy hidden pad merges to EP off");
 });
 await test("EP: property on existing packages, codec flag, Pin 0 synthesis, footprint clean", async () => {
   const optional = ["SOP-8","SOP-14","SOP-16","SOP-20W","SOP-24W","SOP-28W","SSOP-36",
@@ -333,16 +341,19 @@ await test("EP: property on existing packages, codec flag, Pin 0 synthesis, foot
   assert.equal(back.ep, true, "EP survives link");
   const off = await decodeState(await encodeState(canonicalizeState(structuredClone(GENERIC_EXAMPLE))));
   assert.equal(off.ep, false, "EP off survives link");
-  // SSOP with imported Pin 0 data renders bottom style, no EP flag needed
+  // SSOP with imported Pin 0 data: merged option shown (data exists),
+  // renders bottom style when on
   const ssop = canonicalizeState(structuredClone(GENERIC_EXAMPLE));
-  ssop.pkg = "SSOP-16";
+  ssop.pkg = "SSOP-16"; ssop.ep = true;
   for (let n = 9; n <= 16; n++) ssop.pins.push({ n, rows: [[{ label: "P" + n, cat: "GPIO" }]] });
   ssop.pins.push({ n: 0, rows: [[{ label: "GND", cat: "Ground" }]] });
   assert(renderSVG(ssop).includes("data-pin0-band"), "SSOP imported Pin 0 bottom style");
   // DFN inherent with Pin 0 data: bottom style; without data: no row
   const dfn = canonicalizeState(structuredClone(GENERIC_EXAMPLE)); dfn.pkg = "DFN-8";
   assert(!renderSVG(dfn).includes("data-pin0-band"), "DFN no Pin 0 data: no row");
+  dfn.ep = true;
   dfn.pins.push({ n: 0, rows: [[{ label: "GND", cat: "Ground" }]] });
+  assert(renderSVG(dfn).includes("data-pin0-band"), "DFN EP on: bottom Pin 0");
   assert(renderSVG(dfn).includes("data-pin0-band"), "DFN Pin 0 bottom style");
   // EP never drawn in footprint preview
   const prev = renderPackagePreview(s);
@@ -405,6 +416,12 @@ await test("nav, favicon, native spinner statics", () => {
   assert(sp.length >= 6 && sp.every(t => t.includes('type="number"') && t.includes('step="5"')),
     "Layout spacing inputs are native number steppers: " + sp.join(" "));
   assert(css.includes("::-webkit-inner-spin-button"), "spinner always visible");
+  assert(css.includes("body.comfortable button.navBtn{font-size:13px;padding:0 7px}"),
+    "nav buttons fixed size in Comfortable (density must not resize theme icon)");
+  assert(!html.includes("navGlyph"), "theme icon is fixed-size SVG, not a text glyph");
+  assert(css.includes("body.comfortable .setChip,body.comfortable .fnRow .fnChip:not(.badgeChip):not(.newlineChip){width:80px"),
+    "editor blocks stay 80x22 in Comfortable");
+  assert(!css.includes("body.comfortable .fnChip{height:38px"), "Comfortable does not scale blocks to 38px");
   for (const f of ["favicon.svg","favicon-32.png","apple-touch-icon.png"])
     assert(fs.existsSync(new URL("../" + f, import.meta.url)), f + " exists");
 });
@@ -416,7 +433,7 @@ await test("exhaustive style/flags/view round-trip: JSON v1 and p3 link, SVG ide
   for (let mask = 0; mask < 64; mask++) {
     const s = canonicalizeState(structuredClone(GENERIC_EXAMPLE));
     s.showFootprint = !(mask & 1); s.showLegend = !(mask & 2);
-    s.showGndPad = !(mask & 4); s.showPinBands = !(mask & 8);
+    s.showPinBands = !(mask & 8);
     s.ep = !!(mask & 16); s.showBrand = !(mask & 32);
     s.view = mask % 2 ? "no-remap" : "full";
     const viaLink = await decodeState(await encodeState(s));

@@ -6,7 +6,7 @@
 <title>Pinout Atlas — IC pinout generator</title>
 <meta name="description" content="Generate MCU/IC pinout charts from data. Define the part, package, function sets and pins; share a link or embed the SVG. Free for anyone to use.">
 <script>/* Editor theme before first paint: Light/Dark/Auto (localStorage uiTheme, default Auto) */
-try{var t=localStorage.getItem("uiTheme")||"auto";document.documentElement.dataset.themePref=t;
+try{var t=localStorage.getItem("uiTheme");if(t!=="light"&&t!=="dark")t="auto";document.documentElement.dataset.themePref=t;
 document.documentElement.dataset.theme=t==="auto"?(matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light"):t;}catch(e){document.documentElement.dataset.theme="light"}</script>
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="icon" href="favicon-32.png" sizes="32x32" type="image/png">
@@ -26,7 +26,7 @@ document.documentElement.dataset.theme=t==="auto"?(matchMedia("(prefers-color-sc
     <span class="highlightWrap"><button id="queryBtn" class="navBtn" type="button" title="Highlight: Name or Set" aria-label="Highlight"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 5 5"/></svg></button><input id="query" type="search" placeholder="Highlight: name or set…" aria-label="Highlight: name or set" hidden></span>
     <span class="navSep" aria-hidden="true"></span>
     <button id="densityBtn" class="navBtn" type="button" title="Density: Compact (click for Comfortable)" aria-label="Density: Compact" aria-pressed="false"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 3v18M2 5l2-2 2 2M2 19l2 2 2-2"/><path class="densRows" d="M10 7h10M10 12h10M10 17h10"/></svg></button>
-    <button id="themeBtn" class="navBtn navGlyph" type="button" title="Editor Theme: Auto (click for Light)" aria-label="Editor Theme: Auto" aria-pressed="false">◐</button>
+    <button id="themeBtn" class="navBtn" type="button" title="Editor Theme: Auto (click for Light)" aria-label="Editor Theme: Auto" aria-pressed="false"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 3.5a8.5 8.5 0 0 1 0 17Z" fill="currentColor" stroke="none"/></svg></button>
     <span class="navSep" aria-hidden="true"></span>
     <button id="panelBtn" class="navBtn" type="button" title="Read-Only: distraction-free chart (Ctrl/⌘+\)" aria-label="Read-Only" aria-pressed="false"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 3.5 20.5 7 9 18.5H5.5V15Z"/><path d="m14.5 6 3.5 3.5"/><path d="M4 4l16 16"/></svg></button>
     <button id="editBtn" class="navBtn" type="button" title="Edit (Esc or Ctrl/⌘+\)" aria-label="Edit"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 3.5 20.5 7 9 18.5H5.5V15Z"/><path d="m14.5 6 3.5 3.5"/></svg></button>
@@ -81,8 +81,7 @@ document.documentElement.dataset.theme=t==="auto"?(matchMedia("(prefers-color-sc
     <details class="step">
       <summary><span>4</span> Pins</summary>
       <label class="check" id="remapCheck"><input id="noRemapView" type="checkbox"> Show Remapping Functions</label>
-      <label class="check" id="epCheck" hidden><input id="epToggle" type="checkbox"> Show Exposed Pad (EP)</label>
-      <label class="check" id="gndPadCheck" hidden><input id="showGndPad" type="checkbox" checked> GND Pad (Exposed Pad, Pin 0)</label>
+      <label class="check" id="epCheck" hidden><input id="epToggle" type="checkbox"> Show Exposed Pad (EP / Pin 0)</label>
       <div class="pinToolbar">
         <span class="muted">+ add · ↵ row · − remove row · drag · double-click empty space to add</span>
         <span class="spacerFlex"></span>

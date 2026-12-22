@@ -61,11 +61,11 @@ const undo = () => restore(historyIdx - 1);
 const redo = () => restore(historyIdx + 1);
 
 /* Exposed pad: property of the existing package (outline identical
-   with/without EP). Checkbox only where EP is optional; DFN/WSON/QFN
-   inherent (no checkbox). EP on creates Pin 0 (GND) if missing and
-   shows it; EP off hides Pin 0 but preserves its data. The Pins GND
-   Pad toggle then controls chart visibility. EP is not drawn in the
-   footprint dimension drawing. */
+   with/without EP). ONE option (2026-12-22 merge): "Show Exposed Pad
+   (EP / Pin 0)" = state.ep, shown when the package has EP (optional
+   or inherent DFN/WSON/QFN) or Pin 0 data exists. On creates Pin 0
+   (GND) if missing and shows it; off hides Pin 0 (row greyed) but
+   preserves its data. EP is not drawn in the footprint drawing. */
 function currentEp() {
   if (state.pkg === "Custom")
     return epOf({ ep: state.pkgCustom?.type === "QFN" ? "inherent"
@@ -80,12 +80,10 @@ function ensurePin0() {
 }
 function syncEpControls() {
   const ep = currentEp(), hasPin0 = state.pins.some(p => p.n === 0);
-  $("epCheck").hidden = !ep || ep.inherent;
+  // Single merged option; hidden only when there is nothing to show
+  // (no EP on the package and no Pin 0 data, e.g. 74HC00 DIP-14).
+  $("epCheck").hidden = !(ep || hasPin0);
   $("epToggle").checked = !!state.ep;
-  // GND Pad option: Pin 0 data, EP on, or inherent-EP package (checking
-  // it there creates Pin 0). Otherwise hidden (e.g. F4P6 TSSOP-20 EP off).
-  $("gndPadCheck").hidden = !(hasPin0 || state.ep || ep?.inherent);
-  $("showGndPad").checked = (hasPin0 || state.ep) && state.showGndPad !== false;
 }
 /* Show Remapping Functions greyed out when no remapping function is
    defined anywhere (kind "r" block); toggling would change nothing. */
@@ -515,11 +513,11 @@ function buildPins() {
     const card = document.createElement("div"); card.className = "pinCard"; card.dataset.n = pin.n;
     const pkgPins = pkgPinCount(state);
     if (pin.n > pkgPins) { card.classList.add("pinInactive"); card.title = "Beyond package pin count — kept in case you revert"; }
-    // Pin 0 defined but EP/GND Pad disabled: grey like beyond-count pins
+    // Pin 0 defined but EP option off: grey like beyond-count pins
     // (data kept and still editable, excluded from chart, revives on enable)
-    if (pin.n === 0 && state.showGndPad === false) {
+    if (pin.n === 0 && !state.ep) {
       card.classList.add("pinInactive");
-      card.title = "Exposed Pad hidden — data kept, enable Show Exposed Pad (EP) / GND Pad to show";
+      card.title = "Exposed Pad hidden — data kept, enable Show Exposed Pad (EP / Pin 0) to show";
     }
     const num = document.createElement("div"); num.className = "pinNum";
     num.textContent = pin.n;
@@ -1112,9 +1110,9 @@ $("marking").addEventListener("input", e => {
 $("spec").addEventListener("input", e => { growSpec(); state.spec = e.target.value; render(); });
 $("pkg").addEventListener("change", e => {
   prevPkg = state.pkg; state.pkg = e.target.value;
-  // Switching away from an EP package clears the EP flag (Pin 0 data
-  // is kept); canonicalizeState enforces the same on save/share.
-  if (state.ep && (!currentEp() || currentEp().inherent)) state.ep = false;
+  // Switching to a package with no EP and no Pin 0 data clears the
+  // flag; canonicalizeState enforces the same on save/share.
+  if (state.ep && !currentEp() && !state.pins.some(p => p.n === 0)) state.ep = false;
   if (state.pkg !== "Custom") resizePins(pkgById(state.pkg).pins);
   syncCustomPkg(); syncEpControls(); buildPins(); render();
 });
@@ -1162,13 +1160,10 @@ document.querySelectorAll("[data-sp]").forEach(inp => inp.addEventListener("inpu
 for (const [id, key] of [["chipW","chipW"],["chipH","chipH"]])
   $(id).addEventListener("input", e => {
     (state.style = state.style || {})[key] = +e.target.value || undefined; render(); });
-$("showGndPad").addEventListener("change", e => {
-  if (e.target.checked) ensurePin0(); // inherent-EP: checking creates Pin 0
-  state.showGndPad = e.target.checked; buildPins(); syncEpControls(); render(); });
 $("epToggle").addEventListener("change", e => {
   state.ep = e.target.checked;
-  if (state.ep) { ensurePin0(); state.showGndPad = true; }
-  else state.showGndPad = false; // hide Pin 0, preserve its data
+  if (state.ep) ensurePin0(); // checking creates Pin 0 if missing
+  // off: hide Pin 0 (row greys), preserve its data
   buildPins(); syncEpControls(); render(); });
 /* Show/hide switches on the Layout blocks (prototype v6). */
 const SHOW_TOGGLES = {
@@ -1392,17 +1387,28 @@ document.querySelectorAll("details.step").forEach(step => {
 {
   const btn = $("themeBtn"), mq = matchMedia("(prefers-color-scheme: dark)");
   const order = ["auto", "light", "dark"];
-  const label = { auto: "◐", light: "☀", dark: "☾" };
+  // Fixed 19px SVG icons (same as every other nav icon): a text glyph
+  // changed size with density/font. Auto's filled half shows the
+  // effective system scheme: right filled = system Dark, left = Light.
+  const svg = inner => `<svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${inner}</svg>`;
+  const icon = {
+    autoDark: svg('<circle cx="12" cy="12" r="8.5"/><path d="M12 3.5a8.5 8.5 0 0 1 0 17Z" fill="currentColor" stroke="none"/>'),
+    autoLight: svg('<circle cx="12" cy="12" r="8.5"/><path d="M12 3.5a8.5 8.5 0 0 0 0 17Z" fill="currentColor" stroke="none"/>'),
+    light: svg('<circle cx="12" cy="12" r="4"/><path d="M12 2.5v2.5M12 19v2.5M2.5 12H5M19 12h2.5M5 5l1.8 1.8M17.2 17.2 19 19M19 5l-1.8 1.8M6.8 17.2 5 19"/>'),
+    dark: svg('<path d="M20 14.5A8.5 8.5 0 1 1 9.5 4a7 7 0 0 0 10.5 10.5Z"/>'),
+  };
   const apply = pref => {
+    if (!order.includes(pref)) pref = "auto";
+    const effective = pref === "auto" ? (mq.matches ? "dark" : "light") : pref;
     document.documentElement.dataset.themePref = pref;
-    document.documentElement.dataset.theme =
-      pref === "auto" ? (mq.matches ? "dark" : "light") : pref;
-    btn.textContent = label[pref];
+    document.documentElement.dataset.theme = effective;
+    btn.innerHTML = pref === "auto" ? icon[effective === "dark" ? "autoDark" : "autoLight"] : icon[pref];
     btn.title = `Editor Theme: ${pref[0].toUpperCase() + pref.slice(1)}` +
       (pref === "auto" ? ` (system: ${mq.matches ? "Dark" : "Light"})` : "") +
       ` — click for ${order[(order.indexOf(pref) + 1) % 3]}`;
     btn.setAttribute("aria-pressed", String(pref !== "auto"));
-    btn.setAttribute("aria-label", `Editor Theme: ${pref[0].toUpperCase() + pref.slice(1)}`);
+    btn.setAttribute("aria-label", `Editor Theme: ${pref[0].toUpperCase() + pref.slice(1)}` +
+      (pref === "auto" ? `, currently ${effective}` : ""));
     try { localStorage.setItem("uiTheme", pref); } catch {}
   };
   apply(localStorage.getItem("uiTheme") || "auto");

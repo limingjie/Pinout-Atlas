@@ -27,14 +27,14 @@ export function normalizeColor(c) {
 }
 const fail = msgs => { throw new Error(msgs.join(" ")); };
 
-// EP checkbox eligibility: optional-EP catalogue packages and custom
-// SOIC. Inherent-EP (QFN/DFN/WSON, custom QFN) never uses the flag —
-// Pin 0 data alone decides. A stale ep flag anywhere else is cleared
-// here (Pin 0 data itself is preserved and still renders).
-export function epOptional(state) {
-  if (state.pkg === "Custom") return state.pkgCustom?.type === "SOIC";
-  const ep = epOf(pkgById(state.pkg));
-  return !!ep && !ep.inherent;
+// Merged EP option (2026-12-22): state.ep alone means "Show Exposed
+// Pad (EP / Pin 0)" — optional and inherent packages alike, plus
+// imported Pin 0 data on a no-EP package. A stale ep flag with neither
+// EP nor Pin 0 data is cleared here.
+export function epAvailable(state) {
+  if (state.pkg === "Custom")
+    return state.pkgCustom?.type === "SOIC" || state.pkgCustom?.type === "QFN";
+  return !!epOf(pkgById(state.pkg));
 }
 
 function canonBlock(b, where, errs) {
@@ -247,16 +247,20 @@ export function canonicalizeState(input) {
     pkg: input.pkg, marking: strArr(input.marking, "marking"),
     logo: str(input.logo, "logo"), spec: str(input.spec, "spec"),
     view: input.view || "full",
-    ep: bool(input.ep, "ep", false),
+    // Legacy two-flag states (ep + showGndPad) merge into ep, chart
+    // appearance preserved: hidden pad stays hidden, shown Pin 0 stays.
+    ep: input.showGndPad === false ? false
+      : bool(input.ep, "ep", pins.some(p => p.n === 0))
+        || (input.showGndPad === true && pins.some(p => p.n === 0)),
     showFootprint: bool(input.showFootprint, "showFootprint", true),
     showLegend: bool(input.showLegend, "showLegend", true),
-    showGndPad: bool(input.showGndPad, "showGndPad", true),
     showPinBands: bool(input.showPinBands, "showPinBands", true),
     showBrand: bool(input.showBrand, "showBrand", true),
     style, sets, pins, meta,
   };
   if (pkgCustom) state.pkgCustom = pkgCustom;
-  if (state.ep && !epOptional(state)) state.ep = false; // stale EP flag
+  if (state.ep && !epAvailable(state) && !pins.some(p => p.n === 0))
+    state.ep = false; // stale EP flag: no EP, no Pin 0 data
   if (errs.length) fail(errs);
   return state;
 }
@@ -275,7 +279,7 @@ export function toJsonV1(input) {
     marking: s.marking, logo: s.logo, spec: s.spec, view: s.view, ep: s.ep,
     display: { footprint: s.showFootprint, legend: s.showLegend,
       spec: s.style.showSpec, pinBands: s.showPinBands,
-      gndPad: s.showGndPad, brand: s.showBrand },
+      brand: s.showBrand },
     style: {
       chipW: s.style.chipW, chipH: s.style.chipH,
       leadColor: s.style.leadColor, pkgColor: s.style.pkgColor,
@@ -339,7 +343,7 @@ export function fromJsonV1(obj) {
     marking: obj.marking, logo: obj.logo, spec: obj.spec, view: obj.view,
     ep: obj.ep, meta: obj.meta,
     showFootprint: d.footprint, showLegend: d.legend, showPinBands: d.pinBands,
-    showGndPad: d.gndPad, showBrand: d.brand,
+    showGndPad: d.gndPad, showBrand: d.brand, // legacy gndPad merges into ep
     style: {
       chipW: st.chipW, chipH: st.chipH, leadColor: st.leadColor,
       pkgColor: st.pkgColor, silkRot: st.silkRot, fonts: st.fonts,

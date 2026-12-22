@@ -9,8 +9,11 @@
 //         fontSpec, fontSilk], boldMask, [footPos, legendPos,
 //         showSpec], spacing6, footW(0=auto), chartTheme]
 // spacing6 = [top, bottom, side, titleGap, footerGap, legendSpecGap]
-// Flags: 1 hideFootprint, 2 hideLegend, 4 hideGndPad, 8 hidePinBands,
-//        16 ep, 32 hideBrand (brand default on).
+// Flags: 1 hideFootprint, 2 hideLegend, 8 hidePinBands,
+//        16 ep (merged EP/Pin 0 option), 32 hideBrand (default on).
+//        Bit 4 was hideGndPad before the 2026-12-22 merge; pack now
+//        sets it as !ep so merged-off with Pin 0 data stays off, while
+//        earlier p3 links (bit4 clear, Pin 0 shown) keep appearance.
 // chartTheme: index into js/themes.js THEMES (0 = Signature); append only.
 // DEFAULT_SETS order, package ids, color names and custom-package
 // type order are frozen wire vocabulary — append only (see data.js).
@@ -72,7 +75,7 @@ export function pack(input) {
      st.footW || 0,
      st.chartTheme],
     (state.showFootprint ? 0 : 1) | (state.showLegend ? 0 : 2) |
-    (state.showGndPad ? 0 : 4) | (state.showPinBands ? 0 : 8) |
+    (state.ep ? 0 : 4) | (state.showPinBands ? 0 : 8) |
     (state.ep ? 16 : 0) | (state.showBrand ? 0 : 32),
     isDefaultSets ? 0 : libMask !== null && isLibrarySubset ? libMask
       : isLibrarySubset ? libIdx
@@ -196,6 +199,7 @@ export function unpack(a) {
         : Object.fromEntries(SPACING_KEYS.map((k, i) => [k, spacing6[i]])),
       footW: footW || undefined, chartTheme },
     showFootprint: !(flags & 1), showLegend: !(flags & 2),
+    // legacy bit 4 (hideGndPad) merges into ep via canonicalizeState
     showGndPad: !(flags & 4), showPinBands: !(flags & 8),
     ep: !!(flags & 16), showBrand: !(flags & 32),
     sets, pkgCustom, pins,

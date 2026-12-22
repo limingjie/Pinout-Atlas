@@ -397,15 +397,12 @@ export function renderSVG(state, opts = {}) {
   const numbered = active.filter(p => p.n !== 0);
   const half = Math.ceil(numbered.length / 2);
   let left = numbered.slice(0, half), right = [...numbered.slice(half)].reverse();
-  // Pin 0 (exposed pad) data, or synthesized when EP is switched on for
-  // a leaded package. Imported Pin 0 data renders even on packages with
-  // no EP checkbox (SSOP, SOP-20W/28W, DIP...). Inherent-EP packages
-  // (DFN/WSON/QFN) show Pin 0 when data exists (thermal-only pads may
-  // legitimately have none). Name is 0 / GND, never *.
-  const epOptional = !!pkg.ep && pkg.ep !== "inherent";
+  // Pin 0 (exposed pad): the single merged EP option (state.ep) decides.
+  // On with no Pin 0 data synthesizes GND (editor also creates the row);
+  // off hides Pin 0 but keeps its data. Name is 0 / GND, never *.
   const gndPin = active.find(p => p.n === 0) ||
-    (state.ep && epOptional ? { n: 0, rows: [[{ label: "GND", cat: "Ground" }]] } : null);
-  const showGndPad = state.showGndPad !== false && !!gndPin;
+    (state.ep && pkg.ep ? { n: 0, rows: [[{ label: "GND", cat: "Ground" }]] } : null);
+  const showGndPad = !!state.ep && !!gndPin;
   // 4-sided QFN keeps its existing centre row. Every other package:
   // Pin 0 is a bottom centre row below the last pin pair (drawn below),
   // narrow band, dashed connector (no lead), circled 0 on the line.

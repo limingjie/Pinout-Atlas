@@ -17,13 +17,12 @@
   "logo": "WCH",
   "spec": "32-bit RISC-V4C 20MHz / BLE 5.4 / 512kB Flash / 26kB SRAM / USB Host & Device SPI / PWM / I2C / UART / ADC / Segment LCD",
   "view": "full",
-  "ep": false,
+  "ep": true,
   "display": {
     "footprint": true,
     "legend": true,
     "spec": true,
     "pinBands": true,
-    "gndPad": true,
     "brand": true
   },
   "style": {
