@@ -642,6 +642,9 @@ function buildEditor() {
     b.classList.toggle("on", b.dataset.lpos === (state.style?.legendPos || "centre")));
   growSpec(); buildFontRows();
   $("chipW").value = state.style?.chipW || 132;
+  { const sp = state.style?.spacing || [50,50,50,50,50,50,25];
+    document.querySelectorAll("[data-sp]").forEach(x => x.value = sp[+x.dataset.sp] + " pt");
+    $("footW").value = (state.style?.footW || 600) + " pt"; }
   $("chipH").value = state.style?.chipH || 54;
   syncCustomPkg();
   buildSets(); buildPins(); render();
@@ -854,7 +857,11 @@ $("footW").addEventListener("input", e => { (state.style = state.style || {}).fo
 document.querySelectorAll("[data-sp]").forEach(inp => inp.addEventListener("input", () => {
   const st = state.style = state.style || {};
   st.spacing = st.spacing || [50,50,50,50,50,50,25];
-  st.spacing[+inp.dataset.sp] = parseFloat(inp.value) || 0; render(); }));
+  const v = parseFloat(inp.value) || 0, i = +inp.dataset.sp;
+  st.spacing[i] = v;
+  if (i === 1 || i === 3) { st.spacing[1] = st.spacing[3] = v;
+    document.querySelectorAll("[data-sp='1'],[data-sp='3']").forEach(x => x.value = v + " pt"); }
+  render(); }));
 for (const [id, key] of [["chipW","chipW"],["chipH","chipH"]])
   $(id).addEventListener("input", e => {
     (state.style = state.style || {})[key] = +e.target.value || undefined; render(); });

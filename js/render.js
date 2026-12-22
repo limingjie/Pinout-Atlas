@@ -257,13 +257,13 @@ export function renderSVG(state, opts = {}) {
   const footY = bodyBottom + SP2[5];
   const _n = s => parseFloat(String(s).match(/[\d.]+/)?.[0] || 0);
   const _bw = _n(pkg.body), _bl = parseFloat(String(pkg.body).match(/[\d.]+/g)?.[1] || _bw);
-  const footScale = Math.min((state.style?.footW || 600) / 16, 400 / Math.max(_n(pkg.span), 1), 460 / Math.max(_bl, (Math.ceil(pkg.pins/2)-1)*_n(pkg.pitch)+_n(pkg.lead), 1));
+  const footScale = Math.max(1, ((state.style?.footW || 600) - 150) / Math.max(_bl, 1));
   const footH = showFoot ? Math.max(_n(pkg.span), _bw) * footScale + 150 : 0;
   const legendY = footY + 26;
   const specLineCount = state.style?.showSpec === false ? 0 : String(state.spec || "").split("\n").filter(s=>s.trim()).length;
   const showLegend = state.showLegend !== false;
   const legendH = showLegend ? 68 : 0;
-  const specH = specLineCount ? 44 + specLineCount * 52 : 0;
+  const specH = specLineCount ? (state.style?.spacing?.[6] ?? 25) + 19 + specLineCount * 52 : 0;
   const footerH = Math.max(footH, legendH + specH);
   const H = footerH ? footY + footerH + SP2[2] : bodyBottom + SP2[2];
   // Body width from real proportion, clamped; height = lead span + margins
@@ -437,7 +437,7 @@ export function renderSVG(state, opts = {}) {
   const legendRows = Math.max(1, Math.ceil(items.length / perRow));
   const specX = lpos==="left" ? availX : lpos==="right" ? availX+availW : availX+availW/2;
   const specAnchor = lpos==="left" ? "start" : lpos==="right" ? "end" : "middle";
-  const specY0 = items.length ? legendY + vOff + legendRows*68 + 44
+  const specY0 = items.length ? legendY + vOff + legendRows*68 + (state.style?.spacing?.[6] ?? 25) + 19
     : legendY + footerH/2 + 14;
   specLines.forEach((line, i) =>
     out.push(`<text x="${specX.toFixed(0)}" y="${specY0 + i*52}" text-anchor="${specAnchor}" font-family="${fontOf(state,'spec')}" font-weight="${boldOf(state,'spec','400')}" font-size="${specFs}" fill="#111">${esc(line)}</text>`));
