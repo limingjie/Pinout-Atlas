@@ -184,7 +184,7 @@ export function renderPackagePreview(state) {
   const bl = parseFloat(String(pkg.body).match(/[\d.]+/g)?.[1] || _n(pkg.body));
   const per0 = Math.max(1, Math.ceil((pkg.pins || state.pins.length) / 2));
   const rowLen = Math.max(bl, (per0 - 1) * _n(pkg.pitch) + _n(pkg.lead));
-  const S = Math.min(64, 380 / Math.max(_n(pkg.span) || _n(pkg.body), 1), 420 / Math.max(rowLen, 1));
+  const S = 40;
   const per = Math.max(1, Math.ceil((pkg.pins || state.pins.length) / 2));
   const w = bl * S + 280, h = (_n(pkg.span) || _n(pkg.body)) * S + 330;
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w.toFixed(0)} ${h.toFixed(0)}" width="100%">` + GRAD +
