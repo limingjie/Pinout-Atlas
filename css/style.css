@@ -1,5 +1,6 @@
 :root{--bg:#f4f6f8;--card:#fff;--ink:#16202a;--muted:#5b6b7a;--accent:#1e9bf0;--line:#d8e0e8}
 *{box-sizing:border-box}
+[hidden]{display:none!important}
 html,body{height:100%}
 body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",sans-serif;background:var(--bg);color:var(--ink);
   display:flex;flex-direction:column}
