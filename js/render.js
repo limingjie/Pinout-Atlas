@@ -257,7 +257,7 @@ export function renderSVG(state, opts = {}) {
   const footY = bodyBottom + SP2[5];
   const _n = s => parseFloat(String(s).match(/[\d.]+/)?.[0] || 0);
   const _bw = _n(pkg.body), _bl = parseFloat(String(pkg.body).match(/[\d.]+/g)?.[1] || _bw);
-  const footScale = Math.min(36, 400 / Math.max(_n(pkg.span), 1), 460 / Math.max(_bl, (Math.ceil(pkg.pins/2)-1)*_n(pkg.pitch)+_n(pkg.lead), 1));
+  const footScale = Math.min((state.style?.footW || 600) / 16, 400 / Math.max(_n(pkg.span), 1), 460 / Math.max(_bl, (Math.ceil(pkg.pins/2)-1)*_n(pkg.pitch)+_n(pkg.lead), 1));
   const footH = showFoot ? Math.max(_n(pkg.span), _bw) * footScale + 150 : 0;
   const legendY = footY + 26;
   const specLineCount = state.style?.showSpec === false ? 0 : String(state.spec || "").split("\n").filter(s=>s.trim()).length;

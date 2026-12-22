@@ -850,6 +850,7 @@ $("noRemapView").addEventListener("change", e =>
 $("showSpec").addEventListener("change", e => {
   (state.style = state.style || {}).showSpec = e.target.checked; render(); });
 $("query").addEventListener("input", e => { query = e.target.value; render(); });
+$("footW").addEventListener("input", e => { (state.style = state.style || {}).footW = parseFloat(e.target.value) || 600; render(); });
 document.querySelectorAll("[data-sp]").forEach(inp => inp.addEventListener("input", () => {
   const st = state.style = state.style || {};
   st.spacing = st.spacing || [50,50,50,50,50,50,25];
