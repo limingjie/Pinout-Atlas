@@ -30,7 +30,9 @@ const fail = msgs => { throw new Error(msgs.join(" ")); };
 // Merged EP option (2026-12-22): state.ep alone means "Show Exposed
 // Pad (EP / Pin 0)" — optional and inherent packages alike, plus
 // imported Pin 0 data on a no-EP package. A stale ep flag with neither
-// EP nor Pin 0 data is cleared here.
+// EP nor Pin 0 data is cleared here. Pin 0 row rule (2026-12-22,
+// user "Do it"): the row exists only if EP is checked OR it has a
+// function/block; empty + unchecked is pruned (nothing to keep).
 export function epAvailable(state) {
   if (state.pkg === "Custom")
     return state.pkgCustom?.type === "SOIC" || state.pkgCustom?.type === "QFN";
@@ -250,8 +252,9 @@ export function canonicalizeState(input) {
     // Legacy two-flag states (ep + showGndPad) merge into ep, chart
     // appearance preserved: hidden pad stays hidden, shown Pin 0 stays.
     ep: input.showGndPad === false ? false
-      : bool(input.ep, "ep", pins.some(p => p.n === 0))
-        || (input.showGndPad === true && pins.some(p => p.n === 0)),
+      : bool(input.ep, "ep", pins.some(p => p.n === 0 && p.rows.flat().length))
+        || (input.showGndPad === true
+          && pins.some(p => p.n === 0 && p.rows.flat().length)),
     showFootprint: bool(input.showFootprint, "showFootprint", true),
     showLegend: bool(input.showLegend, "showLegend", true),
     showPinBands: bool(input.showPinBands, "showPinBands", true),
@@ -261,6 +264,10 @@ export function canonicalizeState(input) {
   if (pkgCustom) state.pkgCustom = pkgCustom;
   if (state.ep && !epAvailable(state) && !pins.some(p => p.n === 0))
     state.ep = false; // stale EP flag: no EP, no Pin 0 data
+  // Empty Pin 0 + EP unchecked: prune the row entirely (editor hides
+  // it too). With a function/block it stays, greyed, data kept.
+  if (!state.ep)
+    state.pins = pins.filter(p => p.n !== 0 || p.rows.flat().length);
   if (errs.length) fail(errs);
   return state;
 }

@@ -64,8 +64,10 @@ const redo = () => restore(historyIdx + 1);
    with/without EP). ONE option (2026-12-22 merge): "Show Exposed Pad
    (EP / Pin 0)" = state.ep, shown when the package has EP (optional
    or inherent DFN/WSON/QFN) or Pin 0 data exists. On creates Pin 0
-   (GND) if missing and shows it; off hides Pin 0 (row greyed) but
-   preserves its data. EP is not drawn in the footprint drawing. */
+   (GND) if missing and shows it; off hides Pin 0 from the chart.
+   Pin 0 row rule: row visible only if EP checked OR row has a
+   function/block (then greyed, data kept); empty + unchecked the
+   row is hidden and pruned. EP is not drawn in the footprint. */
 function currentEp() {
   if (state.pkg === "Custom")
     return epOf({ ep: state.pkgCustom?.type === "QFN" ? "inherent"
@@ -77,6 +79,13 @@ function ensurePin0() {
     state.pins.push({ n: 0, rows: [[{ label: "GND", cat: "Ground" }]] });
   if (state.sets && !state.sets.some(s => s.name === "Ground"))
     state.sets.push(structuredClone(DEFAULT_SETS.find(s => s.name === "Ground")));
+}
+/* Empty Pin 0 + EP unchecked => no row at all (prune the empty
+   data). Runs in buildPins so unchecking EP and deleting the last
+   Pin 0 block while unchecked both make the row disappear. */
+function pruneEmptyPin0() {
+  if (!state.ep)
+    state.pins = state.pins.filter(p => p.n !== 0 || p.rows.flat().length);
 }
 function syncEpControls() {
   const ep = currentEp(), hasPin0 = state.pins.some(p => p.n === 0);
@@ -451,8 +460,7 @@ function buildSets() {
     b.dataset.i = i;
     b.style.background = set.bg; b.style.color = set.fg;
     b.appendChild(chipLabel(set.name));
-    b.title = `${set.name} set — center click edit · drag to reorder (legend order) · left duplicate · right remove`;
-    b.setAttribute("aria-label", b.title);
+    b.setAttribute("aria-label", `${set.name} set`);
     const refocus = () => requestAnimationFrame(() =>
       wrap.querySelector(`.setChip[data-i="${selectedSet}"]`)?.focus({ preventScroll: true }));
     attachBlockInteraction(b, {
@@ -734,6 +742,7 @@ function moveBlock(fromPin, fromRi, fromCi, toPin, toRi, toCi) {
   buildPins(); render();
 }
 function buildPins() {
+  pruneEmptyPin0(); // empty Pin 0 + EP off: row hidden/pruned
   const wrap = $("pinBuilder"); wrap.innerHTML = "";
   // badge reserve like the chart: every row pads to the longest badge run
   const badgeReserve = Math.max(0, ...activePins(state).flatMap(p =>
@@ -742,12 +751,12 @@ function buildPins() {
   for (const pin of orderedPins) {
     const card = document.createElement("div"); card.className = "pinCard"; card.dataset.n = pin.n;
     const pkgPins = pkgPinCount(state);
-    if (pin.n > pkgPins) { card.classList.add("pinInactive"); card.title = "Beyond package pin count — kept in case you revert"; }
-    // Pin 0 defined but EP option off: grey like beyond-count pins
-    // (data kept and still editable, excluded from chart, revives on enable)
+    if (pin.n > pkgPins) card.classList.add("pinInactive");
+    // Pin 0 with a function but EP option off: grey like beyond-count
+    // pins (data kept/editable, excluded from chart, revives on enable;
+    // empty Pin 0 was pruned above, so no grey ghost row)
     if (pin.n === 0 && !state.ep) {
       card.classList.add("pinInactive");
-      card.title = "Exposed Pad hidden — data kept, enable Show Exposed Pad (EP / Pin 0) to show";
     }
     const num = document.createElement("div"); num.className = "pinNum";
     num.textContent = pin.n;
@@ -768,7 +777,7 @@ function buildPins() {
         ...Array(ri===0?Math.max(0, badgeReserve - runLen):0).fill(null), ...row.slice(runLen)];
       displayRow.forEach((block, dci) => {
         if (!block) { const e=document.createElement("span");
-          e.className="fnChip badgeChip emptySlot"; e.title="Empty badge slot — click to add badge";
+          e.className="fnChip badgeChip emptySlot"; e.setAttribute("aria-label", "Add badge");
           e.addEventListener("click",()=>openBlockPopup(pin,ri,runLen,null,e,"badge"));
           badgeCol.append(e); return; }
         const ci = row.indexOf(block);
@@ -795,10 +804,8 @@ function buildPins() {
           label = block.label;
         }
         chip.appendChild(chipLabel(label));
-        chip.title = isBadge
-          ? `${label} badge — click edit · drag move · left ear duplicate · right ear remove`
-          : `${block.cat ? block.cat + " " : ""}${label} — center click edit · drag move · left duplicate · right remove`;
-        chip.setAttribute("aria-label", chip.title);
+        chip.setAttribute("aria-label", block.badgeSpacer ? "Badge spacer"
+          : block.spacer ? "Spacer" : block.badge ? `${label} badge` : label);
         const refocusAt = (n, r2, c2) => requestAnimationFrame(() =>
           document.querySelector(
             `.fnChip[data-pin="${n}"][data-ri="${r2}"][data-ci="${c2}"]`)
@@ -875,22 +882,21 @@ function buildPins() {
       const tools = document.createElement("span"); tools.className = "rowTools";
       const mk = (label, title, fn) => {
         const b = document.createElement("button");
-        b.type = "button"; b.textContent = label; b.title = title;
+        b.type = "button"; b.textContent = label; b.setAttribute("aria-label", title);
         b.addEventListener("click", () => fn(b)); tools.appendChild(b);
       };
-      mk("+", "Add block: function (default), badge, comment or spacer", btn =>
+      mk("+", "Add block", btn =>
         openBlockPopup(pin, ri, row.length, null, btn));
       if (ri < pin.rows.length - 1) {
         const nl = document.createElement("span");
         nl.className = "fnChip newlineChip"; nl.textContent = "↵";
-        nl.title = "Newline — click × to join next row";
+        nl.setAttribute("aria-label", "Newline");
         const x = document.createElement("span"); x.textContent = "×";
-        x.className = "blkZone del earOnly"; x.title = "Join next row";
+        x.className = "blkZone del earOnly"; x.setAttribute("aria-label", "Join next row");
         x.addEventListener("click", ev => { ev.stopPropagation();
           row.push(...pin.rows[ri + 1]); pin.rows.splice(ri + 1, 1); buildPins(); render(); });
         nl.appendChild(x); funcWrap.appendChild(nl);
       }
-      rowEl.title = "Click for cursor · Space = spacer · type = new function";
       rowEl.addEventListener("click", e => {
         if (e.target.closest(".fnChip,button")) return;
         const chips = [...rowEl.querySelectorAll(".fnChip[data-ci]")];
@@ -1420,7 +1426,8 @@ for (const [id, key] of [["chipW","chipW"],["chipH","chipH"]])
 $("epToggle").addEventListener("change", e => {
   state.ep = e.target.checked;
   if (state.ep) ensurePin0(); // checking creates Pin 0 if missing
-  // off: hide Pin 0 (row greys), preserve its data
+  // off: chart hides Pin 0; row greys if it has a function, an
+  // empty row is pruned by buildPins (no grey ghost)
   buildPins(); syncEpControls(); render(); });
 /* Show/hide switches on the Layout blocks (prototype v6). */
 const SHOW_TOGGLES = {
@@ -1605,7 +1612,7 @@ $("copyMd").addEventListener("click", async () => {
     Part: "<b>Part</b> — name is the chart title. Marking is silkscreen on the body, one line each. Spec is the strip under the pinout.",
     Package: "<b>Package</b> — outline, leads and dimensions. Custom = your own body / pitch / lead sizes in mm. Exposed pad is toggled in Pins.",
     "Function Sets": "<b>Function Sets</b> — colour groups you define; legend is built from sets actually used. Click centre to edit, drag to reorder legend, left ⧉ duplicate, right × remove.",
-    Pins: "<b>Pins</b> — one row per pin, blocks in definition order.<br>Centre click edit · drag move · left ⧉ duplicate · right × remove.<br>+ add block · ↵ new row · double-click empty space to add.<br>Badge ears duplicate/remove. Greyed pins exceed the package and are kept.",
+    Pins: "<b>Pins</b> — one row per pin, blocks in definition order.<br>Centre click edit · drag move · left ⧉ duplicate · right × remove.<br>Click empty row for cursor · Space = spacer · type = new function.<br>+ add block · ↵ new row (× joins next row) · double-click empty space to add.<br>Badge ears duplicate/remove. Greyed pins exceed the package or have EP off; data is kept.",
     Display: "<b>Display</b> — chart theme, layout spacing (pt), fonts, block size. Brand sits in the title row.",
     Share: "<b>Share</b> — the link is the file; nothing is stored on a server. JSON reopens with Open JSON or drag-drop. Verify against the datasheet.",
   };

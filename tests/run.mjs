@@ -380,6 +380,50 @@ await test("EP: property on existing packages, codec flag, Pin 0 synthesis, foot
   const mb = renderSVG(multi).match(/data-pin0-band="1" x="[\d.]+" y="[\d.]+" width="([\d.]+)"/);
   assert.equal(+mb[1], 2 * 150 + 14 + 28, "multi-chip band widens");
 });
+await test("EP Pin 0 row rule: visible only if EP checked or row has a function", async () => {
+  const base = () => canonicalizeState(structuredClone(GENERIC_EXAMPLE)); // SOP-8
+  // empty + unchecked: pruned (no grey ghost row), EP stays off
+  let s = base(); s.ep = false; s.pins.push({ n: 0, rows: [[]] });
+  s = canonicalizeState(s);
+  assert(!s.pins.some(p => p.n === 0), "empty Pin 0 + EP off pruned");
+  assert.equal(s.ep, false, "EP off kept");
+  // empty + no ep flag (sparse import): also pruned, not auto-on
+  s = base(); delete s.ep; s.pins.push({ n: 0, rows: [[], []] });
+  s = canonicalizeState(s);
+  assert(!s.pins.some(p => p.n === 0) && s.ep === false,
+    "empty Pin 0 without ep flag pruned, EP not auto-on");
+  // function + unchecked: row kept (greyed in editor), chart hidden,
+  // survives link round-trip still off
+  s = base(); s.ep = false;
+  s.pins.push({ n: 0, rows: [[{ label: "GND", cat: "Ground" }]] });
+  s = canonicalizeState(s);
+  assert(s.pins.some(p => p.n === 0), "Pin 0 with GND + EP off kept");
+  assert(!renderSVG(s).includes("data-pin0-band"), "chart hides it while off");
+  const back = await decodeState(await encodeState(s));
+  assert(back.ep === false && back.pins.some(p => p.n === 0),
+    "greyed Pin 0 data survives link");
+  // badge/comment/spacer counts as data: kept, not pruned
+  for (const blk of [{ badge: "G", cat: "Ground" }, { comment: "note" }, { spacer: true }]) {
+    s = base(); s.ep = false; s.pins.push({ n: 0, rows: [[blk]] });
+    assert(canonicalizeState(s).pins.some(p => p.n === 0),
+      "Pin 0 with " + Object.keys(blk)[0] + " + EP off kept");
+  }
+  // checked + empty: row stays editable
+  s = base(); s.ep = true; s.pins.push({ n: 0, rows: [[]] });
+  s = canonicalizeState(s);
+  assert(s.pins.some(p => p.n === 0) && s.ep === true,
+    "empty Pin 0 + EP on kept");
+  // no-EP package, empty Pin 0, unchecked: pruned (checkbox hides)
+  s = base(); s.pkg = "DIP-8"; s.ep = false; s.pins.push({ n: 0, rows: [[]] });
+  assert(!canonicalizeState(s).pins.some(p => p.n === 0),
+    "DIP empty Pin 0 pruned");
+  // editor wiring: buildPins prunes so uncheck / delete-last-block
+  // while unchecked removes the row live
+  const app = fs.readFileSync(new URL("../js/app.js", import.meta.url), "utf8");
+  assert(app.includes("function pruneEmptyPin0()"), "editor prune helper");
+  assert(/function buildPins\(\) \{\s*\n\s*pruneEmptyPin0\(\);/.test(app),
+    "buildPins prunes empty Pin 0");
+});
 await test("chart brand B: title row 0.42x top-aligned, flexible side, banner not cropped, codec bit 32", async () => {
   const s = canonicalizeState(structuredClone(GENERIC_EXAMPLE));
   const on = renderSVG(s);
@@ -512,6 +556,13 @@ await test("unified block interaction statics: strips, Mickey ears, drag thresho
   assert(js.includes("lostpointercapture") && js.includes('addEventListener("blur", press.onBlur)') &&
     js.includes("if (!ph) { buildSets(); return; }"),
     "drag cleanup on blur/capture-loss/missing placeholder: no stranded ghost or hidden chip");
+  assert(!js.includes("center click edit") && !js.includes("left ear duplicate") &&
+    !js.includes("rowEl.title") && !js.includes("chip.title") &&
+    !js.includes("card.title") && !js.includes("Empty badge slot — click"),
+    "no block/set/badge/row/cursor tooltips (overlapping, distracting)");
+  assert(js.includes("Click empty row for cursor") &&
+    js.includes("drag to reorder legend"),
+    "block guidance lives in the section info-icon help only");
 });
 
 /* ---- Stage 2: JSON v1 + p3 exhaustive round-trips ---- */
