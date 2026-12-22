@@ -320,7 +320,7 @@ const THEME_DEFS = `<defs>` +
   `<pattern id="thHoles" width="42" height="42" patternUnits="userSpaceOnUse"><circle cx="21" cy="21" r="5" fill="#bdbdbd"/></pattern>` +
   `<pattern id="thScan" width="8" height="8" patternUnits="userSpaceOnUse"><rect width="8" height="3" fill="#000" opacity=".35"/></pattern>` +
   `<radialGradient id="thVig" cx=".5" cy=".42" r=".85"><stop offset=".55" stop-color="#fff" stop-opacity=".07"/><stop offset="1" stop-color="#000" stop-opacity=".38"/></radialGradient></defs>`;
-function themeDecor(x, w, h, titleY) {
+function themeDecor(x, w, h, titleY, rowLines = []) {
   const t = THEME, R = (rx, ry, rw, rh, fill, extra="") =>
     `<rect x="${rx}" y="${ry}" width="${rw}" height="${rh}" fill="${fill}"${extra}/>`;
   const frame = (c, inset, sw=3, dash="") =>
@@ -344,9 +344,14 @@ function themeDecor(x, w, h, titleY) {
     case "notebook": { let holes = "";
       for (let y = 110; y < h - 60; y += 190)
         holes += `<circle cx="${x+34}" cy="${y}" r="17" fill="#e0e0e0" stroke="#bdbdbd" stroke-width="2"/>`;
+      // Ruled lines sit exactly on pin-band row bottoms (passed in),
+      // so every band is one notebook row; a header rule at the first
+      // band top, then lines continue below the pinout every 68.
+      const ys = rowLines.length ? [...rowLines] : [150];
+      for (let y = ys[ys.length - 1] + 68; y < h - 40; y += 68) ys.push(y);
       let lines = "";
-      for (let y = 150; y < h - 40; y += 68)
-        lines += `<line x1="${x+72}" y1="${y}" x2="${x+w-24}" y2="${y}" stroke="#90caf9" stroke-width="2"/>`;
+      for (const y of ys)
+        lines += `<line x1="${x+82}" y1="${y}" x2="${x+w-24}" y2="${y}" stroke="#90caf9" stroke-width="2"/>`;
       return lines + `<line x1="${x+64}" y1="0" x2="${x+64}" y2="${h}" stroke="#ef9a9a" stroke-width="3"/>` +
         `<line x1="${x+74}" y1="0" x2="${x+74}" y2="${h}" stroke="#ef9a9a" stroke-width="3"/>` + holes; }
     case "retro": return frame("#8d6e63",22,3,"14 8") +
@@ -513,6 +518,13 @@ export function renderSVG(state, opts = {}) {
     fn0 += shift; contentX += shift;
   }
   const contentW = W - contentX * 2;
+  // Paper Notebook: holes + double red margin live in a dedicated
+  // 190-wide left page margin (prototype v3), outside the content.
+  // The page extends left by the shortfall; content, brand and bands
+  // never overlap holes/lines. Other themes keep symmetric crop.
+  const pageLeftExtra = THEME.id === "notebook" ? Math.max(0, 190 - sideMargin) : 0;
+  const cropLeft = contentX - sideMargin - pageLeftExtra;
+  const cropRight = W - (contentX - sideMargin);
   // package width: one value for scale, position, height and the field.
   // Auto = actual chart content width / 6; user value overrides.
   const footWAuto = Math.round(contentW / 6);
@@ -546,7 +558,7 @@ export function renderSVG(state, opts = {}) {
   // (Poster banner right crop fix) and follow content edge/margin.
   const showBrand = state.showBrand !== false;
   const brandLeftTitle = THEME.title.align === "left";
-  const cropX0b = contentX - sideMargin, cropW0b = W - cropX0b * 2;
+  const cropX0b = cropLeft, cropW0b = cropRight - cropLeft;
   const brandBoundL = Math.max(contentX, cropX0b + 24);
   const brandBoundR = Math.min(contentX + contentW, cropX0b + cropW0b - 24);
   const titleW = String(state.part).length * titleFs * 0.60;
@@ -560,12 +572,25 @@ export function renderSVG(state, opts = {}) {
   // whenever legend+spec is the taller column)
   const legendSpecY = footY + (footerH - legendSpecH) / 2;
   const H = Math.ceil(footerH ? footY + footerH + SP.bottom : pinoutBottom + SP.bottom);
-  const cropX0 = contentX - sideMargin, cropW0 = W - cropX0 * 2;
+  const cropX0 = cropLeft, cropW0 = cropRight - cropLeft;
   const titleY = SP.top + titleFs * 0.72;
+  // Notebook ruled lines: first band top (header rule) + every band
+  // row bottom, Pin 0 bottom row included. Exact, not a fixed period:
+  // pair pitch is LINE_H+16, multi-line rows step LINE_H.
+  const notebookLines = THEME.id === "notebook" ? (() => {
+    const ys = [bandTop];
+    for (let i = 0; i < rows; i++) {
+      const lines = Math.round((pairH[i] - 16) / LINE_H);
+      for (let li = 0; li < lines; li++)
+        ys.push(pairTop[i] + 8 + (li + 1) * LINE_H);
+    }
+    if (gndBottom) ys.push(gndBandTop + LINE_H);
+    return [...new Set(ys.map(y => Math.round(y)))].sort((a, b) => a - b);
+  })() : [];
   const out = [`<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">`,
     `<title>${esc(state.part)} pinout (${esc(state.pkg)})</title>`, GRAD, THEME_DEFS,
     `<rect x="${cropX0}" y="0" width="${cropW0}" height="${H}" fill="${THEME.bg}"/>`,
-    themeDecor(cropX0, cropW0, H, titleY)];
+    themeDecor(cropX0, cropW0, H, titleY, notebookLines)];
   { const left = THEME.title.align === "left";
     const fam = THEME.title.font === "serif" ? "Georgia,serif"
       : THEME.title.font === "mono" ? MONO : fontOf(state, 'title');
@@ -710,8 +735,9 @@ export function renderSVG(state, opts = {}) {
       brandGroup(brandX, base, brandFs, { ink: THEME.ink, hole }) + `</g>`);
   }
   out.push("</svg>");
-  // Crop: symmetric, side margin exactly spacing.side on both sides.
-  const cropX = contentX - sideMargin, cropW = W - cropX * 2;
+  // Crop: symmetric, side margin exactly spacing.side on both sides
+  // (Notebook extends left for its dedicated binding margin, above).
+  const cropX = cropLeft, cropW = cropRight - cropLeft;
   out[0] = `<svg xmlns="http://www.w3.org/2000/svg" width="${cropW}" height="${H}" viewBox="${cropX} 0 ${cropW} ${H}"` +
     ` data-content-x="${contentX}" data-content-w="${contentW}" data-foot-w="${footW}"` +
     ` data-foot-x="${footX}" data-foot-y="${footY.toFixed(1)}" data-foot-box-w="${box.width.toFixed(1)}"` +

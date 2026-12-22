@@ -21,6 +21,7 @@ Recorded 2026-12-21, summary updated 2026-12-22. Check this file before changing
 ## Editor
 - Chart left, editor right, draggable splitter (click-drag only, two short vertical lines), fits 14-inch laptop.
 - Six steps: Part, Package, Function Sets, Pins, Display, Share. One accordion open at a time.
+- Unified section headers (2026-12-22, prototype section-headers-exact, user "ship it"): every header = number + title + options + info icon + chevron; options show in the title bar only when expanded (Part/Package/Display live chips, Function Sets + Add Set, Pins Remapping + EP / Pin 0 + undo/redo real controls moved not copied, Share Copy Editor Link); collapsed = number + title + info + chevron only. Info icon opens a floating help popup (never inline, content does not move; outside/Esc/scroll closes); inline help lines removed. Header option/info clicks never toggle the section.
 - Unified controls: section padding 8px all sides expanded or collapsed; every labeled control is `.field` (label on top, control full width); `.check` is the only exception. Do not append override blocks; edit the unified block. Prototype first before restructuring controls/layout.
 - Title Case labels, US English (Color, Center).
 - Units inside textbox: mm in custom-package fields, pt in font size. Rotate icon borderless inside marking textarea, vertically centered right.

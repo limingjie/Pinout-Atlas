@@ -72,7 +72,7 @@ details.step{padding:0}
 details.step summary{cursor:pointer;font-size:15px;font-weight:600;padding:8px 14px;
   display:flex;align-items:center;gap:10px;list-style:none}
 details.step summary::-webkit-details-marker{display:none}
-details.step summary span{background:var(--accent);color:#fff;border-radius:50%;
+details.step summary .stepNum{background:var(--accent);color:#fff;border-radius:50%;
   width:26px;height:26px;display:inline-flex;align-items:center;justify-content:center;font-size:15px}
 #setChips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}
 .setChip{border:2px solid transparent;border-radius:8px;padding:6px 12px;font-weight:600;cursor:pointer}
@@ -117,7 +117,7 @@ button.mini{padding:4px 8px;font-size:12px}
 #customColors{display:flex;gap:8px}
 #customColors[hidden]{display:none}
 
-details.step summary span{width:20px;height:20px;line-height:20px;font-size:12px}
+details.step summary .stepNum{width:20px;height:20px;line-height:20px;font-size:12px}
 details.step{margin-bottom:8px}
 
 .fnRow{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:6px 0}
@@ -248,7 +248,7 @@ main{padding:8px 10px;gap:4px}
 #panel{gap:6px}
 details.step{border-radius:8px;margin-bottom:0}
 details.step summary{padding:5px 10px;font-size:13.5px;gap:7px}
-details.step summary span{width:17px;height:17px;font-size:11px}
+details.step summary .stepNum{width:17px;height:17px;font-size:11px}
 label{font-size:12px;gap:2px}
 input,select,textarea,button{font-size:13px;border-radius:5px;padding:4px 7px}
 button,.fileBtn{font-size:12.5px;padding:5px 10px;border-radius:5px}
@@ -292,10 +292,6 @@ button,.fileBtn{font-size:12.5px;padding:5px 10px;border-radius:5px}
 #pkgPreview{max-width:170px;margin:4px auto}
 #pkgPreview svg{display:block}
 
-.pinToolbar{display:flex;align-items:center;gap:6px;margin:6px 0}
-.pinToolbar .spacerFlex{flex:1}
-.pinToolbar button{background:var(--card);color:var(--ink);border:1px solid var(--line)}
-.pinToolbar button:disabled{opacity:.4;cursor:default}
 
 /* Row tools float right, aligned in a column across all pins */
 .fnRow{width:100%}
@@ -368,6 +364,32 @@ details.step summary{padding:0!important;margin:0!important}
 details.step[open] summary{margin-bottom:8px!important}
 details.step>*:not(summary){margin:0 0 8px!important}
 details.step>*:last-child{margin-bottom:0!important}
+/* Unified section headers (2026-12-22, prototype section-headers-exact
+   approved "ship it"): number + title, options in the title bar only
+   when expanded, info icon (floating popup, never inline), chevron.
+   Collapsed = number + title + info + chevron only. */
+details.step summary .stepTitle{flex:none}
+.hdrOpts{margin-left:auto;display:none;align-items:center;gap:7px;font-weight:400;min-width:0}
+details.step[open] .hdrOpts{display:flex}
+.hdrOpts label.check{margin:0;font-size:12px;white-space:nowrap;gap:4px}
+.hdrOpts button{padding:2px 7px;white-space:nowrap}
+.hdrOpts #undoBtn,.hdrOpts #redoBtn{width:24px;height:24px;min-width:24px;font-size:14px;padding:0}
+.hdrOpts #undoBtn:disabled,.hdrOpts #redoBtn:disabled{opacity:.4;cursor:default}
+.hdrChip{font-size:11.5px;color:var(--muted);background:var(--hover);border:1px solid var(--line);
+  padding:2px 8px;border-radius:99px;white-space:nowrap;font-weight:400;overflow:hidden;text-overflow:ellipsis}
+.infoBtn{width:19px;height:19px;border-radius:50%;border:1px solid var(--line);background:var(--card);
+  color:var(--muted);display:grid;place-items:center;font:italic 12px Georgia,serif;padding:0;flex:none;cursor:pointer}
+.infoBtn:hover,.infoBtn[aria-expanded="true"]{color:var(--accent);border-color:var(--accent);background:var(--card)}
+details.step:not([open]) .infoBtn{margin-left:auto}
+.chev{color:var(--muted);font-size:11px;flex:none}
+details.step:not([open]) .chev{transform:rotate(-90deg)}
+#infoPop{position:fixed;z-index:9999;width:300px;max-width:calc(100vw - 16px);background:#17202a;color:#eef3f9;
+  border-radius:9px;padding:11px 13px;font-size:12.5px;line-height:1.55;box-shadow:0 10px 30px rgba(0,0,0,.35)}
+#infoPop b{color:#fff}
+#infoPop .x{float:right;background:none;border:0;color:#9db4cc;cursor:pointer;font-size:14px;padding:0 0 4px 8px}
+#infoPop .x:hover{color:#fff;background:none}
+html[data-theme="dark"] #infoPop{background:#0d1117;border:1px solid #30363d}
+@media(max-width:520px){.hdrOpts label.check .lbl{display:none}}
 .field{display:flex;flex-direction:column;gap:4px;flex:1;min-width:0;margin:0;position:relative}
 .field>span{color:var(--muted);font-size:13px}
 .field input,.field select,.field textarea{width:100%;box-sizing:border-box;margin:0}

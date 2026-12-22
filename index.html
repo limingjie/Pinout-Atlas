@@ -40,14 +40,14 @@ document.documentElement.dataset.theme=t==="auto"?(matchMedia("(prefers-color-sc
 
   <aside id="panel">
     <details class="step" open>
-      <summary><span>1</span> Part</summary>
+      <summary><span class="stepNum">1</span><span class="stepTitle">Part</span><span class="hdrOpts"><span class="hdrChip" id="hdrPartChip">EXAMPLE</span></span><button type="button" class="infoBtn" data-help="Part" title="Part Help" aria-label="Part Help" aria-haspopup="dialog" aria-expanded="false">i</button><span class="chev" aria-hidden="true">▾</span></summary>
       <label class="field"><span>Part Name</span><input id="part"></label>
       <label class="field"><span>Package Marking (Silkscreen, One Line Each)</span><span class="markingWrap"><textarea id="marking" rows="2"></textarea><span id="silkRotate" title="Rotate Silkscreen Text (90°)">↻</span></span></label>
       <label class="field"><span>Spec Strip (One Line Each)</span><textarea id="spec" rows="2"></textarea></label>
     </details>
 
     <details class="step">
-      <summary><span>2</span> Package</summary>
+      <summary><span class="stepNum">2</span><span class="stepTitle">Package</span><span class="hdrOpts"><span class="hdrChip" id="hdrPkgChip">SOP-8 (8 pins)</span></span><button type="button" class="infoBtn" data-help="Package" title="Package Help" aria-label="Package Help" aria-haspopup="dialog" aria-expanded="false">i</button><span class="chev" aria-hidden="true">▾</span></summary>
       <div class="row"><label class="field"><span>Type</span><select id="pkgType"></select></label>
       <label class="field"><span>Package</span><select id="pkg"></select></label></div>
       <p id="pkgInfo" class="muted"></p>
@@ -67,31 +67,21 @@ document.documentElement.dataset.theme=t==="auto"?(matchMedia("(prefers-color-sc
         <label class="field"><span>Lead Color</span><select id="leadColor"></select></label>
         <label class="field"><span>Package Color</span><select id="pkgColor"></select></label>
       </div>
-      <p class="muted">Coming later: upload a package image and define pin positions on it.</p>
     </details>
 
     <details class="step">
-      <summary><span>3</span> Function Sets</summary>
-      <p class="muted">Click a set to edit it.</p>
+      <summary><span class="stepNum">3</span><span class="stepTitle">Function Sets</span><span class="hdrOpts"><button type="button" class="miniBtn" id="addSetBtn" title="Add Function Set">+ Add Set</button></span><button type="button" class="infoBtn" data-help="Function Sets" title="Function Sets Help" aria-label="Function Sets Help" aria-haspopup="dialog" aria-expanded="false">i</button><span class="chev" aria-hidden="true">▾</span></summary>
       <div id="setChips"></div>
 
     </details>
 
     <details class="step">
-      <summary><span>4</span> Pins</summary>
-      <label class="check" id="remapCheck"><input id="noRemapView" type="checkbox"> Show Remapping Functions</label>
-      <label class="check" id="epCheck" hidden><input id="epToggle" type="checkbox"> Show Exposed Pad (EP / Pin 0)</label>
-      <div class="pinToolbar">
-        <span class="muted">+ add · center click edit · drag move · left ⧉ duplicate · right × remove · double-click empty space to add</span>
-        <span class="spacerFlex"></span>
-        <button id="undoBtn" type="button" title="Undo (Ctrl/⌘+Z)">↩</button>
-        <button id="redoBtn" type="button" title="Redo (Ctrl/⌘+Shift+Z)">↪</button>
-      </div>
+      <summary><span class="stepNum">4</span><span class="stepTitle">Pins</span><span class="hdrOpts"><label class="check" id="remapCheck" title="Show Remapping Functions"><input id="noRemapView" type="checkbox"> <span class="lbl">Remapping</span></label><label class="check" id="epCheck" title="Show Exposed Pad (EP / Pin 0)" hidden><input id="epToggle" type="checkbox"> <span class="lbl">EP / Pin 0</span></label><button id="undoBtn" type="button" title="Undo (Ctrl/⌘+Z)" aria-label="Undo">↩</button><button id="redoBtn" type="button" title="Redo (Ctrl/⌘+Shift+Z)" aria-label="Redo">↪</button></span><button type="button" class="infoBtn" data-help="Pins" title="Pins Help" aria-label="Pins Help" aria-haspopup="dialog" aria-expanded="false">i</button><span class="chev" aria-hidden="true">▾</span></summary>
       <div id="pinBuilder"></div>
     </details>
 
     <details class="step">
-      <summary><span>5</span> Display</summary>
+      <summary><span class="stepNum">5</span><span class="stepTitle">Display</span><span class="hdrOpts"><span class="hdrChip" id="hdrThemeChip">Signature ▾</span></span><button type="button" class="infoBtn" data-help="Display" title="Display Help" aria-label="Display Help" aria-haspopup="dialog" aria-expanded="false">i</button><span class="chev" aria-hidden="true">▾</span></summary>
       <h3>Chart Theme</h3>
       <div id="themePicker" class="themeDropdown">
         <button id="themeSelectBtn" type="button" aria-haspopup="listbox" aria-expanded="false" aria-controls="themeMenu" title="Select Chart Theme">
@@ -141,9 +131,8 @@ document.documentElement.dataset.theme=t==="auto"?(matchMedia("(prefers-color-sc
       </div>
     </details>
     <details class="step" id="shareStep">
-      <summary><span>6</span> Share</summary>
+      <summary><span class="stepNum">6</span><span class="stepTitle">Share</span><span class="hdrOpts"><button id="copyLink" type="button">Copy Editor Link</button></span><button type="button" class="infoBtn" data-help="Share" title="Share Help" aria-label="Share Help" aria-haspopup="dialog" aria-expanded="false">i</button><span class="chev" aria-hidden="true">▾</span></summary>
       <div class="shareGrid">
-        <button id="copyLink">Copy Editor Link</button>
         <button id="copyMd">Copy Markdown</button>
         <button id="dlSvg">Download SVG</button>
         <button id="dlPng">Download PNG</button>
@@ -152,13 +141,11 @@ document.documentElement.dataset.theme=t==="auto"?(matchMedia("(prefers-color-sc
         <input id="openJsonFile" type="file" accept=".json,application/json" hidden>
       </div>
       <p id="status" class="muted" aria-live="polite"></p>
-      <p class="muted">The link encodes the whole pinout (<code>#p3.…</code>).
-        JSON v1 files reopen with Open JSON or by dropping the file on
-        this page. Always verify against the datasheet.</p>
     </details>
     <footer class="panelFooter muted">Free for anyone to use — the link is the file, nothing is stored.</footer>
   </aside>
 </main>
+<div id="infoPop" role="dialog" aria-label="Section Help" hidden></div>
 <script type="module" src="js/app.js"></script>
 </body>
 </html>

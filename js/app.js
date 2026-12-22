@@ -91,13 +91,16 @@ function syncRemapControl() {
   const has = state.pins.some(p => p.rows?.flat().some(b => b.kind === "r"));
   $("noRemapView").disabled = !has;
   $("remapCheck").classList.toggle("checkDisabled", !has);
-  $("remapCheck").title = has ? "" : "No remapping functions defined";
+  $("remapCheck").title = has ? "Show Remapping Functions" : "No remapping functions defined";
 }
 function render() {
   snapshot();
   // Nav mirrors the part live: title, then spec lines / package.
   // The chart keeps its own big centred title (exports stand alone).
   $("navTitle").textContent = state.part || "Untitled";
+  $("hdrPartChip").textContent = state.part || "Untitled";
+  $("hdrPkgChip").textContent =
+    $("pkg").selectedOptions?.[0]?.textContent || state.pkg;
   const specTxt = String(state.spec || "").split("\n").map(x => x.trim()).filter(Boolean).join(" / ");
   $("navSpec").textContent = [specTxt, state.pkg].filter(Boolean).join(" · ");
   document.title = `${state.part || "Untitled"} · ${state.pkg} — Pinout Atlas`;
@@ -1176,6 +1179,7 @@ function syncThemePicker() {
   $("themeSelectSw").outerHTML =
     themeSwatch(t).replace('class="themeSw"', 'id="themeSelectSw" class="themeSw"');
   $("themeSelectName").textContent = t.name;
+  $("hdrThemeChip").textContent = t.name + " ▾";
   $("themeSelectBtn").title = "Chart Theme: " + t.name + " (click to change)";
   document.querySelectorAll(".themeOption").forEach(o => {
     const on = +o.dataset.theme === cur;
@@ -1522,6 +1526,61 @@ $("copyMd").addEventListener("click", async () => {
     $("status").textContent = `Your saved draft could not be migrated (${draftError.message}) It was left untouched in this browser.`;
   }
 })();
+
+/* Unified section headers: options live in the title bar when expanded
+   (real controls, moved not copied); the info icon opens a floating
+   help popup — never an inline area, content does not move. Clicks on
+   header options/info must not toggle the section. */
+{
+  const HELP = {
+    Part: "<b>Part</b> — name is the chart title. Marking is silkscreen on the body, one line each. Spec is the strip under the pinout.",
+    Package: "<b>Package</b> — outline, leads and dimensions. Custom = your own body / pitch / lead sizes in mm. Exposed pad is toggled in Pins.",
+    "Function Sets": "<b>Function Sets</b> — colour groups you define; legend is built from sets actually used. Click centre to edit, drag to reorder legend, left ⧉ duplicate, right × remove.",
+    Pins: "<b>Pins</b> — one row per pin, blocks in definition order.<br>Centre click edit · drag move · left ⧉ duplicate · right × remove.<br>+ add block · ↵ new row · double-click empty space to add.<br>Badge ears duplicate/remove. Greyed pins exceed the package and are kept.",
+    Display: "<b>Display</b> — chart theme, layout spacing (pt), fonts, block size. Brand sits in the title row.",
+    Share: "<b>Share</b> — the link is the file; nothing is stored on a server. JSON reopens with Open JSON or drag-drop. Verify against the datasheet.",
+  };
+  const pop = $("infoPop");
+  let popBtn = null;
+  const closeInfo = () => {
+    pop.hidden = true;
+    popBtn?.setAttribute("aria-expanded", "false");
+    popBtn = null;
+  };
+  const placeInfo = () => {
+    if (!popBtn) return;
+    const r = popBtn.getBoundingClientRect();
+    pop.style.left = Math.max(8, Math.min(r.right - 300, innerWidth - 308)) + "px";
+    const below = r.bottom + 8;
+    pop.style.top = (below + pop.offsetHeight <= innerHeight - 8
+      ? below : Math.max(8, r.top - pop.offsetHeight - 8)) + "px";
+  };
+  document.querySelectorAll(".hdrOpts").forEach(opts =>
+    opts.addEventListener("click", e => e.stopPropagation()));
+  document.querySelectorAll(".infoBtn").forEach(btn =>
+    btn.addEventListener("click", e => {
+      e.preventDefault(); e.stopPropagation();
+      if (popBtn === btn) { closeInfo(); return; }
+      closeInfo(); popBtn = btn;
+      btn.setAttribute("aria-expanded", "true");
+      pop.innerHTML = '<button type="button" class="x" aria-label="Close Help">×</button>' +
+        HELP[btn.dataset.help];
+      pop.hidden = false; placeInfo();
+      pop.querySelector(".x").addEventListener("click", closeInfo);
+    }));
+  document.addEventListener("pointerdown", e => {
+    if (popBtn && !pop.contains(e.target) && e.target !== popBtn &&
+        !popBtn.contains(e.target)) closeInfo();
+  }, true);
+  document.addEventListener("keydown", e => {
+    if (e.key === "Escape") closeInfo();
+  });
+  addEventListener("resize", placeInfo);
+  $("panel").addEventListener("scroll", closeInfo, { passive: true });
+  document.querySelectorAll("details.step").forEach(step =>
+    step.addEventListener("toggle", closeInfo));
+  $("addSetBtn").addEventListener("click", () => openLibraryPopup($("addSetBtn")));
+}
 
 // Accordion: opening a step auto-collapses the others.
 document.querySelectorAll("details.step").forEach(step => {

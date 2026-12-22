@@ -443,7 +443,6 @@ await test("nav, favicon, native spinner statics", () => {
   assert(fav.includes("<circle") && !fav.includes('width="64" height="64" rx'), "favicon round O chip, no square bg");
   assert(html.includes('data-show="brand"'), "Chart Brand switch in Display");
   assert(html.includes('id="openJson"') && html.includes('id="openJsonFile"'), "Open JSON in Share");
-  assert(html.includes("#p3."), "Share text says p3");
   const sp = [...html.matchAll(/<input class="sp[^"]*"[^>]*>/g)].map(m => m[0]);
   assert(sp.length >= 6 && sp.every(t => t.includes('type="number"') && t.includes('step="5"')),
     "Layout spacing inputs are native number steppers: " + sp.join(" "));
@@ -453,6 +452,36 @@ await test("nav, favicon, native spinner statics", () => {
   assert(!html.includes("navGlyph"), "theme icon is fixed-size SVG, not a text glyph");
   for (const f of ["favicon.svg","favicon-32.png","apple-touch-icon.png"])
     assert(fs.existsSync(new URL("../" + f, import.meta.url)), f + " exists");
+});
+await test("unified section headers statics: title-bar options, info popup", () => {
+  const html = fs.readFileSync(new URL("../index.html", import.meta.url), "utf8");
+  const js = fs.readFileSync(new URL("../js/app.js", import.meta.url), "utf8");
+  const css = fs.readFileSync(new URL("../css/style.css", import.meta.url), "utf8");
+  const summaries = [...html.matchAll(/<summary>(.*?)<\/summary>/g)].map(m => m[1]);
+  assert.equal(summaries.length, 6, "six section headers");
+  for (const sum of summaries) {
+    assert(sum.includes('class="stepNum"') && sum.includes('class="hdrOpts"') &&
+      sum.includes('class="infoBtn"') && sum.includes('class="chev"'),
+      "header = number + title + options + info + chevron: " + sum);
+  }
+  // real controls moved into the Pins / Share title bars, not copied
+  for (const id of ["remapCheck","epCheck","undoBtn","redoBtn","copyLink","addSetBtn",
+                    "hdrPartChip","hdrPkgChip","hdrThemeChip","infoPop"])
+    assert.equal(html.split(`id="${id}"`).length - 1, 1, id + " exactly once");
+  assert(summaries[3].includes('id="remapCheck"') && summaries[3].includes('id="epCheck"') &&
+    summaries[3].includes('id="undoBtn"'), "Pins options in title bar");
+  assert(summaries[5].includes('id="copyLink"'), "Copy Editor Link in Share title bar");
+  assert(!html.includes("pinToolbar") && !html.includes("Click a set to edit it") &&
+    !html.includes("Coming later: upload a package image") &&
+    !html.includes("The link encodes the whole pinout"),
+    "inline help lines removed, refined behind info popup");
+  assert(css.includes("details.step[open] .hdrOpts{display:flex}") &&
+    css.includes(".hdrOpts{margin-left:auto;display:none"),
+    "options only when expanded");
+  assert(css.includes("#infoPop{position:fixed"), "info help is a floating popup, not inline");
+  assert(js.includes("HELP = {") && js.includes("closeInfo") &&
+    js.includes('opts.addEventListener("click", e => e.stopPropagation())'),
+    "info popup logic + header click isolation");
 });
 await test("unified block interaction statics: strips, Mickey ears, drag threshold", () => {
   const js = fs.readFileSync(new URL("../js/app.js", import.meta.url), "utf8");
@@ -699,6 +728,23 @@ await test("chart themes: all 25 render distinct, codec/JSON round-trip, contras
       }
   }
   assert.equal(svgs.size, 25, "every theme renders differently");
+  { // Notebook left side: dedicated 190 binding margin, no overlap
+    const s = canonicalizeState(structuredClone(GENERIC_EXAMPLE));
+    s.style.chartTheme = THEMES.findIndex(t => t.id === "notebook");
+    const svg = renderSVG(s);
+    const cropX = +svg.match(/viewBox="(-?[\d.]+) 0/)[1];
+    const cx = +svg.match(/data-content-x="(\d+)"/)[1];
+    const bx = +svg.match(/data-brand-x="([\d.-]+)"/)[1];
+    assert.equal(cx - cropX, 190, "notebook content 190 from page left");
+    assert(bx >= cx, "notebook brand right of margin lines");
+    assert(svg.includes(`x1="${cropX + 82}"`), "notebook ruled lines start right of red margin");
+    assert(svg.includes(`cx="${cropX + 34}"`), "notebook holes inside binding margin");
+    const ruled = [...svg.matchAll(/y1="([\d.]+)"[^>]*stroke="#90caf9"/g)].map(m => +m[1]);
+    const bandBottoms = [...svg.matchAll(/<rect x="[\d.-]+" y="([\d.-]+)" width="[\d.-]+" height="68" fill="#fffdf0"/g)]
+      .map(m => +m[1] + 68);
+    assert(bandBottoms.length && bandBottoms.every(y => ruled.includes(y)),
+      "notebook ruled lines exactly on band row bottoms: " + ruled + " vs " + bandBottoms);
+  }
   // dense QFN renders in every theme too
   const q = byPart("CH592F");
   for (let i = 0; i < THEMES.length; i++) {
