@@ -92,7 +92,7 @@ new prefix (`p4.`) and, pre-publication, may again drop the old one
 only with explicit user approval and an explicit old-link error.
 
 Viewer state is never in the link or JSON: highlight query, panel /
-Read-Only, density, editor theme, accordion step, caret, undo history.
+Read-Only, editor theme, accordion step, caret, undo history.
 `meta` (below) is JSON-only and is not carried by share links.
 
 ## JSON v1

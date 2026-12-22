@@ -413,13 +413,13 @@ await test("chart brand B: title row 0.42x top-aligned, flexible side, banner no
 await test("nav, favicon, native spinner statics", () => {
   const html = fs.readFileSync(new URL("../index.html", import.meta.url), "utf8");
   const css = fs.readFileSync(new URL("../css/style.css", import.meta.url), "utf8");
-  for (const id of ["navTitle","navSpec","editBtn","panelBtn","themeBtn","densityBtn","query","examplesBtn"])
+  for (const id of ["navTitle","navSpec","editBtn","panelBtn","themeBtn","query","examplesBtn"])
     assert(html.includes(`id="${id}"`), "nav control " + id);
   assert(html.includes('aria-label="Read-Only"') && html.includes('aria-label="Edit"'), "pen-slash Read-Only / pen Edit");
   assert(!html.includes("👁"), "no scary eye");
-  const order = ["examplesBtn","queryBtn","densityBtn","themeBtn","panelBtn","editBtn"]
+  const order = ["examplesBtn","queryBtn","themeBtn","panelBtn","editBtn"]
     .map(id => html.indexOf(`id="${id}"`));
-  assert(order.every((v,i) => v >= 0 && (i === 0 || v > order[i-1])), "nav order Examples Highlight Density Theme ReadOnly");
+  assert(order.every((v,i) => v >= 0 && (i === 0 || v > order[i-1])), "nav order Examples Highlight Theme ReadOnly");
   assert(html.includes('id="brandMark"'), "B2 brand mark in nav");
   assert(html.includes('rel="icon" href="favicon.svg"'), "favicon svg link");
   assert(html.includes('rel="apple-touch-icon" href="apple-touch-icon.png"'), "apple touch icon");
@@ -432,12 +432,9 @@ await test("nav, favicon, native spinner statics", () => {
   assert(sp.length >= 6 && sp.every(t => t.includes('type="number"') && t.includes('step="5"')),
     "Layout spacing inputs are native number steppers: " + sp.join(" "));
   assert(css.includes("::-webkit-inner-spin-button"), "spinner always visible");
-  assert(css.includes("body.comfortable button.navBtn{font-size:13px;padding:0 7px}"),
-    "nav buttons fixed size in Comfortable (density must not resize theme icon)");
+  assert(!html.includes("densityBtn") && !css.includes("comfortable"),
+    "Compact only, no Comfortable mode or density button");
   assert(!html.includes("navGlyph"), "theme icon is fixed-size SVG, not a text glyph");
-  assert(css.includes("body.comfortable .setChip,body.comfortable .fnRow .fnChip:not(.badgeChip):not(.newlineChip){width:80px"),
-    "editor blocks stay 80x22 in Comfortable");
-  assert(!css.includes("body.comfortable .fnChip{height:38px"), "Comfortable does not scale blocks to 38px");
   for (const f of ["favicon.svg","favicon-32.png","apple-touch-icon.png"])
     assert(fs.existsSync(new URL("../" + f, import.meta.url)), f + " exists");
 });

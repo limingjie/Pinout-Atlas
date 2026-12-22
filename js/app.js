@@ -1349,21 +1349,9 @@ document.querySelectorAll("details.step").forEach(step => {
   });
 });
 
-/* Density toggle + pin keyboard navigation */
+/* Pin keyboard navigation (Compact is the only density) */
 {
-  const btn = $("densityBtn");
-  const apply = comfy => {
-    document.body.classList.toggle("comfortable", comfy);
-    btn.title = `Density: ${comfy ? "Comfortable" : "Compact"} (click for ${comfy ? "Compact" : "Comfortable"})`;
-    btn.setAttribute("aria-label", `Density: ${comfy ? "Comfortable" : "Compact"}`);
-    btn.setAttribute("aria-pressed", String(comfy));
-    btn.querySelector(".densRows")?.setAttribute("d",
-      comfy ? "M10 5h10M10 12h10M10 19h10" : "M10 7h10M10 12h10M10 17h10");
-    localStorage.setItem("density", comfy ? "comfortable" : "compact");
-  };
-  apply(localStorage.getItem("density") === "comfortable");
-  btn.addEventListener("click", () =>
-    apply(!document.body.classList.contains("comfortable")));
+  try { localStorage.removeItem("density"); } catch {}
   $("pinBuilder").addEventListener("keydown", e => {
     if (e.target.matches("input,textarea,select")) return;
     const cards = [...$("pinBuilder").querySelectorAll(".pinCard")];
@@ -1388,7 +1376,7 @@ document.querySelectorAll("details.step").forEach(step => {
   const btn = $("themeBtn"), mq = matchMedia("(prefers-color-scheme: dark)");
   const order = ["auto", "light", "dark"];
   // Fixed 19px SVG icons (same as every other nav icon): a text glyph
-  // changed size with density/font. Auto's filled half shows the
+  // changed size with font. Auto's filled half shows the
   // effective system scheme: right filled = system Dark, left = Light.
   const svg = inner => `<svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${inner}</svg>`;
   const icon = {
