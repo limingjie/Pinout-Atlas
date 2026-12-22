@@ -574,11 +574,11 @@ document.addEventListener("keydown", e => {
   if (e.key === "ArrowLeft") {
     if (ci === runLen0 && caret.side === "func") caret.side = "badge";
     else { caret.ci = Math.max(0, ci - 1); caret.side = caret.ci === runLen0 ? "func" : undefined; }
-    buildPins(); }
+    buildPins(); caretHistory[historyIdx] = {...caret}; }
   else if (e.key === "ArrowRight") {
     if (ci === runLen0 && caret.side !== "func") caret.side = "func";
     else { caret.ci = Math.min(row.length, ci + 1); caret.side = undefined; }
-    buildPins(); }
+    buildPins(); caretHistory[historyIdx] = {...caret}; }
   else if (e.key === "ArrowUp" || e.key === "ArrowDown") {
     e.preventDefault();
     const flat = state.pins.flatMap(p => p.rows.map((r, ri) => ({ pin: p.n, ri, len: r.length })));
