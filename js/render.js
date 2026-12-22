@@ -260,7 +260,9 @@ export function renderSVG(state, opts = {}) {
   const legendY = footY + 26;
   const specLineCount = state.style?.showSpec === false ? 0 : String(state.spec || "").split("\n").filter(s=>s.trim()).length;
   const showLegend = state.showLegend !== false;
-  const footerH = Math.max(footH, showLegend || specLineCount ? 260 + Math.max(0, specLineCount - 1) * 52 : 0);
+  const legendH = showLegend ? 68 : 0;
+  const specH = specLineCount ? 44 + specLineCount * 52 : 0;
+  const footerH = Math.max(footH, legendH + specH);
   const H = footerH ? footY + footerH + 48 : bodyBottom + 48;
   // Body width from real proportion, clamped; height = lead span + margins
   const pkgTop = pairTop[0] - 6, pkgBot = bodyBottom + 6;
@@ -418,7 +420,7 @@ export function renderSVG(state, opts = {}) {
     availX = Math.max(contentX, footRight + 40); availW = footLeftEdge - availX; }
   const perRow = Math.max(1, Math.floor((availW + 14) / (CHIP_W + 14)));
   const rowsTotal = Math.max(1, Math.ceil(items.length / perRow));
-  const vOff = Math.max(0, (Math.max(footH, 260) - (rowsTotal * 68 + (specLineCount ? 60 : 0))) / 2);
+  const vOff = Math.max(0, (footerH - (rowsTotal * 68 + (specLineCount ? 60 : 0))) / 2);
   items.forEach((it, i) => {
     const row = Math.floor(i / perRow), col = i % perRow;
     const rowCount = Math.min(perRow, items.length - row * perRow);
@@ -434,7 +436,7 @@ export function renderSVG(state, opts = {}) {
   const specX = lpos==="left" ? availX : lpos==="right" ? availX+availW : availX+availW/2;
   const specAnchor = lpos==="left" ? "start" : lpos==="right" ? "end" : "middle";
   const specY0 = items.length ? legendY + vOff + legendRows*68 + 44
-    : legendY + Math.max(footH,260)/2 + 14;
+    : legendY + footerH/2 + 14;
   specLines.forEach((line, i) =>
     out.push(`<text x="${specX.toFixed(0)}" y="${specY0 + i*52}" text-anchor="${specAnchor}" font-family="${fontOf(state,'spec')}" font-weight="${boldOf(state,'spec','400')}" font-size="${specFs}" fill="#111">${esc(line)}</text>`));
   out.push("</svg>");
