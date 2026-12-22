@@ -393,3 +393,5 @@ details.step>*:last-child{margin-bottom:0!important}
 #silkRotate{position:absolute;right:8px;top:50%;bottom:auto;transform:translateY(-50%)}
 .fnRow .fnChip.spacer{width:80px;flex:0 0 80px;box-sizing:border-box}
 .fnRow .fnChip.commentChip{width:80px;min-width:80px;flex:0 0 80px;box-sizing:border-box}
+#pkgPreview{display:flex;justify-content:center}
+#pkgPreview svg{display:block;margin:0 auto}
