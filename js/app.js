@@ -523,11 +523,15 @@ function buildPins() {
       };
       mk("+", "Add block: function (default), badge, comment or spacer", btn =>
         openBlockPopup(pin, ri, row.length, null, btn));
-      mk("↵", "Break: new row below", () => {
-        pin.rows.splice(ri + 1, 0, []); buildPins(); render(); });
-      if (!row.length && pin.rows.length > 1)
-        mk("−", "Remove this empty row", () => {
-          pin.rows.splice(ri, 1); buildPins(); render(); });
+      if (ri < pin.rows.length - 1) {
+        const nl = document.createElement("span");
+        nl.className = "fnChip newlineChip"; nl.textContent = "↵";
+        nl.title = "Newline — click × to join next row";
+        const x = document.createElement("button"); x.textContent = "×"; x.className = "dupBtn";
+        x.addEventListener("click", ev => { ev.stopPropagation();
+          row.push(...pin.rows[ri + 1]); pin.rows.splice(ri + 1, 1); buildPins(); render(); });
+        nl.appendChild(x); rowEl.appendChild(nl);
+      }
       rowEl.title = "Click for cursor · Space = spacer · type = new function";
       rowEl.addEventListener("click", e => {
         if (e.target.closest(".fnChip,button")) return;
