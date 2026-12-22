@@ -1,5 +1,10 @@
 [
   {
+    "part": "EXAMPLE",
+    "pkg": "SOP-8",
+    "file": "EXAMPLE.json"
+  },
+  {
     "part": "74HC00",
     "pkg": "DIP-14",
     "file": "74HC00.json"

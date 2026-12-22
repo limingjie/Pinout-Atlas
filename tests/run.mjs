@@ -24,7 +24,8 @@ await test("examples index matches files, sorted, part/pkg agree", () => {
     .filter(f => f.endsWith(".json") && f !== "index.json").sort();
   assert.deepEqual(EXAMPLE_INDEX.map(c => c.file).sort(), files, "every example file indexed, no orphans");
   const parts = EXAMPLE_INDEX.map(c => c.part);
-  assert.deepEqual(parts, [...parts].sort((a, b) => a.localeCompare(b, undefined, { numeric: true })), "index sorted by part");
+  assert.equal(parts[0], "EXAMPLE", "default EXAMPLE pinned first in Examples menu");
+  assert.deepEqual(parts.slice(1), [...parts.slice(1)].sort((a, b) => a.localeCompare(b, undefined, { numeric: true })), "rest of index sorted by part");
   EXAMPLE_INDEX.forEach((c, i) => {
     assert.equal(CATALOGUE[i].part, c.part, c.file + " part");
     assert.equal(CATALOGUE[i].pkg, c.pkg, c.file + " pkg");
@@ -50,6 +51,21 @@ await test("examples + generic example canonicalize and render both views", () =
       assert(!svg.includes("NaN") && !svg.includes("undefined"), "no NaN/undefined");
     }
   }
+});
+await test("website default is the EXAMPLE shown in prototypes", () => {
+  // User 2026-12-22: "I like the default example you are showing,
+  // make it the default for the website."
+  const def = canonicalizeState(structuredClone(GENERIC_EXAMPLE));
+  assert.equal(def.part, "EXAMPLE"); assert.equal(def.pkg, "SOP-8");
+  assert.deepEqual(def.marking, ["EXAMPLE", "SOP-8"]);
+  assert.deepEqual(blocks(def).filter(b => b.label).map(b => b.label),
+    ["PA0", "ADC0", "TX", "PA1", "OSCI", "PA2", "OSCO", "VDD", "GND",
+     "PB0", "SDA", "PWM0", "PB1", "SCL", "RX_", "PB2", "SWIO"]);
+  // The Examples-menu EXAMPLE is byte-identical data, so menu and
+  // first load can never drift apart.
+  assert.equal(jsonV1Text(byPart("EXAMPLE")), jsonV1Text(def));
+  const app = fs.readFileSync(new URL("../js/app.js", import.meta.url), "utf8");
+  assert(app.includes("load(GENERIC_EXAMPLE); // default"), "fresh load defaults to EXAMPLE");
 });
 await test("no-remap view hides dashed functions, full view shows them", () => {
   const s = canonicalizeState(structuredClone(byPart("CH32V003J4M6")));
