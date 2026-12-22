@@ -18,7 +18,7 @@ document.documentElement.dataset.theme=t==="auto"?(matchMedia("(prefers-color-sc
   <div class="brand" role="img" aria-label="Pinout Atlas"><span id="brandMark" aria-hidden="true"></span></div>
   <span class="navDiv" aria-hidden="true"></span>
   <div class="titleSpec">
-    <b id="navTitle">EXAMPLE</b>
+    <div class="navTitleRow"><b id="navTitle">EXAMPLE</b><span id="navSubtitle"></span></div>
     <div class="navSpec" id="navSpec"></div>
   </div>
   <nav class="navRight" aria-label="Editor">
@@ -28,7 +28,7 @@ document.documentElement.dataset.theme=t==="auto"?(matchMedia("(prefers-color-sc
     <button id="themeBtn" class="navBtn" type="button" data-tip="Editor Theme: Auto" aria-label="Editor Theme: Auto" aria-pressed="false"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 3.5a8.5 8.5 0 0 1 0 17Z" fill="currentColor" stroke="none"/></svg></button>
     <span class="navSep" aria-hidden="true"></span>
     <button id="panelBtn" class="navBtn" type="button" data-tip="Read-Only (Ctrl/⌘+\)" aria-label="Read-Only" aria-pressed="false"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 3.5 20.5 7 9 18.5H5.5V15Z"/><path d="m14.5 6 3.5 3.5"/><path d="M4 4l16 16"/></svg></button>
-    <button id="copyNavBtn" class="navBtn" type="button" data-tip="Copy Editor Link" aria-label="Copy Editor Link"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 14a5 5 0 0 0 7.1 0l2.4-2.4a5 5 0 0 0-7.1-7.1L11 5.9"/><path d="M14 10a5 5 0 0 0-7.1 0L4.5 12.4a5 5 0 0 0 7.1 7.1L13 18.1"/></svg></button>
+    <button id="copyNavBtn" class="navBtn" type="button" data-tip="Copy Read-Only Link" aria-label="Copy Read-Only Link"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 14a5 5 0 0 0 7.1 0l2.4-2.4a5 5 0 0 0-7.1-7.1L11 5.9"/><path d="M14 10a5 5 0 0 0-7.1 0L4.5 12.4a5 5 0 0 0 7.1 7.1L13 18.1"/></svg></button>
     <span id="downloadWrap"><button id="downloadBtn" class="navBtn" type="button" data-tip="Download" aria-label="Download" aria-haspopup="menu" aria-expanded="false"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M4 21h16"/></svg></button><span id="downloadMenu" role="menu" hidden><button id="dlSvgNav" type="button" role="menuitem">Download SVG</button><button id="dlPngNav" type="button" role="menuitem">Download PNG</button></span></span>
     <button id="editBtn" class="navBtn" type="button" data-tip="Edit (Esc)" aria-label="Edit"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 3.5 20.5 7 9 18.5H5.5V15Z"/><path d="m14.5 6 3.5 3.5"/></svg></button>
   </nav>
@@ -44,41 +44,40 @@ document.documentElement.dataset.theme=t==="auto"?(matchMedia("(prefers-color-sc
     <details class="step" open>
       <summary><span class="stepNum">1</span><span class="stepTitle">Part</span><span class="hdrSummary"><span class="hdrChip" id="hdrPartChip">EXAMPLE</span></span><button type="button" class="infoBtn" data-help="Part" data-tip="Part Help" aria-label="Part Help" aria-haspopup="dialog" aria-expanded="false">i</button><span class="chev" aria-hidden="true">▾</span></summary>
       <label class="field"><span>Part Name</span><input id="part"></label>
+      <label class="field"><span>Subtitle</span><input id="subtitle" placeholder="e.g. Advanced 8051 MCU"></label>
       <label class="field"><span>Package Marking (Silkscreen, One Line Each)</span><span class="markingWrap"><textarea id="marking" rows="2"></textarea><span id="silkRotate" aria-label="Rotate Silkscreen Text (90°)">↻</span></span></label>
       <label class="field"><span>Spec Strip (One Line Each)</span><textarea id="spec" rows="2"></textarea></label>
     </details>
 
     <details class="step">
       <summary><span class="stepNum">2</span><span class="stepTitle">Package</span><span class="hdrSummary"><span class="hdrChip" id="hdrPkgChip">SOP-8 · 8 pins</span></span><button type="button" class="infoBtn" data-help="Package" data-tip="Package Help" aria-label="Package Help" aria-haspopup="dialog" aria-expanded="false">i</button><span class="chev" aria-hidden="true">▾</span></summary>
-      <div class="row"><label class="field"><span>Type</span><select id="pkgType"></select></label>
-      <label class="field"><span>Package</span><select id="pkg"></select></label></div>
-      <p id="pkgInfo" class="muted"></p>
-      <div id="customPkg" hidden>
-        <div class="cpGrid">
-          <label class="field"><span>Pin Count</span><input id="cpPins" type="number" min="2" max="128" step="2"></label>
-          <label class="field"><span>Lead Width</span><input id="cpLead" type="number" step="0.05"></label>
-          <label class="field"><span>Pitch</span><input id="cpPitch" type="number" step="0.05"></label>
-          <label class="field"><span>Body Length</span><input id="cpBodyL" type="number" step="0.1"></label>
-          <label class="field"><span>Body Width</span><input id="cpBodyW" type="number" step="0.1"></label>
-          <label class="field"><span>With Leads</span><input id="cpSpan" type="number" step="0.1"></label>
-        </div>
-        <p id="cpWarn" class="muted"></p>
-      </div>
+      <div class="segRow"><span class="segLabel">Package</span><div class="segCtl pkgSeg"><select id="pkgType" aria-label="Package Type" data-tip="Package Type"></select><select id="pkg" aria-label="Package" data-tip="Package"></select></div></div>
       <div id="pkgPreview"></div>
-      <div class="row">
-        <label class="field"><span>Lead Color</span><select id="leadColor"></select></label>
-        <label class="field"><span>Package Color</span><select id="pkgColor"></select></label>
+      <p id="pkgInfo" class="muted"></p>
+      <div class="segRow"><span class="segLabel">Colors</span><div class="segCtl colorsSeg"><select id="leadColor" aria-label="Lead Color" data-tip="Lead Color"></select><select id="pkgColor" aria-label="Package Color" data-tip="Package Color"></select><select id="markingColor" aria-label="Marking Color" data-tip="Marking Color"></select></div></div>
+      <div id="customPkg" hidden>
+        <div class="segRow"><span class="segLabel">Pins</span><div class="segCtl customSeg">
+          <input id="cpPins" type="number" min="2" max="128" step="2" aria-label="Pin Count">
+          <input id="cpPitch" type="number" step="0.05" aria-label="Pitch (mm)">
+          <input id="cpLead" type="number" step="0.05" aria-label="Lead Width (mm)">
+        </div></div>
+        <div class="segRow"><span class="segLabel">Body</span><div class="segCtl customSeg">
+          <input id="cpBodyL" type="number" step="0.1" aria-label="Body Length (mm)">
+          <input id="cpBodyW" type="number" step="0.1" aria-label="Body Width (mm)">
+          <input id="cpSpan" type="number" step="0.1" aria-label="With Leads / Span (mm)">
+        </div></div>
+        <p id="cpWarn" class="muted"></p>
       </div>
     </details>
 
     <details class="step">
-      <summary><span class="stepNum">3</span><span class="stepTitle">Function Sets</span><span class="hdrSummary"><span class="hdrChip" id="hdrSetsChip">0 sets</span></span><span class="hdrOpts"><button type="button" class="hdrCircle" id="addSetBtn" data-tip="Add Set" aria-label="Add Set">+</button></span><button type="button" class="infoBtn" data-help="Function Sets" data-tip="Function Sets Help" aria-label="Function Sets Help" aria-haspopup="dialog" aria-expanded="false">i</button><span class="chev" aria-hidden="true">▾</span></summary>
+      <summary><span class="stepNum">3</span><span class="stepTitle">Function Sets</span><span class="hdrSummary"><span class="hdrChip" id="hdrSetsChip">0 sets</span></span><span class="hdrOpts"><button type="button" class="hdrCircle" id="addSetBtn" data-tip="Add Set" aria-label="Add Set"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button></span><button type="button" class="infoBtn" data-help="Function Sets" data-tip="Function Sets Help" aria-label="Function Sets Help" aria-haspopup="dialog" aria-expanded="false">i</button><span class="chev" aria-hidden="true">▾</span></summary>
       <div id="setChips"></div>
 
     </details>
 
     <details class="step">
-      <summary><span class="stepNum">4</span><span class="stepTitle">Pins</span><span class="hdrSummary"><span class="hdrChip" id="hdrPinsChip">8 pins</span></span><span class="hdrOpts"><label class="check" id="remapCheck" data-tip="Show Remapping Functions"><input id="noRemapView" type="checkbox"> <span class="lbl">Remapping</span></label><label class="check" id="epCheck" data-tip="Show Exposed Pad (EP / Pin 0)" hidden><input id="epToggle" type="checkbox"> <span class="lbl">EP / Pin 0</span></label><button id="undoBtn" type="button" data-tip="Undo (Ctrl/⌘+Z)" aria-label="Undo"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg></button><button id="redoBtn" type="button" data-tip="Redo (Ctrl/⌘+Shift+Z)" aria-label="Redo"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 14 5-5-5-5"/><path d="M20 9H9.5a5.5 5.5 0 0 0 0 11H13"/></svg></button></span><button type="button" class="infoBtn" data-help="Pins" data-tip="Pins Help" aria-label="Pins Help" aria-haspopup="dialog" aria-expanded="false">i</button><span class="chev" aria-hidden="true">▾</span></summary>
+      <summary><span class="stepNum">4</span><span class="stepTitle">Pins</span><span class="hdrSummary"><span class="hdrChip" id="hdrPinsChip">8 pins</span></span><span class="hdrOpts"><label class="check" id="remapCheck" data-tip="Show Remapping Functions"><input id="noRemapView" type="checkbox"> <span class="lbl">Remap</span></label><label class="check" id="epCheck" data-tip="Show Exposed Pad (EP / Pin 0)" hidden><input id="epToggle" type="checkbox"> <span class="lbl">EP</span></label><button id="undoBtn" type="button" data-tip="Undo (Ctrl/⌘+Z)" aria-label="Undo"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg></button><button id="redoBtn" type="button" data-tip="Redo (Ctrl/⌘+Shift+Z)" aria-label="Redo"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 14 5-5-5-5"/><path d="M20 9H9.5a5.5 5.5 0 0 0 0 11H13"/></svg></button></span><button type="button" class="infoBtn" data-help="Pins" data-tip="Pins Help" aria-label="Pins Help" aria-haspopup="dialog" aria-expanded="false">i</button><span class="chev" aria-hidden="true">▾</span></summary>
       <div id="pinBuilder"></div>
     </details>
 
@@ -99,7 +98,9 @@ document.documentElement.dataset.theme=t==="auto"?(matchMedia("(prefers-color-sc
         <input class="sp posL" type="number" min="0" step="5" data-sp="side" value="50" aria-label="Side Margin (mirrored)"><span class="sp posR spMirror" id="spMirror" aria-label="Side Margin (mirrored)">50</span>
         <div class="layoutInner">
           <div class="lsec" style="background:#a8d8ea">Title</div>
-          <div class="lgap"><input class="sp" type="number" min="0" step="5" data-sp="titleGap" value="50" aria-label="Title to Pinout Gap (pt)"></div>
+          <div class="lgap" id="subtitleGapWrap"><input class="sp" type="number" min="0" step="1" data-sp="subtitleGap" value="12" aria-label="Title to Subtitle Gap (pt)"></div>
+          <div class="lsec" id="subtitleSec" style="background:#d3ecf7">Subtitle</div>
+          <div class="lgap"><input class="sp" type="number" min="0" step="5" data-sp="titleGap" value="50" aria-label="Title/Subtitle to Pinout Gap (pt)"></div>
           <div class="lsec" id="pinoutSec" style="background:#7fc8bc"><span class="lsecLabel">Pinout</span><button type="button" class="tog" data-show="bands" role="switch" aria-checked="true" aria-label="Show/Hide Pin Bands"><span class="cap">Bands</span><span class="sw"></span></button></div>
           <div class="lgap"><input class="sp" type="number" min="0" step="5" data-sp="footerGap" value="50" aria-label="Pinout to Footer Gap (pt)"></div>
           <div id="layoutRow" class="layoutFooter">
@@ -113,31 +114,33 @@ document.documentElement.dataset.theme=t==="auto"?(matchMedia("(prefers-color-sc
           </div>
         </div>
       </div>
-      <div class="sizeRow" id="sizeRow">
-        <label for="footSlider">Package Size</label>
-        <input type="range" id="footSlider" min="80" max="900" step="1" aria-label="Package Size">
-        <input type="number" id="footW" min="80" step="5" aria-label="Package Size (pt)">
-        <button id="footAuto" type="button">Auto</button>
+      <div class="sizeBlock" id="sizeBlock">
+        <div class="sizeLabel">Package Width</div>
+        <div class="sizeRow" id="sizeRow">
+          <input type="range" id="footSlider" min="80" max="900" step="1" aria-label="Package Width">
+          <input type="number" id="footW" min="80" step="5" aria-label="Package Width (pt)">
+          <button id="footAuto" type="button">Auto</button>
+        </div>
       </div>
       <h3 class="fontsHead"><span>Fonts</span><span class="fontsBtns"><button id="localFonts" type="button" class="miniBtn">System Fonts</button><button id="resetFonts" type="button" class="miniBtn">Reset</button></span></h3>
       <div id="fontRows"></div>
-      <h3>Block Size</h3>
-      <div class="row blockSizeRow">
-        <label class="field"><span>Width</span><input id="chipW" type="number" min="90" max="200" step="2"></label>
-        <label class="field"><span>Height</span><input id="chipH" type="number" min="36" max="80" step="2"></label>
-      </div>
+      <div class="segRow blockDimRow"><span class="segLabel">Block Dimension</span><div class="segCtl blockDimSeg">
+        <input id="chipW" type="number" min="90" max="200" step="2" aria-label="Block Width (pt)">
+        <input id="chipH" type="number" min="36" max="80" step="2" aria-label="Block Height (pt)">
+      </div></div>
     </details>
     <details class="step" id="shareStep">
       <summary><span class="stepNum">6</span><span class="stepTitle">Share</span><span class="hdrSummary"><span class="hdrChip">Link · SVG · PNG · JSON</span></span><button type="button" class="infoBtn" data-help="Share" data-tip="Share Help" aria-label="Share Help" aria-haspopup="dialog" aria-expanded="false">i</button><span class="chev" aria-hidden="true">▾</span></summary>
       <div class="shareGrid">
         <button id="copyLink">Copy Editor Link</button>
-        <button id="copyMd">Copy Markdown</button>
+        <button id="copyReadOnly">Copy Read-Only Link</button>
         <button id="dlSvg">Download SVG</button>
         <button id="dlPng">Download PNG</button>
         <button id="openJson">Open JSON…</button>
         <button id="dlJson">Download JSON</button>
         <input id="openJsonFile" type="file" accept=".json,application/json" hidden>
       </div>
+      <button id="copyMd" type="button" class="mdLink">Copy Markdown</button>
       <p id="status" class="muted" aria-live="polite"></p>
     </details>
     <footer class="panelFooter muted">Free for anyone to use — the link is the file, nothing is stored.</footer>

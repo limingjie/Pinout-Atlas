@@ -1,5 +1,5 @@
 import { PACKAGES, pkgById, epOf, DEFAULT_SETS, GENERIC_EXAMPLE, activePins, pkgPinCount } from "./data.js";
-import { renderSVG, renderPackagePreview, LEAD_COLORS, PKG_COLORS } from "./render.js";
+import { renderSVG, renderPackagePreview, LEAD_COLORS, PKG_COLORS, MARKING_COLORS } from "./render.js";
 import { encodeState, decodeState } from "./codec.js";
 import { canonicalizeState, jsonV1Text, parseJsonV1, migrateLegacyState, DEFAULT_SPACING } from "./format.js";
 import { THEMES } from "./themes.js";
@@ -9,8 +9,10 @@ const $ = id => document.getElementById(id);
 /* Unified controls v9: [value | stacked +/- | unit]. Stack hidden
    idle, instant on hover/focus; buttons step the input itself and
    fire input/change so existing listeners update the chart live. */
-function makeNumCtl(input, unit) {
+function makeNumCtl(input, unit, tag) {
   const wrap = document.createElement("span"); wrap.className = "numCtl";
+  if (tag) { const t = document.createElement("span"); t.className = "tag";
+    t.textContent = tag; t.setAttribute("aria-hidden", "true"); wrap.appendChild(t); }
   const arrows = document.createElement("span"); arrows.className = "arrows";
   for (const [label, dir] of [["+", 1], ["−", -1]]) {
     const b = document.createElement("button"); b.type = "button"; b.textContent = label;
@@ -26,10 +28,10 @@ function makeNumCtl(input, unit) {
     u.textContent = unit; wrap.appendChild(u); }
   return wrap;
 }
-function wrapNum(input, unit) {
+function wrapNum(input, unit, tag) {
   if (!input || input.closest(".numCtl")) return;
   const parent = input.parentNode, next = input.nextSibling;
-  parent.insertBefore(makeNumCtl(input, unit), next);
+  parent.insertBefore(makeNumCtl(input, unit, tag), next);
 }
 function wrapLayoutNums() {
   document.querySelectorAll(".layoutChart input.sp").forEach(input => {
@@ -152,6 +154,8 @@ function render() {
   // Nav mirrors the part live: title, then spec lines / package.
   // The chart keeps its own big centred title (exports stand alone).
   $("navTitle").textContent = state.part || "Untitled";
+  $("navSubtitle").textContent = state.subtitle?.trim()
+    ? `· ${state.subtitle.trim()}` : "";
   $("hdrPartChip").textContent = state.part || "Untitled";
   $("hdrPkgChip").textContent = `${state.pkg} · ${pkgPinCount(state)} pins`;
   $("hdrPinsChip").textContent = `${pkgPinCount(state)} pins` +
@@ -161,7 +165,7 @@ function render() {
     $("hdrSetsChip").textContent = `${n} set${n === 1 ? "" : "s"}`; }
   const specTxt = String(state.spec || "").split("\n").map(x => x.trim()).filter(Boolean).join(" / ");
   $("navSpec").textContent = [specTxt, state.pkg].filter(Boolean).join(" · ");
-  document.title = `${state.part || "Untitled"} · ${state.pkg} — Pinout Atlas`;
+  document.title = `${state.part || "Untitled"}${state.subtitle?.trim() ? " — " + state.subtitle.trim() : ""} · ${state.pkg} — Pinout Atlas`;
   $("chart").innerHTML = renderSVG(state, { view, query });
   { // reflect computed geometry: auto footW, Package block proportion, silk size
     const svg = $("chart").querySelector("svg"), d = svg?.dataset || {};
@@ -382,11 +386,10 @@ function clearDropMarks() {
 }
 /* Live sortable placeholder, shared by pin blocks, badges and sets:
    the source hides, a dashed slot of the same size occupies the exact
-   landing position and neighbours shift around it. Insertion is by
-   visual row (wrapped lines) then chip centre, computed from the
-   other chips only — never from elementFromPoint at release, which
-   disagreed with the marks shown during the drag. The placeholder
-   width gives hysteresis, so it cannot oscillate between two slots. */
+   landing position and neighbours shift around it. Insertion uses
+   the pre-drag slot grid (see movePlaceholder) — never
+   elementFromPoint at release, which disagreed with the marks shown
+   during the drag. */
 function makeDropPlaceholder(label, badge) {
   const ph = document.createElement("span");
   ph.className = "dropPlaceholder" + (badge ? " badgePh" : "");
@@ -394,13 +397,33 @@ function makeDropPlaceholder(label, badge) {
   return ph;
 }
 function movePlaceholder(ph, parent, items, x, y, endAnchor) {
-  const rows = [];
-  for (const el of items) {
-    const r = el.getBoundingClientRect();
-    const row = rows.find(q => Math.abs(q.top - r.top) < 4);
-    if (row) row.items.push({ el, r });
-    else rows.push({ top: r.top, cy: r.top + r.height / 2, items: [{ el, r }] });
+  // Native-math sensitivity (2026-12-22 root cause): insertion is
+  // computed against the PRE-DRAG slot grid, captured before the
+  // placeholder enters a container, never against neighbours the
+  // placeholder has already shifted. Same-row thresholds are the
+  // midpoints between original slots, so one swap takes half a pitch
+  // (42px for 80px blocks, 15px for badges) — the old live-centre
+  // math needed a full 84px pitch and showed no feedback meanwhile.
+  // Entering a different row/container uses item centres (native
+  // half-chip: left half = before, right half = after), still on
+  // captured centres so it cannot oscillate as neighbours shift.
+  if (!ph._dragSource) {
+    const r = ph.getBoundingClientRect();
+    ph._dragSource = { parent: ph.parentNode,
+      cx: r.left + r.width / 2, cy: r.top + r.height / 2 };
   }
+  if (ph._grid?.parent !== parent) {
+    const rows = [];
+    for (const el of items) {
+      const r = el.getBoundingClientRect();
+      const row = rows.find(q => Math.abs(q.top - r.top) < 4);
+      const item = { el, cx: r.left + r.width / 2, w: r.width };
+      if (row) row.items.push(item);
+      else rows.push({ top: r.top, cy: r.top + r.height / 2, items: [item] });
+    }
+    ph._grid = { parent, rows };
+  }
+  const rows = ph._grid.rows;
   let before = null;
   if (rows.length) {
     let ri = 0, best = 1e9;
@@ -408,7 +431,15 @@ function movePlaceholder(ph, parent, items, x, y, endAnchor) {
       const d = Math.abs(y - row.cy);
       if (d < best) { best = d; ri = i; }
     });
-    const hit = rows[ri].items.find(q => x < q.r.left + q.r.width / 2);
+    const src = ph._dragSource;
+    const sameRow = parent === src.parent &&
+      Math.abs(rows[ri].cy - src.cy) < 4;
+    const hit = rows[ri].items.find(q => {
+      const half = q.w / 2 + 2; // half pitch (block + 4px gap)
+      const threshold = !sameRow ? q.cx
+        : q.cx + (q.cx < src.cx ? half : -half);
+      return x < threshold;
+    });
     before = hit ? hit.el : (rows[ri + 1]?.items[0]?.el || null);
   }
   if (before) {
@@ -518,6 +549,13 @@ function attachBlockInteraction(el, { badge = false, canRemove = true,
     // placeholder never moves and the drop returns to the original.
     press.gx = e.clientX - press.dx + press.w / 2;
     press.gy = e.clientY - press.dy + press.h / 2;
+    // Panel edge auto-scroll (native HTML5 drag had it; pointer drag
+    // lost it, so off-screen pin rows were unreachable).
+    { const panel = $("panel"), pr = panel?.getBoundingClientRect();
+      if (pr && e.clientX >= pr.left && e.clientX <= pr.right) {
+        if (e.clientY < pr.top + 48) panel.scrollTop -= 14;
+        else if (e.clientY > pr.bottom - 48) panel.scrollTop += 14;
+      } }
     dragOver?.(press.gx, press.gy, press.ghost.getBoundingClientRect());
   });
   const finish = (e, cancelled) => {
@@ -621,8 +659,8 @@ function buildSets() {
         const ph = wrap.querySelector(".dropPlaceholder");
         if (!ph) { buildSets(); return; } // never strand the hidden source chip
         const wr = (wrap.closest("details.step") || wrap).getBoundingClientRect();
-        if (x < wr.left - 24 || x > wr.right + 24 ||
-            y < wr.top - 24 || y > wr.bottom + 24) {
+        if (x < wr.left - 96 || x > wr.right + 96 ||
+            y < wr.top - 96 || y > wr.bottom + 96) {
           buildSets(); return; // dropped outside: cancel, nothing moves
         }
         // New visible order = DOM order with the placeholder as the
@@ -922,8 +960,8 @@ function buildPins() {
           if (!ph) return;
           const builder = $("pinBuilder");
           const br = (builder.closest("details.step") || builder).getBoundingClientRect();
-          const outside = x < br.left - 24 || x > br.right + 24 ||
-                          y < br.top - 24 || y > br.bottom + 24;
+          const outside = x < br.left - 96 || x > br.right + 96 ||
+                          y < br.top - 96 || y > br.bottom + 96;
           ph.classList.toggle("invalid", outside);
           if (outside) return; // slot stays; drop outside cancels
           // nearest pin row by vertical centre (gaps between cards
@@ -992,8 +1030,8 @@ function buildPins() {
             const builder = $("pinBuilder");
             const br = (builder.closest("details.step") || builder).getBoundingClientRect();
             if (!ph?.isConnected || ph.classList.contains("invalid") ||
-                x < br.left - 24 || x > br.right + 24 ||
-                y < br.top - 24 || y > br.bottom + 24) {
+                x < br.left - 96 || x > br.right + 96 ||
+                y < br.top - 96 || y > br.bottom + 96) {
               buildPins(); return; // outside: cancel, nothing moves
             }
             const target = ph.closest(".fnRow");
@@ -1140,6 +1178,7 @@ document.addEventListener("keydown", e => {
 /* ---------- Editor sync ---------- */
 function buildEditor() {
   $("part").value = state.part;
+  $("subtitle").value = state.subtitle || "";
   const curType = state.pkg === "Custom"
     ? ({SOIC:"SOIC",DIP:"DIP",QFN:"QFN",SOT:"SOT"}[state.pkgCustom?.type] || "SOIC")
     : pkgById(state.pkg).type;
@@ -1153,6 +1192,7 @@ function buildEditor() {
   $("noRemapView").checked = view === "full";
   $("leadColor").value = state.style?.leadColor || "Silver";
   $("pkgColor").value = state.style?.pkgColor || "Black";
+  $("markingColor").value = state.style?.markingColor || "Auto";
   syncLayoutChart();
   document.querySelectorAll("[data-lpos]").forEach(b =>
     b.classList.toggle("on", b.dataset.lpos === (state.style?.legendPos || "centre")));
@@ -1243,17 +1283,22 @@ function syncCustomPkg() {
 const growSpec = () => { const el = $("spec");
   el.style.height = "auto";
   el.style.height = Math.max(44, el.scrollHeight + 2) + "px"; };
-const FONT_ROWS = [["title","Title","titleFs",100],["block","Block","blockFs",36],
+const FONT_ROWS = [["title","Title","titleFs",100],["subtitle","Subtitle","subtitleFs",42],
+                   ["block","Block","blockFs",36],
                    ["spec","Spec","specFs",36],["silk","Silkscreen","silkFs",0]];
 const DEFAULT_FONT_PRESETS = ["Condensed","Mono","Sans","Serif","Arial","Arial Narrow","Avenir Next","Avenir Next Condensed","DIN Condensed","Futura","Gill Sans","Helvetica","Helvetica Neue","Impact","Optima","Palatino","Times New Roman","Georgia","Verdana","Tahoma","Trebuchet MS","Courier New","Menlo","Monaco","Consolas","SF Mono","Roboto","Open Sans","Noto Sans","Noto Sans Condensed","Inter","IBM Plex Sans","IBM Plex Mono","Source Code Pro","JetBrains Mono"];
 let FONT_PRESETS = [...DEFAULT_FONT_PRESETS];
 function buildFontRows() {
+  // Fonts A (attached segmented table): label | family | size pt | B I U.
+  // Italic/underline added at zero extra width; dividers align all rows.
   const wrap = $("fontRows"); wrap.innerHTML = "";
   for (const [key, label, fsKey, def] of FONT_ROWS) {
-    const row = document.createElement("div"); row.className = "row fontRow";
+    const row = document.createElement("div"); row.className = "fontRow";
     const name = document.createElement("span"); name.className = "muted"; name.textContent = label;
+    const seg = document.createElement("div"); seg.className = "segCtl fontSeg";
     const font = document.createElement("select"); font.className = "fontSel";
-    const cur = state.style?.fonts?.[key] || (key === "block" || key === "silk" ? "Mono" : "Sans");
+    const cur = state.style?.fonts?.[key] ||
+      (key === "block" || key === "silk" ? "Mono" : "Sans");
     const names = FONT_PRESETS.includes(cur) ? FONT_PRESETS : [cur, ...FONT_PRESETS];
     font.innerHTML = names.map(f =>
       `<option ${f===cur?"selected":""} style="font-family:'${f.replace(/'/g,"")}'">${f}</option>`).join("");
@@ -1269,14 +1314,27 @@ function buildFontRows() {
     size.addEventListener("input", () => {
       (state.style = state.style || {})[fsKey] = +size.value || undefined; render(); });
     const sizeWrap = makeNumCtl(size, "pt");
-    const bold = document.createElement("button"); bold.type = "button"; bold.textContent = "B";
-    bold.className = "boldBtn" + ((state.style?.bold?.[key] ?? key !== "silk") ? " on" : "");
-    bold.setAttribute("aria-label", label + " bold");
-    bold.addEventListener("click", () => {
-      state.style = state.style || {}; state.style.bold = state.style.bold || {};
-      state.style.bold[key] = !(state.style.bold[key] ?? key !== "silk");
-      bold.classList.toggle("on", !!state.style.bold[key]); render(); });
-    row.append(name, font, sizeWrap, bold); wrap.appendChild(row);
+    const fmt = document.createElement("span"); fmt.className = "fmtBtns";
+    for (const [prop, glyph, word] of [["bold","B","Bold"],["italic","I","Italic"],
+                                       ["underline","U","Underline"]]) {
+      const b = document.createElement("button"); b.type = "button";
+      b.textContent = glyph;
+      const defOn = prop === "bold" &&
+        (key === "title" || key === "block" || key === "spec");
+      const on = state.style?.[prop]?.[key] ?? defOn;
+      b.className = "fmt" + glyph + (on ? " on" : "");
+      b.setAttribute("aria-label", `${label} ${word}`);
+      b.setAttribute("aria-pressed", String(!!on));
+      b.addEventListener("click", () => {
+        state.style = state.style || {}; state.style[prop] = state.style[prop] || {};
+        state.style[prop][key] = !(state.style[prop][key] ?? defOn);
+        b.classList.toggle("on", !!state.style[prop][key]);
+        b.setAttribute("aria-pressed", String(!!state.style[prop][key]));
+        render(); });
+      fmt.appendChild(b);
+    }
+    seg.append(font, sizeWrap, fmt);
+    row.append(name, seg); wrap.appendChild(row);
   }
 }
 $("localFonts").addEventListener("click", async () => {
@@ -1290,7 +1348,7 @@ $("localFonts").addEventListener("click", async () => {
   } catch { $("localFonts").textContent = "System Fonts: Permission Denied"; }
 });
 $("resetFonts").addEventListener("click", () => {
-  if (state.style) for (const k of ["fonts","bold","titleFs","blockFs","specFs","silkFs"])
+  if (state.style) for (const k of ["fonts","bold","italic","underline","titleFs","subtitleFs","blockFs","specFs","silkFs"])
     delete state.style[k];
   FONT_PRESETS = [...DEFAULT_FONT_PRESETS]; // forget loaded system fonts too
   $("localFonts").textContent = "System Fonts";
@@ -1336,6 +1394,12 @@ function syncLayoutChart() {
   const sizeRow = $("sizeRow");
   if (sizeRow) { sizeRow.classList.toggle("disabled", !shown.pkg);
     sizeRow.querySelectorAll("input,button").forEach(el => el.disabled = !shown.pkg); }
+  $("sizeBlock")?.classList.toggle("disabled", !shown.pkg);
+  // Layout diagram matches the chart: empty subtitle = no Subtitle
+  // bar and no 12pt gap row (zero extra height).
+  const hasSub = !!state.subtitle?.trim();
+  if ($("subtitleSec")) $("subtitleSec").hidden = !hasSub;
+  if ($("subtitleGapWrap")) $("subtitleGapWrap").hidden = !hasSub;
   document.querySelectorAll("[data-lpos]").forEach(b =>
     b.disabled = !(shown.legend || shown.spec));
   const gapInp = document.querySelector('[data-sp="legendSpecGap"]');
@@ -1512,6 +1576,8 @@ $("examplesBtn").addEventListener("click", e => {
   e.stopPropagation(); $("examplesMenu").hidden = !$("examplesMenu").hidden; });
 document.addEventListener("click", () => { $("examplesMenu").hidden = true; });
 $("part").addEventListener("input", e => { state.part = e.target.value; render(); });
+$("subtitle").addEventListener("input", e => {
+  state.subtitle = e.target.value; syncLayoutChart(); render(); });
 function growMarking() {
   const t = $("marking");
   t.rows = Math.max(2, t.value.split("\n").length);
@@ -1647,21 +1713,37 @@ const downloadPng = () => {
   img.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svgText());
 };
 $("dlPng").addEventListener("click", downloadPng);
+/* Share links: editor link opens editable; read-only link adds
+   ?view=readonly (same p3 fragment) and opens distraction-free.
+   Share grid rows: Links / Images / JSON; Markdown is a small text
+   link under the grid. Read-Only nav copy icon copies the read-only
+   link (you are already viewing it that way). */
+const linkFor = readOnly => {
+  const url = new URL(location.href);
+  if (readOnly) url.searchParams.set("view", "readonly");
+  else url.searchParams.delete("view");
+  return url.href;
+};
 const copyEditorLink = async () => {
-  await navigator.clipboard.writeText(location.href);
+  await navigator.clipboard.writeText(linkFor(false));
   $("status").textContent = "Editor link copied — it opens this exact pinout, editable.";
 };
+const copyReadOnlyLink = async () => {
+  await navigator.clipboard.writeText(linkFor(true));
+  $("status").textContent = "Read-only link copied — it opens this pinout distraction-free, with Edit to change it.";
+};
 $("copyLink").addEventListener("click", copyEditorLink);
-/* Read-Only nav: copy editor link (icon only, check feedback) +
-   download select SVG/PNG. Editor link only — no Markdown/JSON. */
+$("copyReadOnly").addEventListener("click", copyReadOnlyLink);
+/* Read-Only nav: copy read-only link (icon only, check feedback) +
+   download select SVG/PNG. */
 {
   const btn = $("copyNavBtn"), orig = btn.innerHTML; let timer = null;
   btn.addEventListener("click", async () => {
-    await copyEditorLink();
+    await copyReadOnlyLink();
     btn.innerHTML = '<svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m4 12.5 5 5L20 6.5"/></svg>';
     btn.dataset.tip = "Copied";
     clearTimeout(timer);
-    timer = setTimeout(() => { btn.innerHTML = orig; btn.dataset.tip = "Copy Editor Link"; }, 1600);
+    timer = setTimeout(() => { btn.innerHTML = orig; btn.dataset.tip = "Copy Read-Only Link"; }, 1600);
   });
   const dlBtn = $("downloadBtn"), dlMenu = $("downloadMenu");
   const closeDl = () => { dlMenu.hidden = true; dlBtn.setAttribute("aria-expanded", "false"); };
@@ -1678,7 +1760,7 @@ $("copyLink").addEventListener("click", copyEditorLink);
 }
 $("copyMd").addEventListener("click", async () => {
   await navigator.clipboard.writeText(
-    `[![${state.part} pinout](${state.part}_pinout.svg)](${location.href})`);
+    `[![${state.part} pinout](${state.part}_pinout.svg)](${linkFor(false)})`);
   $("status").textContent = "Markdown copied — download the SVG next to your README; clicking it opens the editor.";
 });
 /* ---------- Splitter: click-and-drag only ---------- */
@@ -1718,8 +1800,13 @@ $("copyMd").addEventListener("click", async () => {
     btn.setAttribute("aria-pressed", String(ro));
     try { localStorage.setItem("readOnly", ro ? "1" : "0");
           localStorage.removeItem("panelHidden"); } catch {}
+    if (!ro && new URLSearchParams(location.search).get("view") === "readonly") {
+      const url = new URL(location.href); url.searchParams.delete("view");
+      window.history.replaceState(null, "", url.pathname + url.search + url.hash);
+    }
   };
-  apply((localStorage.getItem("readOnly") ??
+  apply(new URLSearchParams(location.search).get("view") === "readonly" ||
+        (localStorage.getItem("readOnly") ??
          localStorage.getItem("panelHidden")) === "1");
   btn.addEventListener("click", () => apply(true));
   edit.addEventListener("click", () => apply(false));
@@ -1791,12 +1878,12 @@ $("copyMd").addEventListener("click", async () => {
    header options/info must not toggle the section. */
 {
   const HELP = {
-    Part: "<b>Part</b> — name is the chart title. Marking is silkscreen on the body, one line each; ↻ rotates it. Spec is the strip under the pinout.",
-    Package: "<b>Package</b> — outline, leads and dimensions. Custom = your own body / pitch / lead sizes in mm. Exposed pad is toggled in Pins.",
+    Part: "<b>Part</b> — name is the chart title, subtitle sits under it (empty = no space). Marking is silkscreen on the body, one line each; ↻ rotates it. Spec is the strip under the pinout.",
+    Package: "<b>Package</b> — type + package, preview, then Lead / Package / Marking colors (Marking Auto = white, black on White). Custom = your own Pins / Body sizes in mm. Exposed pad is toggled in Pins (EP).",
     "Function Sets": "<b>Function Sets</b> — colour groups you define; legend is built from sets actually used. Click centre to edit, drag to reorder legend, left ⧉ duplicate, right × remove.",
     Pins: "<b>Pins</b> — one row per pin, blocks in definition order.<br>Centre click edit · drag move · left ⧉ duplicate · right × remove.<br>Click empty row for cursor · Space = spacer · type = new function.<br>+ add block · ↵ new row (× joins next row) · double-click empty space to add.<br>Badge ears duplicate/remove. Greyed pins exceed the package or have EP off; data is kept.",
-    Display: "<b>Display</b> — chart theme, fonts, block size. Layout diagram = chart areas in pt: margins and gaps are the small number boxes, switches show/hide Package, Legend, Spec and Pin Bands, ⇤/⇥ move Package and Legend/Spec. Brand sits in the title row.",
-    Share: "<b>Share</b> — the link is the file; nothing is stored on a server. JSON reopens with Open JSON or drag-drop. Verify against the datasheet.",
+    Display: "<b>Display</b> — chart theme, Package Width, fonts (B/I/U), Block Dimension. Layout diagram = chart areas in pt: margins and gaps are the small number boxes, switches show/hide Package, Legend, Spec and Pin Bands, ⇤/⇥ move Package and Legend/Spec. Brand sits in the title row.",
+    Share: "<b>Share</b> — the link is the file; nothing is stored on a server. Editor link opens editable, read-only link opens distraction-free. JSON reopens with Open JSON or drag-drop. Verify against the datasheet.",
   };
   const pop = $("infoPop");
   let popBtn = null;
@@ -1930,13 +2017,15 @@ document.addEventListener("keydown", e => {
 });
 
 for (const [id, colors, key] of [["leadColor", LEAD_COLORS, "leadColor"],
-                                 ["pkgColor", PKG_COLORS, "pkgColor"]]) {
+                                 ["pkgColor", PKG_COLORS, "pkgColor"],
+                                 ["markingColor", MARKING_COLORS, "markingColor"]]) {
   const sel = $(id);
   sel.innerHTML = Object.keys(colors).map(n => `<option>${n}</option>`).join("");
   sel.addEventListener("change", e => {
     state.style = { ...(state.style || {}), [key]: e.target.value }; render();
   });
-  sel.value = state.style?.[key] || (key === "leadColor" ? "Silver" : "Black");
+  sel.value = state.style?.[key] ||
+    (key === "leadColor" ? "Silver" : key === "markingColor" ? "Auto" : "Black");
 }
 
 /* Custom tooltip only — native title is never used (it clips at the
@@ -1978,8 +2067,11 @@ for (const [id, colors, key] of [["leadColor", LEAD_COLORS, "leadColor"],
 }
 // Unified number controls for the static fields (font rows build
 // their own in buildFontRows; Layout numbers get the overlay stack).
-wrapNum($("cpPins"), "");
-for (const id of ["cpLead", "cpPitch", "cpBodyL", "cpBodyW", "cpSpan"]) wrapNum($(id), "mm");
-wrapNum($("chipW"), "pt"); wrapNum($("chipH"), "pt"); wrapNum($("footW"), "pt");
+wrapNum($("cpPins"), "", "COUNT");
+wrapNum($("cpPitch"), "mm", "PITCH"); wrapNum($("cpLead"), "mm", "LEAD");
+wrapNum($("cpBodyL"), "mm", "L"); wrapNum($("cpBodyW"), "mm", "W");
+wrapNum($("cpSpan"), "mm", "SPAN");
+wrapNum($("chipW"), "×", "W"); wrapNum($("chipH"), "pt", "H");
+wrapNum($("footW"), "pt");
 wrapLayoutNums();
 render();

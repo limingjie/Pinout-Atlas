@@ -242,10 +242,10 @@ await test("alignment geometry: margins, package width, legend area, vertical ce
         assert(Math.abs(legendY - lsY) < 1, tag + " first legend row at block top");
       }
 });
-await test("spacing is named spacing6; side margin mirrored", () => {
+await test("spacing named keys + subtitleGap; side margin mirrored", () => {
   const a = canonicalizeState(structuredClone(byPart("CH32V003J4M6")));
   assert.deepEqual(Object.keys(a.style.spacing),
-    ["top", "bottom", "side", "titleGap", "footerGap", "legendSpecGap"]);
+    ["top", "bottom", "side", "titleGap", "footerGap", "legendSpecGap", "subtitleGap"]);
   const c = structuredClone(a); c.style.spacing.side = 80;
   const svg = renderSVG(c);
   const cx = +svg.match(/data-content-x="(\d+)"/)[1];
@@ -500,11 +500,15 @@ await test("nav, favicon, unified controls statics", () => {
   assert(fav.includes("<circle") && !fav.includes('width="64" height="64" rx'), "favicon round O chip, no square bg");
   assert(!html.includes('data-show="brand"') && !html.includes("Chart Brand"),
     "no Chart Brand option: brand is IP, always on");
-  assert(html.includes("<h3>Block Size</h3>"), "Blocks renamed Block Size");
+  assert(html.includes("Block Dimension") && html.includes("Package Width") &&
+    !html.includes("Package Size") && !html.includes("<h3>Block Size</h3>"),
+    "Package Width / Block Dimension names");
   assert(html.includes('id="openJson"') && html.includes('id="openJsonFile"'), "Open JSON in Share");
   const sp = [...html.matchAll(/<input class="sp[^"]*"[^>]*>/g)].map(m => m[0]);
-  assert(sp.length >= 6 && sp.every(t => t.includes('type="number"') && t.includes('step="5"')),
-    "Layout spacing inputs are number fields step 5: " + sp.join(" "));
+  assert(sp.length >= 7 && sp.every(t => t.includes('type="number"')) &&
+    sp.filter(t => t.includes('step="5"')).length >= 6 &&
+    sp.some(t => t.includes('data-sp="subtitleGap"') && t.includes('step="1"')),
+    "Layout spacing inputs number fields (gaps step 5, subtitleGap step 1)");
   // unified controls v9: stacked +/- hover, 24px line zones, 32px height
   const js = fs.readFileSync(new URL("../js/app.js", import.meta.url), "utf8");
   assert(css.includes("--ctlH:32px") && css.includes("--ctlZone:24px") &&
@@ -516,12 +520,12 @@ await test("nav, favicon, unified controls statics", () => {
   assert(js.includes("makeNumCtl") && js.includes("wrapLayoutNums") &&
     css.includes(".layCtl:hover .layStack,.layCtl:focus-within .layStack{width:14px"),
     "Layout numbers: stacked +/- inside field on hover, idle 42x22");
-  assert(css.includes(".fontRow .numCtl{width:96px") &&
-    css.includes(".sizeRow .numCtl{width:104px") &&
+  assert(css.includes(".sizeRow .numCtl{width:96px") &&
+    css.includes(".fontSeg{grid-template-columns:minmax(0,1fr) 84px 84px") &&
     css.includes("border:none;cursor:pointer}") &&
     css.includes(".tog .sw{width:28px;height:16px") &&
     js.includes("const layoutPct = 30"),
-    "v11: shorter number fields, borderless slider, mini switch, Layout Package fixed 30%");
+    "unified 96px numbers, borderless slider, mini switch, Layout Package fixed 30%");
   assert(css.includes("calc(100% - 18px) 4px") && js.includes("d.baseContentW"),
     "slider track inset by thumb; max from base width, thumb reaches both ends");
   assert(!css.includes(".setChip.sel"), "no selected border on set blocks");
@@ -555,11 +559,16 @@ await test("unified section headers statics: collapsed summary, expanded control
   assert(!summaries[5].includes('id="copyLink"') &&
     summaries[5].includes("Link · SVG · PNG · JSON"),
     "Copy Editor Link inside Share, collapsed summary chip");
-  assert(html.indexOf('id="copyLink"') < html.indexOf('id="copyMd"') &&
-    html.indexOf('id="openJson"') < html.indexOf('id="dlJson"'),
-    "Share grid: Copy Link first, Open JSON left of Download JSON");
-  assert(summaries[2].includes('id="addSetBtn"') && summaries[2].includes('aria-label="Add Set">+<'),
-    "Add Set is a plain + circle");
+  assert(html.indexOf('id="copyLink"') < html.indexOf('id="copyReadOnly"') &&
+    html.indexOf('id="copyReadOnly"') < html.indexOf('id="dlSvg"') &&
+    html.indexOf('id="dlPng"') < html.indexOf('id="openJson"') &&
+    html.indexOf('id="openJson"') < html.indexOf('id="dlJson"') &&
+    html.indexOf('id="dlJson"') < html.indexOf('id="copyMd"'),
+    "Share rows Links/Images/JSON, Markdown small link under grid");
+  assert(summaries[2].includes('id="addSetBtn"') &&
+    summaries[2].includes('aria-label="Add Set"><svg') &&
+    summaries[2].includes('d="M12 5v14M5 12h14"'),
+    "Add Set plain circle, SVG plus geometrically centred");
   assert(css.includes("details.step summary .stepNum{width:24px;height:24px") &&
     css.includes(".infoBtn{width:24px;height:24px") &&
     css.includes("height:24px;display:inline-flex") &&
@@ -636,6 +645,10 @@ await test("unified block interaction statics: strips, Mickey ears, drag thresho
   assert(js.includes("press.gx = e.clientX - press.dx + press.w / 2") &&
     js.includes("dragOver?.(press.gx, press.gy"),
     "insertion follows ghost centre, not pointer (grab-edge drags land)");
+  assert(js.includes("ph._dragSource") && js.includes("ph._grid") &&
+    js.includes("const half = q.w / 2 + 2") &&
+    js.includes("panel.scrollTop -= 14") && js.includes("- 96"),
+    "drag native math: pre-drag slot grid, half-pitch threshold, auto-scroll, wider bounds");
   assert(js.includes("Click empty row for cursor") &&
     js.includes("drag to reorder legend"),
     "block guidance lives in the section info-icon help only");
@@ -821,7 +834,7 @@ await test("legacy draft migration: pads, spacing array, dead fields, CH592F bak
   assert.equal(s.pins[0].rows[0][0].badge, "IO");
   assert.equal(s.pins[0].rows[0].at(-1).comment, "hi");
   assert.deepEqual(s.style.spacing,
-    { top: 10, bottom: 20, side: 30, titleGap: 40, footerGap: 50, legendSpecGap: 15 });
+    { top: 10, bottom: 20, side: 30, titleGap: 40, footerGap: 50, legendSpecGap: 15, subtitleGap: 12 });
   assert.equal(s.style.fonts.block, "Georgia", "blockFont folded into fonts.block");
   assert.equal(s.pins[1].rows[0][0].label, "RXD1_");
   assert.equal(s.pins[1].rows[0][0].kind, "r");
@@ -945,6 +958,83 @@ await test("Caret ArrowUp/Down walks display order (Pin 0 first)", () => {
     "caret must not walk state.pins (Pin 0 last: Down stuck, Up jumps to last pin)");
   assert(app.includes("if (caret) return;"),
     "pinBuilder focus-jump yields ArrowUp/Down to the caret handler");
+});
+
+await test("bundle: subtitle, marking color, B/I/U, segmented controls", async () => {
+  const base = canonicalizeState(structuredClone(GENERIC_EXAMPLE));
+  const emptySvg = renderSVG(base);
+  assert(!emptySvg.includes('data-subtitle="1"'), "empty subtitle renders nothing");
+  assert.equal(+emptySvg.match(/data-subtitle-extra="([\d.]+)"/)[1], 0,
+    "empty subtitle zero extra height");
+  const s = structuredClone(base);
+  s.part = "CH552"; s.subtitle = "Advanced 8051 MCU";
+  s.style.markingColor = "Gold";
+  s.style.italic = { title: true, subtitle: true, block: false, spec: false, silk: true };
+  s.style.underline = { title: false, subtitle: true, block: true, spec: true, silk: false };
+  s.style.bold.subtitle = true;
+  s.style.fonts.subtitle = "Georgia"; s.style.subtitleFs = 50;
+  s.style.spacing.subtitleGap = 20;
+  const c = canonicalizeState(s);
+  const svg = renderSVG(c);
+  assert(svg.includes('data-subtitle="1"') && svg.includes(">Advanced 8051 MCU<"),
+    "subtitle under title");
+  assert(Math.abs(+svg.match(/data-subtitle-extra="([\d.]+)"/)[1] - (20 + 50 * .72)) < .2,
+    "subtitle extra = gap + cap height");
+  assert(svg.includes('font-style="italic"') && svg.includes('text-decoration="underline"'),
+    "italic + underline render");
+  assert(svg.includes("#d4a017"), "marking Gold renders (silk/dot)");
+  // round-trips: JSON v1 + p3 link, SVG identical
+  assert.equal(renderSVG(parseJsonV1(jsonV1Text(c))), svg, "JSON round-trip SVG");
+  assert.equal(renderSVG(unpack(pack(c))), svg, "p3 round-trip SVG");
+  assert.equal(renderSVG(await decodeState(await encodeState(c))), svg, "link round-trip SVG");
+  const back = unpack(pack(c));
+  assert.equal(back.subtitle, "Advanced 8051 MCU");
+  assert.equal(back.style.markingColor, "Gold");
+  assert.equal(back.style.spacing.subtitleGap, 20);
+  // default state link unchanged shape: style 15, no subtitle slot
+  const dp = pack(base);
+  assert.equal(dp[6].length, 15, "default style ext omitted");
+  assert.equal(dp.length, 12, "empty subtitle slot omitted");
+  // old-shape link (style 15) decodes with new defaults
+  assert.equal(unpack(dp).style.markingColor, "Auto");
+  assert.equal(unpack(dp).style.subtitleFs, 42);
+  // Redacted withholds subtitle, stripped from export
+  const r = structuredClone(c); r.style.chartTheme = 24;
+  assert(!renderSVG(r).includes("Advanced 8051"), "redacted subtitle stripped");
+  // marking Auto preserves historic silk colour
+  const auto = structuredClone(base);
+  assert(renderSVG(auto).includes('fill="#ffffff"'), "Auto marking white on Black");
+  auto.style.pkgColor = "White";
+  assert(renderSVG(auto).includes('fill="#111111"'), "Auto marking black on White");
+  // segmented statics
+  const html = fs.readFileSync(new URL("../index.html", import.meta.url), "utf8");
+  const css = fs.readFileSync(new URL("../css/style.css", import.meta.url), "utf8");
+  const js = fs.readFileSync(new URL("../js/app.js", import.meta.url), "utf8");
+  assert(html.indexOf('id="pkg"') < html.indexOf('id="pkgPreview"') &&
+    html.indexOf('id="pkgPreview"') < html.indexOf('id="leadColor"') &&
+    html.indexOf('id="markingColor"') < html.indexOf('id="customPkg"'),
+    "Package order A: Package, Preview, Colors, Custom");
+  assert(css.includes(".pkgSeg{grid-template-columns:1fr 2fr}") &&
+    css.includes(".colorsSeg,.customSeg{grid-template-columns:1fr 1fr 1fr}") &&
+    css.includes(".segRow{display:grid;grid-template-columns:60px"),
+    "segmented grid: Package 1/3+2/3, Colors/custom thirds, label 60");
+  assert(html.includes('id="subtitle"') && html.includes('id="navSubtitle"') &&
+    html.includes('data-sp="subtitleGap"') && html.includes('id="subtitleSec"'),
+    "subtitle field, nav row, Layout bar + gap");
+  assert(html.includes('<span class="lbl">Remap</span>') &&
+    html.includes('<span class="lbl">EP</span>') &&
+    html.includes('data-tip="Show Remapping Functions"'),
+    "Pins header B short labels Remap / EP, full names in tooltip");
+  assert(js.includes('"COUNT"') && js.includes('"PITCH"') && js.includes('"SPAN"') &&
+    js.includes('wrapNum($("chipW"), "×", "W")'),
+    "custom G2 tags + Block Dimension W x H");
+  assert(js.includes('["subtitle","Subtitle","subtitleFs",42]') &&
+    js.includes('"underline","U","Underline"') && css.includes(".fmtBtns{"),
+    "Fonts subtitle row + B/I/U segmented");
+  assert(js.includes('url.searchParams.set("view", "readonly")') &&
+    js.includes("copyReadOnlyLink") &&
+    html.includes("Copy Read-Only Link"),
+    "read-only link via ?view=readonly");
 });
 
 console.log(`\n${passed} passed, ${failed} failed`);

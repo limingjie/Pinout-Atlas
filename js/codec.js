@@ -3,7 +3,15 @@
 // -> deflate-raw -> base64url (no padding). p0/p1/p2 links are
 // rejected with an explicit old-format error, never silently replaced.
 // Tuple: [part, pkg, marking, logo, spec, view, style, flags, sets,
-//         pkgCustom, pins, pinNumbers?]
+//         pkgCustom, pins, pinNumbers?, subtitle?]
+// Style extension slots 15..21 (appended 2026-12-22 bundle, omitted
+// when all default so default-state links are byte-identical to
+// before): [subtitleFs(0=42), fontSubtitle(""=Sans), italicMask,
+// underlineMask, markingColor(""=Auto), subtitleGap, subtitleBold].
+// italic/underline mask bits: title 1, subtitle 2, block 4, spec 8,
+// silk 16. Subtitle rides as tuple slot 12, omitted when empty.
+// Old links (style length 15, tuple length 11-12) decode with the
+// new defaults; new-feature links need the current site.
 // Style: [chipW, chipH, leadColor, pkgColor, silkRot, titleFs,
 //         blockFs, specFs, silkFs(0=auto), [fontTitle, fontBlock,
 //         fontSpec, fontSilk], boldMask, [footPos, legendPos,
@@ -53,11 +61,15 @@ export function pack(input) {
   const libMask = ascending ? -libIdx.reduce((m, i) => m | (1 << i), 0) : null;
   const idx = name => sets.findIndex(s => s.name === name); // canonical: always found
   const st = state.style;
-  return [
-    state.part, state.pkg, state.marking, state.logo, state.spec,
-    state.view === "no-remap" ? 1 : 0,
-    // 0/"" = v1 default (150x50, Silver/Black, 100/36/36, Sans/Mono/Sans/Mono)
-    [st.chipW === 150 ? 0 : st.chipW, st.chipH === 50 ? 0 : st.chipH,
+  const maskOf = o => (o.title ? 1 : 0) | (o.subtitle ? 2 : 0) |
+    (o.block ? 4 : 0) | (o.spec ? 8 : 0) | (o.silk ? 16 : 0);
+  const styleExt = [st.subtitleFs === 42 ? 0 : st.subtitleFs,
+    st.fonts.subtitle === "Sans" ? "" : st.fonts.subtitle,
+    maskOf(st.italic), maskOf(st.underline),
+    st.markingColor === "Auto" ? "" : st.markingColor,
+    st.spacing.subtitleGap, st.bold.subtitle ? 1 : 0];
+  // 0/"" = v1 default (150x50, Silver/Black, 100/36/36, Sans/Mono/Sans/Mono)
+  const styleBase = [st.chipW === 150 ? 0 : st.chipW, st.chipH === 50 ? 0 : st.chipH,
      st.leadColor === "Silver" ? "" : st.leadColor,
      st.pkgColor === "Black" ? "" : st.pkgColor, st.silkRot,
      st.titleFs === 100 ? 0 : st.titleFs, st.blockFs === 36 ? 0 : st.blockFs,
@@ -71,10 +83,17 @@ export function pack(input) {
      [st.footPos === "right" ? 1 : 0,
       { left: 1, centre: 0, right: 2 }[st.legendPos],
       st.showSpec ? 0 : 1],
-     SPACING_KEYS.every(k => st.spacing[k] === DEFAULT_SPACING[k])
-       ? 0 : SPACING_KEYS.map(k => st.spacing[k]),
+     SPACING_KEYS.slice(0, 6).every(k => st.spacing[k] === DEFAULT_SPACING[k])
+       ? 0 : SPACING_KEYS.slice(0, 6).map(k => st.spacing[k]),
      st.footW || 0,
-     st.chartTheme],
+     st.chartTheme];
+  const extDefault = styleExt[0] === 0 && styleExt[1] === "" &&
+    styleExt[2] === 0 && styleExt[3] === 0 && styleExt[4] === "" &&
+    styleExt[5] === DEFAULT_SPACING.subtitleGap && styleExt[6] === 0;
+  return [
+    state.part, state.pkg, state.marking, state.logo, state.spec,
+    state.view === "no-remap" ? 1 : 0,
+    extDefault ? styleBase : [...styleBase, ...styleExt],
     (state.showFootprint ? 0 : 1) | (state.showLegend ? 0 : 2) |
     (state.ep ? 0 : 4) | (state.showPinBands ? 0 : 8) |
     (state.ep ? 16 : 0),
@@ -92,6 +111,7 @@ export function pack(input) {
       : b.comment ? [b.comment, -2]
       : b.kind === "r" ? [b.label, idx(b.cat), 1] : [b.label, idx(b.cat)]))),
     state.pins.some((p, i) => p.n !== i + 1) ? state.pins.map(p => p.n) : 0,
+    ...(state.subtitle ? [state.subtitle] : []),
   ];
 }
 
@@ -99,16 +119,26 @@ const bad = msg => { throw new Error(`This share link is damaged or uses unsuppo
 const isNum = v => typeof v === "number" && Number.isFinite(v);
 
 export function unpack(a) {
-  if (!Array.isArray(a) || a.length < 11 || a.length > 12) bad("tuple length");
-  const [part, pkg, marking, logo, spec, view, style, flags, setsRaw, pkgCustomRaw, pinsRaw, pinNumbers] = a;
+  if (!Array.isArray(a) || a.length < 11 || a.length > 13) bad("tuple length");
+  const [part, pkg, marking, logo, spec, view, style, flags, setsRaw, pkgCustomRaw, pinsRaw, pinNumbers, subtitle] = a;
+  if (subtitle != null && typeof subtitle !== "string") bad("subtitle");
   if (typeof part !== "string" || typeof pkg !== "string" ||
       !Array.isArray(marking) || marking.some(x => typeof x !== "string") ||
       typeof logo !== "string" || typeof spec !== "string") bad("part fields");
   if (view !== 0 && view !== 1) bad("view");
   if (!Number.isInteger(flags) || flags < 0 || flags > 63) bad("flags");
-  if (!Array.isArray(style) || style.length !== 15) bad("style");
+  if (!Array.isArray(style) || ![15, 22].includes(style.length)) bad("style");
   const [chipW, chipH, leadColor, pkgColor, silkRot, titleFs, blockFs, specFs,
-    silkFs, fonts, boldMask, layout, spacing6, footW, chartTheme] = style;
+    silkFs, fonts, boldMask, layout, spacing6, footW, chartTheme,
+    subtitleFs, fontSubtitle, italicMask, underlineMask, markingColor,
+    subtitleGap, subtitleBold] = style;
+  if (style.length === 22 &&
+      (!isNum(subtitleFs) || typeof fontSubtitle !== "string" ||
+       !Number.isInteger(italicMask) || italicMask < 0 || italicMask > 31 ||
+       !Number.isInteger(underlineMask) || underlineMask < 0 || underlineMask > 31 ||
+       typeof markingColor !== "string" ||
+       !isNum(subtitleGap) || subtitleGap < 0 ||
+       ![0, 1].includes(subtitleBold))) bad("style extension");
   if (![chipW, chipH, silkRot, titleFs, blockFs, specFs, silkFs, footW].every(isNum) ||
       typeof leadColor !== "string" || typeof pkgColor !== "string") bad("style values");
   if (!Array.isArray(fonts) || fonts.length !== 4 || fonts.some(f => typeof f !== "string"))
@@ -183,21 +213,30 @@ export function unpack(a) {
       }) };
   });
 
+  const maskObj = m => ({ title: !!(m & 1), subtitle: !!(m & 2),
+    block: !!(m & 4), spec: !!(m & 8), silk: !!(m & 16) });
   return canonicalizeState({
-    part, pkg, marking, logo, spec, view: view ? "no-remap" : "full",
+    part, subtitle: subtitle || "", pkg, marking, logo, spec, view: view ? "no-remap" : "full",
     style: { chipW: chipW || 150, chipH: chipH || 50,
-      leadColor: leadColor || "Silver", pkgColor: pkgColor || "Black", silkRot,
-      titleFs: titleFs || 100, blockFs: blockFs || 36, specFs: specFs || 36,
+      leadColor: leadColor || "Silver", pkgColor: pkgColor || "Black",
+      markingColor: markingColor || "Auto", silkRot,
+      titleFs: titleFs || 100, subtitleFs: subtitleFs || 42,
+      blockFs: blockFs || 36, specFs: specFs || 36,
       silkFs: silkFs || undefined,
-      fonts: { title: fonts[0] || "Sans", block: fonts[1] || "Mono",
+      fonts: { title: fonts[0] || "Sans", subtitle: fontSubtitle || "Sans",
+               block: fonts[1] || "Mono",
                spec: fonts[2] || "Sans", silk: fonts[3] || "Mono" },
-      bold: { title: !!(boldMask & 1), block: !!(boldMask & 2),
+      bold: { title: !!(boldMask & 1), subtitle: !!subtitleBold,
+              block: !!(boldMask & 2),
               spec: !!(boldMask & 4), silk: !!(boldMask & 8) },
+      italic: maskObj(italicMask || 0), underline: maskObj(underlineMask || 0),
       footPos: layout[0] ? "right" : "left",
       legendPos: ["centre", "left", "right"][layout[1]],
       showSpec: !layout[2],
-      spacing: spacing6 === 0 ? undefined
-        : Object.fromEntries(SPACING_KEYS.map((k, i) => [k, spacing6[i]])),
+      spacing: spacing6 === 0 && subtitleGap == null ? undefined
+        : { ...(spacing6 === 0 ? {} :
+              Object.fromEntries(SPACING_KEYS.slice(0, 6).map((k, i) => [k, spacing6[i]]))),
+            ...(subtitleGap != null ? { subtitleGap } : {}) },
       footW: footW || undefined, chartTheme },
     showFootprint: !(flags & 1), showLegend: !(flags & 2),
     // legacy bit 4 (hideGndPad) merges into ep via canonicalizeState

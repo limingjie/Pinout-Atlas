@@ -1,12 +1,12 @@
 // SVG renderer simulating the WCH-MCU-Pinouts PNG design language:
 // category columns, overflow wrap lines, shared-pad sub-rows with the lead
 // anchored on one sub-row, rich-text chips, badges, dimension inset, legend.
-import { pkgById, DEFAULT_SETS, LEAD_COLORS, PKG_COLORS, activePins } from "./data.js";
+import { pkgById, DEFAULT_SETS, LEAD_COLORS, PKG_COLORS, MARKING_COLORS, activePins } from "./data.js";
 import { DEFAULT_SPACING } from "./format.js";
 import { themeByIndex, themeSetColor, mix } from "./themes.js";
 import { brandGroup, brandWidth } from "./brand.js";
 export { THEMES } from "./themes.js";
-export { LEAD_COLORS, PKG_COLORS };
+export { LEAD_COLORS, PKG_COLORS, MARKING_COLORS };
 
 const FONT = "'Noto Sans','Helvetica Neue',Arial,sans-serif";
 const MONO = "'DejaVu Sans Mono',monospace";
@@ -64,7 +64,7 @@ function chip(x, cy, fn, dim, legend = false) {
   const textFill = redacted ? "#ffffff" : fg;
   // anchor at the exact centre: estimating text width drifts off-centre
   return `<g opacity="${dim ? .18 : 1}"${tilt}>${THEME.form === "glow" ? extra + shape : shape + extra}` +
-    `<text x="${(x+CHIP_W/2).toFixed(0)}" y="${(cy+fs*.36).toFixed(0)}" text-anchor="middle" font-family="${BFONT}" font-weight="${boldOf(STATE,'block')}" font-size="${fs}" fill="${textFill}">${esc(label)}</text></g>`;
+    `<text x="${(x+CHIP_W/2).toFixed(0)}" y="${(cy+fs*.36).toFixed(0)}" text-anchor="middle" font-family="${BFONT}" ${textAttrs(STATE,'block')} font-size="${fs}" fill="${textFill}">${esc(label)}</text></g>`;
 }
 function badge(cx, cy, b) {
   const set = setOf(b.cat);
@@ -102,7 +102,8 @@ function pinLines(pin, view) {
 
 const leadFill = st => LEAD_COLORS[st?.style?.leadColor] || "#c0c0c0";
 const pkgFill = st => PKG_COLORS[st?.style?.pkgColor] || "#111111";
-const silkFill = st => (st?.style?.pkgColor === "White" ? "#111111" : "#ffffff");
+const silkFill = st => MARKING_COLORS[st?.style?.markingColor] ||
+  (st?.style?.pkgColor === "White" ? "#111111" : "#ffffff"); // Auto default
 const GRAD = `<defs><linearGradient id="leadGrad" x1="0" y1="0" x2="0" y2="1">` +
   `<stop offset="0" stop-color="#f6e27a"/><stop offset=".45" stop-color="#d4af37"/>` +
   `<stop offset=".55" stop-color="#aa771c"/><stop offset="1" stop-color="#f6e27a"/>` +
@@ -310,7 +311,14 @@ const fontFamily = name => ({ mono:"ui-monospace,Menlo,Consolas,monospace",
 const fontOf = (st, key, def="Sans") => fontFamily(st?.style?.fonts?.[key] || def);
 // Bold is the default for every text row; explicit false = regular 400.
 // (Block text used to default to 600, so Bold 700 looked almost identical.)
-const boldOf = (st, key) => (st?.style?.bold?.[key] ?? key !== "silk") ? "700" : "400"; // silkscreen normal by default, others bold
+const boldOf = (st, key) => (st?.style?.bold?.[key] ??
+  (key === "title" || key === "block" || key === "spec")) ? "700" : "400";
+// B/I/U per font row (Fonts segmented control): subtitle + silkscreen
+// normal by default, Title/Block/Spec bold; italic/underline off.
+const textAttrs = (st, key) =>
+  `font-weight="${boldOf(st, key)}"` +
+  (st?.style?.italic?.[key] ? ` font-style="italic"` : "") +
+  (st?.style?.underline?.[key] ? ` text-decoration="underline"` : "");
 let STATE = null;
 let TS = 1, BFS = 36, BFONT = "ui-monospace,Menlo,Consolas,monospace"; // text scale, one control for every text size
 
@@ -444,6 +452,14 @@ export function renderSVG(state, opts = {}) {
   LINE_H = Math.max(68, CHIP_H + 14);          // rows never overlap tall blocks
   BADGE_R = Math.min(27, CHIP_H / 2);          // badges never exceed block height
   const titleFs = Math.round(Math.min(state.style?.titleFs || 100, 1500 / Math.max(1, String(state.part).length) / .52) * TS);
+  // Chart subtitle (e.g. CH552 / Advanced 8051 MCU): Sans 42 regular
+  // muted by default, title->subtitle gap 12, subtitle->pinout is
+  // titleGap (50). Empty (or Redacted: withheld like spec, stripped
+  // from export) takes exactly zero extra height.
+  const subtitle = REDACT() ? "" : String(state.subtitle || "").trim();
+  const subtitleFs = subtitle ? Math.round(Math.min(state.style?.subtitleFs || 42,
+    1500 / Math.max(1, subtitle.length) / .52) * TS) : 0;
+  const subtitleExtra = subtitle ? SP.subtitleGap + subtitleFs * 0.72 : 0;
   const specLines = state.style?.showSpec === false ? [] : REDACT() ? ["SPECIFICATION WITHHELD PENDING CLEARANCE"] : String(state.spec || "").split("\n").filter(s => s.trim());
   const specFs = Math.round(Math.min(state.style?.specFs || 36, 1500 / Math.max(1, ...specLines.map(s=>s.length), 1) / .30) * TS);
   const specLineH = Math.max(52, Math.ceil(specFs * 1.35));
@@ -451,7 +467,7 @@ export function renderSVG(state, opts = {}) {
   const leadIdxOf = p => Math.max(0, linesOf(p).findIndex(l => l.badges.length));
   const pairH = [], pairTop = [], leadYs = [];
   const chipInset = 8 + (LINE_H - CHIP_H) / 2; // pair top -> first chip top
-  { let y = SP.top + titleFs * 0.72 + SP.titleGap - chipInset;
+  { let y = SP.top + titleFs * 0.72 + subtitleExtra + SP.titleGap - chipInset;
     for (let i = 0; i < rows; i++) {
       const lp = left[i], rp = right[i];
       const lines = Math.max(lp ? linesOf(lp).length : 1, rp ? linesOf(rp).length : 1);
@@ -510,7 +526,8 @@ export function renderSVG(state, opts = {}) {
   } }
   // content edge = pin-band edge; title/spec wider than the pinout widen
   // the content (bands/footer stretch), never just the crop
-  const titleHalf = String(state.part).length * titleFs * 0.30;
+  const titleHalf = Math.max(String(state.part).length * titleFs * 0.30,
+    subtitle.length * subtitleFs * 0.30);
   const specContentNeed = specLines.length
     ? (showFoot ? (state.style?.footW ? specTotalW + state.style.footW + 40
                                        : (specTotalW + 40) * 6 / 5)
@@ -637,13 +654,17 @@ export function renderSVG(state, opts = {}) {
     return [...new Set(ys.map(y => Math.round(y)))].sort((a, b) => a - b);
   })() : [];
   const out = [`<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">`,
-    `<title>${esc(state.part)} pinout (${esc(state.pkg)})</title>`, GRAD, THEME_DEFS,
+    `<title>${esc(state.part)}${subtitle ? " — " + esc(subtitle) : ""} pinout (${esc(state.pkg)})</title>`, GRAD, THEME_DEFS,
     `<rect x="${cropX0}" y="0" width="${cropW0}" height="${H}" fill="${THEME.bg}"/>`,
-    themeDecor(cropX0, cropW0, H, titleY, notebookLines)];
+    themeDecor(cropX0, cropW0, H, titleY + subtitleExtra, notebookLines)];
   { const left = THEME.title.align === "left";
     const fam = THEME.title.font === "serif" ? "Georgia,serif"
       : THEME.title.font === "mono" ? MONO : fontOf(state, 'title');
-    out.push(`<text x="${left ? contentX : W/2}" y="${titleY}" text-anchor="${left ? "start" : "middle"}" font-family="${fam}" font-weight="${boldOf(state,'title')}" font-size="${titleFs}" fill="${THEME.ink}" letter-spacing="-3">${esc(state.part)}</text>`); }
+    out.push(`<text x="${left ? contentX : W/2}" y="${titleY}" text-anchor="${left ? "start" : "middle"}" font-family="${fam}" ${textAttrs(state,'title')} font-size="${titleFs}" fill="${THEME.ink}" letter-spacing="-3">${esc(state.part)}</text>`);
+    if (subtitle) {
+      const subFam = THEME.title.font ? fam : fontOf(state, 'subtitle');
+      out.push(`<text data-subtitle="1" x="${left ? contentX : W/2}" y="${(titleY + subtitleExtra).toFixed(1)}" text-anchor="${left ? "start" : "middle"}" font-family="${subFam}" ${textAttrs(state,'subtitle')} font-size="${subtitleFs}" fill="${THEME.muted}">${esc(subtitle)}</text>`);
+    } }
   const drawPin = (pin, i, side) => {
     const lines = linesOf(pin);
     const leadIdx = Math.max(0, lines.findIndex(l => l.badges.length));
@@ -680,7 +701,7 @@ export function renderSVG(state, opts = {}) {
         const cRedact = REDACT() && pin.n % 2 === 0;
         const cLabel = cRedact ? "REDACTED" : ln.comment;
         out.push(`<rect x="${x}" y="${cy-CHIP_H/2}" width="${w}" height="${CHIP_H}" rx="${THEME.rx === "pill" ? CHIP_H/2 : Math.min(THEME.rx,10)}" fill="${cRedact ? "#111" : THEME.bg}" stroke="${THEME.muted}" stroke-width="2"/>` +
-          `<text x="${x+w/2}" y="${cy+13}" text-anchor="middle" font-family="${BFONT}" font-size="${Math.min(Math.round(36*TS), Math.floor((w-14)/(cLabel.length*.62)))}" fill="${cRedact ? "#fff" : THEME.muted}">${esc(cLabel)}</text>`);
+          `<text x="${x+w/2}" y="${cy+13}" text-anchor="middle" font-family="${BFONT}" ${textAttrs(state,'block')} font-size="${Math.min(Math.round(36*TS), Math.floor((w-14)/(cLabel.length*.62)))}" fill="${cRedact ? "#fff" : THEME.muted}">${esc(cLabel)}</text>`);
       }
     });
     const ly = leadY(i);
@@ -742,7 +763,7 @@ export function renderSVG(state, opts = {}) {
       : /^DIP/i.test(pkg.id) ? ""
       : `<circle cx="${pkgX+34}" cy="${pkgTop+34}" r="14" fill="${THEME.body ? "#ffffff" : silkFill(state)}"/>`) +
     `<g transform="rotate(${(isQFN ? 45 : 0) + silkRot} ${W/2} ${midY})">` +
-    silk.map((m,i) => `<text x="${W/2}" y="${(midY + (i-(silk.length-1)/2)*silkFs*1.25 + silkFs*.36).toFixed(0)}" text-anchor="middle" font-family="${fontOf(state,'silk','Mono')}" font-weight="${boldOf(state,'silk')}" font-size="${silkFs.toFixed(0)}" fill="${THEME.body ? "#ffffff" : silkFill(state)}">${esc(m)}</text>`).join("") +
+    silk.map((m,i) => `<text x="${W/2}" y="${(midY + (i-(silk.length-1)/2)*silkFs*1.25 + silkFs*.36).toFixed(0)}" text-anchor="middle" font-family="${fontOf(state,'silk','Mono')}" ${textAttrs(state,'silk')} font-size="${silkFs.toFixed(0)}" fill="${THEME.body ? "#ffffff" : silkFill(state)}">${esc(m)}</text>`).join("") +
     `</g>`);
   if (gndBottom) {
     const midY0 = pkgBot + LINE_H / 2; // centre of the connector row
@@ -774,7 +795,7 @@ export function renderSVG(state, opts = {}) {
   const specX = lpos === "left" ? areaL : lpos === "right" ? areaR : (areaL + areaR) / 2;
   const specAnchor = lpos === "left" ? "start" : lpos === "right" ? "end" : "middle";
   specLines.forEach((line, i) =>
-    out.push(`<text x="${specX.toFixed(0)}" y="${(specTop + specFs * 0.72 + i * specLineH).toFixed(1)}" text-anchor="${specAnchor}" font-family="${fontOf(state,'spec')}" font-weight="${boldOf(state,'spec')}" font-size="${specFs}" fill="${THEME.ink}">${esc(line)}</text>`));
+    out.push(`<text x="${specX.toFixed(0)}" y="${(specTop + specFs * 0.72 + i * specLineH).toFixed(1)}" text-anchor="${specAnchor}" font-family="${fontOf(state,'spec')}" ${textAttrs(state,'spec')} font-size="${specFs}" fill="${THEME.ink}">${esc(line)}</text>`));
   if (REDACT()) { // obvious red seals on top of the chart
     const stamp = (cx, cy, txt, rot) =>
       `<g transform="rotate(${rot} ${cx} ${cy})" opacity=".92"><rect x="${cx-300}" y="${cy-60}" width="600" height="120" fill="#c62828" fill-opacity=".08" stroke="#c62828" stroke-width="9"/><text x="${cx}" y="${cy+23}" text-anchor="middle" font-family="${MONO}" font-weight="700" font-size="66" letter-spacing="4" fill="#c62828">${txt}</text></g>`;
@@ -806,6 +827,7 @@ export function renderSVG(state, opts = {}) {
     (gndBottom ? ` data-pin0-cy="${gndCy.toFixed(1)}" data-pin0-band-top="${gndBandTop.toFixed(1)}"` : "") +
     ` data-footer-h="${footerH.toFixed(1)}" data-legend-spec-y="${legendSpecY.toFixed(1)}"` +
     ` data-brand-fs="${brandFs.toFixed(1)}" data-brand-x="${brandX.toFixed(1)}" data-base-content-w="${baseContentW}"` +
-    ` data-legend-spec-h="${legendSpecH.toFixed(1)}" data-chart-theme="${THEME.id}">`;
+    ` data-legend-spec-h="${legendSpecH.toFixed(1)}" data-chart-theme="${THEME.id}"` +
+    ` data-subtitle-extra="${subtitleExtra.toFixed(1)}">`;
   return out.join("\n");
 }

@@ -6,14 +6,18 @@
 // compatibility shim is migrateLegacyState(), used once to rescue a
 // pre-cleanup localStorage draft so work in progress is not lost; it
 // is not a file/link format and can be deleted next release.
-import { PACKAGES, DEFAULT_SETS, LEAD_COLORS, PKG_COLORS, pkgById, epOf } from "./data.js";
+import { PACKAGES, DEFAULT_SETS, LEAD_COLORS, PKG_COLORS, MARKING_COLORS, pkgById, epOf } from "./data.js";
 import { THEMES } from "./themes.js";
 
-export const SPACING_KEYS = ["top", "bottom", "side", "titleGap", "footerGap", "legendSpecGap"];
-export const DEFAULT_SPACING = { top: 50, bottom: 50, side: 50, titleGap: 50, footerGap: 50, legendSpecGap: 25 };
+// subtitleGap appended (wire order in codec spacing6 is the first six;
+// subtitleGap rides in the style extension slot). titleGap is the gap
+// below the title block: subtitle baseline -> pinout when a subtitle
+// is present, title baseline -> pinout when it is empty (zero height).
+export const SPACING_KEYS = ["top", "bottom", "side", "titleGap", "footerGap", "legendSpecGap", "subtitleGap"];
+export const DEFAULT_SPACING = { top: 50, bottom: 50, side: 50, titleGap: 50, footerGap: 50, legendSpecGap: 25, subtitleGap: 12 };
 export const CUSTOM_PKG_TYPES = ["SOIC", "DIP", "QFN", "SOT"];
 export const CUSTOM_AUTO_KEYS = ["bodyW", "bodyL", "span"];
-const FONT_KEYS = ["title", "block", "spec", "silk"];
+const FONT_KEYS = ["title", "subtitle", "block", "spec", "silk"];
 const META_KEYS = ["author", "source", "license", "notes"];
 const BADGE_CAT = { IO: "GPIO", A: "ADC", "5V": "Power", P: "Power", G: "Ground" };
 
@@ -119,7 +123,7 @@ export function canonicalizeState(input) {
     return v;
   };
   const fontsIn = isObj(st.fonts) ? st.fonts : {};
-  const fonts = { title: "Sans", block: "Mono", spec: "Sans", silk: "Mono" };
+  const fonts = { title: "Sans", subtitle: "Sans", block: "Mono", spec: "Sans", silk: "Mono" };
   for (const k of FONT_KEYS) {
     if (fontsIn[k] == null) continue;
     if (typeof fontsIn[k] !== "string" || !fontsIn[k]) errs.push(`Font "${k}" must be a font name.`);
@@ -127,10 +131,18 @@ export function canonicalizeState(input) {
   }
   const boldIn = isObj(st.bold) ? st.bold : {};
   const bold = {};
-  for (const k of FONT_KEYS) bold[k] = bool(boldIn[k], `bold.${k}`, k !== "silk");
+  for (const k of FONT_KEYS) bold[k] = bool(boldIn[k], `bold.${k}`,
+    k === "title" || k === "block" || k === "spec");
+  const italicIn = isObj(st.italic) ? st.italic : {};
+  const underlineIn = isObj(st.underline) ? st.underline : {};
+  const italic = {}, underline = {};
+  for (const k of FONT_KEYS) {
+    italic[k] = bool(italicIn[k], `italic.${k}`, false);
+    underline[k] = bool(underlineIn[k], `underline.${k}`, false);
+  }
   const spacingIn = isObj(st.spacing) ? st.spacing : {};
   if (st.spacing != null && !isObj(st.spacing))
-    errs.push('"style.spacing" must be an object with top/bottom/side/titleGap/footerGap/legendSpecGap.');
+    errs.push('"style.spacing" must be an object with top/bottom/side/titleGap/footerGap/legendSpecGap/subtitleGap.');
   const spacing = {};
   for (const k of SPACING_KEYS) spacing[k] = num(spacingIn[k], `spacing.${k}`, DEFAULT_SPACING[k]);
   const legendPos = st.legendPos === "center" ? "centre" : st.legendPos ?? "centre";
@@ -142,6 +154,8 @@ export function canonicalizeState(input) {
     errs.push(`Unknown lead color "${st.leadColor}". Use one of: ${Object.keys(LEAD_COLORS).join(", ")}.`);
   if (st.pkgColor != null && !(st.pkgColor in PKG_COLORS))
     errs.push(`Unknown package color "${st.pkgColor}". Use one of: ${Object.keys(PKG_COLORS).join(", ")}.`);
+  if (st.markingColor != null && !(st.markingColor in MARKING_COLORS))
+    errs.push(`Unknown marking color "${st.markingColor}". Use one of: ${Object.keys(MARKING_COLORS).join(", ")}.`);
   if (st.chartTheme != null && (!Number.isInteger(st.chartTheme) ||
       st.chartTheme < 0 || st.chartTheme >= THEMES.length))
     errs.push(`Unsupported chart theme ${st.chartTheme}. Use 0-${THEMES.length - 1} (${THEMES.map(t => t.name).join(", ")}).`);
@@ -150,12 +164,14 @@ export function canonicalizeState(input) {
     chipH: num(st.chipH, "chipH", 50, { exclusive: true }),
     leadColor: st.leadColor || "Silver",
     pkgColor: st.pkgColor || "Black",
+    markingColor: st.markingColor || "Auto",
     silkRot: ((num(st.silkRot, "silkRot", 90, { min: -Infinity }) % 360) + 360) % 360,
     titleFs: num(st.titleFs, "titleFs", 100, { exclusive: true }),
+    subtitleFs: num(st.subtitleFs, "subtitleFs", 42, { exclusive: true }),
     blockFs: num(st.blockFs, "blockFs", 36, { exclusive: true }),
     specFs: num(st.specFs, "specFs", 36, { exclusive: true }),
     silkFs: st.silkFs == null ? undefined : num(st.silkFs, "silkFs", undefined, { exclusive: true }),
-    fonts, bold,
+    fonts, bold, italic, underline,
     footPos: st.footPos || "left",
     legendPos,
     showSpec: bool(st.showSpec, "showSpec", true),
@@ -246,6 +262,7 @@ export function canonicalizeState(input) {
 
   const state = {
     part: typeof input.part === "string" ? input.part : "",
+    subtitle: str(input.subtitle, "subtitle"),
     pkg: input.pkg, marking: strArr(input.marking, "marking"),
     logo: str(input.logo, "logo"), spec: str(input.spec, "spec"),
     view: input.view || "full",
@@ -281,17 +298,19 @@ export function toJsonV1(input) {
   const s = canonicalizeState(input);
   return {
     format: "pinout-atlas", version: 1, meta: s.meta,
-    part: s.part, pkg: s.pkg, pkgCustom: s.pkgCustom ?? null,
+    part: s.part, subtitle: s.subtitle, pkg: s.pkg, pkgCustom: s.pkgCustom ?? null,
     marking: s.marking, logo: s.logo, spec: s.spec, view: s.view, ep: s.ep,
     display: { footprint: s.showFootprint, legend: s.showLegend,
       spec: s.style.showSpec, pinBands: s.showPinBands },
     style: {
       chipW: s.style.chipW, chipH: s.style.chipH,
       leadColor: s.style.leadColor, pkgColor: s.style.pkgColor,
+      markingColor: s.style.markingColor,
       silkRot: s.style.silkRot, fonts: s.style.fonts,
-      fontSizes: { title: s.style.titleFs, block: s.style.blockFs,
-        spec: s.style.specFs, silk: s.style.silkFs ?? null },
-      bold: s.style.bold, footPos: s.style.footPos, legendPos: s.style.legendPos,
+      fontSizes: { title: s.style.titleFs, subtitle: s.style.subtitleFs,
+        block: s.style.blockFs, spec: s.style.specFs, silk: s.style.silkFs ?? null },
+      bold: s.style.bold, italic: s.style.italic, underline: s.style.underline,
+      footPos: s.style.footPos, legendPos: s.style.legendPos,
       footW: s.style.footW ?? null, spacing: s.style.spacing,
       chartTheme: s.style.chartTheme,
     },
@@ -314,14 +333,16 @@ export function fromJsonV1(obj) {
       "re-download it from a current share link, or add the v1 header (see docs/data-format.md)."]);
   if (obj.version !== 1)
     fail([`Unsupported Pinout Atlas JSON version ${obj.version}. This version of the site opens version 1.`]);
-  unknownKeys(obj, ["format", "version", "meta", "part", "pkg", "pkgCustom",
+  unknownKeys(obj, ["format", "version", "meta", "part", "subtitle", "pkg", "pkgCustom",
     "marking", "logo", "spec", "view", "ep", "display", "style", "sets", "pins"], "JSON", errs);
   unknownKeys(obj.display, ["footprint", "legend", "spec", "pinBands", "gndPad", "brand"], "display", errs);
-  unknownKeys(obj.style, ["chipW", "chipH", "leadColor", "pkgColor", "silkRot",
-    "fonts", "fontSizes", "bold", "footPos", "legendPos", "footW", "spacing", "chartTheme"], "style", errs);
+  unknownKeys(obj.style, ["chipW", "chipH", "leadColor", "pkgColor", "markingColor", "silkRot",
+    "fonts", "fontSizes", "bold", "italic", "underline", "footPos", "legendPos", "footW", "spacing", "chartTheme"], "style", errs);
   unknownKeys(obj.style?.fonts, FONT_KEYS, "style.fonts", errs);
   unknownKeys(obj.style?.fontSizes, FONT_KEYS, "style.fontSizes", errs);
   unknownKeys(obj.style?.bold, FONT_KEYS, "style.bold", errs);
+  unknownKeys(obj.style?.italic, FONT_KEYS, "style.italic", errs);
+  unknownKeys(obj.style?.underline, FONT_KEYS, "style.underline", errs);
   unknownKeys(obj.style?.spacing, SPACING_KEYS, "style.spacing", errs);
   unknownKeys(obj.pkgCustom, ["pins", "bodyW", "bodyL", "span", "pitch", "lead", "type", "auto"], "pkgCustom", errs);
   if (Array.isArray(obj.sets)) obj.sets.forEach((s, i) =>
@@ -344,16 +365,18 @@ export function fromJsonV1(obj) {
   const st = isObj(obj.style) ? obj.style : {};
   const fs = isObj(st.fontSizes) ? st.fontSizes : {};
   return canonicalizeState({
-    part: obj.part, pkg: obj.pkg, pkgCustom: obj.pkgCustom ?? undefined,
+    part: obj.part, subtitle: obj.subtitle, pkg: obj.pkg, pkgCustom: obj.pkgCustom ?? undefined,
     marking: obj.marking, logo: obj.logo, spec: obj.spec, view: obj.view,
     ep: obj.ep, meta: obj.meta,
     showFootprint: d.footprint, showLegend: d.legend, showPinBands: d.pinBands,
     showGndPad: d.gndPad, // legacy gndPad merges into ep; legacy brand ignored (always on)
     style: {
       chipW: st.chipW, chipH: st.chipH, leadColor: st.leadColor,
-      pkgColor: st.pkgColor, silkRot: st.silkRot, fonts: st.fonts,
-      titleFs: fs.title, blockFs: fs.block, specFs: fs.spec,
-      silkFs: fs.silk ?? undefined, bold: st.bold, footPos: st.footPos,
+      pkgColor: st.pkgColor, markingColor: st.markingColor,
+      silkRot: st.silkRot, fonts: st.fonts,
+      titleFs: fs.title, subtitleFs: fs.subtitle, blockFs: fs.block, specFs: fs.spec,
+      silkFs: fs.silk ?? undefined, bold: st.bold, italic: st.italic,
+      underline: st.underline, footPos: st.footPos,
       legendPos: st.legendPos, showSpec: d.spec,
       footW: st.footW ?? undefined, spacing: st.spacing, chartTheme: st.chartTheme,
     },

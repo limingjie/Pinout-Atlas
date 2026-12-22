@@ -93,6 +93,12 @@ export const LEAD_COLORS = {
 export const PKG_COLORS = {
   "Black":"#111111", "Charcoal":"#2b2b2b", "Dark blue":"#1a237e",
   "Dark green":"#1b3a2a", "White":"#f5f5f5" };
+// Marking (silkscreen + pin-1 dot) colour. Auto preserves the historic
+// behaviour exactly: white, black on a White package. Explicit choices
+// override; themes with their own body colour still win in render.js.
+export const MARKING_COLORS = {
+  "Auto":null, "White":"#ffffff", "Grey":"#9e9e9e",
+  "Black":"#111111", "Gold":"#d4a017" };
 export const epOf = pkg => !pkg?.ep ? null
   : { inherent: pkg.ep === "inherent",
       size: pkg.ep === "inherent" || pkg.ep === "varies" ? null : pkg.ep,
@@ -120,7 +126,7 @@ const setsNamed = names => structuredClone(names.map(n =>
 
 export function blankPart(pkgId) {
   const p = pkgById(pkgId);
-  return { part: "", pkg: pkgId, marking: [], logo: "", spec: "",
+  return { part: "", subtitle: "", pkg: pkgId, marking: [], logo: "", spec: "",
     sets: setsNamed(["GPIO", "Power", "Ground", "Default"]),
     pins: Array.from({ length: p.pins }, (_, i) => ({ n: i + 1, rows: [[]] })) };
 }
@@ -130,7 +136,7 @@ export function blankPart(pkgId) {
 // Carries only the sets it uses, in legend order; the rest stay in the
 // predefined library (DEFAULT_SETS) for the user to add when needed.
 export const GENERIC_EXAMPLE = {
-  part: "EXAMPLE", pkg: "SOP-8", marking: ["EXAMPLE", "SOP-8"], logo: "",
+  part: "EXAMPLE", subtitle: "", pkg: "SOP-8", marking: ["EXAMPLE", "SOP-8"], logo: "",
   spec: "Generic example — edit anything, or open an example above",
   sets: setsNamed(["GPIO", "Power", "XTAL", "Debug", "I2C", "PWM", "USART", "ADC", "Ground"]),
   pins: [

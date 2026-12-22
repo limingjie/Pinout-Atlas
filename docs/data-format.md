@@ -42,8 +42,9 @@ via the browser's built-in `CompressionStream`.
  pkgCustom,     // 0, or [pins, bodyW, bodyL, span, pitch, lead,
                 // typeIndex, autoMask]
  pins,          // rows of blocks, below
- pinNumbers]    // 0 if sequential from 1, else [n, …] (Pin 0, gaps,
+ pinNumbers,    // 0 if sequential from 1, else [n, …] (Pin 0, gaps,
                 // greyed beyond-count pins)
+ subtitle?]     // chart subtitle, omitted when empty
 ```
 
 Style slots:
@@ -60,12 +61,20 @@ Style slots:
                                          // [top, bottom, side, titleGap,
                                          //  footerGap, legendSpecGap]
  footW,                                  // 0 = auto (content width / 6)
- chartTheme]                             // index into js/themes.js THEMES (0 = Signature)
+ chartTheme,                             // index into js/themes.js THEMES (0 = Signature)
+ // extension slots 15-21, omitted when all default:
+ subtitleFs, fontSubtitle,               // 0 = 42, "" = Sans
+ italicMask, underlineMask,              // 1 title, 2 subtitle, 4 block, 8 spec, 16 silk
+ markingColor,                           // "" = Auto
+ subtitleGap, subtitleBold]              // 12 default; 0/1
 ```
+
+Read-only share link: same fragment with `?view=readonly` before it;
+the fragment itself is identical to the editor link.
 
 v1 defaults: blocks 150×50, lead Silver, package Black, silkscreen
 Mono 90° CW auto-size, Title Sans 100 Bold, Block Mono 36 Bold, Spec
-Sans 36 Bold, spacing 50/50/50/50/50/25. Bold mask and `silkRot` are
+Sans 36 Bold, Subtitle Sans 42 regular, marking Auto, spacing 50/50/50/50/50/25 + subtitleGap 12. Bold mask and `silkRot` are
 explicit effective values (all-regular and silk 0° survive links).
 
 A pin is an array of rows; a row is an array of blocks (badges first,
@@ -102,20 +111,22 @@ Read-Only, editor theme, accordion step, caret, undo history.
   "format": "pinout-atlas",
   "version": 1,
   "meta": { "author": "", "source": "", "license": "", "notes": "" },
-  "part": "CH32V003J4M6", "pkg": "SOP-8", "pkgCustom": null,
+  "part": "CH32V003J4M6", "subtitle": "", "pkg": "SOP-8", "pkgCustom": null,
   "marking": ["CH32V003", "J4M6"], "logo": "WCH", "spec": "...",
   "view": "full", "ep": false,
   "display": { "footprint": true, "legend": true, "spec": true,
                "pinBands": true },
   "style": {
     "chipW": 150, "chipH": 50, "leadColor": "Silver", "pkgColor": "Black",
-    "silkRot": 90,
-    "fonts": { "title": "Sans", "block": "Mono", "spec": "Sans", "silk": "Mono" },
-    "fontSizes": { "title": 100, "block": 36, "spec": 36, "silk": null },
-    "bold": { "title": true, "block": true, "spec": true, "silk": false },
+    "markingColor": "Auto", "silkRot": 90,
+    "fonts": { "title": "Sans", "subtitle": "Sans", "block": "Mono", "spec": "Sans", "silk": "Mono" },
+    "fontSizes": { "title": 100, "subtitle": 42, "block": 36, "spec": 36, "silk": null },
+    "bold": { "title": true, "subtitle": false, "block": true, "spec": true, "silk": false },
+    "italic": { "title": false, "subtitle": false, "block": false, "spec": false, "silk": false },
+    "underline": { "title": false, "subtitle": false, "block": false, "spec": false, "silk": false },
     "footPos": "left", "legendPos": "centre", "footW": null,
     "spacing": { "top": 50, "bottom": 50, "side": 50, "titleGap": 50,
-                 "footerGap": 50, "legendSpecGap": 25 },
+                 "footerGap": 50, "legendSpecGap": 25, "subtitleGap": 12 },
     "chartTheme": 0
   },
   "sets": [ { "name": "GPIO", "bg": "#1e9bf0", "fg": "#ffffff" } ],
