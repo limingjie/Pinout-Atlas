@@ -192,7 +192,12 @@ function footprintGroup(pkg, label, per, bx, by, S, colors = {}) {
             return `<path d="M ${bx} ${by} H ${bx+bw} V ${by+bh} H ${bx} V ${cy+nr} A ${nr} ${nr} 0 0 0 ${bx} ${cy-nr} Z" fill="${colors.pkg || "#111"}"/>`; })()
         : `<rect x="${bx}" y="${by}" width="${bw.toFixed(1)}" height="${bh.toFixed(1)}" fill="${colors.pkg || "#111"}"/>`) +
       (isDIP ? "" : `<circle cx="${bx+15}" cy="${by+bh-15}" r="7" fill="${colors.silk || "#fff"}"/>`) +
-      `<text x="${bx+bw/2}" y="${(by+bh/2+Math.min(30,(bw-16)/Math.max(1,label.length)/.58,bh*.5)*.36).toFixed(0)}" text-anchor="middle" font-family="${FONT}" font-size="${Math.min(30,(bw-16)/Math.max(1,label.length)/.58,bh*.5).toFixed(0)}" fill="${colors.silk || "#fff"}">${esc(label)}</text>`);
+      (() => { // package name silkscreen scales with the body: fill most of
+        // the width, capped so short names on square bodies stay tasteful
+        // and flat bodies (DIP-24N) keep clear of the edges. Was fixed 30,
+        // unreadable on MSOP-10 (520x520 body, 7-char label -> now 84).
+        const fs = Math.min(84, (bw-48)/Math.max(1,label.length)/.58, bh*.32);
+        return `<text x="${bx+bw/2}" y="${(by+bh/2+fs*.36).toFixed(0)}" text-anchor="middle" font-family="${FONT}" font-size="${fs.toFixed(0)}" fill="${colors.silk || "#fff"}">${esc(label)}</text>`; })());
     // extension lines: exactly where each dimension starts and ends
     const ext = (x1,y1,x2,y2) =>
       `<line x1="${x1.toFixed(1)}" y1="${y1.toFixed(1)}" x2="${x2.toFixed(1)}" y2="${y2.toFixed(1)}"/>`;
