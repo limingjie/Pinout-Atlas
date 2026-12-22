@@ -494,7 +494,7 @@ input.badgeInput{border-radius:5px!important;width:auto!important;height:auto!im
   background:#263238;font-size:10px;box-shadow:0 0 0 2px var(--card),0 2px 5px rgba(0,0,0,.3);
   pointer-events:auto}
 .newlineChip:hover .blkZone.earOnly{display:flex}
-.blkGhost{position:fixed!important;z-index:80;pointer-events:none;margin:0;
+.blkGhost{position:fixed!important;z-index:80;pointer-events:none;margin:0;box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;
   box-shadow:0 8px 22px rgba(0,0,0,.35);opacity:.96;cursor:grabbing}
 .blkGhost .blkZone{display:none!important}
 .dragSource{opacity:.35}

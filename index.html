@@ -17,18 +17,18 @@ document.documentElement.dataset.theme=t==="auto"?(matchMedia("(prefers-color-sc
 <header>
   <div class="brand" role="img" aria-label="Pinout Atlas"><span id="brandMark" aria-hidden="true"></span></div>
   <span class="navDiv" aria-hidden="true"></span>
-  <div class="titleSpec" title="Part / Spec / Package">
+  <div class="titleSpec">
     <b id="navTitle">EXAMPLE</b>
     <div class="navSpec" id="navSpec"></div>
   </div>
   <nav class="navRight" aria-label="Editor">
-    <span id="examples"><button id="examplesBtn" class="navBtn navLabel" type="button" title="Examples">Examples ▾</button><span id="examplesMenu" hidden></span></span>
-    <span class="highlightWrap"><button id="queryBtn" class="navBtn" type="button" title="Highlight: Name or Set" aria-label="Highlight"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 5 5"/></svg></button><input id="query" type="search" placeholder="Highlight: name or set…" aria-label="Highlight: name or set" hidden></span>
+    <span id="examples"><button id="examplesBtn" class="navBtn navLabel" type="button">Examples ▾</button><span id="examplesMenu" hidden></span></span>
+    <span class="highlightWrap"><button id="queryBtn" class="navBtn" type="button" data-tip="Highlight" aria-label="Highlight"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 5 5"/></svg></button><input id="query" type="search" placeholder="Highlight: name or set…" aria-label="Highlight: name or set" hidden></span>
     <span class="navSep" aria-hidden="true"></span>
-    <button id="themeBtn" class="navBtn" type="button" title="Editor Theme: Auto (click for Light)" aria-label="Editor Theme: Auto" aria-pressed="false"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 3.5a8.5 8.5 0 0 1 0 17Z" fill="currentColor" stroke="none"/></svg></button>
+    <button id="themeBtn" class="navBtn" type="button" data-tip="Editor Theme: Auto" aria-label="Editor Theme: Auto" aria-pressed="false"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 3.5a8.5 8.5 0 0 1 0 17Z" fill="currentColor" stroke="none"/></svg></button>
     <span class="navSep" aria-hidden="true"></span>
-    <button id="panelBtn" class="navBtn" type="button" title="Read-Only: distraction-free chart (Ctrl/⌘+\)" aria-label="Read-Only" aria-pressed="false"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 3.5 20.5 7 9 18.5H5.5V15Z"/><path d="m14.5 6 3.5 3.5"/><path d="M4 4l16 16"/></svg></button>
-    <button id="editBtn" class="navBtn" type="button" title="Edit (Esc or Ctrl/⌘+\)" aria-label="Edit"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 3.5 20.5 7 9 18.5H5.5V15Z"/><path d="m14.5 6 3.5 3.5"/></svg></button>
+    <button id="panelBtn" class="navBtn" type="button" data-tip="Read-Only (Ctrl/⌘+\)" aria-label="Read-Only" aria-pressed="false"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 3.5 20.5 7 9 18.5H5.5V15Z"/><path d="m14.5 6 3.5 3.5"/><path d="M4 4l16 16"/></svg></button>
+    <button id="editBtn" class="navBtn" type="button" data-tip="Edit (Esc)" aria-label="Edit"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 3.5 20.5 7 9 18.5H5.5V15Z"/><path d="m14.5 6 3.5 3.5"/></svg></button>
   </nav>
 </header>
 
@@ -36,18 +36,18 @@ document.documentElement.dataset.theme=t==="auto"?(matchMedia("(prefers-color-sc
   <section id="chartWrap">
     <div id="chart" aria-label="Pinout chart"></div>
   </section>
-  <div id="splitter" title="Drag to resize"></div>
+  <div id="splitter" aria-label="Drag to resize"></div>
 
   <aside id="panel">
     <details class="step" open>
-      <summary><span class="stepNum">1</span><span class="stepTitle">Part</span><span class="hdrOpts"><span class="hdrChip" id="hdrPartChip">EXAMPLE</span></span><button type="button" class="infoBtn" data-help="Part" title="Part Help" aria-label="Part Help" aria-haspopup="dialog" aria-expanded="false">i</button><span class="chev" aria-hidden="true">▾</span></summary>
+      <summary><span class="stepNum">1</span><span class="stepTitle">Part</span><span class="hdrOpts"><span class="hdrChip" id="hdrPartChip">EXAMPLE</span></span><button type="button" class="infoBtn" data-help="Part" data-tip="Part Help" aria-label="Part Help" aria-haspopup="dialog" aria-expanded="false">i</button><span class="chev" aria-hidden="true">▾</span></summary>
       <label class="field"><span>Part Name</span><input id="part"></label>
-      <label class="field"><span>Package Marking (Silkscreen, One Line Each)</span><span class="markingWrap"><textarea id="marking" rows="2"></textarea><span id="silkRotate" title="Rotate Silkscreen Text (90°)">↻</span></span></label>
+      <label class="field"><span>Package Marking (Silkscreen, One Line Each)</span><span class="markingWrap"><textarea id="marking" rows="2"></textarea><span id="silkRotate" aria-label="Rotate Silkscreen Text (90°)">↻</span></span></label>
       <label class="field"><span>Spec Strip (One Line Each)</span><textarea id="spec" rows="2"></textarea></label>
     </details>
 
     <details class="step">
-      <summary><span class="stepNum">2</span><span class="stepTitle">Package</span><span class="hdrOpts"><span class="hdrChip" id="hdrPkgChip">SOP-8 (8 pins)</span></span><button type="button" class="infoBtn" data-help="Package" title="Package Help" aria-label="Package Help" aria-haspopup="dialog" aria-expanded="false">i</button><span class="chev" aria-hidden="true">▾</span></summary>
+      <summary><span class="stepNum">2</span><span class="stepTitle">Package</span><span class="hdrOpts"><span class="hdrChip" id="hdrPkgChip">SOP-8 (8 pins)</span></span><button type="button" class="infoBtn" data-help="Package" data-tip="Package Help" aria-label="Package Help" aria-haspopup="dialog" aria-expanded="false">i</button><span class="chev" aria-hidden="true">▾</span></summary>
       <div class="row"><label class="field"><span>Type</span><select id="pkgType"></select></label>
       <label class="field"><span>Package</span><select id="pkg"></select></label></div>
       <p id="pkgInfo" class="muted"></p>
@@ -70,21 +70,21 @@ document.documentElement.dataset.theme=t==="auto"?(matchMedia("(prefers-color-sc
     </details>
 
     <details class="step">
-      <summary><span class="stepNum">3</span><span class="stepTitle">Function Sets</span><span class="hdrOpts"><button type="button" class="miniBtn" id="addSetBtn" title="Add Function Set">+ Add Set</button></span><button type="button" class="infoBtn" data-help="Function Sets" title="Function Sets Help" aria-label="Function Sets Help" aria-haspopup="dialog" aria-expanded="false">i</button><span class="chev" aria-hidden="true">▾</span></summary>
+      <summary><span class="stepNum">3</span><span class="stepTitle">Function Sets</span><span class="hdrOpts"><button type="button" class="miniBtn" id="addSetBtn">+ Add Set</button></span><button type="button" class="infoBtn" data-help="Function Sets" data-tip="Function Sets Help" aria-label="Function Sets Help" aria-haspopup="dialog" aria-expanded="false">i</button><span class="chev" aria-hidden="true">▾</span></summary>
       <div id="setChips"></div>
 
     </details>
 
     <details class="step">
-      <summary><span class="stepNum">4</span><span class="stepTitle">Pins</span><span class="hdrOpts"><label class="check" id="remapCheck" title="Show Remapping Functions"><input id="noRemapView" type="checkbox"> <span class="lbl">Remapping</span></label><label class="check" id="epCheck" title="Show Exposed Pad (EP / Pin 0)" hidden><input id="epToggle" type="checkbox"> <span class="lbl">EP / Pin 0</span></label><button id="undoBtn" type="button" title="Undo (Ctrl/⌘+Z)" aria-label="Undo">↩</button><button id="redoBtn" type="button" title="Redo (Ctrl/⌘+Shift+Z)" aria-label="Redo">↪</button></span><button type="button" class="infoBtn" data-help="Pins" title="Pins Help" aria-label="Pins Help" aria-haspopup="dialog" aria-expanded="false">i</button><span class="chev" aria-hidden="true">▾</span></summary>
+      <summary><span class="stepNum">4</span><span class="stepTitle">Pins</span><span class="hdrOpts"><label class="check" id="remapCheck" data-tip="Show Remapping Functions"><input id="noRemapView" type="checkbox"> <span class="lbl">Remapping</span></label><label class="check" id="epCheck" data-tip="Show Exposed Pad (EP / Pin 0)" hidden><input id="epToggle" type="checkbox"> <span class="lbl">EP / Pin 0</span></label><button id="undoBtn" type="button" data-tip="Undo (Ctrl/⌘+Z)" aria-label="Undo">↩</button><button id="redoBtn" type="button" data-tip="Redo (Ctrl/⌘+Shift+Z)" aria-label="Redo">↪</button></span><button type="button" class="infoBtn" data-help="Pins" data-tip="Pins Help" aria-label="Pins Help" aria-haspopup="dialog" aria-expanded="false">i</button><span class="chev" aria-hidden="true">▾</span></summary>
       <div id="pinBuilder"></div>
     </details>
 
     <details class="step">
-      <summary><span class="stepNum">5</span><span class="stepTitle">Display</span><span class="hdrOpts"><span class="hdrChip" id="hdrThemeChip">Signature ▾</span></span><button type="button" class="infoBtn" data-help="Display" title="Display Help" aria-label="Display Help" aria-haspopup="dialog" aria-expanded="false">i</button><span class="chev" aria-hidden="true">▾</span></summary>
+      <summary><span class="stepNum">5</span><span class="stepTitle">Display</span><span class="hdrOpts"><span class="hdrChip" id="hdrThemeChip">Signature ▾</span></span><button type="button" class="infoBtn" data-help="Display" data-tip="Display Help" aria-label="Display Help" aria-haspopup="dialog" aria-expanded="false">i</button><span class="chev" aria-hidden="true">▾</span></summary>
       <h3>Chart Theme</h3>
       <div id="themePicker" class="themeDropdown">
-        <button id="themeSelectBtn" type="button" aria-haspopup="listbox" aria-expanded="false" aria-controls="themeMenu" title="Select Chart Theme">
+        <button id="themeSelectBtn" type="button" aria-haspopup="listbox" aria-expanded="false" aria-controls="themeMenu" aria-label="Select Chart Theme">
           <span id="themeSelectSw" class="themeSw" aria-hidden="true"></span>
           <span id="themeSelectName">Signature</span>
           <span class="themeCaret" aria-hidden="true">▾</span>
@@ -93,36 +93,36 @@ document.documentElement.dataset.theme=t==="auto"?(matchMedia("(prefers-color-sc
       </div>
       <h3>Layout (pt)</h3>
       <div class="layoutChart">
-        <input class="sp posT" type="number" min="0" step="5" data-sp="top" value="50" title="Top Margin (pt)"><input class="sp posB" type="number" min="0" step="5" data-sp="bottom" value="50" title="Bottom Margin (pt)">
-        <input class="sp posL" type="number" min="0" step="5" data-sp="side" value="50" title="Side Margin (mirrored)"><span class="sp posR spMirror" id="spMirror" title="Side Margin (mirrored)">50</span>
+        <input class="sp posT" type="number" min="0" step="5" data-sp="top" value="50" aria-label="Top Margin (pt)"><input class="sp posB" type="number" min="0" step="5" data-sp="bottom" value="50" aria-label="Bottom Margin (pt)">
+        <input class="sp posL" type="number" min="0" step="5" data-sp="side" value="50" aria-label="Side Margin (mirrored)"><span class="sp posR spMirror" id="spMirror" aria-label="Side Margin (mirrored)">50</span>
         <div class="layoutInner">
           <div class="lsec" style="background:#a8d8ea">Title</div>
-          <div class="lgap"><input class="sp" type="number" min="0" step="5" data-sp="titleGap" value="50" title="Title to Pinout Gap (pt)"></div>
-          <div class="lsec" id="pinoutSec" style="background:#7fc8bc"><span class="lsecLabel">Pinout</span><button type="button" class="tog" data-show="bands" role="switch" aria-checked="true" title="Show/Hide Pin Bands"><span class="cap">Bands</span><span class="sw"></span></button></div>
-          <div class="lgap"><input class="sp" type="number" min="0" step="5" data-sp="footerGap" value="50" title="Pinout to Footer Gap (pt)"></div>
+          <div class="lgap"><input class="sp" type="number" min="0" step="5" data-sp="titleGap" value="50" aria-label="Title to Pinout Gap (pt)"></div>
+          <div class="lsec" id="pinoutSec" style="background:#7fc8bc"><span class="lsecLabel">Pinout</span><button type="button" class="tog" data-show="bands" role="switch" aria-checked="true" aria-label="Show/Hide Pin Bands"><span class="cap">Bands</span><span class="sw"></span></button></div>
+          <div class="lgap"><input class="sp" type="number" min="0" step="5" data-sp="footerGap" value="50" aria-label="Pinout to Footer Gap (pt)"></div>
           <div id="layoutRow" class="layoutFooter">
-            <div id="pkgSec" class="lsec pkgSec" style="background:#f9e29c"><span class="full">Package</span><span class="abbr">Pkg</span><button type="button" class="tog" data-show="pkg" role="switch" aria-checked="true" title="Show/Hide Package"><span class="sw"></span></button></div>
-            <div id="legendSec" class="lsec" style="background:#f7c59f"><span class="lsecLabel">Legend</span><button type="button" class="tog" data-show="legend" role="switch" aria-checked="true" title="Show/Hide Legend"><span class="sw"></span></button></div>
-            <div id="specSec" class="lsec" style="background:#b5d99c"><span class="lsecLabel">Spec</span><button type="button" class="tog" data-show="spec" role="switch" aria-checked="true" title="Show/Hide Spec"><span class="sw"></span></button></div>
+            <div id="pkgSec" class="lsec pkgSec" style="background:#f9e29c"><span class="full">Package</span><span class="abbr">Pkg</span><button type="button" class="tog" data-show="pkg" role="switch" aria-checked="true" aria-label="Show/Hide Package"><span class="sw"></span></button></div>
+            <div id="legendSec" class="lsec" style="background:#f7c59f"><span class="lsecLabel">Legend</span><button type="button" class="tog" data-show="legend" role="switch" aria-checked="true" aria-label="Show/Hide Legend"><span class="sw"></span></button></div>
+            <div id="specSec" class="lsec" style="background:#b5d99c"><span class="lsecLabel">Spec</span><button type="button" class="tog" data-show="spec" role="switch" aria-checked="true" aria-label="Show/Hide Spec"><span class="sw"></span></button></div>
             <div class="sharedRow" id="sharedRow">
-              <span class="pkgBtnWrap" id="pkgBtnWrap"><button id="footMove" title="Move Package to the Right">⇥</button></span>
-              <span class="lsBtns" id="legendGap"><button data-lpos="left" title="Legend/Spec Left">⇤</button><input class="sp" type="number" min="0" step="5" data-sp="legendSpecGap" value="25" title="Legend to Spec Gap"><button data-lpos="right" title="Legend/Spec Right">⇥</button></span>
+              <span class="pkgBtnWrap" id="pkgBtnWrap"><button id="footMove" aria-label="Move Package to the Right">⇥</button></span>
+              <span class="lsBtns" id="legendGap"><button data-lpos="left" aria-label="Legend/Spec Left">⇤</button><input class="sp" type="number" min="0" step="5" data-sp="legendSpecGap" value="25" aria-label="Legend to Spec Gap"><button data-lpos="right" aria-label="Legend/Spec Right">⇥</button></span>
             </div>
           </div>
         </div>
       </div>
       <div class="sizeRow" id="sizeRow">
         <label for="footSlider">Package Size</label>
-        <input type="range" id="footSlider" min="80" max="900" step="1" title="Package Size">
-        <span class="num"><input type="number" id="footW" min="80" step="5" title="Package Size (pt)"><span class="muted">pt</span></span>
-        <button id="footAuto" type="button" title="Auto = Chart Content Width / 6">Auto</button>
+        <input type="range" id="footSlider" min="80" max="900" step="1" aria-label="Package Size">
+        <span class="num"><input type="number" id="footW" min="80" step="5" aria-label="Package Size (pt)"><span class="muted">pt</span></span>
+        <button id="footAuto" type="button">Auto</button>
       </div>
       <div class="brandRow">
         <span>Chart Brand</span>
-        <button type="button" class="tog brandTog" data-show="brand" role="switch" aria-checked="true" title="Show/Hide Pinout Atlas Brand on Chart"><span class="sw"></span></button>
+        <button type="button" class="tog brandTog" data-show="brand" role="switch" aria-checked="true" aria-label="Show/Hide Pinout Atlas Brand on Chart"><span class="sw"></span></button>
         <span class="muted">small “Pinout Atlas” in chart title row, no URL</span>
       </div>
-      <h3 class="fontsHead"><span>Fonts</span><span class="fontsBtns"><button id="localFonts" type="button" class="miniBtn" title="Load Fonts Installed on This Computer">System Fonts</button><button id="resetFonts" type="button" class="miniBtn" title="Reset Fonts to Defaults">Reset</button></span></h3>
+      <h3 class="fontsHead"><span>Fonts</span><span class="fontsBtns"><button id="localFonts" type="button" class="miniBtn">System Fonts</button><button id="resetFonts" type="button" class="miniBtn">Reset</button></span></h3>
       <div id="fontRows"></div>
       <h3>Blocks</h3>
       <div class="row">
@@ -131,7 +131,7 @@ document.documentElement.dataset.theme=t==="auto"?(matchMedia("(prefers-color-sc
       </div>
     </details>
     <details class="step" id="shareStep">
-      <summary><span class="stepNum">6</span><span class="stepTitle">Share</span><span class="hdrOpts"><button id="copyLink" type="button">Copy Editor Link</button></span><button type="button" class="infoBtn" data-help="Share" title="Share Help" aria-label="Share Help" aria-haspopup="dialog" aria-expanded="false">i</button><span class="chev" aria-hidden="true">▾</span></summary>
+      <summary><span class="stepNum">6</span><span class="stepTitle">Share</span><span class="hdrOpts"><button id="copyLink" type="button">Copy Editor Link</button></span><button type="button" class="infoBtn" data-help="Share" data-tip="Share Help" aria-label="Share Help" aria-haspopup="dialog" aria-expanded="false">i</button><span class="chev" aria-hidden="true">▾</span></summary>
       <div class="shareGrid">
         <button id="copyMd">Copy Markdown</button>
         <button id="dlSvg">Download SVG</button>

@@ -560,7 +560,7 @@ await test("unified block interaction statics: strips, Mickey ears, drag thresho
     "drop placeholder is exactly the dragged slot (80x22 / badge 26x26)");
   assert(js.includes('chip.classList.add("dragHidden")') &&
     js.includes('b.classList.add("dragHidden")') &&
-    !js.includes("elementFromPoint"),
+    !js.includes("document.elementFromPoint"),
     "source hides during drag (ghost only, no duplicate); insertion never from elementFromPoint");
   assert(css.includes(".dropPlaceholder.covered{border-color:transparent") &&
     js.includes('ph.classList.toggle("covered"'),

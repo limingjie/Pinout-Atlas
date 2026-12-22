@@ -441,11 +441,18 @@ function attachBlockInteraction(el, { badge = false, canRemove = true,
       press.active = true;
       closePopup();
       document.querySelectorAll(".blkGhost").forEach(g => g.remove());
+      // Capture look before dragStart hides the source: ghost lives on
+      // <body>, outside the scoped chip CSS (badge circle, spacer and
+      // comment colours would otherwise be lost).
+      const cs = getComputedStyle(el);
+      const look = { borderRadius: cs.borderRadius, background: cs.backgroundColor,
+        color: cs.color, border: cs.border, font: cs.font };
       dragStart?.();
       const ghost = el.cloneNode(true);
       ghost.classList.add("blkGhost");
       ghost.classList.remove("sel", "dragHidden", "dragSource");
       ghost.removeAttribute("id");
+      Object.assign(ghost.style, look);
       ghost.style.width = press.w + "px"; ghost.style.height = press.h + "px";
       document.body.appendChild(ghost);
       press.ghost = ghost;
