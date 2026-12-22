@@ -429,6 +429,9 @@ function buildPins() {
     pin.rows.forEach((row, ri) => {
       const rowEl = document.createElement("div");
       rowEl.className = "fnRow";
+      const badgeCol = document.createElement("span"); badgeCol.className = "badgeCol";
+      badgeCol.style.flexBasis = (badgeReserve * 38 - 4) + "px";
+      if (badgeReserve) rowEl.appendChild(badgeCol);
       const runLen = row.filter(b => b.badge || b.badgeSpacer).length;
       const displayRow = [...row.slice(0, runLen),
         ...Array(ri===0?Math.max(0, badgeReserve - runLen):0).fill(null), ...row.slice(runLen)];
@@ -436,7 +439,7 @@ function buildPins() {
         if (!block) { const e=document.createElement("span");
           e.className="fnChip badgeChip emptySlot"; e.title="Empty badge slot — click to add badge";
           e.addEventListener("click",()=>openBlockPopup(pin,ri,runLen,null,e,"badge"));
-          rowEl.append(e); return; }
+          badgeCol.append(e); return; }
         const ci = row.indexOf(block);
         const chip = document.createElement("span");
         chip.draggable = true;
@@ -493,7 +496,7 @@ function buildPins() {
           e.preventDefault(); e.stopPropagation();
           dropBlock(e, pin, ri, ci);
         });
-        rowEl.appendChild(chip);
+        (block.badge||block.badgeSpacer?badgeCol:rowEl).appendChild(chip);
       });
       if (caret && caret.pin === pin.n && caret.ri === ri) {
         const c = document.createElement("span"); c.className = "rowCaret";

@@ -57,3 +57,4 @@ Recorded 2026-12-21. Check this file before changing UI behavior.
 - Audit whole class in one shot, do not fix only the pointed instance. Prototype (operable when behavior is complex) before restructuring controls or badge behavior.
 - Editor block sizes: set chip = pin block = function spacer = comment, all 80x22. Badge circle 34px column.
 - Rotate icon vertically centered on textarea height, moves as textarea grows.
+- Separate badge column in Pins editor; trailing spacers trimmed, never shown/counted.

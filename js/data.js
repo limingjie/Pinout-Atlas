@@ -197,6 +197,8 @@ export function normalizeState(state) {
     const bi = row.findIndex(b => b.badge === "IO");
     if (bi >= 0 && row[bi + 1]?.badge) [row[bi], row[bi + 1]] = [row[bi + 1], row[bi]];
   }
+  for (const pin of state.pins || []) for (const row of pin.rows)
+    while (row.length && (row[row.length-1].spacer || row[row.length-1].badgeSpacer)) row.pop();
   return state;
 }
 export const pinFns = pin => (pin.rows || []).flat().filter(b => !b.spacer);
