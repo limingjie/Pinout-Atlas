@@ -643,7 +643,7 @@ function buildEditor() {
   $("chipW").value = state.style?.chipW || 132;
   { const sp = state.style?.spacing || [50,50,50,50,50,50,25];
     document.querySelectorAll("[data-sp]").forEach(x => x.value = sp[+x.dataset.sp]);
-    $("footW").value = state.style?.footW || 600; }
+    $("footW").value = state.style?.footW || Math.round(W/6); }
   $("chipH").value = state.style?.chipH || 54;
   syncCustomPkg();
   buildSets(); buildPins(); render();
