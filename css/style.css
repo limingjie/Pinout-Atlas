@@ -382,3 +382,4 @@ details.step>*:last-child{margin-bottom:0!important}
 .fontRow .muted{display:flex;align-items:center;height:32px}
 .fontRow .boldBtn{height:32px;display:grid;place-items:center;margin:0}
 .fontRow select,.fontRow .ptField{height:32px;box-sizing:border-box}
+.emptySlot{border:1px dotted #cfd8dc!important;background:#fafafa;cursor:pointer;flex:0 0 34px}

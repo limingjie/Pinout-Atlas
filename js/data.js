@@ -197,21 +197,6 @@ export function normalizeState(state) {
     const bi = row.findIndex(b => b.badge === "IO");
     if (bi >= 0 && row[bi + 1]?.badge) [row[bi], row[bi + 1]] = [row[bi + 1], row[bi]];
   }
-  // badge spacers are real, visible blocks: pad short badge runs at the
-  // front so every row shows its slots (user can drag them anywhere)
-  const active = activePins(state);
-  const reserve = Math.max(state.badgeReserve || 0, ...active.flatMap(p =>
-    p.rows.map(r => r.filter(b => b.badge || b.badgeSpacer).length)));
-  state.badgeReserve = reserve;
-  for (const pin of active) for (const row of pin.rows) {
-    // every row keeps the full badge reserve, even after deleting a badge
-    let run = row.filter(b => b.badge || b.badgeSpacer).length;
-    const firstCol = row.some(b => b.badge === "A" || b.badge === "5V") &&
-                     !row.some(b => b.badge === "IO" || b.badge === "P");
-    while (run++ < reserve)
-      if (firstCol) row.splice(run - 1, 0, { badgeSpacer: true });
-      else row.unshift({ badgeSpacer: true });
-  }
   return state;
 }
 export const pinFns = pin => (pin.rows || []).flat().filter(b => !b.spacer);

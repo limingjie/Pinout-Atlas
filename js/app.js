@@ -266,7 +266,13 @@ function openBlockPopup(pin, ri, ci, block, anchor, startType, initLabel) {
       const b = document.createElement("button"); b.type = "button";
       b.className = "popType " + SAMPLES[t][1]; b.dataset.type = t;
       b.textContent = SAMPLES[t][0];
-      b.title = t === "badgeSpacer" ? "Badge spacer" : t[0].toUpperCase() + t.slice(1);
+      b.title = t === "badgeSpacer" ? "Badge Spacer" : t[0].toUpperCase() + t.slice(1);
+      if (t === "badgeSpacer" && !block) {
+        const reserve = Math.max(0, ...activePins(state).flatMap(p =>
+          p.rows.map(r => r.filter(x => x.badge).length)));
+        const run = pin.rows[ri].filter(x => x.badge || x.badgeSpacer).length;
+        if (run >= reserve) { b.disabled = true; b.title = "Badge Spacer (only in an empty reserve slot)"; }
+      }
       b.addEventListener("click", () => { type = t; paint(); input.focus(); });
       types.appendChild(b);
     }
@@ -407,7 +413,7 @@ function buildPins() {
   const wrap = $("pinBuilder"); wrap.innerHTML = "";
   // badge reserve like the chart: every row pads to the longest badge run
   const badgeReserve = Math.max(0, ...activePins(state).flatMap(p =>
-    p.rows.map(r => r.filter(b => b.badge || b.badgeSpacer).length)));
+    p.rows.map(r => r.filter(b => b.badge).length)));
   for (const pin of state.pins) {
     const card = document.createElement("div"); card.className = "pinCard";
     const pkgPins = pkgPinCount(state);
@@ -420,7 +426,15 @@ function buildPins() {
     pin.rows.forEach((row, ri) => {
       const rowEl = document.createElement("div");
       rowEl.className = "fnRow";
-      row.forEach((block, ci) => {
+      const runLen = row.filter(b => b.badge || b.badgeSpacer).length;
+      const displayRow = [...row.slice(0, runLen),
+        ...Array(Math.max(0, badgeReserve - runLen)).fill(null), ...row.slice(runLen)];
+      displayRow.forEach((block, dci) => {
+        if (!block) { const e=document.createElement("span");
+          e.className="fnChip badgeChip emptySlot"; e.title="Empty badge slot — click to add badge";
+          e.addEventListener("click",()=>openBlockPopup(pin,ri,runLen,null,e,"badge"));
+          rowEl.append(e); return; }
+        const ci = row.indexOf(block);
         const chip = document.createElement("span");
         chip.draggable = true;
         if (block.badge || block.comment) {
