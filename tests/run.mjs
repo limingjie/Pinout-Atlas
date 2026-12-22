@@ -302,20 +302,41 @@ await test("No Remapping badge removed; GND pad is Pin 0 (QFN centre, 2-sided bo
   const yOf = label => Math.min(...[...svg.matchAll(new RegExp(`y="([0-9.]+)"[^>]*>${label}</text>`, "g"))].map(m => +m[1]));
   assert(svg.includes(">0</text>") && !svg.includes(">*</text>"), "2-sided pin 0 labelled 0");
   assert(yOf("GND") > yOf("PB1"), "2-sided GND bottom row below last pin pair");
-  // narrow band + dashed connector + circled 0 on the line, derived gap
+  // narrow band + solid connector + circled 0, two exact band rows
   const band = svg.match(/data-pin0-band="1" x="([\d.]+)" y="([\d.]+)" width="([\d.]+)"/);
   assert(band, "narrow pin0 band present");
   assert.equal(+band[3], 150 + 28, "narrow band = chip + 14 each side");
   const cx = +svg.match(/data-content-x="(\d+)"/)[1], cw = +svg.match(/data-content-w="(\d+)"/)[1];
   assert(Math.abs(+band[1] + +band[3] / 2 - (cx + cw / 2)) < 1, "band centred");
-  const line = svg.match(/data-pin0-line="1" x1="([\d.]+)" y1="([\d.]+)" x2="([\d.]+)" y2="([\d.]+)"[^>]*stroke-dasharray/);
-  assert(line, "dashed connector present");
+  const line = svg.match(/<line data-pin0-line="1" x1="([\d.]+)" y1="([\d.]+)" x2="([\d.]+)" y2="([\d.]+)"([^>]*)\/>/);
+  assert(line, "connector present");
+  assert(!line[5].includes("stroke-dasharray"), "connector solid (dashed = remapping only)");
+  assert.equal(+line[4], +band[2], "line stops at band top, no band overlap");
   const circle = svg.match(/data-pin0-circle="1" cx="([\d.]+)" cy="([\d.]+)" r="24"/);
   assert(circle && +circle[1] === +line[1], "circled 0 on the line");
-  assert(+circle[2] - 24 >= +line[2] + 15, "circle >=15 clear of body");
-  assert(+circle[2] + 24 <= +line[4] - 15, "circle >=15 clear of chip");
-  assert(+circle[2] + 24 <= +band[2] - 8, "circle 8 clear of narrow band");
-  assert.equal(+svg.match(/data-pin0-band-top="([\d.]+)"/)[1] - +line[2], 73, "derived gap body bottom -> band (64 + chip inset 9)");
+  assert.equal(+circle[2] - 24 - +line[2], 10, "circle 10 clear of body (centred in 68 row)");
+  assert.equal(+band[2] - (+circle[2] + 24), 10, "circle 10 clear of band");
+  assert.equal(+svg.match(/data-pin0-band-top="([\d.]+)"/)[1] - +line[2], 68,
+    "connector row = one band height (LINE_H), GND band = next row");
+  // footer-share squeeze: footprint starts at GND band top, legend
+  // pushed below GND band, chart height 894 (prototype B)
+  assert.equal(+svg.match(/data-foot-y="([\d.]+)"/)[1], +band[2], "squeeze: footY = GND band top");
+  assert.equal(+svg.match(/data-legend-spec-y="([\d.]+)"/)[1], +band[2] + 68 + 25,
+    "legend pushed to GND bottom + 25 when it would collide");
+  assert.equal(+svg.match(/height="([\d.]+)"/)[1], 894, "squeezed height");
+  // enlarging footerGap past LINE_H pushes footer down 1:1
+  const gap = structuredClone(s);
+  gap.style = { ...(gap.style || {}), spacing: { ...(gap.style?.spacing || {}), footerGap: 150 } };
+  assert.equal(+renderSVG(gap).match(/data-foot-y="([\d.]+)"/)[1], +band[2] + 82,
+    "footerGap 150: footer 150 below last pin band");
+  // footprint overlapping the band (wide EP + huge footW) falls back
+  const wide = structuredClone(s);
+  wide.pins = wide.pins.filter(p => p.n !== 0);
+  wide.pins.push({ n: 0, rows: [[{ label: "GND", cat: "Ground" }, { label: "AGND", cat: "Ground" },
+    { label: "PGND", cat: "Ground" }, { label: "DGND", cat: "Ground" }]] });
+  wide.style = { ...(wide.style || {}), footW: 900 };
+  assert.equal(+renderSVG(wide).match(/data-foot-y="([\d.]+)"/)[1], +band[2] + 68 + 50,
+    "overlap: dedicated rows fallback (pinout bottom + footerGap)");
   const hidden = structuredClone(s); hidden.ep = false;
   assert(!renderSVG(hidden).includes(">0</text>"), "merged EP option off hides Pin 0");
   const noBands = structuredClone(s); noBands.showPinBands = false;

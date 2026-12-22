@@ -410,7 +410,8 @@ export function renderSVG(state, opts = {}) {
   const showGndPad = !!state.ep && !!gndPin;
   // 4-sided QFN keeps its existing centre row. Every other package:
   // Pin 0 is a bottom centre row below the last pin pair (drawn below),
-  // narrow band, dashed connector (no lead), circled 0 on the line.
+  // narrow band, solid connector (no lead; dashed is remapping only),
+  // circled 0 on the line.
   const gndBottom = !isQFN && showGndPad ? gndPin : null;
   if (pkg.chartL) { const byN2 = n => state.pins.find(p => p.n === n);
     left = pkg.chartL.map(byN2).filter(Boolean);
@@ -463,16 +464,19 @@ export function renderSVG(state, opts = {}) {
   const leadY = i => leadYs[i];
   const bodyBottom = pairTop[rows - 1] + pairH[rows - 1];
   const bandBottom = bodyBottom - 8, bandTop = pairTop[0] + 8;
-  // Pin 0 bottom row: gap below the last pin band derived from the
-  // circled 0 (r24) on the dashed connector. With chip inset
-  // d=(LINE_H-CHIP_H)/2, gap=64+d puts the circle bottom exactly 8
-  // above the narrow band and >=15 clear of body and chip.
-  const gndGap = 64 + (LINE_H - CHIP_H) / 2;
-  const gndBandTop = gndBottom ? bandBottom + gndGap : 0;
+  // Pin 0 bottom row = two exact band rows: a connector row of
+  // LINE_H (circled 0 centred in it, solid line body bottom -> band
+  // top, never into the band), then the GND band row. In Notebook
+  // these are exactly two ruled rows.
+  const gndBandTop = gndBottom ? bandBottom + LINE_H : 0;
   const gndCy = gndBottom ? gndBandTop + LINE_H / 2 : 0;
   const pinoutBottom = gndBottom ? gndBandTop + LINE_H : bandBottom;
+  const gndChips = gndBottom
+    ? (linesOf(gndBottom).flatMap(ln => ln.fns).filter(f => !f.spacer).length
+        ? linesOf(gndBottom).flatMap(ln => ln.fns).filter(f => !f.spacer)
+        : [{ label: "GND", cat: "Ground" }]) : [];
   const showFoot = state.showFootprint !== false;
-  const footY = pinoutBottom + SP.footerGap;
+  let footY = pinoutBottom + SP.footerGap;
   const _n = s => parseFloat(String(s).match(/[\d.]+/)?.[0] || 0);
   const _bw = _n(pkg.body), _bl = parseFloat(String(pkg.body).match(/[\d.]+/g)?.[1] || _bw);
   const box = footprintBox(pkg, pkg.id || state.pkg);
@@ -570,8 +574,45 @@ export function renderSVG(state, opts = {}) {
   // legend+spec block vertically centred in the footer area beside the
   // package (footer height = max(package, legend+spec), so this is 0
   // whenever legend+spec is the taller column)
-  const legendSpecY = footY + (footerH - legendSpecH) / 2;
-  const H = Math.ceil(footerH ? footY + footerH + SP.bottom : pinoutBottom + SP.bottom);
+  const lpos = state.style?.legendPos || "centre";
+  let legendSpecY = footY + (footerH - legendSpecH) / 2;
+  // EP squeeze (footer-share): the GND band row shares the footer top
+  // row when nothing overlaps it. Footprint starts at the GND band
+  // top (left or right); legend/spec stays centred beside it and is
+  // pushed below the GND band only if its actual extent would hit
+  // the band. The connector row doubles as the footer gap: enlarging
+  // footerGap past LINE_H pushes the footer down 1:1 (gap measured
+  // from the last pin band), so the user can always add space.
+  // Footprint overlapping the band (wide multi-chip EP, huge footW)
+  // falls back to the dedicated rows above.
+  if (gndBottom && footerH) {
+    const gndTotalW = gndChips.length * PITCH() - GAP;
+    const bandPad = state.showPinBands !== false ? 14 : 0;
+    const gL = W / 2 - gndTotalW / 2 - bandPad, gR = W / 2 + gndTotalW / 2 + bandPad;
+    const candY = gndBandTop + Math.max(0, SP.footerGap - LINE_H);
+    const footHits = showFoot && footX < gR && footX + footW > gL &&
+      candY < pinoutBottom && candY + footH > gndBandTop;
+    if (!footHits) {
+      footY = candY;
+      legendSpecY = footY + (footerH - legendSpecH) / 2;
+      if (legendSpecH) {
+        // actual legend/spec x-extent (not the whole beside area)
+        const rowW = Math.min(perRow, items.length) * PITCH() - GAP;
+        const legL = lpos === "left" ? areaL : lpos === "right" ? areaR - rowW
+                                     : areaL + Math.max(0, (areaW - rowW) / 2);
+        const specL = lpos === "left" ? areaL : lpos === "right" ? areaR - specTotalW
+                                      : (areaL + areaR) / 2 - specTotalW / 2;
+        const extL = Math.min(items.length ? legL : Infinity, specLines.length ? specL : Infinity);
+        const extR = Math.max(items.length ? legL + rowW : -Infinity,
+                              specLines.length ? specL + specTotalW : -Infinity);
+        if (extL < gR && extR > gL && legendSpecY < pinoutBottom + 25)
+          legendSpecY = pinoutBottom + 25;
+      }
+    }
+  }
+  const H = Math.ceil(Math.max(pinoutBottom,
+    showFoot ? footY + footH : 0,
+    legendSpecH ? legendSpecY + legendSpecH : 0) + SP.bottom);
   const cropX0 = cropLeft, cropW0 = cropRight - cropLeft;
   const titleY = SP.top + titleFs * 0.72;
   // Notebook ruled lines: first band top (header rule) + every band
@@ -584,7 +625,7 @@ export function renderSVG(state, opts = {}) {
       for (let li = 0; li < lines; li++)
         ys.push(pairTop[i] + 8 + (li + 1) * LINE_H);
     }
-    if (gndBottom) ys.push(gndBandTop + LINE_H);
+    if (gndBottom) ys.push(gndBandTop, gndBandTop + LINE_H); // connector row + GND row
     return [...new Set(ys.map(y => Math.round(y)))].sort((a, b) => a - b);
   })() : [];
   const out = [`<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">`,
@@ -668,18 +709,16 @@ export function renderSVG(state, opts = {}) {
   const drawn = {};
   left.forEach((p,i) => drawn[p.n] = drawPin(p,i,"L"));
   right.forEach((p,i) => { if (p) drawn[p.n] = drawPin(p,i,"R"); });
-  if (gndBottom) { // bottom centre: narrow band, dashed line, 0 on line
-    const fns = linesOf(gndBottom).flatMap(ln => ln.fns).filter(f => !f.spacer);
-    const chips = fns.length ? fns : [{ label:"GND", cat:"Ground" }];
+  if (gndBottom) { // bottom centre: narrow band, solid line, 0 on line
+    const chips = gndChips;
     const totalW = chips.length * PITCH() - GAP;
     if (state.showPinBands !== false)
       out.push(`<rect data-pin0-band="1" x="${(W/2 - totalW/2 - 14).toFixed(0)}" y="${gndBandTop.toFixed(0)}" width="${totalW + 28}" height="${LINE_H}" fill="${THEME.band}"/>`);
     chips.forEach((fn, i) =>
       out.push(chip(W/2 - totalW/2 + i * PITCH(), gndCy, fn,
         query && !(fn.label.toLowerCase().includes(query) || (fn.cat||"").toLowerCase().includes(query)))));
-    // No lead: dashed connector body bottom -> chip top, circled 0 on it
-    // (white fill breaks the dashes). Drawn after the body below via
-    // gndConnector so the body edge stays clean.
+    // No lead: solid connector body bottom -> band top (below),
+    // circled 0 centred in the connector row.
   }
   // package body
   const midY = (pkgTop + pkgBot) / 2;
@@ -697,8 +736,8 @@ export function renderSVG(state, opts = {}) {
     silk.map((m,i) => `<text x="${W/2}" y="${(midY + (i-(silk.length-1)/2)*silkFs*1.25 + silkFs*.36).toFixed(0)}" text-anchor="middle" font-family="${fontOf(state,'silk','Mono')}" font-weight="${boldOf(state,'silk')}" font-size="${silkFs.toFixed(0)}" fill="${THEME.body ? "#ffffff" : silkFill(state)}">${esc(m)}</text>`).join("") +
     `</g>`);
   if (gndBottom) {
-    const chipTop = gndCy - CHIP_H / 2, midY0 = (pkgBot + chipTop) / 2;
-    out.push(`<line data-pin0-line="1" x1="${W/2}" y1="${pkgBot}" x2="${W/2}" y2="${chipTop.toFixed(0)}" stroke="${THEME.muted}" stroke-width="2.5" stroke-dasharray="7 5"/>` +
+    const midY0 = pkgBot + LINE_H / 2; // centre of the connector row
+    out.push(`<line data-pin0-line="1" x1="${W/2}" y1="${pkgBot}" x2="${W/2}" y2="${gndBandTop.toFixed(0)}" stroke="${THEME.muted}" stroke-width="2.5"/>` +
       `<circle data-pin0-circle="1" cx="${W/2}" cy="${midY0.toFixed(1)}" r="24" fill="${THEME.bg}" stroke="${THEME.muted}" stroke-width="2"/>` +
       `<text x="${W/2}" y="${(midY0 + 11).toFixed(1)}" text-anchor="middle" font-family="${FONT}" font-size="${Math.round(30*TS)}" fill="${THEME.ink}">0</text>`);
   }
@@ -710,7 +749,6 @@ export function renderSVG(state, opts = {}) {
   // Legend/spec: beside the package, vertically centred in the footer;
   // left origin and right edge are the exact content edges, centre is the
   // beside-area centre.
-  const lpos = state.style?.legendPos || "centre";
   items.forEach((it, i) => {
     const row = Math.floor(i / perRow), col = i % perRow;
     const rowCount = Math.min(perRow, items.length - row * perRow);
