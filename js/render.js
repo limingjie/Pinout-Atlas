@@ -407,7 +407,7 @@ export function renderSVG(state, opts = {}) {
   const hasRemap = state.showLegend !== false && view === "full" && active.some(p => p.rows.flat().some(f => f.kind === "r"));
   const items = [...legendCats.map(c => ({label:c, cat:c})),
                  ...(hasRemap ? [{label:"Remap", remap:true}] : [])];
-  const footRight = showFoot && state.style?.footPos !== "right" ? contentX + 64 + footW : contentX;
+  const footRight = showFoot && state.style?.footPos !== "right" ? contentX + footW : contentX;
   const footLeftEdge = showFoot && state.style?.footPos === "right" ? W - contentX - footW : W - contentX;
   const legendTotalW = items.length * (CHIP_W + 14) - 14;
   const specTotalW = Math.max(0, ...specLines.map(s=>s.length)) * 11.5;
@@ -418,8 +418,7 @@ export function renderSVG(state, opts = {}) {
   if (lpos === "left") { availX = Math.max(contentX, footRight + 40); availW = footLeftEdge - availX; }
   else if (lpos === "right") { availW = Math.min(footLeftEdge - contentX, Math.max(blockW, 600));
     availX = Math.max(contentX, Math.min(footLeftEdge - availW, W - contentX - availW)); }
-  else if (centredX < footRight + 24 || centredX + blockW > footLeftEdge - 24) {
-    availX = Math.max(contentX, footRight + 40); availW = footLeftEdge - availX; }
+  else { availX = contentX; availW = W - contentX * 2; }
   const perRow = Math.max(1, Math.floor((availW + 14) / (CHIP_W + 14)));
   const rowsTotal = Math.max(1, Math.ceil(items.length / perRow));
   const vOff = Math.max(0, (footerH - (rowsTotal * 68 + (specLineCount ? 60 : 0))) / 2);
