@@ -78,14 +78,14 @@ function footprintGroup(pkg, label, per, bx, by, S, colors = {}) {
     if (pkg.sides === 4) per = Math.max(1, Math.round((pkg.pins || per * 2) / 4));
     const firstLead = bx + bw / 2 - (per - 1) * pitch * S / 2;
     const leadX = k => firstLead + k * pitch * S;
-    const dim = "#1e88c7", fs = Math.max(12, Math.min(30, S * 1.2));
+    const dim = "#1e88c7", fs = S * 1.2, aw = S * 0.44, ah = S * 0.2;
     const hDim = (x1, x2, y, label, below, anchor = "middle", lx = (x1+x2)/2) => {
       const narrow = x2 - x1 < 34;   // arrows outside, pointing in
       const line = narrow
         ? `<line x1="${x1-30}" y1="${y}" x2="${x2+30}" y2="${y}" stroke="${dim}" stroke-width="2"/>` +
-          `<path d="M${x1} ${y} l-12 -5 v10 z M${x2} ${y} l12 -5 v10 z" fill="${dim}"/>`
+          `<path d="M${x1} ${y} l-${aw} -${ah} v${ah*2} z M${x2} ${y} l${aw} -${ah} v${ah*2} z" fill="${dim}"/>`
         : `<line x1="${x1}" y1="${y}" x2="${x2}" y2="${y}" stroke="${dim}" stroke-width="2"/>` +
-          `<path d="M${x1} ${y} l11 -5 v10 z M${x2} ${y} l-11 -5 v10 z" fill="${dim}"/>`;
+          `<path d="M${x1} ${y} l${aw} -${ah} v${ah*2} z M${x2} ${y} l-${aw} -${ah} v${ah*2} z" fill="${dim}"/>`;
       return line +
       `<text x="${lx}" y="${below ? y+38 : y-9}" text-anchor="${anchor}" font-family="${FONT}" font-size="${fs}" fill="${dim}">${label}</text>`;
     };
