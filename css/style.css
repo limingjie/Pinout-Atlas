@@ -422,3 +422,6 @@ input.badgeInput{border-radius:5px!important;width:auto!important;height:auto!im
 .posB{position:absolute;bottom:7px;left:50%;transform:translateX(-50%)}
 .posL{position:absolute;left:2px;top:50%;transform:translateY(-50%) rotate(-90deg)}
 .posR{position:absolute;right:2px;top:50%;transform:translateY(-50%) rotate(90deg)}
+.layoutChart{padding:32px 38px}.layoutInner{padding:5px}.lsec{padding:4px}.lgap{padding:3px}
+.layoutChart input.sp,.layoutChart button{height:22px}
+.posT{top:5px}.posB{bottom:5px}
