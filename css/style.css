@@ -378,3 +378,4 @@ select{padding-right:28px}
 /* Comfortable density must beat the 80x22 compact block size above. */
 body.comfortable .setChip,body.comfortable .fnRow .fnChip:not(.badgeChip){height:38px;font-size:14px}
 #pkgPreview{margin-left:auto!important;margin-right:auto!important;width:fit-content;max-width:170px}
+.rowCaret{width:0;margin:0 -2px;border-left:2px solid #1e88e5;background:none;flex:none;z-index:2}
