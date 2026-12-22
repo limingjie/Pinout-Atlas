@@ -78,7 +78,7 @@ function footprintGroup(pkg, label, per, bx, by, S, colors = {}) {
     if (pkg.sides === 4) per = Math.max(1, Math.round((pkg.pins || per * 2) / 4));
     const firstLead = bx + bw / 2 - (per - 1) * pitch * S / 2;
     const leadX = k => firstLead + k * pitch * S;
-    const dim = "#1e88c7", fs = 30, aw = 11, ah = 5, k = 1;
+    const dim = "#1e88c7", fs = 45, aw = 11, ah = 5, k = 1;
     const hDim = (x1, x2, y, label, below, anchor = "middle", lx = (x1+x2)/2) => {
       const narrow = x2 - x1 < 34;   // arrows outside, pointing in
       const line = narrow
@@ -87,7 +87,7 @@ function footprintGroup(pkg, label, per, bx, by, S, colors = {}) {
         : `<line x1="${x1}" y1="${y}" x2="${x2}" y2="${y}" stroke="${dim}" stroke-width="2"/>` +
           `<path d="M${x1} ${y} l${aw} -${ah} v${ah*2} z M${x2} ${y} l-${aw} -${ah} v${ah*2} z" fill="${dim}"/>`;
       return line +
-      `<text x="${lx}" y="${below ? y+33*k : y-14*k}" text-anchor="${anchor}" font-family="${FONT}" font-size="${fs}" fill="${dim}">${label}</text>`;
+      `<text x="${lx}" y="${below ? y+27 : y-27}" text-anchor="${anchor}" font-family="${FONT}" font-size="${fs}" fill="${dim}" dominant-baseline="central">${label}</text>`;
     };
     const vDim = (y1, y2, x, label, left) => {
       const narrow = y2 - y1 < 34;
@@ -97,7 +97,7 @@ function footprintGroup(pkg, label, per, bx, by, S, colors = {}) {
         : `<line x1="${x}" y1="${y1}" x2="${x}" y2="${y2}" stroke="${dim}" stroke-width="2"/>` +
           `<path d="M${x} ${y1} l-5 11 h10 z M${x} ${y2} l-5 -11 h10 z" fill="${dim}"/>`;
       return line +
-      `<text x="${left ? x-24*k : x+24*k}" y="${(y1+y2)/2}" font-family="${FONT}" font-size="${fs}" fill="${dim}" transform="rotate(-90 ${left ? x-24*k : x+24*k} ${(y1+y2)/2})" text-anchor="middle">${label}</text>`;
+      `<text x="${left ? x-27 : x+27}" y="${(y1+y2)/2}" font-family="${FONT}" font-size="${fs}" fill="${dim}" transform="rotate(-90 ${left ? x-27 : x+27} ${(y1+y2)/2})" text-anchor="middle" dominant-baseline="central">${label}</text>`;
     };
     const isDIP = /^DIP/i.test(label), isQFN = pkg.sides === 4;
     const shoulderW = isDIP ? Math.min(pitch * .72, 1.55) * S : 0;
@@ -143,22 +143,22 @@ function footprintGroup(pkg, label, per, bx, by, S, colors = {}) {
     // so asymmetric packages (SOT-23-3: leads 2 pitches apart) measure
     // the real same-side spacing, not the underlying grid pitch.
     const botPos = k => posB ? posB[k] : k;
-    const pitchX0 = leadXb(0), pitchX1 = botN > 1 ? leadXb(1) : pitchX0;
-    const pitchVal = botN > 1 ? (botPos(1) - botPos(0)) * pitch : pitch;
+    const pitchX0 = leadXb(0), pitchX1 = pitchX0 + pitch * S;
+    const pitchVal = pitch;
     const dimY = by + bh + stub + 44, lastX = leadXb(botN - 1);
-    parts.push(`<g stroke="${dim}" stroke-width="1.4" stroke-dasharray="5 4">` +
-      ext(bx, by-leadLen-8, bx, by-leadLen-44) + ext(bx+bw, by-leadLen-8, bx+bw, by-leadLen-44) +   // length
-      ext(bx+bw+8, by, bx+bw+44, by) + ext(bx+bw+8, by+bh, bx+bw+44, by+bh) +                       // body width
-      (sameSpan ? "" : ext(bx-44, by-leadLen, bx-8, by-leadLen) +
-      ext(bx-44, by+bh+leadLen, bx-8, by+bh+leadLen)) +                                      // span
-      (botN > 1 ? ext(pitchX0, by+bh+stub+6, pitchX0, dimY-16) +
-                 ext(pitchX1, by+bh+stub+6, pitchX1, dimY-16) : "") +                         // pitch
-      ext(lastX-leadW*S/2, by+bh+stub+6, lastX-leadW*S/2, dimY-16) +
-      ext(lastX+leadW*S/2, by+bh+stub+6, lastX+leadW*S/2, dimY-16) +                             // lead width
+    parts.push(`<g stroke="${dim}" stroke-width="1.4">` +
+      ext(bx, by-leadLen, bx, by-leadLen-35) + ext(bx+bw, by-leadLen, bx+bw, by-leadLen-35) +   // length
+      ext(bx+bw, by, bx+bw+35, by) + ext(bx+bw, by+bh, bx+bw+35, by+bh) +                       // body width
+      (sameSpan ? "" : ext(bx-35, by-leadLen, bx, by-leadLen) +
+      ext(bx-35, by+bh+leadLen, bx, by+bh+leadLen)) +                                      // span
+      (botN > 1 ? ext(pitchX0, by+bh+stub, pitchX0, dimY-9) +
+                 ext(pitchX1, by+bh+stub, pitchX1, dimY-9) : "") +                         // pitch
+      ext(lastX-leadW*S/2, by+bh+stub, lastX-leadW*S/2, dimY-9) +
+      ext(lastX+leadW*S/2, by+bh+stub, lastX+leadW*S/2, dimY-9) +                             // lead width
       `</g>`);
     parts.push(hDim(bx, bx+bw, by-leadLen-30, bodyL + " mm"));               // length
-    parts.push(vDim(by, by+bh, bx+bw+34, bodyW + " mm"));                    // body width
-    if (!sameSpan) parts.push(vDim(by-leadLen, by+bh+leadLen, bx-34, span + " mm", true)); // incl. leads
+    parts.push(vDim(by, by+bh, bx+bw+30, bodyW + " mm"));                    // body width
+    if (!sameSpan) parts.push(vDim(by-leadLen, by+bh+leadLen, bx-30, span + " mm", true)); // incl. leads
     // pitch on the first pair of bottom leads, lead width on the last one
     const last = lastX, dimLineY = by + bh + stub + 30;
     const pitchCx = botN > 1 ? (pitchX0 + pitchX1) / 2 : 0;
