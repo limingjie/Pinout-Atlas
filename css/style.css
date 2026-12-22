@@ -398,3 +398,4 @@ details.step>*:last-child{margin-bottom:0!important}
 .fnRow{align-items:center}
 .fnRow .fnChip{display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box}
 .fnRow .fnChip:not(.badgeChip){height:22px}
+.fnRow .fnChip.spacer,.fnRow .fnChip.commentChip{min-width:80px;max-width:80px}
