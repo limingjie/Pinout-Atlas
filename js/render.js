@@ -389,7 +389,7 @@ export function renderSVG(state, opts = {}) {
     silk.map((m,i) => `<text x="${W/2}" y="${(midY + (i-(silk.length-1)/2)*silkFs*1.25 + silkFs*.36).toFixed(0)}" text-anchor="middle" font-family="${fontOf(state,'silk')}" font-weight="${boldOf(state,'silk','400')}" font-size="${silkFs.toFixed(0)}" fill="${silkFill(state)}">${esc(m)}</text>`).join("") +
     `</g>`);
   const footW = _bl * footScale + 150;
-  const footX = state.style?.footPos === "right" ? W - contentX - footW + 64 : contentX + 64;
+  const footX = state.style?.footPos === "right" ? W - contentX - footW : contentX;
   if (showFoot)
     out.push(footprintGroup(pkg, pkg.id || state.pkg, Math.max(1, Math.ceil((pkg.pins || half * 2) / 2)),
       footX, footY + 92, footScale,
