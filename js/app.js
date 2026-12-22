@@ -1,4 +1,4 @@
-import { PACKAGES, CATALOGUE, blankPart, pkgById, DEFAULT_SETS, GENERIC_EXAMPLE, normalizeState, activePins, pkgPinCount } from "./data.js";
+import { PACKAGES, blankPart, pkgById, DEFAULT_SETS, GENERIC_EXAMPLE, normalizeState, activePins, pkgPinCount } from "./data.js";
 import { renderSVG, renderPackagePreview, LEAD_COLORS, PKG_COLORS } from "./render.js";
 import { encodeState, decodeState } from "./codec.js";
 
