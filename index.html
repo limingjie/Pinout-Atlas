@@ -8,16 +8,27 @@
 <script>/* Editor theme before first paint: Light/Dark/Auto (localStorage uiTheme, default Auto) */
 try{var t=localStorage.getItem("uiTheme")||"auto";document.documentElement.dataset.themePref=t;
 document.documentElement.dataset.theme=t==="auto"?(matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light"):t;}catch(e){document.documentElement.dataset.theme="light"}</script>
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="icon" href="favicon-32.png" sizes="32x32" type="image/png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
 <header>
-  <div class="brand"><span class="badge">PINOUT</span> <strong>Atlas</strong></div>
-  <button id="themeBtn" type="button" title="Editor Theme: Auto (click for Light)" aria-pressed="false">◐ Auto</button>
-  <button id="densityBtn" type="button" title="Toggle compact / comfortable density">Compact</button>
-    <input id="query" type="search" placeholder="🔍 Highlight: name or set, e.g. UART, Timer…">
+  <div class="brand"><img class="brandIcon" src="favicon.svg" alt="" width="26" height="26"><span class="badge">PINOUT</span> <strong class="brandWord">Atlas</strong></div>
+  <span class="navDiv" aria-hidden="true"></span>
+  <div class="titleSpec" title="Part / Spec / Package">
+    <b id="navTitle">EXAMPLE</b>
+    <div class="navSpec" id="navSpec"></div>
+  </div>
+  <div class="navRight">
+    <button id="themeBtn" type="button" title="Editor Theme: Auto (click for Light)" aria-pressed="false">◐ Auto</button>
     <span id="examples"><button id="examplesBtn" type="button">Examples ▾</button><span id="examplesMenu" hidden></span></span>
-  <button id="panelBtn" type="button" title="Hide Configuration Panel (Ctrl/⌘+\)" aria-pressed="false">Hide Panel</button>
+    <input id="query" type="search" placeholder="🔍 Highlight: name or set, e.g. UART, Timer…">
+    <button id="densityBtn" type="button" title="Toggle compact / comfortable density">Compact</button>
+    <button id="panelBtn" type="button" title="Read-Only: distraction-free chart (Ctrl/⌘+\)" aria-pressed="false">👁 Read-Only</button>
+  </div>
+  <button id="editBtn" type="button" title="Back to Editor (Esc or Ctrl/⌘+\)">✎ Edit</button>
 </header>
 
 <main>
@@ -83,20 +94,20 @@ document.documentElement.dataset.theme=t==="auto"?(matchMedia("(prefers-color-sc
       <summary><span>5</span> Display</summary>
       <h3>Layout (pt)</h3>
       <div class="layoutChart">
-        <input class="sp posT" data-sp="0" value="50"><input class="sp posB" data-sp="2" value="50">
-        <input class="sp posL" data-sp="3" value="50" title="Side Margin (mirrored)"><span class="sp posR spMirror" id="spMirror" title="Side Margin (mirrored)">50</span>
+        <input class="sp posT" type="number" min="0" step="5" data-sp="0" value="50" title="Top Margin (pt)"><input class="sp posB" type="number" min="0" step="5" data-sp="2" value="50" title="Bottom Margin (pt)">
+        <input class="sp posL" type="number" min="0" step="5" data-sp="3" value="50" title="Side Margin (mirrored)"><span class="sp posR spMirror" id="spMirror" title="Side Margin (mirrored)">50</span>
         <div class="layoutInner">
           <div class="lsec" style="background:#a8d8ea">Title</div>
-          <div class="lgap"><input class="sp" data-sp="4" value="50"></div>
+          <div class="lgap"><input class="sp" type="number" min="0" step="5" data-sp="4" value="50" title="Title to Pinout Gap (pt)"></div>
           <div class="lsec" id="pinoutSec" style="background:#7fc8bc"><span class="lsecLabel">Pinout</span><button type="button" class="tog" data-show="bands" role="switch" aria-checked="true" title="Show/Hide Pin Bands"><span class="cap">Bands</span><span class="sw"></span></button></div>
-          <div class="lgap"><input class="sp" data-sp="5" value="50"></div>
+          <div class="lgap"><input class="sp" type="number" min="0" step="5" data-sp="5" value="50" title="Pinout to Footer Gap (pt)"></div>
           <div id="layoutRow" class="layoutFooter">
             <div id="pkgSec" class="lsec pkgSec" style="background:#f9e29c"><span class="full">Package</span><span class="abbr">Pkg</span><button type="button" class="tog" data-show="pkg" role="switch" aria-checked="true" title="Show/Hide Package"><span class="sw"></span></button></div>
             <div id="legendSec" class="lsec" style="background:#f7c59f"><span class="lsecLabel">Legend</span><button type="button" class="tog" data-show="legend" role="switch" aria-checked="true" title="Show/Hide Legend"><span class="sw"></span></button></div>
             <div id="specSec" class="lsec" style="background:#b5d99c"><span class="lsecLabel">Spec</span><button type="button" class="tog" data-show="spec" role="switch" aria-checked="true" title="Show/Hide Spec"><span class="sw"></span></button></div>
             <div class="sharedRow" id="sharedRow">
               <span class="pkgBtnWrap" id="pkgBtnWrap"><button id="footMove" title="Move Package to the Right">⇥</button></span>
-              <span class="lsBtns" id="legendGap"><button data-lpos="left" title="Legend/Spec Left">⇤</button><input class="sp" data-sp="6" value="25" title="Legend to Spec Gap"><button data-lpos="right" title="Legend/Spec Right">⇥</button></span>
+              <span class="lsBtns" id="legendGap"><button data-lpos="left" title="Legend/Spec Left">⇤</button><input class="sp" type="number" min="0" step="5" data-sp="6" value="25" title="Legend to Spec Gap"><button data-lpos="right" title="Legend/Spec Right">⇥</button></span>
             </div>
           </div>
         </div>
@@ -106,6 +117,11 @@ document.documentElement.dataset.theme=t==="auto"?(matchMedia("(prefers-color-sc
         <input type="range" id="footSlider" min="80" max="900" step="1" title="Package Size">
         <span class="num"><input type="number" id="footW" min="80" step="5" title="Package Size (pt)"><span class="muted">pt</span></span>
         <button id="footAuto" type="button" title="Auto = Chart Content Width / 6">Auto</button>
+      </div>
+      <div class="brandRow">
+        <span>Chart Brand</span>
+        <button type="button" class="tog brandTog" data-show="brand" role="switch" aria-checked="true" title="Show/Hide Pinout Atlas Brand on Chart"><span class="sw"></span></button>
+        <span class="muted">small “Pinout Atlas” at chart bottom centre, no URL</span>
       </div>
       <h3 class="fontsHead"><span>Fonts</span><span class="fontsBtns"><button id="localFonts" type="button" class="miniBtn" title="Load Fonts Installed on This Computer">System Fonts</button><button id="resetFonts" type="button" class="miniBtn" title="Reset Fonts to Defaults">Reset</button></span></h3>
       <div id="fontRows"></div>

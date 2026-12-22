@@ -428,11 +428,19 @@ export function renderSVG(state, opts = {}) {
   const specBlockH = specLines.length ? specFs + (specLines.length - 1) * specLineH : 0;
   const legendSpecH = legendH + (legendH && specBlockH ? SP[6] : 0) + specBlockH;
   const footerH = Math.max(footH, legendSpecH);
+  // Chart brand: small muted chip mark + "Pinout Atlas", bottom centre,
+  // no URL (Display toggle, default on). Font ~1.8% of chart width.
+  // Fits inside the existing bottom margin at default spacing, so the
+  // chart size does not change; only a too-small bottom margin grows,
+  // by exactly the shortfall.
+  const showBrand = state.showBrand !== false;
+  const brandFs = Math.max(18, Math.min(72, Math.round((contentW + sideMargin * 2) * 0.018)));
+  const brandExtra = showBrand ? Math.max(0, brandFs + 20 - SP[2]) : 0;
   // legend+spec block vertically centred in the footer area beside the
   // package (footer height = max(package, legend+spec), so this is 0
   // whenever legend+spec is the taller column)
   const legendSpecY = footY + (footerH - legendSpecH) / 2;
-  const H = Math.ceil(footerH ? footY + footerH + SP[2] : pinoutBottom + SP[2]);
+  const H = Math.ceil((footerH ? footY + footerH + SP[2] : pinoutBottom + SP[2]) + brandExtra);
   const out = [`<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">`,
     `<title>${esc(state.part)} pinout (${esc(state.pkg)})</title>`,
     `<rect width="${W}" height="${H}" fill="none"/>`, GRAD];
@@ -568,6 +576,19 @@ export function renderSVG(state, opts = {}) {
   const specAnchor = lpos === "left" ? "start" : lpos === "right" ? "end" : "middle";
   specLines.forEach((line, i) =>
     out.push(`<text x="${specX.toFixed(0)}" y="${(specTop + specFs * 0.72 + i * specLineH).toFixed(1)}" text-anchor="${specAnchor}" font-family="${fontOf(state,'spec')}" font-weight="${boldOf(state,'spec')}" font-size="${specFs}" fill="#111">${esc(line)}</text>`));
+  if (showBrand) { // centred as one unit: icon + gap + text (0.55em/char est.)
+    const fs = brandFs, totalW = fs * 8, x0 = W / 2 - totalW / 2;
+    const pb = Math.max(10, Math.min(34, (SP[2] + brandExtra - fs) / 2));
+    const y0 = H - pb - fs, k = fs / 64, c = "#90a4ae";
+    const r = (x, y, w, h, fill = c, extra = "") =>
+      `<rect x="${(x0 + x * k).toFixed(1)}" y="${(y0 + y * k).toFixed(1)}" width="${(w * k).toFixed(1)}" height="${(h * k).toFixed(1)}" fill="${fill}"${extra}/>`;
+    const pins = [15.5, 29.5, 43.5].map(v =>
+      r(v, 10, 5, 7) + r(v, 47, 5, 7) + r(10, v, 7, 5) + r(47, v, 7, 5)).join("");
+    out.push(`<g data-brand="1" opacity=".92">${pins}` +
+      r(17, 17, 30, 30, c, ` rx="${(4 * k).toFixed(1)}"`) +
+      `<circle cx="${(x0 + 24 * k).toFixed(1)}" cy="${(y0 + 24 * k).toFixed(1)}" r="${(4 * k).toFixed(1)}" fill="#fff"/>` +
+      `<text x="${(x0 + fs * 1.4).toFixed(1)}" y="${(y0 + fs / 2).toFixed(1)}" dominant-baseline="central" font-family="${FONT}" font-weight="600" font-size="${fs}" fill="${c}">Pinout Atlas</text></g>`);
+  }
   out.push("</svg>");
   // Crop: symmetric, side margin exactly spacing[3] on both sides.
   const cropX = contentX - sideMargin, cropW = W - cropX * 2;
@@ -577,6 +598,7 @@ export function renderSVG(state, opts = {}) {
     ` data-area-l="${areaL}" data-area-r="${areaR}" data-silk-fs="${Math.round(silkFs)}"` +
     (gndBottom ? ` data-pin0-cy="${gndCy.toFixed(1)}" data-pin0-band-top="${gndBandTop.toFixed(1)}"` : "") +
     ` data-footer-h="${footerH.toFixed(1)}" data-legend-spec-y="${legendSpecY.toFixed(1)}"` +
+    (showBrand ? ` data-brand-fs="${brandFs}"` : "") +
     ` data-legend-spec-h="${legendSpecH.toFixed(1)}">`;
   out.splice(2, 0, `<rect x="${cropX}" y="0" width="${cropW}" height="${H}" fill="#ffffff"/>`);
   return out.join("\n");

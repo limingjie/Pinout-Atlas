@@ -87,6 +87,12 @@ function syncRemapControl() {
 }
 function render() {
   snapshot();
+  // Nav mirrors the part live: title, then spec lines / package.
+  // The chart keeps its own big centred title (exports stand alone).
+  $("navTitle").textContent = state.part || "Untitled";
+  const specTxt = String(state.spec || "").split("\n").map(x => x.trim()).filter(Boolean).join(" / ");
+  $("navSpec").textContent = [specTxt, state.pkg].filter(Boolean).join(" · ");
+  document.title = `${state.part || "Untitled"} · ${state.pkg} — Pinout Atlas`;
   $("chart").innerHTML = renderSVG(state, { view, query });
   { // reflect computed geometry: auto footW, Package block proportion, silk size
     const svg = $("chart").querySelector("svg"), d = svg?.dataset || {};
@@ -867,7 +873,7 @@ function syncLayoutChart() {
   // Show/hide switches + hidden blocks + disabled dependents.
   const shown = { bands: state.showPinBands !== false,
     pkg: state.showFootprint !== false, legend: state.showLegend !== false,
-    spec: state.style?.showSpec !== false };
+    spec: state.style?.showSpec !== false, brand: state.showBrand !== false };
   document.querySelectorAll(".tog[data-show]").forEach(b =>
     b.setAttribute("aria-checked", String(!!shown[b.dataset.show])));
   $("pkgSec")?.classList.toggle("hiddenSec", !shown.pkg);
@@ -1007,6 +1013,7 @@ const SHOW_TOGGLES = {
   legend:[() => state.showLegend !== false, v => state.showLegend = v],
   spec:  [() => state.style?.showSpec !== false,
           v => (state.style = state.style || {}).showSpec = v],
+  brand: [() => state.showBrand !== false, v => state.showBrand = v],
 };
 document.querySelectorAll(".tog[data-show]").forEach(b =>
   b.addEventListener("click", () => {
@@ -1068,23 +1075,31 @@ $("copyMd").addEventListener("click", async () => {
   sp.addEventListener("lostpointercapture", end);
 }
 
-/* ---------- Header toggle: hide/show configuration panel ---------- */
+/* ---------- Read-Only: distraction-free chart ----------
+   Only nav title/spec + Edit remain; panel, splitter and header
+   controls hide. Panel width (--panelW) is untouched, so Edit
+   restores the exact editor layout. Esc or Ctrl/⌘+\\ exits;
+   Ctrl/⌘+\\ also enters. (Supersedes Hide Panel; its stored
+   panelHidden preference migrates to readOnly.) */
 {
-  const btn = $("panelBtn");
-  const apply = hidden => {
-    document.body.classList.toggle("panelHidden", hidden);
-    btn.textContent = hidden ? "Show Panel" : "Hide Panel";
-    btn.title = (hidden ? "Show" : "Hide") + " Configuration Panel (Ctrl/⌘+\\)";
-    btn.setAttribute("aria-pressed", String(hidden));
-    try { localStorage.setItem("panelHidden", hidden ? "1" : "0"); } catch {}
+  const btn = $("panelBtn"), edit = $("editBtn");
+  const apply = ro => {
+    document.body.classList.toggle("readOnly", ro);
+    btn.setAttribute("aria-pressed", String(ro));
+    try { localStorage.setItem("readOnly", ro ? "1" : "0");
+          localStorage.removeItem("panelHidden"); } catch {}
   };
-  apply(localStorage.getItem("panelHidden") === "1");
-  btn.addEventListener("click", () =>
-    apply(!document.body.classList.contains("panelHidden")));
+  apply((localStorage.getItem("readOnly") ??
+         localStorage.getItem("panelHidden")) === "1");
+  btn.addEventListener("click", () => apply(true));
+  edit.addEventListener("click", () => apply(false));
   document.addEventListener("keydown", e => {
     if ((e.ctrlKey || e.metaKey) && e.code === "Backslash") {
       e.preventDefault();
-      apply(!document.body.classList.contains("panelHidden"));
+      apply(!document.body.classList.contains("readOnly"));
+    } else if (e.key === "Escape" && document.body.classList.contains("readOnly")
+               && !document.querySelector(".blockPopup")) {
+      apply(false);
     }
   });
 }
