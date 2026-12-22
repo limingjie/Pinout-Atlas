@@ -257,7 +257,7 @@ export function renderSVG(state, opts = {}) {
   const footY = bodyBottom + SP2[5];
   const _n = s => parseFloat(String(s).match(/[\d.]+/)?.[0] || 0);
   const _bw = _n(pkg.body), _bl = parseFloat(String(pkg.body).match(/[\d.]+/g)?.[1] || _bw);
-  const footScale = Math.max(1, ((state.style?.footW || 600) - 150) / Math.max(_bl, 1));
+  const footScale = Math.max(1, ((state.style?.footW || 600) - 300) / Math.max(_bl, 1));
   const footH = showFoot ? Math.max(_n(pkg.span), _bw) * footScale + 150 : 0;
   const legendY = footY + 26;
   const specLineCount = state.style?.showSpec === false ? 0 : String(state.spec || "").split("\n").filter(s=>s.trim()).length;
@@ -394,7 +394,7 @@ export function renderSVG(state, opts = {}) {
     `<g transform="rotate(${(isQFN ? 45 : 0) + silkRot} ${W/2} ${midY})">` +
     silk.map((m,i) => `<text x="${W/2}" y="${(midY + (i-(silk.length-1)/2)*silkFs*1.25 + silkFs*.36).toFixed(0)}" text-anchor="middle" font-family="${fontOf(state,'silk')}" font-weight="${boldOf(state,'silk','400')}" font-size="${silkFs.toFixed(0)}" fill="${silkFill(state)}">${esc(m)}</text>`).join("") +
     `</g>`);
-  const footW = _bl * footScale + 150;
+  const footW = _bl * footScale + 300;
   const footX = state.style?.footPos === "right" ? W - contentX - footW : contentX;
   if (showFoot)
     out.push(footprintGroup(pkg, pkg.id || state.pkg, Math.max(1, Math.ceil((pkg.pins || half * 2) / 2)),
