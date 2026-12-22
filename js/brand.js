@@ -21,7 +21,11 @@ export function chipGroup(cx, cy, r, { ink = "#111820", blue = BRAND_BLUE, hole 
 // Approx bold-sans glyph advances (em) — wordmark only, letters placed
 // individually so the resistor/chip slots are exact.
 const ADV = { P: .66, N: .76, U: .76, T: .66, A: .72, t: .36, l: .28, a: .60, s: .55 };
-export const brandWidth = fs => fs * 7.12; // sum of advances + chip slot (was 7.02: right edge cropped)
+// Sum of advances + chip slot = 7.13em; reserve 7.32em so the final
+// "s" is never cropped by font-metric differences (nav viewBox was
+// 7.10em + 2px offset, clipping the s by ~1.5px at 22px).
+export const BRAND_W_EM = 7.32;
+export const brandWidth = fs => fs * BRAND_W_EM;
 
 export function brandGroup(x, base, fs, { ink = "#111820", blue = BRAND_BLUE, hole = "#ffffff" } = {}) {
   const cap = fs * 0.716, out = [];

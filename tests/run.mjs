@@ -438,6 +438,20 @@ await test("nav, favicon, native spinner statics", () => {
   for (const f of ["favicon.svg","favicon-32.png","apple-touch-icon.png"])
     assert(fs.existsSync(new URL("../" + f, import.meta.url)), f + " exists");
 });
+await test("unified block interaction statics: strips, Mickey ears, drag threshold", () => {
+  const js = fs.readFileSync(new URL("../js/app.js", import.meta.url), "utf8");
+  const css = fs.readFileSync(new URL("../css/style.css", import.meta.url), "utf8");
+  assert(js.includes("attachBlockInteraction"), "one interaction helper for pin + set blocks");
+  assert(js.includes("Math.hypot(e.clientX - press.x, e.clientY - press.y) < 4"),
+    "drag threshold 4px: press anywhere + move = move, release in place = click zone");
+  assert(!js.includes("dupBtn") && !js.includes("chip.draggable"),
+    "old corner buttons / native HTML5 drag removed");
+  assert(css.includes(".stripBlock .blkZone{top:0;width:18px;height:100%"),
+    "80x22 blocks: 18px overlay strips");
+  assert(css.includes(".badgeEars .blkZone{top:-8px;width:16px;height:16px;border-radius:50%"),
+    "badge: 16px Mickey ears straddling top corners");
+  assert(!/\.blkZone\{[^}]*transition/.test(css), "overlay instant, no animation");
+});
 
 /* ---- Stage 2: JSON v1 + p3 exhaustive round-trips ---- */
 const canonEq = (a, b, msg) =>

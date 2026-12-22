@@ -3,12 +3,12 @@ import { renderSVG, renderPackagePreview, LEAD_COLORS, PKG_COLORS } from "./rend
 import { encodeState, decodeState } from "./codec.js";
 import { canonicalizeState, jsonV1Text, parseJsonV1, migrateLegacyState, DEFAULT_SPACING } from "./format.js";
 import { THEMES } from "./themes.js";
-import { brandGroup } from "./brand.js";
+import { brandGroup, brandWidth } from "./brand.js";
 
 const $ = id => document.getElementById(id);
 { // B2 wordmark in nav (always, incl. Read-Only: it is our IP)
-  const fs = 22;
-  $("brandMark").innerHTML = `<svg viewBox="0 0 ${fs * 7.1} ${fs}" width="${fs * 7.1}" height="${fs}" font-family="system-ui,sans-serif" aria-hidden="true">` +
+  const fs = 22, w = brandWidth(fs) + 4; // 2px padding each side, s not cropped
+  $("brandMark").innerHTML = `<svg viewBox="0 0 ${w} ${fs}" width="${w}" height="${fs}" font-family="system-ui,sans-serif" aria-hidden="true">` +
     brandGroup(2, fs - 3, fs, { ink: "currentColor", hole: "var(--card)" }) + `</svg>`;
 }
 let state = canonicalizeState(structuredClone(GENERIC_EXAMPLE));
@@ -254,7 +254,7 @@ function openLibraryPopup(anchor) {
         state.sets.push(structuredClone(s));
         selectedSet = state.sets.length - 1;
         buildSets(); render();
-        const chip = $("setChips").children[selectedSet];
+        const chip = $("setChips").querySelector(`.setChip[data-i="${selectedSet}"]`);
         openSetPopup(selectedSet, chip, true);
       });
       grid.appendChild(b);
@@ -300,6 +300,112 @@ function openLibraryPopup(anchor) {
     pop.append(title, grid, sep, input, customNote, row, foot);
   });
 }
+
+/* ---------- Unified block interaction (pin blocks + function-set blocks) ----------
+   One rule everywhere (prototypes block-interaction / badge-ears, user
+   approved 2026-12-22 "ship it"):
+   - Press anywhere + move >= 4px = drag/move, even starting on the
+     duplicate/remove overlay. The threshold wins over the zone, so a
+     drag never duplicates/removes/edits.
+   - Release within 4px = click, zone decides: left duplicate, center
+     edit, right remove. 80x22 blocks: 18px overlay strips inside each
+     edge, shown instantly on hover/focus, no animation, label frozen.
+   - Badges (26x26): duplicate/remove are 16px "Mickey ears" straddling
+     the top corners, so the whole badge stays the edit/drag target.
+   - Keyboard: Enter edit, Ctrl/Cmd+D duplicate, Delete remove. */
+function clearDropMarks() {
+  document.querySelectorAll(".dropTarget,.dropBefore,.dropAfter")
+    .forEach(el => el.classList.remove("dropTarget", "dropBefore", "dropAfter"));
+}
+function attachBlockInteraction(el, { badge = false, canRemove = true,
+    edit, duplicate, remove, drop, dragOver } = {}) {
+  el.classList.add("blkInteract", badge ? "badgeEars" : "stripBlock");
+  if (!canRemove) el.classList.add("noRemove");
+  for (const [cls, glyph] of [["dup", "⧉"], ["del", "×"]]) {
+    const z = document.createElement("span");
+    z.className = "blkZone " + cls; z.textContent = glyph;
+    z.setAttribute("aria-hidden", "true");
+    el.appendChild(z);
+  }
+  const zoneOf = e => {
+    const zoneEl = e.target.closest?.(".blkZone");
+    if (badge) return zoneEl ? (zoneEl.classList.contains("dup") ? "dup" : "del") : "center";
+    const r = el.getBoundingClientRect(), x = e.clientX - r.left;
+    if (x < 18) return "dup";
+    if (canRemove && x > r.width - 18) return "del";
+    return "center";
+  };
+  let press = null;
+  const cleanup = () => {
+    press?.ghost?.remove();
+    el.classList.remove("dragSource");
+    document.body.classList.remove("blockDragging");
+    clearDropMarks();
+    press = null;
+  };
+  el.addEventListener("pointerdown", e => {
+    if (e.button !== 0 || press) return;
+    const r = el.getBoundingClientRect();
+    press = { id: e.pointerId, x: e.clientX, y: e.clientY, zone: zoneOf(e),
+      dx: e.clientX - r.left, dy: e.clientY - r.top, w: r.width, h: r.height,
+      active: false, ghost: null, cancelled: false };
+    try { el.setPointerCapture(e.pointerId); } catch {}
+    el.focus?.({ preventScroll: true });
+    e.preventDefault(); // no text selection / native drag; click handled on release
+  });
+  el.addEventListener("pointermove", e => {
+    if (!press || e.pointerId !== press.id || press.cancelled) return;
+    if (!press.active) {
+      if (Math.hypot(e.clientX - press.x, e.clientY - press.y) < 4) return;
+      press.active = true;
+      closePopup();
+      const ghost = el.cloneNode(true);
+      ghost.classList.add("blkGhost"); ghost.classList.remove("sel");
+      ghost.removeAttribute("id");
+      ghost.style.width = press.w + "px"; ghost.style.height = press.h + "px";
+      document.body.appendChild(ghost);
+      press.ghost = ghost;
+      el.classList.add("dragSource");
+      document.body.classList.add("blockDragging");
+    }
+    press.ghost.style.left = (e.clientX - press.dx) + "px";
+    press.ghost.style.top = (e.clientY - press.dy) + "px";
+    dragOver?.(e.clientX, e.clientY);
+  });
+  const finish = (e, cancelled) => {
+    if (!press || e.pointerId !== press.id) return;
+    const was = press;
+    cleanup();
+    if (cancelled || was.cancelled) return;
+    if (!was.active) {
+      if (was.zone === "dup") duplicate?.();
+      else if (was.zone === "del") remove?.();
+      else edit?.();
+    } else drop?.(e.clientX, e.clientY);
+  };
+  el.addEventListener("pointerup", e => finish(e, false));
+  el.addEventListener("pointercancel", e => finish(e, true));
+  el.addEventListener("keydown", e => {
+    if (e.key === "Escape" && press?.active) {
+      press.cancelled = true; cleanup(); e.preventDefault(); e.stopPropagation();
+    } else if (e.key === "Enter") {
+      e.preventDefault(); e.stopPropagation(); edit?.();
+    } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "d") {
+      e.preventDefault(); e.stopPropagation(); duplicate?.();
+    } else if (e.key === "Delete" && canRemove) {
+      e.preventDefault(); e.stopPropagation(); remove?.();
+    }
+  });
+  // Pointer clicks are handled on pointerup above; only keyboard
+  // activation (detail 0, e.g. Space on a <button> set block) edits here.
+  el.addEventListener("click", e => { if (e.detail === 0) edit?.(); });
+}
+function chipLabel(text) {
+  const t = document.createElement("span");
+  t.className = "chipLabel"; t.textContent = text;
+  return t;
+}
+
 function buildSets() {
   if (!state.sets?.length) state.sets = structuredClone(DEFAULT_SETS);
   selectedSet = Math.min(selectedSet, state.sets.length - 1);
@@ -309,9 +415,58 @@ function buildSets() {
     if (!used.has(set.name) && i !== selectedSet) return;
     const b = document.createElement("button");
     b.type = "button"; b.className = "setChip" + (i === selectedSet ? " sel" : "");
-    b.style.background = set.bg; b.style.color = set.fg; b.textContent = set.name;
-    b.title = "Click to edit set";
-    b.addEventListener("click", () => { selectedSet = i; buildSets(); openSetPopup(i, $("setChips").children[i]); });
+    b.dataset.i = i;
+    b.style.background = set.bg; b.style.color = set.fg;
+    b.appendChild(chipLabel(set.name));
+    b.title = `${set.name} set — center click edit · drag to reorder (legend order) · left duplicate · right remove`;
+    b.setAttribute("aria-label", b.title);
+    const refocus = () => requestAnimationFrame(() =>
+      wrap.querySelector(`.setChip[data-i="${selectedSet}"]`)?.focus({ preventScroll: true }));
+    attachBlockInteraction(b, {
+      canRemove: state.sets.length > 1,
+      edit: () => { selectedSet = i; buildSets();
+        openSetPopup(i, wrap.querySelector(`.setChip[data-i="${i}"]`)); },
+      duplicate: () => {
+        let name = `${set.name} copy`, n = 2;
+        while (state.sets.some(x => x.name === name)) name = `${set.name} copy ${n++}`;
+        state.sets.splice(i + 1, 0, { ...set, name });
+        selectedSet = i + 1;
+        buildSets(); buildPins(); render(); refocus();
+      },
+      remove: () => {
+        if (state.sets.length <= 1) return;
+        const [gone] = state.sets.splice(i, 1);
+        for (const pin of state.pins) for (const blk of pin.rows.flat())
+          if (blk.cat === gone.name) blk.cat = state.sets[0].name;
+        selectedSet = Math.min(i, state.sets.length - 1);
+        closePopup(); buildSets(); buildPins(); render(); refocus();
+      },
+      dragOver: (x, y) => {
+        clearDropMarks();
+        const t = document.elementFromPoint(x, y)?.closest?.(".setChip[data-i]");
+        if (t && t !== b) {
+          const r = t.getBoundingClientRect();
+          t.classList.add(x < r.left + r.width / 2 ? "dropBefore" : "dropAfter");
+        } else if (document.elementFromPoint(x, y)?.closest?.("#setChips"))
+          wrap.classList.add("dropTarget");
+      },
+      drop: (x, y) => {
+        const t = document.elementFromPoint(x, y)?.closest?.(".setChip[data-i]");
+        let at;
+        if (t && t !== b) {
+          const r = t.getBoundingClientRect();
+          at = +t.dataset.i + (x < r.left + r.width / 2 ? 0 : 1);
+        } else if (document.elementFromPoint(x, y)?.closest?.("#setChips"))
+          at = state.sets.length;
+        else return; // dropped outside: cancel, nothing moves
+        const selectedObj = state.sets[selectedSet];
+        const [moved] = state.sets.splice(i, 1);
+        if (i < at) at--;
+        state.sets.splice(at, 0, moved);
+        selectedSet = state.sets.indexOf(selectedObj);
+        buildSets(); render(); refocus();
+      },
+    });
     wrap.appendChild(b);
   });
   const add = document.createElement("button");
@@ -488,19 +643,22 @@ function openBlockPopup(pin, ri, ci, block, anchor, startType, initLabel) {
     paint();
   });
 }
-function dropBlock(e, pin, ri, ci) {
-  const d = JSON.parse(e.dataTransfer.getData("text/plain"));
-  const from = state.pins.find(p => p.n === d.pin);
-  if (!from) return;
-  const [moved] = from.rows[d.ri].splice(d.ci, 1);
-  if (!moved) return;
-  const row = pin.rows[ri];
-  row.splice(Math.min(ci, row.length), 0, moved);
-  // badges only at the beginning, comment only at the end
-  const sorted = [...row.filter(b => b.badge),
-                  ...row.filter(b => !b.badge && !b.comment),
+function sortRow(row) {
+  // badges (and badge spacers) only at the beginning, comment only at the end
+  const sorted = [...row.filter(b => b.badge || b.badgeSpacer),
+                  ...row.filter(b => !b.badge && !b.badgeSpacer && !b.comment),
                   ...row.filter(b => b.comment)];
   row.length = 0; row.push(...sorted);
+}
+function moveBlock(fromPin, fromRi, fromCi, toPin, toRi, toCi) {
+  const fromRow = fromPin.rows[fromRi], row = toPin.rows[toRi];
+  if (!fromRow?.[fromCi] || !row) return;
+  const [moved] = fromRow.splice(fromCi, 1);
+  let at = Math.min(toCi, row.length);
+  if (fromRow === row && fromCi < at) at--;
+  row.splice(at, 0, moved);
+  sortRow(row);
+  caret = { pin: toPin.n, ri: toRi, ci: row.indexOf(moved) + 1 };
   buildPins(); render();
 }
 function buildPins() {
@@ -527,6 +685,7 @@ function buildPins() {
     pin.rows.forEach((row, ri) => {
       const rowEl = document.createElement("div");
       rowEl.className = "fnRow";
+      rowEl.dataset.pin = pin.n; rowEl.dataset.ri = ri;
       const badgeCol = document.createElement("span"); badgeCol.className = "badgeCol";
       badgeCol.style.flexBasis = (badgeReserve * 30 - 4) + "px";
       if (badgeReserve) rowEl.appendChild(badgeCol);
@@ -542,54 +701,80 @@ function buildPins() {
           badgeCol.append(e); return; }
         const ci = row.indexOf(block);
         const chip = document.createElement("span");
-        chip.dataset.ci = ci;
-        chip.draggable = true;
+        chip.dataset.ci = ci; chip.dataset.pin = pin.n; chip.dataset.ri = ri;
+        chip.tabIndex = 0;
+        const isBadge = !!(block.badge || block.badgeSpacer);
+        let label;
         if (block.badge || block.comment) {
           chip.className = "fnChip " + (block.badge ? "badgeChip" : "commentChip");
-          chip.title = block.badge ? "Badge (row beginning only) — click to edit"
-                                   : "Comment (row end only) — click to edit";
-          if (block.badge && block.cat) { const s = setOf(block.cat);
-            chip.style.background = s.bg; chip.style.color = s.fg; }
-          chip.innerHTML = `${block.badge || block.comment}<button type="button" class="dupBtn" title="Duplicate">⧉</button><button type="button" title="Remove">×</button>`;
-          chip.addEventListener("click", e => {
-            if (e.target.tagName === "BUTTON") return;
-            openBlockPopup(pin, ri, ci, block, chip);
-          });
+          if (block.badge && block.cat) { const st = setOf(block.cat);
+            chip.style.background = st.bg; chip.style.color = st.fg; }
+          label = block.badge || block.comment;
         } else if (block.badgeSpacer) {
           chip.className = "fnChip badgeChip badgeSpacerChip";
-          chip.title = "Badge spacer — drag to move, click to edit";
-          chip.innerHTML = `␣<button type="button" class="dupBtn" title="Duplicate">⧉</button><button type="button" title="Remove">×</button>`;
-          chip.addEventListener("click", e => {
-            if (e.target.tagName === "BUTTON") return;
-            openBlockPopup(pin, ri, ci, block, chip);
-          });
+          label = "␣";
         } else if (block.spacer) {
-          chip.className = "fnChip spacer"; chip.title = "Spacer — drag to move";
-          chip.innerHTML = `␣<button type="button" class="dupBtn" title="Duplicate">⧉</button><button type="button" title="Remove spacer">×</button>`;
+          chip.className = "fnChip spacer";
+          label = "␣";
         } else {
-          const set = setOf(block.cat);
+          const st = setOf(block.cat);
           chip.className = "fnChip" + (block.kind === "r" ? " remap" : "");
-          chip.style.background = set.bg; chip.style.color = set.fg;
-          chip.title = `${block.cat} — click to edit · drag to move`;
-          chip.innerHTML = `${block.label}<button type="button" class="dupBtn" title="Duplicate">⧉</button><button type="button" title="Remove">×</button>`;
-          chip.addEventListener("click", e => {
-            if (e.target.tagName === "BUTTON") return;
-            openBlockPopup(pin, ri, ci, block, chip);
-          });
+          chip.style.background = st.bg; chip.style.color = st.fg;
+          label = block.label;
         }
-        chip.querySelector(".dupBtn").addEventListener("click", e => {
-          e.stopPropagation();
-          row.splice(ci + 1, 0, JSON.parse(JSON.stringify(block)));
-          buildPins(); render(); });
-        chip.querySelector("button:not(.dupBtn)").addEventListener("click", () => {
-          row.splice(ci, 1); buildPins(); render(); });
-        chip.addEventListener("click", () => { caret = { pin: pin.n, ri, ci: ci + 1 }; });
-        chip.addEventListener("dragstart", e =>
-          e.dataTransfer.setData("text/plain", JSON.stringify({ pin: pin.n, ri, ci })));
-        chip.addEventListener("dragover", e => e.preventDefault());
-        chip.addEventListener("drop", e => {
-          e.preventDefault(); e.stopPropagation();
-          dropBlock(e, pin, ri, ci);
+        chip.appendChild(chipLabel(label));
+        chip.title = isBadge
+          ? `${label} badge — click edit · drag move · left ear duplicate · right ear remove`
+          : `${block.cat ? block.cat + " " : ""}${label} — center click edit · drag move · left duplicate · right remove`;
+        chip.setAttribute("aria-label", chip.title);
+        const refocusAt = (n, r2, c2) => requestAnimationFrame(() =>
+          document.querySelector(
+            `.fnChip[data-pin="${n}"][data-ri="${r2}"][data-ci="${c2}"]`)
+            ?.focus({ preventScroll: true }));
+        const dropTargetAt = (x, y) => {
+          const t = document.elementFromPoint(x, y);
+          const rowEl = t?.closest?.(".fnRow");
+          if (!rowEl) return null;
+          const toPin = state.pins.find(p2 => p2.n === +rowEl.dataset.pin);
+          const toRi = +rowEl.dataset.ri;
+          if (!toPin?.rows[toRi]) return null;
+          const over = t.closest(".fnChip[data-ci]");
+          let toCi = toPin.rows[toRi].length;
+          if (over && rowEl.contains(over)) {
+            const r = over.getBoundingClientRect();
+            toCi = +over.dataset.ci + (x < r.left + r.width / 2 ? 0 : 1);
+          }
+          return { rowEl, over, toPin, toRi, toCi };
+        };
+        attachBlockInteraction(chip, {
+          badge: isBadge,
+          edit: () => { caret = { pin: pin.n, ri, ci: ci + 1 };
+            openBlockPopup(pin, ri, ci, block, chip); },
+          duplicate: () => {
+            row.splice(ci + 1, 0, structuredClone(block));
+            caret = { pin: pin.n, ri, ci: ci + 2 };
+            buildPins(); render(); refocusAt(pin.n, ri, ci + 1);
+          },
+          remove: () => {
+            row.splice(ci, 1);
+            caret = { pin: pin.n, ri, ci };
+            buildPins(); render();
+            refocusAt(pin.n, ri, Math.min(ci, row.length - 1));
+          },
+          dragOver: (x, y) => {
+            clearDropMarks();
+            const d = dropTargetAt(x, y);
+            if (!d) return;
+            d.rowEl.classList.add("dropTarget");
+            if (d.over && d.over !== chip) {
+              const r = d.over.getBoundingClientRect();
+              d.over.classList.add(x < r.left + r.width / 2 ? "dropBefore" : "dropAfter");
+            }
+          },
+          drop: (x, y) => {
+            const d = dropTargetAt(x, y);
+            if (d) moveBlock(pin, ri, ci, d.toPin, d.toRi, d.toCi);
+          },
         });
         (block.badge||block.badgeSpacer?badgeCol:funcWrap).appendChild(chip);
       });
@@ -627,7 +812,8 @@ function buildPins() {
         const nl = document.createElement("span");
         nl.className = "fnChip newlineChip"; nl.textContent = "↵";
         nl.title = "Newline — click × to join next row";
-        const x = document.createElement("button"); x.textContent = "×"; x.className = "dupBtn";
+        const x = document.createElement("span"); x.textContent = "×";
+        x.className = "blkZone del earOnly"; x.title = "Join next row";
         x.addEventListener("click", ev => { ev.stopPropagation();
           row.push(...pin.rows[ri + 1]); pin.rows.splice(ri + 1, 1); buildPins(); render(); });
         nl.appendChild(x); funcWrap.appendChild(nl);
@@ -650,8 +836,6 @@ function buildPins() {
              bottom: e.clientY, width: 0, height: 0 }) };
         openBlockPopup(pin, ri, row.length, null, pt);
       });
-      rowEl.addEventListener("dragover", e => e.preventDefault());
-      rowEl.addEventListener("drop", e => { e.preventDefault(); dropBlock(e, pin, ri, row.length); });
       funcWrap.appendChild(tools);
       rowsWrap.appendChild(rowEl);
     });

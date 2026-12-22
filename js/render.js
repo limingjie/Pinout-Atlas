@@ -553,7 +553,7 @@ export function renderSVG(state, opts = {}) {
   const brandAvail = brandLeftTitle
     ? brandBoundR - (contentX + titleW + 48)
     : (W / 2 - titleW / 2 - 48) - brandBoundL;
-  const brandFs = Math.max(12, Math.min(titleFs * 0.42, brandAvail / 7.12));
+  const brandFs = Math.max(12, Math.min(titleFs * 0.42, brandAvail / brandWidth(1)));
   const brandX = brandLeftTitle ? brandBoundR - brandWidth(brandFs) : brandBoundL;
   // legend+spec block vertically centred in the footer area beside the
   // package (footer height = max(package, legend+spec), so this is 0
