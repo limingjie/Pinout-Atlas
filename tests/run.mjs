@@ -150,7 +150,7 @@ await test("grayed-out pins beyond package count do not affect chart", async () 
   const q16 = structuredClone(q); q16.pins = q16.pins.slice(0, 16);
   assert.equal(renderSVG(q), renderSVG(q16), "QFN chart identical");
 });
-await test("alignment geometry: margins, package width, legend area, top-align", () => {
+await test("alignment geometry: margins, package width, legend area, vertical centre", () => {
   const attr = (svg, k) => +svg.match(new RegExp(`data-${k}="([\\d.-]+)"`))[1];
   for (const part of [...CATALOGUE, GENERIC_EXAMPLE])
     for (const footPos of ["left", "right"])
@@ -174,9 +174,14 @@ await test("alignment geometry: margins, package width, legend area, top-align",
         assert.equal(cx - cropX, 50, tag + " left margin = spacing");
         assert.equal(cropX + cropW - (W - cx), 50, tag + " right margin = spacing");
         const footY = attr(svg, "foot-y");
+        const footerH = attr(svg, "footer-h"), lsY = attr(svg, "legend-spec-y"),
+              lsH = attr(svg, "legend-spec-h");
+        // legend+spec block centre = footer centre
+        assert(Math.abs((lsY + lsH / 2) - (footY + footerH / 2)) < 1,
+          tag + " legend+spec vertically centred in footer");
         const legendY = Math.min(...[...svg.matchAll(/<rect x="[\d.]+" y="([\d.]+)" width="132"/g)]
           .map(m => +m[1]).filter(y => y >= footY - 1));
-        assert(Math.abs(legendY - footY) < 1, tag + " legend top-aligns with package");
+        assert(Math.abs(legendY - lsY) < 1, tag + " first legend row at block top");
       }
 });
 await test("right-margin spacing slot is legacy/ignored (mirrored side margin)", () => {

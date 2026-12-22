@@ -66,3 +66,4 @@ Recorded 2026-12-21. Check this file before changing UI behavior.
 - Header Hide/Show Panel toggle (2026-12-22): hides right configuration panel + splitter, chart full width; state in localStorage `panelHidden`, shortcut Ctrl/⌘+\\; splitter width (--panelW) preserved.
 
 - Legend/spec align buttons always work: left/right = edges of beside-package area, neither = centre; no same-side-as-package restriction (2026-12-22).
+- Legend/spec vertically centred (2026-12-22): legend+spec block is vertically centred in the footer area beside the package (footer height still max(package, legend+spec)); supersedes the top-align rule from the alignment geometry pass above. Horizontal left/centre/right alignment within the beside-package area unchanged.

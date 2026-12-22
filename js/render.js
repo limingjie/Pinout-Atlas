@@ -380,7 +380,7 @@ export function renderSVG(state, opts = {}) {
   const footK = footW / box.width;
   const footH = showFoot ? box.height * footK : 0;
   const footX = state.style?.footPos === "right" ? W - contentX - footW : contentX;
-  // legend/spec live beside the package, top-aligned with it
+  // legend/spec live beside the package, vertically centred in the footer
   const usedCats = new Set();
   for (const pin of active) for (const ln of linesOf(pin))
     for (const fn of ln.fns) if (!fn.spacer) usedCats.add(fn.cat);
@@ -398,6 +398,10 @@ export function renderSVG(state, opts = {}) {
   const specBlockH = specLines.length ? specFs + (specLines.length - 1) * specLineH : 0;
   const legendSpecH = legendH + (legendH && specBlockH ? SP[6] : 0) + specBlockH;
   const footerH = Math.max(footH, legendSpecH);
+  // legend+spec block vertically centred in the footer area beside the
+  // package (footer height = max(package, legend+spec), so this is 0
+  // whenever legend+spec is the taller column)
+  const legendSpecY = footY + (footerH - legendSpecH) / 2;
   const H = Math.ceil(footerH ? footY + footerH + SP[2] : bandBottom + SP[2]);
   const out = [`<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">`,
     `<title>${esc(state.part)} pinout (${esc(state.pkg)})</title>`,
@@ -498,8 +502,9 @@ export function renderSVG(state, opts = {}) {
       footprintGroup(pkg, pkg.id || state.pkg, Math.max(1, Math.ceil((pkg.pins || half * 2) / 2)),
         box.left, box.top, box.S,
         { lead:leadFill(state), pkg:pkgFill(state), silk:silkFill(state) }) + "</g>");
-  // Legend/spec: beside the package, top-aligned with it; left origin and
-  // right edge are the exact content edges, centre is the beside-area centre.
+  // Legend/spec: beside the package, vertically centred in the footer;
+  // left origin and right edge are the exact content edges, centre is the
+  // beside-area centre.
   const lpos = state.style?.legendPos || "centre";
   items.forEach((it, i) => {
     const row = Math.floor(i / perRow), col = i % perRow;
@@ -507,13 +512,13 @@ export function renderSVG(state, opts = {}) {
     const rowW = rowCount * PITCH() - GAP;
     const x = (lpos === "left" ? areaL : lpos === "right" ? areaR - rowW
                                : areaL + Math.max(0, (areaW - rowW) / 2)) + col * PITCH();
-    const y = footY + row * (CHIP_H + GAP), cy = y + CHIP_H / 2;
+    const y = legendSpecY + row * (CHIP_H + GAP), cy = y + CHIP_H / 2;
     out.push(it.remap
       ? `<rect x="${x.toFixed(0)}" y="${y.toFixed(0)}" width="${CHIP_W}" height="${CHIP_H}" rx="9" fill="#fff" stroke="#222" stroke-width="2.5" stroke-dasharray="7 5"/>` +
         `<text x="${(x+CHIP_W/2).toFixed(0)}" y="${(cy+40*.36).toFixed(1)}" text-anchor="middle" font-family="${FONT}" font-size="40" fill="#111">Remap</text>`
       : chip(x, cy, it, false));
   });
-  const specTop = footY + (legendH ? legendH + SP[6] : 0);
+  const specTop = legendSpecY + (legendH ? legendH + SP[6] : 0);
   const specX = lpos === "left" ? areaL : lpos === "right" ? areaR : (areaL + areaR) / 2;
   const specAnchor = lpos === "left" ? "start" : lpos === "right" ? "end" : "middle";
   specLines.forEach((line, i) =>
@@ -524,7 +529,9 @@ export function renderSVG(state, opts = {}) {
   out[0] = `<svg xmlns="http://www.w3.org/2000/svg" width="${cropW}" height="${H}" viewBox="${cropX} 0 ${cropW} ${H}"` +
     ` data-content-x="${contentX}" data-content-w="${contentW}" data-foot-w="${footW}"` +
     ` data-foot-x="${footX}" data-foot-y="${footY.toFixed(1)}" data-foot-box-w="${box.width.toFixed(1)}"` +
-    ` data-area-l="${areaL}" data-area-r="${areaR}" data-silk-fs="${Math.round(silkFs)}">`;
+    ` data-area-l="${areaL}" data-area-r="${areaR}" data-silk-fs="${Math.round(silkFs)}"` +
+    ` data-footer-h="${footerH.toFixed(1)}" data-legend-spec-y="${legendSpecY.toFixed(1)}"` +
+    ` data-legend-spec-h="${legendSpecH.toFixed(1)}">`;
   out.splice(2, 0, `<rect x="${cropX}" y="0" width="${cropW}" height="${H}" fill="#ffffff"/>`);
   return out.join("\n");
 }
