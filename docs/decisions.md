@@ -60,3 +60,4 @@ Recorded 2026-12-21. Check this file before changing UI behavior.
 - Edit caret takes no layout space: absolute overlay between blocks, anchored on the actual block chips (badges are inside the badge column, so row child indices are not row indices); height matches the block line it is on, including wrapped rows.
 - Labels shown exactly as entered; never auto-convert to upper case.
 - Function Sets section shows only sets the part uses (plus the selected one).
+- Test real page with Playwright headless Chromium (/tmp/pwvenv), not user's browser.
