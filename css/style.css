@@ -433,3 +433,7 @@ input.badgeInput{border-radius:5px!important;width:auto!important;height:auto!im
 .layoutChart{padding:34px 30px}
 .layoutChart input.sp{width:58px}
 #footW{width:58px}
+.layoutChart{background:#eceff1;padding:24px}
+.layoutInner{background:#fff;padding:3px}
+.layoutChart input.sp,.layoutChart button{width:42px;height:22px}
+.posT{top:1px}.posB{bottom:1px}.posL{left:-10px}.posR{right:-10px}

@@ -636,15 +636,14 @@ function buildEditor() {
   $("leadColor").value = state.style?.leadColor || "Silver";
   $("pkgColor").value = state.style?.pkgColor || "Black";
   $("showSpec").checked = state.style?.showSpec !== false;
-  $("footLeft").classList.toggle("on", state.style?.footPos !== "right");
-  $("footRight").classList.toggle("on", state.style?.footPos === "right");
+  syncLayoutChart();
   document.querySelectorAll("[data-lpos]").forEach(b =>
     b.classList.toggle("on", b.dataset.lpos === (state.style?.legendPos || "centre")));
   growSpec(); buildFontRows();
   $("chipW").value = state.style?.chipW || 132;
   { const sp = state.style?.spacing || [50,50,50,50,50,50,25];
-    document.querySelectorAll("[data-sp]").forEach(x => x.value = sp[+x.dataset.sp] + " pt");
-    $("footW").value = (state.style?.footW || 600) + " pt"; }
+    document.querySelectorAll("[data-sp]").forEach(x => x.value = sp[+x.dataset.sp]);
+    $("footW").value = state.style?.footW || 600; }
   $("chipH").value = state.style?.chipH || 54;
   syncCustomPkg();
   buildSets(); buildPins(); render();
@@ -770,11 +769,17 @@ $("resetFonts").addEventListener("click", () => {
   if (state.style) for (const k of ["fonts","bold","titleFs","blockFs","specFs","silkFs","blockFont"])
     delete state.style[k];
   buildFontRows(); render(); });
-$("footLeft").addEventListener("click", () => setLayout("footPos","left"));
-$("footRight").addEventListener("click", () => setLayout("footPos","right"));
+$("footMove").addEventListener("click", () => setLayout("footPos", state.style?.footPos === "right" ? "left" : "right"));
 document.querySelectorAll("[data-lpos]").forEach(b =>
   b.addEventListener("click", () => setLayout("legendPos",
     state.style?.legendPos === b.dataset.lpos ? "centre" : b.dataset.lpos)));
+function syncLayoutChart() {
+  const right = state.style?.footPos === "right", row = $("layoutRow"), pkg = $("pkgSec");
+  if (row && pkg) right ? row.appendChild(pkg) : row.prepend(pkg);
+  const mv = $("footMove"); if (mv) mv.textContent = right ? "◧" : "◨";
+  const align = state.style?.legendPos || "centre";
+  for (const id of ["legendSec","specSec"]) { const el = $(id); if (el) el.style.textAlign = align === "centre" ? "center" : align; }
+}
 function setLayout(key, val) {
   (state.style = state.style || {})[key] = val;
   // package chart and legend+spec never share a side
@@ -782,8 +787,7 @@ function setLayout(key, val) {
     state.style.legendPos = "centre";
   if (state.style.footPos === "right" && state.style.legendPos === "right")
     state.style.legendPos = "centre";
-  $("footLeft").classList.toggle("on", state.style.footPos !== "right");
-  $("footRight").classList.toggle("on", state.style.footPos === "right");
+  syncLayoutChart();
   document.querySelectorAll("[data-lpos]").forEach(b => {
     b.classList.toggle("on", b.dataset.lpos === (state.style.legendPos || "centre"));
     b.disabled = (state.style.footPos !== "right" && b.dataset.lpos === "left") ||
@@ -861,7 +865,7 @@ document.querySelectorAll("[data-sp]").forEach(inp => inp.addEventListener("inpu
   const v = parseFloat(inp.value) || 0, i = +inp.dataset.sp;
   st.spacing[i] = v;
   if (i === 1 || i === 3) { st.spacing[1] = st.spacing[3] = v;
-    document.querySelectorAll("[data-sp='1'],[data-sp='3']").forEach(x => x.value = v + " pt"); }
+    document.querySelectorAll("[data-sp='1'],[data-sp='3']").forEach(x => x.value = v); }
   render(); }));
 for (const [id, key] of [["chipW","chipW"],["chipH","chipH"]])
   $(id).addEventListener("input", e => {
