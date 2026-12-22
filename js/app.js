@@ -270,12 +270,6 @@ function openBlockPopup(pin, ri, ci, block, anchor, startType, initLabel) {
       b.className = "popType " + SAMPLES[t][1]; b.dataset.type = t;
       b.textContent = SAMPLES[t][0];
       b.title = t === "badgeSpacer" ? "Badge Spacer" : t[0].toUpperCase() + t.slice(1);
-      if (t === "badgeSpacer" && !block) {
-        const reserve = Math.max(0, ...activePins(state).flatMap(p =>
-          p.rows.map(r => r.filter(x => x.badge).length)));
-        const run = pin.rows[ri].filter(x => x.badge || x.badgeSpacer).length;
-        if (run >= reserve) { b.disabled = true; b.title = "Badge Spacer (only in an empty reserve slot)"; }
-      }
       b.addEventListener("click", () => { type = t; paint(); input.focus(); });
       types.appendChild(b);
     }
