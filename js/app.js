@@ -658,7 +658,7 @@ function buildFontRows() {
     const row = document.createElement("div"); row.className = "row fontRow";
     const name = document.createElement("span"); name.className = "muted"; name.textContent = label;
     const font = document.createElement("select"); font.className = "fontSel";
-    const cur = state.style?.fonts?.[key] || (key === "block" ? (state.style?.blockFont || "Mono") : "Condensed");
+    const cur = state.style?.fonts?.[key] || (key === "block" ? (state.style?.blockFont || "Mono") : "Sans");
     const names = FONT_PRESETS.includes(cur) ? FONT_PRESETS : [cur, ...FONT_PRESETS];
     font.innerHTML = names.map(f =>
       `<option ${f===cur?"selected":""} style="font-family:'${f.replace(/'/g,"")}'">${f}</option>`).join("");

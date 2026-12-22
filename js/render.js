@@ -3,7 +3,7 @@
 // anchored on one sub-row, rich-text chips, badges, dimension inset, legend.
 import { pkgById, DEFAULT_SETS, normalizeState, activePins } from "./data.js";
 
-const FONT = "'Noto Sans Condensed','Arial Narrow',sans-serif";
+const FONT = "'Noto Sans','Helvetica Neue',Arial,sans-serif";
 const MONO = "'DejaVu Sans Mono',monospace";
 const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 // One uniform block size for every pin function (legend included).
@@ -195,7 +195,7 @@ export function renderPackagePreview(state) {
 const fontFamily = name => ({ mono:"ui-monospace,Menlo,Consolas,monospace",
   condensed:FONT, sans:"system-ui,sans-serif", serif:"Georgia,serif" }
   [String(name||"").toLowerCase()] || `'${String(name).replace(/'/g,"")}',sans-serif`);
-const fontOf = (st, key, def="Condensed") => fontFamily(st?.style?.fonts?.[key] || def);
+const fontOf = (st, key, def="Sans") => fontFamily(st?.style?.fonts?.[key] || def);
 const boldOf = (st, key, def) => st?.style?.bold?.[key] ? "700" : def;
 let STATE = null;
 let TS = 1, BFS = 40, BFONT = "ui-monospace,Menlo,Consolas,monospace"; // text scale, one control for every text size
