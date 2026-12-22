@@ -289,7 +289,7 @@ export function renderSVG(state, opts = {}) {
       ? Math.max(1, Math.ceil((CHIP_W + GAP) / PITCH())) : 0;
     maxExtent = Math.max(maxExtent, cols + commentCols);
   }
-  const contentX = Math.max(24, fn0 - (maxExtent - 1) * PITCH() - 14);
+  const contentX = Math.max(24, fn0 - (maxExtent - 1) * PITCH() - 7);
   if (view !== "full" && state.showNoRemapBadge !== false)
     out.push(`<rect x="${W-contentX-445}" y="24" width="445" height="72" rx="12" fill="#e8e8e8" stroke="#111" stroke-width="3" stroke-dasharray="12 8"/>` +
       `<text x="${W-contentX-222}" y="76" text-anchor="middle" font-family="${FONT}" font-size="58" fill="#111">No Remapping</text>`);
@@ -311,7 +311,7 @@ export function renderSVG(state, opts = {}) {
       const cw = ln.comment ? CHIP_W + 14 : 0;
       const ext = Math.max((bandEndL - fn0 - CHIP_W) + CHIP_W + (cols - 1) * PITCH() + cw + 14, badgeReserve * BP + 60);
       const ex0 = bx0, ex1 = bx1; // all pin bands same width: longest extent
-      if (state.showPinBands !== false) out.push(`<rect x="${ex0.toFixed(0)}" y="${(top+li*LINE_H+2).toFixed(0)}" width="${(ex1-ex0).toFixed(0)}" height="${LINE_H-4}" fill="${fill}"/>`);
+      if (state.showPinBands !== false) out.push(`<rect x="${ex0.toFixed(0)}" y="${(top+li*LINE_H).toFixed(0)}" width="${(ex1-ex0).toFixed(0)}" height="${LINE_H}" fill="${fill}"/>`);
       const cy = top + li * LINE_H + LINE_H / 2;
       ln.badges.forEach((b, j) => { if (b.badgeSpacer) return; out.push(badge(
         side === "L" ? badge0 - j * BP
