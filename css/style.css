@@ -402,3 +402,4 @@ details.step>*:last-child{margin-bottom:0!important}
 .fnRow .fnChip.commentChip{font-family:ui-monospace,Menlo,monospace}
 .blockPopup{overflow:visible;max-height:none}
 .popSetMenu{max-height:60vh;overflow-y:auto}
+.fnRow .fnChip.spacer{border:1.5px dashed #90a4ae!important}

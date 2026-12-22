@@ -495,7 +495,7 @@ function buildPins() {
       });
       if (caret && caret.pin === pin.n && caret.ri === ri) {
         const c = document.createElement("span"); c.className = "rowCaret";
-        const at = Math.min(caret.ci, rowEl.children.length);
+        const at = caret.ci >= row.length ? rowEl.children.length : Math.min(caret.ci, rowEl.children.length);
         rowEl.insertBefore(c, rowEl.children[at] || null);
       }
       const tools = document.createElement("span"); tools.className = "rowTools";
