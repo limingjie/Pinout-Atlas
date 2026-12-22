@@ -326,7 +326,7 @@ export function renderSVG(state, opts = {}) {
         const w = CHIP_W;
         const x = side === "L" ? fnX(lastCol + 1) + CHIP_W - w : fnX(lastCol + 1);
         out.push(`<rect x="${x}" y="${cy-CHIP_H/2}" width="${w}" height="${CHIP_H}" rx="10" fill="#fff" stroke="#bbb" stroke-width="2"/>` +
-          `<text x="${x+w/2}" y="${cy+13}" text-anchor="middle" font-family="${FONT}" font-size="${Math.round(36*TS)}" fill="#555">${esc(ln.comment)}</text>`);
+          `<text x="${x+w/2}" y="${cy+13}" text-anchor="middle" font-family="${BFONT}" font-size="${Math.min(Math.round(36*TS), Math.floor((w-14)/(ln.comment.length*.62)))}" fill="#555">${esc(ln.comment)}</text>`);
       }
     });
     const ly = leadY(i);
