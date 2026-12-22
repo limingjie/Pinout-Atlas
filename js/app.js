@@ -104,6 +104,7 @@ function makeColorDropdown(label, get, set) {
 function openSetPopup(i, anchor, isNew) {
   const cur = state.sets[i], old = cur.name;
   showPopup(anchor, pop => {
+    const preview = document.createElement("div"); preview.className = "setPreview";
     const input = document.createElement("input"); input.value = cur.name;
     input.placeholder = "set name";
     const paint = () => {
