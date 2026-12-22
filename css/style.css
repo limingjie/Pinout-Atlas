@@ -405,3 +405,6 @@ body.comfortable .setChip,body.comfortable .fnRow .fnChip:not(.badgeChip){height
 .popType.tBadge,.popType.tBadgeSpacer{flex:0 0 26px;width:26px;height:26px;border-radius:50%}
 .popType.tFunction,.popType.tSpacer,.popType.tComment{flex:0 0 80px;width:80px;height:22px;border-radius:5px;font-size:12px}
 .popType.tNewline{flex:0 0 26px;width:26px;height:26px;border-radius:5px}
+.popType.tNewline{background:transparent;border:1.5px dashed #b0bec5;color:#607d8b}
+.fnRow .fnChip.newlineChip:not(.badgeChip){background:transparent;border:1.5px dashed #b0bec5}
+input.badgeInput{border-radius:5px!important;width:auto!important;height:auto!important}

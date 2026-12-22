@@ -64,7 +64,7 @@ function render() {
   clearTimeout(linkTimer);
   linkTimer = setTimeout(async () => {
     const frag = await encodeState({ ...state, view });
-    history.replaceState(null, "", "#" + frag);
+    window.history.replaceState(null, "", "#" + frag);
     try { localStorage.setItem("draft", JSON.stringify({ frag, state, view })); } catch {}
     $("status").textContent = `Share link ready (${frag.length} chars) — nothing is stored on a server.`;
   }, 350);
