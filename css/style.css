@@ -228,7 +228,7 @@ button,.fileBtn{font-size:12.5px;padding:5px 10px;border-radius:5px}
 .pinCard:hover{box-shadow:inset 2px 0 0 var(--accent)}
 .pinNum{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:13px;
   min-width:36px;padding:5px 8px 0 0;border-right:1px solid #e3eaf0;align-self:stretch}
-.pinRows{gap:3px;padding-left:1px}
+.pinRows{gap:3px;padding-left:4px}
 .fnRow{margin:0;gap:4px;min-height:28px}
 .fnRow .fnChip{flex:0 0 96px}
 .fnChip{border-radius:5px;padding:5px 4px;font-size:13px;height:26px;
@@ -380,7 +380,7 @@ body.comfortable .setChip,body.comfortable .fnRow .fnChip:not(.badgeChip){height
 .badgeCol{display:flex;gap:4px;flex:none;border-right:1px solid #dde3ea;padding-right:6px;margin-right:2px;align-items:center}
 .fnRow{position:relative}
 .rowCaret{position:absolute;width:2px;margin:0;border:none;background:#1e88e5;border-radius:1px;z-index:2;pointer-events:none;animation:caretBlink 1.1s steps(1) infinite}
-.badgeCol{padding:0;margin:0}
+.badgeCol{padding:0 4px;margin:0}
 .badgeCol{flex:0 0 auto;width:max-content;box-sizing:content-box}
 .badgeCol .badgeChip{flex:0 0 26px;width:26px;min-width:26px;max-width:26px}
 .badgeCol .badgeChip{height:26px;min-height:26px;max-height:26px;border-radius:50%}
