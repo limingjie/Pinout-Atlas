@@ -562,7 +562,7 @@ document.addEventListener("keydown", e => {
     caret = { pin: pin.n, ri: caret.ri + 1, ci: 0 }; buildPins(); render(); }
   else if (e.key.length === 1 && !e.metaKey && !e.ctrlKey) {
     openBlockPopup(pin, caret.ri, ci, null, caretAnchor(pin, ci),
-      "function", e.key.toUpperCase());
+      "function", e.key);
   }
 });
 

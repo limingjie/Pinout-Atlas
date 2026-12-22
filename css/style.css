@@ -128,7 +128,7 @@ details.step{margin-bottom:8px}
 .chipEditor select{border:none;background:rgba(0,0,0,.16);color:inherit;font-weight:700;font-size:13px;
   padding:0 4px 0 10px;max-width:112px;cursor:pointer;outline:none}
 .chipEditor input:not([type=checkbox]){border:none;background:transparent;color:inherit;border-radius:0;
-  padding:0 6px;width:84px;font-weight:700;font-size:15px;text-align:center;outline:none;text-transform:uppercase}
+  padding:0 6px;width:84px;font-weight:700;font-size:15px;text-align:center;outline:none;text-transform:none}
 .chipEditor input:not([type=checkbox])::placeholder{color:inherit;opacity:.55}
 .blockInput::placeholder{color:inherit;opacity:.8}
 .chipEditor .remapToggle{display:inline-flex;align-items:center;gap:5px;cursor:pointer;
@@ -149,7 +149,7 @@ details.step{margin-bottom:8px}
   display:flex;flex-direction:column;gap:10px}
 .popPreview{border-radius:9px;padding:10px;text-align:center;font-weight:700;font-size:18px;min-height:44px}
 .popPreview.remap{outline:2.5px dashed #222;outline-offset:-2.5px}
-.blockPopup>input{font-size:16px;padding:9px 12px;text-transform:uppercase}
+.blockPopup>input{font-size:16px;padding:9px 12px;text-transform:none}
 .popTitle{font-weight:700;font-size:15px}
 .popGrid{display:flex;flex-wrap:wrap;gap:6px}
 .popSet{border:2px solid transparent;border-radius:7px;padding:5px 10px;font-size:13px;font-weight:600}
@@ -183,7 +183,7 @@ details.step{margin-bottom:8px}
 .colorMenu .customColor input{flex:1;height:32px;padding:2px}
 
 .popEditRow{display:flex;gap:8px}
-.popEditRow>input{flex:1;min-width:0;font-size:16px;padding:9px 12px;text-transform:uppercase}
+.popEditRow>input{flex:1;min-width:0;font-size:16px;padding:9px 12px;text-transform:none}
 .popSetWrap{position:relative;flex:none}
 .popSetBtn{height:100%;min-height:42px;border-radius:8px;padding:0 14px;font-weight:700;font-size:15px;border:1px solid var(--line)}
 .popSetMenu{position:absolute;top:calc(100% + 6px);left:0;z-index:30;background:#fff;
