@@ -370,3 +370,8 @@ details.step{padding:8px}
 details.step summary{padding:0 0 8px}
 details.step:not([open]) summary{padding-bottom:0}
 details.step>*:last-child{margin-bottom:0}
+details.step{padding:8px!important}
+details.step summary{padding:0!important;margin:0!important}
+details.step[open] summary{margin-bottom:8px!important}
+details.step>*:not(summary){margin:0 0 8px!important}
+details.step>*:last-child{margin-bottom:0!important}
