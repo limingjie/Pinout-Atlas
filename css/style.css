@@ -387,3 +387,5 @@ details.step>*:last-child{margin-bottom:0!important}
 .fnRow .fnChip:not(.badgeChip){width:96px;flex:0 0 96px}
 .setPreview{height:26px;border-radius:5px;display:grid;place-items:center;font-weight:600}
 .fnRow .fnChip.badgeSpacerChip,.fnRow .fnChip.emptySlot{background:transparent!important;color:#78909c}
+.setChip{width:80px;min-width:80px;max-width:80px;flex:0 0 80px;height:22px;font-size:12px;padding:2px 4px}
+.fnRow .fnChip:not(.badgeChip){width:80px;flex:0 0 80px;height:22px;font-size:12px;padding:2px 4px}
