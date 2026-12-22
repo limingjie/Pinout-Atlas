@@ -78,7 +78,7 @@ function footprintGroup(pkg, label, per, bx, by, S, colors = {}) {
     if (pkg.sides === 4) per = Math.max(1, Math.round((pkg.pins || per * 2) / 4));
     const firstLead = bx + bw / 2 - (per - 1) * pitch * S / 2;
     const leadX = k => firstLead + k * pitch * S;
-    const dim = "#1e88c7", fs = S * 1.2, aw = S * 0.44, ah = S * 0.2, k = S / 25;
+    const dim = "#1e88c7", fs = Math.min(30, S * 1.2), aw = S * 0.44, ah = S * 0.2, k = S / 25;
     const hDim = (x1, x2, y, label, below, anchor = "middle", lx = (x1+x2)/2) => {
       const narrow = x2 - x1 < 34;   // arrows outside, pointing in
       const line = narrow
@@ -172,7 +172,7 @@ function footprintGroup(pkg, label, per, bx, by, S, colors = {}) {
       ? hDim(last-leadW*S/2, last+leadW*S/2, leadDimY, leadW + " mm", true, "start", last + leadW*S/2 + 6)
       : hDim(last-leadW*S/2, last+leadW*S/2, leadDimY, leadW + " mm", true));
 
-  return `<g transform="translate(${bx} ${by}) scale(${S/25}) translate(${-bx} ${-by})">` + parts.join("\n") + "</g>";
+  return parts.join("\n");
 }
 export function renderPackagePreview(state) {
   const pkg = state.pkg === "Custom" && state.pkgCustom
