@@ -391,3 +391,7 @@ body.comfortable .setChip,body.comfortable .fnRow .fnChip:not(.badgeChip){height
 .popType.tNewline{flex:0 0 44px;width:44px;height:44px;border-radius:8px}
 .badgeCol{flex-shrink:0!important}
 .fnRow{flex-wrap:wrap}
+.fnRow .newlineChip{flex:0 0 26px!important;width:26px!important;min-width:26px;max-width:26px;height:26px}
+.popTypes{display:flex;gap:6px;flex-wrap:nowrap;align-items:center}
+.popType.tNewline{flex:0 0 38px;width:38px;height:38px}
+.popType.tComment{flex:1 1 auto;min-width:0}
