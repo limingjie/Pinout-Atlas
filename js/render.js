@@ -441,7 +441,7 @@ export function renderSVG(state, opts = {}) {
     out.push(`<text x="${specX.toFixed(0)}" y="${specY0 + i*52}" text-anchor="${specAnchor}" font-family="${fontOf(state,'spec')}" font-weight="${boldOf(state,'spec','400')}" font-size="${specFs}" fill="#111">${esc(line)}</text>`));
   out.push("</svg>");
   // Crop to content (symmetric, so centre stays exact) + clear boundary.
-  const titleHalf = String(state.part).length * 30 + 30;
+  const titleHalf = String(state.part).length * titleFs * 0.30 + 48;
   const specHalf = Math.max(0, ...specLines.map(s=>s.length)) * 11 + 30;
   const footLeft = showFoot ? contentX + 8 : W / 2;
   const cropX = Math.max(8, Math.min(contentX - 48, W / 2 - titleHalf,
