@@ -580,6 +580,7 @@ document.addEventListener("keydown", e => {
   const runLen0 = row.filter(b => b.badge || b.badgeSpacer).length;
   if (e.key === "ArrowLeft") {
     if (ci === runLen0 && caret.side === "func") caret.side = "badge";
+    else if (ci === 0 && caret.side === "func") caret.side = "badge";
     else { caret.ci = Math.max(0, ci - 1); caret.side = caret.ci === runLen0 ? "func" : undefined; }
     buildPins(); caretHistory[historyIdx] = {...caret}; }
   else if (e.key === "ArrowRight") {
