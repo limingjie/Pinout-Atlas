@@ -505,7 +505,7 @@ function buildPins() {
           const next = chips.find(x => +x.dataset.ci >= caret.ci);
           const ref = prev || next;
           if (ref) {
-            c.style.left = (prev ? prev.offsetLeft + prev.offsetWidth + 1 + (caret.side === "func" ? 4 : 0)
+            c.style.left = (prev ? prev.offsetLeft + prev.offsetWidth + 1 + (caret.side === "func" && next ? (next.offsetLeft - 3) - (prev.offsetLeft + prev.offsetWidth + 1) : 0)
                                  : Math.max(0, next.offsetLeft - 3)) + "px";
             c.style.top = ref.offsetTop + "px";
             c.style.height = ref.offsetHeight + "px";
