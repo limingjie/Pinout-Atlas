@@ -252,14 +252,16 @@ export function renderSVG(state, opts = {}) {
   const leadY = i => leadYs[i];
   const bodyBottom = pairTop[rows - 1] + pairH[rows - 1];
   const showFoot = state.showFootprint !== false;
-  const footY = bodyBottom + 20;
+  const footY = bodyBottom + 48;
   const _n = s => parseFloat(String(s).match(/[\d.]+/)?.[0] || 0);
   const _bw = _n(pkg.body), _bl = parseFloat(String(pkg.body).match(/[\d.]+/g)?.[1] || _bw);
   const footScale = Math.min(36, 400 / Math.max(_n(pkg.span), 1), 460 / Math.max(_bl, (Math.ceil(pkg.pins/2)-1)*_n(pkg.pitch)+_n(pkg.lead), 1));
   const footH = showFoot ? Math.max(_n(pkg.span), _bw) * footScale + 150 : 0;
   const legendY = footY + 26;
   const specLineCount = state.style?.showSpec === false ? 0 : String(state.spec || "").split("\n").filter(s=>s.trim()).length;
-  const H = footY + Math.max(footH, 260 + Math.max(0, specLineCount - 1) * 52) + 48; // uniform 48 margin
+  const showLegend = state.showLegend !== false;
+  const footerH = Math.max(footH, showLegend || specLineCount ? 260 + Math.max(0, specLineCount - 1) * 52 : 0);
+  const H = footerH ? footY + footerH + 48 : bodyBottom + 48;
   // Body width from real proportion, clamped; height = lead span + margins
   const pkgTop = pairTop[0] - 6, pkgBot = bodyBottom + 6;
   const pkgW = isQFN ? Math.max(420, qfnSd * 95)
