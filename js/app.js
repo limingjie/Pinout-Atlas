@@ -573,6 +573,15 @@ document.addEventListener("keydown", e => {
   const ci = Math.min(caret.ci, row.length);
   if (e.key === "ArrowLeft") { caret.ci = Math.max(0, ci - 1); buildPins(); }
   else if (e.key === "ArrowRight") { caret.ci = Math.min(row.length, ci + 1); buildPins(); }
+  else if (e.key === "ArrowUp" || e.key === "ArrowDown") {
+    e.preventDefault();
+    const flat = state.pins.flatMap(p => p.rows.map((r, ri) => ({ pin: p.n, ri, len: r.length })));
+    const i = flat.findIndex(x => x.pin === caret.pin && x.ri === caret.ri);
+    const j = Math.max(0, Math.min(flat.length - 1, i + (e.key === "ArrowDown" ? 1 : -1)));
+    caret = { pin: flat[j].pin, ri: flat[j].ri, ci: Math.min(ci, flat[j].len) };
+    buildPins();
+    document.querySelector(".rowCaret")?.scrollIntoView({ block: "nearest" });
+  }
   else if (e.key === "Backspace" && ci > 0) {
     e.preventDefault(); row.splice(ci - 1, 1); caret.ci = ci - 1; buildPins(); render(); }
   else if (e.key === "Delete" && ci < row.length) {
