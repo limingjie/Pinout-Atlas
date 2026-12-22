@@ -87,7 +87,7 @@ function footprintGroup(pkg, label, per, bx, by, S, colors = {}) {
         : `<line x1="${x1}" y1="${y}" x2="${x2}" y2="${y}" stroke="${dim}" stroke-width="2"/>` +
           `<path d="M${x1} ${y} l${aw} -${ah} v${ah*2} z M${x2} ${y} l-${aw} -${ah} v${ah*2} z" fill="${dim}"/>`;
       return line +
-      `<text x="${lx}" y="${below ? y+38*k : y-9*k}" text-anchor="${anchor}" font-family="${FONT}" font-size="${fs}" fill="${dim}">${label}</text>`;
+      `<text x="${lx}" y="${below ? y+33*k : y-14*k}" text-anchor="${anchor}" font-family="${FONT}" font-size="${fs}" fill="${dim}">${label}</text>`;
     };
     const vDim = (y1, y2, x, label, left) => {
       const narrow = y2 - y1 < 34;
