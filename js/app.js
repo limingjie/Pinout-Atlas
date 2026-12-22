@@ -850,6 +850,10 @@ $("noRemapView").addEventListener("change", e =>
 $("showSpec").addEventListener("change", e => {
   (state.style = state.style || {}).showSpec = e.target.checked; render(); });
 $("query").addEventListener("input", e => { query = e.target.value; render(); });
+document.querySelectorAll("[data-sp]").forEach(inp => inp.addEventListener("input", () => {
+  const st = state.style = state.style || {};
+  st.spacing = st.spacing || [50,50,50,50,50,50,25];
+  st.spacing[+inp.dataset.sp] = parseFloat(inp.value) || 0; render(); }));
 for (const [id, key] of [["chipW","chipW"],["chipH","chipH"]])
   $(id).addEventListener("input", e => {
     (state.style = state.style || {})[key] = +e.target.value || undefined; render(); });

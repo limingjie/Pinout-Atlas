@@ -234,8 +234,9 @@ export function renderSVG(state, opts = {}) {
   // Row height from content: 84 base, +68 per extra line on taller side
   const leadIdxOf = p => Math.max(0, linesOf(p).findIndex(l => l.badges.length));
   const pairH = [], pairTop = [], leadYs = [];
+  const SP = state.style?.spacing || [50,50,50,50,50,50,25];
   const titleFs0 = Math.round(Math.min(state.style?.titleFs || 104, 1500 / Math.max(1, String(state.part).length) / .52));
-  { let y = 48 + titleFs0 * 0.72 + 48;
+  { let y = SP[0] + titleFs0 * 0.72 + SP[4];
     for (let i = 0; i < rows; i++) {
       const lp = left[i], rp = right[i];
       const lines = Math.max(lp ? linesOf(lp).length : 1, rp ? linesOf(rp).length : 1);
@@ -252,7 +253,8 @@ export function renderSVG(state, opts = {}) {
   const leadY = i => leadYs[i];
   const bodyBottom = pairTop[rows - 1] + pairH[rows - 1];
   const showFoot = state.showFootprint !== false;
-  const footY = bodyBottom + 48;
+  const SP2 = state.style?.spacing || [50,50,50,50,50,50,25];
+  const footY = bodyBottom + SP2[5];
   const _n = s => parseFloat(String(s).match(/[\d.]+/)?.[0] || 0);
   const _bw = _n(pkg.body), _bl = parseFloat(String(pkg.body).match(/[\d.]+/g)?.[1] || _bw);
   const footScale = Math.min(36, 400 / Math.max(_n(pkg.span), 1), 460 / Math.max(_bl, (Math.ceil(pkg.pins/2)-1)*_n(pkg.pitch)+_n(pkg.lead), 1));
@@ -263,7 +265,7 @@ export function renderSVG(state, opts = {}) {
   const legendH = showLegend ? 68 : 0;
   const specH = specLineCount ? 44 + specLineCount * 52 : 0;
   const footerH = Math.max(footH, legendH + specH);
-  const H = footerH ? footY + footerH + 48 : bodyBottom + 48;
+  const H = footerH ? footY + footerH + SP2[2] : bodyBottom + SP2[2];
   // Body width from real proportion, clamped; height = lead span + margins
   const pkgTop = pairTop[0] - 6, pkgBot = bodyBottom + 6;
   const pkgW = isQFN ? Math.max(420, qfnSd * 95)
@@ -276,7 +278,7 @@ export function renderSVG(state, opts = {}) {
   const titleFs = Math.round(Math.min(state.style?.titleFs || 104, (1500) / Math.max(1, String(state.part).length) / .52) * TS);
   const specLines = state.style?.showSpec === false ? [] : String(state.spec || "").split("\n").filter(s => s.trim());
   const specFs = Math.round(Math.min(state.style?.specFs || 38, (1500) / Math.max(1, ...specLines.map(s=>s.length), 1) / .30) * TS);
-  out.push(    `<text x="${W/2}" y="${48 + titleFs * 0.72}" text-anchor="middle" font-family="${fontOf(state,'title')}" font-weight="${boldOf(state,'title','400')}" font-size="${titleFs}" fill="#111" letter-spacing="-3">${esc(state.part)}</text>`);
+  out.push(    `<text x="${W/2}" y="${(state.style?.spacing?.[0] ?? 50) + titleFs * 0.72}" text-anchor="middle" font-family="${fontOf(state,'title')}" font-weight="${boldOf(state,'title','400')}" font-size="${titleFs}" fill="#111" letter-spacing="-3">${esc(state.part)}</text>`);
   const usedCats = new Set();
   const badgeReserve = Math.max(0, ...active.flatMap(p =>
     p.rows.map(row => row.filter(b => b.badge || b.badgeSpacer).length)));
@@ -444,7 +446,7 @@ export function renderSVG(state, opts = {}) {
   const titleHalf = String(state.part).length * titleFs * 0.30 + 48;
   const specHalf = Math.max(0, ...specLines.map(s=>s.length)) * 11 + 30;
   const footLeft = showFoot ? contentX + 8 : W / 2;
-  const cropX = Math.max(8, Math.min(contentX - 48, W / 2 - titleHalf,
+  const cropX = Math.max(8, Math.min(contentX - (state.style?.spacing?.[3] ?? 50), W / 2 - titleHalf,
     W / 2 - specHalf, footLeft - 20));
   const cropW = W - cropX * 2;
   out[0] = `<svg xmlns="http://www.w3.org/2000/svg" width="${cropW.toFixed(0)}" height="${H.toFixed(0)}" viewBox="${cropX.toFixed(0)} 0 ${cropW.toFixed(0)} ${H.toFixed(0)}">`;

@@ -84,10 +84,24 @@
       <label class="check"><input id="showLegend" type="checkbox" checked> Legend</label>
       <label class="check"><input id="showSpec" type="checkbox" checked> Spec Strip</label>
       <h3>Layout</h3>
-      <div class="row"><span class="muted">Package Chart</span>
-        <div class="seg"><button id="footLeft" class="on">Left</button><button id="footRight">Right</button></div></div>
-      <div class="row"><span class="muted">Legend + Spec</span>
-        <div class="seg"><button data-lpos="left">Left</button><button data-lpos="centre" class="on">Center</button><button data-lpos="right">Right</button></div></div>
+      <div class="layoutChart">
+        <input class="sp posT" data-sp="0" value="50 pt"><input class="sp posB" data-sp="2" value="50 pt">
+        <input class="sp posL" data-sp="3" value="50 pt"><input class="sp posR" data-sp="1" value="50 pt">
+        <div class="layoutInner">
+          <div class="lsec" style="background:#90caf9">Title</div>
+          <div class="lgap"><input class="sp" data-sp="4" value="50 pt"></div>
+          <div class="lsec" style="background:#4db6ac">Pinout</div>
+          <div class="lgap"><input class="sp" data-sp="5" value="50 pt"></div>
+          <div style="display:flex;gap:8px">
+            <div class="lsec" style="background:#ffe082;flex:0 0 36%">Package<div><button id="footLeft" class="on" title="Package Left">◧</button> <button id="footRight" title="Package Right">◨</button></div></div>
+            <div style="flex:1">
+              <div class="lsec" style="background:#ffcc80">Legend</div>
+              <div class="lgap"><input class="sp" data-sp="6" value="25 pt"> <button data-lpos="left" title="Left">⇤</button><button data-lpos="centre" class="on" title="Center">⇔</button><button data-lpos="right" title="Right">⇥</button></div>
+              <div class="lsec" style="background:#a5d6a7">Spec</div>
+            </div>
+          </div>
+        </div>
+      </div>
       <h3>Fonts <button id="localFonts" type="button" class="miniBtn">Local…</button> <button id="resetFonts" type="button" class="miniBtn">Reset</button></h3>
       <div id="fontRows"></div>
       <h3>Blocks</h3>
