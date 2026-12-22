@@ -60,7 +60,7 @@ let state = canonicalizeState(structuredClone(GENERIC_EXAMPLE));
 let prevPkg = state.pkg; // editor-only: seeds Custom package, never saved
 let startupResolved = false; // draft writes wait until startup load decides
 let view = "full", query = "", linkTimer = null, selectedSet = 0, skipStatusOnce = false;
-let layoutPct = 100 / 6; // Package column % of Layout diagram (from chart geometry)
+const layoutPct = 30; // Package column fixed 30% of Layout diagram (never dynamic)
 
 const COLORS = [...new Set([ // predefined colors for bg / text dropdowns
   ["#1e9bf0","#ffffff"],["#ff0000","#ffffff"],["#424242","#ffffff"],["#ff7043","#ffffff"],
@@ -167,7 +167,6 @@ function render() {
     const svg = $("chart").querySelector("svg"), d = svg?.dataset || {};
     if (d.footW) {
       const fw = +d.footW, cw = +d.contentW, auto = !state.style?.footW;
-      layoutPct = Math.max(8, Math.min(60, 100 * fw / cw));
       syncLayoutChart();
       const slider = $("footSlider"), num = $("footW");
       // Max from pinout/title/spec width only (data-base-content-w):
@@ -1303,12 +1302,9 @@ document.querySelectorAll("[data-lpos]").forEach(b =>
 function syncLayoutChart() {
   const right = state.style?.footPos === "right", row = $("layoutRow");
   if (row) {
-    // Narrow panel: proportional column (~38px at 300px panel) is too
-    // cramped for the label/button, so floor it at 64px (full "Package"
-    // label fits); Legend/Spec keep the rest. Normal view stays exact %.
-    const chart = document.querySelector(".layoutChart");
-    const narrow = chart && chart.clientWidth <= 350;
-    const pkgCol = narrow ? `minmax(64px, ${layoutPct}%)` : `${layoutPct}%`;
+    // Package column is a fixed 30% of the diagram, whatever the
+    // chart package size is; the mini "Pkg" label covers narrow panels.
+    const pkgCol = `${layoutPct}%`;
     row.style.gridTemplateColumns = right ? `1fr ${pkgCol}` : `${pkgCol} 1fr`;
     $("pkgSec").style.gridColumn = right ? "2" : "1";
     for (const [id, r] of [["legendSec", "1"], ["specSec", "3"]]) {
@@ -1316,7 +1312,7 @@ function syncLayoutChart() {
     }
     const shared = $("sharedRow");
     shared.style.flexDirection = right ? "row-reverse" : "row";
-    $("pkgBtnWrap").style.flexBasis = narrow ? `max(64px, ${layoutPct}%)` : layoutPct + "%";
+    $("pkgBtnWrap").style.flexBasis = layoutPct + "%";
   }
   // Same direction icons as Legend/Spec: arrow shows where Package moves to.
   const mv = $("footMove");
@@ -1355,7 +1351,7 @@ if (typeof ResizeObserver !== "undefined") {
   new ResizeObserver(() => {
     if (chart) chart.classList.toggle("narrow", chart.clientWidth <= 350);
     if (pkg) pkg.classList.toggle("mini", pkg.clientWidth < 58);
-    syncLayoutChart(); // crossing narrow threshold changes the 64px floor
+    syncLayoutChart();
   }).observe(chart);
   if (pkg) new ResizeObserver(() =>
     pkg.classList.toggle("mini", pkg.clientWidth < 58)).observe(pkg);
@@ -1420,6 +1416,9 @@ function syncThemePicker() {
 }
 function selectTheme(i) {
   (state.style = state.style || {}).chartTheme = i;
+  // Paper Notebook: pin bands default off (ruled lines are the rows);
+  // the user can turn them back on in Layout.
+  if (THEMES[i]?.id === "notebook") state.showPinBands = false;
   syncThemePicker(); closeThemeMenu(); render();
   $("themeSelectBtn").focus();
 }
@@ -1606,8 +1605,9 @@ const download = (name, blob) => {
   setTimeout(() => URL.revokeObjectURL(a.href), 4000);
 };
 const svgText = () => renderSVG(state, { view });
-$("dlSvg").addEventListener("click", async () =>
-  download(`${state.part}_pinout.svg`, new Blob([svgText()], {type:"image/svg+xml"})));
+const downloadSvg = () =>
+  download(`${state.part}_pinout.svg`, new Blob([svgText()], {type:"image/svg+xml"}));
+$("dlSvg").addEventListener("click", downloadSvg);
 $("dlJson").addEventListener("click", () => {
   try {
     download(`${state.part || "pinout"}.pinout.json`,
@@ -1636,7 +1636,7 @@ for (const ev of ["dragover", "drop"]) document.addEventListener(ev, e => {
   e.preventDefault();
   if (ev === "drop") openJsonFile(e.dataTransfer.files[0]);
 });
-$("dlPng").addEventListener("click", async () => {
+const downloadPng = () => {
   const img = new Image();
   img.onload = () => {
     const c = document.createElement("canvas");
@@ -1645,11 +1645,37 @@ $("dlPng").addEventListener("click", async () => {
     c.toBlob(b => download(`${state.part}_pinout.png`, b), "image/png");
   };
   img.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svgText());
-});
-$("copyLink").addEventListener("click", async () => {
+};
+$("dlPng").addEventListener("click", downloadPng);
+const copyEditorLink = async () => {
   await navigator.clipboard.writeText(location.href);
   $("status").textContent = "Editor link copied — it opens this exact pinout, editable.";
-});
+};
+$("copyLink").addEventListener("click", copyEditorLink);
+/* Read-Only nav: copy editor link (icon only, check feedback) +
+   download select SVG/PNG. Editor link only — no Markdown/JSON. */
+{
+  const btn = $("copyNavBtn"), orig = btn.innerHTML; let timer = null;
+  btn.addEventListener("click", async () => {
+    await copyEditorLink();
+    btn.innerHTML = '<svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m4 12.5 5 5L20 6.5"/></svg>';
+    btn.dataset.tip = "Copied";
+    clearTimeout(timer);
+    timer = setTimeout(() => { btn.innerHTML = orig; btn.dataset.tip = "Copy Editor Link"; }, 1600);
+  });
+  const dlBtn = $("downloadBtn"), dlMenu = $("downloadMenu");
+  const closeDl = () => { dlMenu.hidden = true; dlBtn.setAttribute("aria-expanded", "false"); };
+  dlBtn.addEventListener("click", e => {
+    e.stopPropagation();
+    dlMenu.hidden = !dlMenu.hidden;
+    dlBtn.setAttribute("aria-expanded", String(!dlMenu.hidden));
+  });
+  $("dlSvgNav").addEventListener("click", () => { closeDl(); downloadSvg(); });
+  $("dlPngNav").addEventListener("click", () => { closeDl(); downloadPng(); });
+  document.addEventListener("click", e => {
+    if (!dlMenu.hidden && !$("downloadWrap").contains(e.target)) closeDl(); });
+  document.addEventListener("keydown", e => { if (e.key === "Escape") closeDl(); });
+}
 $("copyMd").addEventListener("click", async () => {
   await navigator.clipboard.writeText(
     `[![${state.part} pinout](${state.part}_pinout.svg)](${location.href})`);
@@ -1680,7 +1706,7 @@ $("copyMd").addEventListener("click", async () => {
 }
 
 /* ---------- Read-Only: distraction-free chart ----------
-   Only nav title/spec + Edit remain; panel, splitter and header
+   Brand + title/spec + copy-link/download icons + Edit remain; panel, splitter and header
    controls hide. Panel width (--panelW) is untouched, so Edit
    restores the exact editor layout. Esc or Ctrl/⌘+\\ exits;
    Ctrl/⌘+\\ also enters. (Supersedes Hide Panel; its stored

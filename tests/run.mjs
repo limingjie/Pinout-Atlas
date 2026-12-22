@@ -514,8 +514,14 @@ await test("nav, favicon, unified controls statics", () => {
     css.includes("background-position:right 5px center,right var(--ctlZone) center"),
     "dropdown chevron + unit: same 24px line-divider zone, no background");
   assert(js.includes("makeNumCtl") && js.includes("wrapLayoutNums") &&
-    css.includes(".layCtl:hover .layStack"),
-    "Layout numbers: same stacked +/- as hover overlay, idle 42x22");
+    css.includes(".layCtl:hover .layStack,.layCtl:focus-within .layStack{width:14px"),
+    "Layout numbers: stacked +/- inside field on hover, idle 42x22");
+  assert(css.includes(".fontRow .numCtl{width:96px") &&
+    css.includes(".sizeRow .numCtl{width:104px") &&
+    css.includes("border:none;cursor:pointer}") &&
+    css.includes(".tog .sw{width:28px;height:16px") &&
+    js.includes("const layoutPct = 30"),
+    "v11: shorter number fields, borderless slider, mini switch, Layout Package fixed 30%");
   assert(css.includes("calc(100% - 18px) 4px") && js.includes("d.baseContentW"),
     "slider track inset by thumb; max from base width, thumb reaches both ends");
   assert(!css.includes(".setChip.sel"), "no selected border on set blocks");
@@ -546,24 +552,40 @@ await test("unified section headers statics: collapsed summary, expanded control
     assert.equal(html.split(`id="${id}"`).length - 1, 1, id + " exactly once");
   assert(summaries[3].includes('id="remapCheck"') && summaries[3].includes('id="epCheck"') &&
     summaries[3].includes('id="undoBtn"'), "Pins options in title bar");
-  assert(summaries[5].includes('id="copyLink"'), "Copy Editor Link in Share title bar");
+  assert(!summaries[5].includes('id="copyLink"') &&
+    summaries[5].includes("Link · SVG · PNG · JSON"),
+    "Copy Editor Link inside Share, collapsed summary chip");
+  assert(html.indexOf('id="copyLink"') < html.indexOf('id="copyMd"') &&
+    html.indexOf('id="openJson"') < html.indexOf('id="dlJson"'),
+    "Share grid: Copy Link first, Open JSON left of Download JSON");
+  assert(summaries[2].includes('id="addSetBtn"') && summaries[2].includes('aria-label="Add Set">+<'),
+    "Add Set is a plain + circle");
+  assert(css.includes("details.step summary .stepNum{width:24px;height:24px") &&
+    css.includes(".infoBtn{width:24px;height:24px") &&
+    css.includes("height:24px;display:inline-flex") &&
+    css.includes(".hdrCircle,.hdrOpts #undoBtn,.hdrOpts #redoBtn{width:24px;height:24px"),
+    "section row one height: number/chip/buttons/info all 24px");
+  assert(html.includes('id="copyNavBtn"') && html.includes('id="downloadBtn"') &&
+    html.includes('id="dlSvgNav"') && html.includes('id="dlPngNav"') &&
+    css.includes("body.readOnly .navRight>#copyNavBtn"),
+    "read-only copy-link icon + download SVG/PNG select");
   assert(!html.includes("pinToolbar") && !html.includes("Click a set to edit it") &&
     !html.includes("Coming later: upload a package image") &&
     !html.includes("The link encodes the whole pinout"),
     "inline help lines removed, refined behind info popup");
   assert(css.includes("details.step[open] .hdrOpts,details.step:not([open]) .hdrSummary") &&
     css.includes(".hdrOpts,.hdrSummary{margin-left:auto;display:none") &&
-    css.includes("details.step:not([open]) .hdrOpts.hdrAlways"),
-    "collapsed = summary, expanded = controls, Share copy always");
+    !css.includes("hdrAlways"),
+    "collapsed = summary, expanded = controls (Share included)");
   assert(summaries[0].includes("hdrSummary") && !summaries[0].includes("hdrOpts") &&
     summaries[3].includes("hdrSummary") && summaries[3].includes("hdrOpts") &&
-    summaries[5].includes("hdrAlways"),
-    "Part summary-only, Pins summary+controls, Share always");
+    summaries[5].includes("hdrSummary") && !summaries[5].includes("hdrOpts"),
+    "Part/Share summary-only, Pins summary+controls");
   assert(!js.includes('className = "setChip addSet"'),
     "inner dashed + set dropped (header + Add Set only)");
   assert(css.includes("#infoPop{position:fixed"), "info help is a floating popup, not inline");
   assert(css.includes("#examplesMenu button{text-align:left;background:none;color:var(--ink)") &&
-    css.includes("#undoBtn,#redoBtn,.rowTools button{width:28px;height:28px;min-width:28px;padding:0;border:none;background:transparent;color:var(--ink)"),
+    css.includes(".rowTools button{width:28px;height:28px;min-width:28px;padding:0;border:none;background:transparent;color:var(--ink)"),
     "transparent-background buttons use ink, not white btnInk (invisible text)");
   assert(html.includes('id="tip"') && css.includes("#tip{position:fixed") &&
     js.includes("data-tip") && js.includes("innerWidth - w - 8"),
@@ -849,17 +871,18 @@ await test("chart themes: all 25 render distinct, codec/JSON round-trip, contras
       }
   }
   assert.equal(svgs.size, 25, "every theme renders differently");
-  { // Notebook left side: dedicated 190 binding margin, no overlap
+  { // Notebook left side: dedicated 250 binding margin, 3 holes
     const s = canonicalizeState(structuredClone(GENERIC_EXAMPLE));
     s.style.chartTheme = THEMES.findIndex(t => t.id === "notebook");
     const svg = renderSVG(s);
     const cropX = +svg.match(/viewBox="(-?[\d.]+) 0/)[1];
     const cx = +svg.match(/data-content-x="(\d+)"/)[1];
     const bx = +svg.match(/data-brand-x="([\d.-]+)"/)[1];
-    assert.equal(cx - cropX, 190, "notebook content 190 from page left");
+    assert.equal(cx - cropX, 250, "notebook content 250 from page left");
     assert(bx >= cx, "notebook brand right of margin lines");
-    assert(svg.includes(`x1="${cropX + 82}"`), "notebook ruled lines start right of red margin");
-    assert(svg.includes(`cx="${cropX + 34}"`), "notebook holes inside binding margin");
+    assert(svg.includes(`x1="${cropX + 142}"`), "notebook ruled lines start right of red margin");
+    assert(svg.includes(`cx="${cropX + 64}"`), "notebook holes inside binding margin");
+    assert.equal([...svg.matchAll(/r="17" fill="#e0e0e0"/g)].length, 3, "notebook exactly 3 holes");
     const ruled = [...svg.matchAll(/y1="([\d.]+)"[^>]*stroke="#90caf9"/g)].map(m => +m[1]);
     const bandBottoms = [...svg.matchAll(/<rect x="[\d.-]+" y="([\d.-]+)" width="[\d.-]+" height="68" fill="#fffdf0"/g)]
       .map(m => +m[1] + 68);
@@ -892,14 +915,21 @@ await test("chart themes: all 25 render distinct, codec/JSON round-trip, contras
     app.includes("ArrowDown") && app.includes("Escape"),
     "theme dropdown: grouped options, swatches, keyboard");
 });
-await test("Redacted strips labels from exported SVG, keeps first + GND", () => {
+await test("Redacted ~50%: half stripped from SVG, red seals on top", () => {
   const s = canonicalizeState(structuredClone(GENERIC_EXAMPLE));
   s.style.chartTheme = 24;
   const svg = renderSVG(s);
-  for (const secret of ["ADC0","OSCI","OSCO","VDD","SDA","PWM0","SCL","RX_","SWIO","3.3V"])
-    assert(!svg.includes(secret), "redacted label leaked: " + secret);
-  assert(svg.includes("PA0") && svg.includes("GND"), "first + GND readable");
-  assert(svg.includes("REDACTED") && svg.includes("TOP SECRET"), "stamps present");
+  const labels = ["PA0","ADC0","TX","PA1","OSCI","PA2","OSCO","VDD","GND",
+                  "PB0","SDA","PWM0","PB1","SCL","RX_","PB2","SWIO"];
+  const readable = labels.filter(l => svg.includes(`>${l}<`));
+  assert(readable.length >= 6 && readable.length <= 12,
+    "about half readable: " + readable.join(","));
+  assert(svg.includes(">PA0<") && svg.includes(">GND<"), "first + GND readable");
+  assert(!svg.includes(">ADC0<") && !svg.includes(">PA1<"),
+    "redacted labels stripped, not covered");
+  assert(svg.includes("REDACTED") && svg.includes("TOP SECRET") &&
+    svg.includes('data-red-seals="1"') && svg.includes("★") &&
+    svg.includes("#c62828"), "obvious red seals present");
   assert(svg.includes("SPECIFICATION WITHHELD"), "spec withheld");
   assert(!svg.includes("Generic example"), "spec text stripped");
 });

@@ -27,7 +27,7 @@ let redactKeep = new Set();
 function chip(x, cy, fn, dim, legend = false) {
   const set = setOf(fn.cat);
   const { bg:fill, fg, edge } = themeSetColor(THEME, set);
-  const redacted = REDACT() && !redactKeep.has(fn._src || fn);
+  const redacted = REDACT() && !legend && fn.label !== "GND" && !redactKeep.has(fn._src || fn);
   const label = redacted ? "REDACTED" : fn.label;
   const dash = fn.kind === "r" ? ` stroke="${THEME.ink}" stroke-width="2.5" stroke-dasharray="7 5"` : "";
   const rx = THEME.rx === "pill" ? CHIP_H / 2 : THEME.rx;
@@ -69,10 +69,11 @@ function chip(x, cy, fn, dim, legend = false) {
 function badge(cx, cy, b) {
   const set = setOf(b.cat);
   const { bg:fill, fg } = themeSetColor(THEME, set);
-  const text = REDACT() ? "█" : b.badge;
+  const redacted = REDACT() && Math.round((cx + cy) / 10) % 2 === 0; // ~50%
+  const text = redacted ? "█" : b.badge;
   const bfs = BADGE_R * 26 / 27;
-  const label = `<text x="${cx}" y="${(cy+bfs*.35).toFixed(1)}" text-anchor="middle" font-family="${FONT}" font-size="${bfs.toFixed(1)}" font-weight="700" fill="${REDACT() ? "#fff" : fg}">${esc(text)}</text>`;
-  if (REDACT()) return `<rect x="${cx-BADGE_R}" y="${cy-BADGE_R}" width="${BADGE_R*2}" height="${BADGE_R*2}" fill="#111"/>` + label;
+  const label = `<text x="${cx}" y="${(cy+bfs*.35).toFixed(1)}" text-anchor="middle" font-family="${FONT}" font-size="${bfs.toFixed(1)}" font-weight="700" fill="${redacted ? "#fff" : fg}">${esc(text)}</text>`;
+  if (redacted) return `<rect x="${cx-BADGE_R}" y="${cy-BADGE_R}" width="${BADGE_R*2}" height="${BADGE_R*2}" fill="#111"/>` + label;
   if (THEME.badgeForm === "tile") // round 1x1 toy tile + raised stud
     return `<circle cx="${cx}" cy="${cy}" r="${BADGE_R}" fill="${fill}"/>` +
       `<circle cx="${cx}" cy="${cy}" r="${BADGE_R*.68}" fill="${mix(fill, "#ffffff", .22)}"/>` + label;
@@ -342,8 +343,8 @@ function themeDecor(x, w, h, titleY, rowLines = []) {
     case "github": return frame(t.muted,14,2);
     case "scope": case "night": return R(x,0,w,h,"url(#thGrid)") + frame(t.muted,22,2.5);
     case "notebook": { let holes = "";
-      for (let y = 110; y < h - 60; y += 190)
-        holes += `<circle cx="${x+34}" cy="${y}" r="17" fill="#e0e0e0" stroke="#bdbdbd" stroke-width="2"/>`;
+      for (const f of [0.12, 0.5, 0.88]) // exactly 3 holes
+        holes += `<circle cx="${x+64}" cy="${Math.round(h*f)}" r="17" fill="#e0e0e0" stroke="#bdbdbd" stroke-width="2"/>`;
       // Ruled lines sit exactly on pin-band row bottoms (passed in),
       // so every band is one notebook row; a header rule at the first
       // band top, then lines continue below the pinout every 68.
@@ -351,9 +352,9 @@ function themeDecor(x, w, h, titleY, rowLines = []) {
       for (let y = ys[ys.length - 1] + 68; y < h - 40; y += 68) ys.push(y);
       let lines = "";
       for (const y of ys)
-        lines += `<line x1="${x+82}" y1="${y}" x2="${x+w-24}" y2="${y}" stroke="#90caf9" stroke-width="2"/>`;
-      return lines + `<line x1="${x+64}" y1="0" x2="${x+64}" y2="${h}" stroke="#ef9a9a" stroke-width="3"/>` +
-        `<line x1="${x+74}" y1="0" x2="${x+74}" y2="${h}" stroke="#ef9a9a" stroke-width="3"/>` + holes; }
+        lines += `<line x1="${x+142}" y1="${y}" x2="${x+w-24}" y2="${y}" stroke="#90caf9" stroke-width="2"/>`;
+      return lines + `<line x1="${x+124}" y1="0" x2="${x+124}" y2="${h}" stroke="#ef9a9a" stroke-width="3"/>` +
+        `<line x1="${x+134}" y1="0" x2="${x+134}" y2="${h}" stroke="#ef9a9a" stroke-width="3"/>` + holes; }
     case "retro": return frame("#8d6e63",22,3,"14 8") +
       `<g transform="rotate(-8 ${x+w-260} 120)"><rect x="${x+w-430}" y="76" width="340" height="88" fill="none" stroke="#b71c1c" stroke-width="5"/><text x="${x+w-260}" y="136" text-anchor="middle" font-family="${MONO}" font-weight="700" font-size="44" fill="#b71c1c">ARCHIVE</text></g>`;
     case "brick": return R(x,0,w,26,t.dim);
@@ -368,10 +369,7 @@ function themeDecor(x, w, h, titleY, rowLines = []) {
       R(x+30,48,w*.32,10,"#1565c0") + R(x+w*.68,48,w*.32-30,10,"#1565c0") +
       R(x+30,h-58,w-60,10,"#1565c0") + R(x+30,h-36,w-60,10,"#c62828") +
       `<text x="${x+44}" y="20" font-family="${MONO}" font-size="24" fill="#c62828">+</text><text x="${x+w-60}" y="20" font-family="${MONO}" font-size="24" fill="#1565c0">−</text>`;
-    case "redacted": { const stamp = (cx, cy, txt, rot) =>
-        `<g transform="rotate(${rot} ${cx} ${cy})"><rect x="${cx-260}" y="${cy-52}" width="520" height="104" fill="none" stroke="#b71c1c" stroke-width="6"/><text x="${cx}" y="${cy+20}" text-anchor="middle" font-family="${MONO}" font-weight="700" font-size="58" fill="#b71c1c">${txt}</text></g>`;
-      return frame("#616161",20,2.5) + stamp(x+w-330, 120, "TOP SECRET", -7) +
-        stamp(x+300, h-72, "EYES ONLY", 5); }
+    case "redacted": return frame("#616161",20,2.5); // seals overlay on top (below)
     default: return "";
   }
 }
@@ -380,11 +378,15 @@ export function renderSVG(state, opts = {}) {
   TS = 1; STATE = state;
   THEME = themeByIndex(state.style?.chartTheme ?? 0);
   redactKeep = new Set();
-  if (REDACT()) { // keep first function + any GND readable, strip the rest
-    let kept = false;
+  if (REDACT()) { // ~50% readable: alternate functions stay, the rest
+    // are stripped (never covered) so nothing leaks into exported SVG.
+    // GND always readable; legend set names stay readable.
+    let i = 0;
     for (const pin of state.pins || []) for (const row of pin.rows || [])
-      for (const b of row) if (b.label && (!kept || b.label === "GND")) {
-        redactKeep.add(b); kept = true; }
+      for (const b of row) if (b.label && !b.spacer) {
+        if (b.label === "GND" || i % 2 === 0) redactKeep.add(b);
+        i++;
+      }
   }
   BFS = (state.style?.blockFs || 36) * TS;
   BFONT = fontFamily(state.style?.fonts?.block || "Mono");
@@ -527,11 +529,12 @@ export function renderSVG(state, opts = {}) {
     fn0 += shift; contentX += shift;
   }
   const contentW = W - contentX * 2;
-  // Paper Notebook: holes + double red margin live in a dedicated
-  // 190-wide left page margin (prototype v3), outside the content.
+  // Paper Notebook: 3 holes + double red margin live in a dedicated
+  // 250-wide left page margin (hole centre 64, red lines 124/134),
+  // outside the content.
   // The page extends left by the shortfall; content, brand and bands
   // never overlap holes/lines. Other themes keep symmetric crop.
-  const pageLeftExtra = THEME.id === "notebook" ? Math.max(0, 190 - sideMargin) : 0;
+  const pageLeftExtra = THEME.id === "notebook" ? Math.max(0, 250 - sideMargin) : 0;
   const cropLeft = contentX - sideMargin - pageLeftExtra;
   const cropRight = W - (contentX - sideMargin);
   // package width: one value for scale, position, height and the field.
@@ -674,9 +677,10 @@ export function renderSVG(state, opts = {}) {
       if (ln.comment) {
         const w = CHIP_W;
         const x = side === "L" ? fnX(lastCol + 1) + CHIP_W - w : fnX(lastCol + 1);
-        const cLabel = REDACT() ? "REDACTED" : ln.comment;
-        out.push(`<rect x="${x}" y="${cy-CHIP_H/2}" width="${w}" height="${CHIP_H}" rx="${THEME.rx === "pill" ? CHIP_H/2 : Math.min(THEME.rx,10)}" fill="${REDACT() ? "#111" : THEME.bg}" stroke="${THEME.muted}" stroke-width="2"/>` +
-          `<text x="${x+w/2}" y="${cy+13}" text-anchor="middle" font-family="${BFONT}" font-size="${Math.min(Math.round(36*TS), Math.floor((w-14)/(cLabel.length*.62)))}" fill="${REDACT() ? "#fff" : THEME.muted}">${esc(cLabel)}</text>`);
+        const cRedact = REDACT() && pin.n % 2 === 0;
+        const cLabel = cRedact ? "REDACTED" : ln.comment;
+        out.push(`<rect x="${x}" y="${cy-CHIP_H/2}" width="${w}" height="${CHIP_H}" rx="${THEME.rx === "pill" ? CHIP_H/2 : Math.min(THEME.rx,10)}" fill="${cRedact ? "#111" : THEME.bg}" stroke="${THEME.muted}" stroke-width="2"/>` +
+          `<text x="${x+w/2}" y="${cy+13}" text-anchor="middle" font-family="${BFONT}" font-size="${Math.min(Math.round(36*TS), Math.floor((w-14)/(cLabel.length*.62)))}" fill="${cRedact ? "#fff" : THEME.muted}">${esc(cLabel)}</text>`);
       }
     });
     const ly = leadY(i);
@@ -762,8 +766,8 @@ export function renderSVG(state, opts = {}) {
                                : areaL + Math.max(0, (areaW - rowW) / 2)) + col * PITCH();
     const y = legendSpecY + row * (CHIP_H + GAP), cy = y + CHIP_H / 2;
     out.push(it.remap
-      ? `<rect x="${x.toFixed(0)}" y="${y.toFixed(0)}" width="${CHIP_W}" height="${CHIP_H}" rx="${THEME.rx === "pill" ? CHIP_H/2 : THEME.rx}" fill="${REDACT() ? "#111" : THEME.bg}" stroke="${THEME.ink}" stroke-width="2.5" stroke-dasharray="7 5"/>` +
-        `<text x="${(x+CHIP_W/2).toFixed(0)}" y="${(cy+40*.36).toFixed(1)}" text-anchor="middle" font-family="${FONT}" font-size="40" fill="${REDACT() ? "#fff" : THEME.ink}">${REDACT() ? "REDACTED" : "Remap"}</text>`
+      ? `<rect x="${x.toFixed(0)}" y="${y.toFixed(0)}" width="${CHIP_W}" height="${CHIP_H}" rx="${THEME.rx === "pill" ? CHIP_H/2 : THEME.rx}" fill="${THEME.bg}" stroke="${THEME.ink}" stroke-width="2.5" stroke-dasharray="7 5"/>` +
+        `<text x="${(x+CHIP_W/2).toFixed(0)}" y="${(cy+40*.36).toFixed(1)}" text-anchor="middle" font-family="${FONT}" font-size="40" fill="${THEME.ink}">Remap</text>`
       : chip(x, cy, it, false, true));
   });
   const specTop = legendSpecY + (legendH ? legendH + SP.legendSpecGap : 0);
@@ -771,6 +775,20 @@ export function renderSVG(state, opts = {}) {
   const specAnchor = lpos === "left" ? "start" : lpos === "right" ? "end" : "middle";
   specLines.forEach((line, i) =>
     out.push(`<text x="${specX.toFixed(0)}" y="${(specTop + specFs * 0.72 + i * specLineH).toFixed(1)}" text-anchor="${specAnchor}" font-family="${fontOf(state,'spec')}" font-weight="${boldOf(state,'spec')}" font-size="${specFs}" fill="${THEME.ink}">${esc(line)}</text>`));
+  if (REDACT()) { // obvious red seals on top of the chart
+    const stamp = (cx, cy, txt, rot) =>
+      `<g transform="rotate(${rot} ${cx} ${cy})" opacity=".92"><rect x="${cx-300}" y="${cy-60}" width="600" height="120" fill="#c62828" fill-opacity=".08" stroke="#c62828" stroke-width="9"/><text x="${cx}" y="${cy+23}" text-anchor="middle" font-family="${MONO}" font-weight="700" font-size="66" letter-spacing="4" fill="#c62828">${txt}</text></g>`;
+    const seal = (cx, cy, r, txt) =>
+      `<g opacity=".92"><circle cx="${cx}" cy="${cy}" r="${r}" fill="#c62828" fill-opacity=".10" stroke="#c62828" stroke-width="8"/>` +
+      `<circle cx="${cx}" cy="${cy}" r="${r-22}" fill="none" stroke="#c62828" stroke-width="3.5"/>` +
+      `<text x="${cx}" y="${cy-r*.28}" text-anchor="middle" font-size="${r*.62}" fill="#c62828">★</text>` +
+      `<text x="${cx}" y="${cy+r*.42}" text-anchor="middle" font-family="${MONO}" font-weight="700" font-size="${Math.round(r*.30)}" letter-spacing="2" fill="#c62828">${txt}</text></g>`;
+    out.push(`<g data-red-seals="1">` +
+      stamp(cropX0 + cropW0 - 380, 150, "TOP SECRET", -7) +
+      stamp(cropX0 + 360, H - 96, "EYES ONLY", 5) +
+      seal(cropX0 + cropW0 - 190, H - 210, 118, "SEALED") +
+      seal(cropX0 + 180, Math.round(H * .52), 96, "No. 50%") + `</g>`);
+  }
   { // brand always: title row, cap-top aligned; side flexible (above)
     const base = titleY - (titleFs - brandFs) * 0.716;
     const hole = THEME.decor === "poster" ? "#0a1226" : THEME.decor === "postit" ? "#ffe082" : THEME.bg;

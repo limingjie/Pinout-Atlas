@@ -223,10 +223,16 @@ button.navLabel{font-weight:600;padding:0 9px}
 button.navBtn svg{width:19px;height:19px;flex:none}
 .highlightWrap{display:inline-flex;align-items:center}
 #query{width:190px;height:34px}
-#editBtn{display:none}
+#editBtn,#copyNavBtn,#downloadWrap{display:none}
+#downloadWrap{position:relative}
+#downloadMenu{position:absolute;right:0;top:calc(100% + 6px);background:var(--card);border:1px solid var(--line);border-radius:10px;box-shadow:0 10px 30px var(--shadow);padding:6px;display:flex;flex-direction:column;gap:2px;z-index:50;min-width:170px}
+#downloadMenu[hidden]{display:none}
+#downloadMenu button{text-align:left;background:none;color:var(--ink);border:none;padding:7px 10px;border-radius:6px;font:inherit;cursor:pointer;white-space:nowrap}
+#downloadMenu button:hover{background:var(--hover);color:var(--ink)}
 body.readOnly header{background:transparent;border-bottom-color:transparent}
 body.readOnly .navRight>*,body.readOnly #examples{display:none}
-body.readOnly .navRight>#editBtn{display:inline-flex}
+body.readOnly .navRight>#editBtn,body.readOnly .navRight>#copyNavBtn{display:inline-flex}
+body.readOnly .navRight>#downloadWrap{display:inline-flex}
 body.readOnly main{grid-template-columns:minmax(0,1fr)}
 body.readOnly #panel,body.readOnly #splitter{display:none}
 body.readOnly #chart svg{max-width:1180px;margin:0 auto}
@@ -239,7 +245,7 @@ main{padding:8px 10px;gap:4px}
 #panel{gap:6px}
 details.step{border-radius:8px;margin-bottom:0}
 details.step summary{padding:5px 10px;font-size:13.5px;gap:7px}
-details.step summary .stepNum{width:17px;height:17px;font-size:11px}
+details.step summary .stepNum{width:24px;height:24px;min-width:24px;font-size:12px;line-height:24px;flex:none}
 label{font-size:12px;gap:2px}
 input,select,textarea,button{font-size:13px;border-radius:5px;padding:4px 7px}
 button,.fileBtn{font-size:12.5px;padding:5px 10px;border-radius:5px}
@@ -358,23 +364,24 @@ details.step>*:last-child{margin-bottom:0!important}
 /* Unified section headers (2026-12-22, prototypes section-headers-exact
    + section-header-collapsed-expanded, user "ship it"): collapsed =
    summary chip, expanded = controls (never both: chips duplicate the
-   expanded content). Share Copy Editor Link is primary, always shown.
+   expanded content). Share Copy Editor Link lives inside the section; collapsed Share shows a summary chip.
    Info icon (floating popup, never inline) + chevron always, same spot. */
 details.step summary .stepTitle{flex:none}
 .hdrOpts,.hdrSummary{margin-left:auto;display:none;align-items:center;gap:7px;font-weight:400;min-width:0}
-details.step[open] .hdrOpts,details.step:not([open]) .hdrSummary,
-details.step:not([open]) .hdrOpts.hdrAlways{display:flex}
-.hdrOpts label.check{margin:0;font-size:12px;white-space:nowrap;gap:4px}
+details.step[open] .hdrOpts,details.step:not([open]) .hdrSummary{display:flex}
+.hdrOpts label.check{margin:0;font-size:12px;white-space:nowrap;gap:4px;height:24px;align-items:center}
 .hdrOpts button{padding:2px 7px;white-space:nowrap}
-.hdrOpts #undoBtn,.hdrOpts #redoBtn{width:24px;height:24px;min-width:24px;font-size:14px;padding:0}
+.hdrCircle,.hdrOpts #undoBtn,.hdrOpts #redoBtn{width:24px;height:24px;min-width:24px;padding:0;border-radius:50%;border:1px solid var(--line);background:var(--card);color:var(--ink);display:grid;place-items:center;font-size:16px;line-height:1;cursor:pointer;flex:none}
+.hdrCircle:hover,.hdrOpts #undoBtn:hover,.hdrOpts #redoBtn:hover{color:var(--accent);border-color:var(--accent);background:var(--card)}
 .hdrOpts #undoBtn:disabled,.hdrOpts #redoBtn:disabled{opacity:.4;cursor:default}
 .hdrChip{font-size:11.5px;color:var(--muted);background:var(--hover);border:1px solid var(--line);
-  padding:2px 8px;border-radius:99px;white-space:nowrap;font-weight:400;overflow:hidden;text-overflow:ellipsis}
-.infoBtn{width:19px;height:19px;border-radius:50%;border:1px solid var(--line);background:var(--card);
+  height:24px;display:inline-flex;align-items:center;padding:0 8px;border-radius:99px;white-space:nowrap;font-weight:400;overflow:hidden;text-overflow:ellipsis;box-sizing:border-box}
+.infoBtn{width:24px;height:24px;min-width:24px;border-radius:50%;border:1px solid var(--line);background:var(--card);
   color:var(--muted);display:grid;place-items:center;font:italic 12px Georgia,serif;padding:0;flex:none;cursor:pointer}
 .infoBtn:hover,.infoBtn[aria-expanded="true"]{color:var(--accent);border-color:var(--accent);background:var(--card)}
 details.step[open] summary:not(:has(.hdrOpts)) .infoBtn{margin-left:auto}
-.chev{color:var(--muted);font-size:11px;flex:none}
+details.step summary{min-height:24px}
+.chev{color:var(--muted);font-size:11px;flex:none;height:24px;display:grid;place-items:center}
 details.step:not([open]) .chev{transform:rotate(-90deg)}
 #infoPop{position:fixed;z-index:9999;width:300px;max-width:calc(100vw - 16px);background:#17202a;color:#eef3f9;
   border-radius:9px;padding:11px 13px;font-size:12.5px;line-height:1.55;box-shadow:0 10px 30px rgba(0,0,0,.35)}
@@ -396,8 +403,9 @@ label.check input{width:auto;flex:none;margin:0}
    user "ship it"): one 32px height; dropdown chevron and unit each in
    a 24px line-divider zone (no background); number = [value | +/-
    stacked | unit], stack 18px, hidden idle, instant on hover/focus,
-   outer width fixed. Layout diagram numbers: same stacked +/- as a
-   floating overlay on hover/focus, idle field stays 42x22. */
+   outer width fixed. Layout diagram numbers: same stacked +/- inside
+   the field on hover/focus (14px column, value shrinks), idle 42x22.
+   v11: slider borderless, number fields 96/104px, mini switch 28x16. */
 :root{--ctlH:32px;--ctlZone:24px}
 .field input:not([type=checkbox]),.field select{min-height:var(--ctlH)}
 select{appearance:none;-webkit-appearance:none;height:var(--ctlH);box-sizing:border-box;
@@ -424,28 +432,24 @@ select:hover{background-color:var(--hover)}
 .numCtl .arrows button:hover{background:var(--hover);color:var(--accent)}
 .numCtl .arrows button:active{background:var(--accent);color:#fff}
 .numCtl .arrows button:disabled{opacity:.35;cursor:not-allowed}
-.fontRow .numCtl{width:128px;flex:none}
-.sizeRow .numCtl{width:150px;flex:none}
+.fontRow .numCtl{width:96px;flex:none}
+.sizeRow .numCtl{width:104px;flex:none}
+.blockSizeRow .numCtl{width:104px;max-width:100%}
+.cpGrid .numCtl{width:min(104px,100%)}
 .cpGrid .numCtl input{padding-left:6px}
 .layoutChart input.sp{-moz-appearance:textfield;appearance:textfield}
 .layoutChart input.sp::-webkit-inner-spin-button,.layoutChart input.sp::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
 .layCtl{position:relative;display:inline-flex;align-items:stretch;width:42px;height:22px;box-sizing:border-box;
-  border:1px solid #b0bec5;border-radius:6px;background:var(--card);overflow:visible;vertical-align:middle;flex:none}
+  border:1px solid #b0bec5;border-radius:6px;background:var(--card);overflow:hidden;vertical-align:middle;flex:none}
 .layoutChart .layCtl input.sp{border:none!important;background:transparent;width:auto!important;height:20px!important;flex:1;min-width:0;padding:0!important;text-align:center}
-.layCtl .layStack{position:absolute;left:calc(100% + 3px);top:50%;transform:translateY(-50%);
-  display:flex;flex-direction:column;width:20px;height:36px;box-sizing:border-box;overflow:hidden;
-  background:var(--card);border:1px solid #b0bec5;border-radius:6px;opacity:0;pointer-events:none;z-index:9;
-  box-shadow:0 2px 8px rgba(0,0,0,.18)}
-.layCtl .layStack button{position:static;width:20px!important;height:auto!important;flex:1;min-height:0;padding:0;
-  background:transparent;border:none;color:var(--muted);font-size:13px;font-weight:600;line-height:1;cursor:pointer;
+.layCtl .layStack{display:flex;flex-direction:column;width:0;height:100%;box-sizing:border-box;overflow:hidden;flex:none}
+.layCtl .layStack button{position:static;width:14px!important;height:auto!important;flex:1;min-height:0;padding:0;
+  background:transparent;border:none;color:var(--muted);font-size:11px;font-weight:600;line-height:1;cursor:pointer;
   display:grid;place-items:center;border-radius:0}
 .layCtl .layStack button+button{border-top:1px solid var(--line)}
 .layCtl .layStack button:hover{background:var(--hover);color:var(--accent)}
 .layCtl .layStack button:disabled{opacity:.35;cursor:not-allowed}
-/* side fields are rotated; counter-rotate stack so + stays screen-top */
-.layCtl.posL .layStack{transform:translateY(-50%) rotate(90deg)}
-.layCtl.posR .layStack{transform:translateY(-50%) rotate(-90deg)}
-.layCtl:hover .layStack,.layCtl:focus-within .layStack{opacity:1;pointer-events:auto}
+.layCtl:hover .layStack,.layCtl:focus-within .layStack{width:14px;border-left:1px solid var(--line)}
 .layoutChart.narrow .layCtl{width:36px}
 .layoutChart.narrow .layCtl input.sp{width:auto!important}
 .shareGrid button{white-space:nowrap}
@@ -480,8 +484,8 @@ select:hover{background-color:var(--hover)}
 .badgeCol{flex:0 0 auto;width:max-content;box-sizing:content-box}
 .badgeCol .badgeChip{flex:0 0 26px;width:26px;min-width:26px;max-width:26px}
 .badgeCol .badgeChip{height:26px;min-height:26px;max-height:26px;border-radius:50%}
-#undoBtn,#redoBtn,.rowTools button{width:28px;height:28px;min-width:28px;padding:0;border:none;background:transparent;color:var(--ink);border-radius:6px;display:inline-grid;place-items:center;font-size:16px}
-#undoBtn:hover,#redoBtn:hover,.rowTools button:hover{background:var(--hover)}
+.rowTools button{width:28px;height:28px;min-width:28px;padding:0;border:none;background:transparent;color:var(--ink);border-radius:6px;display:inline-grid;place-items:center;font-size:16px}
+.rowTools button:hover{background:var(--hover)}
 .newlineChip{flex:0 0 28px;width:28px;min-width:28px;background:transparent;border:1px dashed #b0bec5;color:#607d8b;position:relative}
 .rowTools{opacity:1!important}
 .popType.tNewline{flex:0 0 44px;width:44px;height:44px;border-radius:8px}
@@ -611,7 +615,7 @@ body.blockDragging #tip{display:none!important}
 .layoutChart.narrow input.sp,.layoutChart.narrow button{width:36px!important}
 .sizeRow{display:flex;align-items:center;gap:8px;margin:10px 0;flex-wrap:wrap}
 .sizeRow label{font-weight:700;white-space:nowrap}
-.sizeRow input[type=range]{flex:1;min-width:60px;appearance:none;-webkit-appearance:none;height:32px;margin:0;padding:0;background:transparent;cursor:pointer}
+.sizeRow input[type=range]{flex:1;min-width:60px;appearance:none;-webkit-appearance:none;height:32px;margin:0;padding:0;background:transparent;border:none;cursor:pointer}
 .sizeRow input[type=range]::-webkit-slider-runnable-track{height:4px;border-radius:2px;background:linear-gradient(var(--line),var(--line)) center/calc(100% - 18px) 4px no-repeat}
 .sizeRow input[type=range]::-webkit-slider-thumb{appearance:none;-webkit-appearance:none;width:18px;height:18px;border-radius:50%;background:var(--onBg);border:2px solid var(--card);box-shadow:0 0 0 1px var(--line);margin-top:-7px}
 .sizeRow input[type=range]::-moz-range-track{height:4px;border-radius:2px;background:var(--line)}
@@ -643,14 +647,14 @@ body.blockDragging #tip{display:none!important}
 .lsec{position:relative}
 .lsec .lsecLabel{display:block;text-align:center}
 .layoutChart button.tog{position:absolute;top:50%;right:8px;transform:translateY(-50%);
-  width:38px!important;height:26px!important;border:none;background:transparent;
+  width:28px!important;height:16px!important;border:none;background:transparent;
   cursor:pointer;padding:0;display:flex;align-items:center;justify-content:center;z-index:3}
 .pkgSec button.tog{top:auto;bottom:7px;right:auto;left:50%;transform:translateX(-50%)}
-.tog .sw{width:36px;height:20px;border-radius:10px;background:#2e7d4f;position:relative;transition:background .15s;flex:0 0 auto}
-.tog .sw::after{content:"";position:absolute;top:2px;left:18px;width:16px;height:16px;border-radius:50%;background:var(--card);transition:left .15s}
+.tog .sw{width:28px;height:16px;border-radius:8px;background:#2e7d4f;position:relative;transition:background .15s;flex:0 0 auto}
+.tog .sw::after{content:"";position:absolute;top:2px;left:14px;width:12px;height:12px;border-radius:50%;background:var(--card);transition:left .15s}
 .tog[aria-checked="false"] .sw{background:#b9c2ca}
 .tog[aria-checked="false"] .sw::after{left:2px}
-.tog .cap{position:absolute;right:46px;top:50%;transform:translateY(-50%);font-size:11px;font-weight:700;color:#245;white-space:nowrap}
+.tog .cap{position:absolute;right:34px;top:50%;transform:translateY(-50%);font-size:11px;font-weight:700;color:#245;white-space:nowrap}
 .lsec.hiddenSec{background:var(--hover)!important;color:var(--muted);outline:2px dashed var(--line);outline-offset:-2px}
 .sizeRow.disabled{opacity:.45}
 .layoutChart.narrow button.tog{right:4px}

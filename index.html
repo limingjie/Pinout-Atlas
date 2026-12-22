@@ -28,6 +28,8 @@ document.documentElement.dataset.theme=t==="auto"?(matchMedia("(prefers-color-sc
     <button id="themeBtn" class="navBtn" type="button" data-tip="Editor Theme: Auto" aria-label="Editor Theme: Auto" aria-pressed="false"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 3.5a8.5 8.5 0 0 1 0 17Z" fill="currentColor" stroke="none"/></svg></button>
     <span class="navSep" aria-hidden="true"></span>
     <button id="panelBtn" class="navBtn" type="button" data-tip="Read-Only (Ctrl/⌘+\)" aria-label="Read-Only" aria-pressed="false"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 3.5 20.5 7 9 18.5H5.5V15Z"/><path d="m14.5 6 3.5 3.5"/><path d="M4 4l16 16"/></svg></button>
+    <button id="copyNavBtn" class="navBtn" type="button" data-tip="Copy Editor Link" aria-label="Copy Editor Link"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 14a5 5 0 0 0 7.1 0l2.4-2.4a5 5 0 0 0-7.1-7.1L11 5.9"/><path d="M14 10a5 5 0 0 0-7.1 0L4.5 12.4a5 5 0 0 0 7.1 7.1L13 18.1"/></svg></button>
+    <span id="downloadWrap"><button id="downloadBtn" class="navBtn" type="button" data-tip="Download" aria-label="Download" aria-haspopup="menu" aria-expanded="false"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M4 21h16"/></svg></button><span id="downloadMenu" role="menu" hidden><button id="dlSvgNav" type="button" role="menuitem">Download SVG</button><button id="dlPngNav" type="button" role="menuitem">Download PNG</button></span></span>
     <button id="editBtn" class="navBtn" type="button" data-tip="Edit (Esc)" aria-label="Edit"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 3.5 20.5 7 9 18.5H5.5V15Z"/><path d="m14.5 6 3.5 3.5"/></svg></button>
   </nav>
 </header>
@@ -70,13 +72,13 @@ document.documentElement.dataset.theme=t==="auto"?(matchMedia("(prefers-color-sc
     </details>
 
     <details class="step">
-      <summary><span class="stepNum">3</span><span class="stepTitle">Function Sets</span><span class="hdrSummary"><span class="hdrChip" id="hdrSetsChip">0 sets</span></span><span class="hdrOpts"><button type="button" class="miniBtn" id="addSetBtn">+ Add Set</button></span><button type="button" class="infoBtn" data-help="Function Sets" data-tip="Function Sets Help" aria-label="Function Sets Help" aria-haspopup="dialog" aria-expanded="false">i</button><span class="chev" aria-hidden="true">▾</span></summary>
+      <summary><span class="stepNum">3</span><span class="stepTitle">Function Sets</span><span class="hdrSummary"><span class="hdrChip" id="hdrSetsChip">0 sets</span></span><span class="hdrOpts"><button type="button" class="hdrCircle" id="addSetBtn" data-tip="Add Set" aria-label="Add Set">+</button></span><button type="button" class="infoBtn" data-help="Function Sets" data-tip="Function Sets Help" aria-label="Function Sets Help" aria-haspopup="dialog" aria-expanded="false">i</button><span class="chev" aria-hidden="true">▾</span></summary>
       <div id="setChips"></div>
 
     </details>
 
     <details class="step">
-      <summary><span class="stepNum">4</span><span class="stepTitle">Pins</span><span class="hdrSummary"><span class="hdrChip" id="hdrPinsChip">8 pins</span></span><span class="hdrOpts"><label class="check" id="remapCheck" data-tip="Show Remapping Functions"><input id="noRemapView" type="checkbox"> <span class="lbl">Remapping</span></label><label class="check" id="epCheck" data-tip="Show Exposed Pad (EP / Pin 0)" hidden><input id="epToggle" type="checkbox"> <span class="lbl">EP / Pin 0</span></label><button id="undoBtn" type="button" data-tip="Undo (Ctrl/⌘+Z)" aria-label="Undo">↩</button><button id="redoBtn" type="button" data-tip="Redo (Ctrl/⌘+Shift+Z)" aria-label="Redo">↪</button></span><button type="button" class="infoBtn" data-help="Pins" data-tip="Pins Help" aria-label="Pins Help" aria-haspopup="dialog" aria-expanded="false">i</button><span class="chev" aria-hidden="true">▾</span></summary>
+      <summary><span class="stepNum">4</span><span class="stepTitle">Pins</span><span class="hdrSummary"><span class="hdrChip" id="hdrPinsChip">8 pins</span></span><span class="hdrOpts"><label class="check" id="remapCheck" data-tip="Show Remapping Functions"><input id="noRemapView" type="checkbox"> <span class="lbl">Remapping</span></label><label class="check" id="epCheck" data-tip="Show Exposed Pad (EP / Pin 0)" hidden><input id="epToggle" type="checkbox"> <span class="lbl">EP / Pin 0</span></label><button id="undoBtn" type="button" data-tip="Undo (Ctrl/⌘+Z)" aria-label="Undo"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg></button><button id="redoBtn" type="button" data-tip="Redo (Ctrl/⌘+Shift+Z)" aria-label="Redo"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 14 5-5-5-5"/><path d="M20 9H9.5a5.5 5.5 0 0 0 0 11H13"/></svg></button></span><button type="button" class="infoBtn" data-help="Pins" data-tip="Pins Help" aria-label="Pins Help" aria-haspopup="dialog" aria-expanded="false">i</button><span class="chev" aria-hidden="true">▾</span></summary>
       <div id="pinBuilder"></div>
     </details>
 
@@ -120,19 +122,20 @@ document.documentElement.dataset.theme=t==="auto"?(matchMedia("(prefers-color-sc
       <h3 class="fontsHead"><span>Fonts</span><span class="fontsBtns"><button id="localFonts" type="button" class="miniBtn">System Fonts</button><button id="resetFonts" type="button" class="miniBtn">Reset</button></span></h3>
       <div id="fontRows"></div>
       <h3>Block Size</h3>
-      <div class="row">
+      <div class="row blockSizeRow">
         <label class="field"><span>Width</span><input id="chipW" type="number" min="90" max="200" step="2"></label>
         <label class="field"><span>Height</span><input id="chipH" type="number" min="36" max="80" step="2"></label>
       </div>
     </details>
     <details class="step" id="shareStep">
-      <summary><span class="stepNum">6</span><span class="stepTitle">Share</span><span class="hdrOpts hdrAlways"><button id="copyLink" type="button">Copy Editor Link</button></span><button type="button" class="infoBtn" data-help="Share" data-tip="Share Help" aria-label="Share Help" aria-haspopup="dialog" aria-expanded="false">i</button><span class="chev" aria-hidden="true">▾</span></summary>
+      <summary><span class="stepNum">6</span><span class="stepTitle">Share</span><span class="hdrSummary"><span class="hdrChip">Link · SVG · PNG · JSON</span></span><button type="button" class="infoBtn" data-help="Share" data-tip="Share Help" aria-label="Share Help" aria-haspopup="dialog" aria-expanded="false">i</button><span class="chev" aria-hidden="true">▾</span></summary>
       <div class="shareGrid">
+        <button id="copyLink">Copy Editor Link</button>
         <button id="copyMd">Copy Markdown</button>
         <button id="dlSvg">Download SVG</button>
         <button id="dlPng">Download PNG</button>
-        <button id="dlJson">Download JSON</button>
         <button id="openJson">Open JSON…</button>
+        <button id="dlJson">Download JSON</button>
         <input id="openJsonFile" type="file" accept=".json,application/json" hidden>
       </div>
       <p id="status" class="muted" aria-live="polite"></p>
