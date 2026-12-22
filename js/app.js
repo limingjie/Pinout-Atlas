@@ -531,7 +531,12 @@ function buildPins() {
       rowEl.title = "Click for cursor · Space = spacer · type = new function";
       rowEl.addEventListener("click", e => {
         if (e.target.closest(".fnChip,button")) return;
-        caret = { pin: pin.n, ri, ci: row.length }; buildPins();
+        const chips = [...rowEl.querySelectorAll(".fnChip[data-ci]")];
+        let best = { ci: row.length, d: 1e9 };
+        for (const ch of chips) { const r = ch.getBoundingClientRect(), ci = +ch.dataset.ci;
+          for (const [x, c] of [[r.left, ci], [r.right, ci + 1]]) {
+            const d = Math.abs(e.clientX - x); if (d < best.d) best = { ci: c, d }; } }
+        caret = { pin: pin.n, ri, ci: best.ci }; buildPins();
       });
       rowEl.addEventListener("dblclick", e => {
         if (e.target !== rowEl) return;   // empty space only, not chips/tools
