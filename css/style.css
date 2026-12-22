@@ -440,4 +440,4 @@ input.badgeInput{border-radius:5px!important;width:auto!important;height:auto!im
 .layoutChart{background:#eceff1!important}
 .layoutInner{background:#ffffff!important}
 .layoutChart input.sp,.layoutChart button,#footW{width:42px!important;height:22px!important}
-#pkgPreview svg{max-height:220px;width:auto}
+#pkgPreview svg{max-height:220px}
