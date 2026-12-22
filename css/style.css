@@ -309,7 +309,6 @@ body.comfortable input,body.comfortable select,body.comfortable button{font-size
 .tFunction{width:64px;height:30px;border-radius:6px;background:#2196f3;color:#fff;border:none}
 .tSpacer{width:64px;height:30px;border-radius:6px;background:transparent;border:1.5px dashed #90a4ae}
 .tComment{height:30px;padding:0 10px;border-radius:6px;background:#fff;color:#555;border:1.5px solid #bbb}
-.rowCaret{width:2px;align-self:stretch;background:#1e88e5;border-radius:1px;animation:caretBlink 1.1s steps(1) infinite;flex:none}
 @keyframes caretBlink{50%{opacity:0}}
 #examples{position:relative}
 #examplesMenu{position:absolute;right:0;top:calc(100% + 6px);background:#fff;border:1px solid var(--line);border-radius:10px;box-shadow:0 10px 30px rgba(0,0,0,.18);padding:6px;display:flex;flex-direction:column;gap:2px;z-index:50;min-width:210px}
@@ -378,7 +377,6 @@ select{padding-right:28px}
 /* Comfortable density must beat the 80x22 compact block size above. */
 body.comfortable .setChip,body.comfortable .fnRow .fnChip:not(.badgeChip){height:38px;font-size:14px}
 #pkgPreview{margin-left:auto!important;margin-right:auto!important;width:fit-content;max-width:170px}
-.rowCaret{width:0;margin:0 -2px;border-left:2px solid #1e88e5;background:none;flex:none;z-index:2}
 .badgeCol{display:flex;gap:4px;flex:none;border-right:1px solid #dde3ea;padding-right:6px;margin-right:2px;align-items:center}
 .fnRow{position:relative}
-.rowCaret{position:absolute;top:2px;bottom:2px;width:2px;margin:0;border:none;background:#1e88e5}
+.rowCaret{position:absolute;width:2px;margin:0;border:none;background:#1e88e5;border-radius:1px;z-index:2;pointer-events:none;animation:caretBlink 1.1s steps(1) infinite}

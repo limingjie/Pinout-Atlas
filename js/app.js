@@ -442,6 +442,7 @@ function buildPins() {
           badgeCol.append(e); return; }
         const ci = row.indexOf(block);
         const chip = document.createElement("span");
+        chip.dataset.ci = ci;
         chip.draggable = true;
         if (block.badge || block.comment) {
           chip.className = "fnChip " + (block.badge ? "badgeChip" : "commentChip");
@@ -499,11 +500,26 @@ function buildPins() {
         (block.badge||block.badgeSpacer?badgeCol:rowEl).appendChild(chip);
       });
       if (caret && caret.pin === pin.n && caret.ri === ri) {
+        // Absolute overlay: takes no layout space. Anchor on the actual
+        // block chips (badges live inside .badgeCol, so rowEl.children
+        // indices do not match row indices).
         const c = document.createElement("span"); c.className = "rowCaret";
-        const at = caret.ci >= row.length ? rowEl.children.length : Math.min(caret.ci, rowEl.children.length);
-        rowEl.insertBefore(c, rowEl.children[at] || null);
-        requestAnimationFrame(() => { const prev = c.previousElementSibling;
-          c.style.left = prev ? (prev.offsetLeft + prev.offsetWidth + 1) + "px" : "0px"; });
+        rowEl.appendChild(c);
+        requestAnimationFrame(() => {
+          const chips = [...rowEl.querySelectorAll(".fnChip[data-ci]")];
+          const prev = chips.filter(x => +x.dataset.ci < caret.ci).pop();
+          const next = chips.find(x => +x.dataset.ci >= caret.ci);
+          const ref = prev || next;
+          if (ref) {
+            c.style.left = (prev ? prev.offsetLeft + prev.offsetWidth + 1
+                                 : Math.max(0, next.offsetLeft - 3)) + "px";
+            c.style.top = ref.offsetTop + "px";
+            c.style.height = ref.offsetHeight + "px";
+          } else {
+            c.style.left = (badgeReserve ? badgeCol.offsetLeft + badgeCol.offsetWidth + 2 : 0) + "px";
+            c.style.top = "3px"; c.style.height = "22px";
+          }
+        });
       }
       const tools = document.createElement("span"); tools.className = "rowTools";
       const mk = (label, title, fn) => {
@@ -544,7 +560,10 @@ function buildPins() {
 function caretAnchor(pin, ci) {
   const card = $("pinBuilder").children[state.pins.indexOf(pin)];
   const rowEl = card?.querySelectorAll(".fnRow")[caret.ri];
-  return rowEl?.children[Math.min(ci, rowEl.children.length - 1)] || rowEl;
+  if (!rowEl) return rowEl;
+  const chips = [...rowEl.querySelectorAll(".fnChip[data-ci]")];
+  return chips.find(x => +x.dataset.ci >= ci) ||
+         chips.filter(x => +x.dataset.ci < ci).pop() || rowEl;
 }
 document.addEventListener("keydown", e => {
   if (!caret || popupEl) return;

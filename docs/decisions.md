@@ -9,8 +9,7 @@ Recorded 2026-12-21. Check this file before changing UI behavior.
 - No pill/pad/annotation concepts. SWIO is an ordinary function block. Pin 0 (exposed pad) shows `*`, toggleable.
 - User defines function sets and colors; no assumed label coloring. Legend auto-built from used sets, excludes Ground/Reset.
 - Definition order runs outward from IC. Badge columns: A/5V first, P/IO/G second.
-- Badge reserve = max real badges on any pin. Empty reserve slots are layout space after existing badges, never auto-inserted spacer blocks, never before a badge.
-- Badge spacer only where user explicitly adds it, only in an empty reserve slot; adding one never increases reserve or touches other pins. Removing one is blocked if it would make the row shorter than the longest badge run.
+- Badge reserve = max real badges on any pin. In the Pins editor badges live in a separate column of that width; empty slots are column space, not placeholder blocks.
 - Dashed block = remapping, hidden in No Remapping view. "No Remapping" badge top-right, toggleable.
 - Pin bands plain gray, no stroke, toggleable, on by default.
 - White chart area, no border, on gray page, top-aligned.
@@ -57,4 +56,7 @@ Recorded 2026-12-21. Check this file before changing UI behavior.
 - Audit whole class in one shot, do not fix only the pointed instance. Prototype (operable when behavior is complex) before restructuring controls or badge behavior.
 - Editor block sizes: set chip = pin block = function spacer = comment, all 80x22. Badge circle 34px column.
 - Rotate icon vertically centered on textarea height, moves as textarea grows.
-- Separate badge column in Pins editor; trailing spacers trimmed, never shown/counted.
+- Separate badge column in Pins editor; trailing spacers (badge or function) trimmed, never shown/counted.
+- Edit caret takes no layout space: absolute overlay between blocks, anchored on the actual block chips (badges are inside the badge column, so row child indices are not row indices); height matches the block line it is on, including wrapped rows.
+- Labels shown exactly as entered; never auto-convert to upper case.
+- Function Sets section shows only sets the part uses (plus the selected one).
