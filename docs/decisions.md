@@ -1,20 +1,20 @@
 # Pinout Atlas Decisions
 
-Recorded 2026-12-21. Check this file before changing UI behavior.
+Recorded 2026-12-21, summary updated 2026-12-22. Check this file before changing UI behavior. The Chart/Editor summary is current; "More decisions" is full history, so later entries supersede earlier ones there.
 
 ## Chart
 - Static vanilla-JS site, free for anybody. No author header, URL, or CC badge on charts.
-- IC and title exactly centered, perfect mirror symmetry. Margin 48 units all sides.
+- IC and title exactly centered, perfect mirror symmetry. Spacing defaults 50 pt (Legend to Spec 25 pt), side margins mirrored.
 - Every function is an equal-size block (default 150x50 (2026-12-22), user-adjustable). Legend blocks are the same size.
-- No pill/pad/annotation concepts. SWIO is an ordinary function block. Pin 0 (exposed pad) shows `*`, toggleable.
+- No pill/pad/annotation concepts. SWIO is an ordinary function block. Exposed pad is Pin 0 / GND (never `*`): QFN centre row, other packages bottom centre narrow band, dashed connector, circled 0 on the line. EP is a property of the existing package, never drawn in the footprint drawing.
 - User defines function sets and colors; no assumed label coloring. Legend auto-built from used sets, excludes Ground/Reset.
 - Definition order runs outward from IC. Badge columns: A/5V first, P/IO/G second.
 - Badge reserve = max real badges on any pin. In the Pins editor badges live in a separate column of that width; empty slots are column space, not placeholder blocks.
-- Dashed block = remapping, hidden in No Remapping view. "No Remapping" badge top-right, toggleable.
+- Dashed block = remapping, hidden in No Remapping view. No "No Remapping" badge on the chart (legend Remap chip only).
 - Pin bands plain gray, no stroke, toggleable, on by default.
 - White chart area, no border, on gray page, top-aligned.
 - Default lead Silver, package Black. Gold is an option, not default.
-- Fonts (2026-12-22): Title Sans 100 Bold, Block Mono 36 Bold, Spec Sans 36 Bold, Silkscreen Mono auto Bold, rotation 90° CW.
+- Fonts (2026-12-22): Title Sans 100 Bold, Block Mono 36 Bold, Spec Sans 36 Bold, Silkscreen Mono auto-size normal (not bold), rotation 90° CW.
 - Footprint dimension drawing small, true proportion, mm + extension lines, never overlaps pinout, toggleable. Asymmetric packages: more-pins side at bottom.
 - QFN: pin 14 aligns with pin 1 (pin 0 GND is different). Leaders pure 45 degrees + short horizontal + circled number column.
 
@@ -28,8 +28,8 @@ Recorded 2026-12-21. Check this file before changing UI behavior.
 - Function-set chips and pin blocks same size in editor (80x22). Set popup same placement as block popup.
 - Popup editors, not browser-built-in controls. Block popup: set dropdown left, text field right, type samples badge/badge-spacer/function/spacer/comment. Anchor rect captured before build.
 - Pins: rows of blocks like a text editor; badge leads row, comment ends row; spacers visible dashed; duplicate on hover; caret after last block when clicking whitespace; typing opens popup pre-filled; Space inserts spacer; Enter confirms.
-- Display Show order: Remapping Functions, "No Remapping" Badge, GND Pad, Pin Bands, Footprint Dimensions, Legend, Spec Strip. All positive, checked by default.
-- Layout: Package Chart Left/Right, Legend+Spec Left/Center/Right, never same side. Labels and Bold buttons vertically centered, 32px font rows.
+- No Show section: Display starts at Layout, with A-switch toggles (38x26) on Package, Legend, Spec, and Pin Bands (Pinout block, plain colour, no bands background). Pins holds "Show Remapping Functions" (greyed when no remapping defined), "Show Exposed Pad (EP)" where EP is optional, and GND Pad where Pin 0 applies; Pin 0 row greys when disabled, data kept.
+- Layout (pt): Package moves left/right with one button; Legend+Spec align Left/Center/Right beside it, vertically centred in the footer. Pinout label exactly centred.
 - Examples in header dropdown, standalone JSON in `examples/` + sorted `index.json`, JSON only. Original PNG/SVG in `reference/`. Default start is generic EXAMPLE.
 - Share link `#p2.` is source of truth; no reopening JSON/SVG, no embedded SVG metadata. Refresh restores draft in same tab.
 - Hosted embed endpoint tabled over cost; do not build without reopening.
@@ -40,7 +40,7 @@ Recorded 2026-12-21. Check this file before changing UI behavior.
 - Three-layer model discussed (silicon pads / package mapping / view); current site is package-pin based.
 - Package library: type first, then variants incl. Custom last; natural numeric sort within type, types alphabetical; 50 packages; LQFP/TQFP/BGA held back until layouts exist.
 - Custom package seeded from previous, auto body-size derivation, warning if body shorter than lead row, grayed extra pins kept when shrinking package and revived when growing.
-- Asymmetric SOT: leads opposite pins 1 and 3, nothing opposite pin 2; pitch dimension measures actual same-side spacing.
+- Asymmetric SOT: leads opposite pins 1 and 3, nothing opposite pin 2; pitch dimension is lead-centre to one pitch right (SOT-23-3 0.95 mm, SOT-89 1.5 mm, to the middle pin).
 - DIP notch cut into body; DIP two-width leads in chosen lead color.
 - Package name not drawn above IC in chart; still in footprint drawing and editor.
 - Highlight search always in header, matches function name or set.
@@ -54,9 +54,9 @@ Recorded 2026-12-21. Check this file before changing UI behavior.
 - Examples are user-submittable: one JSON + one index line per PR. Tests load example JSON, index must match files sorted.
 - Terminology protocol + diagram in docs/terminology.md; retired terms pad/pill/chip/category/note/annotation.
 - Audit whole class in one shot, do not fix only the pointed instance. Prototype (operable when behavior is complex) before restructuring controls or badge behavior.
-- Editor block sizes: set chip = pin block = function spacer = comment, all 80x22. Badge circle 34px column.
+- Editor block sizes: set chip = pin block = function spacer = comment, all 80x22. Badge/badge-spacer/newline 26x26.
 - Rotate icon vertically centered on textarea height, moves as textarea grows.
-- Separate badge column in Pins editor; trailing spacers (badge or function) trimmed, never shown/counted.
+- Separate badge column in Pins editor; trailing spacers allowed in both badge and function columns.
 - Edit caret takes no layout space: absolute overlay between blocks, anchored on the actual block chips (badges are inside the badge column, so row child indices are not row indices); height matches the block line it is on, including wrapped rows.
 - Labels shown exactly as entered; never auto-convert to upper case.
 - Function Sets section shows only sets the part uses (plus the selected one).
