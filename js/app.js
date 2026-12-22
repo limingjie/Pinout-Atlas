@@ -590,8 +590,9 @@ document.addEventListener("keydown", e => {
     pin.rows.splice(caret.ri + 1, 0, row.splice(ci));
     caret = { pin: pin.n, ri: caret.ri + 1, ci: 0 }; buildPins(); render(); }
   else if (e.key.length === 1 && !e.metaKey && !e.ctrlKey) {
+    const runLen = row.filter(b => b.badge || b.badgeSpacer).length;
     openBlockPopup(pin, caret.ri, ci, null, caretAnchor(pin, ci),
-      "function", e.key);
+      ci <= runLen ? "badge" : "function", e.key);
   }
 });
 
