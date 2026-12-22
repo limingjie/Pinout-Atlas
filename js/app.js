@@ -431,7 +431,7 @@ function buildPins() {
       rowEl.className = "fnRow";
       const runLen = row.filter(b => b.badge || b.badgeSpacer).length;
       const displayRow = [...row.slice(0, runLen),
-        ...Array(Math.max(0, badgeReserve - runLen)).fill(null), ...row.slice(runLen)];
+        ...Array(ri===0?Math.max(0, badgeReserve - runLen):0).fill(null), ...row.slice(runLen)];
       displayRow.forEach((block, dci) => {
         if (!block) { const e=document.createElement("span");
           e.className="fnChip badgeChip emptySlot"; e.title="Empty badge slot — click to add badge";
