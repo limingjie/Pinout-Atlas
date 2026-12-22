@@ -25,11 +25,6 @@
       "fg": "#fff"
     },
     {
-      "name": "Debug",
-      "bg": "#ff7043",
-      "fg": "#fff"
-    },
-    {
       "name": "XTAL",
       "bg": "#bbdefb",
       "fg": "#0d2a6b"
@@ -68,41 +63,6 @@
       "name": "Reset",
       "bg": "#ff0000",
       "fg": "#fff"
-    },
-    {
-      "name": "PWM",
-      "bg": "#00bcd4",
-      "fg": "#fff"
-    },
-    {
-      "name": "CAP",
-      "bg": "#00bfa5",
-      "fg": "#fff"
-    },
-    {
-      "name": "USB",
-      "bg": "#90a4ae",
-      "fg": "#fff"
-    },
-    {
-      "name": "LCD",
-      "bg": "#9e9d24",
-      "fg": "#111"
-    },
-    {
-      "name": "ANT",
-      "bg": "#b6f000",
-      "fg": "#111"
-    },
-    {
-      "name": "INT",
-      "bg": "#c04df0",
-      "fg": "#fff"
-    },
-    {
-      "name": "Touch",
-      "bg": "#b6f000",
-      "fg": "#111"
     }
   ],
   "pins": [
@@ -142,6 +102,26 @@
           {
             "label": "OPA0",
             "cat": "OPAMP"
+          }
+        ],
+        [
+          {
+            "spacer": true
+          },
+          {
+            "spacer": true
+          },
+          {
+            "spacer": true
+          },
+          {
+            "label": "T1ETR_",
+            "cat": "Timer",
+            "kind": "r"
+          },
+          {
+            "label": "T2ETR",
+            "cat": "Timer"
           }
         ]
       ]
@@ -338,6 +318,19 @@
             "label": "OPA0+",
             "cat": "OPAMP"
           }
+        ],
+        [
+          {
+            "spacer": true
+          },
+          {
+            "spacer": true
+          },
+          {
+            "label": "AETR2",
+            "cat": "ADC",
+            "kind": "r"
+          }
         ]
       ]
     },
@@ -419,6 +412,9 @@
       "rows": [
         [
           {
+            "badgeSpacer": true
+          },
+          {
             "badge": "IO",
             "cat": "GPIO"
           },
@@ -432,8 +428,9 @@
             "kind": "r"
           },
           {
-            "label": "UTX",
-            "cat": "USART"
+            "label": "UTX_",
+            "cat": "USART",
+            "kind": "r"
           },
           {
             "label": "T1CH3_",
@@ -450,6 +447,31 @@
     {
       "n": 11,
       "rows": [
+        [
+          {
+            "spacer": true
+          },
+          {
+            "label": "NSS",
+            "cat": "SPI"
+          },
+          {
+            "spacer": true
+          },
+          {
+            "spacer": true
+          },
+          {
+            "label": "T2CH1_",
+            "cat": "Timer",
+            "kind": "r"
+          },
+          {
+            "label": "T2CH4_",
+            "cat": "Timer",
+            "kind": "r"
+          }
+        ],
         [
           {
             "badge": "5V",
@@ -493,6 +515,24 @@
       "rows": [
         [
           {
+            "spacer": true
+          },
+          {
+            "label": "AETR",
+            "cat": "ADC",
+            "kind": "r"
+          },
+          {
+            "spacer": true
+          },
+          {
+            "label": "T1ETR_",
+            "cat": "Timer",
+            "kind": "r"
+          }
+        ],
+        [
+          {
             "badge": "5V",
             "cat": "Power"
           },
@@ -528,6 +568,9 @@
       "n": 13,
       "rows": [
         [
+          {
+            "badgeSpacer": true
+          },
           {
             "badge": "IO",
             "cat": "GPIO"
@@ -595,6 +638,22 @@
             "label": "MCO",
             "cat": "XTAL"
           }
+        ],
+        [
+          {
+            "spacer": true
+          },
+          {
+            "spacer": true
+          },
+          {
+            "spacer": true
+          },
+          {
+            "label": "T2CH2N_",
+            "cat": "Timer",
+            "kind": "r"
+          }
         ]
       ]
     },
@@ -635,6 +694,30 @@
           {
             "label": "UCK_",
             "cat": "USART",
+            "kind": "r"
+          }
+        ],
+        [
+          {
+            "spacer": true
+          },
+          {
+            "spacer": true
+          },
+          {
+            "spacer": true
+          },
+          {
+            "spacer": true
+          },
+          {
+            "label": "T2ETR_",
+            "cat": "Timer",
+            "kind": "r"
+          },
+          {
+            "label": "SCL_",
+            "cat": "I2C",
             "kind": "r"
           }
         ]
@@ -687,6 +770,9 @@
       "n": 17,
       "rows": [
         [
+          {
+            "badgeSpacer": true
+          },
           {
             "badge": "IO",
             "cat": "GPIO"
@@ -756,6 +842,12 @@
             "label": "URX_",
             "cat": "USART",
             "kind": "r"
+          }
+        ],
+        [
+          {
+            "label": "SWIO",
+            "cat": "S"
           }
         ]
       ]
@@ -830,8 +922,18 @@
             "label": "T2CH2",
             "cat": "Timer"
           }
+        ],
+        [
+          {
+            "spacer": true
+          },
+          {
+            "label": "AETR",
+            "cat": "ADC"
+          }
         ]
       ]
     }
-  ]
+  ],
+  "view": "full"
 }
