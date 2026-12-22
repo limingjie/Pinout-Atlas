@@ -93,15 +93,23 @@
           <div class="lgap"><input class="sp" data-sp="4" value="50"></div>
           <div class="lsec" style="background:#7fc8bc">Pinout</div>
           <div class="lgap"><input class="sp" data-sp="5" value="50"></div>
-          <div id="layoutRow" style="display:flex;gap:6px">
-            <div id="pkgSec" class="lsec" style="background:#f9e29c;flex:0 0 17%">Package<div><input id="footW" placeholder="auto" title="Footprint Width (blank = chart width / 6)"></div><div><button id="footMove" title="Move Package">◨</button></div></div>
-            <div style="flex:1;min-width:0;display:flex;flex-direction:column;justify-content:center">
-              <div id="legendSec" class="lsec" style="background:#f7c59f">Legend</div>
-              <div class="lgap" id="legendGap"><button data-lpos="left" title="Left">⇤</button> <input class="sp" data-sp="6" value="25"> <button data-lpos="right" title="Right">⇥</button></div>
-              <div id="specSec" class="lsec" style="background:#b5d99c">Spec</div>
+          <div id="layoutRow" class="layoutFooter">
+            <div id="pkgSec" class="lsec pkgSec" style="background:#f9e29c"><span class="full">Package</span><span class="abbr">Pkg</span></div>
+            <div id="legendSec" class="lsec" style="background:#f7c59f">Legend</div>
+            <div id="specSec" class="lsec" style="background:#b5d99c">Spec</div>
+            <div class="sharedRow" id="sharedRow">
+              <span class="pkgBtnWrap" id="pkgBtnWrap"><button id="footMove" title="Move Package to the Right">⇥</button></span>
+              <span class="lsBtns" id="legendGap"><button data-lpos="left" title="Legend/Spec Left">⇤</button><input class="sp" data-sp="6" value="25" title="Legend to Spec Gap"><button data-lpos="right" title="Legend/Spec Right">⇥</button></span>
             </div>
           </div>
         </div>
+      </div>
+      <div class="sizeRow">
+        <label for="footSlider">Package Size</label>
+        <input type="range" id="footSlider" min="80" max="900" step="1" title="Package Size">
+        <span class="num"><input type="number" id="footW" min="80" step="5" title="Package Size (pt)"><span class="muted">pt</span></span>
+        <span class="pct" id="footPct"></span>
+        <button id="footAuto" type="button" title="Auto = Chart Content Width / 6">Auto</button>
       </div>
       <h3>Fonts <button id="localFonts" type="button" class="miniBtn">Local…</button> <button id="resetFonts" type="button" class="miniBtn">Reset</button></h3>
       <div id="fontRows"></div>

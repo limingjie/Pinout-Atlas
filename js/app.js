@@ -5,6 +5,7 @@ import { encodeState, decodeState } from "./codec.js";
 const $ = id => document.getElementById(id);
 let state = structuredClone(GENERIC_EXAMPLE);
 let view = "full", query = "", linkTimer = null, selectedSet = 0;
+let layoutPct = 100 / 6; // Package column % of Layout diagram (from chart geometry)
 
 const COLORS = [...new Set([ // predefined colors for bg / text dropdowns
   ["#1e9bf0","#ffffff"],["#ff0000","#ffffff"],["#424242","#ffffff"],["#ff7043","#ffffff"],
@@ -55,9 +56,16 @@ function render() {
   { // reflect computed geometry: auto footW, Package block proportion, silk size
     const svg = $("chart").querySelector("svg"), d = svg?.dataset || {};
     if (d.footW) {
-      $("footW").placeholder = d.footW;
-      const pct = Math.max(12, Math.min(60, 100 * +d.footW / +d.contentW));
-      $("pkgSec").style.flex = `0 0 ${pct}%`;
+      const fw = +d.footW, cw = +d.contentW, auto = !state.style?.footW;
+      layoutPct = Math.max(8, Math.min(60, 100 * fw / cw));
+      syncLayoutChart();
+      const slider = $("footSlider"), num = $("footW");
+      slider.max = Math.max(200, Math.round(cw * 0.6 / 5) * 5);
+      if (document.activeElement !== slider) slider.value = fw;
+      if (document.activeElement !== num) num.value = fw;
+      num.classList.toggle("auto", auto);
+      $("footAuto").classList.toggle("on", auto);
+      $("footPct").textContent = (100 * fw / cw).toFixed(1) + "% of chart";
     }
     const silkInp = document.querySelector('[data-fs-key="silkFs"]');
     if (silkInp && d.silkFs) silkInp.placeholder = d.silkFs;
@@ -654,7 +662,7 @@ function buildEditor() {
   { const sp = state.style?.spacing || [50,50,50,50,50,50,25];
     document.querySelectorAll("[data-sp]").forEach(x => x.value = sp[+x.dataset.sp]);
     $("spMirror").textContent = sp[3];
-    $("footW").value = state.style?.footW || ""; }
+    /* footW number/slider filled by render() from computed geometry */ }
   $("chipH").value = state.style?.chipH || 54;
   syncCustomPkg();
   buildSets(); buildPins(); render();
@@ -788,13 +796,35 @@ document.querySelectorAll("[data-lpos]").forEach(b =>
   b.addEventListener("click", () => setLayout("legendPos",
     state.style?.legendPos === b.dataset.lpos ? "centre" : b.dataset.lpos)));
 function syncLayoutChart() {
-  const right = state.style?.footPos === "right", row = $("layoutRow"), pkg = $("pkgSec");
-  if (row && pkg) right ? row.appendChild(pkg) : row.prepend(pkg);
-  const mv = $("footMove"); if (mv) mv.textContent = right ? "◧" : "◨";
+  const right = state.style?.footPos === "right", row = $("layoutRow");
+  if (row) {
+    row.style.gridTemplateColumns = right ? `1fr ${layoutPct}%` : `${layoutPct}% 1fr`;
+    $("pkgSec").style.gridColumn = right ? "2" : "1";
+    for (const [id, r] of [["legendSec", "1"], ["specSec", "3"]]) {
+      $(id).style.gridColumn = right ? "1" : "2"; $(id).style.gridRow = r;
+    }
+    const shared = $("sharedRow");
+    shared.style.flexDirection = right ? "row-reverse" : "row";
+    $("pkgBtnWrap").style.flexBasis = layoutPct + "%";
+  }
+  // Same direction icons as Legend/Spec: arrow shows where Package moves to.
+  const mv = $("footMove");
+  if (mv) { mv.textContent = right ? "⇤" : "⇥";
+    mv.title = right ? "Move Package to the Left" : "Move Package to the Right"; }
   const align = state.style?.legendPos || "centre";
   for (const id of ["legendSec","specSec"]) { const el = $(id); if (el) el.style.textAlign = align === "centre" ? "center" : align; }
   const gap = $("legendGap");
   if (gap) gap.style.justifyContent = align === "left" ? "flex-start" : align === "right" ? "flex-end" : "center";
+}
+/* Narrow panel / small Package column: vertical "Pkg" instead of truncation. */
+if (typeof ResizeObserver !== "undefined") {
+  const chart = document.querySelector(".layoutChart"), pkg = $("pkgSec");
+  new ResizeObserver(() => {
+    if (chart) chart.classList.toggle("narrow", chart.clientWidth <= 350);
+    if (pkg) pkg.classList.toggle("mini", pkg.clientWidth < 58);
+  }).observe(chart);
+  if (pkg) new ResizeObserver(() =>
+    pkg.classList.toggle("mini", pkg.clientWidth < 58)).observe(pkg);
 }
 function setLayout(key, val) {
   (state.style = state.style || {})[key] = val;
@@ -872,8 +902,18 @@ $("showSpec").addEventListener("change", e => {
 $("query").addEventListener("input", e => { query = e.target.value; render(); });
 $("footW").addEventListener("input", e => {
   const st = state.style = state.style || {}, v = parseFloat(e.target.value);
-  if (v > 0) st.footW = v; else delete st.footW; // blank = auto (chart width / 6)
-  render(); });
+  if (v > 0) { st.footW = v; render(); } // blank handled on change -> Auto
+});
+$("footW").addEventListener("change", e => {
+  if (!(parseFloat(e.target.value) > 0)) { // cleared = Auto (chart width / 6)
+    if (state.style) delete state.style.footW;
+    e.target.blur(); render();
+  }
+});
+$("footSlider").addEventListener("input", e => {
+  (state.style = state.style || {}).footW = +e.target.value; render(); });
+$("footAuto").addEventListener("click", () => {
+  if (state.style) delete state.style.footW; render(); });
 document.querySelectorAll("[data-sp]").forEach(inp => inp.addEventListener("input", () => {
   const st = state.style = state.style || {};
   st.spacing = st.spacing || [50,50,50,50,50,50,25];
