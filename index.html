@@ -5,12 +5,16 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Pinout Atlas — IC pinout generator</title>
 <meta name="description" content="Generate MCU/IC pinout charts from data. Define the part, package, function sets and pins; share a link or embed the SVG. Free for anyone to use.">
+<script>/* Editor theme before first paint: Light/Dark/Auto (localStorage uiTheme, default Auto) */
+try{var t=localStorage.getItem("uiTheme")||"auto";document.documentElement.dataset.themePref=t;
+document.documentElement.dataset.theme=t==="auto"?(matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light"):t;}catch(e){document.documentElement.dataset.theme="light"}</script>
 <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
 <header>
   <div class="brand"><span class="badge">PINOUT</span> <strong>Atlas</strong></div>
   <span class="muted">Free for anyone to use — the link is the file, nothing is stored.</span>
+  <button id="themeBtn" type="button" title="Editor Theme: Auto (click for Light)" aria-pressed="false">◐ Auto</button>
   <button id="densityBtn" type="button" title="Toggle compact / comfortable density">Compact</button>
     <input id="query" type="search" placeholder="🔍 Highlight: name or set, e.g. UART, Timer…">
     <span id="examples"><button id="examplesBtn" type="button">Examples ▾</button><span id="examplesMenu" hidden></span></span>

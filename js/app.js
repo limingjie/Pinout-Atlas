@@ -1142,6 +1142,33 @@ document.querySelectorAll("details.step").forEach(step => {
   });
 }
 
+/* ---------- Editor theme: Light / Dark / Auto ----------
+   Viewer preference only: localStorage, never in the share link or JSON.
+   The chart SVG stays light; only editor chrome follows the theme.
+   The inline <head> script sets the initial theme before first paint. */
+{
+  const btn = $("themeBtn"), mq = matchMedia("(prefers-color-scheme: dark)");
+  const order = ["auto", "light", "dark"];
+  const label = { auto: "◐ Auto", light: "☀ Light", dark: "☾ Dark" };
+  const apply = pref => {
+    document.documentElement.dataset.themePref = pref;
+    document.documentElement.dataset.theme =
+      pref === "auto" ? (mq.matches ? "dark" : "light") : pref;
+    btn.textContent = label[pref];
+    btn.title = `Editor Theme: ${pref[0].toUpperCase() + pref.slice(1)}` +
+      (pref === "auto" ? ` (system: ${mq.matches ? "Dark" : "Light"})` : "") +
+      ` — click for ${order[(order.indexOf(pref) + 1) % 3]}`;
+    btn.setAttribute("aria-pressed", String(pref !== "auto"));
+    try { localStorage.setItem("uiTheme", pref); } catch {}
+  };
+  apply(localStorage.getItem("uiTheme") || "auto");
+  btn.addEventListener("click", () =>
+    apply(order[(order.indexOf(document.documentElement.dataset.themePref) + 1) % 3]));
+  mq.addEventListener?.("change", () => {
+    if (document.documentElement.dataset.themePref === "auto") apply("auto");
+  });
+}
+
 $("undoBtn").addEventListener("click", undo);
 $("redoBtn").addEventListener("click", redo);
 document.addEventListener("keydown", e => {

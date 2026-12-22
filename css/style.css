@@ -1,4 +1,5 @@
-:root{--bg:#f4f6f8;--card:#fff;--ink:#16202a;--muted:#5b6b7a;--accent:#1e9bf0;--line:#d8e0e8}
+:root{color-scheme:light;--bg:#f4f6f8;--card:#fff;--ink:#16202a;--muted:#5b6b7a;--accent:#1e9bf0;--line:#d8e0e8;--line2:#e3eaf0;--hover:#eef2f5;--zebra:#f4f7f9;--btn:#111;--btnInk:#fff;--btnHover:#2a3a48;--onBg:#37474f;--layoutBg:#eceff1;--shadow:rgba(0,0,0,.18);--danger:#c62828;--dangerLine:#e0b4b4}
+:root[data-theme="dark"]{color-scheme:dark;--bg:#12181f;--card:#1b242e;--ink:#e6edf3;--muted:#9fb0bf;--accent:#3db1ff;--line:#34424f;--line2:#2a3642;--hover:#25313d;--zebra:#1f2a35;--btn:#e6edf3;--btnInk:#12181f;--btnHover:#c9d6e2;--onBg:#455a68;--layoutBg:#232f3a;--shadow:rgba(0,0,0,.55);--danger:#ff8a80;--dangerLine:#6e3535}
 *{box-sizing:border-box}
 [hidden]{display:none!important}
 html,body{height:100%}
@@ -6,17 +7,17 @@ body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",sans-serif;backgrou
   display:flex;flex-direction:column}
 header{display:flex;flex-wrap:wrap;gap:14px;align-items:center;
   padding:10px 18px;background:var(--card);border-bottom:1px solid var(--line)}
-.brand{font-size:22px;margin-right:auto}.brand .badge{background:#111;color:#fff;border-radius:8px;
+.brand{font-size:22px;margin-right:auto}.brand .badge{background:var(--btn);color:var(--btnInk);border-radius:8px;
   padding:2px 12px;font-family:"Arial Narrow",sans-serif;letter-spacing:1px}
 .brand .tag{color:var(--muted);font-size:13px;margin-left:8px}
 label{font-size:13px;color:var(--muted);display:flex;flex-direction:column;gap:4px}
 header label{flex-direction:row;align-items:center;gap:8px}
 input,select,textarea,button{font:inherit;font-size:15px;color:var(--ink);
-  border:1px solid var(--line);border-radius:8px;padding:7px 10px;background:#fff}
-button,.fileBtn{cursor:pointer;background:#111;color:#fff;border-color:#111;font-size:14px;
+  border:1px solid var(--line);border-radius:8px;padding:7px 10px;background:var(--card)}
+button,.fileBtn{cursor:pointer;background:var(--btn);color:var(--btnInk);border-color:var(--btn);font-size:14px;
   padding:8px 14px;border-radius:8px;display:inline-block;text-align:center}
-button:hover,.fileBtn:hover{background:#2a3a48}
-.seg{display:flex}.seg button{background:#fff;color:var(--ink);border-color:var(--line);border-radius:0}
+button:hover,.fileBtn:hover{background:var(--btnHover)}
+.seg{display:flex}.seg button{background:var(--card);color:var(--ink);border-color:var(--line);border-radius:0}
 .seg button:first-child{border-radius:8px 0 0 8px}.seg button:last-child{border-radius:0 8px 8px 0}
 .seg button.on{background:var(--accent);border-color:var(--accent);color:#fff}
 
@@ -50,7 +51,7 @@ th{font-size:12px;color:var(--muted)}
 td textarea{width:100%;min-height:36px;font-family:ui-monospace,monospace;font-size:13px;resize:vertical}
 td input{width:100%;font-size:13px;padding:6px 8px}
 td.pin{font-weight:700;font-size:17px;width:40px}
-code{background:#eaf1f7;border-radius:4px;padding:1px 5px}
+code{background:var(--hover);border-radius:4px;padding:1px 5px}
 @media(max-width:1020px){
   main{grid-template-columns:1fr}
   #chart svg{height:auto}
@@ -76,9 +77,9 @@ details.step summary span{background:var(--accent);color:#fff;border-radius:50%;
   width:26px;height:26px;display:inline-flex;align-items:center;justify-content:center;font-size:15px}
 #setChips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}
 .setChip{border:2px solid transparent;border-radius:8px;padding:6px 12px;font-weight:600;cursor:pointer}
-.setChip.sel{border-color:#111;box-shadow:0 0 0 2px #fff inset}
+.setChip.sel{border-color:var(--ink);box-shadow:0 0 0 2px var(--card) inset}
 #palette{display:flex;flex-wrap:wrap;gap:5px;margin:4px 0 12px}
-.pair{display:flex;padding:0;border:1px solid var(--line);border-radius:6px;overflow:hidden;background:#fff}
+.pair{display:flex;padding:0;border:1px solid var(--line);border-radius:6px;overflow:hidden;background:var(--card)}
 .pair i{width:18px;height:22px;display:block}
 .pinCard{border:1px solid var(--line);border-radius:10px;padding:8px 10px;margin-bottom:8px;display:flex;gap:10px;align-items:flex-start}
 .pinNum{font-size:18px;font-weight:700;min-width:26px;text-align:right;padding-top:6px;color:var(--ink)}
@@ -109,14 +110,14 @@ button.mini{padding:4px 8px;font-size:12px}
 #examples button:hover{text-decoration:underline;background:none}
 
 .paletteWrap{position:relative;flex:1}
-#paletteBtn{width:100%;height:34px;display:flex;align-items:center;gap:8px;background:#fff;color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:0 10px;cursor:pointer;font-size:14px}
+#paletteBtn{width:100%;height:34px;display:flex;align-items:center;gap:8px;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:0 10px;cursor:pointer;font-size:14px}
 #paletteBtn .sw{display:inline-flex;overflow:hidden;border:1px solid var(--line);border-radius:5px}
 #paletteBtn .sw i{width:18px;height:18px;display:block}
 #paletteBtn .caret{margin-left:auto;color:var(--muted)}
-#paletteMenu{position:absolute;top:38px;left:0;z-index:20;background:#fff;border:1px solid var(--line);border-radius:10px;box-shadow:0 10px 28px rgba(0,0,0,.18);padding:10px;display:grid;grid-template-columns:repeat(6,auto);gap:6px}
+#paletteMenu{position:absolute;top:38px;left:0;z-index:20;background:var(--card);border:1px solid var(--line);border-radius:10px;box-shadow:0 10px 28px var(--shadow);padding:10px;display:grid;grid-template-columns:repeat(6,auto);gap:6px}
 #paletteMenu[hidden]{display:none}
 #paletteMenu .pair i{width:20px;height:24px}
-#paletteMenu .customBtn{grid-column:1/-1;background:#fff;color:var(--ink);border:1px solid var(--line);border-radius:7px;padding:6px;cursor:pointer}
+#paletteMenu .customBtn{grid-column:1/-1;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:7px;padding:6px;cursor:pointer}
 #customColors{display:flex;gap:8px}
 #customColors[hidden]{display:none}
 
@@ -126,10 +127,10 @@ details.step{margin-bottom:8px}
 .fnRow{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:6px 0}
 .fnChip.spacer{background:transparent;border:1.5px dashed #b0bec5;min-width:64px;min-height:34px}
 .rowTools{display:inline-flex;gap:4px}
-.rowTools button{background:#fff;color:var(--muted);border:1px solid var(--line);border-radius:7px;padding:4px 8px;font-size:13px;cursor:pointer}
+.rowTools button{background:var(--card);color:var(--muted);border:1px solid var(--line);border-radius:7px;padding:4px 8px;font-size:13px;cursor:pointer}
 .rowTools button:hover{color:var(--ink)}
 .chipEditor{display:inline-flex;align-items:stretch;height:38px;border-radius:9px;overflow:hidden;
-  box-shadow:0 0 0 2px #16202a,0 4px 14px rgba(0,0,0,.18)}
+  box-shadow:0 0 0 2px var(--ink),0 4px 14px rgba(0,0,0,.18)}
 .chipEditor select{border:none;background:rgba(0,0,0,.16);color:inherit;font-weight:700;font-size:13px;
   padding:0 4px 0 10px;max-width:112px;cursor:pointer;outline:none}
 .chipEditor input:not([type=checkbox]){border:none;background:transparent;color:inherit;border-radius:0;
@@ -143,14 +144,14 @@ details.step{margin-bottom:8px}
 .chipEditor .remapToggle input{appearance:none;width:0;height:0;margin:0;position:absolute;opacity:0}
 .fnRow .fnChip{flex:0 0 92px}
 
-.fnRow.leadRow{background:#f4f7fa;border:1px dashed #cfd8dc;border-radius:8px;padding:4px 6px}
+.fnRow.leadRow{background:var(--zebra);border:1px dashed #cfd8dc;border-radius:8px;padding:4px 6px}
 .leadTag{color:var(--muted);font-size:13px;white-space:nowrap}
 .fnRow .fnChip.badgeChip{flex:0 0 auto;border-radius:50%;width:38px;height:38px;padding:0;display:inline-flex;align-items:center;justify-content:center;background:#1e9bf0;color:#fff;font-size:13px}
-.fnRow .fnChip.commentChip{flex:0 0 auto;background:#fff;border:1.5px solid #b0bec5;color:#555;padding:8px 14px}
+.fnRow .fnChip.commentChip{flex:0 0 auto;background:var(--card);border:1.5px solid #b0bec5;color:var(--muted);padding:8px 14px}
 
 /* Block editor popup */
-.blockPopup{position:fixed;z-index:50;width:340px;max-height:calc(100vh - 16px);overflow-y:auto;background:#fff;border:1px solid var(--line);
-  border-radius:14px;box-shadow:0 12px 40px rgba(0,0,0,.22);padding:14px;
+.blockPopup{position:fixed;z-index:50;width:340px;max-height:calc(100vh - 16px);overflow-y:auto;background:var(--card);border:1px solid var(--line);
+  border-radius:14px;box-shadow:0 12px 40px var(--shadow);padding:14px;
   display:flex;flex-direction:column;gap:10px}
 .popPreview{border-radius:9px;padding:10px;text-align:center;font-weight:700;font-size:18px;min-height:44px}
 .popPreview.remap{outline:2.5px dashed #222;outline-offset:-2.5px}
@@ -158,32 +159,32 @@ details.step{margin-bottom:8px}
 .popTitle{font-weight:700;font-size:15px}
 .popGrid{display:flex;flex-wrap:wrap;gap:6px}
 .popSet{border:2px solid transparent;border-radius:7px;padding:5px 10px;font-size:13px;font-weight:600}
-.popSet.on{border-color:#16202a}
+.popSet.on{border-color:var(--ink)}
 .popStyle{display:flex;flex-direction:row;align-items:center;gap:9px;font-size:13.5px;color:var(--ink);cursor:pointer}
 .popStyle input{width:18px;height:18px;flex:none}
-.dashIcon{width:26px;height:18px;border:2px dashed #555;border-radius:4px;flex:none}
+.dashIcon{width:26px;height:18px;border:2px dashed var(--muted);border-radius:4px;flex:none}
 .popFoot{display:flex;gap:8px;justify-content:flex-end}
-.popDel{background:#fff;color:#c62828;border-color:#e0b4b4;margin-right:auto}
+.popDel{background:var(--card);color:var(--danger);border-color:var(--dangerLine);margin-right:auto}
 
 .popTypes{display:flex;gap:6px}
-.popType{flex:1;background:#eef2f5;color:var(--ink);border-color:var(--line)}
-.popType.on{background:#16202a;color:#fff;border-color:#16202a}
+.popType{flex:1;background:var(--hover);color:var(--ink);border-color:var(--line)}
+.popType.on{background:#16202a;color:#fff;border-color:var(--ink)}
 .popPreview.badgePrev{border-radius:50%;width:52px;height:52px;min-height:52px;margin:0 auto;
   display:flex;align-items:center;justify-content:center;padding:0;font-size:16px}
 .popBadgeColor{border:2px solid transparent;border-radius:50%;width:34px;height:34px;padding:0;font-weight:700}
-.popBadgeColor.on{border-color:#16202a}
+.popBadgeColor.on{border-color:var(--ink)}
 
 .colorWrap{position:relative;flex:1}
-.colorWrap>button{width:100%;height:36px;display:flex;align-items:center;gap:8px;background:#fff;
+.colorWrap>button{width:100%;height:36px;display:flex;align-items:center;gap:8px;background:var(--card);
   color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:0 10px;font-size:14px}
 .colorWrap .sw{width:20px;height:20px;border-radius:5px;border:1px solid var(--line);flex:none}
 .colorWrap .caret{margin-left:auto;color:var(--muted)}
-.colorMenu{position:absolute;top:42px;left:0;z-index:20;background:#fff;border:1px solid var(--line);
-  border-radius:10px;box-shadow:0 10px 28px rgba(0,0,0,.18);padding:10px;
+.colorMenu{position:absolute;top:42px;left:0;z-index:20;background:var(--card);border:1px solid var(--line);
+  border-radius:10px;box-shadow:0 10px 28px var(--shadow);padding:10px;
   display:grid;grid-template-columns:repeat(6,28px);gap:6px}
 .colorMenu[hidden]{display:none}
 .colorMenu .swatch{width:28px;height:28px;border-radius:7px;border:2px solid var(--line);padding:0}
-.colorMenu .swatch.on{border-color:#16202a}
+.colorMenu .swatch.on{border-color:var(--ink)}
 .colorMenu .customColor{grid-column:1/-1;display:flex;flex-direction:row;align-items:center;gap:8px;font-size:14px}
 .colorMenu .customColor input{flex:1;height:32px;padding:2px}
 
@@ -191,12 +192,12 @@ details.step{margin-bottom:8px}
 .popEditRow>input{flex:1;min-width:0;font-size:16px;padding:9px 12px;text-transform:none}
 .popSetWrap{position:relative;flex:none}
 .popSetBtn{height:100%;min-height:42px;border-radius:8px;padding:0 14px;font-weight:700;font-size:15px;border:1px solid var(--line)}
-.popSetMenu{position:absolute;top:calc(100% + 6px);left:0;z-index:30;background:#fff;
-  border:1px solid var(--line);border-radius:10px;box-shadow:0 10px 28px rgba(0,0,0,.2);
+.popSetMenu{position:absolute;top:calc(100% + 6px);left:0;z-index:30;background:var(--card);
+  border:1px solid var(--line);border-radius:10px;box-shadow:0 10px 28px var(--shadow);
   padding:8px;display:flex;flex-wrap:wrap;gap:6px;width:300px}
 .popSetMenu[hidden]{display:none}
 
-.setChip.addSet{background:#fff;color:var(--muted);border:1.5px dashed #b0bec5}
+.setChip.addSet{background:var(--card);color:var(--muted);border:1.5px dashed #b0bec5}
 .popEditRow .colorWrap{flex:1}
 
 .libGrid{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
@@ -208,9 +209,9 @@ header{padding:4px 12px;gap:10px;flex-wrap:nowrap}
 .brand .tag{font-size:12px}
 #examples{font-size:12px;gap:8px;white-space:nowrap}
 #examples button{font-size:12px}
-#densityBtn,#panelBtn{background:#fff;color:var(--muted);border:1px solid var(--line);
+#densityBtn,#panelBtn,#themeBtn{background:var(--card);color:var(--muted);border:1px solid var(--line);
   border-radius:5px;padding:2px 8px;font-size:12px;cursor:pointer;white-space:nowrap}
-#panelBtn[aria-pressed="true"]{background:#37474f;color:#fff;border-color:#37474f}
+#panelBtn[aria-pressed="true"]{background:var(--onBg);color:#fff;border-color:var(--onBg)}
 main{padding:8px 10px;gap:4px}
 #chartWrap{border-radius:8px;padding:6px}
 #panel{gap:6px}
@@ -227,13 +228,13 @@ button,.fileBtn{font-size:12.5px;padding:5px 10px;border-radius:5px}
 .setChip{border-radius:5px;padding:3px 9px;font-size:12.5px}
 /* Pins as a ruled table, not cards */
 #pinBuilder{border:1px solid var(--line);border-radius:6px;overflow:hidden;margin-bottom:8px}
-.pinCard{border:none;border-bottom:1px solid #e3eaf0;border-radius:0;margin:0;
+.pinCard{border:none;border-bottom:1px solid var(--line2);border-radius:0;margin:0;
   padding:3px 8px 3px 0;gap:0}
-.pinCard:nth-child(even){background:#f4f7f9}
+.pinCard:nth-child(even){background:var(--zebra)}
 .pinCard:last-child{border-bottom:none}
 .pinCard:hover{box-shadow:inset 2px 0 0 var(--accent)}
 .pinNum{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:13px;
-  min-width:36px;padding:5px 8px 0 0;border-right:1px solid #e3eaf0;align-self:stretch}
+  min-width:36px;padding:5px 8px 0 0;border-right:1px solid var(--line2);align-self:stretch}
 .pinRows{gap:3px;padding-left:1px}
 .fnRow{margin:0;gap:4px;min-height:28px}
 .fnRow .fnChip{flex:0 0 96px}
@@ -270,7 +271,7 @@ body.comfortable input,body.comfortable select,body.comfortable button{font-size
 
 .pinToolbar{display:flex;align-items:center;gap:6px;margin:6px 0}
 .pinToolbar .spacerFlex{flex:1}
-.pinToolbar button{background:#fff;color:var(--ink);border:1px solid var(--line)}
+.pinToolbar button{background:var(--card);color:var(--ink);border:1px solid var(--line)}
 .pinToolbar button:disabled{opacity:.4;cursor:default}
 
 /* Row tools float right, aligned in a column across all pins */
@@ -278,7 +279,7 @@ body.comfortable input,body.comfortable select,body.comfortable button{font-size
 .rowTools{margin-left:auto;flex:none}
 
 .markingRow{align-items:flex-start}
-#silkRotate{flex:none;background:#fff;color:var(--ink);border:1px solid var(--line)}
+#silkRotate{flex:none;background:var(--card);color:var(--ink);border:1px solid var(--line)}
 
 #chartWrap{background:#cfd6de;border:1px solid #aab4c0}
 #chart svg{background:#cfd6de}
@@ -299,10 +300,10 @@ body.comfortable input,body.comfortable select,body.comfortable button{font-size
 .fontRow input[list]{flex:1;min-width:0}
 .fontRow input[type=number]{width:58px}
 .boldBtn{font-weight:700;padding:4px 10px}
-.boldBtn.on{background:#111;color:#fff}
+.boldBtn.on{background:var(--btn);color:var(--btnInk)}
 .fontSel{flex:1;min-width:0}
-.boldBtn{background:#fff;color:#111;border:1px solid #bbb;margin-left:2px}
-.boldBtn.on{background:#111;color:#fff;border-color:#111}
+.boldBtn{background:var(--card);color:var(--ink);border:1px solid var(--line);margin-left:2px}
+.boldBtn.on{background:var(--btn);color:var(--btnInk);border-color:var(--btn)}
 .seg button:disabled{opacity:.35;cursor:not-allowed}
 .badgeGhost{visibility:hidden;pointer-events:none}
 .badgeSpacerChip{background:transparent;border:1.5px dashed #b0bec5}
@@ -314,15 +315,15 @@ body.comfortable input,body.comfortable select,body.comfortable button{font-size
 .tBadgeSpacer{width:34px;height:34px;border-radius:50%;background:transparent;border:1.5px dashed #90a4ae}
 .tFunction{width:64px;height:30px;border-radius:6px;background:#2196f3;color:#fff;border:none}
 .tSpacer{width:64px;height:30px;border-radius:6px;background:transparent;border:1.5px dashed #90a4ae}
-.tComment{height:30px;padding:0 10px;border-radius:6px;background:#fff;color:#555;border:1.5px solid #bbb}
+.tComment{height:30px;padding:0 10px;border-radius:6px;background:var(--card);color:var(--muted);border:1.5px solid var(--line)}
 @keyframes caretBlink{50%{opacity:0}}
 #examples{position:relative}
-#examplesMenu{position:absolute;right:0;top:calc(100% + 6px);background:#fff;border:1px solid var(--line);border-radius:10px;box-shadow:0 10px 30px rgba(0,0,0,.18);padding:6px;display:flex;flex-direction:column;gap:2px;z-index:50;min-width:210px}
+#examplesMenu{position:absolute;right:0;top:calc(100% + 6px);background:var(--card);border:1px solid var(--line);border-radius:10px;box-shadow:0 10px 30px var(--shadow);padding:6px;display:flex;flex-direction:column;gap:2px;z-index:50;min-width:210px}
 #examplesMenu[hidden]{display:none}
 #examplesMenu button{text-align:left;background:none;border:none;padding:7px 10px;border-radius:6px;font:inherit;cursor:pointer}
-#examplesMenu button:hover{background:#eef2f5}
+#examplesMenu button:hover{background:var(--hover)}
 #spec,#marking{width:100%;box-sizing:border-box;resize:none;overflow:hidden}
-#cpWarn{color:#c62828;margin:4px 0 0}
+#cpWarn{color:var(--danger);margin:4px 0 0}
 #spec{display:block;max-width:100%}
 .step{overflow:hidden}
 
@@ -346,7 +347,7 @@ details.step[open] summary{margin-bottom:8px!important}
 details.step>*:not(summary){margin:0 0 8px!important}
 details.step>*:last-child{margin-bottom:0!important}
 .field{display:flex;flex-direction:column;gap:4px;flex:1;min-width:0;margin:0;position:relative}
-.field>span{color:#667;font-size:13px}
+.field>span{color:var(--muted);font-size:13px}
 .field input,.field select,.field textarea{width:100%;box-sizing:border-box;margin:0}
 .row{display:flex;gap:8px;align-items:end}
 .row:has(.seg){align-items:center}
@@ -356,11 +357,11 @@ label.check{display:flex;flex-direction:row;align-items:center;gap:7px;margin:0 
 label.check input{width:auto;flex:none;margin:0}
 select{padding-right:28px}
 .unitField{position:relative;display:block}
-.unitField::after{content:"mm";position:absolute;right:8px;top:50%;transform:translateY(-50%);color:#889;pointer-events:none}
+.unitField::after{content:"mm";position:absolute;right:8px;top:50%;transform:translateY(-50%);color:var(--muted);pointer-events:none}
 .unitField input{width:100%;box-sizing:border-box;padding-right:36px}
-.ptField{display:inline-flex;align-items:center;border:1px solid #ccd;border-radius:6px;padding:0 6px;background:#fff}
+.ptField{display:inline-flex;align-items:center;border:1px solid var(--line);border-radius:6px;padding:0 6px;background:var(--card)}
 .ptField input{border:none!important;width:44px;padding:5px 2px}
-.ptField span{color:#889}
+.ptField span{color:var(--muted)}
 .shareGrid button{white-space:nowrap}
 .fontRow{display:flex;align-items:center;justify-content:flex-start;gap:5px;margin:0 0 6px}
 .fontRow .muted{flex:0 0 72px;display:flex;align-items:center;height:32px}
@@ -380,14 +381,14 @@ select{padding-right:28px}
 .fnRow .badgeChip{flex:0 0 34px;width:34px;height:34px;border-radius:50%;padding:0}
 .fnRow .fnChip.spacer,.fnRow .fnChip.badgeSpacerChip{border:1.5px dashed #90a4ae!important}
 .fnRow .fnChip.badgeSpacerChip,.fnRow .fnChip.emptySlot{background:transparent!important;color:#78909c}
-.emptySlot{border:1px dotted #cfd8dc!important;background:#fafafa;cursor:pointer;flex:0 0 34px}
+.emptySlot{border:1px dotted var(--line)!important;background:var(--zebra);cursor:pointer;flex:0 0 34px}
 .fnRow .fnChip.commentChip{font-family:ui-monospace,Menlo,monospace}
 .blockPopup{overflow:visible;max-height:none}
 .popSetMenu{max-height:60vh;overflow-y:auto}
 /* Comfortable density must beat the 80x22 compact block size above. */
 body.comfortable .setChip,body.comfortable .fnRow .fnChip:not(.badgeChip){height:38px;font-size:14px}
 #pkgPreview{margin-left:auto!important;margin-right:auto!important;width:fit-content;max-width:170px}
-.badgeCol{display:flex;gap:4px;flex:none;border-right:1px solid #dde3ea;padding-right:6px;margin-right:2px;align-items:center}
+.badgeCol{display:flex;gap:4px;flex:none;border-right:1px solid var(--line2);padding-right:6px;margin-right:2px;align-items:center}
 .fnRow{position:relative}
 .rowCaret{position:absolute;width:2px;margin:0;border:none;background:#1e88e5;border-radius:1px;z-index:2;pointer-events:none;animation:caretBlink 1.1s steps(1) infinite}
 .badgeCol{padding:0 4px;margin:0}
@@ -395,7 +396,7 @@ body.comfortable .setChip,body.comfortable .fnRow .fnChip:not(.badgeChip){height
 .badgeCol .badgeChip{flex:0 0 26px;width:26px;min-width:26px;max-width:26px}
 .badgeCol .badgeChip{height:26px;min-height:26px;max-height:26px;border-radius:50%}
 #undoBtn,#redoBtn,.rowTools button{width:28px;height:28px;min-width:28px;padding:0;border:none;background:transparent;border-radius:6px;display:inline-grid;place-items:center;font-size:16px}
-#undoBtn:hover,#redoBtn:hover,.rowTools button:hover{background:#eef2f7}
+#undoBtn:hover,#redoBtn:hover,.rowTools button:hover{background:var(--hover)}
 .newlineChip{flex:0 0 28px;width:28px;min-width:28px;background:transparent;border:1px dashed #b0bec5;color:#607d8b;position:relative}
 .rowTools{opacity:1!important}
 .popType.tNewline{flex:0 0 44px;width:44px;height:44px;border-radius:8px}
@@ -425,9 +426,9 @@ input.badgeInput{border-radius:5px!important;width:auto!important;height:auto!im
 .layoutInner{background:#cfd8dc;border-radius:10px;padding:8px}
 .lsec{border-radius:8px;text-align:center;padding:7px;font-weight:700;color:#263238}
 .lgap{text-align:center;padding:5px}
-.layoutChart input.sp,.layoutChart button{width:52px;height:26px;text-align:center;border:1px solid #b0bec5;border-radius:6px;background:#fff;color:#263238;font:600 12px system-ui}
+.layoutChart input.sp,.layoutChart button{width:52px;height:26px;text-align:center;border:1px solid #b0bec5;border-radius:6px;background:var(--card);color:var(--ink);font:600 12px system-ui}
 .layoutChart button{width:42px;cursor:pointer}
-.layoutChart button.on{background:#37474f;color:#fff}
+.layoutChart button.on{background:var(--onBg);color:#fff}
 .posT{position:absolute;top:7px;left:50%;transform:translateX(-50%)}
 .posB{position:absolute;bottom:7px;left:50%;transform:translateX(-50%)}
 .posL{position:absolute;left:2px;top:50%;transform:translateY(-50%) rotate(-90deg)}
@@ -443,15 +444,15 @@ input.badgeInput{border-radius:5px!important;width:auto!important;height:auto!im
 .layoutChart{padding:34px 30px}
 .layoutChart input.sp{width:58px}
 #footW{width:58px}
-.layoutChart{background:#eceff1;padding:24px}
-.layoutInner{background:#fff;padding:3px}
+.layoutChart{background:var(--layoutBg);padding:24px}
+.layoutInner{background:var(--card);padding:3px}
 .layoutChart input.sp,.layoutChart button{width:42px;height:22px}
 .posT{top:1px}.posB{bottom:1px}.posL{left:-10px}.posR{right:-10px}
-.layoutChart{background:#eceff1!important}
-.layoutInner{background:#ffffff!important}
+.layoutChart{background:var(--layoutBg)!important}
+.layoutInner{background:var(--card)fff!important}
 .layoutChart input.sp,.layoutChart button,#footW{width:42px!important;height:22px!important}
 #pkgPreview svg{max-height:220px}
-.layoutChart .spMirror{display:inline-block;width:42px;height:22px;line-height:22px;text-align:center;border:1px solid #b0bec5;border-radius:6px;background:#eceff1;color:#607d8b;font:600 12px system-ui}
+.layoutChart .spMirror{display:inline-block;width:42px;height:22px;line-height:22px;text-align:center;border:1px solid #b0bec5;border-radius:6px;background:var(--layoutBg);color:#607d8b;font:600 12px system-ui}
 .posL{left:-9px}.posR{right:-9px}
 
 /* Layout footer: Package block label-only + proportional; its move button
@@ -468,12 +469,12 @@ input.badgeInput{border-radius:5px!important;width:auto!important;height:auto!im
 .layoutChart.narrow input.sp,.layoutChart.narrow button{width:36px!important}
 .sizeRow{display:flex;align-items:center;gap:8px;margin:10px 0;flex-wrap:wrap}
 .sizeRow label{font-weight:700;white-space:nowrap}
-.sizeRow input[type=range]{flex:1;min-width:60px;accent-color:#37474f}
+.sizeRow input[type=range]{flex:1;min-width:60px;accent-color:var(--onBg)}
 .sizeRow .num{display:flex;align-items:center;gap:3px}
-.sizeRow #footW{width:58px!important;height:24px!important;text-align:center;border:1px solid #b0bec5;border-radius:6px;font:600 12px system-ui;color:#263238;background:#fff}
+.sizeRow #footW{width:58px!important;height:24px!important;text-align:center;border:1px solid #b0bec5;border-radius:6px;font:600 12px system-ui;color:var(--ink);background:var(--card)}
 .sizeRow #footW.auto{color:#90a4ae}
-.sizeRow button{height:24px;padding:0 10px;border:1px solid #b0bec5;border-radius:6px;background:#fff;color:#263238;cursor:pointer;font:600 12px system-ui}
-.sizeRow button.on{background:#37474f;color:#fff}
+.sizeRow button{height:24px;padding:0 10px;border:1px solid #b0bec5;border-radius:6px;background:var(--card);color:var(--ink);cursor:pointer;font:600 12px system-ui}
+.sizeRow button.on{background:var(--onBg);color:#fff}
 /* Arrow buttons: flex-centre the glyph (default button padding 5px 10px
    + line-height normal left ⇤/⇥ ~4px low); .5px pad offsets glyph ink. */
 .layoutChart .sharedRow button{display:flex;align-items:center;justify-content:center;padding:0 0 .5px .5px;line-height:1}
@@ -499,14 +500,20 @@ input.badgeInput{border-radius:5px!important;width:auto!important;height:auto!im
   cursor:pointer;padding:0;display:flex;align-items:center;justify-content:center;z-index:3}
 .pkgSec button.tog{top:auto;bottom:7px;right:auto;left:50%;transform:translateX(-50%)}
 .tog .sw{width:36px;height:20px;border-radius:10px;background:#2e7d4f;position:relative;transition:background .15s;flex:0 0 auto}
-.tog .sw::after{content:"";position:absolute;top:2px;left:18px;width:16px;height:16px;border-radius:50%;background:#fff;transition:left .15s}
+.tog .sw::after{content:"";position:absolute;top:2px;left:18px;width:16px;height:16px;border-radius:50%;background:var(--card);transition:left .15s}
 .tog[aria-checked="false"] .sw{background:#b9c2ca}
 .tog[aria-checked="false"] .sw::after{left:2px}
 .tog .cap{position:absolute;right:46px;top:50%;transform:translateY(-50%);font-size:11px;font-weight:700;color:#245;white-space:nowrap}
-.lsec.hiddenSec{background:#eef0f2!important;color:#9aa3ab;outline:2px dashed #c3cad1;outline-offset:-2px}
+.lsec.hiddenSec{background:var(--hover)!important;color:var(--muted);outline:2px dashed var(--line);outline-offset:-2px}
 .sizeRow.disabled{opacity:.45}
 .layoutChart.narrow button.tog{right:4px}
 .layoutChart.narrow .pkgSec button.tog{right:auto}
 .layoutChart.narrow .tog .cap{display:none}
 button:disabled,input:disabled{cursor:not-allowed}
 .sharedRow button:disabled{opacity:.35}
+
+/* Editor theme (Light/Dark/Auto): chart SVG itself stays light (white
+   chart area is the document); only editor chrome follows the theme. */
+#themeBtn[aria-pressed="true"]{background:var(--onBg);color:#fff;border-color:var(--onBg)}
+:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+::selection{background:var(--accent);color:#fff}
