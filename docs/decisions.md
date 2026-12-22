@@ -35,3 +35,25 @@ Recorded 2026-12-21. Check this file before changing UI behavior.
 - Share link `#p2.` is source of truth; no reopening JSON/SVG, no embedded SVG metadata. Refresh restores draft in same tab.
 - Hosted embed endpoint tabled over cost; do not build without reopening.
 - GitHub access restricted to Pinout-Atlas repo only, fine-grained token in Secure Vault.
+
+## More decisions (full history)
+- Origin: automate hand-made WCH MCU pinout charts; read PNGs as reference, do not assimilate simplified SVG.
+- Three-layer model discussed (silicon pads / package mapping / view); current site is package-pin based.
+- Package library: type first, then variants incl. Custom last; natural numeric sort within type, types alphabetical; 50 packages; LQFP/TQFP/BGA held back until layouts exist.
+- Custom package seeded from previous, auto body-size derivation, warning if body shorter than lead row, grayed extra pins kept when shrinking package and revived when growing.
+- Asymmetric SOT: leads opposite pins 1 and 3, nothing opposite pin 2; pitch dimension measures actual same-side spacing.
+- DIP notch cut into body; DIP two-width leads in chosen lead color.
+- Package name not drawn above IC in chart; still in footprint drawing and editor.
+- Highlight search always in header, matches function name or set.
+- Undo/redo buttons + Ctrl/⌘+Z, Ctrl/⌘+Shift+Z / Ctrl+Y.
+- Compact default, Comfortable toggle. Pins ruled zebra table, mono pin-number gutter.
+- Row cursor: typing opens popup pre-filled, nothing added until confirmed; Space inserts spacer directly; popup Enter confirms, Space confirms+next; Esc/outside cancels; caret after last block, whitespace click puts caret at end.
+- Drag blocks within/between rows/pins, badge-first/comment-last enforced.
+- Function sets: predefined library, part carries only sets it uses; popup edit with Background/Text color dropdowns separately; renaming a set renames blocks live; badge color defined by its function set.
+- Legend order default GPIO Power XTAL ANT USB Timer Debug SPI I2C PWM USART ADC LCD, per-part override allowed.
+- Share: Copy Editor Link, Copy Markdown, Download SVG/PNG/JSON. Codec p2 compact tuples + deflate + base64url; p1/p0 still decode; never reuse codec positions/flags.
+- Examples are user-submittable: one JSON + one index line per PR. Tests load example JSON, index must match files sorted.
+- Terminology protocol + diagram in docs/terminology.md; retired terms pad/pill/chip/category/note/annotation.
+- Audit whole class in one shot, do not fix only the pointed instance. Prototype (operable when behavior is complex) before restructuring controls or badge behavior.
+- Editor block sizes: set chip = pin block = function spacer = comment, all 80x22. Badge circle 34px column.
+- Rotate icon vertically centered on textarea height, moves as textarea grows.
