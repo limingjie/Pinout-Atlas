@@ -1,7 +1,7 @@
 // Test harness: node tests/run.mjs  (no dependencies, Node >= 18)
 import assert from "node:assert";
 import fs from "node:fs";
-import { GENERIC_EXAMPLE, PACKAGES, normalizeState } from "../js/data.js";
+import { GENERIC_EXAMPLE, PACKAGES, normalizeState, epOf, pkgById } from "../js/data.js";
 // Examples are standalone JSON (the submission format); tests load the
 // same files the site loads, so a broken submission fails here.
 const EXAMPLE_INDEX = JSON.parse(fs.readFileSync(new URL("../examples/index.json", import.meta.url), "utf8"));
@@ -257,13 +257,14 @@ await test("show/hide switches geometry: all Package/Legend/Spec/Bands combos", 
       assert.equal(+svg.match(/data-footer-h="([\d.]+)"/)[1], 0, "all footer hidden collapses");
   }
 });
-await test("No Remapping badge removed; GND pad is Pin 0 (QFN centre, 2-sided top)", () => {
+await test("No Remapping badge removed; GND pad is Pin 0 (QFN centre, 2-sided bottom)", () => {
   const q = normalizeState(structuredClone(byPart("CH592F")));
   for (const view of ["full", "no-remap"]) {
     const svg = renderSVG(q, { view });
     assert(!svg.includes("No Remapping"), view + ": no badge");
     assert(!svg.includes(">*</text>"), view + ": no * pin number");
     assert(svg.includes(">0</text>"), view + ": pin 0 labelled 0");
+    assert(!svg.includes("data-pin0-band"), view + ": QFN keeps centre row, no bottom band");
   }
   assert(renderSVG(q, { view: "full" }).includes(">Remap</text>"), "legend Remap chip remains");
   const s = normalizeState(structuredClone(GENERIC_EXAMPLE)); // SOP-8 + EP data
@@ -271,13 +272,72 @@ await test("No Remapping badge removed; GND pad is Pin 0 (QFN centre, 2-sided to
   const svg = renderSVG(s);
   const yOf = label => Math.min(...[...svg.matchAll(new RegExp(`y="([0-9.]+)"[^>]*>${label}</text>`, "g"))].map(m => +m[1]));
   assert(svg.includes(">0</text>") && !svg.includes(">*</text>"), "2-sided pin 0 labelled 0");
-  assert(yOf("GND") < yOf("PA0"), "2-sided GND top centre row above Pin 1");
+  assert(yOf("GND") > yOf("PB1"), "2-sided GND bottom row below last pin pair");
+  // narrow band + dashed connector + circled 0 on the line, +44 gap
+  const band = svg.match(/data-pin0-band="1" x="([\d.]+)" y="([\d.]+)" width="([\d.]+)"/);
+  assert(band, "narrow pin0 band present");
+  assert.equal(+band[3], 150 + 28, "narrow band = chip + 14 each side");
+  const cx = +svg.match(/data-content-x="(\d+)"/)[1], cw = +svg.match(/data-content-w="(\d+)"/)[1];
+  assert(Math.abs(+band[1] + +band[3] / 2 - (cx + cw / 2)) < 1, "band centred");
+  const line = svg.match(/data-pin0-line="1" x1="([\d.]+)" y1="([\d.]+)" x2="([\d.]+)" y2="([\d.]+)"[^>]*stroke-dasharray/);
+  assert(line, "dashed connector present");
+  const circle = svg.match(/data-pin0-circle="1" cx="([\d.]+)" cy="([\d.]+)" r="24"/);
+  assert(circle && +circle[1] === +line[1], "circled 0 on the line");
+  assert(+circle[2] > +line[2] + 24 && +circle[2] < +line[4] - 24, "circle fits between body and chip");
+  assert.equal(+svg.match(/data-pin0-band-top="([\d.]+)"/)[1] - +line[2], 44, "+44 gap body bottom -> band");
   const hidden = structuredClone(s); hidden.showGndPad = false;
   assert(!renderSVG(hidden).includes(">0</text>"), "GND pad toggle hides Pin 0");
+  const noBands = structuredClone(s); noBands.showPinBands = false;
+  const nb = renderSVG(noBands);
+  assert(!nb.includes("data-pin0-band=\"1\"") && nb.includes("data-pin0-line"), "bands off: band gone, line+0 remain");
   // codec bit 4 stays reserved/round-trips, never reused
   const legacy = structuredClone(s); legacy.showNoRemapBadge = false;
   assert(pack(legacy)[7] & 4, "reserved badge bit preserved in pack");
   assert.equal(unpack(pack(legacy)).showNoRemapBadge, false);
+});
+await test("EP: property on existing packages, codec flag, Pin 0 synthesis, footprint clean", async () => {
+  const optional = ["SOP-8","SOP-14","SOP-16","SOP-24W","TSSOP-8","TSSOP-14","TSSOP-16",
+    "TSSOP-20","TSSOP-24","TSSOP-28","TSSOP-38","MSOP-8","MSOP-10","VSSOP-8","VSSOP-10"];
+  for (const id of optional) {
+    const ep = epOf(pkgById(id));
+    assert(ep && !ep.inherent, id + " EP optional");
+  }
+  assert.equal(epOf(pkgById("SOP-8")).size, "2.3 × 2.3 mm");
+  assert.equal(epOf(pkgById("TSSOP-16")).size, "3.0 × 3.0 mm");
+  for (const id of ["DFN-6","DFN-8","DFN-10","WSON-8","QFN-16","QFN-28","QFN-64"])
+    assert(epOf(pkgById(id))?.inherent, id + " EP inherent");
+  for (const id of ["SSOP-16","SSOP-20","SSOP-24","SSOP-28","SOP-20W","SOP-28W","DIP-8","SOT-223"])
+    assert.equal(epOf(pkgById(id)), null, id + " no EP checkbox");
+  // EP on, no Pin 0 data: synthesized bottom GND; codec bit 32 round-trips
+  const s = normalizeState(structuredClone(GENERIC_EXAMPLE));
+  assert(!renderSVG(s).includes("data-pin0-band"), "EP default off: no Pin 0");
+  s.ep = true;
+  const svg = renderSVG(s);
+  assert(svg.includes("data-pin0-band") && svg.includes(">GND</text>"), "EP on synthesizes Pin 0");
+  assert(pack(s)[7] & 32, "codec EP bit 32");
+  const back = await decodeState(await encodeState(s));
+  assert.equal(back.ep, true, "EP survives link");
+  const off = await decodeState(await encodeState(normalizeState(structuredClone(GENERIC_EXAMPLE))));
+  assert.equal(off.ep, false, "EP off survives link / old links default off");
+  // SSOP with imported Pin 0 data renders bottom style, no EP flag needed
+  const ssop = normalizeState(structuredClone(GENERIC_EXAMPLE));
+  ssop.pkg = "SSOP-16";
+  for (let n = 9; n <= 16; n++) ssop.pins.push({ n, rows: [[{ label: "P" + n, cat: "GPIO" }]] });
+  ssop.pins.push({ n: 0, rows: [[{ label: "GND", cat: "Ground" }]] });
+  assert(renderSVG(ssop).includes("data-pin0-band"), "SSOP imported Pin 0 bottom style");
+  // DFN inherent with Pin 0 data: bottom style; without data: no row
+  const dfn = normalizeState(structuredClone(GENERIC_EXAMPLE)); dfn.pkg = "DFN-8";
+  assert(!renderSVG(dfn).includes("data-pin0-band"), "DFN no Pin 0 data: no row");
+  dfn.pins.push({ n: 0, rows: [[{ label: "GND", cat: "Ground" }]] });
+  assert(renderSVG(dfn).includes("data-pin0-band"), "DFN Pin 0 bottom style");
+  // EP never drawn in footprint preview
+  const prev = renderPackagePreview(s);
+  assert(!/EP|GND/.test(prev), "footprint preview has no EP/GND");
+  // multi-function EP widens narrow band
+  const multi = structuredClone(s);
+  multi.pins.push({ n: 0, rows: [[{ label: "GND", cat: "Ground" }, { label: "AGND", cat: "Ground" }]] });
+  const mb = renderSVG(multi).match(/data-pin0-band="1" x="[\d.]+" y="[\d.]+" width="([\d.]+)"/);
+  assert.equal(+mb[1], 2 * 150 + 14 + 28, "multi-chip band widens");
 });
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

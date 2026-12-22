@@ -40,7 +40,7 @@ export function pack(state) {
        state.style.footPos === "right" ? 1 : 0,
        {left:1,centre:0,right:2}[state.style.legendPos] || 0, state.style.showSpec === false ? 1 : 0],
       state.style.spacing || 0, state.style.footW || 0, 1]) : 0,
-    (state.showFootprint === false ? 1 : 0) | (state.showLegend === false ? 2 : 0) | (state.showNoRemapBadge === false ? 4 : 0) /* bit 4 reserved: No Remapping badge removed 2026-12-22, never reuse */ | (state.showGndPad === false ? 8 : 0) | (state.showPinBands === false ? 16 : 0),
+    (state.showFootprint === false ? 1 : 0) | (state.showLegend === false ? 2 : 0) | (state.showNoRemapBadge === false ? 4 : 0) /* bit 4 reserved: No Remapping badge removed 2026-12-22, never reuse */ | (state.showGndPad === false ? 8 : 0) | (state.showPinBands === false ? 16 : 0) | (state.ep ? 32 : 0), // bit 32: exposed pad on (leaded packages, default off)
     isDefaultSets ? 0 : libMask !== null && isLibrarySubset ? libMask : isLibrarySubset ? libIdx : sets.map(s => [s.name, s.bg.replace("#",""), s.fg.replace("#","")]),
     state.pkgCustom ? [state.pkgCustom.pins, state.pkgCustom.bodyW, state.pkgCustom.bodyL,
                        state.pkgCustom.span, state.pkgCustom.pitch, state.pkgCustom.lead,
@@ -93,7 +93,7 @@ export function unpack(a) {
       legendPos: ["centre","left","right"][a[6][13]?.[2] || 0],
       spacing: a[6][14] || undefined, footW: a[6][15] || undefined,
       showSpec: a[6][13]?.[3] ? false : undefined } : undefined,
-    showFootprint: !(a[7] & 1), showLegend: !(a[7] & 2), showNoRemapBadge: !(a[7] & 4), showGndPad: !(a[7] & 8), showPinBands: !(a[7] & 16), sets,
+    showFootprint: !(a[7] & 1), showLegend: !(a[7] & 2), showNoRemapBadge: !(a[7] & 4), showGndPad: !(a[7] & 8), showPinBands: !(a[7] & 16), ep: !!(a[7] & 32), sets,
     pkgCustom: a[9] ? { pins:a[9][0], bodyW:a[9][1], bodyL:a[9][2],
                         span:a[9][3], pitch:a[9][4], lead:a[9][5],
                         type:["SOIC","DIP","QFN","SOT"][a[9][6] || 0],

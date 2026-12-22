@@ -1,4 +1,4 @@
-import { PACKAGES, blankPart, pkgById, DEFAULT_SETS, GENERIC_EXAMPLE, normalizeState, activePins, pkgPinCount } from "./data.js";
+import { PACKAGES, blankPart, pkgById, epOf, DEFAULT_SETS, GENERIC_EXAMPLE, normalizeState, activePins, pkgPinCount } from "./data.js";
 import { renderSVG, renderPackagePreview, LEAD_COLORS, PKG_COLORS } from "./render.js";
 import { encodeState, decodeState } from "./codec.js";
 
@@ -50,6 +50,33 @@ function restore(idx) {
 const undo = () => restore(historyIdx - 1);
 const redo = () => restore(historyIdx + 1);
 
+/* Exposed pad: property of the existing package (outline identical
+   with/without EP). Checkbox only where EP is optional; DFN/WSON/QFN
+   inherent (no checkbox). EP on creates Pin 0 (GND) if missing and
+   shows it; EP off hides Pin 0 but preserves its data. The Pins GND
+   Pad toggle then controls chart visibility. EP is not drawn in the
+   footprint dimension drawing. */
+function currentEp() {
+  if (state.pkg === "Custom")
+    return epOf({ ep: state.pkgCustom?.type === "QFN" ? "inherent"
+      : state.pkgCustom?.type === "SOIC" || !state.pkgCustom?.type ? "varies" : undefined });
+  return epOf(pkgById(state.pkg));
+}
+function ensurePin0() {
+  if (!state.pins.some(p => p.n === 0))
+    state.pins.push({ n: 0, rows: [[{ label: "GND", cat: "Ground" }]] });
+  if (state.sets && !state.sets.some(s => s.name === "Ground"))
+    state.sets.push(structuredClone(DEFAULT_SETS.find(s => s.name === "Ground")));
+}
+function syncEpControls() {
+  const ep = currentEp(), hasPin0 = state.pins.some(p => p.n === 0);
+  $("epCheck").hidden = !ep || ep.inherent;
+  $("epToggle").checked = !!state.ep;
+  // GND Pad option: Pin 0 data, EP on, or inherent-EP package (checking
+  // it there creates Pin 0). Otherwise hidden (e.g. F4P6 TSSOP-20 EP off).
+  $("gndPadCheck").hidden = !(hasPin0 || state.ep || ep?.inherent);
+  $("showGndPad").checked = (hasPin0 || state.ep) && state.showGndPad !== false;
+}
 function render() {
   snapshot();
   $("chart").innerHTML = renderSVG(state, { view, query });
@@ -75,8 +102,11 @@ function render() {
         span:`${state.pkgCustom.span} mm`, pitch:`${state.pkgCustom.pitch} mm`,
         lead:`${state.pkgCustom.lead} mm`, aliases:[] }
     : pkgById(state.pkg);
+  const ep = currentEp();
   $("pkgInfo").textContent = `${p.body} · incl. leads ${p.span} · pitch ${p.pitch} · lead ${p.lead}` +
+    (ep?.size ? ` · EP ${ep.size}` : ep?.inherent ? " · EP inherent" : ep ? " · EP available" : "") +
     (p.aliases?.length ? ` · aka ${p.aliases.join(", ")}` : "");
+  syncEpControls();
   try { localStorage.setItem("draft", JSON.stringify({ frag: location.hash.replace(/^#/, ""), state, view })); } catch {}
   clearTimeout(linkTimer);
   linkTimer = setTimeout(async () => {
@@ -645,8 +675,7 @@ function buildEditor() {
   growMarking();
   $("silkRotate").title = `Rotate silkscreen text (${state.style?.silkRot ?? 90}°)`;
   $("spec").value = state.spec || "";
-  $("showGndPad").checked = state.showGndPad !== false;
-  $("gndPadCheck").hidden = !state.pins.some(p => p.n === 0);
+  syncEpControls();
   $("noRemapView").checked = view === "full";
   $("leadColor").value = state.style?.leadColor || "Silver";
   $("pkgColor").value = state.style?.pkgColor || "Black";
@@ -908,7 +937,7 @@ $("spec").addEventListener("input", e => { growSpec(); state.spec = e.target.val
 $("pkg").addEventListener("change", e => {
   state.prevPkg = state.pkg; state.pkg = e.target.value;
   if (state.pkg !== "Custom") resizePins(pkgById(state.pkg).pins);
-  syncCustomPkg(); buildPins(); render();
+  syncCustomPkg(); syncEpControls(); buildPins(); render();
 });
 for (const [id, key] of [["cpPins","pins"],["cpBodyW","bodyW"],["cpBodyL","bodyL"],
                          ["cpSpan","span"],["cpPitch","pitch"],["cpLead","lead"]])
@@ -948,7 +977,14 @@ document.querySelectorAll("[data-sp]").forEach(inp => inp.addEventListener("inpu
 for (const [id, key] of [["chipW","chipW"],["chipH","chipH"]])
   $(id).addEventListener("input", e => {
     (state.style = state.style || {})[key] = +e.target.value || undefined; render(); });
-$("showGndPad").addEventListener("change", e => { state.showGndPad = e.target.checked; render(); });
+$("showGndPad").addEventListener("change", e => {
+  if (e.target.checked) ensurePin0(); // inherent-EP: checking creates Pin 0
+  state.showGndPad = e.target.checked; buildPins(); syncEpControls(); render(); });
+$("epToggle").addEventListener("change", e => {
+  state.ep = e.target.checked;
+  if (state.ep) { ensurePin0(); state.showGndPad = true; }
+  else state.showGndPad = false; // hide Pin 0, preserve its data
+  buildPins(); syncEpControls(); render(); });
 /* Show/hide switches on the Layout blocks (prototype v6). */
 const SHOW_TOGGLES = {
   bands: [() => state.showPinBands !== false, v => state.showPinBands = v],

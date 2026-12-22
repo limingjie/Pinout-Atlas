@@ -241,7 +241,8 @@ export function renderPackagePreview(state) {
   const pkg = state.pkg === "Custom" && state.pkgCustom
     ? { body:`${state.pkgCustom.bodyW} × ${state.pkgCustom.bodyL} mm`,
         span:`${state.pkgCustom.span} mm`, pitch:`${state.pkgCustom.pitch} mm`,
-        lead:`${state.pkgCustom.lead} mm`, pins: state.pkgCustom.pins, id: state.pkgCustom.type || "SOIC" }
+        lead:`${state.pkgCustom.lead} mm`, pins: state.pkgCustom.pins, id: state.pkgCustom.type || "SOIC",
+        ep: state.pkgCustom.type === "QFN" ? "inherent" : state.pkgCustom.type === "SOIC" || !state.pkgCustom.type ? "varies" : undefined }
     : pkgById(state.pkg);
   const per = Math.max(1, Math.ceil((pkg.pins || state.pins.length) / 2));
   const box = footprintBox(pkg, pkg.id || state.pkg);
@@ -270,19 +271,26 @@ export function renderSVG(state, opts = {}) {
     ? { id:state.pkgCustom.type || "SOIC", pins:state.pkgCustom.pins,
         body:`${state.pkgCustom.bodyW} × ${state.pkgCustom.bodyL} mm`,
         span:`${state.pkgCustom.span} mm`, pitch:`${state.pkgCustom.pitch} mm`,
-        lead:`${state.pkgCustom.lead} mm` }
+        lead:`${state.pkgCustom.lead} mm`,
+        ep: state.pkgCustom.type === "QFN" ? "inherent" : state.pkgCustom.type === "SOIC" || !state.pkgCustom.type ? "varies" : undefined }
     : pkgById(state.pkg);
   const isQFN = pkg.sides === 4 || pkg.id === "QFN";
   const active = activePins(state);
   const numbered = active.filter(p => p.n !== 0);
   const half = Math.ceil(numbered.length / 2);
   let left = numbered.slice(0, half), right = [...numbered.slice(half)].reverse();
-  const gndPin = active.find(p => p.n === 0);
+  // Pin 0 (exposed pad) data, or synthesized when EP is switched on for
+  // a leaded package. Imported Pin 0 data renders even on packages with
+  // no EP checkbox (SSOP, SOP-20W/28W, DIP...). Inherent-EP packages
+  // (DFN/WSON/QFN) show Pin 0 when data exists (thermal-only pads may
+  // legitimately have none). Name is 0 / GND, never *.
+  const gndPin = active.find(p => p.n === 0) ||
+    (state.ep ? { n: 0, rows: [[{ label: "GND", cat: "Ground" }]] } : null);
   const showGndPad = state.showGndPad !== false && !!gndPin;
-  // 2-sided packages: Pin 0 (GND pad) is a top centre row above Pin 1.
-  // QFN keeps its centre row (below). Name is 0 / GND, never *.
-  const gndTop = !isQFN && showGndPad ? gndPin : null;
-  const rowOffset = gndTop ? 1 : 0;
+  // 4-sided QFN keeps its existing centre row. Every other package:
+  // Pin 0 is a bottom centre row below the last pin pair (drawn below),
+  // narrow band, dashed connector (no lead), circled 0 on the line.
+  const gndBottom = !isQFN && showGndPad ? gndPin : null;
   if (pkg.chartL) { const byN2 = n => state.pins.find(p => p.n === n);
     left = pkg.chartL.map(byN2).filter(Boolean);
     right = pkg.chartR.map(n => n ? byN2(n) : null); }
@@ -292,11 +300,11 @@ export function renderSVG(state, opts = {}) {
     const seq = (a, b) => Array.from({length: Math.abs(b-a)+1},
       (_, i) => byN(a + Math.sign(b-a) * i)).filter(Boolean);
     const showGnd = showGndPad;
-    left = [...seq(3*side+1, N), ...(showGnd ? [byN(0)] : []), ...seq(1, side)];
+    left = [...seq(3*side+1, N), ...(showGnd ? [gndPin] : []), ...seq(1, side)];
     // pin 14 aligns with pin 1; pin 0 (GND pad) is the extra centre row
     right = [...seq(3*side, 2*side+1), ...(showGnd ? [null] : []), ...seq(2*side, side+1)];
   }
-  const rows = Math.max(left.length, right.length) + rowOffset;
+  const rows = Math.max(left.length, right.length);
   const linesOf = p => pinLines(p, view);
   // ---- single geometry source ----
   // Spacing semantics (Layout fields = visual gaps between named edges):
@@ -321,8 +329,7 @@ export function renderSVG(state, opts = {}) {
   const chipInset = 8 + (LINE_H - CHIP_H) / 2; // pair top -> first chip top
   { let y = SP[0] + titleFs * 0.72 + SP[4] - chipInset;
     for (let i = 0; i < rows; i++) {
-      const lp = i < rowOffset ? gndTop : left[i - rowOffset],
-            rp = i < rowOffset ? null : right[i - rowOffset];
+      const lp = left[i], rp = right[i];
       const lines = Math.max(lp ? linesOf(lp).length : 1, rp ? linesOf(rp).length : 1);
       const leadIdx = Math.max(lp ? leadIdxOf(lp) : 0, rp ? leadIdxOf(rp) : 0);
       const h = (LINE_H + 16) + (lines - 1) * LINE_H;
@@ -334,9 +341,14 @@ export function renderSVG(state, opts = {}) {
   let W = isQFN ? Math.max(3600, 2400 + qfnSd * 280) : 2800; // widened below if content needs it
   const leadY = i => leadYs[i];
   const bodyBottom = pairTop[rows - 1] + pairH[rows - 1];
-  const bandBottom = bodyBottom - 8, bandTop = pairTop[rowOffset] + 8;
+  const bandBottom = bodyBottom - 8, bandTop = pairTop[0] + 8;
+  // Pin 0 bottom row: +44 gap below the last pin band so the circled 0
+  // (r24) sits cleanly on the dashed connector between body and chip.
+  const gndBandTop = gndBottom ? bandBottom + 44 : 0;
+  const gndCy = gndBottom ? gndBandTop + LINE_H / 2 : 0;
+  const pinoutBottom = gndBottom ? gndBandTop + LINE_H : bandBottom;
   const showFoot = state.showFootprint !== false;
-  const footY = bandBottom + SP[5];
+  const footY = pinoutBottom + SP[5];
   const _n = s => parseFloat(String(s).match(/[\d.]+/)?.[0] || 0);
   const _bw = _n(pkg.body), _bl = parseFloat(String(pkg.body).match(/[\d.]+/g)?.[1] || _bw);
   const box = footprintBox(pkg, pkg.id || state.pkg);
@@ -351,7 +363,7 @@ export function renderSVG(state, opts = {}) {
   const silkFs = Math.max(16, Math.min(state.style?.silkFs || 54,
     ((vertical ? pkgBot - pkgTop : pkgW) - 24) / Math.max(1, ...silk.map(s => s.length)) / 0.58,
     ((vertical ? pkgW : pkgBot - pkgTop) - 40) / Math.max(1, silk.length) / 1.25));
-  const badgeReserve = Math.max(0, ...active.filter(p => p !== gndTop).flatMap(p =>
+  const badgeReserve = Math.max(0, ...active.filter(p => p.n !== 0).flatMap(p =>
     p.rows.map(row => row.filter(b => b.badge || b.badgeSpacer).length)));
   const GAP = PITCH() - CHIP_W, BP = BADGE_R * 2 + GAP;
   const stubW = isQFN ? Math.max(180, qfnSd * 22) : 76;
@@ -361,7 +373,7 @@ export function renderSVG(state, opts = {}) {
     ? badge0 - (badgeReserve - 1) * BP - BADGE_R - GAP - CHIP_W
     : bandEndL - GAP - CHIP_W;
   let maxExtent = 1;
-  for (const pin of active) { if (pin === gndTop) continue; for (const ln of linesOf(pin)) {
+  for (const pin of active) { if (pin.n === 0) continue; for (const ln of linesOf(pin)) {
     const cols = ln.fns.reduce((m,f)=>Math.max(m,f.col+1),0);
     const commentCols = ln.comment ? Math.max(1, Math.ceil((CHIP_W + GAP) / PITCH())) : 0;
     maxExtent = Math.max(maxExtent, cols + commentCols);
@@ -412,7 +424,7 @@ export function renderSVG(state, opts = {}) {
   // package (footer height = max(package, legend+spec), so this is 0
   // whenever legend+spec is the taller column)
   const legendSpecY = footY + (footerH - legendSpecH) / 2;
-  const H = Math.ceil(footerH ? footY + footerH + SP[2] : bandBottom + SP[2]);
+  const H = Math.ceil(footerH ? footY + footerH + SP[2] : pinoutBottom + SP[2]);
   const out = [`<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">`,
     `<title>${esc(state.part)} pinout (${esc(state.pkg)})</title>`,
     `<rect width="${W}" height="${H}" fill="none"/>`, GRAD];
@@ -486,22 +498,21 @@ export function renderSVG(state, opts = {}) {
     return { top, lines };
   };
   const drawn = {};
-  left.forEach((p,i) => drawn[p.n] = drawPin(p,i + rowOffset,"L"));
-  right.forEach((p,i) => { if (p) drawn[p.n] = drawPin(p,i + rowOffset,"R"); });
-  if (gndTop) { // top centre row: [0] [GND ...], stub down into body top
-    const cy = leadY(0);
-    if (state.showPinBands !== false)
-      out.push(`<rect x="${contentX}" y="${(pairTop[0] + 8).toFixed(0)}" width="${contentW}" height="${LINE_H}" fill="#e6e6e6"/>`);
-    const fns = linesOf(gndTop).flatMap(ln => ln.fns).filter(f => !f.spacer);
+  left.forEach((p,i) => drawn[p.n] = drawPin(p,i,"L"));
+  right.forEach((p,i) => { if (p) drawn[p.n] = drawPin(p,i,"R"); });
+  if (gndBottom) { // bottom centre: narrow band, dashed line, 0 on line
+    const fns = linesOf(gndBottom).flatMap(ln => ln.fns).filter(f => !f.spacer);
     const chips = fns.length ? fns : [{ label:"GND", cat:"Ground" }];
     const totalW = chips.length * PITCH() - GAP;
+    if (state.showPinBands !== false)
+      out.push(`<rect data-pin0-band="1" x="${(W/2 - totalW/2 - 14).toFixed(0)}" y="${gndBandTop.toFixed(0)}" width="${totalW + 28}" height="${LINE_H}" fill="#e6e6e6"/>`);
     chips.forEach((fn, i) =>
-      out.push(chip(W/2 - totalW/2 + i * PITCH(), cy, fn, false)));
-    out.push(`<circle cx="${(W/2 - totalW/2 - GAP - 24).toFixed(0)}" cy="${cy}" r="24" fill="#fff" stroke="#888" stroke-width="2"/>` +
-      `<text x="${(W/2 - totalW/2 - GAP - 24).toFixed(0)}" y="${cy + 11}" text-anchor="middle" font-family="${FONT}" font-size="${Math.round(30*TS)}" fill="#111">0</text>` +
-      `<rect x="${W/2 - 20}" y="${cy + CHIP_H/2}" width="40" height="${Math.max(0, pkgTop - (cy + CHIP_H/2)).toFixed(0)}" fill="${leadFill(state)}"/>`);
+      out.push(chip(W/2 - totalW/2 + i * PITCH(), gndCy, fn,
+        query && !(fn.label.toLowerCase().includes(query) || (fn.cat||"").toLowerCase().includes(query)))));
+    // No lead: dashed connector body bottom -> chip top, circled 0 on it
+    // (white fill breaks the dashes). Drawn after the body below via
+    // gndConnector so the body edge stays clean.
   }
-
   // package body
   const midY = (pkgTop + pkgBot) / 2;
   out.push((isQFN
@@ -517,6 +528,12 @@ export function renderSVG(state, opts = {}) {
     `<g transform="rotate(${(isQFN ? 45 : 0) + silkRot} ${W/2} ${midY})">` +
     silk.map((m,i) => `<text x="${W/2}" y="${(midY + (i-(silk.length-1)/2)*silkFs*1.25 + silkFs*.36).toFixed(0)}" text-anchor="middle" font-family="${fontOf(state,'silk','Mono')}" font-weight="${boldOf(state,'silk')}" font-size="${silkFs.toFixed(0)}" fill="${silkFill(state)}">${esc(m)}</text>`).join("") +
     `</g>`);
+  if (gndBottom) {
+    const chipTop = gndCy - CHIP_H / 2, midY0 = (pkgBot + chipTop) / 2;
+    out.push(`<line data-pin0-line="1" x1="${W/2}" y1="${pkgBot}" x2="${W/2}" y2="${chipTop.toFixed(0)}" stroke="#888" stroke-width="2.5" stroke-dasharray="7 5"/>` +
+      `<circle data-pin0-circle="1" cx="${W/2}" cy="${midY0.toFixed(1)}" r="24" fill="#fff" stroke="#888" stroke-width="2"/>` +
+      `<text x="${W/2}" y="${(midY0 + 11).toFixed(1)}" text-anchor="middle" font-family="${FONT}" font-size="${Math.round(30*TS)}" fill="#111">0</text>`);
+  }
   if (showFoot)
     out.push(`<g transform="translate(${footX} ${footY.toFixed(1)}) scale(${footK})">` +
       footprintGroup(pkg, pkg.id || state.pkg, Math.max(1, Math.ceil((pkg.pins || half * 2) / 2)),
@@ -550,6 +567,7 @@ export function renderSVG(state, opts = {}) {
     ` data-content-x="${contentX}" data-content-w="${contentW}" data-foot-w="${footW}"` +
     ` data-foot-x="${footX}" data-foot-y="${footY.toFixed(1)}" data-foot-box-w="${box.width.toFixed(1)}"` +
     ` data-area-l="${areaL}" data-area-r="${areaR}" data-silk-fs="${Math.round(silkFs)}"` +
+    (gndBottom ? ` data-pin0-cy="${gndCy.toFixed(1)}" data-pin0-band-top="${gndBandTop.toFixed(1)}"` : "") +
     ` data-footer-h="${footerH.toFixed(1)}" data-legend-spec-y="${legendSpecY.toFixed(1)}"` +
     ` data-legend-spec-h="${legendSpecH.toFixed(1)}">`;
   out.splice(2, 0, `<rect x="${cropX}" y="0" width="${cropW}" height="${H}" fill="#ffffff"/>`);
