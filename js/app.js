@@ -1204,7 +1204,7 @@ function openBlockPopup(pin, ri, ci, block, anchor, startType, initLabel) {
     // menu is a plain list whose items are the real 80x22 set blocks.
     const setWrap = document.createElement("span"); setWrap.className = "popSetWrap";
     const setBtn = document.createElement("button"); setBtn.type = "button";
-    setBtn.className = "popSetBtn";
+    setBtn.className = "popSetBtn btn btn--md";
     setBtn.innerHTML = `<span class="ddLabel"></span><span class="ddHandle" aria-hidden="true">${DD_SVG}</span>`;
     const setMenu = document.createElement("div"); setMenu.className = "popSetMenu";
     setMenu.hidden = true;

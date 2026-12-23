@@ -17,6 +17,27 @@ input,select,textarea,button{font:inherit;font-size:15px;color:var(--ink);
 button,.fileBtn{cursor:pointer;background:var(--btn);color:var(--btnInk);border-color:var(--btn);font-size:14px;
   padding:8px 14px;border-radius:8px;display:inline-block;text-align:center}
 button:hover,.fileBtn:hover{background:var(--btnHover)}
+/* One button base (2026-12-23, morning suggestion 7): every small
+   editor button carries .btn + one size variant (.btn--sm / .btn--md).
+   The shared chrome lives ONLY here: pointer cursor, 1px line border,
+   card surface, ink text, centred content (align/justify apply when
+   the button's own rule makes it a flex/grid box). Each class rule
+   below keeps ONLY what is unique to its button: geometry, shape,
+   primary/ghost colours and state fills. The variants are the
+   default scale a new button gets; a button whose context fixes
+   its size (nav 34px, rowPick 20px, popup set 30px, info 24px)
+   keeps that height in its own rule, which wins by specificity
+   or order. .fileBtn (a file-picker label styled as a button, no
+   <button> element) shares the base through this selector, and
+   .boldBtn (CSS-only today, the font-row B/I style) shares it
+   through its own rule below. The .tog switch is NOT a .btn: it
+   is the one on/off control (bundle 6), so .tog.autoSw and the
+   other switches keep their own base. */
+.btn,.fileBtn{cursor:pointer;border:1px solid var(--line);border-radius:5px;
+  background:var(--card);color:var(--ink);text-align:center;
+  align-items:center;justify-content:center}
+.btn--sm{padding:2px 8px;font-size:12px}
+.btn--md{height:32px;padding:0 10px;font-size:12.5px}
 .seg{display:flex}.seg button{background:var(--card);color:var(--ink);border-color:var(--line);border-radius:0}
 .seg button:first-child{border-radius:8px 0 0 8px}.seg button:last-child{border-radius:0 8px 8px 0}
 .seg button.on{background:var(--accent);border-color:var(--accent);color:#fff}
@@ -193,7 +214,7 @@ details.step{margin-bottom:8px}
 .popEditRow{display:flex;gap:8px}
 .popEditRow>input{flex:1;min-width:0;font-size:16px;padding:9px 12px;text-transform:none}
 .popSetWrap{position:relative;flex:none}
-.popSetBtn{height:100%;min-height:42px;border-radius:8px;padding:0 14px;font-weight:700;font-size:15px;border:1px solid var(--line)}
+.popSetBtn{height:100%;min-height:42px;border-radius:8px;padding:0 14px;font-weight:700;font-size:15px}
 .popSetMenu{position:absolute;top:calc(100% + 6px);left:0;z-index:30;background:var(--card);
   border:1px solid var(--line);border-radius:10px;box-shadow:0 10px 28px var(--shadow);
   padding:8px;display:flex;flex-wrap:wrap;gap:6px;width:300px}
@@ -223,8 +244,8 @@ header{padding:4px 12px;gap:10px;flex-wrap:nowrap}
 .navSpec{color:var(--muted);font-size:11.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .navRight{display:flex;align-items:center;gap:2px;flex:none}
 .navSep{width:1px;height:22px;background:var(--line);margin:0 5px;flex:none}
-button.navBtn{height:34px;min-width:34px;padding:0 7px;display:inline-flex;align-items:center;justify-content:center;
-  background:transparent;color:var(--ink);border:none;border-radius:8px;cursor:pointer;font-size:13px}
+button.navBtn{height:34px;min-width:34px;padding:0 7px;display:inline-flex;
+  background:transparent;color:var(--ink);border:none;border-radius:8px;font-size:13px}
 button.navBtn:hover{background:var(--hover)}
 button.navLabel{font-weight:600;padding:0 9px}
 button.navBtn svg{width:19px;height:19px;flex:none}
@@ -325,7 +346,7 @@ button,.fileBtn{font-size:12.5px;padding:5px 10px;border-radius:5px}
 .boldBtn{font-weight:700;padding:4px 10px}
 .boldBtn.on{background:var(--btn);color:var(--btnInk)}
 .fontSel{flex:1;min-width:0}
-.boldBtn{background:var(--card);color:var(--ink);border:1px solid var(--line);margin-left:2px}
+.boldBtn{margin-left:2px}
 .boldBtn.on{background:var(--btn);color:var(--btnInk);border-color:var(--btn)}
 .seg button:disabled{opacity:.35;cursor:not-allowed}
 .badgeGhost{visibility:hidden;pointer-events:none}
@@ -351,7 +372,7 @@ button,.fileBtn{font-size:12.5px;padding:5px 10px;border-radius:5px}
 
 .popFoot .popStyle{margin-right:auto}
 .fnChip.spacer,.fnChip.badgeSpacerChip{background:transparent!important;border:1.5px dashed #90a4ae;color:#78909c}
-.miniBtn{font-size:11px;padding:2px 8px;vertical-align:middle}
+.miniBtn{background:var(--btn);color:var(--btnInk);border-color:var(--btn);font-size:11px;padding:2px 8px;vertical-align:middle}
 .fontsHead{display:flex;align-items:center;justify-content:space-between;gap:8px}
 .fontsBtns{display:flex;gap:6px;margin-left:auto}
 .fontRow .boldBtn{margin-left:2px}
@@ -408,8 +429,8 @@ details.step[open] .hdrOpts,details.step:not([open]) .hdrSummary{display:flex}
 .modalBtns button.primary{background:var(--btn);color:var(--btnInk);border-color:var(--btn)}
 .hdrChip{font-size:11.5px;color:var(--muted);background:var(--hover);border:1px solid var(--line);
   height:24px;display:inline-flex;align-items:center;padding:0 8px;border-radius:99px;white-space:nowrap;font-weight:400;overflow:hidden;text-overflow:ellipsis;box-sizing:border-box}
-.infoBtn{width:24px;height:24px;min-width:24px;border-radius:50%;border:1px solid var(--line);background:var(--card);
-  color:var(--muted);display:grid;place-items:center;font:italic 12px Georgia,serif;padding:0;flex:none;cursor:pointer}
+.infoBtn{width:24px;height:24px;min-width:24px;border-radius:50%;
+  color:var(--muted);display:grid;place-items:center;font:italic 12px Georgia,serif;padding:0;flex:none}
 .infoBtn:hover,.infoBtn[aria-expanded="true"]{color:var(--accent);border-color:var(--accent);background:var(--card)}
 details.step[open] summary:not(:has(.hdrOpts)) .infoBtn{margin-left:auto}
 details.step summary{min-height:24px}
@@ -983,9 +1004,10 @@ button.tog.autoSw{gap:3px;vertical-align:-5px}
 #hdrCountCell[hidden]{display:none}
 #hdrCountCell[hidden]+.numCtl{border-left:none}
 .rowPick{display:flex;border:1px solid var(--line);border-radius:4px;overflow:hidden;flex:none}
-.rowPick>button{border:none;background:var(--card);color:var(--muted);cursor:pointer;
+.rowPick>button{border:none;color:var(--muted);
   font:inherit;font-size:12px;height:20px;padding:0 7px}
 .rowPick>button+button{border-left:1px solid var(--line)}
+.rowPick>button:not(.on):hover{background:var(--card)}
 .rowPick>button.on{background:var(--ink);color:#fff;font-weight:700}
 .countCell .times{color:var(--muted);font-size:12px;flex:none}
 .countCell .numCtl{flex:1}
@@ -1004,9 +1026,8 @@ button.tog.autoSw{gap:3px;vertical-align:-5px}
   border:1px solid var(--line);border-radius:6px;background:var(--card);
   color:var(--ink);padding:0 8px;font:inherit;font-size:12.5px}
 .imgFileRow input::placeholder{color:var(--muted)}
-.imgFileRow button{height:32px;box-sizing:border-box;border:1px solid var(--line);
-  border-radius:6px;background:var(--card);color:var(--ink);cursor:pointer;
-  font:inherit;padding:0 10px;white-space:nowrap}
+.imgFileRow button{box-sizing:border-box;border:1px solid var(--line);
+  border-radius:6px;font:inherit;white-space:nowrap}
 .imgFileRow button:hover{background:var(--hover)}
 .imgFileRow button:disabled{opacity:.4;cursor:default;background:var(--card)}
 #imgRemoveBtn{width:32px;padding:0;font-size:16px;line-height:1}
@@ -1181,8 +1202,9 @@ button.tog.autoSw{gap:3px;vertical-align:-5px}
    (.popField), where a flex-basis would set its HEIGHT — that was
    the 118px of dead space under the 30px dropdown button. */
 .blockPopup .popSetWrap{flex:none;width:118px}
-.blockPopup .popSetBtn{background:var(--card);color:var(--ink);height:30px;min-height:30px;
-  border:1px solid var(--line);border-radius:7px;font-size:13px;font-weight:400;padding:0 0 0 9px}
+.blockPopup .popSetBtn:hover{background:var(--card)}
+.blockPopup .popSetBtn{height:30px;min-height:30px;
+  border-radius:7px;font-size:13px;font-weight:400;padding:0 0 0 9px}
 .blockPopup .popSetMenu{width:118px;display:block;padding:5px;border-radius:8px;
   top:calc(100% + 4px);grid-template-columns:none;gap:0;max-height:264px}
 .blockPopup .popSetMenu[hidden]{display:none}

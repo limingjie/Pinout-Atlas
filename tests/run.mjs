@@ -575,7 +575,7 @@ await test("unified section headers statics: collapsed summary, expanded control
   for (const sum of summaries) {
     assert(sum.includes('class="stepNum"') &&
       (sum.includes("hdrOpts") || sum.includes("hdrSummary")) &&
-      sum.includes('class="infoBtn"') && sum.includes('class="chev"'),
+      sum.includes('class="btn btn--sm infoBtn"') && sum.includes('class="chev"'),
       "header = number + title + summary/controls + info + chevron: " + sum);
   }
   // real controls moved into the Pins / Share title bars, not copied
@@ -2798,7 +2798,7 @@ await test("bundle: one dropdown species — native selects, one focus treatment
   // (real set blocks in its menu).
   assert(html.includes('id="themeSelectBtn"') && html.includes('class="colorZone"'),
     "theme + colour-zone exceptions keep their rich buttons");
-  assert(app.includes('setBtn.className = "popSetBtn"') &&
+  assert(app.includes('setBtn.className = "popSetBtn btn btn--md"') &&
     app.includes("setBtn.innerHTML = `<span class=\"ddLabel\"></span><span class=\"ddHandle\""),
     "popup set picker keeps the unified ddHandle button");
   // One focus treatment on the element itself for every dropdown
@@ -2862,6 +2862,53 @@ await test("bundle: one on/off control — the .tog switch everywhere", () => {
   // ACTION (no on/off state), so it stays a plain button.
   assert(html.includes('id="cpResetAuto" data-tip="Reset All Custom Fields to Auto">Auto</button>'),
     "cpResetAuto stays an action button (decisions.md exception)");
+});
+
+
+await test("bundle: one button base — the .btn base + two size variants", () => {
+  const app = fs.readFileSync(new URL("../js/app.js", import.meta.url), "utf8");
+  const html = fs.readFileSync(new URL("../index.html", import.meta.url), "utf8");
+  const css = fs.readFileSync(new URL("../css/style.css", import.meta.url), "utf8");
+  // The one base + exactly two size variants, defined once.
+  assert(css.includes(".btn,.fileBtn{cursor:pointer;border:1px solid var(--line);border-radius:5px;"),
+    "one .btn base (shared with the .fileBtn label) carries the shared chrome");
+  assert(css.includes(".btn--sm{padding:2px 8px;font-size:12px}") &&
+    css.includes(".btn--md{height:32px;padding:0 10px;font-size:12.5px}"),
+    "two size variants: .btn--sm and .btn--md");
+  assert.equal(css.split(".btn,.fileBtn{").length - 1, 1, ".btn base defined once");
+  // Every listed small-button style rides the base.
+  assert.equal(html.split("btn btn--md navBtn").length - 1, 8, "eight nav buttons on the base");
+  assert.equal(html.split("btn btn--sm infoBtn").length - 1, 7, "seven info buttons on the base");
+  assert.equal(html.split("btn btn--sm miniBtn").length - 1, 2, "two mini buttons on the base");
+  assert.equal(html.split('class="btn btn--sm" type="button" data-hdr-rows').length - 1, 2,
+    "both rowPick buttons on the base");
+  assert(html.includes('class="btn btn--sm" data-lpos="left"') &&
+    html.includes('class="btn btn--sm" data-lpos="right"'), "legend/spec arrow buttons on the base");
+  assert(html.includes('class="btn btn--md" id="imgBrowseBtn"') &&
+    html.includes('class="btn btn--md" id="imgRemoveBtn"'), "image file-row buttons on the base");
+  assert(app.includes('setBtn.className = "popSetBtn btn btn--md"'), "popup set button on the base");
+  // The restated chrome is gone from the class rules; only the unique
+  // geometry / shape / colour of each button remains there.
+  assert(!css.includes(".infoBtn{width:24px;height:24px;min-width:24px;border-radius:50%;border:1px solid var(--line);background:var(--card);"),
+    "infoBtn no longer restates border/background");
+  assert(!css.includes(".boldBtn{background:var(--card);color:var(--ink);border:1px solid var(--line);margin-left:2px}"),
+    "boldBtn no longer restates the surface");
+  assert(!css.includes(".rowPick>button{border:none;background:var(--card);color:var(--muted);cursor:pointer;"),
+    "rowPick buttons no longer restate background/cursor");
+  assert(!css.includes(".blockPopup .popSetBtn{background:var(--card);color:var(--ink);height:30px;"),
+    "popup set button no longer restates the surface");
+  assert(!css.includes(".imgFileRow button{height:32px;"), "file-row height comes from .btn--md");
+  assert(css.includes(".miniBtn{background:var(--btn);color:var(--btnInk);border-color:var(--btn);"),
+    "miniBtn keeps ONLY its primary fill as a class-level override");
+  // Hover shields: removing a class surface must not let the global
+  // button:hover (dark) leak onto card buttons.
+  assert(css.includes(".rowPick>button:not(.on):hover{background:var(--card)}") &&
+    css.includes(".blockPopup .popSetBtn:hover{background:var(--card)}"),
+    "card buttons keep their card hover");
+  // Documented exception: the .tog switch is the one on/off control
+  // (bundle 6), not a .btn — its base is untouched.
+  assert(css.includes("button.tog{border:none;background:transparent;cursor:pointer;padding:0;") &&
+    !html.includes("btn tog") && !html.includes("tog btn"), ".tog switches stay off the .btn base");
 });
 
 console.log(`\n${passed} passed, ${failed} failed`);
