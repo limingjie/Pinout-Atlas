@@ -734,84 +734,68 @@ export function renderSVG(state, opts = {}) {
   const specLineH = Math.max(52, Math.ceil(specFs * 1.35));
   const specTotalW = Math.max(0, ...specLines.map(s => s.length)) * specFs * 0.52;
   const leadIdxOf = p => Math.max(0, linesOf(p).findIndex(l => l.badges.length));
-  const pairH = [], pairTop = [], leadYs = [];
-  const chipInset = 8 + (LINE_H - CHIP_H) / 2; // pair top -> first chip top
-  // Pin gaps apply to EVERY 2-sided package through the one side
-  // model: a side's pin tops are the pair grid plus that side's
-  // cumulative gap offset (rows x pair pitch + mm x gapK, where
-  // gapK = pair pitch / pitch in mm — the gap fine offset is a
-  // physical millimetre value, converted at the part's own scale).
-  // The effective gap
-  // before a pin is the package built-in gap (pkgGap, e.g. SOT-23-3's
-  // middle pin) plus the user's pin.gap — same mechanism, no
-  // per-package behaviour. Header columns are sides of the same
-  // model (chartSides/headerColumns in data.js): header pins, bands,
-  // leaders and body cells all take the per-side geometry below, so
-  // a gap in a header column renders exactly like a gap on any other
-  // side (2026-12-23: gaps must work on headers too — one path, not
-  // a header patch). Only the QFN diamond keeps its own geometry;
-  // user gaps stay in the data there.
-  const gapMode = !isQFN;
+  const chipInset = 8 + (LINE_H - CHIP_H) / 2; // pin top -> first chip top
+  // ONE side geometry for EVERY package family (2026-12-23, Item C
+  // gap unification): each side is an independent vertical stack.
+  // A pin's top on its side = the stack start + the heights of the
+  // pins above it ON THAT SIDE ONLY + the cumulative gap offset
+  // before it (rows x pair pitch + mm x gapK, where gapK = pair
+  // pitch / pitch in mm — the gap fine offset is a physical
+  // millimetre value, converted at the part's own scale). A pin's
+  // height is its OWN line count: (LINE_H + 16) + (lines - 1) x
+  // LINE_H. The effective gap before a pin is the package built-in
+  // gap (pkgGap, e.g. SOT-23-3's middle pin) plus the user's
+  // pin.gap — same mechanism, no per-package behaviour. Header
+  // columns and the QFN/QFP diamond's left/right sequences are
+  // sides of this same model (chartSides/headerColumns in data.js,
+  // the quad sequences above): header pins, bands, leaders, body
+  // cells and quad fanout all take the per-side geometry below, so
+  // a gap renders exactly the same on any package type.
+  //
+  // This replaces the old shared pair grid, which was wrong in
+  // both directions. (1) The quad path opted out of gaps entirely
+  // (the old gap-mode flag excluded it): a gap after pin 3 on a
+  // TQFP-32 changed
+  // nothing on the chart. (2) The pair grid sized each row by the
+  // MAX line count of the two pins sharing the row index, so a
+  // 1-line pin inherited the opposite side's wrapped second line
+  // as an empty phantom band below it (TSSOP-20 CH32V003F4P6:
+  // phantom bands under pins 7 and 9, whose opposite pins 14 and
+  // 12 have 2 lines, with no gaps defined anywhere). Per-side
+  // stacks remove both: heights and gaps are strictly per side.
+  // A null slot (the quad EP placeholder, a 1-row header's empty
+  // column) advances its side by one plain pitch and takes no gap.
   // pt per mm for gap fine offsets: the pair pitch spans exactly
   // one pitch (mm) of the part, for every package type (2-sided,
   // perimeter and header parts alike).
   const gapK = (LINE_H + 16) / pitchMmOf(pkg);
   const sideTop = { L: [], R: [] }, sideLead = { L: [], R: [] };
-  { let y = SP.top + titleFs * 0.72 + subtitleExtra + SP.titleGap - chipInset;
-    const y0 = y;
-    const gapOff = arr => { let acc = 0; const out = [];
-      for (let i = 0; i < rows; i++) { const p = arr[i];
-        if (p) { const g = effGap(pkg, p, gapK);
-          acc += g.rows * (LINE_H + 16) + g.pt; }
-        out.push(acc); } return out; };
-    const goffL = gapMode ? gapOff(left) : null, goffR = gapMode ? gapOff(right) : null;
+  const gridTop = SP.top + titleFs * 0.72 + subtitleExtra + SP.titleGap - chipInset;
+  let bodyBottom = gridTop;
+  for (const [side, arr] of [["L", left], ["R", right]]) {
+    let y = gridTop, pinBot = gridTop;
     for (let i = 0; i < rows; i++) {
-      const lp = left[i], rp = right[i];
-      const lines = Math.max(lp ? linesOf(lp).length : 1, rp ? linesOf(rp).length : 1);
-      const leadIdx = Math.max(lp ? leadIdxOf(lp) : 0, rp ? leadIdxOf(rp) : 0);
-      const h = (LINE_H + 16) + (lines - 1) * LINE_H;
-      pairH.push(h); pairTop.push(y);
-      leadYs.push(y + 8 + leadIdx * LINE_H + LINE_H / 2);
-      y += h;
+      const p = arr[i];
+      if (p) { const g = effGap(pkg, p, gapK);
+        y += g.rows * (LINE_H + 16) + g.pt; }
+      sideTop[side].push(y);
+      sideLead[side].push(y + 8 + (p ? leadIdxOf(p) : 0) * LINE_H + LINE_H / 2);
+      y += (LINE_H + 16) + (p ? linesOf(p).length - 1 : 0) * LINE_H;
+      if (p) pinBot = y;
     }
-    if (gapMode) { // side top = pair grid top + that side's offset
-      for (const [side, arr, goff] of [["L", left, goffL], ["R", right, goffR]]) {
-        for (let i = 0; i < rows; i++) {
-          const p = arr[i];
-          sideTop[side].push(pairTop[i] + goff[i]);
-          sideLead[side].push(pairTop[i] + goff[i] + 8 +
-            (p ? leadIdxOf(p) : 0) * LINE_H + LINE_H / 2);
-        }
-      }
-      // body bottom follows the lower side's last pair. A side's
-      // bottom is the max over its OWN pins of (pin top + pin
-      // height). Using pairTop[rows - 1] + the side's total offset
-      // instead double-counts gaps on a side whose last pin is not
-      // on the last grid row — phantom empty row (SC-70-5 chart
-      // rendered 4 rows for a 3-row part; Arduino's 14-pin left
-      // side in an 18-row grid overshot by 4 rows, 2026-12-22).
-      const hLast = side => { const arr = side === "L" ? left : right;
-        let b = -Infinity;
-        for (let i = 0; i < arr.length; i++) { const p = arr[i];
-          if (!p) continue;
-          b = Math.max(b, sideTop[side][i] + (LINE_H + 16) +
-            (linesOf(p).length - 1) * LINE_H); }
-        return b; };
-      // Trailing gap (state.gapEnd, per side): a gap BELOW the
-      // side's last pin extends that side's bottom by its own
-      // rows x pitch + mm x gapK — it belongs to the side, not to
-      // a pin.
-      const trail = side => { const t = state.gapEnd?.[side === "L" ? 0 : 1];
-        return t ? (t.rows || 0) * (LINE_H + 16) + (t.mm || 0) * gapK : 0; };
-      pairH[rows - 1] = Math.max(pairH[rows - 1],
-        Math.max(hLast("L") + trail("L"), hLast("R") + trail("R")) -
-          pairTop[rows - 1]);
-    } }
+    // Trailing gap (state.gapEnd, per side): a gap BELOW the
+    // side's last pin extends that side's bottom by its own
+    // rows x pitch + mm x gapK — it belongs to the side, not to
+    // a pin. The side's bottom is its OWN last pin's bottom (not
+    // the stack cursor): a side shorter than the grid must not
+    // overshoot into phantom rows (the e262ce8 fix, kept).
+    const t = state.gapEnd?.[side === "L" ? 0 : 1];
+    const trail = t ? (t.rows || 0) * (LINE_H + 16) + (t.mm || 0) * gapK : 0;
+    bodyBottom = Math.max(bodyBottom, pinBot + trail);
+  }
   const qfnSd = isQFN ? Math.max(1, Math.round(pkg.pins / 4)) : 0;
   let W = isQFN ? Math.max(3600, 2400 + qfnSd * 280) : 2800; // widened below if content needs it
-  const leadY = i => leadYs[i];
-  const bodyBottom = pairTop[rows - 1] + pairH[rows - 1];
-  const bandBottom = bodyBottom - 8, bandTop = pairTop[0] + 8;
+  const bandBottom = bodyBottom - 8, bandTop = gridTop + 8;
   // Pin 0 bottom row = two exact band rows: a connector row of
   // LINE_H (circled 0 centred in it, solid line body bottom -> band
   // top, never into the band), then the GND band row. In Notebook
@@ -881,7 +865,7 @@ export function renderSVG(state, opts = {}) {
   // binary search finds the minimum.
   let stubW = !isQFN ? 76 : (() => {
     const cap = Math.max(180, qfnSd * 22);
-    const midY0 = (pairTop[0] + bodyBottom) / 2, R = pkgW / 2;
+    const midY0 = (gridTop + bodyBottom) / 2, R = pkgW / 2;
     const V = [[W/2-R, midY0], [W/2, midY0+R], [W/2+R, midY0], [W/2, midY0-R]];
     const pad = pin => { // drawPin's fanout endpoint on the diamond edge
       if (pin.n === 0) return [W/2 - R, midY0];
@@ -892,7 +876,7 @@ export function renderSVG(state, opts = {}) {
     const segs = []; // one fanout line: {side, ly, bend, ex, ey}
     [["L", left], ["R", right]].forEach(([side, arr]) => arr.forEach((p, i) => {
       if (!p) return;
-      const [ex, ey] = pad(p), ly = leadYs[i];
+      const [ex, ey] = pad(p), ly = sideLead[side][i];
       segs.push({ side, ly, ex, ey,
         bend: side === "L" ? ex - Math.abs(ly - ey) : ex + Math.abs(ly - ey) });
     }));
@@ -1071,14 +1055,16 @@ export function renderSVG(state, opts = {}) {
   const titleY = SP.top + titleFs * 0.72;
   // Notebook ruled lines: first band top (header rule) + every band
   // row bottom, Pin 0 bottom row included. Exact, not a fixed period:
-  // pair pitch is LINE_H+16, multi-line rows step LINE_H.
+  // pair pitch is LINE_H+16, multi-line rows step LINE_H. Rows are
+  // per side now (Item C): the union of both sides' line bottoms.
   const notebookLines = THEME.id === "notebook" ? (() => {
     const ys = [bandTop];
-    for (let i = 0; i < rows; i++) {
-      const lines = Math.round((pairH[i] - 16) / LINE_H);
-      for (let li = 0; li < lines; li++)
-        ys.push(pairTop[i] + 8 + (li + 1) * LINE_H);
-    }
+    for (const [side, arr] of [["L", left], ["R", right]])
+      for (let i = 0; i < rows; i++) { const p = arr[i];
+        if (!p) continue;
+        for (let li = 0; li < linesOf(p).length; li++)
+          ys.push(sideTop[side][i] + 8 + (li + 1) * LINE_H);
+      }
     if (gndBottom) ys.push(gndBandTop, gndBandTop + LINE_H); // connector row + GND row
     return [...new Set(ys.map(y => Math.round(y)))].sort((a, b) => a - b);
   })() : [];
@@ -1098,7 +1084,7 @@ export function renderSVG(state, opts = {}) {
   const drawPin = (pin, i, side) => {
     const lines = linesOf(pin);
     const leadIdx = Math.max(0, lines.findIndex(l => l.badges.length));
-    const top = gapMode ? sideTop[side][i] + 8 : leadY(i) - leadIdx * LINE_H - LINE_H / 2;
+    const top = sideTop[side][i] + 8;
     const bx0 = side === "L" ? contentX : W - bandEndL, bx1 = side === "L" ? bandEndL : W - contentX;
     // badge reserve = longest badge run anywhere; no badges, no reserve:
     // function columns move right up beside the lead
@@ -1135,7 +1121,7 @@ export function renderSVG(state, opts = {}) {
           `<text x="${x+w/2}" y="${(cy+cFs*.36).toFixed(1)}" text-anchor="middle" font-family="${BFONT}" ${textAttrs(state,'block')} font-size="${cFs}" fill="${cRedact ? "#fff" : THEME.muted}">${esc(cLabel)}</text>`);
       }
     });
-    const ly = gapMode ? sideLead[side][i] : leadY(i);
+    const ly = sideLead[side][i];
     leadMap.push([pin.n, Math.round(ly)]);
     const stubH = 40;
     // Stub pin number is always #111: it sits on the lead (every
@@ -1171,7 +1157,7 @@ export function renderSVG(state, opts = {}) {
       return { top, lines };
     }
     if (isQFN) {
-      const midY0 = (pairTop[0] + bodyBottom) / 2, R = pkgW / 2;
+      const midY0 = (gridTop + bodyBottom) / 2, R = pkgW / 2;
       const N = pkg.pins, sd = Math.round(N / 4);
       let ex, ey;
       if (pin.n === 0) { ex = W/2 - R; ey = midY0; }
@@ -1283,15 +1269,14 @@ export function renderSVG(state, opts = {}) {
     const cellW = pkgW / hdr.rows, post = Math.min(cellW, LINE_H) * 0.42;
     // Cells are per pin, not a rigid grid: each post/slot sits in
     // its column at the pin's own lead Y from the unified side
-    // geometry (sideLead = pair grid + that side's cumulative gap
-    // offset) — the same Y the pin's leader line lands on, so a gap
-    // in either header column moves its cells with its pins. With
-    // no gaps this is exactly the old grid (same order, same Ys).
+    // geometry (sideLead = that side's own stack + its cumulative
+    // gap offset) — the same Y the pin's leader line lands on, so a
+    // gap in either header column moves its cells with its pins.
     for (let r = 0; r < hdr.positions; r++) for (let c = 0; c < hdr.rows; c++) {
       const side = hdr.rows === 1 || c === 1 ? "R" : "L";
       if (!(side === "L" ? left : right)[r]) continue; // no pin, no post
       const cx = pkgX + cellW * (c + 0.5),
-            cy = gapMode ? sideLead[side][r] : leadY(r);
+            cy = sideLead[side][r];
       cells += hdr.kind === "socket"
         ? `<rect x="${cx-post/2}" y="${cy-post/2}" width="${post}" height="${post}" fill="#111" stroke="${THEME.lead || leadFill(state)}" stroke-width="4"/>`
         : `<rect x="${cx-post/2}" y="${cy-post/2}" width="${post}" height="${post}" fill="${THEME.lead || leadFill(state)}" stroke="#8a6d1f" stroke-width="2"/>`;

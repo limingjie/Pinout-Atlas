@@ -2217,11 +2217,13 @@ await test("bundle: gaps on headers — header columns use the unified side/gap 
   // headers" + "the render to the pin row and gap should be always
   // consistent for any type of package". Header columns are sides of
   // the one side model (chartSides/headerColumns): the renderer must
-  // NOT exclude headers from gapMode, and the body cells must sit at
-  // the pins' per-side lead Ys, not a rigid leadY(r) grid.
+  // NOT exclude headers from the side geometry, and the body cells
+  // must sit at the pins' per-side lead Ys, not a rigid grid.
+  // (Item C, 2026-12-23: the old gapMode opt-out is gone entirely —
+  // ONE per-side stack feeds every family, quad included.)
   const rjs = fs.readFileSync(new URL("../js/render.js", import.meta.url), "utf8");
-  assert(rjs.includes("const gapMode = !isQFN;"),
-    "gapMode excludes only the QFN diamond, headers included");
+  assert(!rjs.includes("gapMode") && rjs.includes("ONE side geometry for EVERY package family"),
+    "one unified per-side geometry, no gapMode opt-out for any family");
   const leadMap = svg => Object.fromEntries(
     (svg.match(/data-lead-y="([^"]*)"/)[1]).split(",").map(s => s.split(":").map(Number)));
   const expectShift = (state, pinN, gap, label) => {
@@ -2263,6 +2265,96 @@ await test("bundle: gaps on headers — header columns use the unified side/gap 
   t.gapEnd = [{ rows: 2, mm: 0 }, { rows: 0, mm: 0 }];
   assert.equal(+renderSVG(t).match(/height="([\d.]+)"/)[1] - h0, 168,
     "gapEnd on a header column extends the chart by 2 pitches");
+});
+
+await test("item C: gap unification — quad gaps work, per-side heights kill phantom bands", () => {
+  // Case 1 (Mingjie 2026-12-23 11:27): TQFP-32 chart rotated (the
+  // diamond), editor gap after pin 3 — the chart ignored it because
+  // the quad path opted out of gaps (gapMode = !isQFN). Case 2
+  // (11:29, inverse): TSSOP-20 with NO gaps showed phantom bands
+  // under pins 7 and 9 because the shared pair grid sized each row
+  // by the MAX line count of both pins at that index (pins 14/12
+  // opposite have 2 lines). Fix: ONE per-side stack for every
+  // family — a pin's height and gaps come from its own side only.
+  const leadMap = svg => Object.fromEntries(
+    (svg.match(/data-lead-y="([^"]*)"/)[1]).split(",").map(s => s.split(":").map(Number)));
+  // A 1-row gap on pin N shifts exactly that pin and every pin
+  // below it ON ITS CHART SIDE by exactly one pair pitch (84), and
+  // nothing on the other side. sideOf resolves the chart side from
+  // the rendered order itself: pins are walked in each side's
+  // sequence, so this works for every family incl. quad sequences.
+  const expectGap = (state, pinN, sideSeq, label) => {
+    const before = leadMap(renderSVG(state));
+    const s2 = structuredClone(state);
+    s2.pins.find(p => p.n === pinN).gap = { rows: 1, mm: 0 };
+    const after = leadMap(renderSVG(s2));
+    const i = sideSeq.indexOf(pinN);
+    assert(i >= 0, label + ": pin in side sequence");
+    const affected = new Set(sideSeq.slice(i));
+    for (const [n, y] of Object.entries(before))
+      assert.equal(after[n] - y, affected.has(+n) ? 84 : 0,
+        `${label}: pin ${n} shifts by exactly the gap on its side only`);
+  };
+  const seq = (a, b) => Array.from({ length: Math.abs(b - a) + 1 },
+    (_, i) => a + Math.sign(b - a) * i);
+  // 2-sided: DIP-14 and SOP-8 (left side, pin 3; right side, pin 12)
+  const dip = () => canonicalizeState(structuredClone(byPart("74HC00")));
+  expectGap(dip(), 3, seq(1, 7), "DIP-14 left gap");
+  expectGap(dip(), 12, seq(14, 8), "DIP-14 right gap");
+  const sop = () => canonicalizeState(structuredClone(byPart("LM358")));
+  expectGap(sop(), 2, seq(1, 4), "SOP-8 left gap");
+  // Quad: QFN-28 (CH592F) — left sequence is [22..28, 1..7] with EP
+  // off in this example; gap on pin 2 moves pins 2..7 only.
+  const qfn = () => canonicalizeState(structuredClone(byPart("CH592F")));
+  expectGap(qfn(), 2, [...seq(22, 28), ...seq(1, 7)], "QFN-28 left gap");
+  expectGap(qfn(), 10, [...seq(21, 15), ...seq(14, 8)], "QFN-28 right gap");
+  // Quad: TQFP-32-5x5 (the Case 1 part/package): CH32 No Remapping
+  // pins on the catalogue TQFP-32; gap on pin 4 = editor gap after
+  // pin 3, left sequence [25..32, 1..8].
+  const tqfp = () => canonicalizeState({ ...structuredClone(
+    byPart("CH32V003F4P6 No Remapping")), pkg: "TQFP-32-5x5" });
+  expectGap(tqfp(), 4, [...seq(25, 32), ...seq(1, 8)], "TQFP-32 left gap (Case 1)");
+  expectGap(tqfp(), 13, [...seq(24, 17), ...seq(16, 9)], "TQFP-32 right gap");
+  const lqfp = () => canonicalizeState({ ...structuredClone(
+    byPart("CH32V003F4P6 No Remapping")), pkg: "LQFP-32" });
+  expectGap(lqfp(), 4, [...seq(25, 32), ...seq(1, 8)], "LQFP-32 left gap");
+  // SOT built-in gaps still exact under the per-side stack
+  for (const [id, mid, first] of [["SOT-23-3", 3, 1], ["SOT-89", 2, 1], ["SOT-223", 4, 1]]) {
+    const p = pkgById(id);
+    const st = canonicalizeState({ part: id, pkg: id, marking: [id],
+      pins: Array.from({ length: p.pins }, (_, i) =>
+        ({ n: i + 1, rows: [[{ label: "P" + (i + 1), cat: "GPIO" }]] })) });
+    const lm = leadMap(renderSVG(st));
+    assert.equal(lm[mid] - lm[first], 84, id + " built-in gap = one pitch");
+  }
+  // SC-70-5 / SOT-23-5 asymmetric: pin 5 level with pin 1, pin 4
+  // two pitches down (built-in gap), user gap adds on top per side
+  for (const id of ["SC-70-5", "SOT-23-5"]) {
+    const p = pkgById(id);
+    const st = canonicalizeState({ part: id, pkg: id, marking: [id],
+      pins: Array.from({ length: p.pins }, (_, i) =>
+        ({ n: i + 1, rows: [[{ label: "P" + (i + 1), cat: "GPIO" }]] })) });
+    const lm = leadMap(renderSVG(st));
+    assert.equal(lm[5] - lm[1], 0, id + " pin 5 level with pin 1");
+    assert.equal(lm[4] - lm[1], 168, id + " pin 4 two pitches down");
+    expectGap(st, 4, [5, 4], id + " right user gap");
+    expectGap(st, 2, [1, 2, 3], id + " left user gap");
+  }
+  // Case 2 as shipped: TSSOP-20 CH32V003F4P6, no gaps defined —
+  // left pitch follows each pin's OWN line count: pin 1 has 2
+  // lines (152), pins 2-5 one line (84), pin 6 two lines (152),
+  // and the old phantom spots (7->8, 9->10) are a plain 84.
+  const lm2 = leadMap(renderSVG(canonicalizeState(
+    structuredClone(byPart("CH32V003F4P6")))));
+  assert.deepEqual(seq(1, 9).map(n => lm2[n + 1] - lm2[n]),
+    [152, 84, 84, 84, 84, 152, 84, 84, 84],
+    "Case 2: left pitch = own line counts, no phantom bands");
+  // Image type regression check: gaps already worked; the unified
+  // stack must keep Arduino's exact lead offsets.
+  const lmA = leadMap(renderSVG(canonicalizeState(
+    structuredClone(byPart("Arduino Uno")))));
+  assert(Math.abs(lmA[1] - lmA[15] - 303.4) <= 1, "Image: arduino left top gap unchanged");
+  assert(Math.abs(lmA[25] - lmA[24] - 136.5) <= 1, "Image: arduino D8->D7 gap unchanged");
 });
 
 await test("bundle: Image type mm area + no leads, implicit mode, fit/flip rework", async () => {
