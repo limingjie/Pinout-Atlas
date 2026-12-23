@@ -140,7 +140,11 @@
             "cat": "Default"
           }
         ]
-      ]
+      ],
+      "gap": {
+        "rows": 3,
+        "pt": 36.9
+      }
     },
     {
       "n": 2,
@@ -228,7 +232,11 @@
             "cat": "ADC"
           }
         ]
-      ]
+      ],
+      "gap": {
+        "rows": 1,
+        "pt": 31
+      }
     },
     {
       "n": 10,
@@ -404,7 +412,11 @@
             "cat": "GPIO"
           }
         ]
-      ]
+      ],
+      "gap": {
+        "rows": 0,
+        "pt": 26.1
+      }
     },
     {
       "n": 26,
@@ -490,9 +502,12 @@
     "missing": false,
     "fit": "stretch",
     "opacity": 1,
-    "scale": 1,
+    "scale": 1.3814,
     "offsetX": 0,
     "offsetY": 0,
+    "ptX": 0,
+    "ptY": -378,
+    "link": null,
     "rotate": 0,
     "flip": false,
     "marking": "hidden",

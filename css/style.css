@@ -161,7 +161,6 @@ details.step{margin-bottom:8px}
 .popFoot{display:flex;gap:8px;justify-content:flex-end}
 .popDel{background:var(--card);color:var(--danger);border-color:var(--dangerLine);margin-right:auto}
 .popDel:disabled{opacity:.45;cursor:default}
-.popDelNote{color:var(--muted);font-size:12px;margin-right:auto}
 
 .popTypes{display:flex;gap:6px}
 .popType{flex:1;background:var(--hover);color:var(--ink);border-color:var(--line)}
@@ -820,7 +819,7 @@ details.step summary{font-weight:700}
 .colorZone:hover{background:var(--hover)}
 .colorDot{width:14px;height:14px;border-radius:50%;border:1px solid var(--line);flex:none;box-sizing:border-box}
 .colorName{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.colorCaret{width:22px;align-self:stretch;display:grid;place-items:center;border-left:1px solid var(--line);color:var(--muted);flex:none;font-size:11px}
+.colorCaret{align-self:stretch;display:grid;place-items:center;border-left:1px solid var(--line);color:var(--muted);flex:none;font-size:11px}
 .colorPopup{position:fixed;z-index:60;background:var(--card);border:1px solid var(--line);
   border-radius:10px;box-shadow:0 12px 34px var(--shadow);padding:6px}
 .colorOption{display:flex;align-items:center;gap:8px;padding:6px 8px;border-radius:7px;
@@ -883,7 +882,7 @@ html[data-theme="dark"] #tip{background:#0d1117;border:1px solid #30363d}
 #examplesBtn .ddSvg{width:14px;height:14px}
 .popSetBtn{display:inline-flex;align-items:center;gap:6px;padding:0 0 0 10px}
 .popSetBtn .ddLabel{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.popSetBtn .ddHandle{border-left-color:rgba(0,0,0,.18)}
+.popSetBtn .ddHandle{border-left-color:var(--line)}
 /* Nav: subtitle ellipsizes first; title only when alone too long. */
 .navTitleRow b{flex:0 1 auto;min-width:0}
 #navSubtitle{flex:1 1000 auto;min-width:0}
@@ -921,7 +920,6 @@ html[data-theme="dark"] #tip{background:#0d1117;border:1px solid #30363d}
 #hdrRowsSeg button,#imgModeSeg button{flex:1}
 #hdrRowsSeg button.on,#imgModeSeg button.on{background:#111;color:#fff}
 .imgChecks{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:6px 0}
-.imgOffset{display:flex;gap:4px}.imgOffset input{width:50%}
 #imgNote:empty{display:none}
 [data-anchor]{cursor:move}
 
@@ -947,3 +945,67 @@ html[data-theme="dark"] #tip{background:#0d1117;border:1px solid #30363d}
 .libGrid .setChip.libAdded::after{content:"✓";position:absolute;top:0;right:3px;font-size:10px;font-weight:700}
 .libGrid .setChip.libChosen{box-shadow:inset 0 0 0 2px var(--ink)}
 .customSetInput{width:80px;height:22px;font-size:12px;border-radius:5px;padding:2px 4px;box-sizing:border-box}
+
+/* Image-gap bundle (2026-12-22): pin gaps + custom pin numbers,
+   precise image controls, share-link image copy, block popup fixes
+   (fixed set dropdown, type row variant D segmented, set Delete
+   beside Done). Appended as one block to avoid specificity wars. */
+.pinNum{display:flex;flex-direction:column;align-items:flex-end;gap:2px}
+.pinNumInput{width:34px;height:22px;text-align:center;font:700 12px ui-monospace,Menlo,monospace;
+  border:1px solid var(--line);border-radius:11px;background:var(--card);color:var(--ink);padding:0}
+.pinNumInput.dup{border-color:#ef6c00;background:#fff3e0;color:#b26a00}
+.gapAdd{border:none;background:none;color:var(--muted);cursor:pointer;font-size:13px;padding:0 2px;line-height:1}
+.gapAdd:hover{color:var(--ink)}
+.gapRow{display:flex;align-items:center;gap:5px;background:#fff8e1;border:1px dashed #ffb300;
+  border-radius:6px;padding:3px 7px;margin:2px 0;font-size:12px;flex-wrap:wrap;color:#5d4037}
+.gapRow input{width:44px;height:20px;border:1px solid var(--line);border-radius:4px;text-align:center;
+  font:12px ui-monospace,Menlo,monospace;padding:0;background:var(--card);color:var(--ink)}
+.gapRow button{border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:4px;width:20px;height:20px;cursor:pointer;line-height:1;padding:0}
+.gapRow .gapWarn{color:#b26a00}
+.dupHint{color:#b26a00;font-size:12px;padding:4px 2px}
+.imgScaleWrap{display:flex;align-items:center;gap:8px;max-width:calc(var(--ctlMax) + 68px)}
+.imgScaleWrap input[type=range]{flex:1;min-width:0}
+.imgBtnRow{display:flex;gap:8px;margin:6px 0 0 68px}
+.imgAlign{border-radius:6px;padding:8px 10px;font-size:12.5px;line-height:1.6;
+  background:#f1f8e9;border:1px solid #aed581;margin-top:8px;color:#263238}
+.imgAlign.bad{background:#fdecea;border-color:#ef9a9a}
+.imgAlign[hidden]{display:none}
+#shareImg{margin-top:10px}
+.linkMeter{height:10px;border-radius:5px;background:var(--hover);overflow:hidden;margin:6px 0 4px;max-width:calc(var(--ctlMax) + 68px)}
+.linkMeter i{display:block;height:100%;background:#43a047;border-radius:5px}
+.linkMeter i.over{background:#e53935}
+.okBox{border:1px solid #aed581;background:#f1f8e9;border-radius:6px;padding:8px 10px;
+  font-size:12.5px;line-height:1.55;margin-top:8px;color:#263238}
+.warnBox{border:2px solid #e53935;background:#fdecea;border-radius:6px;padding:10px 12px;
+  font-size:13px;line-height:1.55;margin-top:8px;color:#263238}
+.warnBox .wt{font-weight:700;color:#b71c1c;font-size:13.5px;margin-bottom:2px}
+.popSetWrap{flex:0 0 132px;width:132px}
+.popSetBtn{width:100%}
+.popFoot .popDelRight{margin-right:0}
+.blockPopup .popTypes{background:var(--hover);border-radius:8px;padding:4px;gap:3px;
+  justify-content:flex-start;align-items:center}
+.blockPopup .popType{flex:none;width:auto;height:auto;padding:2px;background:transparent;
+  border:2px solid transparent;border-radius:6px}
+.blockPopup .popType.on{background:var(--card);border-color:var(--card);
+  box-shadow:0 1px 4px rgba(20,30,45,.28);outline:none;color:inherit}
+.popSample{display:flex;align-items:center;justify-content:center;
+  font:700 12px ui-monospace,Menlo,monospace;box-sizing:border-box}
+.popSample.tBadge{width:26px;height:26px;border-radius:50%;background:#2196f3;color:#fff}
+.popSample.tBadgeSpacer{width:26px;height:26px;border-radius:50%;background:transparent;
+  border:1.5px dashed #90a4ae;color:#90a4ae}
+.popSample.tFunction{width:80px;height:22px;border-radius:5px;background:#2196f3;color:#fff}
+.popSample.tSpacer{width:80px;height:22px;border-radius:5px;background:transparent;
+  border:1.5px dashed #90a4ae;color:#90a4ae}
+.popSample.tComment{width:80px;height:22px;border-radius:5px;background:var(--card);
+  border:1.5px solid var(--line);color:var(--muted)}
+.popSample.tNewline{width:26px;height:26px;border-radius:5px;background:transparent;
+  border:1.5px dashed #b0bec5;color:#607d8b}
+
+/* Grouped palette + narrow set popup (prototype
+   set-popup-narrow-colors): family label rows in the colour menu,
+   menu scrolls, set popup 288px. */
+.colorMenu{max-height:330px;overflow-y:auto}
+.colorGroupLbl{grid-column:1/-1;font-size:10.5px;font-weight:700;letter-spacing:.05em;
+  text-transform:uppercase;color:var(--muted);margin-top:3px}
+.blockPopup.setPopup{width:288px}
+.colorWrap .sw{cursor:pointer}

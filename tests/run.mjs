@@ -1345,5 +1345,100 @@ await test("bundle: sorted colors, hex in row labels top, Enter closes popup", (
     js.includes('a.target = "_blank"'), "external URLs new tab");
 });
 
+await test("bundle: pin gaps, custom numbers, precise image, link copy, popup fixes", async () => {
+  const js = fs.readFileSync(new URL("../js/app.js", import.meta.url), "utf8");
+  const css = fs.readFileSync(new URL("../css/style.css", import.meta.url), "utf8");
+  const html = fs.readFileSync(new URL("../index.html", import.meta.url), "utf8");
+  const base = canonicalizeState({
+    part: "GAPTEST", pkg: "SOP-8",
+    sets: structuredClone(DEFAULT_SETS.filter(s =>
+      ["GPIO", "Power", "Ground", "Default"].includes(s.name))),
+    pins: [
+      { n: 1, rows: [[{ label: "PA0", cat: "GPIO" }]] },
+      { n: 2, rows: [[{ label: "PA1", cat: "GPIO" }]], gap: { rows: 1, pt: 10 }, num: "A5" },
+      { n: 3, rows: [[{ label: "VDD", cat: "Power" }]] },
+      { n: 4, rows: [[{ label: "GND", cat: "Ground" }]], num: "" },
+      { n: 5, rows: [[]] }, { n: 6, rows: [[]] },
+      { n: 7, rows: [[]] }, { n: 8, rows: [[]] },
+    ],
+    image: { mode: "replace", data: "data:image/webp;base64,AAAA",
+      anchors: { 1: [0.04, 0.1, "L"], 2: [0.04, 0.3, "L"] }, ptX: 5, ptY: -12 },
+  });
+  // canonical: gap/num survive, num == n dropped, zero gap dropped
+  assert.deepEqual(base.pins[1].gap, { rows: 1, pt: 10 });
+  assert.equal(base.pins[1].num, "A5");
+  assert.equal(base.pins[3].num, "", "empty num = unnumbered, kept");
+  assert.equal(base.image.ptX, 5); assert.equal(base.image.ptY, -12);
+  assert.equal(base.image.link, null);
+  assert.throws(() => canonicalizeState({ ...base, pins: base.pins.map((p, i) =>
+    i === 0 ? { ...p, num: "TOOLONG" } : p) }), /num.*at most 3/);
+  assert.throws(() => canonicalizeState({ ...base, pins: base.pins.map((p, i) =>
+    i === 0 ? { ...p, gap: { rows: -1 } } : p) }), /gap\.rows/);
+  // JSON round-trip keeps gap/num/pt/link
+  const withLink = { ...base, image: { ...base.image, link: "data:image/webp;base64,BBBB" } };
+  const back = parseJsonV1(jsonV1Text(withLink));
+  assert.deepEqual(back.pins[1].gap, { rows: 1, pt: 10 });
+  assert.equal(back.pins[1].num, "A5");
+  assert.equal(back.image.link, "data:image/webp;base64,BBBB");
+  assert.equal(back.image.data, base.image.data, "link copy never replaces full image in JSON");
+  // codec round-trip: slots 14/15 carry gap/num + pt offsets + link copy as data
+  const dec = await decodeState(await encodeState(withLink));
+  assert.deepEqual(dec.pins[1].gap, { rows: 1, pt: 10 });
+  assert.equal(dec.pins[1].num, "A5");
+  assert.equal(dec.image.ptX, 5); assert.equal(dec.image.ptY, -12);
+  assert.equal(dec.image.data, "data:image/webp;base64,BBBB", "link copy restores the image");
+  assert.equal(dec.image.missing, false);
+  const decNoLink = await decodeState(await encodeState(base));
+  assert.equal(decNoLink.image.data, ""); assert.equal(decNoLink.image.missing, true,
+    "no copy in link -> missing placeholder");
+  assert.equal(decNoLink.image.ptY, -12, "pt offsets travel without a copy");
+  // render: gap shifts pin 2's lead down by rows x pair pitch + pt
+  const leadOf = svg => Object.fromEntries(
+    (svg.match(/data-lead-y="([^"]*)"/)?.[1] || "").split(",")
+      .filter(Boolean).map(s => s.split(":").map(Number)).map(([n, y]) => [n, y]));
+  const noGap = canonicalizeState({ ...base, image: null,
+    pins: base.pins.map(p => ({ n: p.n, rows: p.rows })) });
+  const y0 = leadOf(renderSVG(noGap)), y1 = leadOf(renderSVG({ ...noGap, image: null,
+    pins: noGap.pins.map(p => p.n === 2 ? { ...p, gap: { rows: 1, pt: 10 } } : p) }));
+  const pairPitch = (68 + 16); // LINE_H + 16 at default block height
+  assert.equal(y1[2] - y0[2], pairPitch + 10, "gap = 1 row + 10 pt on its pin");
+  assert.equal(y1[3] - y0[3], pairPitch + 10, "gap is cumulative down the side");
+  assert.equal(y1[1] - y0[1], 0, "pins above the gap unmoved");
+  // render: custom numbers in stubs, font shrinks, empty = blank
+  const svgNum = renderSVG(base);
+  assert(svgNum.includes(">A5</text>"), "custom num A5 rendered");
+  assert(!svgNum.includes(">4</text>"), "unnumbered pin 4 shows no digit");
+  // render: pt offsets move the drawn image exactly
+  const imgXY = svg => { const m = svg.match(/<image[^>]*? x="([\d.-]+)" y="([\d.-]+)"/); return [+m[1], +m[2]]; };
+  const [ax, ay] = imgXY(renderSVG(base));
+  const [bx, by] = imgXY(renderSVG({ ...base, image: { ...base.image, ptX: 0, ptY: 0 } }));
+  assert.equal(ax - bx, 5); assert.equal(ay - by, -12);
+  // statics: editor + popup fixes
+  assert(js.includes("pinNumInput") && js.includes("Duplicate pin number(s)"),
+    "custom number input + duplicate flag");
+  assert(js.includes("gapRow") && js.includes("Add gap before this pin"), "gap editor rows");
+  assert(js.includes("imgScalePct") && js.includes("alignImageToRows") &&
+    js.includes("syncAlignReadout"), "precise image controls + readout");
+  assert(html.includes('id="imgLinkSize"') && js.includes("LINK_LIMIT = 16000") &&
+    js.includes("Image too large for a share link") && js.includes("This link contains NO image"),
+    "share-link image rule + clear warnings");
+  assert(!js.includes("popDelNote") && js.includes("popDelRight"),
+    "set popup: no verbose in-use text, Delete beside Done");
+  assert(css.includes(".popSetWrap{flex:0 0 132px"), "set dropdown fixed width");
+  assert(js.includes("popSample") && css.includes(".popSample.tNewline{width:26px;height:26px") &&
+    css.includes(".popType.on{background:var(--card)") &&
+    css.includes("box-shadow:0 1px 4px rgba(20,30,45,.28)"),
+    "type row variant D segmented, newline sample square 26x26");
+  assert(js.includes("colorFamily") && js.includes("groupedColors") &&
+    js.includes('"Yellow-Greens"') && js.includes('"#f48fb1"') &&
+    js.includes("The whole control opens the palette"),
+    "palette grouped by hue families + expansion, whole control opens it");
+  assert(css.includes(".colorGroupLbl") &&
+    css.includes(".blockPopup.setPopup{width:288px") &&
+    css.includes(".popSetBtn .ddHandle{border-left-color:var(--line)}") &&
+    !css.includes(".colorCaret{width:22px"),
+    "group labels, set popup 288px, unified handle, dead rule gone");
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

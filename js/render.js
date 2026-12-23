@@ -352,11 +352,17 @@ export function headerColumns(h, pins) {
 }
 const imgPreserve = fit => fit === "contain" ? "xMidYMid meet"
   : fit === "cover" ? "xMidYMid slice" : "none";
+// Display label for a pin's circle/stub: custom num (free text,
+// "" = unnumbered) wins over the identity n; font shrinks to fit.
+const pinLabel = pin => pin.num != null ? String(pin.num) : String(pin.n);
+const labelFs = (s, base) => s.length <= 1 ? base
+  : s.length === 2 ? Math.round(base * .78) : Math.round(base * .55);
 function imageEl(im, x, y, w, h) {
   if (!im.data)
     return `<g data-image-missing="1"><rect x="${x}" y="${y}" width="${w}" height="${h}" fill="none" stroke="${THEME.muted}" stroke-width="3" stroke-dasharray="14 10"/>` +
       `<text x="${x + w / 2}" y="${y + h / 2}" text-anchor="middle" font-family="${FONT}" font-size="34" fill="${THEME.muted}">Image missing — open the JSON</text></g>`;
-  const cx = x + w / 2 + (im.offsetX || 0) * w, cy = y + h / 2 + (im.offsetY || 0) * h;
+  const cx = x + w / 2 + (im.offsetX || 0) * w + (im.ptX || 0),
+        cy = y + h / 2 + (im.offsetY || 0) * h + (im.ptY || 0);
   const iw = w * (im.scale || 1), ih = h * (im.scale || 1);
   return `<image data-ic-image="${im.mode}" href="${esc(im.data)}" x="${(cx - iw / 2).toFixed(1)}" y="${(cy - ih / 2).toFixed(1)}" width="${iw.toFixed(1)}" height="${ih.toFixed(1)}" preserveAspectRatio="${imgPreserve(im.fit)}" opacity="${im.opacity ?? 1}" transform="rotate(${im.rotate || 0} ${cx} ${cy})${im.flip ? ` translate(${2 * cx} 0) scale(-1 1)` : ""}"/>`;
 }
@@ -566,7 +572,21 @@ export function renderSVG(state, opts = {}) {
   const leadIdxOf = p => Math.max(0, linesOf(p).findIndex(l => l.badges.length));
   const pairH = [], pairTop = [], leadYs = [];
   const chipInset = 8 + (LINE_H - CHIP_H) / 2; // pair top -> first chip top
+  // Pin gaps (gap {rows, pt} on a pin, cumulative down its side) apply
+  // to the standard 2-sided arrangement — normal packages, Custom and
+  // image Replace mode. Each side flows independently: a side's pin
+  // tops are the pair grid plus that side's cumulative gap offset
+  // (rows x pair pitch + pt). QFN diamond, fixed chartL/chartR (SOT)
+  // and header grids keep their own geometry; gaps stay in the data.
+  const gapMode = !isQFN && !hdr && !pkg.chartL;
+  const sideTop = { L: [], R: [] }, sideLead = { L: [], R: [] };
   { let y = SP.top + titleFs * 0.72 + subtitleExtra + SP.titleGap - chipInset;
+    const y0 = y;
+    const gapOff = arr => { let acc = 0; const out = [];
+      for (let i = 0; i < rows; i++) { const p = arr[i];
+        if (p?.gap) acc += (p.gap.rows || 0) * (LINE_H + 16) + (p.gap.pt || 0);
+        out.push(acc); } return out; };
+    const goffL = gapMode ? gapOff(left) : null, goffR = gapMode ? gapOff(right) : null;
     for (let i = 0; i < rows; i++) {
       const lp = left[i], rp = right[i];
       const lines = Math.max(lp ? linesOf(lp).length : 1, rp ? linesOf(rp).length : 1);
@@ -575,6 +595,21 @@ export function renderSVG(state, opts = {}) {
       pairH.push(h); pairTop.push(y);
       leadYs.push(y + 8 + leadIdx * LINE_H + LINE_H / 2);
       y += h;
+    }
+    if (gapMode) { // side top = pair grid top + that side's offset
+      for (const [side, arr, goff] of [["L", left, goffL], ["R", right, goffR]]) {
+        for (let i = 0; i < rows; i++) {
+          const p = arr[i];
+          sideTop[side].push(pairTop[i] + goff[i]);
+          sideLead[side].push(pairTop[i] + goff[i] + 8 +
+            (p ? leadIdxOf(p) : 0) * LINE_H + LINE_H / 2);
+        }
+      }
+      // body bottom follows the lower side's last pair
+      const hLast = side => { const p = side === "L" ? left[rows - 1] : right[rows - 1];
+        const lines = p ? linesOf(p).length : 1;
+        return sideTop[side][rows - 1] + (LINE_H + 16) + (lines - 1) * LINE_H; };
+      pairH[rows - 1] = Math.max(hLast("L"), hLast("R")) - pairTop[rows - 1];
     } }
   const qfnSd = isQFN ? Math.max(1, Math.round(pkg.pins / 4)) : 0;
   let W = isQFN ? Math.max(3600, 2400 + qfnSd * 280) : 2800; // widened below if content needs it
@@ -767,10 +802,11 @@ export function renderSVG(state, opts = {}) {
       const subFam = THEME.title.font ? fam : fontOf(state, 'subtitle');
       out.push(`<text data-subtitle="1" x="${left ? contentX : W/2}" y="${(titleY + subtitleExtra).toFixed(1)}" text-anchor="${left ? "start" : "middle"}" font-family="${subFam}" ${textAttrs(state,'subtitle')} font-size="${subtitleFs}" fill="${THEME.muted}">${esc(subtitle)}</text>`);
     } }
+  const leadMap = []; // [pin n, lead Y] for the editor alignment readout
   const drawPin = (pin, i, side) => {
     const lines = linesOf(pin);
     const leadIdx = Math.max(0, lines.findIndex(l => l.badges.length));
-    const top = leadY(i) - leadIdx * LINE_H - LINE_H / 2;
+    const top = gapMode ? sideTop[side][i] + 8 : leadY(i) - leadIdx * LINE_H - LINE_H / 2;
     const bx0 = side === "L" ? contentX : W - bandEndL, bx1 = side === "L" ? bandEndL : W - contentX;
     // badge reserve = longest badge run anywhere; no badges, no reserve:
     // function columns move right up beside the lead
@@ -807,7 +843,8 @@ export function renderSVG(state, opts = {}) {
           `<text x="${x+w/2}" y="${(cy+cFs*.36).toFixed(1)}" text-anchor="middle" font-family="${BFONT}" ${textAttrs(state,'block')} font-size="${cFs}" fill="${cRedact ? "#fff" : THEME.muted}">${esc(cLabel)}</text>`);
       }
     });
-    const ly = leadY(i);
+    const ly = gapMode ? sideLead[side][i] : leadY(i);
+    leadMap.push([pin.n, Math.round(ly)]);
     const stubH = 40;
     // Stub pin number is always #111: it sits on the lead (every
     // theme/user lead colour is light), not on the page background.
@@ -827,9 +864,9 @@ export function renderSVG(state, opts = {}) {
                                  : Math.max(ax, nx - Math.abs(ly - ay));
       if (img?.leaders !== false)
         leaderOut.push(`<polyline points="${nx},${ly} ${bendX.toFixed(0)},${ly} ${ax.toFixed(0)},${ay.toFixed(0)}" fill="none" stroke="${THEME.muted}" stroke-width="2.5"/>`);
-      if (img?.showNumbers !== false)
+      if (img?.showNumbers !== false) { const lbl = REDACT() && pin.n % 2 === 0 ? "█" : pinLabel(pin);
         leaderOut.push(`<circle cx="${nx}" cy="${ly}" r="24" fill="${THEME.bg}" stroke="${THEME.muted}" stroke-width="2"/>` +
-          `<text x="${nx}" y="${(ly + 28 * .36).toFixed(1)}" text-anchor="middle" font-family="${FONT}" font-size="28" fill="${THEME.ink}">${REDACT() && pin.n % 2 === 0 ? "█" : pin.n}</text>`);
+          `<text x="${nx}" y="${(ly + labelFs(lbl, 28) * .36).toFixed(1)}" text-anchor="middle" font-family="${FONT}" font-size="${labelFs(lbl, 28)}" fill="${THEME.ink}">${esc(lbl)}</text>`); }
       if (opts.anchors && replace)
         leaderOut.push(`<circle data-anchor="${pin.n}" cx="${ax.toFixed(0)}" cy="${ay.toFixed(0)}" r="16" fill="#1e9bf0" fill-opacity=".55" stroke="#fff" stroke-width="3" style="cursor:move"/>`);
       return { top, lines };
@@ -850,18 +887,19 @@ export function renderSVG(state, opts = {}) {
       const nx = side === "L" ? bandEndL + 38 : W - bandEndL - 38;
       const bendX = side === "L" ? ex - Math.abs(ly - ey) : ex + Math.abs(ly - ey);
       const pts = `${nx},${ly} ${bendX.toFixed(0)},${ly} ${ex.toFixed(0)},${ey.toFixed(0)}`;
-      const pLabel = REDACT() && pin.n % 2 === 0 ? "█" : pin.n;
+      const pLabel = REDACT() && pin.n % 2 === 0 ? "█" : pinLabel(pin);
       out.push(`<polyline points="${pts}" fill="none" stroke="${THEME.muted}" stroke-width="2.5"/>` +
         `<circle cx="${nx}" cy="${ly}" r="24" fill="${REDACT() && pin.n % 2 === 0 ? "#111" : THEME.bg}" stroke="${THEME.muted}" stroke-width="2"/>` +
-        `<text x="${nx}" y="${(ly+28*.36).toFixed(1)}" text-anchor="middle" font-family="${FONT}" font-size="28" fill="${REDACT() && pin.n % 2 === 0 ? "#fff" : THEME.ink}">${pLabel}</text>`);
+        `<text x="${nx}" y="${(ly+labelFs(pLabel, 28)*.36).toFixed(1)}" text-anchor="middle" font-family="${FONT}" font-size="${labelFs(pLabel, 28)}" fill="${REDACT() && pin.n % 2 === 0 ? "#fff" : THEME.ink}">${esc(pLabel)}</text>`);
       return { top, lines };
     }
+    { const lbl = REDACT() && pin.n % 2 === 0 ? "█" : pinLabel(pin), lfs = labelFs(lbl, 30);
     if (side === "L")
       out.push(`<rect x="${bandEndL.toFixed(0)}" y="${ly-stubH/2}" width="${stubW}" height="${stubH}" fill="${THEME.lead || leadFill(state)}"/>` +
-        `<text x="${(bandEndL+stubW/2).toFixed(0)}" y="${(ly+30*.36).toFixed(1)}" text-anchor="middle" font-family="${FONT}" font-size="30" fill="#111">${REDACT() && pin.n % 2 === 0 ? "█" : pin.n}</text>`);
+        `<text x="${(bandEndL+stubW/2).toFixed(0)}" y="${(ly+lfs*.36).toFixed(1)}" text-anchor="middle" font-family="${FONT}" font-size="${lfs}" fill="#111">${esc(lbl)}</text>`);
     else
       out.push(`<rect x="${(pkgX+pkgW).toFixed(0)}" y="${ly-stubH/2}" width="${stubW}" height="${stubH}" fill="${THEME.lead || leadFill(state)}"/>` +
-        `<text x="${(pkgX+pkgW+stubW/2).toFixed(0)}" y="${(ly+30*.36).toFixed(1)}" text-anchor="middle" font-family="${FONT}" font-size="30" fill="#111">${REDACT() && pin.n % 2 === 0 ? "█" : pin.n}</text>`);
+        `<text x="${(pkgX+pkgW+stubW/2).toFixed(0)}" y="${(ly+lfs*.36).toFixed(1)}" text-anchor="middle" font-family="${FONT}" font-size="${lfs}" fill="#111">${esc(lbl)}</text>`); }
     return { top, lines };
   };
   const leaderOut = [];
@@ -932,9 +970,10 @@ export function renderSVG(state, opts = {}) {
   out.push(...leaderOut);
   if (gndBottom) {
     const midY0 = pkgBot + LINE_H / 2; // centre of the connector row
+    const lbl0 = pinLabel(gndBottom), lfs0 = labelFs(lbl0, 30);
     out.push(`<line data-pin0-line="1" x1="${W/2}" y1="${pkgBot}" x2="${W/2}" y2="${gndBandTop.toFixed(0)}" stroke="${THEME.muted}" stroke-width="2.5"/>` +
       `<circle data-pin0-circle="1" cx="${W/2}" cy="${midY0.toFixed(1)}" r="24" fill="${THEME.bg}" stroke="${THEME.muted}" stroke-width="2"/>` +
-      `<text x="${W/2}" y="${(midY0 + 30*.36).toFixed(1)}" text-anchor="middle" font-family="${FONT}" font-size="30" fill="${THEME.ink}">0</text>`);
+      `<text x="${W/2}" y="${(midY0 + lfs0*.36).toFixed(1)}" text-anchor="middle" font-family="${FONT}" font-size="${lfs0}" fill="${THEME.ink}">${esc(lbl0)}</text>`);
   }
   if (showFoot)
     out.push(`<g transform="translate(${footX} ${footY.toFixed(1)}) scale(${footK})">` +
@@ -992,6 +1031,7 @@ export function renderSVG(state, opts = {}) {
     (gndBottom ? ` data-pin0-cy="${gndCy.toFixed(1)}" data-pin0-band-top="${gndBandTop.toFixed(1)}"` : "") +
     ` data-footer-h="${footerH.toFixed(1)}" data-legend-spec-y="${legendSpecY.toFixed(1)}"` +
     ` data-brand-fs="${brandFs.toFixed(1)}" data-brand-x="${brandX.toFixed(1)}" data-base-content-w="${baseContentW}"` +
+    (leadMap.length ? ` data-lead-y="${leadMap.map(([n, y]) => n + ":" + y).join(",")}"` : "") +
     ` data-legend-spec-h="${legendSpecH.toFixed(1)}" data-chart-theme="${THEME.id}"` +
     ` data-subtitle-extra="${subtitleExtra.toFixed(1)}">`;
   return out.join("\n");

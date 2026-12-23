@@ -278,6 +278,18 @@ export function canonicalizeState(input) {
       }
       const inum = (v, def, lo, hi) => typeof v === "number" && Number.isFinite(v)
         ? Math.min(hi, Math.max(lo, v)) : def;
+      // Link copy: a downscaled image that rides inside a share link
+      // when the whole link fits the budget (app.js decides sizes).
+      // null = no copy; the full image stays in JSON/draft only.
+      let link = null;
+      if (typeof im.link === "string" && im.link) {
+        if (!/^data:image\/(png|jpeg|webp)[;,]/.test(im.link))
+          errs.push('"image.link" must be a PNG/JPEG/WebP data URI.');
+        else if (im.link.length > 60000)
+          errs.push('"image.link" is too large for a share-link copy (max ~60 KB data URI).');
+        else link = im.link;
+      } else if (im.link != null && im.link !== "")
+        errs.push('"image.link" must be a data URI string or null.');
       image = {
         mode: mode || "overlay", data,
         missing: !data,
@@ -285,6 +297,10 @@ export function canonicalizeState(input) {
         opacity: inum(im.opacity, 1, 0, 1),
         scale: inum(im.scale, 1, 0.1, 4),
         offsetX: inum(im.offsetX, 0, -1, 1), offsetY: inum(im.offsetY, 0, -1, 1),
+        // Precise move in chart units (pt): the fine control beside
+        // the coarse fraction offsets; render adds both.
+        ptX: inum(im.ptX, 0, -4000, 4000), ptY: inum(im.ptY, 0, -4000, 4000),
+        link,
         rotate: [0, 90, 180, 270].includes(((im.rotate || 0) % 360 + 360) % 360)
           ? ((im.rotate || 0) % 360 + 360) % 360 : 0,
         flip: im.flip === true,
@@ -339,7 +355,31 @@ export function canonicalizeState(input) {
                 ...blocks.filter(b => !b.badge && !b.badgeSpacer && !b.comment),
                 ...blocks.filter(b => b.comment)];
       });
-      pins.push({ n: pin.n, rows: rows.length ? rows : [[]] });
+      const out = { n: pin.n, rows: rows.length ? rows : [[]] };
+      // Gap before this pin (image-mode alignment): whole skipped
+      // rows + a pt fine trim, cumulative down the pin's side.
+      // Zero/absent = no gap; the object is omitted when both are 0.
+      if (pin.gap != null) {
+        if (!isObj(pin.gap)) errs.push(`Pin ${pin.n}: "gap" must be an object {rows, pt}.`);
+        else {
+          const rows = pin.gap.rows ?? 0, pt = pin.gap.pt ?? 0;
+          if (!Number.isInteger(rows) || rows < 0 || rows > 99)
+            errs.push(`Pin ${pin.n}: "gap.rows" must be an integer 0-99.`);
+          if (typeof pt !== "number" || !Number.isFinite(pt) || Math.abs(pt) > 400)
+            errs.push(`Pin ${pin.n}: "gap.pt" must be a number within ±400.`);
+          if ((rows || pt) && Number.isInteger(rows) && Math.abs(pt) <= 400)
+            out.gap = { rows: rows || 0, pt: Math.round(pt * 10) / 10 || 0 };
+        }
+      }
+      // Custom display number: free text (<= 3 chars) shown in the
+      // pin's circle instead of n; "" = unnumbered (empty circle).
+      // Duplicates are allowed (flagged in the editor, never blocked).
+      if (pin.num != null) {
+        if (typeof pin.num !== "string" || pin.num.length > 3)
+          errs.push(`Pin ${pin.n}: "num" must be a string of at most 3 characters.`);
+        else if (pin.num !== String(pin.n)) out.num = pin.num;
+      }
+      pins.push(out);
     });
   }
 
@@ -448,11 +488,12 @@ export function fromJsonV1(obj) {
   unknownKeys(obj.style?.spacing, SPACING_KEYS, "style.spacing", errs);
   unknownKeys(obj.pkgCustom, ["pins", "bodyW", "bodyL", "span", "pitch", "lead", "type", "auto", "header"], "pkgCustom", errs);
   unknownKeys(obj.pkgCustom?.header, ["rows","positions","pitch","kind","numbering","head","slot","stripW","stripH","post","socketH","rowSpacing","pin1"], "pkgCustom.header", errs);
-  unknownKeys(obj.image, ["mode","data","missing","fit","opacity","scale","offsetX","offsetY","rotate","flip","marking","showNumbers","leaders","anchors"], "image", errs);
+  unknownKeys(obj.image, ["mode","data","missing","fit","opacity","scale","offsetX","offsetY","ptX","ptY","link","rotate","flip","marking","showNumbers","leaders","anchors"], "image", errs);
   if (Array.isArray(obj.sets)) obj.sets.forEach((s, i) =>
     unknownKeys(s, ["name", "bg", "fg"], `sets[${i}]`, errs));
   if (Array.isArray(obj.pins)) obj.pins.forEach((pin, pi) => {
-    unknownKeys(pin, ["n", "rows"], `pins[${pi}]`, errs);
+    unknownKeys(pin, ["n", "rows", "gap", "num"], `pins[${pi}]`, errs);
+    unknownKeys(pin?.gap, ["rows", "pt"], `pins[${pi}].gap`, errs);
     if (Array.isArray(pin?.rows)) pin.rows.forEach((row, ri) => {
       if (Array.isArray(row)) row.forEach((b, bi) => {
         unknownKeys(b, ["label", "cat", "kind", "badge", "comment", "spacer", "badgeSpacer"],

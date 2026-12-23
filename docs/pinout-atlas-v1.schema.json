@@ -132,6 +132,28 @@
               "type": "array"
             },
             "type": "array"
+          },
+          "gap": {
+            "description": "Gap before this pin in the two-sided arrangement: whole rows + pt trim, cumulative down its side.",
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "rows": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 99
+              },
+              "pt": {
+                "type": "number",
+                "minimum": -400,
+                "maximum": 400
+              }
+            }
+          },
+          "num": {
+            "description": "Custom display number, free text up to 3 chars; empty string = unnumbered; omitted = show n. Duplicates allowed.",
+            "type": "string",
+            "maxLength": 3
           }
         },
         "required": [
@@ -496,7 +518,7 @@
         "null"
       ],
       "additionalProperties": false,
-      "description": "IC image overlay/replace. Bytes in JSON only, never in share link.",
+      "description": "IC image overlay/replace. Full bytes in JSON only; link holds a downscaled copy (see link) when the link stays within budget.",
       "properties": {
         "mode": {
           "enum": [
@@ -528,6 +550,20 @@
         },
         "offsetY": {
           "type": "number"
+        },
+        "ptX": {
+          "description": "Precise move in chart units (pt), added to the fraction offset.",
+          "type": "number"
+        },
+        "ptY": {
+          "type": "number"
+        },
+        "link": {
+          "description": "Downscaled copy embedded in share links, or null. Never replaces data.",
+          "type": [
+            "string",
+            "null"
+          ]
         },
         "rotate": {
           "enum": [

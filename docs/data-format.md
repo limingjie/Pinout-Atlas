@@ -179,12 +179,25 @@ Rules:
   names/pins, unknown package/fields).
 
 - `image` (optional): `{mode:"overlay"|"replace", data, fit, opacity,
-  scale, offsetX/Y, rotate, flip, marking:"over"|"under"|"hidden",
-  showNumbers, leaders, anchors}`. Overlay = transparent artwork on
-  the drawn body (own silkscreen / internal structure, Stretch default
-  so wires land on pin rows). Replace = photo replaces body + leads;
-  `anchors` maps pin number to `[x, y, "L"|"R"]` fractions, leaders
-  are QFN-style lines, no lead stubs. Image bytes are in JSON/draft
-  only — the share link carries config + anchors and renders an
-  explicit "image missing" placeholder. SVG must be sanitized
-  (whitelist, no script/metadata/handlers/href).
+  scale, offsetX/Y, ptX, ptY, link, rotate, flip,
+  marking:"over"|"under"|"hidden", showNumbers, leaders, anchors}`.
+  Overlay = transparent artwork on the drawn body (own silkscreen /
+  internal structure, Stretch default so wires land on pin rows).
+  Replace = photo replaces body + leads; `anchors` maps pin number
+  to `[x, y, "L"|"R"]` fractions, leaders are QFN-style lines, no
+  lead stubs. `ptX`/`ptY` are a precise move in chart units (pt),
+  added on top of the coarse fraction offsets; edited as numeric
+  fields in the editor. Full image bytes live in JSON/draft only;
+  `link` is a downscaled copy the editor embeds in share links
+  while the whole link stays ≤ 16,000 characters — without a copy
+  the link carries config + anchors and renders an explicit
+  "image missing" placeholder. SVG must be sanitized (whitelist,
+  no script/metadata/handlers/href).
+- Pin `gap` (optional): `{rows, pt}` — a gap BEFORE this pin in the
+  standard two-sided arrangement: whole rows (one row = one pair
+  pitch) plus a pt trim, cumulative down its side only; sides are
+  independent. Bands split at ≥ 1 row or ≥ ½ pitch pt. Ignored by
+  QFN, fixed-slot (SOT) and header grids. Pin `num` (optional):
+  custom display number, free text ≤ 3 chars; `""` = unnumbered;
+  omitted = show `n`. Duplicates are allowed (the editor flags
+  them, never blocks).

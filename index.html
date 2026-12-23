@@ -94,18 +94,27 @@ if(new URLSearchParams(location.search).get("view")==="readonly"||(localStorage.
             <select id="imgMarking" aria-label="Marking Over Image"><option value="over">Over</option><option value="under">Under</option><option value="hidden">Hidden</option></select>
             <select id="imgRotate" aria-label="Image Rotate"><option value="0">0°</option><option value="90">90°</option><option value="180">180°</option><option value="270">270°</option></select>
           </div></div></div>
-          <div class="segRow"><span class="segLabel">Adjust</span><div class="customWrap"><div class="customLabels"><span>Opacity</span><span>Scale</span><span>Offset X/Y</span></div><div class="segCtl customSeg">
+          <div class="segRow"><span class="segLabel">Scale</span><div class="imgScaleWrap">
+            <input id="imgScaleRange" type="range" min="10" max="400" step="1" aria-label="Image Scale (Percent)">
+            <span class="segCtl"><input id="imgScalePct" type="number" min="10" max="400" step="1" aria-label="Image Scale (Percent)"></span>
+          </div></div>
+          <div class="segRow"><span class="segLabel">Offset</span><div class="customWrap"><div class="customLabels"><span>Opacity</span><span>X (pt)</span><span>Y (pt)</span></div><div class="segCtl customSeg">
             <input id="imgOpacity" type="number" min="0" max="1" step="0.05" aria-label="Image Opacity">
-            <input id="imgScale" type="number" min="0.1" max="4" step="0.05" aria-label="Image Scale">
-            <span class="imgOffset"><input id="imgOffsetX" type="number" min="-1" max="1" step="0.02" aria-label="Image Offset X"><input id="imgOffsetY" type="number" min="-1" max="1" step="0.02" aria-label="Image Offset Y"></span>
+            <input id="imgPtX" type="number" step="1" aria-label="Image Offset X (pt)">
+            <input id="imgPtY" type="number" step="1" aria-label="Image Offset Y (pt)">
           </div></div></div>
+          <div class="imgBtnRow">
+            <button type="button" id="imgReset" class="miniBtn">Reset Position</button>
+            <button type="button" id="imgAlign" class="miniBtn">Align to Rows</button>
+          </div>
+          <div id="imgAlignOut" class="imgAlign" hidden></div>
           <div class="imgChecks">
             <label class="check"><input id="imgFlip" type="checkbox"> Flip L/R</label>
             <label class="check"><input id="imgNumbers" type="checkbox"> Pin Numbers</label>
             <label class="check"><input id="imgLeaders" type="checkbox"> Leaders</label>
             <button type="button" id="imgAutoAnchors" class="miniBtn">Auto-Space Anchors</button>
           </div>
-          <p class="muted">Overlay: transparent artwork on the body (own silkscreen / internal structure). Replace: photo replaces body + leads — drag the blue anchor dots to each lead. Image bytes are in the JSON only; the share link carries anchors + an “image missing” flag.</p>
+          <p class="muted">Overlay: transparent artwork on the body (own silkscreen / internal structure). Replace: photo replaces body + leads — drag the blue anchor dots to each lead, drag the photo to move it, wheel over it to scale. Full image bytes live in the JSON; a share link can carry a small copy (Share section) or shows an “image missing” flag.</p>
         </div>
       </div>
       <div id="customPkg" hidden>
@@ -192,6 +201,20 @@ if(new URLSearchParams(location.search).get("view")==="readonly"||(localStorage.
         <button id="prepareSubmission">Prepare Library Submission</button>
         <button id="browseLibrary" type="button">Browse Library</button>
         <input id="openJsonFile" type="file" accept=".json,application/json" hidden>
+      </div>
+      <div id="shareImg" hidden>
+        <label class="field"><span>Image Copy in Link</span><select id="imgLinkSize" aria-label="Image Copy in Link">
+          <option value="auto">Auto — largest copy that fits the link</option>
+          <option value="160">Tiny — 160 px wide</option>
+          <option value="240">Small — 240 px wide</option>
+          <option value="320">Medium — 320 px wide</option>
+          <option value="480">Large — 480 px wide</option>
+          <option value="orig">Original image</option>
+          <option value="none">Don't include the image</option>
+        </select></label>
+        <p id="linkLen" class="muted"></p>
+        <div class="linkMeter"><i id="linkMeterBar"></i></div>
+        <div id="shareImgMsg" hidden></div>
       </div>
       <p id="status" class="muted" aria-live="polite"></p>
     </details>

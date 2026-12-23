@@ -3,7 +3,13 @@
 // -> deflate-raw -> base64url (no padding). p0/p1/p2 links are
 // rejected with an explicit old-format error, never silently replaced.
 // Tuple: [part, pkg, marking, logo, spec, view, style, flags, sets,
-//         pkgCustom, pins, pinNumbers?, subtitle?]
+//         pkgCustom, pins, pinNumbers?, subtitle?, image?,
+//         pinExtras?, imageExt?]
+// Slots 14/15 (appended 2026-12-22 image-gap bundle, omitted when
+// empty): pinExtras = [[pinIndex, gapRows, gapPt, numOr0], ...] for
+// pins carrying a gap {rows, pt} or a custom display num; imageExt =
+// [ptX, ptY, linkDataOr0] — precise pt offsets plus the optional
+// downscaled image copy that rides in the link when it fits.
 // Style extension slots 15..21 (appended 2026-12-22 bundle, omitted
 // when all default so default-state links are byte-identical to
 // before): [subtitleFs(0=42), fontSubtitle(""=Sans), italicMask,
@@ -108,7 +114,7 @@ export function pack(input) {
   const extDefault = styleExt[0] === 0 && styleExt[1] === "" &&
     styleExt[2] === 0 && styleExt[3] === 0 && styleExt[4] === "" &&
     styleExt[5] === DEFAULT_SPACING.subtitleGap && styleExt[6] === 0;
-  return [
+  const tuple = [
     state.part, state.pkg, state.marking, state.logo, state.spec,
     state.view === "no-remap" ? 1 : 0,
     extDefault ? styleBase : [...styleBase, ...styleExt],
@@ -133,14 +139,28 @@ export function pack(input) {
     ...(state.subtitle || state.image
       ? [state.subtitle || "", ...(state.image ? [imageTuple(state.image)] : [])] : []),
   ];
+  const pinExtras = [];
+  state.pins.forEach((p, i) => {
+    if (p.gap || p.num != null)
+      pinExtras.push([i, p.gap?.rows || 0, p.gap?.pt || 0, p.num ?? 0]);
+  });
+  const im = state.image;
+  const imageExt = im && (im.ptX || im.ptY || im.link)
+    ? [im.ptX || 0, im.ptY || 0, im.link || 0] : null;
+  if (pinExtras.length || imageExt) {
+    while (tuple.length < 14) tuple.push(tuple.length === 12 ? "" : 0);
+    tuple.push(pinExtras.length ? pinExtras : 0);
+    if (imageExt) tuple.push(imageExt);
+  }
+  return tuple;
 }
 
 const bad = msg => { throw new Error(`This share link is damaged or uses unsupported data (${msg}).`); };
 const isNum = v => typeof v === "number" && Number.isFinite(v);
 
 export function unpack(a) {
-  if (!Array.isArray(a) || a.length < 11 || a.length > 14) bad("tuple length");
-  const [part, pkg, marking, logo, spec, view, style, flags, setsRaw, pkgCustomRaw, pinsRaw, pinNumbers, subtitle, imageRaw] = a;
+  if (!Array.isArray(a) || a.length < 11 || a.length > 16) bad("tuple length");
+  const [part, pkg, marking, logo, spec, view, style, flags, setsRaw, pkgCustomRaw, pinsRaw, pinNumbers, subtitle, imageRaw, pinExtras, imageExt] = a;
   if (subtitle != null && typeof subtitle !== "string") bad("subtitle");
   if (typeof part !== "string" || typeof pkg !== "string" ||
       !Array.isArray(marking) || marking.some(x => typeof x !== "string") ||
@@ -242,6 +262,30 @@ export function unpack(a) {
       }) };
   });
 
+  // Slots 14/15: per-pin gap/num extras + image pt offsets/link copy.
+  if (pinExtras != null && pinExtras !== 0) {
+    if (!Array.isArray(pinExtras)) bad("pin extras");
+    for (const e of pinExtras) {
+      if (!Array.isArray(e) || e.length !== 4 || !Number.isInteger(e[0]) ||
+          e[0] < 0 || e[0] >= pins.length ||
+          !Number.isInteger(e[1]) || e[1] < 0 || e[1] > 99 ||
+          !isNum(e[2]) || Math.abs(e[2]) > 400 ||
+          !(e[3] === 0 || (typeof e[3] === "string" && e[3].length <= 3)))
+        bad("pin extras");
+      if (e[1] || e[2]) pins[e[0]].gap = { rows: e[1], pt: e[2] };
+      if (e[3] !== 0) pins[e[0]].num = e[3];
+    }
+  }
+  let imgPt = { ptX: 0, ptY: 0 }, imgLink = null;
+  if (imageExt != null && imageExt !== 0) {
+    if (!Array.isArray(imageExt) || imageExt.length !== 3 ||
+        !isNum(imageExt[0]) || !isNum(imageExt[1]) ||
+        !(imageExt[2] === 0 || typeof imageExt[2] === "string"))
+      bad("image extension");
+    imgPt = { ptX: imageExt[0], ptY: imageExt[1] };
+    imgLink = imageExt[2] || null;
+  }
+
   let image = null;
   if (imageRaw != null && imageRaw !== 0) {
     const im = imageRaw;
@@ -257,13 +301,18 @@ export function unpack(a) {
           !isNum(a[1]) || !isNum(a[2]) || ![0, 1, 2].includes(a[3])) bad("image anchor");
       anchors[a[0]] = [a[1], a[2], ...(a[3] === 2 ? [] : [a[3] ? "R" : "L"])];
     }
-    // Bytes never travel in the link: data empty => missing placeholder.
+    // Full-resolution bytes never travel in the link. A small copy
+    // may ride in slot 15 (image.link): the recipient's chart shows
+    // it, "missing" clears; with no copy, data stays empty and the
+    // chart shows the missing placeholder.
     image = { mode: im[0] ? "replace" : "overlay",
       fit: ["stretch", "contain", "cover"][im[1]], opacity: im[2],
       scale: im[3], offsetX: im[4], offsetY: im[5], rotate: im[6],
       flip: !!im[7], marking: ["over", "under", "hidden"][im[8]],
-      showNumbers: !!im[9], leaders: !!im[10], anchors, data: "" };
-  }
+      showNumbers: !!im[9], leaders: !!im[10], anchors,
+      ptX: imgPt.ptX, ptY: imgPt.ptY, link: imgLink,
+      data: imgLink || "" };
+  } else if (imgLink || imgPt.ptX || imgPt.ptY) bad("image extension without image");
   const maskObj = m => ({ title: !!(m & 1), subtitle: !!(m & 2),
     block: !!(m & 4), spec: !!(m & 8), silk: !!(m & 16) });
   return canonicalizeState({

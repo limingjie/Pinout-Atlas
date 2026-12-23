@@ -85,10 +85,40 @@ let view = "full", query = "", linkTimer = null, selectedSet = 0, skipStatusOnce
 let lastUsedSet = null; // sticky: last set committed on a function/badge block
 const layoutPct = 30; // Package column fixed 30% of Layout diagram (never dynamic)
 
-// Predefined colors for bg / text dropdowns, sorted for scanning:
-// neutrals first (white -> grey -> black), then hue 0->360 (light
-// before dark within a hue). Sorted by HSL at build, so any future
-// palette color sorts itself; DEFAULT_SETS wire order is untouched.
+// Predefined colors for bg / text dropdowns, grouped by a fixed
+// algorithm (prototype set-popup-narrow-colors): neutrals first (white -> grey -> black), then hue
+// families by hue-angle bin — Reds, Oranges, Yellows,
+// Yellow-Greens, Greens, Teals, Cyans, Blues, Purples, Pinks —
+// within a family sorted by lightness (dark -> light; neutrals
+// white -> black). Grouping is computed
+// from HSL at menu build, so any future palette color groups
+// itself; DEFAULT_SETS wire order is untouched.
+const hslOf = hex => {
+  const [r, g, bl] = [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16) / 255);
+  const mx = Math.max(r, g, bl), mn = Math.min(r, g, bl), d = mx - mn;
+  const l = (mx + mn) / 2;
+  const s = d ? d / (1 - Math.abs(2 * l - 1)) : 0;
+  let h = 0;
+  if (d) h = mx === r ? 60 * (((g - bl) / d) % 6)
+    : mx === g ? 60 * ((bl - r) / d + 2) : 60 * ((r - g) / d + 4);
+  return [h < 0 ? h + 360 : h, s, l];
+};
+const COLOR_FAMILIES = ["Neutrals", "Reds", "Oranges", "Yellows",
+  "Yellow-Greens", "Greens", "Teals", "Cyans", "Blues", "Purples", "Pinks"];
+function colorFamily(hex) {
+  const [h, s] = hslOf(hex);
+  if (s < 0.08) return "Neutrals";
+  if (h < 15 || h >= 345) return "Reds";
+  if (h < 45) return "Oranges";
+  if (h < 70) return "Yellows";
+  if (h < 100) return "Yellow-Greens";
+  if (h < 150) return "Greens";
+  if (h < 175) return "Teals";
+  if (h < 200) return "Cyans";
+  if (h < 260) return "Blues";
+  if (h < 290) return "Purples";
+  return "Pinks";
+}
 const COLORS = [...new Set([
   ["#1e9bf0","#ffffff"],["#ff0000","#ffffff"],["#424242","#ffffff"],["#ff7043","#ffffff"],
   ["#bbdefb","#0d2a6b"],["#ffc400","#111111"],["#c04df0","#ffffff"],["#0d2a6b","#ffffff"],
@@ -97,23 +127,23 @@ const COLORS = [...new Set([
   ["#9e9d24","#111111"],["#5e35b1","#ffffff"],["#00897b","#ffffff"],["#ef6c00","#ffffff"],
   ["#6d4c41","#ffffff"],["#283593","#ffffff"],["#ad1457","#ffffff"],["#2e7d32","#ffffff"],
   ["#78909c","#ffffff"], // Default set bg, was missing from the palette
-].flat())].sort((a, b) => {
-  const hsl = hex => {
-    const [r, g, bl] = [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16) / 255);
-    const mx = Math.max(r, g, bl), mn = Math.min(r, g, bl), d = mx - mn;
-    const l = (mx + mn) / 2;
-    const s = d ? d / (1 - Math.abs(2 * l - 1)) : 0;
-    let h = 0;
-    if (d) h = mx === r ? 60 * (((g - bl) / d) % 6)
-      : mx === g ? 60 * ((bl - r) / d + 2) : 60 * ((r - g) / d + 4);
-    return [h < 0 ? h + 360 : h, s, l];
-  };
-  const [ha, sa, la] = hsl(a), [hb, sb, lb] = hsl(b);
-  const na = sa < 0.08, nb = sb < 0.08; // neutral: white/grey/black
-  if (na !== nb) return na ? -1 : 1;
-  if (na) return lb - la; // white -> black
-  return ha - hb || lb - la || sb - sa;
-});
+].flat().concat([
+  // expansion: a deep shade + a pastel per hue family, fuller
+  // neutral ramp (prototype set-popup-narrow-colors)
+  "#000000","#e0e0e0","#9e9e9e","#616161",
+  "#b71c1c","#ff8a80","#bf360c","#ffccbc","#e65100","#ffe082","#f9a825","#fff59d",
+  "#827717","#e6ee9c","#33691e","#a5d6a7","#004d40","#80cbc4","#006064","#81d4fa",
+  "#01579b","#9fa8da","#1a237e","#ce93d8","#4a148c","#f48fb1","#880e4f","#a1887f",
+]))];
+function groupedColors() {
+  const groups = new Map(COLOR_FAMILIES.map(f => [f, []]));
+  for (const c of COLORS) groups.get(colorFamily(c)).push(c);
+  for (const [fam, list] of groups)
+    list.sort((a, b) => fam === "Neutrals"
+      ? hslOf(b)[2] - hslOf(a)[2] // white -> black
+      : hslOf(a)[2] - hslOf(b)[2]); // dark -> light
+  return [...groups].filter(([, list]) => list.length);
+}
 const setOf = name => (state.sets || []).find(s => s.name === name)
   || { name, bg:"#78909c", fg:"#ffffff" };
 
@@ -247,22 +277,14 @@ function render() {
       ...(p.aliases?.length ? [["Also known", p.aliases.join(", ")]] : [])];
     $("pkgSizes").innerHTML = rows.map(([k, v]) =>
       `<div><dt>${k}</dt><dd>${v}</dd></div>`).join(""); }
-  syncEpControls(); syncRemapControl(); syncCleanupBtn();
+  syncEpControls(); syncRemapControl(); syncCleanupBtn(); syncAlignReadout();
   const saveDraft = frag => {
     if (!startupResolved) return;
     try { localStorage.setItem("draftV3", JSON.stringify({ version: 3, frag, state, view })); } catch {}
   };
   saveDraft(location.hash.replace(/^#/, ""));
   clearTimeout(linkTimer);
-  linkTimer = setTimeout(async () => {
-    let frag;
-    try { frag = await encodeState({ ...state, view }); }
-    catch (e) { $("status").textContent = e.message; return; }
-    window.history.replaceState(null, "", "#" + frag);
-    saveDraft(frag);
-    if (skipStatusOnce) skipStatusOnce = false; // keep the link warning visible
-    else $("status").textContent = `Share link ready (${frag.length} chars) — nothing is stored on a server.`;
-  }, 350);
+  linkTimer = setTimeout(() => { updateShareLink(); }, 350);
 }
 
 /* ---------- Function sets: dense chips, popup editor ---------- */
@@ -317,24 +339,33 @@ function makeColorDropdown(label, get, set) {
     if (e.key === "Escape") { hex.value = get().toUpperCase(); hex.blur(); }
   });
   hex.addEventListener("pointerdown", e => e.stopPropagation());
-  for (const c of COLORS) {
-    const b = document.createElement("button");
-    b.type = "button"; b.className = "swatch"; b.dataset.c = c;
-    b.style.background = c; b.dataset.tip = c.toUpperCase();
-    b.setAttribute("aria-label", c.toUpperCase());
-    b.addEventListener("click", () => { set(c); menu.hidden = true; paint(); });
-    menu.appendChild(b);
+  for (const [fam, list] of groupedColors()) {
+    const lbl = document.createElement("span"); lbl.className = "colorGroupLbl";
+    lbl.textContent = fam;
+    menu.appendChild(lbl);
+    for (const c of list) {
+      const b = document.createElement("button");
+      b.type = "button"; b.className = "swatch"; b.dataset.c = c;
+      b.style.background = c; b.dataset.tip = c.toUpperCase();
+      b.setAttribute("aria-label", c.toUpperCase());
+      b.addEventListener("click", () => { set(c); menu.hidden = true; paint(); });
+      menu.appendChild(b);
+    }
   }
   const custom = document.createElement("label"); custom.className = "customColor";
   custom.innerHTML = `Custom <input type="color" value="${get()}">`;
   custom.querySelector("input").addEventListener("input", e => { set(e.target.value); paint(); });
   menu.appendChild(custom);
-  btn.addEventListener("click", e => {
-    e.stopPropagation();
+  // The whole control opens the palette (swatch, hex field or
+  // chevron); typing a hex still applies live.
+  const toggleMenu = force => {
     const was = menu.hidden;
     document.querySelectorAll(".colorMenu").forEach(m => m.hidden = true);
-    menu.hidden = !was;
-  });
+    menu.hidden = force !== undefined ? !force : !was;
+  };
+  btn.addEventListener("click", e => { e.stopPropagation(); toggleMenu(); });
+  sw.addEventListener("click", e => { e.stopPropagation(); toggleMenu(); });
+  hex.addEventListener("click", e => { e.stopPropagation(); if (menu.hidden) toggleMenu(true); });
   ctl.append(sw, hex, btn);
   wrap.append(top, ctl, menu); paint();
   return wrap;
@@ -424,6 +455,7 @@ function openSetPopup(i, anchor, isNew) {
   const cur = state.sets[i];
   let prevName = cur.name;
   showPopup(anchor, pop => {
+    pop.classList.add("setPopup"); // narrower than the block popup
     const preview = document.createElement("div"); preview.className = "setPreview";
     const input = document.createElement("input"); input.value = cur.name;
     input.placeholder = "set name";
@@ -459,24 +491,19 @@ function openSetPopup(i, anchor, isNew) {
     });
     const foot = document.createElement("div"); foot.className = "popFoot";
     if (!isNew) {
+      // Delete sits on the right with Done; in use = plain disabled
+      // (short tooltip only, no explanatory sentence in the popup).
       const use = setUsage(cur.name);
       const del = document.createElement("button"); del.type = "button";
-      del.className = "popDel"; del.textContent = "Delete set";
+      del.className = "popDel popDelRight"; del.textContent = "Delete";
       del.disabled = !!use.total || state.sets.length <= 1;
+      if (del.disabled) del.dataset.tip = "In use";
       del.addEventListener("click", () => {
         if (setUsage(cur.name).total || state.sets.length <= 1) return;
         state.sets.splice(i, 1);
         selectedSet = Math.min(i, state.sets.length - 1);
         closePopup(); buildSets(); buildPins(); render(); });
       foot.appendChild(del);
-      if (use.total) {
-        const note = document.createElement("span");
-        note.className = "popDelNote";
-        note.textContent = `In use by ${use.total} block${use.total === 1 ? "" : "s"}` +
-          (use.badge && use.fn ? ` (${use.fn} function${use.fn === 1 ? "" : "s"}, ${use.badge} badge${use.badge === 1 ? "" : "s"})` : "") +
-          " — remove those first.";
-        foot.appendChild(note);
-      }
     }
     const done = document.createElement("button"); done.type = "button";
     done.className = "popDone"; done.textContent = "Done";
@@ -945,9 +972,15 @@ function openBlockPopup(pin, ri, ci, block, anchor, startType, initLabel) {
     const SAMPLES = { badge:["IO","tBadge"], badgeSpacer:["␣","tBadgeSpacer"],
       function:["PA0","tFunction"], spacer:["␣","tSpacer"], comment:["Comment","tComment"], newline:["↵","tNewline"] };
     for (const t of ["badge", "badgeSpacer", "function", "spacer", "comment", "newline"]) {
+      // Segmented control (variant D): the button is the segment,
+      // the inner sample keeps the block's true style — it is a live
+      // preview of the block that will be created.
       const b = document.createElement("button"); b.type = "button";
-      b.className = "popType " + SAMPLES[t][1]; b.dataset.type = t;
-      b.textContent = SAMPLES[t][0];
+      b.className = "popType"; b.dataset.type = t;
+      const sample = document.createElement("span");
+      sample.className = "popSample " + SAMPLES[t][1];
+      sample.textContent = SAMPLES[t][0];
+      b.appendChild(sample);
       b.dataset.tip = t === "badgeSpacer" ? "Badge Spacer" : t[0].toUpperCase() + t.slice(1);
       b.setAttribute("aria-label", b.dataset.tip);
       b.addEventListener("click", () => { type = t; paint(); input.focus(); });
@@ -1113,6 +1146,47 @@ function displayPins() {
 function buildPins() {
   pruneEmptyPin0(); // empty Pin 0 + EP off: row hidden/pruned
   const wrap = $("pinBuilder"); wrap.innerHTML = "";
+  // Custom display numbers: duplicates allowed but flagged (hint
+  // below the list), never blocked — multi-connector boards repeat.
+  const dispOf = p => p.num != null ? p.num : String(p.n);
+  const labelCounts = {};
+  for (const p of state.pins) { const l = dispOf(p);
+    if (l !== "") labelCounts[l] = (labelCounts[l] || 0) + 1; }
+  const dupLabels = new Set(Object.keys(labelCounts).filter(l => labelCounts[l] > 1));
+  const halfPitch = (Math.max(68, (state.style?.chipH || 50) + 14) + 16) / 2;
+  const gapRowEl = pin => {
+    const g = pin.gap, row = document.createElement("div");
+    row.className = "gapRow";
+    const lbl = document.createElement("span"); lbl.className = "gapLbl";
+    lbl.textContent = `Gap before pin ${pin.n}:`;
+    const mkNum = (val, fn, label) => {
+      const inp = document.createElement("input");
+      inp.type = "number"; inp.value = val;
+      inp.setAttribute("aria-label", label);
+      inp.addEventListener("change", () => fn(inp.value));
+      return inp; };
+    const rowsInp = mkNum(g.rows || 0, v => {
+      g.rows = Math.max(0, Math.min(99, Math.round(+v || 0)));
+      if (!g.rows && !g.pt) delete pin.gap;
+      buildPins(); render(); }, `Gap rows before pin ${pin.n}`);
+    const rowsLbl = document.createElement("span"); rowsLbl.textContent = "rows";
+    const ptInp = mkNum(g.pt || 0, v => {
+      g.pt = Math.max(-400, Math.min(400, Math.round(+v || 0)));
+      if (!g.rows && !g.pt) delete pin.gap;
+      buildPins(); render(); }, `Gap pt before pin ${pin.n}`);
+    const ptLbl = document.createElement("span"); ptLbl.textContent = "pt";
+    const rm = document.createElement("button"); rm.type = "button";
+    rm.textContent = "×";
+    rm.setAttribute("aria-label", `Remove gap before pin ${pin.n}`);
+    rm.addEventListener("click", () => { delete pin.gap; buildPins(); render(); });
+    row.append(lbl, rowsInp, rowsLbl, ptInp, ptLbl, rm);
+    if (Math.abs(g.pt || 0) > halfPitch) {
+      const w = document.createElement("span"); w.className = "gapWarn";
+      w.textContent = "pt beyond ±½ pitch — convert to rows";
+      row.appendChild(w);
+    }
+    return row;
+  };
   // badge reserve like the chart: every row pads to the longest badge run
   const badgeReserve = Math.max(0, ...activePins(state).flatMap(p =>
     p.rows.map(r => r.filter(b => b.badge || b.badgeSpacer).length)));
@@ -1127,8 +1201,31 @@ function buildPins() {
     if (pin.n === 0 && !state.ep) {
       card.classList.add("pinInactive");
     }
+    if (pin.gap && pin.n !== 0) wrap.appendChild(gapRowEl(pin));
     const num = document.createElement("div"); num.className = "pinNum";
-    num.textContent = pin.n;
+    const numInp = document.createElement("input");
+    numInp.className = "pinNumInput" +
+      (dispOf(pin) !== "" && dupLabels.has(dispOf(pin)) ? " dup" : "");
+    numInp.value = dispOf(pin); numInp.maxLength = 3;
+    numInp.setAttribute("aria-label", `Pin ${pin.n} display number`);
+    numInp.dataset.tip = "Pin number — click to customise (text allowed, ≤3 chars, empty = unnumbered)";
+    numInp.addEventListener("change", () => {
+      const v = numInp.value.trim();
+      if (v === "") pin.num = "";
+      else if (v === String(pin.n)) delete pin.num;
+      else pin.num = v;
+      buildPins(); render();
+    });
+    num.appendChild(numInp);
+    if (pin.n !== 0 && !pin.gap) {
+      const gb = document.createElement("button"); gb.type = "button";
+      gb.className = "gapAdd"; gb.textContent = "⇅";
+      gb.setAttribute("aria-label", `Add gap before pin ${pin.n}`);
+      gb.dataset.tip = "Add gap before this pin";
+      gb.addEventListener("click", () => {
+        pin.gap = { rows: 1, pt: 0 }; buildPins(); render(); });
+      num.appendChild(gb);
+    }
     const rowsWrap = document.createElement("div"); rowsWrap.className = "pinRows";
     card.append(num, rowsWrap);
 
@@ -1342,6 +1439,11 @@ function buildPins() {
       rowsWrap.appendChild(rowEl);
     });
     wrap.appendChild(card);
+  }
+  if (dupLabels.size) {
+    const hint = document.createElement("div"); hint.className = "dupHint";
+    hint.textContent = `Duplicate pin number(s): ${[...dupLabels].join(", ")} — allowed, check it is intended.`;
+    wrap.appendChild(hint);
   }
 }
 
@@ -2073,11 +2175,120 @@ const linkFor = readOnly => {
   else url.searchParams.delete("view");
   return url.href;
 };
+/* Share-link image copy: a downscaled copy of the IC image rides in
+   the link only while the whole link stays <= 16,000 characters
+   (long links break in chat apps, email and QR codes). The choice
+   lives in state.image.link (null = no copy); full-resolution bytes
+   stay in JSON/draft. Whenever the link will go out without the
+   image, Share shows a clear warning — never a silent loss. */
+const LINK_LIMIT = 16000;
+let linkImgChoice = "auto", linkSeq = 0;
+try { linkImgChoice = localStorage.getItem("linkImgChoice") || "auto"; } catch {}
+let linkCopyCache = { key: "", copies: {} };
+async function makeLinkCopy(data, targetW) {
+  const img = new Image();
+  await new Promise((res, rej) => { img.onload = res; img.onerror = rej; img.src = data; });
+  const nw = img.naturalWidth || targetW;
+  const w = Math.min(targetW, nw);
+  const h = Math.max(1, Math.round((img.naturalHeight || w) * w / nw));
+  const cv = document.createElement("canvas"); cv.width = w; cv.height = h;
+  const ctx = cv.getContext("2d"); ctx.drawImage(img, 0, 0, w, h);
+  const px = ctx.getImageData(0, 0, w, h).data;
+  let alpha = false;
+  for (let i = 3; i < px.length; i += 16) if (px[i] < 250) { alpha = true; break; }
+  return alpha ? cv.toDataURL("image/png") : cv.toDataURL("image/webp", 0.8);
+}
+async function refreshLinkImage() {
+  const wrap = $("shareImg"), im = state.image;
+  if (!im?.data) { wrap.hidden = true; return; }
+  wrap.hidden = false;
+  if (document.activeElement !== $("imgLinkSize"))
+    $("imgLinkSize").value = linkImgChoice;
+  const urlBase = linkFor(false).split("#")[0].length;
+  const fragLen = async link => {
+    try { return (await encodeState({ ...state, view, image: { ...im, link } })).length; }
+    catch { return Infinity; } // e.g. copy over the format cap: unusable
+  };
+  const baseLen = urlBase + await fragLen(null);
+  const key = im.data.length + ":" + im.data.slice(0, 48);
+  if (linkCopyCache.key !== key) linkCopyCache = { key, copies: {} };
+  const candidates = []; // largest first
+  if (im.data.length <= 50000) candidates.push(["Original", im.data]);
+  for (const w of [480, 320, 240, 160]) {
+    if (!(w in linkCopyCache.copies)) {
+      try { linkCopyCache.copies[w] = await makeLinkCopy(im.data, w); }
+      catch { linkCopyCache.copies[w] = null; }
+    }
+    if (linkCopyCache.copies[w]) candidates.push([`${w} px`, linkCopyCache.copies[w]]);
+  }
+  const totals = [];
+  for (const [label, data] of candidates)
+    totals.push({ label, data, total: urlBase + await fragLen(data) });
+  let chosen = null, warn = null, warnT = null;
+  if (linkImgChoice === "none") warn = "none";
+  else if (linkImgChoice === "auto") {
+    chosen = totals.find(t => t.total <= LINK_LIMIT) || null;
+    if (!chosen) { warn = "toobig"; warnT = totals[totals.length - 1]; }
+  } else {
+    const want = linkImgChoice === "orig" ? "Original" : `${linkImgChoice} px`;
+    const t = totals.find(t => t.label === want);
+    if (t && t.total <= LINK_LIMIT) chosen = t;
+    else { warn = "toobig"; warnT = t || { label: want, total: Infinity }; }
+  }
+  state.image.link = chosen ? chosen.data : null;
+  const total = chosen ? chosen.total : baseLen;
+  $("linkLen").innerHTML = chosen
+    ? `Link length <b>${total.toLocaleString()}</b> / ${LINK_LIMIT.toLocaleString()} characters — image copy: <b>${chosen.data.length.toLocaleString()}</b> chars${linkImgChoice === "auto" ? ` (Auto picked ${chosen.label})` : ""}`
+    : `Link length <b>${total.toLocaleString()}</b> / ${LINK_LIMIT.toLocaleString()} characters — no image copy in this link`;
+  const bar = $("linkMeterBar");
+  bar.style.width = Math.min(100, total / LINK_LIMIT * 100) + "%";
+  bar.classList.toggle("over", total > LINK_LIMIT);
+  const msg = $("shareImgMsg");
+  if (chosen) {
+    msg.hidden = false; msg.className = "okBox";
+    msg.innerHTML = `<b>✓ Image included in this link</b> — the ${chosen.label} copy (${chosen.data.length.toLocaleString()} chars) rides inside the link, under the ${LINK_LIMIT.toLocaleString()}-character budget. Anyone opening it sees the full chart, image included.`;
+  } else if (warn === "none") {
+    msg.hidden = false; msg.className = "warnBox";
+    msg.innerHTML = `<div class="wt">▲ This link contains NO image</div>` +
+      `The chart will show the dashed <b>“image missing”</b> placeholder where the image belongs. Recipients can still edit all pins. To keep the image with the chart, include a copy above or <b>Download JSON</b> (full-resolution image included).`;
+  } else {
+    msg.hidden = false; msg.className = "warnBox";
+    const t = warnT;
+    msg.innerHTML = `<div class="wt">▲ Image too large for a share link</div>` +
+      (t && isFinite(t.total)
+        ? `The ${t.label} copy would make the link <b>${t.total.toLocaleString()}</b> characters, over the ${LINK_LIMIT.toLocaleString()} limit (long links break in chat apps, email and QR codes).<br>`
+        : t ? `The ${t.label} copy cannot fit a ${LINK_LIMIT.toLocaleString()}-character link at all (long links break in chat apps, email and QR codes).<br>` : "") +
+      `If you copy this link anyway, it will be sent <b>without</b> the image and the chart will show the <b>“image missing”</b> placeholder.<br>` +
+      `Fix: pick <b>Auto</b> or a smaller copy above — or <b>Download JSON</b>, which always keeps the full-resolution image.`;
+  }
+}
+async function updateShareLink() {
+  const seq = ++linkSeq;
+  try { await refreshLinkImage(); }
+  catch { if (state.image) state.image.link = null; } // never block the link itself
+  let frag;
+  try { frag = await encodeState({ ...state, view }); }
+  catch (e) { $("status").textContent = e.message; return; }
+  if (seq !== linkSeq) return; // a newer update superseded this one
+  window.history.replaceState(null, "", "#" + frag);
+  if (startupResolved) {
+    try { localStorage.setItem("draftV3", JSON.stringify({ version: 3, frag, state, view })); } catch {}
+  }
+  if (skipStatusOnce) skipStatusOnce = false; // keep the link warning visible
+  else $("status").textContent = `Share link ready (${frag.length} chars) — nothing is stored on a server.`;
+}
+$("imgLinkSize").addEventListener("change", e => {
+  linkImgChoice = e.target.value;
+  try { localStorage.setItem("linkImgChoice", linkImgChoice); } catch {}
+  updateShareLink();
+});
 const copyEditorLink = async () => {
+  await updateShareLink();
   await navigator.clipboard.writeText(linkFor(false));
   $("status").textContent = "Editor link copied — it opens this exact pinout, editable.";
 };
 const copyReadOnlyLink = async () => {
+  await updateShareLink();
   await navigator.clipboard.writeText(linkFor(true));
   $("status").textContent = "Read-only link copied — it opens this pinout distraction-free, with Edit to change it.";
 };
@@ -2224,11 +2435,11 @@ $("copyReadOnly").addEventListener("click", copyReadOnlyLink);
 {
   const HELP = {
     Part: "<b>Part</b> — name is the chart title, subtitle sits under it (empty = no space). Marking is silkscreen on the body, one line each; ↻ rotates it. Spec is the strip under the pinout.",
-    Package: "<b>Package</b> — type + package, preview, then Lead / Package / Marking colors (Marking Auto = white, black on White). Custom = your own Pins / Body sizes in mm. Exposed pad is toggled in Pins (EP).",
+    Package: "<b>Package</b> — type + package, preview, then Lead / Package / Marking colors (Marking Auto = white, black on White). Custom = your own Pins / Body sizes in mm. Exposed pad is toggled in Pins (EP). IC Image: Overlay = transparent artwork on the body, Replace = photo instead of body + leads; Scale % and Offset X/Y in pt position it precisely (steppers ±1, Shift+arrow ±10, drag/wheel on the chart for coarse moves, Align to Rows solves Scale + Offset Y from the anchors).",
     "Function Sets": "<b>Function Sets</b> — colour groups you define; legend is built from sets actually used. Click centre to edit, drag to reorder legend, left ⧉ duplicate, right × remove. A set in use shows a plain lock and cannot be removed until its blocks are gone; the broom in the title bar cleans up all unused sets at once (asks first).",
-    Pins: "<b>Pins</b> — one row per pin, blocks in definition order.<br>Centre click edit · drag move · left ⧉ duplicate · right × remove.<br>Click empty row for cursor · Space = spacer · type = new function.<br>+ add block · ↵ new row (× joins next row) · double-click empty space to add.<br>Badge ears duplicate/remove. Greyed pins exceed the package or have EP off; data is kept.",
+    Pins: "<b>Pins</b> — one row per pin, blocks in definition order.<br>Centre click edit · drag move · left ⧉ duplicate · right × remove.<br>Click empty row for cursor · Space = spacer · type = new function.<br>+ add block · ↵ new row (× joins next row) · double-click empty space to add.<br>Badge ears duplicate/remove. Greyed pins exceed the package or have EP off; data is kept.<br>The number cell is the pin's display number — type any text (≤3 chars, empty = unnumbered); duplicates are flagged, not blocked. ⇅ adds a gap before a pin (whole rows + pt trim, cumulative down its side) to line blocks up with a photo's contacts.",
     Display: "<b>Display</b> — chart theme, Package Width, fonts (B/I/U), Block Dimension. Layout diagram = chart areas in pt: margins and gaps are the small number boxes, switches show/hide Package, Legend, Spec and Pin Bands, ⇤/⇥ move Package and Legend/Spec. Brand sits in the title row.",
-    Share: "<b>Share</b> — the link is the file; nothing is stored on a server. Editor link opens editable, read-only link opens distraction-free. JSON reopens with Open JSON or drag-drop. Verify against the datasheet.",
+    Share: "<b>Share</b> — the link is the file; nothing is stored on a server. Editor link opens editable, read-only link opens distraction-free. JSON reopens with Open JSON or drag-drop. With an IC image, a downscaled copy rides in the link while the whole link stays under 16,000 characters (Auto picks the largest that fits); when it cannot fit, a warning shows and the link goes out without the image — the JSON always keeps the full image. Verify against the datasheet.",
   };
   const pop = $("infoPop");
   let popBtn = null;
@@ -2535,15 +2746,105 @@ function syncImageCfg() {
   if (!im) return;
   $("imgFit").value = im.fit; $("imgMarking").value = im.marking;
   $("imgRotate").value = String(im.rotate || 0);
-  $("imgOpacity").value = im.opacity; $("imgScale").value = im.scale;
-  $("imgOffsetX").value = im.offsetX; $("imgOffsetY").value = im.offsetY;
+  if (document.activeElement !== $("imgOpacity")) $("imgOpacity").value = im.opacity;
+  if (document.activeElement !== $("imgScalePct"))
+    $("imgScalePct").value = Math.round((im.scale || 1) * 1000) / 10;
+  $("imgScaleRange").value = Math.round((im.scale || 1) * 100);
+  if (document.activeElement !== $("imgPtX")) $("imgPtX").value = Math.round(im.ptX || 0);
+  if (document.activeElement !== $("imgPtY")) $("imgPtY").value = Math.round(im.ptY || 0);
   $("imgFlip").checked = !!im.flip;
   $("imgNumbers").checked = im.showNumbers !== false;
   $("imgLeaders").checked = im.leaders !== false;
   $("imgAutoAnchors").hidden = im.mode !== "replace";
+  $("imgAlign").style.display = im.mode === "replace" ? "" : "none";
   $("imgNote").textContent = !im.data
     ? "Image missing — it was not in the share link. Upload it again or open the JSON."
     : `${im.mode === "overlay" ? "Overlay" : "Replace"} image loaded (${Math.round(im.data.length / 1024)} KB in JSON).`;
+}
+/* Alignment readout (Replace mode): per-side max |lead Y - socket Y|
+   from the rendered chart (data-lead-y) and the drawn image rect. */
+function syncAlignReadout() {
+  const out = $("imgAlignOut"); if (!out) return;
+  const im = state.image;
+  const svg = $("chart").querySelector("svg");
+  const imEl = svg?.querySelector("[data-ic-image]");
+  if (!im || im.mode !== "replace" || !im.data || !imEl ||
+      !Object.keys(im.anchors || {}).length) { out.hidden = true; return; }
+  const lead = {};
+  for (const part of (svg.dataset.leadY || "").split(",")) {
+    const [n, y] = part.split(":"); if (n) lead[+n] = +y; }
+  const iy = +imEl.getAttribute("y"), ih = +imEl.getAttribute("height");
+  const numbered = state.pins.filter(p => p.n !== 0);
+  const sides = { L: [], R: [] };
+  for (const [n, a] of Object.entries(im.anchors)) {
+    if (lead[n] == null) continue;
+    const side = a[2] || (numbered.findIndex(p => p.n === +n) < Math.ceil(numbered.length / 2) ? "L" : "R");
+    sides[side === "R" ? "R" : "L"].push({ n: +n, fy: a[1], d: lead[n] - (iy + a[1] * ih) });
+  }
+  const all = [...sides.L, ...sides.R];
+  if (!all.length) { out.hidden = true; return; }
+  const worst = arr => arr.reduce((m, e) => Math.abs(e.d) > Math.abs(m.d) ? e : m, { n: 0, d: 0 });
+  const wL = worst(sides.L), wR = worst(sides.R), w = worst(all);
+  const pitchOf = arr => {
+    if (arr.length < 2) return null;
+    const s = [...arr].sort((a, b) => a.fy - b.fy);
+    const diffs = [];
+    for (let i = 1; i < s.length; i++) {
+      const ds = (s[i].fy - s[i - 1].fy) * ih;
+      if (ds > 1) diffs.push([ds, Math.abs(lead[s[i].n] - lead[s[i - 1].n])]);
+    }
+    if (!diffs.length) return null;
+    diffs.sort((a, b) => a[0] - b[0]);
+    const mid = diffs[Math.floor(diffs.length / 2)];
+    return { sock: mid[0], row: mid[1] };
+  };
+  const pitch = pitchOf(sides.L.length >= sides.R.length ? sides.L : sides.R);
+  const ok = Math.abs(w.d) <= 2;
+  out.hidden = false;
+  out.classList.toggle("bad", !ok);
+  out.innerHTML =
+    (pitch ? `Socket pitch <b>${pitch.sock.toFixed(1)} pt</b> vs row pitch <b>${pitch.row.toFixed(1)} pt</b><br>` : "") +
+    `Left max Δ <b>${wL.d.toFixed(1)} pt</b> (pin ${wL.n}) · Right max Δ <b>${wR.d.toFixed(1)} pt</b> (pin ${wR.n})<br>` +
+    (ok ? "<b>✓ Aligned</b> — every leader meets its socket within 2 pt."
+        : `<b>✗ Not aligned</b> — worst: pin ${w.n} is ${Math.abs(w.d).toFixed(1)} pt ${w.d > 0 ? "too low" : "too high"}. Adjust Scale, then Offset Y, or add pin gaps.`);
+}
+/* Align to Rows: solve Scale + Offset Y from the first two anchored
+   pins so their leaders land exactly on their sockets (Fit must be
+   Stretch, no rotate/flip — the fy mapping is linear only then). */
+function alignImageToRows() {
+  const im = state.image;
+  if (!im?.data || im.mode !== "replace") return;
+  if (im.rotate || im.flip || im.fit !== "stretch") {
+    $("status").textContent = "Align to Rows needs Fit = Stretch and no rotate/flip.";
+    return;
+  }
+  const svg = $("chart").querySelector("svg");
+  const imEl = svg?.querySelector("[data-ic-image]");
+  if (!svg || !imEl) return;
+  const lead = {};
+  for (const part of (svg.dataset.leadY || "").split(",")) {
+    const [n, y] = part.split(":"); if (n) lead[+n] = +y; }
+  const byFy = Object.entries(im.anchors || {})
+    .map(([n, a]) => ({ n: +n, fy: a[1] }))
+    .filter(a => lead[a.n] != null)
+    .sort((a, b) => a.fy - b.fy);
+  const pair = [];
+  for (const a of byFy) {
+    if (!pair.length || Math.abs(a.fy - pair[0].fy) > 0.01) pair.push(a);
+    if (pair.length === 2) break;
+  }
+  if (pair.length < 2) { $("status").textContent = "Align to Rows needs at least two anchored pins."; return; }
+  const iy = +imEl.getAttribute("y"), ih = +imEl.getAttribute("height");
+  const dSock = (pair[1].fy - pair[0].fy) * ih;
+  const dLead = lead[pair[1].n] - lead[pair[0].n];
+  if (!dSock || !dLead) return;
+  const scale0 = im.scale || 1;
+  const newScale = Math.min(4, Math.max(0.1, scale0 * dLead / dSock));
+  const ihNew = ih * (newScale / scale0);
+  const topNew = iy + (ih - ihNew) / 2; // centre-anchored rescale
+  const dPtY = lead[pair[0].n] - (topNew + pair[0].fy * ihNew);
+  updateImage({ scale: Math.round(newScale * 1000) / 1000,
+    ptY: Math.round((im.ptY || 0) + dPtY) });
 }
 function updateImage(patch) {
   if (!state.image) return;
@@ -2617,15 +2918,65 @@ $("imgFile").addEventListener("change", async e => {
   } catch (err) { $("status").textContent = "Image upload failed: " + err.message; }
 });
 for (const [id, key, num] of [["imgFit","fit"],["imgMarking","marking"],
-    ["imgRotate","rotate",1],["imgOpacity","opacity",1],["imgScale","scale",1],
-    ["imgOffsetX","offsetX",1],["imgOffsetY","offsetY",1]])
+    ["imgRotate","rotate",1],["imgOpacity","opacity",1]])
   $(id).addEventListener("input", e =>
     updateImage({ [key]: num ? +e.target.value : e.target.value }));
+/* Precise image controls: Scale % (slider + field) and Offset X/Y in
+   pt (chart units). Steppers step 1 (the field's step), Shift+arrow
+   steps 10. Drag on the photo and wheel-over-photo write back here. */
+$("imgScalePct").addEventListener("input", e => {
+  const v = +e.target.value;
+  if (v > 0) updateImage({ scale: Math.min(4, Math.max(0.1, v / 100)) });
+});
+$("imgScaleRange").addEventListener("input", e =>
+  updateImage({ scale: Math.min(4, Math.max(0.1, (+e.target.value || 100) / 100)) }));
+for (const [id, key] of [["imgPtX", "ptX"], ["imgPtY", "ptY"]])
+  $(id).addEventListener("input", e => {
+    const v = Math.round(+e.target.value || 0);
+    updateImage({ [key]: Math.max(-4000, Math.min(4000, v)) });
+  });
+for (const id of ["imgPtX", "imgPtY", "imgScalePct"])
+  $(id).addEventListener("keydown", e => {
+    if (!e.shiftKey || (e.key !== "ArrowUp" && e.key !== "ArrowDown")) return;
+    e.preventDefault(); e.stopPropagation();
+    const step = (e.key === "ArrowUp" ? 10 : -10) * (+e.target.step || 1);
+    e.target.value = (+e.target.value || 0) + step;
+    e.target.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+$("imgReset").addEventListener("click", () =>
+  updateImage({ scale: 1, offsetX: 0, offsetY: 0, ptX: 0, ptY: 0 }));
+$("imgAlign").addEventListener("click", alignImageToRows);
 $("imgFlip").addEventListener("change", e => updateImage({ flip: e.target.checked }));
 $("imgNumbers").addEventListener("change", e => updateImage({ showNumbers: e.target.checked }));
 $("imgLeaders").addEventListener("change", e => updateImage({ leaders: e.target.checked }));
 $("imgAutoAnchors").addEventListener("click", () =>
   updateImage({ anchors: defaultAnchors() }));
+// Drag the photo itself = coarse move in pt; wheel over it = scale.
+// Both write back into the precise Scale/Offset fields (updateImage
+// syncs them), so precision is never lost.
+$("chart").addEventListener("pointerdown", e => {
+  if (!e.target.closest?.("[data-ic-image]") || e.target.closest("[data-anchor]") ||
+      !state.image?.data) return;
+  e.preventDefault();
+  const svg = $("chart").querySelector("svg");
+  const toSvg = ev => new DOMPoint(ev.clientX, ev.clientY)
+    .matrixTransform(svg.getScreenCTM().inverse());
+  const start = toSvg(e), ptX0 = state.image.ptX || 0, ptY0 = state.image.ptY || 0;
+  const move = ev => {
+    const p = toSvg(ev);
+    updateImage({ ptX: Math.round(ptX0 + p.x - start.x),
+                  ptY: Math.round(ptY0 + p.y - start.y) });
+  };
+  const up = () => { removeEventListener("pointermove", move);
+                     removeEventListener("pointerup", up); };
+  addEventListener("pointermove", move); addEventListener("pointerup", up);
+});
+$("chart").addEventListener("wheel", e => {
+  if (!e.target.closest?.("[data-ic-image]") || !state.image?.data) return;
+  e.preventDefault();
+  const s = (state.image.scale || 1) + (e.deltaY < 0 ? 0.01 : -0.01);
+  updateImage({ scale: Math.min(4, Math.max(0.1, Math.round(s * 1000) / 1000)) });
+}, { passive: false });
 // Drag blue anchor dots on the chart (Replace mode)
 $("chart").addEventListener("pointerdown", e => {
   const dot = e.target.closest?.("[data-anchor]");
@@ -2661,5 +3012,7 @@ wrapNum($("cpBodyL"), "mm"); wrapNum($("cpBodyW"), "mm");
 wrapNum($("cpSpan"), "mm");
 wrapNum($("chipW"), "×", "W"); wrapNum($("chipH"), "pt", "H");
 wrapNum($("footW"), "pt");
+wrapNum($("imgScalePct"), "%"); wrapNum($("imgPtX"), "pt"); wrapNum($("imgPtY"), "pt");
+wrapNum($("imgOpacity"), "");
 wrapLayoutNums();
 render();
