@@ -1,4 +1,4 @@
-import { PACKAGES, pkgById, epOf, DEFAULT_SETS, GENERIC_EXAMPLE, blankExample, activePins, pkgPinCount, gapMM, pitchMmOf, effectiveRightOrder, chartSides } from "./data.js";
+import { PACKAGES, pkgById, epOf, DEFAULT_SETS, GENERIC_EXAMPLE, blankExample, activePins, pkgPinCount, pinHasContent, gapMM, pitchMmOf, effectiveRightOrder, chartSides } from "./data.js";
 import { renderSVG, renderPackagePreview, editorSides, pkgOf, LEAD_COLORS, PKG_COLORS, MARKING_COLORS } from "./render.js";
 import { encodeState, decodeState } from "./codec.js";
 import { canonicalizeState, jsonV1Text, parseJsonV1, migrateLegacyState, DEFAULT_SPACING, headerPreset, parseNumText, fmtNum, stepNumText } from "./format.js";
@@ -2550,8 +2550,12 @@ function resizePins(count) {
   const gnd = state.pins.find(p => p.n === 0);
   let pins = state.pins.filter(p => p.n !== 0);
   while (pins.length < count) pins.push({ n: pins.length + 1, rows: [[]] });
-  // keep extra pins greyed out, in case user reverts package
+  // Keep extra pins WITH content greyed out, in case the user
+  // reverts to a bigger package; drop beyond-count pins with no
+  // content — empty strays must not ghost the editor (the same
+  // empty-pin rule canonicalizeState enforces on load/save).
   pins.forEach((p, i) => p.n = i + 1);
+  pins = pins.filter(p => p.n <= count || pinHasContent(p));
   state.pins = gnd ? [...pins, gnd] : pins;
 }
 const CP_FAMILY = { SOIC:{bodyW:3.9,span:6.0,margin:0.3,pitch:1.27,lead:0.45},

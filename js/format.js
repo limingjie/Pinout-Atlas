@@ -6,7 +6,7 @@
 // compatibility shim is migrateLegacyState(), used once to rescue a
 // pre-cleanup localStorage draft so work in progress is not lost; it
 // is not a file/link format and can be deleted next release.
-import { PACKAGES, DEFAULT_SETS, LEAD_COLORS, PKG_COLORS, MARKING_COLORS, pkgById, epOf, pitchMmOf } from "./data.js";
+import { PACKAGES, DEFAULT_SETS, LEAD_COLORS, PKG_COLORS, MARKING_COLORS, pkgById, epOf, pitchMmOf, pkgPinCount, pinHasContent } from "./data.js";
 import { THEMES } from "./themes.js";
 
 // subtitleGap appended (wire order in codec spacing6 is the first six;
@@ -626,6 +626,18 @@ export function canonicalizeState(input) {
   // it too). With a function/block it stays, greyed, data kept.
   if (!state.ep)
     state.pins = pins.filter(p => p.n !== 0 || p.rows.flat().length);
+  // Empty-pin cleanup (2026-12-23, Mingjie's principle): a pin
+  // beyond the package count with NO user content is dropped —
+  // stray empty entries (a file carrying empty pins to 43, or to
+  // 144) must not ghost the editor as greyed rows. A beyond-count
+  // pin WITH content is kept and renders greyed: it is the user's
+  // work, parked in case the package grows back after an accidental
+  // switch to a smaller package. Pin 0 and within-count pins are
+  // never dropped, empty or not.
+  const pinCount = pkgPinCount(state);
+  if (pinCount != null)
+    state.pins = state.pins.filter(p =>
+      p.n === 0 || p.n <= pinCount || pinHasContent(p));
   if (errs.length) fail(errs);
   return state;
 }

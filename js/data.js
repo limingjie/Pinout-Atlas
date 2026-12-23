@@ -128,10 +128,24 @@ export const epOf = pkg => !pkg?.ep ? null
       size: pkg.ep === "inherent" || pkg.ep === "varies" ? null : pkg.ep,
       varies: pkg.ep === "varies" };
 export const pkgById = id => PACKAGES.find(p => p.id === id) || PACKAGES[0];
-// Pins beyond the package count are kept greyed out in the editor in case
-// the user reverts to a bigger package; they must not affect the chart.
+// Pins beyond the package count WITH user content are kept greyed
+// out in the editor in case the user reverts to a bigger package;
+// they must not affect the chart. Beyond-count pins with NO content
+// are dropped instead (empty-pin cleanup, 2026-12-23: stray empty
+// entries must not ghost the editor) — canonicalizeState drops them
+// on load/save and the editor's resizePins drops them on a package
+// switch / pin-count change.
 export const pkgPinCount = state => state.pkg === "Custom"
   ? state.pkgCustom?.pins : pkgById(state.pkg)?.pins;
+// A pin is DEFINED (has content) when it carries anything the user
+// put there: any block in any row (function, badge, comment, spacer,
+// badgeSpacer, remap), a user gap (gap / gapSet / gapList), or a
+// custom display number (num). Anything else is an empty pin entry.
+export const pinHasContent = pin =>
+  (pin.rows || []).some(row => row.length > 0) ||
+  !!pin.gap || !!pin.gapSet ||
+  (Array.isArray(pin.gapList) && pin.gapList.length > 0) ||
+  pin.num != null;
 export const activePins = state => {
   const count = pkgPinCount(state);
   return (state.pins || []).filter(p => p.n === 0 || count == null || p.n <= count);

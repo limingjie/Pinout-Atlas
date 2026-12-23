@@ -1,7 +1,7 @@
 // Test harness: node tests/run.mjs  (no dependencies, Node >= 18)
 import assert from "node:assert";
 import fs from "node:fs";
-import { GENERIC_EXAMPLE, blankExample, PACKAGES, DEFAULT_SETS, blankPart, epOf, pkgById, chartSides, effGap, gapMM, defaultRightOrder, effectiveRightOrder } from "../js/data.js";
+import { GENERIC_EXAMPLE, blankExample, PACKAGES, DEFAULT_SETS, blankPart, epOf, pkgById, chartSides, effGap, gapMM, defaultRightOrder, effectiveRightOrder, activePins, pinHasContent } from "../js/data.js";
 import { canonicalizeState, toJsonV1, jsonV1Text, parseJsonV1, fromJsonV1, migrateLegacyState, parseNumText, fmtNum, stepNumText } from "../js/format.js";
 // Library parts are standalone JSON (the submission format); tests
 // load the same committed index + files the site loads, so a broken
@@ -3609,6 +3609,74 @@ await test("bundle: unify-move — one Pins-editor row-move model for every pack
     css.includes(".funcWrap{align-items:flex-start}") &&
     css.includes(".pinRows .fnRow .funcWrap .fnChip{height:22px;min-height:22px}"),
     "pin row geometry: left inset + pill alignment construction");
+});
+
+await test("bundle: empty-pin cleanup — beyond-count pins dropped only when empty (Mingjie 2026-12-23)", async () => {
+  // Mingjie's principle: "if user defined 30 pins but accidentally
+  // change to a 8 pin package, we should keep those pins and grey
+  // them out. However, we should not keep all empty pins like all
+  // the way to 144."
+  const fnPin = n => ({ n, rows: [[{ label: "P" + n, cat: "GPIO" }]] });
+  const emptyPin = n => ({ n, rows: [[]] });
+  const mkPart = (pkg, pins) => canonicalizeState({
+    ...structuredClone(GENERIC_EXAMPLE), pkg, pins });
+  assert.equal(pinHasContent(fnPin(1)), true, "function block = content");
+  assert.equal(pinHasContent(emptyPin(1)), false, "no blocks = empty");
+  // (a) 30 content pins, package switched 32 -> 8: pins 9-30 are
+  // KEPT (they render greyed); switching back makes all 30 live.
+  let s = mkPart("TQFP-32-5x5", Array.from({ length: 30 }, (_, i) => fnPin(i + 1)));
+  assert.equal(activePins(s).length, 30, "30 content pins live on TQFP-32");
+  s = canonicalizeState({ ...s, pkg: "DIP-8" });
+  assert.equal(s.pins.length, 30, "content pins 9-30 kept on DIP-8");
+  assert.equal(activePins(s).length, 8, "only 8 live on DIP-8 (rest greyed)");
+  s = canonicalizeState({ ...s, pkg: "TQFP-32-5x5" });
+  assert.equal(activePins(s).length, 30, "all 30 live again back on TQFP-32");
+  // (b) stray EMPTY pins numbered to 144 on a 32-pin package are
+  // dropped on load — canonicalize, file and share-link paths.
+  const stray = mkPart("TQFP-32-5x5",
+    [...Array.from({ length: 32 }, (_, i) => i % 3 ? fnPin(i + 1) : emptyPin(i + 1)),
+     ...Array.from({ length: 112 }, (_, i) => emptyPin(33 + i))]);
+  assert.equal(stray.pins.length, 32, "empty pins 33-144 dropped");
+  assert(!stray.pins.some(p => p.n > 32), "no pin entries beyond the count remain");
+  assert(!parseJsonV1(jsonV1Text(stray)).pins.some(p => p.n > 32),
+    "file round-trip keeps them dropped");
+  const raw = structuredClone(GENERIC_EXAMPLE); raw.pkg = "TQFP-32-5x5";
+  raw.pins = [...Array.from({ length: 32 }, (_, i) => fnPin(i + 1)),
+              ...Array.from({ length: 112 }, (_, i) => emptyPin(33 + i))];
+  const viaLink = await decodeState(await encodeState(raw));
+  assert(!viaLink.pins.some(p => p.n > 32), "share link drops empty strays");
+  // (c) empty pins WITHIN the count are untouched.
+  const within = mkPart("DIP-8", Array.from({ length: 8 }, (_, i) => emptyPin(i + 1)));
+  assert.equal(within.pins.length, 8, "within-count empty pins kept");
+  // (d) a beyond-count pin whose only content is a gap or a comment
+  // (or a gap override / custom number / spacer / badge) is KEPT.
+  for (const extra of [{ gap: { rows: 1, mm: 0 } }, { gapSet: { rows: 0, mm: 0 } },
+                       { gapList: [{ rows: 2, mm: 0 }] }, { num: "X" }]) {
+    const kept = mkPart("DIP-8", [...Array.from({ length: 8 }, (_, i) => fnPin(i + 1)),
+      { n: 9, rows: [[]], ...extra }]);
+    assert(kept.pins.some(p => p.n === 9),
+      "pin 9 with only " + Object.keys(extra)[0] + " kept");
+  }
+  for (const blk of [{ comment: "note" }, { spacer: true }, { badgeSpacer: true },
+                     { badge: "G", cat: "Ground" },
+                     { label: "F", cat: "GPIO", kind: "r" }]) {
+    const kept = mkPart("DIP-8", [...Array.from({ length: 8 }, (_, i) => fnPin(i + 1)),
+      { n: 9, rows: [[blk]] }]);
+    assert(kept.pins.some(p => p.n === 9),
+      "pin 9 with only a " + Object.keys(blk)[0] + " kept");
+  }
+  // (e) Pin 0 is exempt from the drop.
+  const withEp = mkPart("SOP-8", [...Array.from({ length: 8 }, (_, i) => fnPin(i + 1)),
+    { n: 0, rows: [[{ label: "GND", cat: "Ground" }]] }, emptyPin(40)]);
+  assert(withEp.pins.some(p => p.n === 0), "Pin 0 kept");
+  assert(!withEp.pins.some(p => p.n === 40), "empty stray beside Pin 0 still dropped");
+  // Editor side: resizePins (the package-switch / count-change
+  // funnel) applies the same rule, so the drop holds live in the
+  // editor, not only on load/save.
+  const app = fs.readFileSync(new URL("../js/app.js", import.meta.url), "utf8");
+  const rz = app.slice(app.indexOf("function resizePins"), app.indexOf("const CP_FAMILY"));
+  assert(rz.includes("pinHasContent(p)") && rz.includes("p.n <= count"),
+    "resizePins drops beyond-count empty pins on a switch");
 });
 
 console.log(`\n${passed} passed, ${failed} failed`);
