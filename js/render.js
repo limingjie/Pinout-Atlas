@@ -475,6 +475,11 @@ export function renderSVG(state, opts = {}) {
   const hdr = pkg.header || null;
   const img = state.image || null;
   const replace = img?.mode === "replace";
+  // Image package type (pkgCustom.type "IMG"): a board photo over a
+  // normally drawn Custom package — body width comes from the
+  // Length x Width aspect like the header formula, and the drawn
+  // body stays under the photo (see the replace branch below).
+  const isImg = state.pkg === "Custom" && state.pkgCustom?.type === "IMG";
   const isQFN = pkg.sides === 4 || ["QFN","QFP"].includes(pkg.id);
   const active = activePins(state);
   const numbered = active.filter(p => p.n !== 0);
@@ -625,7 +630,7 @@ export function renderSVG(state, opts = {}) {
   // package body aligns with the pin-band edges, width even for exact centre
   const pkgTop = bandTop, pkgBot = bandBottom;
   const pkgW = 2 * Math.round((isQFN ? Math.max(420, qfnSd * 95)
-    : replace ? Math.max(420, Math.min(900, (pkgBot - pkgTop) * 0.72))
+    : replace ? Math.max(420, Math.min(900, (pkgBot - pkgTop) * (isImg ? (_bw / Math.max(_bl, .1)) : 0.72)))
     : hdr ? Math.max(120, Math.min(260, (pkgBot - pkgTop) * (_bw / Math.max(_bl, .1))))
     : Math.max(150, Math.min(300, (pkgBot - pkgTop) * (_bw / Math.max(_bl, .1))))) / 2);
   let pkgX = W/2 - pkgW/2;
@@ -938,7 +943,11 @@ export function renderSVG(state, opts = {}) {
       (img?.mode === "overlay" ? imageEl(img, pkgX, pkgTop, pkgW, pkgBot - pkgTop) : "") +
       (img?.marking === "hidden" ? "" : silkText));
   } else if (replace) {
-    out.push(imageEl(img, pkgX - stubW, pkgTop, pkgW + stubW * 2, pkgBot - pkgTop) +
+    // Image package type keeps the drawn body under the photo (pins
+    // come from the Custom dimensions like any Custom package);
+    // other Replace states keep the photo-only look.
+    out.push((isImg ? bodyShape : "") +
+      imageEl(img, pkgX - stubW, pkgTop, pkgW + stubW * 2, pkgBot - pkgTop) +
       (img.marking === "hidden" ? "" : silkText));
   } else if (img?.mode === "overlay") {
     // Transparent artwork ON the drawn body (own silkscreen /

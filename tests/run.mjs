@@ -1,7 +1,7 @@
 // Test harness: node tests/run.mjs  (no dependencies, Node >= 18)
 import assert from "node:assert";
 import fs from "node:fs";
-import { GENERIC_EXAMPLE, PACKAGES, DEFAULT_SETS, blankPart, epOf, pkgById, chartSides } from "../js/data.js";
+import { GENERIC_EXAMPLE, PACKAGES, DEFAULT_SETS, blankPart, epOf, pkgById, chartSides, effGap } from "../js/data.js";
 import { canonicalizeState, toJsonV1, jsonV1Text, parseJsonV1, fromJsonV1, migrateLegacyState } from "../js/format.js";
 // Examples are standalone JSON (the submission format); tests load the
 // same files the site loads, so a broken submission fails here.
@@ -1554,7 +1554,7 @@ await test("bundle: gap is a type in the block popup (after Newline)", () => {
   assert(js.includes("grp.pins[grp.pins.indexOf(pin) + 1]"),
     "gap lands on the following pin in its group");
   assert(js.includes('if (type === "gap") {') &&
-    js.includes("nextPin.gap = { rows, pt }") &&
+    js.includes("setGapTotal(nextPin, { rows, pt })") &&
     js.includes('if (type === "gap") return false'),
     "commit writes the gap on Done; outside click never commits a gap");
   // settings row reuses the gap row's controls; sample is a row miniature
@@ -1569,6 +1569,90 @@ await test("bundle: gap is a type in the block popup (after Newline)", () => {
   // popup widened exactly to the 7-type row (measured in Playwright)
   assert(css.includes(".blockPopup{width:438px"),
     "block popup width fits all 7 types with no slack");
+});
+
+await test("bundle: Image package type + built-in gaps surface in the editor", () => {
+  const js = fs.readFileSync(new URL("../js/app.js", import.meta.url), "utf8");
+  const html = fs.readFileSync(new URL("../index.html", import.meta.url), "utf8");
+  const rend = fs.readFileSync(new URL("../js/render.js", import.meta.url), "utf8");
+  // (A) Image is a package TYPE whose only variant is Custom
+  assert(js.includes('"Header", "Image"') && js.includes('type === "Image"') &&
+    js.includes('IMG:"Image"') && js.includes('Image:"IMG"') &&
+    js.includes("IMG:{bodyW:50,span:50"), "Image type plumbing (list, variants, maps, auto family)");
+  assert(rend.includes('state.pkgCustom?.type === "IMG"') &&
+    rend.includes("(isImg ? bodyShape : \"\")"),
+    "IMG render: aspect from Length x Width, body drawn under photo");
+  assert(html.includes("Centre &amp; Fit") &&
+    js.includes('fit: "contain", scale: 1, offsetX: 0, offsetY: 0, ptX: 0, ptY: 0'),
+    "Centre & Fit restores the centred contain default");
+  // IMG survives JSON + codec round-trips
+  const imgState = canonicalizeState({ part: "Board", pkg: "Custom",
+    pkgCustom: { pins: 4, bodyW: 53.4, bodyL: 68.6, span: 53.4, pitch: 2.54,
+      lead: 0.64, type: "IMG" },
+    pins: [1,2,3,4].map(n => ({ n, rows: [[]] })), sets: [] });
+  assert.equal(imgState.pkgCustom.type, "IMG", "IMG is a valid custom type");
+  assert.deepEqual(unpack(pack(imgState)).pkgCustom, imgState.pkgCustom,
+    "IMG pkgCustom codec round-trip");
+  // Arduino example migrated to Image/Custom, alignment re-solved
+  const ard = byPart("Arduino Uno");
+  assert.equal(ard.pkgCustom.type, "IMG");
+  assert.equal(ard.image.fit, "contain");
+  assert.deepEqual([ard.image.scale, ard.image.ptX, ard.image.ptY], [1.732, 73, -531],
+    "arduino re-solved for contain fit");
+  { // socket Ys land on lead Ys (fractions from the photo, measured
+    // against the previous verified solve); X is centred-symmetric
+    const svg = renderSVG(ard);
+    const leadYs = Object.fromEntries(svg.match(/data-lead-y="([^"]+)"/)[1]
+      .split(",").map(e => e.split(":").map(Number)).map(([n, y]) => [n, y]));
+    const m = svg.match(/<image data-ic-image="replace"[^>]* x="([\d.-]+)" y="([\d.-]+)" width="([\d.-]+)" height="([\d.-]+)"/);
+    const [ex, ey, ew, eh] = m.slice(1).map(Number);
+    const k = Math.min(ew / 576, eh / 812), bh = 812 * k, by = ey + (eh - bh) / 2;
+    const fy = { 15: 0.35602, 24: 0.65014, 25: 0.70930, 32: 0.93834,
+                 1: 0.46217, 8: 0.69102, 9: 0.76302, 14: 0.92645 };
+    for (const [n, f] of Object.entries(fy))
+      assert(Math.abs(by + f * bh - leadYs[n]) <= 2,
+        `arduino pin ${n} socket Y within 2 units of its lead Y`);
+  }
+  // (B) gap totals: gapSet overrides, zero suppresses a built-in
+  const sot = pkgById("SOT-23-3");
+  assert.deepEqual(effGap(sot, { n: 3 }), { rows: 1, pt: 0 }, "built-in surfaces as total");
+  assert.deepEqual(effGap(sot, { n: 3, gapSet: { rows: 0, pt: 0 } }), { rows: 0, pt: 0 },
+    "gapSet 0/0 suppresses the built-in gap");
+  assert.deepEqual(effGap(sot, { n: 2, gapSet: { rows: 2, pt: 7 } }), { rows: 2, pt: 7 },
+    "gapSet replaces built-in + user for that pin");
+  assert.deepEqual(effGap(sot, { n: 3, gap: { rows: 1, pt: 5 } }), { rows: 2, pt: 5 },
+    "addition model still applies without an override");
+  // gapSet survives JSON (kept at 0/0) + codec slot 17
+  const gs = canonicalizeState({ part: "Q", pkg: "SOT-23-3",
+    pins: [{ n: 1, rows: [[]] }, { n: 2, rows: [[]] },
+           { n: 3, rows: [[]], gapSet: { rows: 0, pt: 0 } }], sets: [] });
+  assert.deepEqual(gs.pins[2].gapSet, { rows: 0, pt: 0 }, "gapSet 0/0 kept by canonicalize");
+  assert.deepEqual(unpack(pack(gs)).pins[2].gapSet, { rows: 0, pt: 0 },
+    "gapSet codec round-trip (slot 17)");
+  const gs2 = canonicalizeState({ part: "Q", pkg: "SOT-23-3",
+    pins: [{ n: 1, rows: [[]] }, { n: 2, rows: [[]], gapSet: { rows: 3, pt: -12 } },
+           { n: 3, rows: [[]] }], sets: [] });
+  assert.deepEqual(unpack(pack(gs2)).pins[1].gapSet, { rows: 3, pt: -12 },
+    "gapSet values codec round-trip");
+  // deleting SOT-23-3's right built-in gap moves pin 3 to the top row
+  const sotState = blankPart("SOT-23-3");
+  const leadY = s => Object.fromEntries(renderSVG(s).match(/data-lead-y="([^"]+)"/)[1]
+    .split(",").map(e => e.split(":").map(Number)).map(([n, y]) => [n, y]));
+  const before = leadY(sotState);
+  sotState.pins.find(p => p.n === 3).gapSet = { rows: 0, pt: 0 };
+  const after = leadY(sotState);
+  assert(after[3] < before[3] && after[3] === after[1],
+    "pin 3 joins the top row once its built-in gap is overridden to 0");
+  // editor presents totals everywhere (rows, drag, popup)
+  assert(js.includes("const gapTotalOf") && js.includes("const setGapTotal") &&
+    js.includes("if (gt.rows || gt.pt) wrap.appendChild(gapRowEl(pin, item.key))") &&
+    js.includes("setGapTotal(pin, { rows: 0, pt: 0 })"),
+    "Pins editor gap rows show + write effective totals");
+  // greyed beyond-count rows carry the inert grip too (Pin 0 rule),
+  // on pin rows and gap rows alike — identical column geometry
+  assert(js.includes("is beyond the package pin count") &&
+    js.includes("cannot be dragged here"),
+    "beyond-count rows render the greyed inert grip");
 });
 
 console.log(`\n${passed} passed, ${failed} failed`);

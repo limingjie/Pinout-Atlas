@@ -8,6 +8,9 @@
 // Slot 16 (appended 2026-12-22 grip/side-order bundle, omitted when
 // absent): sideOrder = [[left pin numbers], [right pin numbers]] —
 // the user's row-drag order override for package-defined sides.
+// Slot 17 (appended 2026-12-22 gap-total bundle, omitted when no
+// pin carries one): gapSet extras = [[pinIndex, rows, pt], ...] —
+// per-pin TOTAL gap overrides (replace built-in + user gap).
 // Slots 14/15 (appended 2026-12-22 image-gap bundle, omitted when
 // empty): pinExtras = [[pinIndex, gapRows, gapPt, numOr0], ...] for
 // pins carrying a gap {rows, pt} or a custom display num; imageExt =
@@ -162,6 +165,17 @@ export function pack(input) {
     while (tuple.length < 16) tuple.push(tuple.length === 12 ? "" : 0);
     tuple.push(state.sideOrder.map(s => [...s]));
   }
+  // Slot 17 (appended 2026-12-22 gap-total bundle, omitted when no
+  // pin carries one): gapSet extras = [[pinIndex, rows, pt], ...] —
+  // per-pin TOTAL gap overrides (see effGap in data.js).
+  const gapSetExtras = [];
+  state.pins.forEach((p, i) => {
+    if (p.gapSet) gapSetExtras.push([i, p.gapSet.rows || 0, p.gapSet.pt || 0]);
+  });
+  if (gapSetExtras.length) {
+    while (tuple.length < 17) tuple.push(tuple.length === 12 ? "" : 0);
+    tuple.push(gapSetExtras);
+  }
   return tuple;
 }
 
@@ -169,8 +183,8 @@ const bad = msg => { throw new Error(`This share link is damaged or uses unsuppo
 const isNum = v => typeof v === "number" && Number.isFinite(v);
 
 export function unpack(a) {
-  if (!Array.isArray(a) || a.length < 11 || a.length > 17) bad("tuple length");
-  const [part, pkg, marking, logo, spec, view, style, flags, setsRaw, pkgCustomRaw, pinsRaw, pinNumbers, subtitle, imageRaw, pinExtras, imageExt, sideOrderRaw] = a;
+  if (!Array.isArray(a) || a.length < 11 || a.length > 18) bad("tuple length");
+  const [part, pkg, marking, logo, spec, view, style, flags, setsRaw, pkgCustomRaw, pinsRaw, pinNumbers, subtitle, imageRaw, pinExtras, imageExt, sideOrderRaw, gapSetRaw] = a;
   if (subtitle != null && typeof subtitle !== "string") bad("subtitle");
   if (typeof part !== "string" || typeof pkg !== "string" ||
       !Array.isArray(marking) || marking.some(x => typeof x !== "string") ||
@@ -291,6 +305,19 @@ export function unpack(a) {
         bad("pin extras");
       if (e[1] || e[2]) pins[e[0]].gap = { rows: e[1], pt: e[2] };
       if (e[3] !== 0) pins[e[0]].num = e[3];
+    }
+  }
+  // Slot 17: per-pin total gap overrides (kept even at 0/0 — zero
+  // suppresses a package built-in gap for that pin).
+  if (gapSetRaw != null && gapSetRaw !== 0) {
+    if (!Array.isArray(gapSetRaw)) bad("gap set extras");
+    for (const e of gapSetRaw) {
+      if (!Array.isArray(e) || e.length !== 3 || !Number.isInteger(e[0]) ||
+          e[0] < 0 || e[0] >= pins.length ||
+          !Number.isInteger(e[1]) || e[1] < 0 || e[1] > 99 ||
+          !isNum(e[2]) || Math.abs(e[2]) > 400)
+        bad("gap set extras");
+      pins[e[0]].gapSet = { rows: e[1], pt: e[2] };
     }
   }
   // Slot 16: user side-order override for package-defined sides.

@@ -1,4 +1,4 @@
-import { PACKAGES, pkgById, epOf, DEFAULT_SETS, GENERIC_EXAMPLE, activePins, pkgPinCount } from "./data.js";
+import { PACKAGES, pkgById, epOf, DEFAULT_SETS, GENERIC_EXAMPLE, activePins, pkgPinCount, effGap } from "./data.js";
 import { renderSVG, renderPackagePreview, editorSides, pkgOf, LEAD_COLORS, PKG_COLORS, MARKING_COLORS } from "./render.js";
 import { encodeState, decodeState } from "./codec.js";
 import { canonicalizeState, jsonV1Text, parseJsonV1, migrateLegacyState, DEFAULT_SPACING, headerPreset } from "./format.js";
@@ -1052,9 +1052,12 @@ function openBlockPopup(pin, ri, ci, block, anchor, startType, initLabel) {
     // Gap settings row: the SAME controls as the gap row in the Pins
     // list (Gap label, Rows number input, pt number input — native
     // steppers, same clamps), prefilled from the following pin's
-    // existing gap when there is one (so the popup also edits it).
+    // EFFECTIVE total gap when there is one (built-in + user, or
+    // its override — so the popup also edits built-in gaps).
     const gapRow = document.createElement("div"); gapRow.className = "popGapRow";
-    const gapInit = nextPin?.gap || { rows: 1, pt: 0 };
+    const nextTotal = nextPin ? gapTotalOf(nextPin) : null;
+    const gapInit = nextTotal && (nextTotal.rows || nextTotal.pt)
+      ? nextTotal : { rows: 1, pt: 0 };
     const gapLbl = document.createElement("span"); gapLbl.className = "gapLbl";
     gapLbl.textContent = "Gap";
     const mkGapNum = (val, label) => {
@@ -1110,8 +1113,7 @@ function openBlockPopup(pin, ri, ci, block, anchor, startType, initLabel) {
         if (nextPin) {
           const rows = Math.max(0, Math.min(99, Math.round(+gapRowsInp.value || 0)));
           const pt = Math.max(-400, Math.min(400, Math.round(+gapPtInp.value || 0)));
-          if (!rows && !pt) delete nextPin.gap;
-          else nextPin.gap = { rows, pt };
+          setGapTotal(nextPin, { rows, pt }); // writes the TOTAL (override when built-in)
           if (block) pin.rows[ri].splice(ci, 1);
           caret = { pin: nextPin.n, ri: 0, ci: 0, side: "func" };
         }
@@ -1280,6 +1282,21 @@ function pkgDefinedSides() {
   const p = pkgOf(state);
   return !!(p.sidePins || p.header);
 }
+// One gap TOTAL per pin in the editor (effGap in data.js): a
+// package built-in gap (pkgGap, e.g. SOT-23-3's middle pin) and a
+// user gap present as ONE row showing the total — never a hidden
+// pkg+user addition the user cannot see. Editing writes the total
+// back as a per-pin override (pin.gapSet) when the pin has a
+// built-in gap, so what the editor shows is always exactly what
+// the chart draws.
+const gapTotalOf = pin => effGap(pkgOf(state), pin);
+const setGapTotal = (pin, t) => {
+  const builtIn = pkgOf(state)?.pkgGap?.[pin.n] || 0;
+  if (builtIn) { pin.gapSet = { rows: t.rows || 0, pt: t.pt || 0 }; delete pin.gap; }
+  else { delete pin.gapSet;
+    if (t.rows || t.pt) pin.gap = { rows: t.rows || 0, pt: t.pt || 0 };
+    else delete pin.gap; }
+};
 function commitRowDrag(wrap) {
   const itemsOf = key => [...wrap.querySelectorAll(
     `.pinCard[data-group="${key}"]`)].map(c => c.classList.contains("gapCard")
@@ -1287,37 +1304,48 @@ function commitRowDrag(wrap) {
   const L = itemsOf("L"), R = itemsOf("R");
   if (!L.length && !R.length) return;
   const byN = n => state.pins.find(p => p.n === n);
-  // Gaps first: clear each side's gaps, then reassign by item walk —
-  // a gap card's settings land on the next pin card in its group
-  // (a trailing gap card lands on the group's last pin).
+  // Gaps first, in TOTALS (gapTotalOf): each gap card transports
+  // its USER part (total minus its owner's built-in rows); landing
+  // on a pin writes built-in(that pin) + user part as the new
+  // total via setGapTotal. Clear each side's gap fields, reassign
+  // by item walk — a gap card's settings land on the next pin card
+  // in its group (a trailing gap card merges into the group's last
+  // pin). A pin whose gap card moved away and got nothing keeps NO
+  // gap: setGapTotal(0) suppresses a built-in that would resurrect.
   const applyGaps = items => {
+    const pkg = pkgOf(state);
+    const builtInOf = p => pkg?.pkgGap?.[p.n] || 0;
     const settings = new Map();
     for (const it of items) if (it.gapFor != null) {
       const owner = byN(it.gapFor);
-      if (owner?.gap) settings.set(it.gapFor, owner.gap);
+      if (owner) { const t = gapTotalOf(owner);
+        settings.set(it.gapFor, { rows: t.rows - builtInOf(owner), pt: t.pt || 0 }); }
     }
     const sidePins = items.filter(i => i.n != null)
       .map(i => byN(i.n)).filter(Boolean);
-    for (const p of sidePins) delete p.gap;
+    for (const p of sidePins) { delete p.gap; delete p.gapSet; }
     let pending = null, lastPin = null;
+    const assigned = new Set();
     for (const it of items) {
       if (it.gapFor != null) {
         if (settings.has(it.gapFor)) pending = settings.get(it.gapFor);
         continue;
       }
       const p = byN(it.n); if (!p) continue;
-      if (pending) { p.gap = pending; pending = null; }
+      if (pending) {
+        setGapTotal(p, { rows: builtInOf(p) + pending.rows, pt: pending.pt });
+        assigned.add(p.n); pending = null;
+      }
       lastPin = p;
     }
     if (pending && lastPin) {
-      if (!lastPin.gap) lastPin.gap = pending;
-      else {
-        const merged = { rows: (lastPin.gap.rows || 0) + (pending.rows || 0),
-                         pt: (lastPin.gap.pt || 0) + (pending.pt || 0) };
-        if (merged.rows || merged.pt) lastPin.gap = merged;
-        else delete lastPin.gap;
-      }
+      const cur = gapTotalOf(lastPin);
+      setGapTotal(lastPin, { rows: (cur.rows || 0) + pending.rows,
+                             pt: (cur.pt || 0) + pending.pt });
+      assigned.add(lastPin.n);
     }
+    for (const n of settings.keys())
+      if (!assigned.has(n)) { const p = byN(n); if (p) setGapTotal(p, { rows: 0, pt: 0 }); }
   };
   applyGaps(L); applyGaps(R);
   const pinSeq = items => items.filter(i => i.n != null).map(i => i.n);
@@ -1378,11 +1406,17 @@ function buildPins() {
   const gapRowEl = (pin, key) => {
     // A gap row is a NORMAL pin row (same .pinCard shell, height,
     // zebra, padding) whose content holds settings instead of
-    // functions/badges: Rows stepper, pt field, x delete. It is a
-    // drag item in its side group exactly like a pin row — same
-    // grip; dragging it moves the gap within the side and the
+    // functions/badges: Rows stepper, pt field, x delete. It shows
+    // the pin's EFFECTIVE total gap — including rows that exist
+    // only because of a package built-in gap (pkgGap, e.g.
+    // SOT-23-3's middle pin), visually identical to user gap rows,
+    // in the correct side group and position. Editing or deleting
+    // writes the TOTAL back (setGapTotal): the row always shows
+    // exactly what the chart draws, no hidden pkg+user addition.
+    // It is a drag item in its side group exactly like a pin row —
+    // same grip; dragging it moves the gap within the side and the
     // Rows/pt settings travel with it.
-    const g = pin.gap, row = document.createElement("div");
+    const g = gapTotalOf(pin), row = document.createElement("div");
     row.className = "pinCard gapCard"; row.dataset.n = pin.n;
     row.dataset.gapFor = pin.n;
     if (key === "L" || key === "R") {
@@ -1393,6 +1427,14 @@ function buildPins() {
       grip.dataset.tip = "Drag to move this gap within its side";
       row.appendChild(grip);
       armCardDrag(wrap, row, grip);
+    } else if (editorSides(state)) {
+      // Ungrouped gap row in a grouped list: inert greyed grip, so
+      // it aligns with the pin rows (same rule as Pin 0 / greyed
+      // beyond-count pin rows).
+      const gripX = document.createElement("span");
+      gripX.className = "pinGrip pinGripOff"; gripX.textContent = "⠿";
+      gripX.setAttribute("aria-label", `Gap before pin ${pin.n} cannot be dragged here`);
+      row.appendChild(gripX);
     }
     const lbl = document.createElement("span"); lbl.className = "gapLbl";
     lbl.textContent = "Gap";
@@ -1403,19 +1445,17 @@ function buildPins() {
       inp.addEventListener("change", () => fn(inp.value));
       return inp; };
     const rowsInp = mkNum(g.rows || 0, v => {
-      g.rows = Math.max(0, Math.min(99, Math.round(+v || 0)));
-      if (!g.rows && !g.pt) delete pin.gap;
+      setGapTotal(pin, { rows: Math.max(0, Math.min(99, Math.round(+v || 0))), pt: g.pt || 0 });
       buildPins(); render(); }, `Gap rows before pin ${pin.n}`);
     const rowsLbl = document.createElement("span"); rowsLbl.textContent = "rows";
     const ptInp = mkNum(g.pt || 0, v => {
-      g.pt = Math.max(-400, Math.min(400, Math.round(+v || 0)));
-      if (!g.rows && !g.pt) delete pin.gap;
+      setGapTotal(pin, { rows: g.rows || 0, pt: Math.max(-400, Math.min(400, Math.round(+v || 0))) });
       buildPins(); render(); }, `Gap pt before pin ${pin.n}`);
     const ptLbl = document.createElement("span"); ptLbl.textContent = "pt";
     const rm = document.createElement("button"); rm.type = "button";
     rm.textContent = "×";
     rm.setAttribute("aria-label", `Remove gap before pin ${pin.n}`);
-    rm.addEventListener("click", () => { delete pin.gap; buildPins(); render(); });
+    rm.addEventListener("click", () => { setGapTotal(pin, { rows: 0, pt: 0 }); buildPins(); render(); });
     row.append(lbl, rowsInp, rowsLbl, ptInp, ptLbl, rm);
     if (Math.abs(g.pt || 0) > halfPitch) {
       const w = document.createElement("span"); w.className = "gapWarn";
@@ -1453,7 +1493,8 @@ function buildPins() {
     if (pin.n === 0 && !state.ep) {
       card.classList.add("pinInactive");
     }
-    if (pin.gap && pin.n !== 0) wrap.appendChild(gapRowEl(pin, item.key));
+    if (pin.n !== 0) { const gt = gapTotalOf(pin);
+      if (gt.rows || gt.pt) wrap.appendChild(gapRowEl(pin, item.key)); }
     const num = document.createElement("div"); num.className = "pinNum";
     const numInp = document.createElement("input");
     numInp.className = "pinNumInput" +
@@ -1492,6 +1533,15 @@ function buildPins() {
       grip.dataset.tip = "Drag to reorder within this side";
       card.appendChild(grip);
       armCardDrag(wrap, card, grip);
+    } else if (editorSides(state)) {
+      // Ungrouped rows in a grouped list (pins beyond the package
+      // count, shown greyed): same grip, greyed out and inert like
+      // Pin 0's, so their number/blocks share the exact column
+      // geometry of the active rows instead of shifting left.
+      const gripX = document.createElement("span");
+      gripX.className = "pinGrip pinGripOff"; gripX.textContent = "⠿";
+      gripX.setAttribute("aria-label", `Pin ${pin.n} is beyond the package pin count`);
+      card.appendChild(gripX);
     }
     card.append(num, rowsWrap);
     // No hover "Gap" action here: gaps are inserted from the row's
@@ -1780,7 +1830,7 @@ function buildEditor() {
   $("part").value = state.part;
   $("subtitle").value = state.subtitle || "";
   const curType = state.pkg === "Custom"
-    ? ({SOIC:"SOIC",DIP:"DIP",QFN:"QFN",SOT:"SOT",QFP:"QFP",LQFP:"LQFP",TQFP:"TQFP",HDR:"Header"}[state.pkgCustom?.type] || "SOIC")
+    ? ({SOIC:"SOIC",DIP:"DIP",QFN:"QFN",SOT:"SOT",QFP:"QFP",LQFP:"LQFP",TQFP:"TQFP",HDR:"Header",IMG:"Image"}[state.pkgCustom?.type] || "SOIC")
     : pkgById(state.pkg).type;
   $("pkgType").value = curType;
   fillPkgVariants(curType, state.pkgCustom?.header
@@ -1829,7 +1879,8 @@ const CP_FAMILY = { SOIC:{bodyW:3.9,span:6.0,margin:0.3,pitch:1.27,lead:0.45},
   DIP:{bodyW:6.35,span:7.62,margin:1.2,pitch:2.54,lead:0.5},
   QFN:{bodyW:4,span:4,margin:0.6,pitch:0.4,lead:0.2},
   SOT:{bodyW:1.6,span:2.8,margin:0.5,pitch:0.95,lead:0.4},
-  QFP:{bodyW:10,span:12,margin:0.3,pitch:0.5,lead:0.22} };
+  QFP:{bodyW:10,span:12,margin:0.3,pitch:0.5,lead:0.22},
+  IMG:{bodyW:50,span:50,margin:2.5,pitch:2.54,lead:0.64} };
 const snapPins = (n, type) => ["QFN","QFP"].includes(type)
   ? Math.max(8, Math.round(n / 4) * 4) : Math.max(4, Math.round(n / 2) * 2);
 const CP_AUTO_KEYS = ["pitch","lead","bodyL","bodyW","span"];
@@ -1867,7 +1918,7 @@ function syncCustomPkg() {
   $("customPkg").hidden = !custom || isHdr;
   if (isHdr) return;
   if (custom) {
-    const shape = ({DIP:"DIP",QFN:"QFN",SOT:"SOT",LQFP:"QFP",TQFP:"QFP",Header:"HDR"})[$("pkgType").value] || "SOIC";
+    const shape = ({DIP:"DIP",QFN:"QFN",SOT:"SOT",LQFP:"QFP",TQFP:"QFP",Header:"HDR",Image:"IMG"})[$("pkgType").value] || "SOIC";
     if (state.pkgCustom && state.pkgCustom.type !== shape) {
       state.pkgCustom.type = shape;
       const f = CP_FAMILY[shape];
@@ -1880,7 +1931,7 @@ function syncCustomPkg() {
       const p = pkgById(prevPkg || "SOP-8"), _n = s => parseFloat(String(s).match(/[\d.]+/)?.[0] || 0);
       const nums = String(p.body).match(/[\d.]+/g).map(Number);
       state.pkgCustom = { pins: p.pins,
-        type: ({DIP:"DIP",QFN:"QFN",SOT:"SOT",LQFP:"QFP",TQFP:"QFP",Header:"HDR"})[$("pkgType").value] || "SOIC",
+        type: ({DIP:"DIP",QFN:"QFN",SOT:"SOT",LQFP:"QFP",TQFP:"QFP",Header:"HDR",Image:"IMG"})[$("pkgType").value] || "SOIC",
         bodyW: nums[0], bodyL: nums[1] || nums[0], span: _n(p.span) || nums[0],
         pitch: _n(p.pitch), lead: _n(p.lead), auto: [] };
     }
@@ -2169,10 +2220,15 @@ document.addEventListener("scroll", e => {
 }, true);
 
 /* ---------- Controls ---------- */
-const PKG_TYPES = [...new Set([...PACKAGES.map(p => p.type), "Header"])].sort((x,y)=>x.localeCompare(y,undefined,{numeric:true}));
+const PKG_TYPES = [...new Set([...PACKAGES.map(p => p.type), "Header", "Image"])].sort((x,y)=>x.localeCompare(y,undefined,{numeric:true}));
 for (const t of PKG_TYPES) $("pkgType").add(new Option(t, t));
 function fillPkgVariants(type, keep) {
   $("pkg").innerHTML = "";
+  if (type === "Image") {
+    // Image type: geometry is always user-defined — Custom only.
+    $("pkg").add(new Option("Custom…", "Custom"));
+    return;
+  }
   if (type === "Header") {
     for (const [r, n] of [[2,8],[1,8],[2,20],[1,6],[2,40]])
       $("pkg").add(new Option(`HDR-${r}x${n} (${r*n} pins)`, `HDR-${r}x${n}`));
@@ -3078,6 +3134,16 @@ $("imgFile").addEventListener("change", async e => {
         $("status").textContent = "Opaque image in Overlay mode — transparent background works best for silkscreen/internal artwork, or switch to Replace.";
     }
     state.image.data = data;
+    if (state.pkgCustom?.type === "IMG") {
+      // Image package: a board photo starts centred + auto-fit
+      // (contain) inside the body box — Scale 100% is that fit,
+      // offsets 0; the user adjusts from there (Centre & Fit
+      // restores it). While scale/offsets stay untouched, Length /
+      // Width edits re-fit it (the renderer fits the current box);
+      // once adjusted, the values are the user's and stay put.
+      Object.assign(state.image, { mode: "replace", fit: "contain",
+        scale: 1, offsetX: 0, offsetY: 0, ptX: 0, ptY: 0 });
+    }
     syncImageCfg(); render();
   } catch (err) { $("status").textContent = "Image upload failed: " + err.message; }
 });
@@ -3108,7 +3174,7 @@ for (const id of ["imgPtX", "imgPtY", "imgScalePct"])
     e.target.dispatchEvent(new Event("input", { bubbles: true }));
   });
 $("imgReset").addEventListener("click", () =>
-  updateImage({ scale: 1, offsetX: 0, offsetY: 0, ptX: 0, ptY: 0 }));
+  updateImage({ fit: "contain", scale: 1, offsetX: 0, offsetY: 0, ptX: 0, ptY: 0 }));
 $("imgFlip").addEventListener("change", e => updateImage({ flip: e.target.checked }));
 // Drag the photo itself = coarse move in pt; wheel over it = scale.
 // Both write back into the precise Scale/Offset fields (updateImage

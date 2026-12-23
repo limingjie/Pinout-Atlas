@@ -15,7 +15,7 @@ import { THEMES } from "./themes.js";
 // is present, title baseline -> pinout when it is empty (zero height).
 export const SPACING_KEYS = ["top", "bottom", "side", "titleGap", "footerGap", "legendSpecGap", "subtitleGap"];
 export const DEFAULT_SPACING = { top: 50, bottom: 50, side: 50, titleGap: 50, footerGap: 50, legendSpecGap: 25, subtitleGap: 20 };
-export const CUSTOM_PKG_TYPES = ["SOIC", "DIP", "QFN", "SOT", "QFP", "HDR"];
+export const CUSTOM_PKG_TYPES = ["SOIC", "DIP", "QFN", "SOT", "QFP", "HDR", "IMG"];
 // Pin header/socket presets by pitch: square post (head), socket slot
 // opening, strip width per row, heights. Every field stays editable.
 export const HEADER_PRESETS = {
@@ -382,6 +382,21 @@ export function canonicalizeState(input) {
             out.gap = { rows: rows || 0, pt: Math.round(pt * 10) / 10 || 0 };
         }
       }
+      // Total gap override (editor's single-total model): replaces
+      // the package built-in gap + user gap for this pin. Kept even
+      // at 0/0 — zero is how a built-in gap is suppressed per pin.
+      if (pin.gapSet != null) {
+        if (!isObj(pin.gapSet)) errs.push(`Pin ${pin.n}: "gapSet" must be an object {rows, pt}.`);
+        else {
+          const rows = pin.gapSet.rows ?? 0, pt = pin.gapSet.pt ?? 0;
+          if (!Number.isInteger(rows) || rows < 0 || rows > 99)
+            errs.push(`Pin ${pin.n}: "gapSet.rows" must be an integer 0-99.`);
+          if (typeof pt !== "number" || !Number.isFinite(pt) || Math.abs(pt) > 400)
+            errs.push(`Pin ${pin.n}: "gapSet.pt" must be a number within ±400.`);
+          if (Number.isInteger(rows) && Math.abs(pt) <= 400)
+            out.gapSet = { rows: rows || 0, pt: Math.round(pt * 10) / 10 || 0 };
+        }
+      }
       // Custom display number: free text (<= 3 chars) shown in the
       // pin's circle instead of n; "" = unnumbered (empty circle).
       // Duplicates are allowed (flagged in the editor, never blocked).
@@ -522,8 +537,9 @@ export function fromJsonV1(obj) {
   if (Array.isArray(obj.sets)) obj.sets.forEach((s, i) =>
     unknownKeys(s, ["name", "bg", "fg"], `sets[${i}]`, errs));
   if (Array.isArray(obj.pins)) obj.pins.forEach((pin, pi) => {
-    unknownKeys(pin, ["n", "rows", "gap", "num"], `pins[${pi}]`, errs);
+    unknownKeys(pin, ["n", "rows", "gap", "num", "gapSet"], `pins[${pi}]`, errs);
     unknownKeys(pin?.gap, ["rows", "pt"], `pins[${pi}].gap`, errs);
+    unknownKeys(pin?.gapSet, ["rows", "pt"], `pins[${pi}].gapSet`, errs);
     if (Array.isArray(pin?.rows)) pin.rows.forEach((row, ri) => {
       if (Array.isArray(row)) row.forEach((b, bi) => {
         unknownKeys(b, ["label", "cat", "kind", "badge", "comment", "spacer", "badgeSpacer"],

@@ -222,6 +222,12 @@ export function chartSides(pkg, numbered, sideOrder) {
            right: [...numbered.slice(half)].reverse() };
 }
 // Effective gap before a pin: package built-in rows + user gap.
-export const effGap = (pkg, pin) => ({
-  rows: (pkg?.pkgGap?.[pin.n] || 0) + (pin.gap?.rows || 0),
-  pt: pin.gap?.pt || 0 });
+// Effective gap before a pin: the editor shows ONE total per pin.
+// pin.gapSet is a per-pin TOTAL override (replaces built-in + user
+// gap for that pin, including 0/0 = built-in suppressed); without
+// it, the total is the package built-in gap (pkgGap) plus the
+// user's pin.gap.
+export const effGap = (pkg, pin) => pin.gapSet
+  ? { rows: pin.gapSet.rows || 0, pt: pin.gapSet.pt || 0 }
+  : { rows: (pkg?.pkgGap?.[pin.n] || 0) + (pin.gap?.rows || 0),
+      pt: pin.gap?.pt || 0 };
