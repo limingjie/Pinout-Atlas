@@ -223,7 +223,11 @@ Rules:
   standard two-sided arrangement: whole rows (one row = one pair
   pitch) plus a pt trim, cumulative down its side only; sides are
   independent. Bands split at ≥ 1 row or ≥ ½ pitch pt. Ignored by
-  QFN, fixed-slot (SOT) and header grids. Pin `num` (optional):
+  QFN, fixed-slot (SOT) and header grids. Pin `gapList` (optional):
+  `[{rows, pt}, ...]` — independent EXTRA gap rows before the same
+  pin, created only by duplicating a gap card in the editor; each
+  entry is its own editable card and the chart sums them with
+  `gap`/`gapSet` (codec slot 19). Pin `num` (optional):
   custom display number, free text ≤ 3 chars; `""` = unnumbered;
   omitted = show `n`. Duplicates are allowed (the editor flags
   them, never blocks).
@@ -239,7 +243,6 @@ Rules:
 - `gapEnd` (optional, top level): `[{rows, pt} | null, {rows, pt} | null]`
   — the trailing gap at the END of the Left / Right side: a gap
   BELOW the side's last pin (created by Shift+Enter on the side's
-  last row, by duplicating the side's last gap, or by dragging a
-  gap row to the end of its group). It extends that side's chart
-  height by rows × pitch + pt. Share links carry it in codec
-  slot 18.
+  last row, or by dragging a gap row to the end of its group). It
+  extends that side's chart height by rows × pitch + pt. Share
+  links carry it in codec slot 18.

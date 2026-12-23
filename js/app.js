@@ -1175,7 +1175,10 @@ function openBlockPopup(pin, ri, ci, block, anchor, startType, initLabel) {
         if (nextPin) {
           const rows = Math.max(0, Math.min(99, Math.round(+gapRowsInp.value || 0)));
           const pt = Math.max(-400, Math.min(400, Math.round(+gapPtInp.value || 0)));
-          setGapTotal(nextPin, { rows, pt }); // writes the TOTAL (override when built-in)
+          // Writes the TOTAL as the pin's single main entry
+          // (override when built-in); any duplicated extra entries
+          // fold into it — the popup edits the whole gap at once.
+          setGapSeq(nextPin, [{ rows, pt }]);
           if (block) pin.rows[ri].splice(ci, 1);
           caret = { pin: nextPin.n, ri: 0, ci: 0, side: "func" };
         }
@@ -1369,11 +1372,38 @@ const setGapTotal = (pin, t) => {
     if (t.rows || t.pt) pin.gap = { rows: t.rows || 0, pt: t.pt || 0 };
     else delete pin.gap; }
 };
+// A pin's gap SEQUENCE (2026-12-23 duplicate simplification):
+// entry 0 is the pin's main gap — for a pin WITHOUT extras it is
+// the effective total (gapTotalOf, built-in inclusive); entries
+// 1.. are independent extra gap rows (pin.gapList), each its own
+// editable card, created ONLY by duplicating a gap card. The copy
+// sits directly below the original in the sequence; it never
+// merges into a following pin's total and never extends the
+// trailing gap. The chart sums the sequence (effGap), so
+// rendering is unchanged. When extras exist, entry 0 stores only
+// the FIRST entry's share of the total (setGapTotal writes it as
+// the pin's main gap; effGap adds the extras back on top).
+const gapSeqOf = pin => {
+  const extras = (pin.gapList || []).map(g => ({ rows: g.rows || 0, pt: g.pt || 0 }));
+  if (!extras.length) return [gapTotalOf(pin)];
+  const total = gapTotalOf(pin);
+  return [{ rows: total.rows - extras.reduce((a, g) => a + g.rows, 0),
+            pt: total.pt - extras.reduce((a, g) => a + g.pt, 0) },
+          ...extras];
+};
+const setGapSeq = (pin, seq) => {
+  const [main, ...rest] = seq;
+  setGapTotal(pin, main || { rows: 0, pt: 0 });
+  const extras = rest.filter(g => g.rows || g.pt)
+    .map(g => ({ rows: g.rows || 0, pt: g.pt || 0 }));
+  if (extras.length) pin.gapList = extras; else delete pin.gapList;
+};
 // Trailing gap: a gap BELOW the last pin of a side (state.gapEnd
 // [Left, Right]) — the one place a gap cannot live on a following
 // pin, because there is none. Created by Shift+Enter on the side's
-// last row, by duplicating the side's last gap, or by dragging a
-// gap card to the end of its group.
+// last row, or by dragging a gap card to the end of its group.
+// (Duplicating a gap card no longer creates/extends it — the copy
+// stays inside the owner's own sequence, 2026-12-23.)
 const gapEndOf = key => state.gapEnd?.[key === "L" ? 0 : 1] || null;
 const setGapEnd = (key, t) => {
   const ge = [state.gapEnd?.[0] || null, state.gapEnd?.[1] || null];
@@ -1414,27 +1444,36 @@ function commitRowDrag(wrap) {
   const itemsOf = key => [...wrap.querySelectorAll(
     `.pinCard[data-group="${key}"]`)].map(c => c.classList.contains("gapCard")
       ? (c.dataset.gapTrail ? { gapTrail: c.dataset.gapTrail }
-         : { gapFor: +c.dataset.gapFor })
+         : { gapFor: +c.dataset.gapFor, gapIdx: +(c.dataset.gapIdx || 0) })
       : { n: +c.dataset.n });
   const L = itemsOf("L"), R = itemsOf("R");
   if (!L.length && !R.length) return;
   const byN = n => state.pins.find(p => p.n === n);
-  // Gaps first, in TOTALS (gapTotalOf): each gap card transports
-  // its USER part (total minus its owner's built-in rows); landing
-  // on a pin writes built-in(that pin) + user part as the new
-  // total via setGapTotal. Clear each side's gap fields, reassign
-  // by item walk — a gap card's settings land on the next pin card
-  // in its group (a trailing gap card merges into the group's last
-  // pin). A pin whose gap card moved away and got nothing keeps NO
-  // gap: setGapTotal(0) suppresses a built-in that would resurrect.
+  // Gaps first, as SEQUENCES (gapSeqOf): each gap card transports
+  // its USER part — entry 0 carries (its share of the total minus
+  // its owner's built-in rows), an extra entry (a duplicated card)
+  // carries its own value — and the parts keep their DOM order.
+  // Landing on a pin writes built-in(that pin) + first part as
+  // the new main entry and the remaining parts as that pin's
+  // extra entries, via setGapSeq. Clear each side's gap fields,
+  // reassign by item walk — gap cards' settings land on the next
+  // pin card in their group. A pin whose gap cards moved away and
+  // got nothing keeps NO gap: setGapSeq([]) suppresses a built-in
+  // that would resurrect.
   const applyGaps = (items, key) => {
     const pkg = pkgOf(state);
     const builtInOf = p => pkg?.pkgGap?.[p.n] || 0;
     const settings = new Map();
     for (const it of items) if (it.gapFor != null) {
       const owner = byN(it.gapFor);
-      if (owner) { const t = gapTotalOf(owner);
-        settings.set(it.gapFor, { rows: t.rows - builtInOf(owner), pt: t.pt || 0 }); }
+      if (!owner) continue;
+      const entry = gapSeqOf(owner)[it.gapIdx || 0];
+      if (!entry) continue;
+      const part = (it.gapIdx || 0) === 0
+        ? { rows: entry.rows - builtInOf(owner), pt: entry.pt || 0 }
+        : { rows: entry.rows || 0, pt: entry.pt || 0 };
+      if (!settings.has(it.gapFor)) settings.set(it.gapFor, []);
+      settings.get(it.gapFor).push(part);
     }
     // A trailing gap card transports its FULL value (no built-in
     // anywhere at the end of a side); capture before clearing.
@@ -1442,36 +1481,42 @@ function commitRowDrag(wrap) {
     const trailVal = trailItem ? gapEndOf(key) : null;
     const sidePins = items.filter(i => i.n != null)
       .map(i => byN(i.n)).filter(Boolean);
-    for (const p of sidePins) { delete p.gap; delete p.gapSet; }
+    for (const p of sidePins) { delete p.gap; delete p.gapSet; delete p.gapList; }
     setGapEnd(key, null); // rewritten below if a gap ends trailing
-    let pending = null, lastPin = null;
+    let pending = [], lastPin = null;
     const assigned = new Set();
     for (const it of items) {
       if (it.gapFor != null) {
-        if (settings.has(it.gapFor))
-          pending = { ...settings.get(it.gapFor), isTotal: false };
+        const parts = settings.get(it.gapFor);
+        if (parts?.length) pending.push(parts.shift());
         continue;
       }
       if (it.gapTrail) {
-        if (trailVal) pending = { rows: trailVal.rows || 0,
-                                  pt: trailVal.pt || 0, isTotal: true };
+        if (trailVal) pending.push({ rows: trailVal.rows || 0,
+                                  pt: trailVal.pt || 0, isTotal: true });
         continue;
       }
       const p = byN(it.n); if (!p) continue;
-      if (pending) {
-        setGapTotal(p, pending.isTotal ? pending
-          : { rows: builtInOf(p) + pending.rows, pt: pending.pt });
-        assigned.add(p.n); pending = null;
+      if (pending.length) {
+        const [first, ...rest] = pending;
+        const main = first.isTotal ? { rows: first.rows, pt: first.pt }
+          : { rows: builtInOf(p) + first.rows, pt: first.pt };
+        setGapSeq(p, [main, ...rest.map(({ rows, pt }) => ({ rows, pt }))]);
+        assigned.add(p.n); pending = [];
       }
       lastPin = p;
     }
-    // A gap left over at the end of the group is the side's
-    // TRAILING gap now (gapEnd) — it no longer merges into the
-    // last pin's own gap (that moved the pin instead of extending
-    // the side below it).
-    if (pending) setGapEnd(key, { rows: pending.rows, pt: pending.pt });
+    // Gap entries left over at the end of the group become the
+    // side's TRAILING gap (gapEnd) — they no longer merge into
+    // the last pin's own gap (that moved the pin instead of
+    // extending the side below it). gapEnd holds ONE value, so a
+    // dragged sequence sums into it; that merge is drag-only —
+    // duplicating a card never touches the trailing gap.
+    if (pending.length) setGapEnd(key, {
+      rows: pending.reduce((a, g) => a + (g.rows || 0), 0),
+      pt: pending.reduce((a, g) => a + (g.pt || 0), 0) });
     for (const n of settings.keys())
-      if (!assigned.has(n)) { const p = byN(n); if (p) setGapTotal(p, { rows: 0, pt: 0 }); }
+      if (!assigned.has(n)) { const p = byN(n); if (p) setGapSeq(p, []); }
   };
   applyGaps(L, "L"); applyGaps(R, "R");
   const pinSeq = items => items.filter(i => i.n != null).map(i => i.n);
@@ -1539,22 +1584,25 @@ function buildPins() {
     if (l !== "") labelCounts[l] = (labelCounts[l] || 0) + 1; }
   const dupLabels = new Set(Object.keys(labelCounts).filter(l => labelCounts[l] > 1));
   const halfPitch = (Math.max(68, (state.style?.chipH || 50) + 14) + 16) / 2;
-  const gapRowEl = (pin, key) => {
+  const gapRowEl = (pin, key, idx, val) => {
     // A gap row is a NORMAL pin row (same .pinCard shell, height,
     // zebra, padding) whose content holds settings instead of
-    // functions/badges: Rows stepper, pt field, x delete. It shows
-    // the pin's EFFECTIVE total gap — including rows that exist
-    // only because of a package built-in gap (pkgGap, e.g.
-    // SOT-23-3's middle pin), visually identical to user gap rows,
-    // in the correct side group and position. Editing or deleting
-    // writes the TOTAL back (setGapTotal): the row always shows
-    // exactly what the chart draws, no hidden pkg+user addition.
-    // It is a drag item in its side group exactly like a pin row —
-    // same grip; dragging it moves the gap within the side and the
-    // Rows/pt settings travel with it.
-    const g = gapTotalOf(pin), row = document.createElement("div");
+    // functions/badges: Rows stepper, pt field, x delete. A pin
+    // with a single gap shows ONE card with its EFFECTIVE total —
+    // including rows that exist only because of a package built-in
+    // gap (pkgGap, e.g. SOT-23-3's middle pin), visually identical
+    // to user gap rows, in the correct side group and position.
+    // A pin whose gap was DUPLICATED shows one card per sequence
+    // entry (gapSeqOf): entry 0 is the main share of the total,
+    // the rest are independent extras — every card shows exactly
+    // its own value and the chart draws the sum, so there is still
+    // no hidden addition. Editing or deleting writes that entry
+    // back (setGapSeq). It is a drag item in its side group
+    // exactly like a pin row — same grip; dragging it moves the
+    // gap within the side and the Rows/pt settings travel with it.
+    const g = val, row = document.createElement("div");
     row.className = "pinCard gapCard"; row.dataset.n = pin.n;
-    row.dataset.gapFor = pin.n;
+    row.dataset.gapFor = pin.n; row.dataset.gapIdx = idx;
     if (key === "L" || key === "R") {
       row.dataset.group = key;
       const grip = document.createElement("span");
@@ -1581,7 +1629,9 @@ function buildPins() {
       inp.addEventListener("change", () => fn(inp.value));
       return inp; };
     const rowsInp = mkNum(g.rows || 0, v => {
-      setGapTotal(pin, { rows: Math.max(0, Math.min(99, Math.round(+v || 0))), pt: g.pt || 0 });
+      const seq = gapSeqOf(pin);
+      seq[idx] = { rows: Math.max(0, Math.min(99, Math.round(+v || 0))), pt: g.pt || 0 };
+      setGapSeq(pin, seq);
       buildPins(); render(); }, `Gap rows before pin ${pin.n}`);
     const rowsLbl = document.createElement("span"); rowsLbl.textContent = "rows";
     // rows PLUS pt — the "+" is shown between the fields, not
@@ -1589,7 +1639,9 @@ function buildPins() {
     // separate things without it).
     const plus = document.createElement("span"); plus.textContent = "+";
     const ptInp = mkNum(g.pt || 0, v => {
-      setGapTotal(pin, { rows: g.rows || 0, pt: Math.max(-400, Math.min(400, Math.round(+v || 0))) });
+      const seq = gapSeqOf(pin);
+      seq[idx] = { rows: g.rows || 0, pt: Math.max(-400, Math.min(400, Math.round(+v || 0))) };
+      setGapSeq(pin, seq);
       buildPins(); render(); }, `Gap pt before pin ${pin.n}`);
     const ptLbl = document.createElement("span"); ptLbl.textContent = "pt";
     // Row actions at the RIGHT edge, in the pin rows' action
@@ -1601,26 +1653,24 @@ function buildPins() {
     dup.setAttribute("aria-label", `Duplicate gap before pin ${pin.n} below itself`);
     dup.dataset.tip = "Duplicate this gap below";
     dup.addEventListener("click", () => {
-      // The copy lands BELOW this gap card in the side's item
-      // sequence: on the pin that follows the owner (added to any
-      // gap that pin already has); past the side's last pin it
-      // becomes (or extends) the trailing gap.
-      const t = gapTotalOf(pin);
-      const grp = pinGroups().find(gr => gr.key === key);
-      const idx = grp ? grp.pins.indexOf(pin) : -1;
-      const next = idx >= 0 ? grp.pins[idx + 1] : null;
-      if (next) { const nt = gapTotalOf(next);
-        setGapTotal(next, { rows: (nt.rows || 0) + (t.rows || 0),
-                            pt: (nt.pt || 0) + (t.pt || 0) });
-      } else { const cur = gapEndOf(key);
-        setGapEnd(key, { rows: (cur?.rows || 0) + (t.rows || 0),
-                         pt: (cur?.pt || 0) + (t.pt || 0) }); }
+      // The copy is an identical, INDEPENDENT entry placed
+      // directly below this card in the pin's own gap sequence
+      // (2026-12-23 simplification) — it does NOT add into the
+      // following pin's total and does NOT become or extend the
+      // trailing gap, even on the side's last pin.
+      const seq = gapSeqOf(pin);
+      seq.splice(idx + 1, 0, { rows: g.rows || 0, pt: g.pt || 0 });
+      setGapSeq(pin, seq);
       buildPins(); render();
     });
     const rm = document.createElement("button"); rm.type = "button";
     rm.textContent = "×";
     rm.setAttribute("aria-label", `Remove gap before pin ${pin.n}`);
-    rm.addEventListener("click", () => { setGapTotal(pin, { rows: 0, pt: 0 }); buildPins(); render(); });
+    rm.addEventListener("click", () => {
+      const seq = gapSeqOf(pin);
+      seq.splice(idx, 1);
+      setGapSeq(pin, seq);
+      buildPins(); render(); });
     tools.append(dup, rm);
     row.append(lbl, rowsInp, rowsLbl, plus, ptInp, ptLbl);
     if (Math.abs(g.pt || 0) > halfPitch) {
@@ -1667,21 +1717,16 @@ function buildPins() {
     const ptLbl = document.createElement("span"); ptLbl.textContent = "pt";
     const tools = document.createElement("span");
     tools.className = "rowTools gapTools";
-    const dup = document.createElement("button"); dup.type = "button";
-    dup.textContent = "⧉";
-    dup.setAttribute("aria-label", "Duplicate trailing gap below itself");
-    dup.dataset.tip = "Duplicate this gap below";
-    dup.addEventListener("click", () => {
-      const cur = gapEndOf(key);
-      setGapEnd(key, { rows: (cur?.rows || 0) + (t.rows || 0),
-                       pt: (cur?.pt || 0) + (t.pt || 0) });
-      buildPins(); render();
-    });
+    // No duplicate button here (2026-12-23): the trailing gap is
+    // the LAST item of its side — there is no row below it for an
+    // independent copy to land on, and the old button just added
+    // the values into the trailing gap itself (the accumulation
+    // the user asked to remove). Only x remains.
     const rm = document.createElement("button"); rm.type = "button";
     rm.textContent = "×";
     rm.setAttribute("aria-label", "Remove trailing gap");
     rm.addEventListener("click", () => { setGapEnd(key, null); buildPins(); render(); });
-    tools.append(dup, rm);
+    tools.append(rm);
     row.append(lbl, rowsInp, rowsLbl, plus, ptInp, ptLbl);
     if (Math.abs(t.pt || 0) > halfPitch) {
       const w = document.createElement("span"); w.className = "gapWarn";
@@ -1723,8 +1768,12 @@ function buildPins() {
     if (pin.n === 0 && !state.ep) {
       card.classList.add("pinInactive");
     }
-    if (pin.n !== 0) { const gt = gapTotalOf(pin);
-      if (gt.rows || gt.pt) wrap.appendChild(gapRowEl(pin, item.key)); }
+    if (pin.n !== 0) // one gap card per sequence entry; a 0/0
+      // entry never shows (with extras present the extras are the
+      // visible cards; without them a 0/0 main means no gap at all)
+      gapSeqOf(pin).forEach((g, gi) => {
+        if (g.rows || g.pt) wrap.appendChild(gapRowEl(pin, item.key, gi, g));
+      });
     const num = document.createElement("div"); num.className = "pinNum";
     const numInp = document.createElement("input");
     numInp.className = "pinNumInput" +

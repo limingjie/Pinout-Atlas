@@ -15,6 +15,11 @@
 // neither side has one): gapEnd = [[rows, pt], [rows, pt]] — the
 // trailing gap at the END of the Left / Right side (a gap below
 // the side's last pin; [0, 0] = none on that side).
+// Slot 19 (appended 2026-12-23 gap-duplicate simplification,
+// omitted when no pin carries one): gapList extras =
+// [[pinIndex, [[rows, pt], ...]], ...] — independent extra gap
+// rows before a pin (duplicated gap cards; the chart sums them
+// with the pin's main gap, see effGap in data.js).
 // Slots 14/15 (appended 2026-12-22 image-gap bundle, omitted when
 // empty): pinExtras = [[pinIndex, gapRows, gapPt, numOr0], ...] for
 // pins carrying a gap {rows, pt} or a custom display num; imageExt =
@@ -202,6 +207,19 @@ export function pack(input) {
     while (tuple.length < 18) tuple.push(tuple.length === 12 ? "" : 0);
     tuple.push(ge.map(t => t ? [t.rows || 0, t.pt || 0] : [0, 0]));
   }
+  // Slot 19 (appended 2026-12-23 gap-duplicate simplification,
+  // omitted when no pin carries one): gapList extras =
+  // [[pinIndex, [[rows, pt], ...]], ...] — independent extra gap
+  // rows before a pin, each its own editor card (see effGap).
+  const gapListExtras = [];
+  state.pins.forEach((p, i) => {
+    if (p.gapList?.length)
+      gapListExtras.push([i, p.gapList.map(g => [g.rows || 0, g.pt || 0])]);
+  });
+  if (gapListExtras.length) {
+    while (tuple.length < 19) tuple.push(tuple.length === 12 ? "" : 0);
+    tuple.push(gapListExtras);
+  }
   return tuple;
 }
 
@@ -209,8 +227,8 @@ const bad = msg => { throw new Error(`This share link is damaged or uses unsuppo
 const isNum = v => typeof v === "number" && Number.isFinite(v);
 
 export function unpack(a) {
-  if (!Array.isArray(a) || a.length < 11 || a.length > 19) bad("tuple length");
-  const [part, pkg, marking, logo, spec, view, style, flags, setsRaw, pkgCustomRaw, pinsRaw, pinNumbers, subtitle, imageRaw, pinExtras, imageExt, sideOrderRaw, gapSetRaw, gapEndRaw] = a;
+  if (!Array.isArray(a) || a.length < 11 || a.length > 20) bad("tuple length");
+  const [part, pkg, marking, logo, spec, view, style, flags, setsRaw, pkgCustomRaw, pinsRaw, pinNumbers, subtitle, imageRaw, pinExtras, imageExt, sideOrderRaw, gapSetRaw, gapEndRaw, gapListRaw] = a;
   if (subtitle != null && typeof subtitle !== "string") bad("subtitle");
   if (typeof part !== "string" || typeof pkg !== "string" ||
       !Array.isArray(marking) || marking.some(x => typeof x !== "string") ||
@@ -356,6 +374,22 @@ export function unpack(a) {
       bad("gap end");
     gapEnd = gapEndRaw.map(t => (t[0] || t[1]) ? { rows: t[0], pt: t[1] } : null);
     if (!gapEnd.some(Boolean)) gapEnd = undefined;
+  }
+  // Slot 19: independent extra gap rows before a pin (duplicated
+  // gap cards), each entry its own {rows, pt}; zero entries drop.
+  if (gapListRaw != null && gapListRaw !== 0) {
+    if (!Array.isArray(gapListRaw)) bad("gap list extras");
+    for (const e of gapListRaw) {
+      if (!Array.isArray(e) || e.length !== 2 || !Number.isInteger(e[0]) ||
+          e[0] < 0 || e[0] >= pins.length || !Array.isArray(e[1]) ||
+          e[1].some(g => !Array.isArray(g) || g.length !== 2 ||
+            !Number.isInteger(g[0]) || g[0] < 0 || g[0] > 99 ||
+            !isNum(g[1]) || Math.abs(g[1]) > 400))
+        bad("gap list extras");
+      const list = e[1].filter(g => g[0] || g[1])
+        .map(g => ({ rows: g[0], pt: g[1] }));
+      if (list.length) pins[e[0]].gapList = list;
+    }
   }
   // Slot 16: user side-order override for package-defined sides.
   let sideOrder;

@@ -440,6 +440,28 @@ export function canonicalizeState(input) {
             out.gapSet = { rows: rows || 0, pt: Math.round(pt * 10) / 10 || 0 };
         }
       }
+      // Independent extra gap rows before this pin (duplicated
+      // gap cards): each entry is its own {rows, pt}; the chart
+      // sums them with the main gap above (see effGap). Zero
+      // entries are dropped — an extra gap of 0/0 is no gap.
+      if (pin.gapList != null) {
+        if (!Array.isArray(pin.gapList))
+          errs.push(`Pin ${pin.n}: "gapList" must be an array of {rows, pt}.`);
+        else {
+          const list = [];
+          pin.gapList.forEach((g, gi) => {
+            if (!isObj(g)) { errs.push(`Pin ${pin.n}: "gapList[${gi}]" must be an object {rows, pt}.`); return; }
+            const rows = g.rows ?? 0, pt = g.pt ?? 0;
+            if (!Number.isInteger(rows) || rows < 0 || rows > 99)
+              errs.push(`Pin ${pin.n}: "gapList[${gi}].rows" must be an integer 0-99.`);
+            if (typeof pt !== "number" || !Number.isFinite(pt) || Math.abs(pt) > 400)
+              errs.push(`Pin ${pin.n}: "gapList[${gi}].pt" must be a number within ±400.`);
+            if ((rows || pt) && Number.isInteger(rows) && Math.abs(pt) <= 400)
+              list.push({ rows: rows || 0, pt: Math.round(pt * 10) / 10 || 0 });
+          });
+          if (list.length) out.gapList = list;
+        }
+      }
       // Custom display number: free text (<= 3 chars) shown in the
       // pin's circle instead of n; "" = unnumbered (empty circle).
       // Duplicates are allowed (flagged in the editor, never blocked).
@@ -606,9 +628,11 @@ export function fromJsonV1(obj) {
   if (Array.isArray(obj.sets)) obj.sets.forEach((s, i) =>
     unknownKeys(s, ["name", "bg", "fg"], `sets[${i}]`, errs));
   if (Array.isArray(obj.pins)) obj.pins.forEach((pin, pi) => {
-    unknownKeys(pin, ["n", "rows", "gap", "num", "gapSet"], `pins[${pi}]`, errs);
+    unknownKeys(pin, ["n", "rows", "gap", "num", "gapSet", "gapList"], `pins[${pi}]`, errs);
     unknownKeys(pin?.gap, ["rows", "pt"], `pins[${pi}].gap`, errs);
     unknownKeys(pin?.gapSet, ["rows", "pt"], `pins[${pi}].gapSet`, errs);
+    (pin?.gapList || []).forEach((g, gi) =>
+      unknownKeys(g, ["rows", "pt"], `pins[${pi}].gapList[${gi}]`, errs));
     if (Array.isArray(pin?.rows)) pin.rows.forEach((row, ri) => {
       if (Array.isArray(row)) row.forEach((b, bi) => {
         unknownKeys(b, ["label", "cat", "kind", "badge", "comment", "spacer", "badgeSpacer"],

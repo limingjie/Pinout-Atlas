@@ -241,8 +241,17 @@ export function chartSides(pkg, numbered, sideOrder) {
 // pin.gapSet is a per-pin TOTAL override (replaces built-in + user
 // gap for that pin, including 0/0 = built-in suppressed); without
 // it, the total is the package built-in gap (pkgGap) plus the
-// user's pin.gap.
-export const effGap = (pkg, pin) => pin.gapSet
-  ? { rows: pin.gapSet.rows || 0, pt: pin.gapSet.pt || 0 }
-  : { rows: (pkg?.pkgGap?.[pin.n] || 0) + (pin.gap?.rows || 0),
-      pt: pin.gap?.pt || 0 };
+// user's pin.gap. pin.gapList entries are INDEPENDENT extra gap
+// rows before the same pin (created only by duplicating a gap
+// card, 2026-12-23): each is its own editable card in the editor,
+// and the chart simply sums the whole sequence — rendering is
+// unchanged from when the same total lived in one entry.
+export const effGap = (pkg, pin) => {
+  const base = pin.gapSet
+    ? { rows: pin.gapSet.rows || 0, pt: pin.gapSet.pt || 0 }
+    : { rows: (pkg?.pkgGap?.[pin.n] || 0) + (pin.gap?.rows || 0),
+        pt: pin.gap?.pt || 0 };
+  for (const g of pin.gapList || [])
+    { base.rows += g.rows || 0; base.pt += g.pt || 0; }
+  return base;
+};

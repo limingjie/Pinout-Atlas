@@ -1643,9 +1643,9 @@ await test("bundle: gap is a type in the block popup (row 2, inserts on click)",
   assert(js.includes("grp.pins[grp.pins.indexOf(pin) + 1]"),
     "gap lands on the following pin in its group");
   assert(js.includes('if (type === "gap") {') &&
-    js.includes("setGapTotal(nextPin, { rows, pt })") &&
+    js.includes("setGapSeq(nextPin, [{ rows, pt }])") &&
     js.includes('if (type === "gap") return false'),
-    "commit writes the gap total; outside click never commits a gap");
+    "commit writes the gap total as the main entry; outside click never commits a gap");
   // settings row reuses the gap row's controls; sample is the
   // dashed ↕ block at full function-block size (no row miniature)
   assert(js.includes("popGapRow") && js.includes('gap:["↕","tGap"]') &&
@@ -1867,11 +1867,13 @@ await test("bundle: Image package type + built-in gaps surface in the editor", (
   const after = leadY(sotState);
   assert(after[3] < before[3] && after[3] === after[1],
     "pin 3 joins the top row once its built-in gap is overridden to 0");
-  // editor presents totals everywhere (rows, drag, popup)
-  assert(js.includes("const gapTotalOf") && js.includes("const setGapTotal") &&
-    js.includes("if (gt.rows || gt.pt) wrap.appendChild(gapRowEl(pin, item.key))") &&
-    js.includes("setGapTotal(pin, { rows: 0, pt: 0 })"),
-    "Pins editor gap rows show + write effective totals");
+  // editor presents totals everywhere (rows, drag, popup); since
+  // the 2026-12-23 duplicate simplification the rows are per-entry
+  // sequence cards (gapSeqOf/setGapSeq) whose sum is the total
+  assert(js.includes("const gapTotalOf") && js.includes("const gapSeqOf") &&
+    js.includes("gapRowEl(pin, item.key, gi, g)") &&
+    js.includes("seq.splice(idx, 1)"),
+    "Pins editor gap rows show + write effective totals (per-entry cards)");
   // greyed beyond-count rows carry the inert grip too (Pin 0 rule),
   // on pin rows and gap rows alike — identical column geometry
   assert(js.includes("is beyond the package pin count") &&
@@ -1994,11 +1996,15 @@ await test("bundle: gap row UI (+ sign, right-edge actions, duplicate), trailing
     css.includes(".gapCard .gapTools{margin-left:auto") &&
     css.includes(".gapCard .gapTools button{width:28px;height:28px"),
     "gap actions [duplicate][x] at right edge, pin-row action style");
-  // (3) duplicate lands on the following pin / trailing past the last
+  // (3) duplicate is an independent entry in the pin's OWN gap
+  // sequence (2026-12-23 simplification supersedes the original
+  // "lands on the following pin / trailing" behaviour asserted
+  // here): never the next pin's total, never the trailing gap.
   assert(js.includes("Duplicate gap before pin") &&
-    js.includes("grp.pins.indexOf(pin)") &&
-    js.includes("setGapEnd(key, { rows: (cur?.rows || 0) + (t.rows || 0)"),
-    "duplicate copies the gap below itself (next pin, else trailing)");
+    js.includes("seq.splice(idx + 1, 0, { rows: g.rows || 0, pt: g.pt || 0 })") &&
+    js.includes("setGapSeq(pin, seq)") &&
+    !js.includes("Duplicate trailing gap below itself"),
+    "duplicate inserts an independent copy below itself in the same pin's sequence");
   // (4) Shift+Enter in both keyboard contexts + info text
   assert(js.includes("function addGapBelow(pinN)") &&
     js.includes('e.key === "Enter" && e.shiftKey') &&
@@ -2041,6 +2047,53 @@ await test("bundle: gap row UI (+ sign, right-edge actions, duplicate), trailing
   const noTrail = canonicalizeState({ ...structuredClone(sot),
     gapEnd: [{ rows: 0, pt: 0 }, null] });
   assert.equal(noTrail.gapEnd, undefined, "all-zero gapEnd is omitted");
+});
+
+await test("bundle: gap duplicate simplification (independent gapList entries)", () => {
+  const js = fs.readFileSync(new URL("../js/app.js", import.meta.url), "utf8");
+  // model: entry 0 = main gap (gap/gapSet), extras = pin.gapList;
+  // the chart sums the whole sequence via effGap.
+  const pkg = pkgById("SOT-23-3");
+  assert.deepEqual(effGap(pkg, { n: 1, gap: { rows: 1, pt: 5 },
+    gapList: [{ rows: 1, pt: 5 }, { rows: 0, pt: -10 }] }),
+    { rows: 2, pt: 0 }, "effGap sums main + extras");
+  assert.deepEqual(effGap(pkg, { n: 3, gapSet: { rows: 2, pt: 0 },
+    gapList: [{ rows: 2, pt: 0 }] }),
+    { rows: 4, pt: 0 }, "extras add on top of a gapSet total too");
+  // canonical JSON v1: gapList kept, zero entries dropped
+  const st = canonicalizeState({ part: "X", pkg: "SOT-23-3", marking: ["X"],
+    pins: [1, 2, 3].map(n => ({ n, rows: [[{ label: "P" + n, cat: "GPIO" }]],
+      ...(n === 2 ? { gap: { rows: 1, pt: 0 },
+                      gapList: [{ rows: 1, pt: 0 }, { rows: 0, pt: 0 }] } : {}) })) });
+  const p2 = st.pins.find(p => p.n === 2);
+  assert.deepEqual(p2.gapList, [{ rows: 1, pt: 0 }],
+    "gapList canonical, 0/0 entries dropped");
+  assert.deepEqual(parseJsonV1(jsonV1Text(st)).pins.find(p => p.n === 2).gapList,
+    [{ rows: 1, pt: 0 }], "gapList JSON round-trip");
+  assert.deepEqual(unpack(pack(st)).pins.find(p => p.n === 2).gapList,
+    [{ rows: 1, pt: 0 }], "gapList codec round-trip (slot 19)");
+  // rendering: main {1,0} + extra {1,0} before pin 2 draws the
+  // same total as a single {2,0} gap — chart sums the sequence.
+  const bandRows = out => { const r = [...out.matchAll(
+      /<rect x="([\d.-]+)" y="([\d.-]+)" width="([\d.-]+)" height="([\d.-]+)"/g)]
+      .map(m => m.slice(1).map(Number))
+      .find(r => r[2] < 400 && r[3] >= 100 && (r[3] + 16) % 84 === 0);
+    return (r[3] + 16) / 84; };
+  const seqSt = canonicalizeState({ part: "X", pkg: "SOT-23-5", marking: ["X"],
+    pins: [1, 2, 3, 4, 5].map(n => ({ n, rows: [[{ label: "P" + n, cat: "GPIO" }]],
+      ...(n === 2 ? { gapList: [{ rows: 1, pt: 0 }] } : {}) })) });
+  assert.equal(bandRows(renderSVG(seqSt)), 4,
+    "an extra gap entry extends the chart like a main gap row");
+  // editor source guards: sequence helpers + per-entry cards, and
+  // NO accumulation paths left (next-pin total / trailing extension)
+  assert(js.includes("const gapSeqOf = pin =>") &&
+    js.includes("const setGapSeq = (pin, seq) =>") &&
+    js.includes("row.dataset.gapIdx = idx") &&
+    js.includes("gapRowEl(pin, item.key, gi, g)"),
+    "editor renders one card per sequence entry");
+  assert(!js.includes("becomes (or extends) the trailing gap") &&
+    !js.includes("Duplicate trailing gap"),
+    "no duplicate path merges into the following pin or the trailing gap");
 });
 
 await test("bundle: Image type mm area + no leads, implicit mode, fit/flip rework", async () => {
