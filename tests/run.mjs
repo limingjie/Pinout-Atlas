@@ -1699,6 +1699,17 @@ await test("bundle: unified dropdown handle — one spec in all popups", () => {
     js.includes('setWrap.classList.toggle("menuOpen", !setMenu.hidden)') &&
     js.includes('wrap.classList.toggle("menuOpen", !menu.hidden)'),
     "chevron rotates 180 when open (set dropdown + colour controls)");
+  // the handle is a zone of the control, never a chip: the global
+  // button rule hands every <button> border-radius:5px, which rounded
+  // the colour caret's divider ends into a floating mini-button —
+  // .ddHandle resets radius + background outright.
+  assert(css.includes("color:var(--muted);\n  border-radius:0;background:transparent}"),
+    "handle: no own radius/background (never a floating chip)");
+  // the set dropdown's label flexes (prototype .ddName{flex:1}) so
+  // the handle zone sits flush at the control's right edge instead
+  // of floating after the label text with dead space behind it.
+  assert(css.includes(".popSetBtn .ddLabel{flex:1;min-width:0"),
+    "set dropdown: label flexes, handle flush at the right edge");
 });
 
 await test("bundle: Image package type + built-in gaps surface in the editor", () => {

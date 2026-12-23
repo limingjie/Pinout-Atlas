@@ -860,9 +860,14 @@ html[data-theme="dark"] #tip{background:#0d1117;border:1px solid #30363d}
 .sizeRow{width:100%}
 .blockDimSeg{grid-template-columns:1fr 1fr;width:100%}
 /* One dropdown handle everywhere: 24px zone, 1px divider, no bg,
-   14px SVG chevron. Native selects render the same via background. */
+   14px SVG chevron. Native selects render the same via background.
+   The handle is a ZONE of its control, never a chip: radius:0 +
+   background:transparent stop a <button> handle (the colour caret)
+   inheriting the global button radius, which rounded the divider's
+   ends and made the zone read as a floating mini-button. */
 .ddHandle{width:var(--ctlZone);flex:none;align-self:stretch;display:grid;place-items:center;
-  border-left:1px solid var(--line);box-sizing:border-box;color:var(--muted)}
+  border-left:1px solid var(--line);box-sizing:border-box;color:var(--muted);
+  border-radius:0;background:transparent}
 .ddSvg{display:block;flex:none}
 /* Open state: the one chevron rotates 180 (the wrap carries
    .menuOpen while its menu is open — set dropdown + colour controls). */
@@ -875,7 +880,7 @@ html[data-theme="dark"] #tip{background:#0d1117;border:1px solid #30363d}
 #examplesBtn{gap:2px}
 #examplesBtn .ddSvg{width:14px;height:14px}
 .popSetBtn{display:inline-flex;align-items:center;gap:6px;padding:0 0 0 10px}
-.popSetBtn .ddLabel{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.popSetBtn .ddLabel{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .popSetBtn .ddHandle{border-left-color:var(--line)}
 /* Nav: subtitle ellipsizes first; title only when alone too long. */
 .navTitleRow b{flex:0 1 auto;min-width:0}
