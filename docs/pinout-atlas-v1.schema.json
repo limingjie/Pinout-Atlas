@@ -518,7 +518,7 @@
         "null"
       ],
       "additionalProperties": false,
-      "description": "IC image overlay/replace. Full bytes in JSON only; link holds a downscaled copy (see link) when the link stays within budget.",
+      "description": "Part image. Mode is implicit (derived from the package: overlay inside an IC body, or the defined area on the Image package type); a stored mode is accepted but ignored. Full bytes in JSON only; link holds a downscaled copy (see link) when the link stays within budget. No bytes = no image rendered (no placeholder).",
       "properties": {
         "mode": {
           "enum": [
@@ -529,14 +529,15 @@
         "data": {
           "type": "string"
         },
-        "missing": {
-          "type": "boolean"
+        "name": {
+          "description": "Loaded file name, editor display only.",
+          "type": "string"
         },
         "fit": {
           "enum": [
+            "fit",
             "stretch",
-            "contain",
-            "cover"
+            "custom"
           ]
         },
         "opacity": {
@@ -552,10 +553,11 @@
           "type": "number"
         },
         "ptX": {
-          "description": "Precise move in chart units (pt), added to the fraction offset.",
+          "description": "Precise move in chart units (pt), math coordinates (+X right), added to the fraction offset.",
           "type": "number"
         },
         "ptY": {
+          "description": "Precise move in chart units (pt), math coordinates (+Y up; the renderer converts to SVG y-down).",
           "type": "number"
         },
         "link": {
@@ -574,6 +576,13 @@
           ]
         },
         "flip": {
+          "description": "Legacy alias of flipX, accepted on input.",
+          "type": "boolean"
+        },
+        "flipX": {
+          "type": "boolean"
+        },
+        "flipY": {
           "type": "boolean"
         },
         "marking": {

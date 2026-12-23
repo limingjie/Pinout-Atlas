@@ -97,17 +97,18 @@ if(new URLSearchParams(location.search).get("view")==="readonly"||(localStorage.
     <details class="step">
       <summary><span class="stepNum">3</span><span class="stepTitle">Image Overlay</span><span class="hdrSummary"><span class="hdrChip" id="hdrImgChip">No Image</span></span><button type="button" class="infoBtn" data-help="Image Overlay" data-tip="Image Overlay Help" aria-label="Image Overlay Help" aria-haspopup="dialog" aria-expanded="false">i</button><span class="chev" aria-hidden="true"><svg class="ddSvg" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="#7a8a99" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 9l7 7 7-7"/></svg></span></summary>
       <div id="imageCfg">
-        <div class="segRow"><span class="segLabel">Mode</span><div class="segCtl" id="imgModeSeg">
-          <button type="button" data-img-mode="">None</button><button type="button" data-img-mode="overlay">Overlay</button><button type="button" data-img-mode="replace">Replace</button>
+        <div class="segRow"><span class="segLabel">Image</span><div class="imgFileRow">
+          <input id="imgName" readonly placeholder="No image" aria-label="Image File Name">
+          <button type="button" id="imgBrowseBtn">Browse…</button>
+          <button type="button" id="imgRemoveBtn" aria-label="Remove Image" data-tip="Remove Image">×</button>
+          <input id="imgFile" type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml" hidden>
         </div></div>
         <div id="imgControls" hidden>
-          <div class="segRow"><span class="segLabel">Image</span><div class="segCtl">
-            <button type="button" id="imgUploadBtn">Upload…</button><button type="button" id="imgRemoveBtn">Remove</button>
-            <input id="imgFile" type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml" hidden>
-          </div></div>
           <p id="imgNote" class="muted"></p>
-          <div class="segRow"><span class="segLabel">Fit</span><div class="customWrap"><div class="customLabels"><span>Fit</span><span>Marking</span><span>Rotate</span></div><div class="segCtl customSeg">
-            <select id="imgFit" aria-label="Image Fit"><option value="stretch">Stretch</option><option value="contain">Contain</option><option value="cover">Cover</option></select>
+          <div class="segRow"><span class="segLabel">Fit</span><div class="segCtl" id="imgFitSeg">
+            <button type="button" data-img-fit="fit">Fit</button><button type="button" data-img-fit="stretch">Stretch</button><button type="button" data-img-fit="custom">Custom</button>
+          </div></div>
+          <div class="segRow"><span class="segLabel">Marking</span><div class="customWrap"><div class="customLabels cols2"><span>Marking</span><span>Rotate</span></div><div class="segCtl customSeg cols2">
             <select id="imgMarking" aria-label="Marking Over Image"><option value="over">Over</option><option value="under">Under</option><option value="hidden">Hidden</option></select>
             <select id="imgRotate" aria-label="Image Rotate"><option value="0">0°</option><option value="90">90°</option><option value="180">180°</option><option value="270">270°</option></select>
           </div></div></div>
@@ -115,18 +116,22 @@ if(new URLSearchParams(location.search).get("view")==="readonly"||(localStorage.
             <input id="imgScaleRange" type="range" min="10" max="400" step="1" aria-label="Image Scale (Percent)">
             <span class="segCtl"><input id="imgScalePct" type="number" min="10" max="400" step="1" aria-label="Image Scale (Percent)"></span>
           </div></div>
-          <div class="segRow"><span class="segLabel">Offset</span><div class="customWrap"><div class="customLabels"><span>Opacity</span><span>X (pt)</span><span>Y (pt)</span></div><div class="segCtl customSeg">
-            <input id="imgOpacity" type="number" min="0" max="1" step="0.05" aria-label="Image Opacity">
-            <input id="imgPtX" type="number" step="1" aria-label="Image Offset X (pt)">
-            <input id="imgPtY" type="number" step="1" aria-label="Image Offset Y (pt)">
+          <div class="segRow"><span class="segLabel">Move</span><div class="customWrap"><div class="customLabels cols2"><span>X (pt)</span><span>Y (pt)</span></div><div class="segCtl customSeg cols2">
+            <input id="imgPtX" type="number" step="1" aria-label="Image Move X (pt)">
+            <input id="imgPtY" type="number" step="1" aria-label="Image Move Y (pt)">
           </div></div></div>
+          <p class="muted imgMoveHint">Math coordinates: +X moves right, +Y moves up. Scale and Move apply in Custom fit (drag the image to move it, wheel over it to scale).</p>
+          <div class="segRow"><span class="segLabel">Opacity</span><div class="segCtl">
+            <input id="imgOpacity" type="number" min="0" max="1" step="0.05" aria-label="Image Opacity">
+          </div></div>
           <div class="imgBtnRow">
             <button type="button" id="imgReset" class="miniBtn">Centre &amp; Fit</button>
           </div>
           <div class="imgChecks">
-            <label class="check"><input id="imgFlip" type="checkbox"> Flip L/R</label>
+            <label class="check"><input id="imgFlipX" type="checkbox"> Flip X</label>
+            <label class="check"><input id="imgFlipY" type="checkbox"> Flip Y</label>
           </div>
-          <p class="muted">Overlay: transparent artwork on the body (own silkscreen / internal structure). Replace: photo replaces the body — pins stay in the normal left/right rows; line the photo up with Scale and Offset (drag the photo to move it, wheel over it to scale) and add pin gaps in the Pins section where the board's contacts are not evenly spaced. With the Image package type, an uploaded photo starts centred and auto-fitted (contain) inside the body box — Centre &amp; Fit restores that default. Full image bytes live in the JSON; a share link can carry a small copy (Share section) or shows an “image missing” flag.</p>
+          <p class="muted">No mode to pick: on an IC package the image is an overlay clipped inside the body (transparent artwork — own silkscreen / internal structure); on the Image package type it fills the area defined by Length × Width in the Package section, and pin gaps in the Pins section line the rows up with a board photo's contacts. Fit = largest size inside the area keeping the ratio; Stretch = fill the area on both axes; Custom = your Scale and Move. Full image bytes live in the JSON; a share link can carry a small copy (Share section) — without one the chart simply shows no image.</p>
         </div>
       </div>
     </details>

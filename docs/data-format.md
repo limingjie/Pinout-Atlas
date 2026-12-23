@@ -178,23 +178,38 @@ Rules:
   The site validator is stricter than the schema in places (duplicate
   names/pins, unknown package/fields).
 
-- `image` (optional): `{mode:"overlay"|"replace", data, fit, opacity,
-  scale, offsetX/Y, ptX, ptY, link, rotate, flip,
+- `image` (optional): `{mode, data, name, fit, opacity,
+  scale, offsetX/Y, ptX, ptY, link, rotate, flipX, flipY,
   marking:"over"|"under"|"hidden", showNumbers, leaders, anchors}`.
-  Overlay = transparent artwork on the drawn body (own silkscreen /
-  internal structure, Stretch default so wires land on pin rows).
-  Replace = photo replaces the body; pins stay in the normal
-  left/right rows (normal stub + number, drawn on the photo) and
-  the photo is lined up with pin `gap`s + Scale/Offset only — no
-  anchor dots, no leader lines. `anchors`, `showNumbers` and
-  `leaders` are accepted for old files but unused. `ptX`/`ptY` are a precise move in chart units (pt),
-  added on top of the coarse fraction offsets; edited as numeric
-  fields in the editor. Full image bytes live in JSON/draft only;
-  `link` is a downscaled copy the editor embeds in share links
-  while the whole link stays ≤ 16,000 characters — without a copy
-  the link carries config + anchors and renders an explicit
-  "image missing" placeholder. SVG must be sanitized (whitelist,
-  no script/metadata/handlers/href).
+  The mode is IMPLICIT — there is no mode field to choose: on an
+  IC package the image is an overlay clipped inside the drawn body
+  (transparent artwork: own silkscreen / internal structure); on
+  the Image package type (`pkgCustom.type:"IMG"`) it renders in
+  the defined image area. A stored `mode` is accepted but ignored
+  (the canonical value is derived from the package). `fit` is
+  `"fit"` (default: largest size inside the area, ratio kept,
+  scale/offsets ignored), `"stretch"` (fill the area on both
+  axes) or `"custom"` (the user's scale/offsets apply, contain
+  inside the scaled box). Legacy `contain`/`cover` migrate:
+  contain → fit, or custom when a real transform is stored;
+  cover → custom. On an Image part the pins stay in the normal
+  left/right rows and the photo is lined up with pin `gap`s +
+  Scale/Move only — no anchor dots, no leader lines, and NO
+  leads: the Image type draws no lead stubs, its pin numbers are
+  plain text beside the area, and Lead/Span are ignored.
+  `anchors`, `showNumbers` and `leaders` are accepted for old
+  files but unused. `ptX`/`ptY` are a precise move in chart
+  units (pt) in MATH coordinates — +X right, +Y up (the renderer
+  converts to SVG's y-down); the coarse fraction offsets
+  `offsetX`/`offsetY` follow the same convention. `name` is the
+  loaded file's name (editor display; JSON/draft only, not in
+  share links). Full image bytes live in JSON/draft only; `link`
+  is a downscaled copy the editor embeds in share links while
+  the whole link stays ≤ 16,000 characters — without a copy the
+  link carries the config only and the chart simply shows no
+  image (there is no "image missing" placeholder or error).
+  SVG must be sanitized (whitelist, no
+  script/metadata/handlers/href).
 - Pin `gap` (optional): `{rows, pt}` — a gap BEFORE this pin in the
   standard two-sided arrangement: whole rows (one row = one pair
   pitch) plus a pt trim, cumulative down its side only; sides are

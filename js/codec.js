@@ -20,6 +20,16 @@
 // pins carrying a gap {rows, pt} or a custom display num; imageExt =
 // [ptX, ptY, linkDataOr0] — precise pt offsets plus the optional
 // downscaled image copy that rides in the link when it fits.
+// imageExt gained an optional 4th element (2026-12-23): flipY (1 =
+// flipped vertically); omitted when false, old 3-element payloads
+// still decode. The image file NAME is not carried in links
+// (JSON/draft only, like the full-resolution bytes).
+// Image fit indices (2026-12-23 remap): 0 = stretch (unchanged),
+// 1 = fit (was "contain" — same rendering when the transform is
+// identity, the only legacy case in the repo; a legacy contain
+// link carrying a real transform decodes as "fit" and renders
+// fitted, its stored transform ignored), 2 = custom (was
+// "cover" — legacy cover links decode as custom, meet-fit).
 // Style extension slots 15..21 (appended 2026-12-22 bundle, omitted
 // when all default so default-state links are byte-identical to
 // before): [subtitleFs(0=42), fontSubtitle(""=Sans), italicMask,
@@ -77,8 +87,8 @@ const headerTuple = h => [h.rows, h.positions, h.pitch,
 // anchors = [[pin, x, y, side(0=L,1=R,2=none)], ...]
 const imageTuple = im => !im ? 0 : [
   im.mode === "replace" ? 1 : 0,
-  { stretch: 0, contain: 1, cover: 2 }[im.fit], im.opacity, im.scale,
-  im.offsetX, im.offsetY, im.rotate, im.flip ? 1 : 0,
+  { stretch: 0, fit: 1, custom: 2 }[im.fit], im.opacity, im.scale,
+  im.offsetX, im.offsetY, im.rotate, im.flipX ? 1 : 0,
   { over: 0, under: 1, hidden: 2 }[im.marking],
   im.showNumbers ? 1 : 0, im.leaders ? 1 : 0,
   Object.entries(im.anchors || {}).map(([n, a]) =>
@@ -158,8 +168,9 @@ export function pack(input) {
       pinExtras.push([i, p.gap?.rows || 0, p.gap?.pt || 0, p.num ?? 0]);
   });
   const im = state.image;
-  const imageExt = im && (im.ptX || im.ptY || im.link)
-    ? [im.ptX || 0, im.ptY || 0, im.link || 0] : null;
+  const imageExt = im && (im.ptX || im.ptY || im.link || im.flipY)
+    ? [im.ptX || 0, im.ptY || 0, im.link || 0,
+       ...(im.flipY ? [1] : [])] : null;
   if (pinExtras.length || imageExt) {
     while (tuple.length < 14) tuple.push(tuple.length === 12 ? "" : 0);
     tuple.push(pinExtras.length ? pinExtras : 0);
@@ -352,14 +363,16 @@ export function unpack(a) {
       bad("side order");
     sideOrder = sideOrderRaw;
   }
-  let imgPt = { ptX: 0, ptY: 0 }, imgLink = null;
+  let imgPt = { ptX: 0, ptY: 0 }, imgLink = null, imgFlipY = false;
   if (imageExt != null && imageExt !== 0) {
-    if (!Array.isArray(imageExt) || imageExt.length !== 3 ||
+    if (!Array.isArray(imageExt) || ![3, 4].includes(imageExt.length) ||
         !isNum(imageExt[0]) || !isNum(imageExt[1]) ||
-        !(imageExt[2] === 0 || typeof imageExt[2] === "string"))
+        !(imageExt[2] === 0 || typeof imageExt[2] === "string") ||
+        (imageExt[3] != null && ![0, 1].includes(imageExt[3])))
       bad("image extension");
     imgPt = { ptX: imageExt[0], ptY: imageExt[1] };
     imgLink = imageExt[2] || null;
+    imgFlipY = !!imageExt[3];
   }
 
   let image = null;
@@ -379,12 +392,15 @@ export function unpack(a) {
     }
     // Full-resolution bytes never travel in the link. A small copy
     // may ride in slot 15 (image.link): the recipient's chart shows
-    // it, "missing" clears; with no copy, data stays empty and the
-    // chart shows the missing placeholder.
+    // it; with no copy, data stays empty and the chart simply shows
+    // no image (there is no missing placeholder). The stored mode
+    // is ignored by canonicalizeState — mode is derived from the
+    // package (Image type = area, anything else = overlay).
     image = { mode: im[0] ? "replace" : "overlay",
-      fit: ["stretch", "contain", "cover"][im[1]], opacity: im[2],
+      fit: ["stretch", "fit", "custom"][im[1]], opacity: im[2],
       scale: im[3], offsetX: im[4], offsetY: im[5], rotate: im[6],
-      flip: !!im[7], marking: ["over", "under", "hidden"][im[8]],
+      flipX: !!im[7], flipY: imgFlipY,
+      marking: ["over", "under", "hidden"][im[8]],
       showNumbers: !!im[9], leaders: !!im[10], anchors,
       ptX: imgPt.ptX, ptY: imgPt.ptY, link: imgLink,
       data: imgLink || "" };

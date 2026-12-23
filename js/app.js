@@ -2896,7 +2896,7 @@ async function refreshLinkImage() {
   } else if (warn === "none") {
     msg.hidden = false; msg.className = "warnBox";
     msg.innerHTML = `<div class="wt">▲ This link contains NO image</div>` +
-      `The chart will show the dashed <b>“image missing”</b> placeholder where the image belongs. Recipients can still edit all pins. To keep the image with the chart, include a copy above or <b>Download JSON</b> (full-resolution image included).`;
+      `The chart will render <b>without the image</b> — the pinout itself is complete and recipients can still edit all pins. To keep the image with the chart, include a copy above or <b>Download JSON</b> (full-resolution image included).`;
   } else {
     msg.hidden = false; msg.className = "warnBox";
     const t = warnT;
@@ -2904,7 +2904,7 @@ async function refreshLinkImage() {
       (t && isFinite(t.total)
         ? `The ${t.label} copy would make the link <b>${t.total.toLocaleString()}</b> characters, over the ${LINK_LIMIT.toLocaleString()} limit (long links break in chat apps, email and QR codes).<br>`
         : t ? `The ${t.label} copy cannot fit a ${LINK_LIMIT.toLocaleString()}-character link at all (long links break in chat apps, email and QR codes).<br>` : "") +
-      `If you copy this link anyway, it will be sent <b>without</b> the image and the chart will show the <b>“image missing”</b> placeholder.<br>` +
+      `If you copy this link anyway, it will be sent <b>without</b> the image and the chart will render with <b>no image</b> in its place.<br>` +
       `Fix: pick <b>Auto</b> or a smaller copy above — or <b>Download JSON</b>, which always keeps the full-resolution image.`;
   }
 }
@@ -3082,7 +3082,7 @@ $("copyReadOnly").addEventListener("click", copyReadOnlyLink);
   const HELP = {
     Part: "<b>Part</b> — name is the chart title, subtitle sits under it (empty = no space). Marking is silkscreen on the body, one line each; ↻ rotates it. Spec is the strip under the pinout.",
     Package: "<b>Package</b> — type + package, preview, then Lead / Package / Marking colors (Marking Auto = white, black on White). Custom = your own Pins / Body sizes in mm; the title-bar Auto button resets every custom field to its derived value. The Image type is the exception: Length / Width are the image area in pt and Lead / Span are greyed out (an image area has no leads). Exposed pad is toggled in Pins (EP).",
-    "Image Overlay": "<b>Image Overlay</b> — an image on the IC: Overlay = transparent artwork on the body (own silkscreen / internal structure), Replace = a photo over the body (with the Image package type the drawn body stays under it). Scale % and Offset X/Y in pt position it precisely (steppers ±1, Shift+arrow ±10, drag/wheel on the chart for coarse moves); Centre & Fit restores the centred auto-fit. With the Image package type, an uploaded photo starts centred and auto-fitted (contain) inside the body box. Pin gaps in the Pins section line the rows up with a board photo's contacts.",
+    "Image Overlay": "<b>Image Overlay</b> — an image on the part; there is no mode to pick: on an IC package it is an overlay clipped inside the body (transparent artwork — own silkscreen / internal structure); on the Image package type it fills the area defined by Length × Width (pt) in the Package section. Fit = largest size inside the area keeping the ratio, Stretch = fill both axes, Custom = your Scale % and Move X/Y in pt (math coordinates: +X right, +Y up; steppers ±1, Shift+arrow ±10, drag/wheel on the chart for coarse moves — dragging switches to Custom). Opacity is its own field; Flip X / Flip Y mirror the image. Centre & Fit restores the centred Fit. Pin gaps in the Pins section line the rows up with a board photo's contacts.",
     "Function Sets": "<b>Function Sets</b> — colour groups you define; legend is built from sets actually used. Click centre to edit, drag to reorder legend, left ⧉ duplicate, right × remove. A set in use shows a plain lock and cannot be removed until its blocks are gone; the broom in the title bar cleans up all unused sets at once (asks first).",
     Pins: "<b>Pins</b> — one row per pin, blocks in definition order.<br>Centre click edit · drag move · left ⧉ duplicate · right × remove.<br>Click empty row for cursor · Space = spacer · type = new function.<br>+ add block · ↵ new row (× joins next row) · double-click empty space to add.<br>Badge ears duplicate/remove. Greyed pins exceed the package or have EP off; data is kept.<br>The number cell is the pin's display number — type any text (≤3 chars, empty = unnumbered); duplicates are flagged, not blocked. Pins are grouped Left / Right in chart order. In the + add-block popup, the Gap type (after Newline) adds a gap below that pin's row — it lands on the next pin in the side (a normal row holding Rows + pt settings; cumulative down its side) to line blocks up with a photo's contacts. Shift+Enter on a pin row adds a gap below it too — on the last row of a side it adds a trailing gap at that side's end. Drag a row by its ⠿ grip to reorder within its side; drag a pin row into the other side group to move the pin to that side.",
     Display: "<b>Display</b> — chart theme, Package Width, fonts (B/I/U), Block Dimension. Layout diagram = chart areas in pt: margins and gaps are the small number boxes, switches show/hide Package, Legend, Spec and Pin Bands, ⇤/⇥ move Package and Legend/Spec. Brand sits in the title row.",
@@ -3381,15 +3381,22 @@ $("hdrPost").addEventListener("input", e => {
   updateHeader(state.pkgCustom.header.kind === "socket" ? { socketH: v } : { post: v }); });
 $("hdrPin1").addEventListener("change", e => updateHeader({ pin1: e.target.checked }));
 
+/* Image mode is implicit (2026-12-23): no Mode control. An image
+   on an IC package renders as an overlay clipped inside the body;
+   on the Image package type it renders in the defined area. No
+   image bytes (e.g. a link without a copy) simply shows no image —
+   there is no missing/error state anywhere. */
 function syncImageCfg() {
   const im = state.image;
-  document.querySelectorAll("[data-img-mode]").forEach(b =>
-    b.classList.toggle("on", (b.dataset.imgMode || "") === (im?.mode || "")));
   $("imgControls").hidden = !im;
+  $("imgName").value = im?.name || "";
+  $("imgRemoveBtn").disabled = !im;
   $("hdrImgChip").textContent = !im ? "No Image"
-    : im.mode === "overlay" ? "Overlay" : "Replace";
+    : state.pkgCustom?.type === "IMG" ? "Image Area" : "Overlay";
   if (!im) return;
-  $("imgFit").value = im.fit; $("imgMarking").value = im.marking;
+  document.querySelectorAll("[data-img-fit]").forEach(b =>
+    b.classList.toggle("on", b.dataset.imgFit === im.fit));
+  $("imgMarking").value = im.marking;
   $("imgRotate").value = String(im.rotate || 0);
   if (document.activeElement !== $("imgOpacity")) $("imgOpacity").value = im.opacity;
   if (document.activeElement !== $("imgScalePct"))
@@ -3397,32 +3404,21 @@ function syncImageCfg() {
   $("imgScaleRange").value = Math.round((im.scale || 1) * 100);
   if (document.activeElement !== $("imgPtX")) $("imgPtX").value = Math.round(im.ptX || 0);
   if (document.activeElement !== $("imgPtY")) $("imgPtY").value = Math.round(im.ptY || 0);
-  $("imgFlip").checked = !!im.flip;
-  $("imgNote").textContent = !im.data
-    ? "Image missing — it was not in the share link. Upload it again or open the JSON."
-    : `${im.mode === "overlay" ? "Overlay" : "Replace"} image loaded (${Math.round(im.data.length / 1024)} KB in JSON).`;
+  $("imgFlipX").checked = !!im.flipX;
+  $("imgFlipY").checked = !!im.flipY;
+  $("imgNote").textContent = im.data
+    ? `Image loaded (${Math.round(im.data.length / 1024)} KB in JSON).` : "";
 }
 function updateImage(patch) {
   if (!state.image) return;
   Object.assign(state.image, patch);
   syncImageCfg(); render();
 }
-document.querySelectorAll("[data-img-mode]").forEach(b =>
-  b.addEventListener("click", () => {
-    const mode = b.dataset.imgMode;
-    if (!mode) state.image = null;
-    else if (!state.image)
-      state.image = { mode, data: "",
-        fit: state.pkgCustom?.type === "IMG" ? "contain" : "stretch",
-        opacity: 1, scale: 1,
-        offsetX: 0, offsetY: 0, rotate: 0, flip: false, marking: "over",
-        anchors: {} };
-    else state.image.mode = mode;
-    syncImageCfg(); render();
-  }));
+document.querySelectorAll("[data-img-fit]").forEach(b =>
+  b.addEventListener("click", () => updateImage({ fit: b.dataset.imgFit })));
 $("imgRemoveBtn").addEventListener("click", () => {
   state.image = null; syncImageCfg(); render(); });
-$("imgUploadBtn").addEventListener("click", () => $("imgFile").click());
+$("imgBrowseBtn").addEventListener("click", () => $("imgFile").click());
 // SVG whitelist sanitize: strip metadata/scripts/handlers/href/url()
 function sanitizeSvg(text) {
   const doc = new DOMParser().parseFromString(text, "image/svg+xml");
@@ -3447,7 +3443,11 @@ function sanitizeSvg(text) {
 }
 $("imgFile").addEventListener("change", async e => {
   const file = e.target.files[0]; e.target.value = "";
-  if (!file || !state.image) return;
+  if (!file) return;
+  if (!state.image) // Browse creates the image; mode stays implicit
+    state.image = { data: "", name: "", fit: "fit", opacity: 1, scale: 1,
+      offsetX: 0, offsetY: 0, ptX: 0, ptY: 0, rotate: 0,
+      flipX: false, flipY: false, marking: "over", anchors: {} };
   try {
     let data;
     if (/svg/.test(file.type) || /\.svg$/i.test(file.name)) {
@@ -3463,30 +3463,26 @@ $("imgFile").addEventListener("change", async e => {
       let alpha = false;
       for (let i = 3; i < px.length; i += 16) if (px[i] < 250) { alpha = true; break; }
       data = alpha ? cv.toDataURL("image/png") : cv.toDataURL("image/webp", 0.85);
-      if (state.image.mode === "overlay" && !alpha)
-        $("status").textContent = "Opaque image in Overlay mode — transparent background works best for silkscreen/internal artwork, or switch to Replace.";
+      if (state.pkgCustom?.type !== "IMG" && !alpha)
+        $("status").textContent = "Opaque image on an IC package — transparent background works best for silkscreen/internal artwork.";
     }
-    state.image.data = data;
-    if (state.pkgCustom?.type === "IMG") {
-      // Image package: a board photo starts centred + auto-fit
-      // (contain) inside the body box — Scale 100% is that fit,
-      // offsets 0; the user adjusts from there (Centre & Fit
-      // restores it). While scale/offsets stay untouched, Length /
-      // Width edits re-fit it (the renderer fits the current box);
-      // once adjusted, the values are the user's and stay put.
-      Object.assign(state.image, { mode: "replace", fit: "contain",
-        scale: 1, offsetX: 0, offsetY: 0, ptX: 0, ptY: 0 });
-    }
+    // A fresh upload starts centred + fitted (Fit mode, transform
+    // identity); the user adjusts from there (Centre & Fit
+    // restores it). Fit mode always renders against the current
+    // area/body box, so Length/Width edits re-fit it.
+    Object.assign(state.image, { data, name: file.name, fit: "fit",
+      scale: 1, offsetX: 0, offsetY: 0, ptX: 0, ptY: 0 });
     syncImageCfg(); render();
   } catch (err) { $("status").textContent = "Image upload failed: " + err.message; }
 });
-for (const [id, key, num] of [["imgFit","fit"],["imgMarking","marking"],
+for (const [id, key, num] of [["imgMarking","marking"],
     ["imgRotate","rotate",1],["imgOpacity","opacity",1]])
   $(id).addEventListener("input", e =>
     updateImage({ [key]: num ? +e.target.value : e.target.value }));
-/* Precise image controls: Scale % (slider + field) and Offset X/Y in
-   pt (chart units). Steppers step 1 (the field's step), Shift+arrow
-   steps 10. Drag on the photo and wheel-over-photo write back here. */
+/* Precise image controls: Scale % (slider + field) and Move X/Y in
+   pt (chart units, math coordinates: +X right, +Y up). Steppers
+   step 1 (the field's step), Shift+arrow steps 10. Drag on the
+   photo and wheel-over-photo write back here. */
 $("imgScalePct").addEventListener("input", e => {
   const v = +e.target.value;
   if (v > 0) updateImage({ scale: Math.min(4, Math.max(0.1, v / 100)) });
@@ -3507,14 +3503,19 @@ for (const id of ["imgPtX", "imgPtY", "imgScalePct"])
     e.target.dispatchEvent(new Event("input", { bubbles: true }));
   });
 $("imgReset").addEventListener("click", () =>
-  updateImage({ fit: "contain", scale: 1, offsetX: 0, offsetY: 0, ptX: 0, ptY: 0 }));
-$("imgFlip").addEventListener("change", e => updateImage({ flip: e.target.checked }));
+  updateImage({ fit: "fit", scale: 1, offsetX: 0, offsetY: 0, ptX: 0, ptY: 0 }));
+$("imgFlipX").addEventListener("change", e => updateImage({ flipX: e.target.checked }));
+$("imgFlipY").addEventListener("change", e => updateImage({ flipY: e.target.checked }));
 // Drag the photo itself = coarse move in pt; wheel over it = scale.
-// Both write back into the precise Scale/Offset fields (updateImage
-// syncs them), so precision is never lost.
+// Both write back into the precise Scale/Move fields (updateImage
+// syncs them), so precision is never lost. Dragging implies the
+// user is placing the image by hand, so it switches Fit to Custom
+// (in Fit/Stretch the transform is ignored by the renderer).
+// Move uses math coordinates: dragging up increases Y.
 $("chart").addEventListener("pointerdown", e => {
   if (!e.target.closest?.("[data-ic-image]") || !state.image?.data) return;
   e.preventDefault();
+  if (state.image.fit !== "custom") updateImage({ fit: "custom" });
   const svg = $("chart").querySelector("svg");
   const toSvg = ev => new DOMPoint(ev.clientX, ev.clientY)
     .matrixTransform(svg.getScreenCTM().inverse());
@@ -3522,7 +3523,7 @@ $("chart").addEventListener("pointerdown", e => {
   const move = ev => {
     const p = toSvg(ev);
     updateImage({ ptX: Math.round(ptX0 + p.x - start.x),
-                  ptY: Math.round(ptY0 + p.y - start.y) });
+                  ptY: Math.round(ptY0 - (p.y - start.y)) });
   };
   const up = () => { removeEventListener("pointermove", move);
                      removeEventListener("pointerup", up); };
@@ -3531,6 +3532,7 @@ $("chart").addEventListener("pointerdown", e => {
 $("chart").addEventListener("wheel", e => {
   if (!e.target.closest?.("[data-ic-image]") || !state.image?.data) return;
   e.preventDefault();
+  if (state.image.fit !== "custom") updateImage({ fit: "custom" });
   const s = (state.image.scale || 1) + (e.deltaY < 0 ? 0.01 : -0.01);
   updateImage({ scale: Math.min(4, Math.max(0.1, Math.round(s * 1000) / 1000)) });
 }, { passive: false });

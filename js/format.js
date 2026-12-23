@@ -253,17 +253,21 @@ export function canonicalizeState(input) {
       ? pkgCustom.header.slot : pkgCustom.header.head;
   }
 
-  // IC image: overlay (transparent artwork on drawn body, own
-  // silkscreen/internal structure) or replace (photo replaces body
-  // + leads, per-pin anchors). Bytes live in JSON/draft only, never
-  // in the share link (codec carries config + anchors + missing).
+  // IC image. The mode is IMPLICIT (2026-12-23 rework): an image on
+  // an Image package (pkgCustom.type "IMG") renders in the defined
+  // image area; on any other package it renders as an overlay
+  // clipped inside the IC body. A stored "mode" is accepted for old
+  // files but ignored — the canonical mode is derived from the
+  // package. Bytes live in JSON/draft only, never in the share link
+  // (codec carries config + anchors; a downscaled copy may ride in
+  // image.link). An image whose bytes are absent simply renders as
+  // no image — there is no "missing" placeholder or error state.
   let image = null;
   if (input.image != null) {
     if (!isObj(input.image)) errs.push('"image" must be an object or null.');
     else {
       const im = input.image;
-      const mode = ["overlay", "replace"].includes(im.mode) ? im.mode : null;
-      if (!mode) errs.push('"image.mode" must be "overlay" or "replace".');
+      const mode = pkgCustom?.type === "IMG" ? "replace" : "overlay";
       const data = typeof im.data === "string" ? im.data : "";
       if (data && !/^data:image\/(png|jpeg|webp|svg\+xml)[;,]/.test(data))
         errs.push('"image.data" must be a PNG/JPEG/WebP/SVG data URI.');
@@ -301,20 +305,42 @@ export function canonicalizeState(input) {
         else link = im.link;
       } else if (im.link != null && im.link !== "")
         errs.push('"image.link" must be a data URI string or null.');
+      // Fit modes (2026-12-23): "fit" = contain into the area,
+      // ratio kept, scale/offsets ignored; "stretch" = fill the
+      // area on both axes; "custom" = the user's scale/offsets
+      // apply (contain inside the scaled box). Legacy migration:
+      // "contain" becomes "fit" when the transform is identity and
+      // "custom" when scale/offsets actually move the image (the
+      // old contain+transform rendering); "cover" becomes "custom";
+      // a transformed legacy "stretch" also becomes "custom" (its
+      // offsets now meet-fit instead of stretching — the one
+      // accepted rendering change for legacy files).
+      const transformed = (im.scale ?? 1) !== 1 || (im.offsetX ?? 0) !== 0 ||
+        (im.offsetY ?? 0) !== 0 || (im.ptX ?? 0) !== 0 || (im.ptY ?? 0) !== 0;
+      const fit = ["fit", "stretch", "custom"].includes(im.fit) ? im.fit
+        : im.fit === "contain" ? (transformed ? "custom" : "fit")
+        : im.fit === "cover" ? "custom"
+        : im.fit === "stretch" ? (transformed ? "custom" : "stretch")
+        : "fit";
       image = {
-        mode: mode || "overlay", data,
-        missing: !data,
-        fit: ["stretch", "contain", "cover"].includes(im.fit) ? im.fit : "stretch",
+        mode, data,
+        name: typeof im.name === "string" ? im.name.slice(0, 200) : "",
+        fit,
         opacity: inum(im.opacity, 1, 0, 1),
         scale: inum(im.scale, 1, 0.1, 4),
         offsetX: inum(im.offsetX, 0, -1, 1), offsetY: inum(im.offsetY, 0, -1, 1),
-        // Precise move in chart units (pt): the fine control beside
-        // the coarse fraction offsets; render adds both.
+        // Precise move in chart units (pt), MATH coordinates:
+        // +X = right, +Y = UP (render converts to SVG's y-down).
+        // The fine control beside the coarse fraction offsets;
+        // render adds both. (Pre-2026-12-23 files stored ptY/offsetY
+        // y-down; the in-repo examples were migrated in the same
+        // change — see docs/decisions.md.)
         ptX: inum(im.ptX, 0, -4000, 4000), ptY: inum(im.ptY, 0, -4000, 4000),
         link,
         rotate: [0, 90, 180, 270].includes(((im.rotate || 0) % 360 + 360) % 360)
           ? ((im.rotate || 0) % 360 + 360) % 360 : 0,
-        flip: im.flip === true,
+        flipX: im.flipX === true || im.flip === true,
+        flipY: im.flipY === true,
         marking: ["over", "under", "hidden"].includes(im.marking) ? im.marking : "over",
         showNumbers: im.showNumbers !== false,
         leaders: im.leaders !== false,
@@ -553,7 +579,7 @@ export function fromJsonV1(obj) {
   unknownKeys(obj.style?.spacing, SPACING_KEYS, "style.spacing", errs);
   unknownKeys(obj.pkgCustom, ["pins", "bodyW", "bodyL", "span", "pitch", "lead", "type", "auto", "header", "sidePins"], "pkgCustom", errs);
   unknownKeys(obj.pkgCustom?.header, ["rows","positions","pitch","kind","numbering","head","slot","stripW","stripH","post","socketH","rowSpacing","pin1"], "pkgCustom.header", errs);
-  unknownKeys(obj.image, ["mode","data","missing","fit","opacity","scale","offsetX","offsetY","ptX","ptY","link","rotate","flip","marking","showNumbers","leaders","anchors"], "image", errs);
+  unknownKeys(obj.image, ["mode","data","missing","name","fit","opacity","scale","offsetX","offsetY","ptX","ptY","link","rotate","flip","flipX","flipY","marking","showNumbers","leaders","anchors"], "image", errs);
   if (Array.isArray(obj.sets)) obj.sets.forEach((s, i) =>
     unknownKeys(s, ["name", "bg", "fg"], `sets[${i}]`, errs));
   if (Array.isArray(obj.pins)) obj.pins.forEach((pin, pi) => {

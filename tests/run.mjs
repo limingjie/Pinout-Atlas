@@ -770,10 +770,13 @@ await test("pins round-trip: Pin 0 first/last, greyed, gaps, empty rows, all blo
   for (const part of CATALOGUE) {
     const ex = canonicalizeState(structuredClone(part));
     const back = await decodeState(await encodeState(ex));
-    if (ex.image) { // bytes never in link: config+anchors, missing flag
-      assert.equal(back.image.missing, true, ex.part + " image missing in link");
+    if (ex.image) { // bytes never in link: config+anchors survive;
+      // no bytes = the chart simply shows no image (no placeholder,
+      // no "missing" state — removed 2026-12-23)
+      assert.equal(back.image.data, "", ex.part + " image bytes stay out of the link");
+      assert(!("missing" in back.image), ex.part + " no missing flag");
       assert.deepEqual(back.image.anchors, ex.image.anchors, ex.part + " anchors in link");
-      assert(renderSVG(back).includes("data-image-missing"), ex.part + " placeholder");
+      assert(!renderSVG(back).includes("<image"), ex.part + " no image element without bytes");
     } else {
       canonEq(back, ex, ex.part + " link");
       assert.equal(renderSVG(back), renderSVG(ex), ex.part + " svg");
@@ -1435,10 +1438,12 @@ await test("bundle: valign, rotate/DIP/QFN silk, QFP dims, asymmetric, image, he
   assert(renderSVG(h1c).includes(">3V3</text>"), "1xN renders");
   const back = await decodeState(await encodeState(pi));
   assert.deepEqual(back.pkgCustom.header, pi.pkgCustom.header, "header codec");
-  // image bytes never in link, placeholder + anchors survive
+  // image bytes never in link; without bytes the chart shows no
+  // image at all (the "Image missing" placeholder was removed)
   const ardBack = await decodeState(await encodeState(ard));
-  assert.equal(ardBack.image.data, ""); assert.equal(ardBack.image.missing, true);
-  assert(renderSVG(ardBack).includes("Image missing"), "missing placeholder");
+  assert.equal(ardBack.image.data, "");
+  assert(!renderSVG(ardBack).includes("<image") &&
+    !renderSVG(ardBack).includes("Image missing"), "no bytes -> no image, no placeholder");
   // unsanitized svg rejected
   assert.throws(() => canonicalizeState({...structuredClone(lm),
     image:{mode:"overlay",data:"data:image/svg+xml,"+encodeURIComponent("<svg><script>x</script></svg>")}}),
@@ -1494,7 +1499,7 @@ await test("bundle: pin gaps, custom numbers, precise image, link copy, popup fi
       { n: 5, rows: [[]] }, { n: 6, rows: [[]] },
       { n: 7, rows: [[]] }, { n: 8, rows: [[]] },
     ],
-    image: { mode: "replace", data: "data:image/webp;base64,AAAA",
+    image: { data: "data:image/webp;base64,AAAA", fit: "custom",
       anchors: { 1: [0.04, 0.1, "L"], 2: [0.04, 0.3, "L"] }, ptX: 5, ptY: -12 },
   });
   // canonical: gap/num survive, num == n dropped, zero gap dropped
@@ -1520,10 +1525,8 @@ await test("bundle: pin gaps, custom numbers, precise image, link copy, popup fi
   assert.equal(dec.pins[1].num, "A5");
   assert.equal(dec.image.ptX, 5); assert.equal(dec.image.ptY, -12);
   assert.equal(dec.image.data, "data:image/webp;base64,BBBB", "link copy restores the image");
-  assert.equal(dec.image.missing, false);
   const decNoLink = await decodeState(await encodeState(base));
-  assert.equal(decNoLink.image.data, ""); assert.equal(decNoLink.image.missing, true,
-    "no copy in link -> missing placeholder");
+  assert.equal(decNoLink.image.data, "", "no copy in link -> no image data");
   assert.equal(decNoLink.image.ptY, -12, "pt offsets travel without a copy");
   // render: gap shifts pin 2's lead down by rows x pair pitch + pt
   const leadOf = svg => Object.fromEntries(
@@ -1545,7 +1548,10 @@ await test("bundle: pin gaps, custom numbers, precise image, link copy, popup fi
   const imgXY = svg => { const m = svg.match(/<image[^>]*? x="([\d.-]+)" y="([\d.-]+)"/); return [+m[1], +m[2]]; };
   const [ax, ay] = imgXY(renderSVG(base));
   const [bx, by] = imgXY(renderSVG({ ...base, image: { ...base.image, ptX: 0, ptY: 0 } }));
-  assert.equal(ax - bx, 5); assert.equal(ay - by, -12);
+  assert.equal(ax - bx, 5);
+  // Move uses MATH coordinates (2026-12-23): ptY -12 = 12 pt DOWN
+  // on paper, so the SVG y grows by 12 (render converts y-up).
+  assert.equal(ay - by, 12, "ptY is math (+Y up): -12 moves the image down 12");
   // statics: editor + popup fixes
   assert(js.includes("pinNumInput") && js.includes("Duplicate pin number(s)"),
     "custom number input + duplicate flag");
@@ -1722,11 +1728,12 @@ await test("bundle: Image package type + built-in gaps surface in the editor", (
     js.includes("IMG:{bodyW:300,bodyL:450,span:300"), "Image type plumbing (list, variants, maps, auto family)");
   assert(rend.includes('const isImg = state.pkg === "Custom" && state.pkgCustom?.type === "IMG"') &&
     rend.includes("const pkgW = isImg ? state.pkgCustom.bodyW") &&
-    rend.includes("pkg.img"),
-    "IMG render: body area exactly Width pt x Length pt, leads hidden (pkg.img)");
+    rend.includes("imageEl(img, pkgX, pkgTop, pkgW, areaH)") &&
+    rend.includes("pkg.img") && !rend.includes("data-image-missing"),
+    "IMG render: body area exactly Width pt x Length pt, image inside it, leads hidden (pkg.img), no missing placeholder");
   assert(html.includes("Centre &amp; Fit") &&
-    js.includes('fit: "contain", scale: 1, offsetX: 0, offsetY: 0, ptX: 0, ptY: 0'),
-    "Centre & Fit restores the centred contain default");
+    js.includes('fit: "fit", scale: 1, offsetX: 0, offsetY: 0, ptX: 0, ptY: 0'),
+    "Centre & Fit restores the centred Fit default");
   // IMG survives JSON + codec round-trips
   const imgState = canonicalizeState({ part: "Board", pkg: "Custom",
     pkgCustom: { pins: 4, bodyW: 53.4, bodyL: 68.6, span: 53.4, pitch: 2.54,
@@ -1735,19 +1742,28 @@ await test("bundle: Image package type + built-in gaps surface in the editor", (
   assert.equal(imgState.pkgCustom.type, "IMG", "IMG is a valid custom type");
   assert.deepEqual(unpack(pack(imgState)).pkgCustom, imgState.pkgCustom,
     "IMG pkgCustom codec round-trip");
-  // Arduino example on the pt image area (piece 1 of the image
-  // bundle): pkgCustom carries the exact area; the image fit /
-  // offsets are re-solved in piece 2 (overlay rework), so this
-  // piece asserts the AREA geometry only, not socket alignment.
+  // Arduino example on the pt image area, alignment re-solved
   const ard = byPart("Arduino Uno");
   assert.equal(ard.pkgCustom.type, "IMG");
   assert.deepEqual([ard.pkgCustom.bodyW, ard.pkgCustom.bodyL], [900, 1564],
     "arduino image area = 900 pt wide x 1564 pt tall (the old band height)");
-  assert.equal(ard.image.fit, "contain");
-  assert.deepEqual([ard.image.scale, ard.image.ptX, ard.image.ptY], [1.732, 73, -378],
-    "arduino image values unchanged in piece 1 (re-solved in piece 2)");
-  assert(renderSVG(ard).includes('width="900" height="1564"'),
-    "arduino chart area rect is exactly 900 x 1564 pt");
+  assert.equal(ard.image.fit, "custom");
+  assert.deepEqual([ard.image.scale, ard.image.ptX, ard.image.ptY], [2.0246, 73, 378],
+    "arduino re-solved for the exact area (scale 2.0246, ptY +378 in math coords)");
+  { // socket Ys land on lead Ys (fractions from the photo, measured
+    // against the previous verified solve); X is centred-symmetric
+    const svg = renderSVG(ard);
+    const leadYs = Object.fromEntries(svg.match(/data-lead-y="([^"]+)"/)[1]
+      .split(",").map(e => e.split(":").map(Number)).map(([n, y]) => [n, y]));
+    const m = svg.match(/<image data-ic-image="replace"[^>]* x="([\d.-]+)" y="([\d.-]+)" width="([\d.-]+)" height="([\d.-]+)"/);
+    const [ex, ey, ew, eh] = m.slice(1).map(Number);
+    const k = Math.min(ew / 576, eh / 812), bh = 812 * k, by = ey + (eh - bh) / 2;
+    const fy = { 15: 0.35602, 24: 0.65014, 25: 0.70930, 32: 0.93834,
+                 1: 0.46217, 8: 0.69102, 9: 0.76302, 14: 0.92645 };
+    for (const [n, f] of Object.entries(fy))
+      assert(Math.abs(by + f * bh - leadYs[n]) <= 2,
+        `arduino pin ${n} socket Y within 2 units of its lead Y`);
+  }
   // (B) gap totals: gapSet overrides, zero suppresses a built-in
   const sot = pkgById("SOT-23-3");
   assert.deepEqual(effGap(sot, { n: 3 }), { rows: 1, pt: 0 }, "built-in surfaces as total");
@@ -1804,9 +1820,14 @@ await test("bundle: Image Overlay is its own section (out of Package)", () => {
     "Package keeps package fields only — no IC Image mode choice");
   const imgSec = html.slice(html.indexOf('stepTitle">Image Overlay'),
     html.indexOf('stepTitle">Function Sets'));
-  assert(imgSec.includes('id="imageCfg"') && imgSec.includes('id="imgModeSeg"') &&
-    imgSec.includes('id="imgReset"') && imgSec.includes('id="hdrImgChip"'),
-    "Overlay section holds the image controls + summary chip");
+  assert(imgSec.includes('id="imageCfg"') && imgSec.includes('id="imgName"') &&
+    imgSec.includes('id="imgBrowseBtn"') && imgSec.includes('id="imgRemoveBtn"') &&
+    imgSec.includes('id="imgFitSeg"') && imgSec.includes('id="imgFlipX"') &&
+    imgSec.includes('id="imgFlipY"') && imgSec.includes('id="imgReset"') &&
+    imgSec.includes('id="hdrImgChip"'),
+    "Overlay section: filename + Browse + x, Fit seg, Flip X/Y, reset, summary chip");
+  assert(!html.includes("imgModeSeg") && !js.includes("data-img-mode"),
+    "Mode control removed — image mode is implicit (IC = overlay, Image type = area)");
   assert(js.includes('"Image Overlay": "<b>Image Overlay</b>') &&
     js.includes('$("hdrImgChip").textContent'),
     "help text + chip sync for the new section");
@@ -1899,9 +1920,10 @@ await test("bundle: gap row UI (+ sign, right-edge actions, duplicate), trailing
   assert.equal(noTrail.gapEnd, undefined, "all-zero gapEnd is omitted");
 });
 
-await test("bundle piece 1: Image type pt area + no leads + title-bar Auto", async () => {
+await test("bundle: Image type pt area + no leads, implicit mode, fit/flip rework", async () => {
   const js = fs.readFileSync(new URL("../js/app.js", import.meta.url), "utf8");
   const html = fs.readFileSync(new URL("../index.html", import.meta.url), "utf8");
+  const rend = fs.readFileSync(new URL("../js/render.js", import.meta.url), "utf8");
   const { pkgOf, renderPackagePreview, footprintBox } =
     await import("../js/render.js");
   // (A) Image type: Lead/Span greyed, Length/Width in pt, Auto in
@@ -1923,12 +1945,12 @@ await test("bundle piece 1: Image type pt area + no leads + title-bar Auto", asy
     pkgSummary.includes('id="pkgAutoWrap" style="display:none"'),
     "Auto wrap hides via INLINE display only (a stylesheet display:none " +
     "would override the JS '' show value — Playwright-caught regression)");
-  // render: exact area, no leads anywhere
+  // (A2) render: exact area, no leads anywhere, numbers not on leads
   const imgState = canonicalizeState({ part: "Board", pkg: "Custom",
     pkgCustom: { pins: 4, bodyW: 300, bodyL: 450, span: 300, pitch: 2.54,
       lead: 0.64, type: "IMG" },
     pins: [1, 2, 3, 4].map(n => ({ n, rows: [[{ label: "P" + n, cat: "GPIO" }]] })),
-    sets: [], image: { data: "data:image/webp;base64,AAAA", mode: "replace" } });
+    sets: [], image: { data: "data:image/webp;base64,AAAA", name: "board.webp" } });
   assert.equal(pkgOf(imgState).img, true, "pkgOf flags IMG");
   assert.equal(pkgOf(imgState).body, "300 × 450 pt", "IMG body is pt");
   const svg = renderSVG(imgState);
@@ -1944,17 +1966,50 @@ await test("bundle piece 1: Image type pt area + no leads + title-bar Auto", asy
     sets: [] });
   assert(renderSVG(soic).includes('width="76" height="40"'),
     "control: SOIC custom still draws stubs (test is not vacuous)");
-  // overlay body aspect: width derives from the Length x Width
-  // ratio (band height x bodyW/bodyL, even-rounded) — SOIC-8 dims
-  const asp = canonicalizeState({ part: "IC", pkg: "Custom",
-    pkgCustom: { pins: 8, bodyW: 3.9, bodyL: 4.9, span: 6, pitch: 1.27,
-      lead: 0.45, type: "SOIC", auto: [] },
-    pins: [1,2,3,4,5,6,7,8].map(n => ({ n, rows: [[{ label: "P" + n, cat: "GPIO" }]] })),
-    sets: [], image: { data: "data:image/png;base64,AAAA", mode: "overlay" } });
-  const clip = renderSVG(asp).match(/<clipPath id="icClip"><rect x="([\d.-]+)" y="([\d.-]+)" width="([\d.-]+)" height="([\d.-]+)"/);
-  const ratio = +clip[4] / +clip[3];
-  assert(Math.abs(ratio - 4.9 / 3.9) / (4.9 / 3.9) < 0.01,
-    `body ratio from Length x Width (got ${ratio.toFixed(4)}, true ${(4.9 / 3.9).toFixed(4)})`);
+  // (B) implicit mode: derived from the package, stored mode ignored
+  assert.equal(imgState.image.mode, "replace", "IMG image = area mode");
+  assert.equal(canonicalizeState({ ...soic,
+    image: { data: "data:image/webp;base64,AAAA", mode: "replace" } })
+    .image.mode, "overlay", "IC package image = overlay even if a file says replace");
+  // fit migration: legacy values land on the new three modes
+  const fitOf = image => canonicalizeState({ ...soic, image }).image.fit;
+  assert.equal(fitOf({ data: "data:image/webp;base64,AAAA", fit: "contain" }), "fit");
+  assert.equal(fitOf({ data: "data:image/webp;base64,AAAA", fit: "contain", scale: 2 }), "custom");
+  assert.equal(fitOf({ data: "data:image/webp;base64,AAAA", fit: "cover" }), "custom");
+  assert.equal(fitOf({ data: "data:image/webp;base64,AAAA", fit: "stretch" }), "stretch");
+  assert.equal(fitOf({ data: "data:image/webp;base64,AAAA" }), "fit", "default fit is Fit");
+  // fit rendering: Fit ignores the transform, Custom applies it
+  const fitXY = s => { const m = renderSVG(s)
+    .match(/<image[^>]* x="([\d.-]+)" y="([\d.-]+)" width="([\d.-]+)" height="([\d.-]+)"/);
+    return m.slice(1).map(Number); };
+  const cust = canonicalizeState({ ...soic, image: { data: "data:image/webp;base64,AAAA",
+    fit: "custom", scale: 2, ptX: 10, ptY: 20 } });
+  const cust0 = canonicalizeState({ ...soic, image: { data: "data:image/webp;base64,AAAA",
+    fit: "custom", scale: 2, ptX: 0, ptY: 0 } });
+  const fitS = canonicalizeState({ ...soic, image: { data: "data:image/webp;base64,AAAA",
+    fit: "fit", scale: 2, ptX: 10, ptY: 20 } });
+  assert(Math.abs(fitXY(cust)[2] - 2 * fitXY(fitS)[2]) < 0.2, "custom scale doubles the box");
+  assert(Math.abs(fitXY(cust)[0] - fitXY(cust0)[0] - 10) < 0.2, "custom ptX moves +X right");
+  assert(Math.abs(fitXY(cust)[1] - fitXY(cust0)[1] + 20) < 0.2,
+    "custom ptY is math: +20 = 20 pt UP on paper (SVG y shrinks)");
+  // flips: X and Y are separate; legacy flip = flipX; flipY rides
+  // the codec in imageExt's optional 4th element
+  const fl = canonicalizeState({ ...soic, image: { data: "data:image/webp;base64,AAAA",
+    flip: true, flipY: true } });
+  assert.equal(fl.image.flipX, true); assert.equal(fl.image.flipY, true);
+  assert(renderSVG(fl).includes("scale(-1 1)") && renderSVG(fl).includes("scale(1 -1)"),
+    "both flip transforms render");
+  const flBack = await decodeState(await encodeState(fl));
+  assert.equal(flBack.image.flipX, true); assert.equal(flBack.image.flipY, true,
+    "flipY survives a share link");
+  // filename: kept in JSON, shown in the editor, not in links
+  assert.equal(parseJsonV1(jsonV1Text(imgState)).image.name, "board.webp",
+    "image name round-trips JSON");
+  assert(js.includes('$("imgName").value') && js.includes("imgBrowseBtn") &&
+    js.includes("name: file.name"), "filename field + Browse wiring");
+  // no missing state anywhere
+  assert(!rend.includes("Image missing") && !js.includes("Image missing") &&
+    !js.includes("image missing"), "no 'image missing' text in render/editor");
 });
 
 console.log(`\n${passed} passed, ${failed} failed`);

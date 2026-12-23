@@ -383,21 +383,33 @@ export function editorSides(state) {
   const numbered = activePins(state).filter(p => p.n !== 0);
   return chartSides(pkg, numbered, state.sideOrder);
 }
-const imgPreserve = fit => fit === "contain" ? "xMidYMid meet"
-  : fit === "cover" ? "xMidYMid slice" : "none";
 // Display label for a pin's circle/stub: custom num (free text,
 // "" = unnumbered) wins over the identity n; font shrinks to fit.
 const pinLabel = pin => pin.num != null ? String(pin.num) : String(pin.n);
 const labelFs = (s, base) => s.length <= 1 ? base
   : s.length === 2 ? Math.round(base * .78) : Math.round(base * .55);
+// Draw the state's image into the area (x, y, w, h). No bytes = no
+// image at all (there is no missing placeholder/error state).
+// Fit modes: "fit" = contain into the area exactly (ratio kept,
+// scale/offsets ignored); "stretch" = fill the area on both axes;
+// "custom" = the area scaled by im.scale around its centre and
+// moved by the offsets, image contain-fitted inside that box.
+// Offsets are MATH coordinates: +X right, +Y UP — SVG y is down,
+// so Y terms subtract here.
 function imageEl(im, x, y, w, h) {
-  if (!im.data)
-    return `<g data-image-missing="1"><rect x="${x}" y="${y}" width="${w}" height="${h}" fill="none" stroke="${THEME.muted}" stroke-width="3" stroke-dasharray="14 10"/>` +
-      `<text x="${x + w / 2}" y="${y + h / 2}" text-anchor="middle" font-family="${FONT}" font-size="34" fill="${THEME.muted}">Image missing — open the JSON</text></g>`;
-  const cx = x + w / 2 + (im.offsetX || 0) * w + (im.ptX || 0),
-        cy = y + h / 2 + (im.offsetY || 0) * h + (im.ptY || 0);
-  const iw = w * (im.scale || 1), ih = h * (im.scale || 1);
-  return `<image data-ic-image="${im.mode}" href="${esc(im.data)}" x="${(cx - iw / 2).toFixed(1)}" y="${(cy - ih / 2).toFixed(1)}" width="${iw.toFixed(1)}" height="${ih.toFixed(1)}" preserveAspectRatio="${imgPreserve(im.fit)}" opacity="${im.opacity ?? 1}" transform="rotate(${im.rotate || 0} ${cx} ${cy})${im.flip ? ` translate(${2 * cx} 0) scale(-1 1)` : ""}"/>`;
+  if (!im.data) return "";
+  let ex = x, ey = y, ew = w, eh = h, par = "xMidYMid meet";
+  if (im.fit === "stretch") par = "none";
+  else if (im.fit === "custom") {
+    const cx = x + w / 2 + (im.offsetX || 0) * w + (im.ptX || 0),
+          cy = y + h / 2 - (im.offsetY || 0) * h - (im.ptY || 0);
+    ew = w * (im.scale || 1); eh = h * (im.scale || 1);
+    ex = cx - ew / 2; ey = cy - eh / 2;
+  }
+  const cx = ex + ew / 2, cy = ey + eh / 2;
+  const flip = (im.flipX || im.flip ? ` translate(${(2 * cx).toFixed(1)} 0) scale(-1 1)` : "") +
+               (im.flipY ? ` translate(0 ${(2 * cy).toFixed(1)}) scale(1 -1)` : "");
+  return `<image data-ic-image="${im.mode}" href="${esc(im.data)}" x="${ex.toFixed(1)}" y="${ey.toFixed(1)}" width="${ew.toFixed(1)}" height="${eh.toFixed(1)}" preserveAspectRatio="${par}" opacity="${im.opacity ?? 1}" transform="rotate(${im.rotate || 0} ${cx.toFixed(1)} ${cy.toFixed(1)})${flip}"/>`;
 }
 export function renderPackagePreview(state) {
   const pkg = pkgOf(state);
@@ -510,10 +522,11 @@ export function renderSVG(state, opts = {}) {
   const pkg = pkgOf(state);
   const hdr = pkg.header || null;
   const img = state.image || null;
-  const replace = img?.mode === "replace";
-  // Image package type (pkgCustom.type "IMG"): the chart body is
-  // the defined image area — exactly Width pt x Length pt, no
-  // leads anywhere (see the isImg branch below).
+  // Image package type (pkgCustom.type "IMG"): the image mode is
+  // implicit — an IMG part's image renders in its defined area
+  // (Width pt x Length pt, no leads anywhere, pin numbers layered
+  // over the photo); any other package's image is an overlay
+  // clipped inside the IC body.
   const isImg = state.pkg === "Custom" && state.pkgCustom?.type === "IMG";
   const isQFN = pkg.sides === 4 || ["QFN","QFP"].includes(pkg.id);
   const active = activePins(state);
@@ -685,7 +698,6 @@ export function renderSVG(state, opts = {}) {
   // (pkgCustom.bodyW), no ratio derivation, no rounding.
   const pkgW = isImg ? state.pkgCustom.bodyW
     : 2 * Math.round((isQFN ? Math.max(420, qfnSd * 95)
-    : replace ? Math.max(420, Math.min(900, (pkgBot - pkgTop) * 0.72))
     : hdr ? Math.max(120, Math.min(260, (pkgBot - pkgTop) * (_bw / Math.max(_bl, .1))))
     : Math.max(150, Math.min(300, (pkgBot - pkgTop) * (_bw / Math.max(_bl, .1))))) / 2);
   let pkgX = W/2 - pkgW/2;
@@ -946,10 +958,9 @@ export function renderSVG(state, opts = {}) {
       leaderOut.push(`<text x="${nx.toFixed(0)}" y="${(ly+lfs*.36).toFixed(1)}" text-anchor="middle" font-family="${FONT}" font-size="${lfs}" fill="${THEME.ink}">${esc(lbl)}</text>`);
       return { top, lines };
     }
-    // Replace mode: stub + number go into leaderOut so they draw ON
-    // the photo (after the body), at the same stub position — the
-    // normal stub look, just layered over the picture.
-    const sink = replace ? leaderOut : out;
+    // Normal packages: stub + number drawn with the pin (the
+    // Image-type branch above already returned).
+    const sink = out;
     if (side === "L")
       sink.push(`<rect x="${bandEndL.toFixed(0)}" y="${ly-stubH/2}" width="${stubW}" height="${stubH}" fill="${THEME.lead || leadFill(state)}"/>` +
         `<text x="${(bandEndL+stubW/2).toFixed(0)}" y="${(ly+lfs*.36).toFixed(1)}" text-anchor="middle" font-family="${FONT}" font-size="${lfs}" fill="#111">${esc(lbl)}</text>`);
@@ -1003,15 +1014,13 @@ export function renderSVG(state, opts = {}) {
     const marker = hdr.pin1
       ? `<path d="M${pkgX+6} ${pkgTop+6} h26 l-26 26 Z" fill="${silkFill(state)}"/>` : "";
     out.push(bodyShape + cells + marker +
-      (img?.mode === "overlay" ? imageEl(img, pkgX, pkgTop, pkgW, pkgBot - pkgTop) : "") +
+      (img ? imageEl(img, pkgX, pkgTop, pkgW, pkgBot - pkgTop) : "") +
       (img?.marking === "hidden" ? "" : silkText));
   } else if (isImg) {
     // Image area: exactly Width pt wide x Length pt tall, top at
     // the first band top. The area rect IS the body for this type
-    // (drawn with or without a photo); the photo renders inside
-    // it with the current image controls (the overlay rework —
-    // implicit mode, fit modes, math offsets — is the next piece);
-    // silkscreen centres on the area.
+    // (drawn with or without a photo); the image renders inside
+    // it per its fit mode; silkscreen centres on the area.
     const areaH = state.pkgCustom.bodyL, areaCy = pkgTop + areaH / 2;
     const areaRect = `<rect x="${pkgX}" y="${pkgTop}" width="${pkgW}" height="${areaH}" fill="${THEME.body || pkgFill(state)}"${state.style?.pkgColor === "White" && !THEME.body ? ` stroke="${THEME.muted}" stroke-width="2.5"` : ""}/>`;
     const silkArea = img?.marking === "hidden" ? "" :
@@ -1020,11 +1029,7 @@ export function renderSVG(state, opts = {}) {
       `</g>`;
     out.push(areaRect +
       (img ? imageEl(img, pkgX, pkgTop, pkgW, areaH) : "") + silkArea);
-  } else if (replace) {
-    // Replace on a normal package keeps the photo-only look.
-    out.push(imageEl(img, pkgX - stubW, pkgTop, pkgW + stubW * 2, pkgBot - pkgTop) +
-      (img.marking === "hidden" ? "" : silkText));
-  } else if (img?.mode === "overlay") {
+  } else if (img) {
     // Transparent artwork ON the drawn body (own silkscreen /
     // internal structure); body colour shows through, clipped to
     // the body shape, marking over/under/hidden.
