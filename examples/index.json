@@ -10,6 +10,11 @@
     "file": "74HC00.json"
   },
   {
+    "part": "Arduino Uno",
+    "pkg": "Custom",
+    "file": "Arduino_Uno.json"
+  },
+  {
     "part": "CH32V003F4P6",
     "pkg": "TSSOP-20",
     "file": "CH32V003F4P6.json"
@@ -48,5 +53,15 @@
     "part": "CH592F",
     "pkg": "QFN-28",
     "file": "CH592F.json"
+  },
+  {
+    "part": "LM358",
+    "pkg": "DIP-8",
+    "file": "LM358.json"
+  },
+  {
+    "part": "Raspberry Pi GPIO",
+    "pkg": "Custom",
+    "file": "Raspberry_Pi_GPIO.json"
   }
 ]

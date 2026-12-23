@@ -52,6 +52,22 @@ const pipe = async (bytes, stream) =>
 // clone first (unknown categories auto-added, stale EP/pkgCustom
 // dropped, duplicate set names rejected) — pack never mutates or
 // silently corrupts the caller's state.
+const headerTuple = h => [h.rows, h.positions, h.pitch,
+  h.kind === "socket" ? 1 : 0, h.numbering === "sequential" ? 1 : 0,
+  h.head, h.slot, h.stripW, h.stripH, h.post, h.socketH, h.rowSpacing,
+  h.pin1 ? 1 : 0];
+// Image config tuple (no bytes): [mode, fit, opacity, scale, offsetX,
+// offsetY, rotate, flip, marking, showNumbers, leaders, anchors]
+// anchors = [[pin, x, y, side(0=L,1=R,2=none)], ...]
+const imageTuple = im => !im ? 0 : [
+  im.mode === "replace" ? 1 : 0,
+  { stretch: 0, contain: 1, cover: 2 }[im.fit], im.opacity, im.scale,
+  im.offsetX, im.offsetY, im.rotate, im.flip ? 1 : 0,
+  { over: 0, under: 1, hidden: 2 }[im.marking],
+  im.showNumbers ? 1 : 0, im.leaders ? 1 : 0,
+  Object.entries(im.anchors || {}).map(([n, a]) =>
+    [+n, a[0], a[1], a[2] === "R" ? 1 : a[2] === "L" ? 0 : 2]),
+];
 export function pack(input) {
   const state = canonicalizeState(input);
   const sets = state.sets;
@@ -106,14 +122,16 @@ export function pack(input) {
                        state.pkgCustom.span, state.pkgCustom.pitch, state.pkgCustom.lead,
                        CUSTOM_PKG_TYPES.indexOf(state.pkgCustom.type),
                        state.pkgCustom.auto.reduce((m, k) =>
-                         m | (1 << CUSTOM_AUTO_KEYS.indexOf(k)), 0)] : 0,
+                         m | (1 << CUSTOM_AUTO_KEYS.indexOf(k)), 0),
+                       ...(state.pkgCustom.header ? [headerTuple(state.pkgCustom.header)] : [])] : 0,
     state.pins.map(pin => pin.rows.map(row => row.map(b =>
       b.badgeSpacer ? ["", -3] : b.spacer ? 0
       : b.badge ? [b.badge, -1, idx(b.cat)]
       : b.comment ? [b.comment, -2]
       : b.kind === "r" ? [b.label, idx(b.cat), 1] : [b.label, idx(b.cat)]))),
     state.pins.some((p, i) => p.n !== i + 1) ? state.pins.map(p => p.n) : 0,
-    ...(state.subtitle ? [state.subtitle] : []),
+    ...(state.subtitle || state.image
+      ? [state.subtitle || "", ...(state.image ? [imageTuple(state.image)] : [])] : []),
   ];
 }
 
@@ -121,8 +139,8 @@ const bad = msg => { throw new Error(`This share link is damaged or uses unsuppo
 const isNum = v => typeof v === "number" && Number.isFinite(v);
 
 export function unpack(a) {
-  if (!Array.isArray(a) || a.length < 11 || a.length > 13) bad("tuple length");
-  const [part, pkg, marking, logo, spec, view, style, flags, setsRaw, pkgCustomRaw, pinsRaw, pinNumbers, subtitle] = a;
+  if (!Array.isArray(a) || a.length < 11 || a.length > 14) bad("tuple length");
+  const [part, pkg, marking, logo, spec, view, style, flags, setsRaw, pkgCustomRaw, pinsRaw, pinNumbers, subtitle, imageRaw] = a;
   if (subtitle != null && typeof subtitle !== "string") bad("subtitle");
   if (typeof part !== "string" || typeof pkg !== "string" ||
       !Array.isArray(marking) || marking.some(x => typeof x !== "string") ||
@@ -175,7 +193,7 @@ export function unpack(a) {
 
   let pkgCustom;
   if (pkgCustomRaw !== 0) {
-    if (!Array.isArray(pkgCustomRaw) || pkgCustomRaw.length !== 8 ||
+    if (!Array.isArray(pkgCustomRaw) || ![8, 9].includes(pkgCustomRaw.length) ||
         pkgCustomRaw.slice(0, 6).some(v => !isNum(v) || v <= 0) ||
         !Number.isInteger(pkgCustomRaw[6]) || pkgCustomRaw[6] < 0 ||
         pkgCustomRaw[6] >= CUSTOM_PKG_TYPES.length ||
@@ -185,6 +203,15 @@ export function unpack(a) {
       span: pkgCustomRaw[3], pitch: pkgCustomRaw[4], lead: pkgCustomRaw[5],
       type: CUSTOM_PKG_TYPES[pkgCustomRaw[6]],
       auto: CUSTOM_AUTO_KEYS.filter((_, i) => pkgCustomRaw[7] & (1 << i)) };
+    if (pkgCustomRaw[8] != null) {
+      const h = pkgCustomRaw[8];
+      if (!Array.isArray(h) || h.length !== 13 || h.some(v => !isNum(v))) bad("header");
+      pkgCustom.header = { rows: h[0], positions: h[1], pitch: h[2],
+        kind: h[3] ? "socket" : "header",
+        numbering: h[4] ? "sequential" : "odd-even",
+        head: h[5], slot: h[6], stripW: h[7], stripH: h[8], post: h[9],
+        socketH: h[10], rowSpacing: h[11], pin1: !!h[12] };
+    }
   }
 
   if (!Array.isArray(pinsRaw) || !pinsRaw.length) bad("pins");
@@ -215,6 +242,28 @@ export function unpack(a) {
       }) };
   });
 
+  let image = null;
+  if (imageRaw != null && imageRaw !== 0) {
+    const im = imageRaw;
+    if (!Array.isArray(im) || im.length !== 12 ||
+        ![0, 1].includes(im[0]) || ![0, 1, 2].includes(im[1]) ||
+        im.slice(2, 7).some(v => !isNum(v)) ||
+        ![0, 1].includes(im[7]) || ![0, 1, 2].includes(im[8]) ||
+        ![0, 1].includes(im[9]) || ![0, 1].includes(im[10]) ||
+        !Array.isArray(im[11])) bad("image");
+    const anchors = {};
+    for (const a of im[11]) {
+      if (!Array.isArray(a) || a.length !== 4 || !Number.isInteger(a[0]) ||
+          !isNum(a[1]) || !isNum(a[2]) || ![0, 1, 2].includes(a[3])) bad("image anchor");
+      anchors[a[0]] = [a[1], a[2], ...(a[3] === 2 ? [] : [a[3] ? "R" : "L"])];
+    }
+    // Bytes never travel in the link: data empty => missing placeholder.
+    image = { mode: im[0] ? "replace" : "overlay",
+      fit: ["stretch", "contain", "cover"][im[1]], opacity: im[2],
+      scale: im[3], offsetX: im[4], offsetY: im[5], rotate: im[6],
+      flip: !!im[7], marking: ["over", "under", "hidden"][im[8]],
+      showNumbers: !!im[9], leaders: !!im[10], anchors, data: "" };
+  }
   const maskObj = m => ({ title: !!(m & 1), subtitle: !!(m & 2),
     block: !!(m & 4), spec: !!(m & 8), silk: !!(m & 16) });
   return canonicalizeState({
@@ -244,7 +293,7 @@ export function unpack(a) {
     // legacy bit 4 (hideGndPad) merges into ep via canonicalizeState
     showGndPad: !(flags & 4), showPinBands: !(flags & 8),
     ep: !!(flags & 16), // bit 32 (old hideBrand) ignored: brand always on
-    sets, pkgCustom, pins,
+    sets, pkgCustom, pins, image,
   });
 }
 

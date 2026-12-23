@@ -45,7 +45,7 @@ ${state.subtitle ? `<p>${esc(state.subtitle)}</p>` : ""}${state.spec ? `<p>${esc
 ${renderSVG(state)}
 <p><a href="../../#${frag}">Open in Editor</a> · <a href="../../${rel}">Download JSON</a></p>
 <h2>Pin Table</h2><table><thead><tr><th>Pin</th><th>Functions</th></tr></thead><tbody>${pins}</tbody></table>
-<p>Library data: CC0-1.0. Verify against the datasheet before use.</p></body></html>`;
+<p>Library data: ${esc(state.meta?.license || "CC0-1.0")}. Verify against the datasheet before use.</p></body></html>`;
   fs.mkdirSync(path.join(dist,page),{recursive:true});
   fs.writeFileSync(path.join(dist,page,"index.html"),html);
   fs.writeFileSync(path.join(dist,page,"og.svg"),renderSVG(state));

@@ -194,8 +194,65 @@
             "DIP",
             "QFN",
             "SOT",
-            "QFP"
+            "QFP",
+            "HDR"
           ]
+        },
+        "header": {
+          "type": "object",
+          "additionalProperties": false,
+          "description": "Pin header/socket config when type is HDR.",
+          "properties": {
+            "pitch": {
+              "type": "number"
+            },
+            "head": {
+              "type": "number"
+            },
+            "slot": {
+              "type": "number"
+            },
+            "stripW": {
+              "type": "number"
+            },
+            "stripH": {
+              "type": "number"
+            },
+            "post": {
+              "type": "number"
+            },
+            "socketH": {
+              "type": "number"
+            },
+            "rowSpacing": {
+              "type": "number"
+            },
+            "rows": {
+              "enum": [
+                1,
+                2
+              ]
+            },
+            "positions": {
+              "type": "integer",
+              "minimum": 2
+            },
+            "kind": {
+              "enum": [
+                "header",
+                "socket"
+              ]
+            },
+            "numbering": {
+              "enum": [
+                "odd-even",
+                "sequential"
+              ]
+            },
+            "pin1": {
+              "type": "boolean"
+            }
+          }
         }
       },
       "required": [
@@ -432,6 +489,74 @@
         "full",
         "no-remap"
       ]
+    },
+    "image": {
+      "type": [
+        "object",
+        "null"
+      ],
+      "additionalProperties": false,
+      "description": "IC image overlay/replace. Bytes in JSON only, never in share link.",
+      "properties": {
+        "mode": {
+          "enum": [
+            "overlay",
+            "replace"
+          ]
+        },
+        "data": {
+          "type": "string"
+        },
+        "missing": {
+          "type": "boolean"
+        },
+        "fit": {
+          "enum": [
+            "stretch",
+            "contain",
+            "cover"
+          ]
+        },
+        "opacity": {
+          "type": "number"
+        },
+        "scale": {
+          "type": "number"
+        },
+        "offsetX": {
+          "type": "number"
+        },
+        "offsetY": {
+          "type": "number"
+        },
+        "rotate": {
+          "enum": [
+            0,
+            90,
+            180,
+            270
+          ]
+        },
+        "flip": {
+          "type": "boolean"
+        },
+        "marking": {
+          "enum": [
+            "over",
+            "under",
+            "hidden"
+          ]
+        },
+        "showNumbers": {
+          "type": "boolean"
+        },
+        "leaders": {
+          "type": "boolean"
+        },
+        "anchors": {
+          "type": "object"
+        }
+      }
     }
   },
   "required": [

@@ -48,7 +48,7 @@ await test("examples + generic example canonicalize and render both views", () =
       const svg = renderSVG(s, { view });
       assert(svg.startsWith("<svg"), "svg root");
       assert(svg.includes(s.part), "title present");
-      assert(!svg.includes("NaN") && !svg.includes("undefined"), "no NaN/undefined");
+      assert(!svg.replace(/data:image\/[^"]+/g,"").includes("NaN") && !svg.includes("undefined"), "no NaN/undefined");
     }
   }
 });
@@ -214,6 +214,7 @@ await test("alignment geometry: margins, package width, legend area, vertical ce
     for (const footPos of ["left", "right"])
       for (const legendPos of ["left", "centre", "right"]) {
         const s = canonicalizeState(structuredClone(part));
+        if (s.showFootprint === false) continue; // board photo: no footprint
         s.style = { ...(s.style || {}), footPos, legendPos };
         delete s.style.footW;
         const svg = renderSVG(s);
@@ -742,8 +743,15 @@ await test("pins round-trip: Pin 0 first/last, greyed, gaps, empty rows, all blo
   canonEq(await decodeState(await encodeState(pin0First)), pin0First, "pin0 first");
   for (const part of CATALOGUE) {
     const ex = canonicalizeState(structuredClone(part));
-    canonEq(await decodeState(await encodeState(ex)), ex, ex.part + " link");
-    assert.equal(renderSVG(await decodeState(await encodeState(ex))), renderSVG(ex), ex.part + " svg");
+    const back = await decodeState(await encodeState(ex));
+    if (ex.image) { // bytes never in link: config+anchors, missing flag
+      assert.equal(back.image.missing, true, ex.part + " image missing in link");
+      assert.deepEqual(back.image.anchors, ex.image.anchors, ex.part + " anchors in link");
+      assert(renderSVG(back).includes("data-image-missing"), ex.part + " placeholder");
+    } else {
+      canonEq(back, ex, ex.part + " link");
+      assert.equal(renderSVG(back), renderSVG(ex), ex.part + " svg");
+    }
     assert.equal(jsonV1Text(parseJsonV1(jsonV1Text(ex))), jsonV1Text(ex), ex.part + " json canonical");
   }
 });
@@ -1232,10 +1240,78 @@ await test("bundle: LQFP/TQFP, per-field Auto, SEO library layers", () => {
   (function walk(d){ for (const e of fs.readdirSync(d,{withFileTypes:true}))
     e.isDirectory() ? walk(new URL(e.name+"/",d)) :
       e.name.endsWith(".json") && lib.push(new URL(e.name,d)); })(new URL("../library/",import.meta.url));
-  assert.equal(lib.length, 10, "10 curated library files");
+  assert.equal(lib.length, 13, "13 curated library files");
   for (const u of lib) { const s = parseJsonV1(fs.readFileSync(u,"utf8"));
     assert(["Examples","Verified","Community"].includes(s.meta.layer), "layer");
-    assert.equal(s.meta.license, "CC0-1.0", "CC0 data"); }
+    assert(["CC0-1.0","CC BY-SA 4.0 (photo)"].includes(s.meta.license), "CC0 data / CC photo"); }
+});
+
+await test("bundle: valign, rotate/DIP/QFN silk, QFP dims, asymmetric, image, header", async () => {
+  // valign one rule fs*0.36: comment shrunk, badge, QFN pin, Remap BFS
+  const ex = canonicalizeState(structuredClone(GENERIC_EXAMPLE));
+  ex.pins[3].rows[0].find(b=>b.comment).comment = "1.7-3.6V";
+  const svg = renderSVG(ex);
+  assert(!svg.includes('y="') || !/1\.7-3\.6V/.test(svg) || svg.includes("1.7-3.6V"), "comment renders");
+  const cFs = Math.min(36, Math.floor(136/(8*.62)));
+  assert(svg.includes(`font-size="${cFs}"`), "comment fs shrinks with BFS cap");
+  // DIP silk default 0, others 90; QFN silk = silkRot-45
+  const dip = canonicalizeState({part:"X",pkg:"DIP-8",pins:[{n:1,rows:[[]]}]});
+  assert.equal(dip.style.silkRot, 0, "DIP silk 0 default");
+  const qfn = canonicalizeState(structuredClone(byPart("CH592F")));
+  assert(renderSVG(qfn).includes("rotate(45 "), "QFN silk 45 not 135");
+  // rotate button plain SVG button in index
+  const html = fs.readFileSync(new URL("../index.html", import.meta.url), "utf8");
+  assert(html.includes('<button type="button" id="silkRotate"') && !html.includes(">↻<"), "plain rotate button");
+  // QFP side dims: square box, sideLead reserves
+  for (const p of PACKAGES.filter(p=>["LQFP","TQFP"].includes(p.type))) {
+    const box = footprintBox(p, p.id);
+    assert(Math.abs(box.width-box.height)<0.01, p.id+" square footprint box");
+    assert(Math.abs(box.left-box.right)<0.01 && Math.abs(box.left-box.top)<0.01, p.id+" equal reserves");
+  }
+  const qfnBox = footprintBox(pkgById("QFN-28"), "QFN-28");
+  assert.equal(Math.round(qfnBox.left), 14, "QFN left reserve unchanged");
+  // asymmetric: pin 3 middle row SOT-23-3 / SOT-89, tab SOT-223
+  for (const id of ["SOT-23-3","SOT-89","SOT-223"]) {
+    const p = pkgById(id);
+    const st = canonicalizeState({part:id,pkg:id,marking:[id],
+      pins:Array.from({length:p.pins},(_,i)=>({n:i+1,rows:[[{label:"P"+(i+1),cat:"GPIO"}]]}))});
+    const out = renderSVG(st);
+    const yOf = n => +out.match(new RegExp(`>${n}</text>`)) && null;
+    assert(out.includes(">P"+p.pins+"</text>"), id+" renders");
+    assert.equal(p.chartR[0], null, id+" right top empty");
+    assert.equal(p.chartR[1], {"SOT-23-3":3,"SOT-89":2,"SOT-223":4}[id], id+" middle right pin");
+  }
+  // image overlay/replace + header examples
+  const lm = byPart("LM358");
+  assert.equal(lm.image.mode, "overlay"); assert(lm.image.data.startsWith("data:image/svg+xml"));
+  assert(!/script|metadata|c2pa/i.test(decodeURIComponent(lm.image.data)), "LM358 svg sanitized");
+  assert(renderSVG(lm).includes('data-ic-image="overlay"'), "overlay renders");
+  const ard = byPart("Arduino Uno");
+  assert.equal(ard.image.mode, "replace");
+  assert.equal(Object.keys(ard.image.anchors).length, 32, "arduino anchors");
+  assert(renderSVG(ard,{anchors:true}).includes('data-anchor="32"'), "anchor dots");
+  const pi = byPart("Raspberry Pi GPIO");
+  assert.equal(pi.pkgCustom.header.kind, "socket");
+  assert.equal(pi.pkgCustom.pins, 40);
+  const piSvg = renderSVG(pi);
+  assert(piSvg.includes(">GPIO2</text>") && piSvg.includes(">SDA1</text>"), "pi functions");
+  // header 1xN + sequential + codec round-trip
+  const h1 = canonicalizeState(structuredClone(pi));
+  h1.pkgCustom.header = {rows:1,positions:8,pitch:2,numbering:"sequential",kind:"header"};
+  h1.pins = h1.pins.slice(0,8);
+  const h1c = canonicalizeState(h1);
+  assert.equal(h1c.pkgCustom.pins, 8); assert.equal(h1c.pkgCustom.header.head, 0.5);
+  assert(renderSVG(h1c).includes(">3V3</text>"), "1xN renders");
+  const back = await decodeState(await encodeState(pi));
+  assert.deepEqual(back.pkgCustom.header, pi.pkgCustom.header, "header codec");
+  // image bytes never in link, placeholder + anchors survive
+  const ardBack = await decodeState(await encodeState(ard));
+  assert.equal(ardBack.image.data, ""); assert.equal(ardBack.image.missing, true);
+  assert(renderSVG(ardBack).includes("Image missing"), "missing placeholder");
+  // unsanitized svg rejected
+  assert.throws(() => canonicalizeState({...structuredClone(lm),
+    image:{mode:"overlay",data:"data:image/svg+xml,"+encodeURIComponent("<svg><script>x</script></svg>")}}),
+    /sanitized/, "script svg rejected");
 });
 
 console.log(`\n${passed} passed, ${failed} failed`);

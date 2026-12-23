@@ -1,0 +1,212 @@
+{
+  "format": "pinout-atlas",
+  "version": 1,
+  "meta": {
+    "author": "",
+    "source": "Internal-structure artwork uploaded by Mingjie, sanitized SVG",
+    "license": "CC0-1.0",
+    "notes": "",
+    "family": "opamp",
+    "layer": "Examples",
+    "vendor": "generic"
+  },
+  "part": "LM358",
+  "subtitle": "Dual Op-Amp",
+  "pkg": "DIP-8",
+  "pkgCustom": null,
+  "marking": [
+    "LM358"
+  ],
+  "logo": "",
+  "spec": "Dual operational amplifier / 3-32V / DIP-8",
+  "view": "full",
+  "ep": false,
+  "display": {
+    "footprint": true,
+    "legend": true,
+    "spec": true,
+    "pinBands": true
+  },
+  "style": {
+    "chipW": 150,
+    "chipH": 50,
+    "leadColor": "Silver",
+    "pkgColor": "White",
+    "markingColor": "Auto",
+    "silkRot": 0,
+    "fonts": {
+      "title": "Sans",
+      "subtitle": "Sans",
+      "block": "Mono",
+      "spec": "Sans",
+      "silk": "Mono"
+    },
+    "fontSizes": {
+      "title": 100,
+      "subtitle": 42,
+      "block": 36,
+      "spec": 36,
+      "silk": null
+    },
+    "bold": {
+      "title": true,
+      "subtitle": false,
+      "block": true,
+      "spec": true,
+      "silk": false
+    },
+    "italic": {
+      "title": false,
+      "subtitle": false,
+      "block": false,
+      "spec": false,
+      "silk": false
+    },
+    "footPos": "left",
+    "legendPos": "centre",
+    "footW": null,
+    "spacing": {
+      "top": 50,
+      "bottom": 50,
+      "side": 50,
+      "titleGap": 50,
+      "footerGap": 50,
+      "legendSpecGap": 25,
+      "subtitleGap": 20
+    },
+    "chartTheme": 0
+  },
+  "sets": [
+    {
+      "name": "OPAMP",
+      "bg": "#b6f000",
+      "fg": "#111111"
+    },
+    {
+      "name": "Input",
+      "bg": "#607d8b",
+      "fg": "#ffffff"
+    },
+    {
+      "name": "Output",
+      "bg": "#37474f",
+      "fg": "#ffffff"
+    },
+    {
+      "name": "Power",
+      "bg": "#ff0000",
+      "fg": "#ffffff"
+    },
+    {
+      "name": "Ground",
+      "bg": "#424242",
+      "fg": "#ffffff"
+    }
+  ],
+  "pins": [
+    {
+      "n": 1,
+      "rows": [
+        [
+          {
+            "label": "OUT A",
+            "cat": "Output"
+          }
+        ]
+      ]
+    },
+    {
+      "n": 2,
+      "rows": [
+        [
+          {
+            "label": "IN A-",
+            "cat": "Input"
+          }
+        ]
+      ]
+    },
+    {
+      "n": 3,
+      "rows": [
+        [
+          {
+            "label": "IN A+",
+            "cat": "Input"
+          }
+        ]
+      ]
+    },
+    {
+      "n": 4,
+      "rows": [
+        [
+          {
+            "label": "V-",
+            "cat": "Ground"
+          }
+        ]
+      ]
+    },
+    {
+      "n": 5,
+      "rows": [
+        [
+          {
+            "label": "IN B+",
+            "cat": "Input"
+          }
+        ]
+      ]
+    },
+    {
+      "n": 6,
+      "rows": [
+        [
+          {
+            "label": "IN B-",
+            "cat": "Input"
+          }
+        ]
+      ]
+    },
+    {
+      "n": 7,
+      "rows": [
+        [
+          {
+            "label": "OUT B",
+            "cat": "Output"
+          }
+        ]
+      ]
+    },
+    {
+      "n": 8,
+      "rows": [
+        [
+          {
+            "label": "V+",
+            "cat": "Power"
+          }
+        ]
+      ]
+    }
+  ],
+  "image": {
+    "mode": "overlay",
+    "data": "data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%22202%20192%20149%20121%22%3E%0A%20%20%3Cg%20fill%3D%22none%22%20stroke%3D%22%23000%22%20stroke-width%3D%222%22%20stroke-linejoin%3D%22miter%22%20stroke-linecap%3D%22square%22%3E%0A%20%20%20%20%3Cpath%20d%3D%22M205%20194H267V250H261M205%20231.5H219M205%20269H219%22%2F%3E%0A%20%20%20%20%3Cpath%20d%3D%22M348%20232.5H285.5V288.5H292M348%20269.5H334M348%20307.5H334%22%2F%3E%0A%20%20%20%20%3Cpath%20d%3D%22M219%20227L261%20250L219%20273Z%20M334%20265L292%20288.5L334%20311Z%22%2F%3E%0A%20%20%20%20%3Cpath%20d%3D%22M224%20238.5H230M224%20262H230M227%20259V265%20M323%20276.5H329M323%20300H329M326%20297V303%22%2F%3E%0A%20%20%3C%2Fg%3E%0A%3C%2Fsvg%3E%0A",
+    "missing": false,
+    "fit": "stretch",
+    "opacity": 1,
+    "scale": 1,
+    "offsetX": 0,
+    "offsetY": 0,
+    "rotate": 0,
+    "flip": false,
+    "marking": "hidden",
+    "showNumbers": true,
+    "leaders": true,
+    "anchors": {}
+  }
+}

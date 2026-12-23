@@ -167,7 +167,7 @@ Rules:
   extra keys are allowed inside `meta` only. Unknown fields anywhere
   else are rejected as likely typos.
 - `pkgCustom` is an object only when `pkg` is `"Custom"`, else `null`.
-  Custom types: SOIC/DIP/QFN/SOT/QFP; `auto` may list pitch/lead/bodyW/bodyL/span (per-field Auto, custom only). Library files add `meta.layer` (Examples/Verified/Community), vendor, family; data CC0-1.0.
+  Custom types: SOIC/DIP/QFN/SOT/QFP/HDR (pin header/socket: `pkgCustom.header` rows 1/2, positions, pitch, kind header|socket, numbering odd-even|sequential, head/slot/strip dimensions; female = Pin Socket, slot = opening only; 3+ rows not supported); `auto` may list pitch/lead/bodyW/bodyL/span (per-field Auto, custom only). Library files add `meta.layer` (Examples/Verified/Community), vendor, family; data CC0-1.0.
   `footW: null` and `fontSizes.silk: null` mean auto.
 - Blocks are exactly one of function `{label, cat, kind?}` (`kind:"r"`
   = remapping), badge `{badge, cat}`, comment `{comment}`, spacer
@@ -177,3 +177,14 @@ Rules:
 - Schema: [pinout-atlas-v1.schema.json](pinout-atlas-v1.schema.json).
   The site validator is stricter than the schema in places (duplicate
   names/pins, unknown package/fields).
+
+- `image` (optional): `{mode:"overlay"|"replace", data, fit, opacity,
+  scale, offsetX/Y, rotate, flip, marking:"over"|"under"|"hidden",
+  showNumbers, leaders, anchors}`. Overlay = transparent artwork on
+  the drawn body (own silkscreen / internal structure, Stretch default
+  so wires land on pin rows). Replace = photo replaces body + leads;
+  `anchors` maps pin number to `[x, y, "L"|"R"]` fractions, leaders
+  are QFN-style lines, no lead stubs. Image bytes are in JSON/draft
+  only — the share link carries config + anchors and renders an
+  explicit "image missing" placeholder. SVG must be sanitized
+  (whitelist, no script/metadata/handlers/href).

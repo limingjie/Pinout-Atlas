@@ -15,7 +15,17 @@ import { THEMES } from "./themes.js";
 // is present, title baseline -> pinout when it is empty (zero height).
 export const SPACING_KEYS = ["top", "bottom", "side", "titleGap", "footerGap", "legendSpecGap", "subtitleGap"];
 export const DEFAULT_SPACING = { top: 50, bottom: 50, side: 50, titleGap: 50, footerGap: 50, legendSpecGap: 25, subtitleGap: 20 };
-export const CUSTOM_PKG_TYPES = ["SOIC", "DIP", "QFN", "SOT", "QFP"];
+export const CUSTOM_PKG_TYPES = ["SOIC", "DIP", "QFN", "SOT", "QFP", "HDR"];
+// Pin header/socket presets by pitch: square post (head), socket slot
+// opening, strip width per row, heights. Every field stays editable.
+export const HEADER_PRESETS = {
+  "2.54": { head: 0.64, slot: 0.70, stripW: 2.54, stripH: 2.5, post: 6.0, socketH: 8.5 },
+  "2":    { head: 0.50, slot: 0.55, stripW: 2.00, stripH: 2.5, post: 5.0, socketH: 7.0 },
+  "1.27": { head: 0.40, slot: 0.45, stripW: 1.27, stripH: 1.27, post: 3.5, socketH: 5.0 },
+};
+export const headerPreset = pitch => HEADER_PRESETS[String(pitch)] ||
+  { head: +(pitch*.25).toFixed(2), slot: +(pitch*.28).toFixed(2), stripW: pitch,
+    stripH: 2.5, post: 6.0, socketH: 8.5 };
 export const CUSTOM_AUTO_KEYS = ["bodyW", "bodyL", "span", "pitch", "lead"];
 const FONT_KEYS = ["title", "subtitle", "block", "spec", "silk"];
 const META_KEYS = ["author", "source", "license", "notes"];
@@ -162,7 +172,11 @@ export function canonicalizeState(input) {
     leadColor: st.leadColor || "Silver",
     pkgColor: st.pkgColor || "Black",
     markingColor: st.markingColor || "Auto",
-    silkRot: ((num(st.silkRot, "silkRot", 90, { min: -Infinity }) % 360) + 360) % 360,
+    // Silkscreen direction default is per family (datasheet audit):
+    // DIP notch-top text horizontal (0), others 90 CW (pin 1 top-left).
+    silkRot: ((num(st.silkRot, "silkRot",
+      (input.pkgCustom?.type === "DIP" || /^DIP/.test(input.pkg || "")) ? 0 : 90,
+      { min: -Infinity }) % 360) + 360) % 360,
     titleFs: num(st.titleFs, "titleFs", 100, { exclusive: true }),
     subtitleFs: num(st.subtitleFs, "subtitleFs", 42, { exclusive: true }),
     blockFs: num(st.blockFs, "blockFs", 36, { exclusive: true }),
@@ -196,6 +210,89 @@ export function canonicalizeState(input) {
       pkgCustom = { pins: c.pins, bodyW: c.bodyW, bodyL: c.bodyL, span: c.span,
         pitch: c.pitch, lead: c.lead, type,
         auto: CUSTOM_AUTO_KEYS.filter(k => Array.isArray(auto) && auto.includes(k)) };
+    }
+  }
+
+  // pin header/socket config (pkgCustom.type "HDR"): generated
+  // HDR-1xN / HDR-2xN, pitch cells symmetric, head/slot dimensions.
+  if (pkgCustom?.type === "HDR") {
+    const h = isObj(input.pkgCustom.header) ? input.pkgCustom.header : {};
+    const pitch = typeof h.pitch === "number" && h.pitch > 0 ? h.pitch : 2.54;
+    const pre = headerPreset(pitch);
+    const rows = h.rows === 1 ? 1 : 2;
+    const positions = Number.isInteger(h.positions) && h.positions >= 2
+      ? Math.min(40, h.positions) : Math.max(2, Math.round(pkgCustom.pins / rows));
+    const hn = (v, def) => typeof v === "number" && Number.isFinite(v) && v > 0 ? v : def;
+    pkgCustom.header = {
+      rows, positions, pitch,
+      kind: h.kind === "socket" ? "socket" : "header",
+      numbering: h.numbering === "sequential" ? "sequential" : "odd-even",
+      head: hn(h.head, pre.head), slot: hn(h.slot, pre.slot),
+      stripW: hn(h.stripW, pre.stripW), stripH: hn(h.stripH, pre.stripH),
+      post: hn(h.post, pre.post), socketH: hn(h.socketH, pre.socketH),
+      rowSpacing: hn(h.rowSpacing, pitch),
+      pin1: h.pin1 !== false,
+    };
+    pkgCustom.pins = rows * positions;
+    pkgCustom.bodyW = +(rows * pkgCustom.header.stripW).toFixed(3);
+    pkgCustom.bodyL = +(positions * pitch).toFixed(3);
+    pkgCustom.span = pkgCustom.bodyW;
+    pkgCustom.pitch = pitch;
+    pkgCustom.lead = pkgCustom.header.kind === "socket"
+      ? pkgCustom.header.slot : pkgCustom.header.head;
+  }
+
+  // IC image: overlay (transparent artwork on drawn body, own
+  // silkscreen/internal structure) or replace (photo replaces body
+  // + leads, per-pin anchors). Bytes live in JSON/draft only, never
+  // in the share link (codec carries config + anchors + missing).
+  let image = null;
+  if (input.image != null) {
+    if (!isObj(input.image)) errs.push('"image" must be an object or null.');
+    else {
+      const im = input.image;
+      const mode = ["overlay", "replace"].includes(im.mode) ? im.mode : null;
+      if (!mode) errs.push('"image.mode" must be "overlay" or "replace".');
+      const data = typeof im.data === "string" ? im.data : "";
+      if (data && !/^data:image\/(png|jpeg|webp|svg\+xml)[;,]/.test(data))
+        errs.push('"image.data" must be a PNG/JPEG/WebP/SVG data URI.');
+      if (data.length > 3000000) errs.push('"image.data" is too large (max ~3 MB data URI); downscale the image.');
+      if (data.startsWith("data:image/svg+xml")) {
+        let svg = "";
+        try { svg = decodeURIComponent(data.slice(data.indexOf(",") + 1)); } catch { errs.push('"image.data" SVG is not valid URI encoding.'); }
+        if (/<script|<metadata|\son\w+\s*=|href\s*=|url\s*\(|javascript:/i.test(svg))
+          errs.push('"image.data" SVG must be sanitized (no script/metadata/handlers/href).');
+      }
+      const anchors = {};
+      if (im.anchors != null) {
+        if (!isObj(im.anchors)) errs.push('"image.anchors" must be an object keyed by pin number.');
+        else for (const [k, v] of Object.entries(im.anchors)) {
+          if (!Array.isArray(v) || v.length < 2 ||
+              v.slice(0, 2).some(x => typeof x !== "number" || x < 0 || x > 1) ||
+              (v[2] != null && !["L", "R"].includes(v[2]))) {
+            errs.push(`"image.anchors.${k}" must be [x, y, "L"|"R"] with x/y in 0..1.`); continue;
+          }
+          anchors[k] = [Math.round(v[0] * 10000) / 10000,
+                        Math.round(v[1] * 10000) / 10000, ...(v[2] ? [v[2]] : [])];
+        }
+      }
+      const inum = (v, def, lo, hi) => typeof v === "number" && Number.isFinite(v)
+        ? Math.min(hi, Math.max(lo, v)) : def;
+      image = {
+        mode: mode || "overlay", data,
+        missing: !data,
+        fit: ["stretch", "contain", "cover"].includes(im.fit) ? im.fit : "stretch",
+        opacity: inum(im.opacity, 1, 0, 1),
+        scale: inum(im.scale, 1, 0.1, 4),
+        offsetX: inum(im.offsetX, 0, -1, 1), offsetY: inum(im.offsetY, 0, -1, 1),
+        rotate: [0, 90, 180, 270].includes(((im.rotate || 0) % 360 + 360) % 360)
+          ? ((im.rotate || 0) % 360 + 360) % 360 : 0,
+        flip: im.flip === true,
+        marking: ["over", "under", "hidden"].includes(im.marking) ? im.marking : "over",
+        showNumbers: im.showNumbers !== false,
+        leaders: im.leaders !== false,
+        anchors,
+      };
     }
   }
 
@@ -272,7 +369,7 @@ export function canonicalizeState(input) {
     showFootprint: bool(input.showFootprint, "showFootprint", true),
     showLegend: bool(input.showLegend, "showLegend", true),
     showPinBands: bool(input.showPinBands, "showPinBands", true),
-    style, sets, pins, meta,
+    style, sets, pins, meta, image,
   };
   if (pkgCustom) state.pkgCustom = pkgCustom;
   if (state.ep && !epAvailable(state) && !pins.some(p => p.n === 0))
@@ -319,6 +416,7 @@ export function toJsonV1(input) {
       chartTheme: s.style.chartTheme,
     },
     sets: s.sets, pins: s.pins,
+    ...(s.image ? { image: s.image } : {}),
   };
 }
 export const jsonV1Text = state => JSON.stringify(toJsonV1(state), null, 2) + "\n";
@@ -338,7 +436,7 @@ export function fromJsonV1(obj) {
   if (obj.version !== 1)
     fail([`Unsupported Pinout Atlas JSON version ${obj.version}. This version of the site opens version 1.`]);
   unknownKeys(obj, ["format", "version", "meta", "part", "subtitle", "pkg", "pkgCustom",
-    "marking", "logo", "spec", "view", "ep", "display", "style", "sets", "pins"], "JSON", errs);
+    "marking", "logo", "spec", "view", "ep", "display", "style", "sets", "pins", "image"], "JSON", errs);
   unknownKeys(obj.display, ["footprint", "legend", "spec", "pinBands", "gndPad", "brand"], "display", errs);
   unknownKeys(obj.style, ["chipW", "chipH", "leadColor", "pkgColor", "markingColor", "silkRot",
     "fonts", "fontSizes", "bold", "italic", "underline", "footPos", "legendPos", "footW", "spacing", "chartTheme"], "style", errs);
@@ -348,7 +446,9 @@ export function fromJsonV1(obj) {
   unknownKeys(obj.style?.italic, FONT_KEYS, "style.italic", errs);
   unknownKeys(obj.style?.underline, FONT_KEYS, "style.underline", errs);
   unknownKeys(obj.style?.spacing, SPACING_KEYS, "style.spacing", errs);
-  unknownKeys(obj.pkgCustom, ["pins", "bodyW", "bodyL", "span", "pitch", "lead", "type", "auto"], "pkgCustom", errs);
+  unknownKeys(obj.pkgCustom, ["pins", "bodyW", "bodyL", "span", "pitch", "lead", "type", "auto", "header"], "pkgCustom", errs);
+  unknownKeys(obj.pkgCustom?.header, ["rows","positions","pitch","kind","numbering","head","slot","stripW","stripH","post","socketH","rowSpacing","pin1"], "pkgCustom.header", errs);
+  unknownKeys(obj.image, ["mode","data","missing","fit","opacity","scale","offsetX","offsetY","rotate","flip","marking","showNumbers","leaders","anchors"], "image", errs);
   if (Array.isArray(obj.sets)) obj.sets.forEach((s, i) =>
     unknownKeys(s, ["name", "bg", "fg"], `sets[${i}]`, errs));
   if (Array.isArray(obj.pins)) obj.pins.forEach((pin, pi) => {
@@ -384,7 +484,7 @@ export function fromJsonV1(obj) {
       legendPos: st.legendPos, showSpec: d.spec,
       footW: st.footW ?? undefined, spacing: st.spacing, chartTheme: st.chartTheme,
     },
-    sets: obj.sets, pins: obj.pins,
+    sets: obj.sets, pins: obj.pins, image: obj.image ?? null,
   });
 }
 export function parseJsonV1(text) {

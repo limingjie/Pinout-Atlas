@@ -30,7 +30,7 @@
     "leadColor": "Silver",
     "pkgColor": "Black",
     "markingColor": "Auto",
-    "silkRot": 90,
+    "silkRot": 0,
     "fonts": {
       "title": "Sans",
       "subtitle": "Sans",

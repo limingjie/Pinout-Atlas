@@ -72,7 +72,7 @@ function badge(cx, cy, b) {
   const redacted = REDACT() && Math.round((cx + cy) / 10) % 2 === 0; // ~50%
   const text = redacted ? "█" : b.badge;
   const bfs = BADGE_R * 26 / 27;
-  const label = `<text x="${cx}" y="${(cy+bfs*.35).toFixed(1)}" text-anchor="middle" font-family="${FONT}" font-size="${bfs.toFixed(1)}" font-weight="700" fill="${redacted ? "#fff" : fg}">${esc(text)}</text>`;
+  const label = `<text x="${cx}" y="${(cy+bfs*.36).toFixed(1)}" text-anchor="middle" font-family="${FONT}" font-size="${bfs.toFixed(1)}" font-weight="700" fill="${redacted ? "#fff" : fg}">${esc(text)}</text>`;
   if (redacted) return `<rect x="${cx-BADGE_R}" y="${cy-BADGE_R}" width="${BADGE_R*2}" height="${BADGE_R*2}" fill="#111"/>` + label;
   if (THEME.badgeForm === "tile") // round 1x1 toy tile + raised stud
     return `<circle cx="${cx}" cy="${cy}" r="${BADGE_R}" fill="${fill}"/>` +
@@ -155,13 +155,18 @@ export function footprintBox(pkg, label) {
   // span dimension text (span > body), or the left pads of a 4-sided
   // package. A 2-sided no-lead package (DFN/WSON) draws nothing there,
   // so its left reserve is just the pad — no stub, no text reserve.
-  const leftBase = sameSpan ? (pkg.sides === 4 ? stub : 0) : sideNeed;
+  // 4-sided leaded (QFP): side leads occupy stub on left/right too,
+  // so side dimension lines/text sit outside the lead tips exactly
+  // like top/bottom (square box for square packages). QFN sameSpan
+  // keeps its 6-unit pad stub reserve.
+  const sideLead = pkg.sides === 4 && !sameSpan ? stub : 0;
+  const leftBase = sameSpan ? (pkg.sides === 4 ? stub : 0) : sideNeed + sideLead;
   // pitch/lead labels are clamped inward in footprintGroup, so they never
   // widen the box beyond the base reserves
   lo = Math.max(lo, -leftBase);
   hi = Math.min(hi, bw + sideNeed);
   const left = DIM_PAD + Math.max(leftBase, -lo);
-  const right = DIM_PAD + Math.max(sideNeed, hi - bw);
+  const right = DIM_PAD + Math.max(sideNeed + sideLead, hi - bw);
   const top = DIM_PAD + stub + sideNeed, bottom = top;
   return { S, bw, bh, stub, leadLen, sameSpan, left, right, top, bottom,
            width: left + bw + right, height: top + bh + bottom };
@@ -205,6 +210,30 @@ function footprintGroup(pkg, label, per, bx, by, S, colors = {}) {
       return line +
       `<text x="${left ? x-DIM_TEXT : x+DIM_TEXT}" y="${(y1+y2)/2}" font-family="${FONT}" font-size="${fs}" fill="${dim}" transform="rotate(-90 ${left ? x-DIM_TEXT : x+DIM_TEXT} ${(y1+y2)/2})" text-anchor="middle" dominant-baseline="central">${label}</text>`;
     };
+    if (pkg.header) { // top view, length horizontal: pitch cells,
+      // post/slot centred, pin 1 marker; dims length/width/pitch/head.
+      const h = pkg.header;
+      const cellX = bw / h.positions, stripHpx = bh / h.rows;
+      let g = `<rect x="${bx}" y="${by}" width="${bw}" height="${bh}" fill="${colors.pkg || "#111"}"/>`;
+      const sz = Math.min((h.kind === "socket" ? h.slot : h.head) * S, cellX * .8, stripHpx * .8);
+      for (let r = 0; r < h.positions; r++) for (let c = 0; c < h.rows; c++) {
+        const cx = bx + cellX * (r + .5), cy = by + stripHpx * (c + .5);
+        g += h.kind === "socket"
+          ? `<rect x="${cx-sz/2}" y="${cy-sz/2}" width="${sz}" height="${sz}" fill="#000" stroke="${colors.lead || 'url(#leadGrad)'}" stroke-width="3"/>`
+          : `<rect x="${cx-sz/2}" y="${cy-sz/2}" width="${sz}" height="${sz}" fill="${colors.lead || 'url(#leadGrad)'}"/>`;
+      }
+      if (h.pin1) g += `<path d="M${bx+4} ${by+4} h26 l-26 26 Z" fill="${colors.silk || "#fff"}"/>`;
+      const dimY = by + bh + DIM_ARROW;
+      const p0 = bx + cellX / 2, lastCx = bx + cellX * (h.positions - .5);
+      return g +
+        hDim(bx, bx+bw, by-DIM_ARROW, bodyL + " mm") +
+        vDim(by, by+bh, bx+bw+DIM_ARROW, bodyW + " mm") +
+        hDim(p0, p0 + cellX, dimY, pitch + " mm", true, "middle",
+             Math.max(p0 + cellX / 2, DIM_PAD + dimTextW(pitch + " mm") / 2)) +
+        hDim(lastCx - sz/2, lastCx + sz/2, dimY,
+             (h.kind === "socket" ? h.slot : h.head) + " mm", true, "middle",
+             Math.min(lastCx, bx + bw + DIM_ARROW + DIM_TEXT + DIM_FS / 2 - dimTextW("0.64 mm") / 2));
+    }
     const isDIP = /^DIP/i.test(label), isQFN = pkg.sides === 4;
     const shoulderW = isDIP ? Math.min(pitch * .72, 1.55) * S : 0;
     const shoulderLen = isDIP ? stub * .55 : 0;
@@ -257,26 +286,27 @@ function footprintGroup(pkg, label, per, bx, by, S, colors = {}) {
     const pitchX0 = leadXb(0), pitchX1 = pitchX0 + pitch * S;
     const pitchVal = pitch;
     const dimY = by + bh + stub + DIM_ARROW + 5, lastX = leadXb(botN - 1);
+    const sideLead = pkg.sides === 4 && !sameSpan ? stub : 0;
     parts.push(`<g stroke="${dim}" stroke-width="1.4">` +
       ext(bx, by-stub, bx, by-stub-DIM_ARROW-5) + ext(bx+bw, by-stub, bx+bw, by-stub-DIM_ARROW-5) + // length
-      ext(bx+bw, by, bx+bw+DIM_ARROW+5, by) + ext(bx+bw, by+bh, bx+bw+DIM_ARROW+5, by+bh) +         // body width
-      (sameSpan ? "" : ext(bx-DIM_ARROW-5, by-stub, bx, by-stub) +
-      ext(bx-DIM_ARROW-5, by+bh+stub, bx, by+bh+stub)) +                                            // span
+      ext(bx+bw+sideLead, by, bx+bw+sideLead+DIM_ARROW+5, by) + ext(bx+bw+sideLead, by+bh, bx+bw+sideLead+DIM_ARROW+5, by+bh) + // body width
+      (sameSpan ? "" : ext(bx-sideLead-DIM_ARROW-5, by-stub, bx-sideLead, by-stub) +
+      ext(bx-sideLead-DIM_ARROW-5, by+bh+stub, bx-sideLead, by+bh+stub)) +                          // span
       (botN > 1 ? ext(pitchX0, by+bh+stub, pitchX0, dimY) +
                  ext(pitchX1, by+bh+stub, pitchX1, dimY) : "") +                                   // pitch
       ext(lastX-leadW*S/2, by+bh+stub, lastX-leadW*S/2, dimY) +
       ext(lastX+leadW*S/2, by+bh+stub, lastX+leadW*S/2, dimY) +                                     // lead width
       `</g>`);
     parts.push(hDim(bx, bx+bw, by-stub-DIM_ARROW, bodyL + " mm"));           // length
-    parts.push(vDim(by, by+bh, bx+bw+DIM_ARROW, bodyW + " mm"));             // body width
-    if (!sameSpan) parts.push(vDim(by-stub, by+bh+stub, bx-DIM_ARROW, span + " mm", true)); // incl. leads
+    parts.push(vDim(by, by+bh, bx+bw+sideLead+DIM_ARROW, bodyW + " mm"));             // body width
+    if (!sameSpan) parts.push(vDim(by-stub, by+bh+stub, bx-sideLead-DIM_ARROW, span + " mm", true)); // incl. leads
     // pitch on the first pair of bottom leads, lead width on the last one
     const last = lastX, dimLineY = by + bh + stub + DIM_ARROW;
     const pitchCx = botN > 1 ? (pitchX0 + pitchX1) / 2 : 0;
     const collide = botN > 1 && Math.abs(last - pitchCx) < 120;
     const pitchLabel = pitchVal.toFixed(2).replace(/0$/, "") + " mm";
     // clamp pitch/lead labels inside the box instead of overflowing it
-    const labelLo = DIM_PAD, labelHi = bx + bw + DIM_ARROW + DIM_TEXT + DIM_FS / 2;
+    const labelLo = DIM_PAD, labelHi = bx + bw + sideLead + DIM_ARROW + DIM_TEXT + DIM_FS / 2;
     if (botN > 1) parts.push(collide
       ? hDim(pitchX0, pitchX1, dimLineY, pitchLabel, true, "end",
              Math.max(pitchX1 - 6, labelLo + dimTextW(pitchLabel)))
@@ -291,13 +321,47 @@ function footprintGroup(pkg, label, per, bx, by, S, colors = {}) {
 
   return parts.join("\n");
 }
+// Effective package object for chart/preview, incl. generated
+// pin header/socket (HDR-1xN / HDR-2xN, pitch-cell symmetric).
+export function pkgOf(state) {
+  if (state.pkg === "Custom" && state.pkgCustom) {
+    const c = state.pkgCustom, h = c.header;
+    return { id: h ? `HDR-${h.rows}x${h.positions}` : c.type || "SOIC",
+      pins: c.pins, header: h || null,
+      body: `${c.bodyW} × ${c.bodyL} mm`, span: `${c.span} mm`,
+      pitch: `${c.pitch} mm`, lead: `${c.lead} mm`,
+      sides: ["QFN", "QFP"].includes(c.type) ? 4 : 2,
+      ep: c.type === "QFN" ? "inherent"
+        : ["SOIC", "QFP"].includes(c.type) || !c.type ? "varies" : undefined };
+  }
+  return pkgById(state.pkg);
+}
+// Header pin columns: 2xN odd/even (IDC/Pi) odd left, even right;
+// sequential left column then right; 1xN functions right only.
+export function headerColumns(h, pins) {
+  const byN = n => pins.find(p => p.n === n) || null;
+  const pos = h.positions;
+  if (h.rows === 1)
+    return { left: Array(pos).fill(null),
+             right: Array.from({ length: pos }, (_, i) => byN(i + 1)) };
+  if (h.numbering === "sequential")
+    return { left: Array.from({ length: pos }, (_, i) => byN(i + 1)),
+             right: Array.from({ length: pos }, (_, i) => byN(pos + i + 1)) };
+  return { left: Array.from({ length: pos }, (_, i) => byN(2 * i + 1)),
+           right: Array.from({ length: pos }, (_, i) => byN(2 * i + 2)) };
+}
+const imgPreserve = fit => fit === "contain" ? "xMidYMid meet"
+  : fit === "cover" ? "xMidYMid slice" : "none";
+function imageEl(im, x, y, w, h) {
+  if (!im.data)
+    return `<g data-image-missing="1"><rect x="${x}" y="${y}" width="${w}" height="${h}" fill="none" stroke="${THEME.muted}" stroke-width="3" stroke-dasharray="14 10"/>` +
+      `<text x="${x + w / 2}" y="${y + h / 2}" text-anchor="middle" font-family="${FONT}" font-size="34" fill="${THEME.muted}">Image missing — open the JSON</text></g>`;
+  const cx = x + w / 2 + (im.offsetX || 0) * w, cy = y + h / 2 + (im.offsetY || 0) * h;
+  const iw = w * (im.scale || 1), ih = h * (im.scale || 1);
+  return `<image data-ic-image="${im.mode}" href="${esc(im.data)}" x="${(cx - iw / 2).toFixed(1)}" y="${(cy - ih / 2).toFixed(1)}" width="${iw.toFixed(1)}" height="${ih.toFixed(1)}" preserveAspectRatio="${imgPreserve(im.fit)}" opacity="${im.opacity ?? 1}" transform="rotate(${im.rotate || 0} ${cx} ${cy})${im.flip ? ` translate(${2 * cx} 0) scale(-1 1)` : ""}"/>`;
+}
 export function renderPackagePreview(state) {
-  const pkg = state.pkg === "Custom" && state.pkgCustom
-    ? { body:`${state.pkgCustom.bodyW} × ${state.pkgCustom.bodyL} mm`,
-        span:`${state.pkgCustom.span} mm`, pitch:`${state.pkgCustom.pitch} mm`,
-        lead:`${state.pkgCustom.lead} mm`, pins: state.pkgCustom.pins, id: state.pkgCustom.type || "SOIC",
-        sides: ["QFN","QFP"].includes(state.pkgCustom.type) ? 4 : 2, ep: state.pkgCustom.type === "QFN" ? "inherent" : ["SOIC","QFP"].includes(state.pkgCustom.type) || !state.pkgCustom.type ? "varies" : undefined }
-    : pkgById(state.pkg);
+  const pkg = pkgOf(state);
   const per = Math.max(1, Math.ceil((pkg.pins || state.pins.length) / 2));
   const box = footprintBox(pkg, pkg.id || state.pkg);
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${box.width.toFixed(1)} ${box.height.toFixed(1)}" width="100%">` + GRAD +
@@ -404,13 +468,10 @@ export function renderSVG(state, opts = {}) {
   BFONT = fontFamily(state.style?.fonts?.block || "Mono");
   const view = opts.view || state.view || "full";
   const query = (opts.query || "").trim().toLowerCase();
-  const pkg = state.pkg === "Custom" && state.pkgCustom
-    ? { id:state.pkgCustom.type || "SOIC", pins:state.pkgCustom.pins,
-        body:`${state.pkgCustom.bodyW} × ${state.pkgCustom.bodyL} mm`,
-        span:`${state.pkgCustom.span} mm`, pitch:`${state.pkgCustom.pitch} mm`,
-        lead:`${state.pkgCustom.lead} mm`,
-        sides: ["QFN","QFP"].includes(state.pkgCustom.type) ? 4 : 2, ep: state.pkgCustom.type === "QFN" ? "inherent" : ["SOIC","QFP"].includes(state.pkgCustom.type) || !state.pkgCustom.type ? "varies" : undefined }
-    : pkgById(state.pkg);
+  const pkg = pkgOf(state);
+  const hdr = pkg.header || null;
+  const img = state.image || null;
+  const replace = img?.mode === "replace";
   const isQFN = pkg.sides === 4 || ["QFN","QFP"].includes(pkg.id);
   const active = activePins(state);
   const numbered = active.filter(p => p.n !== 0);
@@ -428,8 +489,21 @@ export function renderSVG(state, opts = {}) {
   // circled 0 on the line.
   const gndBottom = !isQFN && showGndPad ? gndPin : null;
   if (pkg.chartL) { const byN2 = n => state.pins.find(p => p.n === n);
-    left = pkg.chartL.map(byN2).filter(Boolean);
+    left = pkg.chartL.map(n => n ? byN2(n) : null);
     right = pkg.chartR.map(n => n ? byN2(n) : null); }
+  if (hdr) { const cols = headerColumns(hdr, numbered);
+    left = cols.left; right = cols.right; }
+  if (replace && img.anchors && Object.keys(img.anchors).length) {
+    // Board picture: anchors decide side + order (group gaps survive
+    // as leader angles); pins without anchors keep grid order after.
+    const sideOf = p => img.anchors[p.n]?.[2];
+    if (numbered.some(p => sideOf(p))) {
+      const sortA = arr => arr.sort((a, b) =>
+        (img.anchors[a.n]?.[1] ?? 9) - (img.anchors[b.n]?.[1] ?? 9));
+      left = sortA(numbered.filter(p => sideOf(p) === "L"));
+      right = sortA(numbered.filter(p => sideOf(p) !== "L"));
+    }
+  }
   if (isQFN) { // 45° diamond: left 22-28,[0],1-7 · right 21-15,14-8 (28-pin)
     const byN = n => state.pins.find(p => p.n === n);
     const N = pkg.pins, side = Math.round(N / 4);
@@ -526,6 +600,8 @@ export function renderSVG(state, opts = {}) {
   // package body aligns with the pin-band edges, width even for exact centre
   const pkgTop = bandTop, pkgBot = bandBottom;
   const pkgW = 2 * Math.round((isQFN ? Math.max(420, qfnSd * 95)
+    : replace ? Math.max(420, Math.min(900, (pkgBot - pkgTop) * 0.72))
+    : hdr ? Math.max(120, Math.min(260, (pkgBot - pkgTop) * (_bw / Math.max(_bl, .1))))
     : Math.max(150, Math.min(300, (pkgBot - pkgTop) * (_bw / Math.max(_bl, .1))))) / 2);
   let pkgX = W/2 - pkgW/2;
   const silk = REDACT() ? [state.part] : [...(state.marking || []), ...(state.logo ? [state.logo] : [])].filter(Boolean);
@@ -726,8 +802,9 @@ export function renderSVG(state, opts = {}) {
         const x = side === "L" ? fnX(lastCol + 1) + CHIP_W - w : fnX(lastCol + 1);
         const cRedact = REDACT() && pin.n % 2 === 0;
         const cLabel = cRedact ? "REDACTED" : ln.comment;
+        const cFs = Math.min(BFS, Math.floor((w-14)/(cLabel.length*.62)));
         out.push(`<rect x="${x}" y="${cy-CHIP_H/2}" width="${w}" height="${CHIP_H}" rx="${THEME.rx === "pill" ? CHIP_H/2 : Math.min(THEME.rx,10)}" fill="${cRedact ? "#111" : THEME.bg}" stroke="${THEME.muted}" stroke-width="2"/>` +
-          `<text x="${x+w/2}" y="${cy+13}" text-anchor="middle" font-family="${BFONT}" ${textAttrs(state,'block')} font-size="${Math.min(Math.round(36*TS), Math.floor((w-14)/(cLabel.length*.62)))}" fill="${cRedact ? "#fff" : THEME.muted}">${esc(cLabel)}</text>`);
+          `<text x="${x+w/2}" y="${(cy+cFs*.36).toFixed(1)}" text-anchor="middle" font-family="${BFONT}" ${textAttrs(state,'block')} font-size="${cFs}" fill="${cRedact ? "#fff" : THEME.muted}">${esc(cLabel)}</text>`);
       }
     });
     const ly = leadY(i);
@@ -735,6 +812,28 @@ export function renderSVG(state, opts = {}) {
     // Stub pin number is always #111: it sits on the lead (every
     // theme/user lead colour is light), not on the page background.
     // Theme ink there was white-on-white in Neon (1.00:1).
+    if (hdr || replace) {
+      // No lead stubs: QFN-style leader lines from the pin cell /
+      // image anchor to the band, circled number in the gap.
+      let ax, ay = ly;
+      if (hdr) ax = hdr.rows === 1 ? W / 2
+        : pkgX + pkgW * (side === "L" ? 0.25 : 0.75);
+      else { const a = img.anchors?.[pin.n];
+        const ix = pkgX - stubW, iw = pkgW + stubW * 2;
+        ax = a ? ix + a[0] * iw : (side === "L" ? pkgX : pkgX + pkgW);
+        ay = a ? pkgTop + a[1] * (pkgBot - pkgTop) : ly; }
+      const nx = side === "L" ? bandEndL + 38 : W - bandEndL - 38;
+      const bendX = side === "L" ? Math.min(ax, nx + Math.abs(ly - ay))
+                                 : Math.max(ax, nx - Math.abs(ly - ay));
+      if (img?.leaders !== false)
+        leaderOut.push(`<polyline points="${nx},${ly} ${bendX.toFixed(0)},${ly} ${ax.toFixed(0)},${ay.toFixed(0)}" fill="none" stroke="${THEME.muted}" stroke-width="2.5"/>`);
+      if (img?.showNumbers !== false)
+        leaderOut.push(`<circle cx="${nx}" cy="${ly}" r="24" fill="${THEME.bg}" stroke="${THEME.muted}" stroke-width="2"/>` +
+          `<text x="${nx}" y="${(ly + 28 * .36).toFixed(1)}" text-anchor="middle" font-family="${FONT}" font-size="28" fill="${THEME.ink}">${REDACT() && pin.n % 2 === 0 ? "█" : pin.n}</text>`);
+      if (opts.anchors && replace)
+        leaderOut.push(`<circle data-anchor="${pin.n}" cx="${ax.toFixed(0)}" cy="${ay.toFixed(0)}" r="16" fill="#1e9bf0" fill-opacity=".55" stroke="#fff" stroke-width="3" style="cursor:move"/>`);
+      return { top, lines };
+    }
     if (isQFN) {
       const midY0 = (pairTop[0] + bodyBottom) / 2, R = pkgW / 2;
       const N = pkg.pins, sd = Math.round(N / 4);
@@ -754,19 +853,20 @@ export function renderSVG(state, opts = {}) {
       const pLabel = REDACT() && pin.n % 2 === 0 ? "█" : pin.n;
       out.push(`<polyline points="${pts}" fill="none" stroke="${THEME.muted}" stroke-width="2.5"/>` +
         `<circle cx="${nx}" cy="${ly}" r="24" fill="${REDACT() && pin.n % 2 === 0 ? "#111" : THEME.bg}" stroke="${THEME.muted}" stroke-width="2"/>` +
-        `<text x="${nx}" y="${ly+11}" text-anchor="middle" font-family="${FONT}" font-size="${Math.round(28*TS)}" fill="${REDACT() && pin.n % 2 === 0 ? "#fff" : THEME.ink}">${pLabel}</text>`);
+        `<text x="${nx}" y="${(ly+28*.36).toFixed(1)}" text-anchor="middle" font-family="${FONT}" font-size="28" fill="${REDACT() && pin.n % 2 === 0 ? "#fff" : THEME.ink}">${pLabel}</text>`);
       return { top, lines };
     }
     if (side === "L")
       out.push(`<rect x="${bandEndL.toFixed(0)}" y="${ly-stubH/2}" width="${stubW}" height="${stubH}" fill="${THEME.lead || leadFill(state)}"/>` +
-        `<text x="${(bandEndL+stubW/2).toFixed(0)}" y="${ly+11}" text-anchor="middle" font-family="${FONT}" font-size="${Math.round(30*TS)}" fill="#111">${REDACT() && pin.n % 2 === 0 ? "█" : pin.n}</text>`);
+        `<text x="${(bandEndL+stubW/2).toFixed(0)}" y="${(ly+30*.36).toFixed(1)}" text-anchor="middle" font-family="${FONT}" font-size="30" fill="#111">${REDACT() && pin.n % 2 === 0 ? "█" : pin.n}</text>`);
     else
       out.push(`<rect x="${(pkgX+pkgW).toFixed(0)}" y="${ly-stubH/2}" width="${stubW}" height="${stubH}" fill="${THEME.lead || leadFill(state)}"/>` +
-        `<text x="${(pkgX+pkgW+stubW/2).toFixed(0)}" y="${ly+11}" text-anchor="middle" font-family="${FONT}" font-size="${Math.round(30*TS)}" fill="#111">${REDACT() && pin.n % 2 === 0 ? "█" : pin.n}</text>`);
+        `<text x="${(pkgX+pkgW+stubW/2).toFixed(0)}" y="${(ly+30*.36).toFixed(1)}" text-anchor="middle" font-family="${FONT}" font-size="30" fill="#111">${REDACT() && pin.n % 2 === 0 ? "█" : pin.n}</text>`);
     return { top, lines };
   };
+  const leaderOut = [];
   const drawn = {};
-  left.forEach((p,i) => drawn[p.n] = drawPin(p,i,"L"));
+  left.forEach((p,i) => { if (p) drawn[p.n] = drawPin(p,i,"L"); });
   right.forEach((p,i) => { if (p) drawn[p.n] = drawPin(p,i,"R"); });
   if (gndBottom) { // bottom centre: narrow band, solid line, 0 on line
     const chips = gndChips;
@@ -779,26 +879,62 @@ export function renderSVG(state, opts = {}) {
     // No lead: solid connector body bottom -> band top (below),
     // circled 0 centred in the connector row.
   }
-  // package body
+  // package body (+ IC image overlay/replace, header/socket cells)
   const midY = (pkgTop + pkgBot) / 2;
-  out.push((isQFN
+  const bodyShape = isQFN
     ? `<polygon points="${W/2},${midY-pkgW/2} ${W/2+pkgW/2},${midY} ${W/2},${midY+pkgW/2} ${W/2-pkgW/2},${midY}" fill="${pkgFill(state)}"/>`
-    : /^DIP/i.test(state.pkg)
+    : /^DIP/i.test(state.pkg) || pkg.id === "DIP"
       ? (() => { const nr = Math.min(34, pkgW/5);
-          return `<path d="M ${pkgX} ${pkgTop} H ${W/2-nr} A ${nr} ${nr} 0 0 0 ${W/2+nr} ${pkgTop} H ${pkgX+pkgW} V ${pkgBot} H ${pkgX} Z" fill="${THEME.body || pkgFill(state)}"/>`; })()
-      : `<rect x="${pkgX}" y="${pkgTop}" width="${pkgW}" height="${pkgBot-pkgTop}" fill="${THEME.body || pkgFill(state)}"/>`) +
-    (isQFN
-      ? `<circle cx="${(W/2 - pkgW/2 + pkgW/2/14 + 26).toFixed(0)}" cy="${(midY + pkgW/2/14 - 26).toFixed(0)}" r="14" fill="${THEME.body ? "#ffffff" : silkFill(state)}"/>`
-      : /^DIP/i.test(pkg.id) ? ""
-      : `<circle cx="${pkgX+34}" cy="${pkgTop+34}" r="14" fill="${THEME.body ? "#ffffff" : silkFill(state)}"/>`) +
-    `<g transform="rotate(${(isQFN ? 45 : 0) + silkRot} ${W/2} ${midY})">` +
+          return `<path d="M ${pkgX} ${pkgTop} H ${W/2-nr} A ${nr} ${nr} 0 0 0 ${W/2+nr} ${pkgTop} H ${pkgX+pkgW} V ${pkgBot} H ${pkgX} Z" fill="${THEME.body || pkgFill(state)}"${state.style?.pkgColor === "White" && !THEME.body ? ` stroke="${THEME.muted}" stroke-width="2.5"` : ""}/>`; })()
+      : `<rect x="${pkgX}" y="${pkgTop}" width="${pkgW}" height="${pkgBot-pkgTop}" fill="${THEME.body || pkgFill(state)}"${state.style?.pkgColor === "White" && !THEME.body ? ` stroke="${THEME.muted}" stroke-width="2.5"` : ""}/>`;
+  const pin1Dot = isQFN
+    ? `<circle cx="${(W/2 - pkgW/2 + pkgW/2/14 + 26).toFixed(0)}" cy="${(midY + pkgW/2/14 - 26).toFixed(0)}" r="14" fill="${THEME.body ? "#ffffff" : silkFill(state)}"/>`
+    : /^DIP/i.test(pkg.id) || hdr ? ""
+    : `<circle cx="${pkgX+34}" cy="${pkgTop+34}" r="14" fill="${THEME.body ? "#ffffff" : silkFill(state)}"/>`;
+  const silkText = `<g transform="rotate(${isQFN ? silkRot - 45 : silkRot} ${W/2} ${midY})">` +
     silk.map((m,i) => `<text x="${W/2}" y="${(midY + (i-(silk.length-1)/2)*silkFs*1.25 + silkFs*.36).toFixed(0)}" text-anchor="middle" font-family="${fontOf(state,'silk','Mono')}" ${textAttrs(state,'silk')} font-size="${silkFs.toFixed(0)}" fill="${THEME.body ? "#ffffff" : silkFill(state)}">${esc(m)}</text>`).join("") +
-    `</g>`);
+    `</g>`;
+  if (hdr) {
+    // Strip = union of pitch cells, symmetric end margins; square
+    // gold post (header) or dark slot opening (socket) centred in
+    // each cell. Female = Pin Socket; slot = the opening only.
+    let cells = "";
+    const cellW = pkgW / hdr.rows, post = Math.min(cellW, LINE_H) * 0.42;
+    for (let r = 0; r < hdr.positions; r++) for (let c = 0; c < hdr.rows; c++) {
+      const cx = pkgX + cellW * (c + 0.5), cy = leadY(r);
+      cells += hdr.kind === "socket"
+        ? `<rect x="${cx-post/2}" y="${cy-post/2}" width="${post}" height="${post}" fill="#111" stroke="${THEME.lead || leadFill(state)}" stroke-width="4"/>`
+        : `<rect x="${cx-post/2}" y="${cy-post/2}" width="${post}" height="${post}" fill="${THEME.lead || leadFill(state)}" stroke="#8a6d1f" stroke-width="2"/>`;
+    }
+    const marker = hdr.pin1
+      ? `<path d="M${pkgX+6} ${pkgTop+6} h26 l-26 26 Z" fill="${silkFill(state)}"/>` : "";
+    out.push(bodyShape + cells + marker +
+      (img?.mode === "overlay" ? imageEl(img, pkgX, pkgTop, pkgW, pkgBot - pkgTop) : "") +
+      (img?.marking === "hidden" ? "" : silkText));
+  } else if (replace) {
+    out.push(imageEl(img, pkgX - stubW, pkgTop, pkgW + stubW * 2, pkgBot - pkgTop) +
+      (img.marking === "hidden" ? "" : silkText));
+  } else if (img?.mode === "overlay") {
+    // Transparent artwork ON the drawn body (own silkscreen /
+    // internal structure); body colour shows through, clipped to
+    // the body shape, marking over/under/hidden.
+    const clip = isQFN
+      ? `<polygon points="${W/2},${midY-pkgW/2} ${W/2+pkgW/2},${midY} ${W/2},${midY+pkgW/2} ${W/2-pkgW/2},${midY}"/>`
+      : `<rect x="${pkgX}" y="${pkgTop}" width="${pkgW}" height="${pkgBot-pkgTop}"/>`;
+    const art = `<defs><clipPath id="icClip">${clip}</clipPath></defs>` +
+      `<g clip-path="url(#icClip)">${imageEl(img, pkgX, pkgTop, pkgW, pkgBot - pkgTop)}</g>`;
+    out.push(bodyShape + pin1Dot +
+      (img.marking === "under" ? silkText + art
+       : img.marking === "hidden" ? art : art + silkText));
+  } else {
+    out.push(bodyShape + pin1Dot + silkText);
+  }
+  out.push(...leaderOut);
   if (gndBottom) {
     const midY0 = pkgBot + LINE_H / 2; // centre of the connector row
     out.push(`<line data-pin0-line="1" x1="${W/2}" y1="${pkgBot}" x2="${W/2}" y2="${gndBandTop.toFixed(0)}" stroke="${THEME.muted}" stroke-width="2.5"/>` +
       `<circle data-pin0-circle="1" cx="${W/2}" cy="${midY0.toFixed(1)}" r="24" fill="${THEME.bg}" stroke="${THEME.muted}" stroke-width="2"/>` +
-      `<text x="${W/2}" y="${(midY0 + 11).toFixed(1)}" text-anchor="middle" font-family="${FONT}" font-size="${Math.round(30*TS)}" fill="${THEME.ink}">0</text>`);
+      `<text x="${W/2}" y="${(midY0 + 30*.36).toFixed(1)}" text-anchor="middle" font-family="${FONT}" font-size="30" fill="${THEME.ink}">0</text>`);
   }
   if (showFoot)
     out.push(`<g transform="translate(${footX} ${footY.toFixed(1)}) scale(${footK})">` +
@@ -817,7 +953,7 @@ export function renderSVG(state, opts = {}) {
     const y = legendSpecY + row * (CHIP_H + GAP), cy = y + CHIP_H / 2;
     out.push(it.remap
       ? `<rect x="${x.toFixed(0)}" y="${y.toFixed(0)}" width="${CHIP_W}" height="${CHIP_H}" rx="${THEME.rx === "pill" ? CHIP_H/2 : THEME.rx}" fill="${THEME.bg}" stroke="${THEME.ink}" stroke-width="2.5" stroke-dasharray="7 5"/>` +
-        `<text x="${(x+CHIP_W/2).toFixed(0)}" y="${(cy+40*.36).toFixed(1)}" text-anchor="middle" font-family="${FONT}" font-size="40" fill="${THEME.ink}">Remap</text>`
+        `<text x="${(x+CHIP_W/2).toFixed(0)}" y="${(cy+BFS*.36).toFixed(1)}" text-anchor="middle" font-family="${FONT}" font-size="${BFS}" fill="${THEME.ink}">Remap</text>`
       : chip(x, cy, it, false, true));
   });
   const specTop = legendSpecY + (legendH ? legendH + SP.legendSpecGap : 0);

@@ -300,7 +300,6 @@ button,.fileBtn{font-size:12.5px;padding:5px 10px;border-radius:5px}
 .rowTools{margin-left:auto;flex:none}
 
 .markingRow{align-items:flex-start}
-#silkRotate{flex:none;background:var(--card);color:var(--ink);border:1px solid var(--line)}
 
 #chartWrap{background:#cfd6de;border:1px solid #aab4c0}
 #chart svg{background:#cfd6de}
@@ -309,7 +308,7 @@ button,.fileBtn{font-size:12.5px;padding:5px 10px;border-radius:5px}
 #chartWrap{background:transparent;border:none;border-radius:0;padding:0}
 #chart{align-items:flex-start;justify-content:center;padding:12px}
 #chart svg{background:transparent;width:100%;height:auto;max-height:100%}
-#undoBtn,#redoBtn,#silkRotate{font-size:18px;line-height:1;padding:5px 10px}
+#undoBtn,#redoBtn{font-size:18px;line-height:1;padding:5px 10px}
 .customSetInput{height:30px;border:none;border-radius:6px;text-align:center;
   font-family:ui-monospace,Menlo,Consolas,monospace;font-weight:600;font-size:14px;width:100%}
 .customSetInput::placeholder{color:inherit;opacity:.85}
@@ -489,7 +488,11 @@ select:hover{background-color:var(--hover)}
 .fontRow .boldBtn{height:32px;display:grid;place-items:center;margin:0}
 .step h3{margin:12px 0 6px}
 .markingWrap{position:relative;display:block}
-#silkRotate{position:absolute;right:8px;top:50%;bottom:auto;transform:translateY(-50%);border:none;background:none;font-size:18px;z-index:2;cursor:pointer;color:var(--accent)}
+#silkRotate{position:absolute;right:6px;top:50%;transform:translateY(-50%);width:28px;height:28px;display:grid;place-items:center;border:none;background:none;z-index:2;cursor:pointer;color:var(--muted);border-radius:6px;padding:0}
+#silkRotate:hover{color:var(--ink)}
+#silkRotate:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+#silkRotate svg{display:block;transition:transform .15s}
+.markingWrap textarea{padding-right:42px}
 #pkgPreview{display:flex;justify-content:center;text-align:center}
 #pkgPreview svg{display:block;margin:0 auto}
 .setChip{width:80px;min-width:80px;max-width:80px;flex:0 0 80px;height:22px;font-size:12px;padding:2px 4px;border-radius:5px;text-align:center;box-sizing:border-box}
@@ -905,3 +908,19 @@ html[data-theme="dark"] #tip{background:#0d1117;border:1px solid #30363d}
 .autoPill.manual{background:#ef6c00}
 #cpResetAuto{margin-top:4px;width:auto;background:var(--card);color:var(--ink);border:1px solid var(--line)}
 .shareGrid a{display:flex;align-items:center;justify-content:center;text-decoration:none}
+
+/* IC image + pin header/socket config */
+#headerCfg h3,#imageCfg h3{margin:10px 0 6px}
+#hdrRowsSeg button,#imgModeSeg button{flex:1}
+#hdrRowsSeg button.on,#imgModeSeg button.on{background:#111;color:#fff}
+.imgChecks{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:6px 0}
+.imgOffset{display:flex;gap:4px}.imgOffset input{width:50%}
+#imgNote:empty{display:none}
+[data-anchor]{cursor:move}
+
+#hdrRowsSeg{grid-template-columns:repeat(4,1fr)}
+#imgModeSeg{grid-template-columns:repeat(3,1fr)}
+#imgControls .segCtl:has(>#imgUploadBtn){grid-template-columns:1fr 1fr}
+.segCtl>button{border:none;border-radius:0;height:30px;min-width:0;background:var(--card);color:var(--ink);cursor:pointer;font:inherit}
+.segCtl>button+button{border-left:1px solid var(--line)}
+.customSeg>input,.customSeg>select{min-width:0;width:100%;box-sizing:border-box}

@@ -46,7 +46,7 @@ if(new URLSearchParams(location.search).get("view")==="readonly"||(localStorage.
       <summary><span class="stepNum">1</span><span class="stepTitle">Part</span><span class="hdrSummary"><span class="hdrChip" id="hdrPartChip">EXAMPLE</span></span><button type="button" class="infoBtn" data-help="Part" data-tip="Part Help" aria-label="Part Help" aria-haspopup="dialog" aria-expanded="false">i</button><span class="chev" aria-hidden="true"><svg class="ddSvg" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="#7a8a99" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 9l7 7 7-7"/></svg></span></summary>
       <label class="field"><span>Part Name</span><input id="part"></label>
       <label class="field"><span>Subtitle</span><input id="subtitle" placeholder="Optional description"></label>
-      <label class="field"><span>Package Marking (Silkscreen, One Line Each)</span><span class="markingWrap"><textarea id="marking" rows="2"></textarea><span id="silkRotate" aria-label="Rotate Silkscreen Text (90°)">↻</span></span></label>
+      <label class="field"><span>Package Marking (Silkscreen, One Line Each)</span><span class="markingWrap"><textarea id="marking" rows="2"></textarea><button type="button" id="silkRotate" data-tip="Rotate Silkscreen" aria-label="Rotate Silkscreen Text (90°)"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.34-5.66"/><path d="M20 3v4h-4"/></svg></button></span></label>
       <label class="field"><span>Spec Strip (One Line Each)</span><textarea id="spec" rows="2"></textarea></label>
     </details>
 
@@ -55,6 +55,59 @@ if(new URLSearchParams(location.search).get("view")==="readonly"||(localStorage.
       <div class="segRow"><span class="segLabel">Package</span><div class="segCtl pkgSeg"><select id="pkgType" aria-label="Package Type" data-tip="Package Type"></select><select id="pkg" aria-label="Package" data-tip="Package"></select></div></div>
       <div class="pkgPreviewRow"><div id="pkgPreview"></div><dl id="pkgSizes" aria-label="Package Dimensions"></dl></div>
       <div class="segRow colorsRow"><span class="segLabel">Colors</span><div class="customWrap"><div class="customLabels"><span>Lead</span><span>Package</span><span>Marking</span></div><div class="segCtl colorsSeg"><button type="button" class="colorZone" id="leadColor" aria-label="Lead Color" data-tip="Lead Color" aria-haspopup="listbox" aria-expanded="false"></button><button type="button" class="colorZone" id="pkgColor" aria-label="Package Color" data-tip="Package Color" aria-haspopup="listbox" aria-expanded="false"></button><button type="button" class="colorZone" id="markingColor" aria-label="Marking Color" data-tip="Marking Color" aria-haspopup="listbox" aria-expanded="false"></button></div></div></div>
+      <div id="headerCfg" hidden>
+        <h3>Pin Header / Socket</h3>
+        <div class="segRow"><span class="segLabel">Rows</span><div class="segCtl" id="hdrRowsSeg">
+          <button type="button" data-hdr-rows="1">1×N</button><button type="button" data-hdr-rows="2">2×N</button>
+          <button type="button" data-hdr-kind="header">Header</button><button type="button" data-hdr-kind="socket">Socket</button>
+        </div></div>
+        <div class="segRow"><span class="segLabel">Pins</span><div class="customWrap"><div class="customLabels"><span>Positions</span><span>Pitch</span><span>Numbering</span></div><div class="segCtl customSeg">
+          <input id="hdrPositions" type="number" min="2" max="40" step="1" aria-label="Positions per Row">
+          <select id="hdrPitch" aria-label="Pitch (mm)"><option value="2.54">2.54 mm</option><option value="2">2.00 mm</option><option value="1.27">1.27 mm</option><option value="custom">Custom</option></select>
+          <select id="hdrNumbering" aria-label="Numbering"><option value="odd-even">Odd/Even</option><option value="sequential">Sequential</option></select>
+        </div></div></div>
+        <div class="segRow"><span class="segLabel">Size</span><div class="customWrap"><div class="customLabels"><span>Pitch mm</span><span>Head □</span><span>Slot □</span></div><div class="segCtl customSeg">
+          <input id="hdrPitchMm" type="number" step="0.01" aria-label="Pitch (mm)">
+          <input id="hdrHead" type="number" step="0.01" aria-label="Pin Head Square (mm)">
+          <input id="hdrSlot" type="number" step="0.01" aria-label="Slot Opening Square (mm)">
+        </div></div></div>
+        <div class="segRow"><span class="segLabel">Strip</span><div class="customWrap"><div class="customLabels"><span>Width/Row</span><span>Height</span><span>Post/Sock.</span></div><div class="segCtl customSeg">
+          <input id="hdrStripW" type="number" step="0.01" aria-label="Strip Width per Row (mm)">
+          <input id="hdrStripH" type="number" step="0.1" aria-label="Strip Height (mm)">
+          <input id="hdrPost" type="number" step="0.1" aria-label="Post Above / Socket Height (mm)">
+        </div></div></div>
+        <label class="check"><input id="hdrPin1" type="checkbox"> Pin 1 Marker</label>
+      </div>
+      <div id="imageCfg">
+        <h3>IC Image</h3>
+        <div class="segRow"><span class="segLabel">Mode</span><div class="segCtl" id="imgModeSeg">
+          <button type="button" data-img-mode="">None</button><button type="button" data-img-mode="overlay">Overlay</button><button type="button" data-img-mode="replace">Replace</button>
+        </div></div>
+        <div id="imgControls" hidden>
+          <div class="segRow"><span class="segLabel">Image</span><div class="segCtl">
+            <button type="button" id="imgUploadBtn">Upload…</button><button type="button" id="imgRemoveBtn">Remove</button>
+            <input id="imgFile" type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml" hidden>
+          </div></div>
+          <p id="imgNote" class="muted"></p>
+          <div class="segRow"><span class="segLabel">Fit</span><div class="customWrap"><div class="customLabels"><span>Fit</span><span>Marking</span><span>Rotate</span></div><div class="segCtl customSeg">
+            <select id="imgFit" aria-label="Image Fit"><option value="stretch">Stretch</option><option value="contain">Contain</option><option value="cover">Cover</option></select>
+            <select id="imgMarking" aria-label="Marking Over Image"><option value="over">Over</option><option value="under">Under</option><option value="hidden">Hidden</option></select>
+            <select id="imgRotate" aria-label="Image Rotate"><option value="0">0°</option><option value="90">90°</option><option value="180">180°</option><option value="270">270°</option></select>
+          </div></div></div>
+          <div class="segRow"><span class="segLabel">Adjust</span><div class="customWrap"><div class="customLabels"><span>Opacity</span><span>Scale</span><span>Offset X/Y</span></div><div class="segCtl customSeg">
+            <input id="imgOpacity" type="number" min="0" max="1" step="0.05" aria-label="Image Opacity">
+            <input id="imgScale" type="number" min="0.1" max="4" step="0.05" aria-label="Image Scale">
+            <span class="imgOffset"><input id="imgOffsetX" type="number" min="-1" max="1" step="0.02" aria-label="Image Offset X"><input id="imgOffsetY" type="number" min="-1" max="1" step="0.02" aria-label="Image Offset Y"></span>
+          </div></div></div>
+          <div class="imgChecks">
+            <label class="check"><input id="imgFlip" type="checkbox"> Flip L/R</label>
+            <label class="check"><input id="imgNumbers" type="checkbox"> Pin Numbers</label>
+            <label class="check"><input id="imgLeaders" type="checkbox"> Leaders</label>
+            <button type="button" id="imgAutoAnchors" class="miniBtn">Auto-Space Anchors</button>
+          </div>
+          <p class="muted">Overlay: transparent artwork on the body (own silkscreen / internal structure). Replace: photo replaces body + leads — drag the blue anchor dots to each lead. Image bytes are in the JSON only; the share link carries anchors + an “image missing” flag.</p>
+        </div>
+      </div>
       <div id="customPkg" hidden>
         <div class="segRow customRow"><span class="segLabel">Pins</span><div class="customWrap"><div class="customLabels"><span>Count</span><span>Pitch <button type="button" class="autoPill" data-auto-key="pitch">Auto</button></span><span>Lead <button type="button" class="autoPill" data-auto-key="lead">Auto</button></span></div><div class="segCtl customSeg">
           <input id="cpPins" type="number" min="2" max="128" step="2" aria-label="Pin Count">

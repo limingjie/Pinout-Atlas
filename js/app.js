@@ -1,7 +1,7 @@
 import { PACKAGES, pkgById, epOf, DEFAULT_SETS, GENERIC_EXAMPLE, activePins, pkgPinCount } from "./data.js";
 import { renderSVG, renderPackagePreview, LEAD_COLORS, PKG_COLORS, MARKING_COLORS } from "./render.js";
 import { encodeState, decodeState } from "./codec.js";
-import { canonicalizeState, jsonV1Text, parseJsonV1, migrateLegacyState, DEFAULT_SPACING } from "./format.js";
+import { canonicalizeState, jsonV1Text, parseJsonV1, migrateLegacyState, DEFAULT_SPACING, headerPreset } from "./format.js";
 import { THEMES } from "./themes.js";
 import { brandGroup, brandWidth } from "./brand.js";
 
@@ -186,7 +186,7 @@ function render() {
   const specTxt = String(state.spec || "").split("\n").map(x => x.trim()).filter(Boolean).join(" / ");
   $("navSpec").textContent = specTxt; // nav row 2: spec only, no package
   document.title = `${state.part || "Untitled"}${state.subtitle?.trim() ? " — " + state.subtitle.trim() : ""} · ${state.pkg} — Pinout Atlas`;
-  $("chart").innerHTML = renderSVG(state, { view, query });
+  $("chart").innerHTML = renderSVG(state, { view, query, anchors: true });
   { // reflect computed geometry: auto footW, Package block proportion, silk size
     const svg = $("chart").querySelector("svg"), d = svg?.dataset || {};
     if (d.footW) {
@@ -210,10 +210,17 @@ function render() {
   const p = state.pkg === "Custom" && state.pkgCustom
     ? { body:`${state.pkgCustom.bodyW} × ${state.pkgCustom.bodyL} mm`,
         span:`${state.pkgCustom.span} mm`, pitch:`${state.pkgCustom.pitch} mm`,
-        lead:`${state.pkgCustom.lead} mm`, aliases:[] }
+        lead:`${state.pkgCustom.lead} mm`, aliases:[],
+        header: state.pkgCustom.header || null }
     : pkgById(state.pkg);
   const ep = currentEp();
-  { const rows = [["Body", p.body], ["Incl. leads", p.span], ["Pitch", p.pitch],
+  { const rows = p.header
+      ? [["Body", p.body], ["Pitch", p.pitch],
+         [p.header.kind === "socket" ? "Slot □" : "Head □", p.lead],
+         ["Strip", `${p.header.stripW} mm/row`],
+         [p.header.kind === "socket" ? "Socket H" : "Post",
+          `${p.header.kind === "socket" ? p.header.socketH : p.header.post} mm`]]
+      : [["Body", p.body], ["Incl. leads", p.span], ["Pitch", p.pitch],
       ["Lead", p.lead],
       ...(ep ? [["EP", ep.size || (ep.inherent ? "inherent" : "available")]] : []),
       ...(p.aliases?.length ? [["Also known", p.aliases.join(", ")]] : [])];
@@ -1307,13 +1314,15 @@ function buildEditor() {
   $("part").value = state.part;
   $("subtitle").value = state.subtitle || "";
   const curType = state.pkg === "Custom"
-    ? ({SOIC:"SOIC",DIP:"DIP",QFN:"QFN",SOT:"SOT",QFP:"QFP",LQFP:"LQFP",TQFP:"TQFP"}[state.pkgCustom?.type] || "SOIC")
+    ? ({SOIC:"SOIC",DIP:"DIP",QFN:"QFN",SOT:"SOT",QFP:"QFP",LQFP:"LQFP",TQFP:"TQFP",HDR:"Header"}[state.pkgCustom?.type] || "SOIC")
     : pkgById(state.pkg).type;
   $("pkgType").value = curType;
-  fillPkgVariants(curType, state.pkg);
+  fillPkgVariants(curType, state.pkgCustom?.header
+    ? `HDR-${state.pkgCustom.header.rows}x${state.pkgCustom.header.positions}` : state.pkg);
   $("marking").value = [...(state.marking || []), ...(state.logo ? [state.logo] : [])].join("\n");
   growMarking();
   $("silkRotate").setAttribute("aria-label", `Rotate silkscreen text (${state.style?.silkRot ?? 90}°)`);
+  $("silkRotate").querySelector("svg").style.transform = `rotate(${state.style?.silkRot ?? 90}deg)`;
   $("spec").value = state.spec || "";
   syncEpControls();
   $("noRemapView").checked = view === "full";
@@ -1328,7 +1337,7 @@ function buildEditor() {
     $("spMirror").textContent = sp.side;
     /* footW number/slider filled by render() from computed geometry */ }
   $("chipH").value = state.style?.chipH || 50;
-  syncCustomPkg();
+  syncCustomPkg(); syncHeaderCfg(); syncImageCfg();
   buildSets(); buildPins(); render();
 }
 function load(newState) {
@@ -1388,9 +1397,11 @@ function cpAuto() {
 }
 function syncCustomPkg() {
   const custom = state.pkg === "Custom";
-  $("customPkg").hidden = !custom;
+  const isHdr = custom && state.pkgCustom?.type === "HDR";
+  $("customPkg").hidden = !custom || isHdr;
+  if (isHdr) return;
   if (custom) {
-    const shape = ({DIP:"DIP",QFN:"QFN",SOT:"SOT",LQFP:"QFP",TQFP:"QFP"})[$("pkgType").value] || "SOIC";
+    const shape = ({DIP:"DIP",QFN:"QFN",SOT:"SOT",LQFP:"QFP",TQFP:"QFP",Header:"HDR"})[$("pkgType").value] || "SOIC";
     if (state.pkgCustom && state.pkgCustom.type !== shape) {
       state.pkgCustom.type = shape;
       const f = CP_FAMILY[shape];
@@ -1403,7 +1414,7 @@ function syncCustomPkg() {
       const p = pkgById(prevPkg || "SOP-8"), _n = s => parseFloat(String(s).match(/[\d.]+/)?.[0] || 0);
       const nums = String(p.body).match(/[\d.]+/g).map(Number);
       state.pkgCustom = { pins: p.pins,
-        type: ({DIP:"DIP",QFN:"QFN",SOT:"SOT",LQFP:"QFP",TQFP:"QFP"})[$("pkgType").value] || "SOIC",
+        type: ({DIP:"DIP",QFN:"QFN",SOT:"SOT",LQFP:"QFP",TQFP:"QFP",Header:"HDR"})[$("pkgType").value] || "SOIC",
         bodyW: nums[0], bodyL: nums[1] || nums[0], span: _n(p.span) || nums[0],
         pitch: _n(p.pitch), lead: _n(p.lead), auto: [] };
     }
@@ -1692,10 +1703,17 @@ document.addEventListener("scroll", e => {
 }, true);
 
 /* ---------- Controls ---------- */
-const PKG_TYPES = [...new Set(PACKAGES.map(p => p.type))].sort((x,y)=>x.localeCompare(y,undefined,{numeric:true}));
+const PKG_TYPES = [...new Set([...PACKAGES.map(p => p.type), "Header"])].sort((x,y)=>x.localeCompare(y,undefined,{numeric:true}));
 for (const t of PKG_TYPES) $("pkgType").add(new Option(t, t));
 function fillPkgVariants(type, keep) {
   $("pkg").innerHTML = "";
+  if (type === "Header") {
+    for (const [r, n] of [[2,8],[1,8],[2,20],[1,6],[2,40]])
+      $("pkg").add(new Option(`HDR-${r}x${n} (${r*n} pins)`, `HDR-${r}x${n}`));
+    $("pkg").add(new Option("Custom…", "Custom"));
+    if (keep && [...$("pkg").options].some(o => o.value === keep)) $("pkg").value = keep;
+    return;
+  }
   for (const p of PACKAGES.filter(p => p.type === type).sort((x,y)=>x.id.localeCompare(y.id,undefined,{numeric:true})))
     $("pkg").add(new Option(`${p.id} (${p.pins} pins)`, p.id));
   $("pkg").add(new Option("Custom…", "Custom"));
@@ -1728,6 +1746,7 @@ $("silkRotate").addEventListener("click", () => {
   const rot = ((state.style?.silkRot ?? 90) + 90) % 360;
   state.style = { ...(state.style || {}), silkRot: rot };
   $("silkRotate").setAttribute("aria-label", `Rotate silkscreen text (${rot}°)`);
+  $("silkRotate").querySelector("svg").style.transform = `rotate(${rot}deg)`;
   render();
 });
 $("marking").addEventListener("input", e => {
@@ -1736,7 +1755,24 @@ $("marking").addEventListener("input", e => {
   state.logo = ""; render(); });
 $("spec").addEventListener("input", e => { growSpec(); state.spec = e.target.value; render(); });
 $("pkg").addEventListener("change", e => {
-  prevPkg = state.pkg; state.pkg = e.target.value;
+  prevPkg = state.pkg;
+  const hdrMatch = /^HDR-([12])x(\d+)$/.exec(e.target.value);
+  if (hdrMatch || ($("pkgType").value === "Header" && e.target.value === "Custom")) {
+    const rows = hdrMatch ? +hdrMatch[1] : state.pkgCustom?.header?.rows || 2;
+    const positions = hdrMatch ? +hdrMatch[2] : state.pkgCustom?.header?.positions || 8;
+    const pitch = state.pkgCustom?.header?.pitch || 2.54;
+    state.pkg = "Custom";
+    state.pkgCustom = { pins: rows * positions, type: "HDR", auto: [],
+      bodyW: rows * pitch, bodyL: positions * pitch, span: rows * pitch,
+      pitch, lead: headerPreset(pitch).head,
+      header: { ...(state.pkgCustom?.header || {}), rows, positions, pitch } };
+    state.ep = false;
+    state = canonicalizeState(state); // fills header preset dimensions
+    resizePins(rows * positions);
+    syncCustomPkg(); syncHeaderCfg(); syncEpControls(); buildPins(); render();
+    return;
+  }
+  state.pkg = e.target.value;
   // Switching to a package with no EP and no Pin 0 data clears the
   // flag; canonicalizeState enforces the same on save/share.
   if (state.ep && !currentEp() && !state.pins.some(p => p.n === 0)) state.ep = false;
@@ -2284,6 +2320,192 @@ syncColorZones();
   document.addEventListener("scroll", hide, true);
   addEventListener("resize", hide);
 }
+
+/* ---------- Pin header/socket + IC image ---------- */
+function syncHeaderCfg() {
+  const h = state.pkgCustom?.header;
+  $("headerCfg").hidden = !(state.pkg === "Custom" && state.pkgCustom?.type === "HDR" && h);
+  if (!h) return;
+  document.querySelectorAll("[data-hdr-rows]").forEach(b =>
+    b.classList.toggle("on", +b.dataset.hdrRows === h.rows));
+  document.querySelectorAll("[data-hdr-kind]").forEach(b =>
+    b.classList.toggle("on", b.dataset.hdrKind === h.kind));
+  $("hdrPositions").value = h.positions;
+  $("hdrPitch").value = [2.54, 2, 1.27].includes(h.pitch) ? String(h.pitch) : "custom";
+  $("hdrNumbering").value = h.numbering;
+  $("hdrNumbering").disabled = h.rows === 1;
+  $("hdrPitchMm").value = h.pitch; $("hdrHead").value = h.head;
+  $("hdrSlot").value = h.slot; $("hdrStripW").value = h.stripW;
+  $("hdrStripH").value = h.stripH;
+  $("hdrPost").value = h.kind === "socket" ? h.socketH : h.post;
+  $("hdrPin1").checked = h.pin1 !== false;
+}
+function updateHeader(patch, refillDims = false) {
+  const c = state.pkgCustom; if (!c?.header) return;
+  Object.assign(c.header, patch);
+  if (refillDims) Object.assign(c.header, headerPreset(c.header.pitch),
+    { stripW: c.header.pitch });
+  // canonicalize derives body/span/lead/pins from the header config
+  state = canonicalizeState(state);
+  resizePins(state.pkgCustom.pins);
+  syncHeaderCfg(); buildPins(); render();
+}
+document.querySelectorAll("[data-hdr-rows]").forEach(b =>
+  b.addEventListener("click", () => updateHeader({ rows: +b.dataset.hdrRows })));
+document.querySelectorAll("[data-hdr-kind]").forEach(b =>
+  b.addEventListener("click", () => updateHeader({ kind: b.dataset.hdrKind })));
+$("hdrPositions").addEventListener("input", e =>
+  updateHeader({ positions: Math.max(2, Math.min(40, +e.target.value || 2)) }));
+$("hdrPitch").addEventListener("change", e => {
+  if (e.target.value !== "custom") updateHeader({ pitch: +e.target.value }, true); });
+$("hdrNumbering").addEventListener("change", e =>
+  updateHeader({ numbering: e.target.value }));
+for (const [id, key] of [["hdrPitchMm","pitch"],["hdrHead","head"],["hdrSlot","slot"],
+    ["hdrStripW","stripW"],["hdrStripH","stripH"]])
+  $(id).addEventListener("input", e => {
+    const v = +e.target.value; if (v > 0) updateHeader({ [key]: v }); });
+$("hdrPost").addEventListener("input", e => {
+  const v = +e.target.value; if (!(v > 0)) return;
+  updateHeader(state.pkgCustom.header.kind === "socket" ? { socketH: v } : { post: v }); });
+$("hdrPin1").addEventListener("change", e => updateHeader({ pin1: e.target.checked }));
+
+function defaultAnchors() {
+  const pins = state.pins.filter(p => p.n !== 0);
+  const half = Math.ceil(pins.length / 2), anchors = {};
+  pins.forEach((p, i) => {
+    const left = i < half, k = left ? i : i - half;
+    const count = left ? half : pins.length - half;
+    anchors[p.n] = [left ? 0.04 : 0.96,
+      count <= 1 ? 0.5 : 0.06 + 0.88 * k / (count - 1), left ? "L" : "R"];
+  });
+  return anchors;
+}
+function syncImageCfg() {
+  const im = state.image;
+  document.querySelectorAll("[data-img-mode]").forEach(b =>
+    b.classList.toggle("on", (b.dataset.imgMode || "") === (im?.mode || "")));
+  $("imgControls").hidden = !im;
+  if (!im) return;
+  $("imgFit").value = im.fit; $("imgMarking").value = im.marking;
+  $("imgRotate").value = String(im.rotate || 0);
+  $("imgOpacity").value = im.opacity; $("imgScale").value = im.scale;
+  $("imgOffsetX").value = im.offsetX; $("imgOffsetY").value = im.offsetY;
+  $("imgFlip").checked = !!im.flip;
+  $("imgNumbers").checked = im.showNumbers !== false;
+  $("imgLeaders").checked = im.leaders !== false;
+  $("imgAutoAnchors").hidden = im.mode !== "replace";
+  $("imgNote").textContent = !im.data
+    ? "Image missing — it was not in the share link. Upload it again or open the JSON."
+    : `${im.mode === "overlay" ? "Overlay" : "Replace"} image loaded (${Math.round(im.data.length / 1024)} KB in JSON).`;
+}
+function updateImage(patch) {
+  if (!state.image) return;
+  Object.assign(state.image, patch);
+  syncImageCfg(); render();
+}
+document.querySelectorAll("[data-img-mode]").forEach(b =>
+  b.addEventListener("click", () => {
+    const mode = b.dataset.imgMode;
+    if (!mode) state.image = null;
+    else if (!state.image)
+      state.image = { mode, data: "", fit: "stretch", opacity: 1, scale: 1,
+        offsetX: 0, offsetY: 0, rotate: 0, flip: false, marking: "over",
+        showNumbers: true, leaders: true,
+        anchors: mode === "replace" ? defaultAnchors() : {} };
+    else { state.image.mode = mode;
+      if (mode === "replace" && !Object.keys(state.image.anchors || {}).length)
+        state.image.anchors = defaultAnchors(); }
+    syncImageCfg(); render();
+  }));
+$("imgRemoveBtn").addEventListener("click", () => {
+  state.image = null; syncImageCfg(); render(); });
+$("imgUploadBtn").addEventListener("click", () => $("imgFile").click());
+// SVG whitelist sanitize: strip metadata/scripts/handlers/href/url()
+function sanitizeSvg(text) {
+  const doc = new DOMParser().parseFromString(text, "image/svg+xml");
+  const root = doc.documentElement;
+  if (root.tagName !== "svg") throw new Error("Not an SVG file.");
+  const okTags = new Set(["svg","g","path","circle","rect","line","polyline","polygon","ellipse","text","tspan"]);
+  const okAttrs = /^(d|x|y|x1|y1|x2|y2|cx|cy|r|rx|ry|width|height|viewBox|fill|stroke|stroke-width|stroke-linecap|stroke-linejoin|stroke-dasharray|opacity|transform|font-family|font-size|font-weight|text-anchor|points)$/;
+  const walk = el => {
+    for (const child of [...el.children]) {
+      if (!okTags.has(child.tagName)) { child.remove(); continue; }
+      for (const a of [...child.attributes])
+        if (!okAttrs.test(a.name) || /url\s*\(|javascript:/i.test(a.value))
+          child.removeAttribute(a.name);
+      walk(child);
+    }
+  };
+  for (const a of [...root.attributes])
+    if (!["viewBox","xmlns"].includes(a.name)) root.removeAttribute(a.name);
+  root.setAttribute("xmlns", "http://www.w3.org/2000/svg");
+  walk(root);
+  return new XMLSerializer().serializeToString(root);
+}
+$("imgFile").addEventListener("change", async e => {
+  const file = e.target.files[0]; e.target.value = "";
+  if (!file || !state.image) return;
+  try {
+    let data;
+    if (/svg/.test(file.type) || /\.svg$/i.test(file.name)) {
+      data = "data:image/svg+xml," + encodeURIComponent(sanitizeSvg(await file.text()));
+    } else {
+      // downscale to <=1000px, WebP (PNG when transparency matters)
+      const bmp = await createImageBitmap(file);
+      const k = Math.min(1, 1000 / Math.max(bmp.width, bmp.height));
+      const cv = document.createElement("canvas");
+      cv.width = Math.round(bmp.width * k); cv.height = Math.round(bmp.height * k);
+      const ctx = cv.getContext("2d"); ctx.drawImage(bmp, 0, 0, cv.width, cv.height);
+      const px = ctx.getImageData(0, 0, cv.width, cv.height).data;
+      let alpha = false;
+      for (let i = 3; i < px.length; i += 16) if (px[i] < 250) { alpha = true; break; }
+      data = alpha ? cv.toDataURL("image/png") : cv.toDataURL("image/webp", 0.85);
+      if (state.image.mode === "overlay" && !alpha)
+        $("status").textContent = "Opaque image in Overlay mode — transparent background works best for silkscreen/internal artwork, or switch to Replace.";
+    }
+    state.image.data = data;
+    if (state.image.mode === "replace" && !Object.keys(state.image.anchors || {}).length)
+      state.image.anchors = defaultAnchors();
+    syncImageCfg(); render();
+  } catch (err) { $("status").textContent = "Image upload failed: " + err.message; }
+});
+for (const [id, key, num] of [["imgFit","fit"],["imgMarking","marking"],
+    ["imgRotate","rotate",1],["imgOpacity","opacity",1],["imgScale","scale",1],
+    ["imgOffsetX","offsetX",1],["imgOffsetY","offsetY",1]])
+  $(id).addEventListener("input", e =>
+    updateImage({ [key]: num ? +e.target.value : e.target.value }));
+$("imgFlip").addEventListener("change", e => updateImage({ flip: e.target.checked }));
+$("imgNumbers").addEventListener("change", e => updateImage({ showNumbers: e.target.checked }));
+$("imgLeaders").addEventListener("change", e => updateImage({ leaders: e.target.checked }));
+$("imgAutoAnchors").addEventListener("click", () =>
+  updateImage({ anchors: defaultAnchors() }));
+// Drag blue anchor dots on the chart (Replace mode)
+$("chart").addEventListener("pointerdown", e => {
+  const dot = e.target.closest?.("[data-anchor]");
+  if (!dot || !state.image) return;
+  e.preventDefault();
+  const svg = $("chart").querySelector("svg");
+  const pin = dot.dataset.anchor;
+  const move = ev => {
+    const pt = new DOMPoint(ev.clientX, ev.clientY)
+      .matrixTransform(svg.getScreenCTM().inverse());
+    // image rect = body+stub area; recover fractions from dot's
+    // current anchor by mapping through the rendered image element
+    const imEl = svg.querySelector("[data-ic-image]");
+    const box = imEl?.getBBox();
+    if (!box) return;
+    const x = Math.min(1, Math.max(0, (pt.x - box.x) / box.width));
+    const y = Math.min(1, Math.max(0, (pt.y - box.y) / box.height));
+    const side = state.image.anchors[pin]?.[2] || (x < 0.5 ? "L" : "R");
+    state.image.anchors[pin] = [Math.round(x * 10000) / 10000,
+                                Math.round(y * 10000) / 10000, side];
+    render();
+  };
+  const up = () => { removeEventListener("pointermove", move);
+                     removeEventListener("pointerup", up); };
+  addEventListener("pointermove", move); addEventListener("pointerup", up);
+});
+
 // Unified number controls for the static fields (font rows build
 // their own in buildFontRows; Layout numbers get the overlay stack).
 wrapNum($("cpPins"), "");
