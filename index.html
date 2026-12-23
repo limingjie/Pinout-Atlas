@@ -31,7 +31,7 @@ if(new URLSearchParams(location.search).get("view")==="readonly"||(localStorage.
     <span class="navSep" aria-hidden="true"></span>
     <button id="panelBtn" class="navBtn" type="button" data-tip="Read-Only (Ctrl/⌘+\)" aria-label="Read-Only" aria-pressed="false"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 3.5 20.5 7 9 18.5H5.5V15Z"/><path d="m14.5 6 3.5 3.5"/><path d="M4 4l16 16"/></svg></button>
     <button id="copyNavBtn" class="navBtn" type="button" data-tip="Copy Read-Only Link" aria-label="Copy Read-Only Link"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 14a5 5 0 0 0 7.1 0l2.4-2.4a5 5 0 0 0-7.1-7.1L11 5.9"/><path d="M14 10a5 5 0 0 0-7.1 0L4.5 12.4a5 5 0 0 0 7.1 7.1L13 18.1"/></svg></button>
-    <span id="downloadWrap"><button id="downloadBtn" class="navBtn" type="button" data-tip="Download" aria-label="Download" aria-haspopup="menu" aria-expanded="false"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M4 21h16"/></svg></button><span id="downloadMenu" role="menu" hidden><button id="dlSvgNav" type="button" role="menuitem">Download SVG</button><button id="dlPngNav" type="button" role="menuitem">Download PNG</button></span></span>
+    <span id="downloadWrap"><button id="downloadBtn" class="navBtn" type="button" data-tip="Download" aria-label="Download" aria-haspopup="menu" aria-expanded="false"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M4 21h16"/></svg></button></span>
     <button id="editBtn" class="navBtn" type="button" data-tip="Edit (Esc)" aria-label="Edit"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 3.5 20.5 7 9 18.5H5.5V15Z"/><path d="m14.5 6 3.5 3.5"/></svg></button>
   </nav>
 </header>
@@ -137,12 +137,11 @@ if(new URLSearchParams(location.search).get("view")==="readonly"||(localStorage.
       <summary><span class="stepNum">6</span><span class="stepTitle">Display</span><span class="hdrSummary"><span class="hdrChip" id="hdrThemeChip">Signature</span></span><button type="button" class="infoBtn" data-help="Display" data-tip="Display Help" aria-label="Display Help" aria-haspopup="dialog" aria-expanded="false">i</button><span class="chev" aria-hidden="true"><svg class="ddSvg" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="#7a8a99" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 9l7 7 7-7"/></svg></span></summary>
       <h3>Chart Theme</h3>
       <div id="themePicker" class="themeDropdown">
-        <button id="themeSelectBtn" type="button" aria-haspopup="listbox" aria-expanded="false" aria-controls="themeMenu" aria-label="Select Chart Theme">
+        <button id="themeSelectBtn" type="button" aria-haspopup="listbox" aria-expanded="false" aria-label="Select Chart Theme">
           <span id="themeSelectSw" class="themeSw" aria-hidden="true"></span>
           <span id="themeSelectName">Signature</span>
           <span class="themeCaret ddHandle" aria-hidden="true"><svg class="ddSvg" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="#7a8a99" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 9l7 7 7-7"/></svg></span>
         </button>
-        <div id="themeMenu" role="listbox" aria-label="Chart Theme" hidden></div>
       </div>
       <h3>Pin Numbers</h3>
       <div class="ctlIndent"><div class="segCtl" id="pinNumsSeg">

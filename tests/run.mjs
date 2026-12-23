@@ -603,7 +603,8 @@ await test("unified section headers statics: collapsed summary, expanded control
     css.includes(".hdrCircle,.hdrOpts #undoBtn,.hdrOpts #redoBtn{width:24px;height:24px"),
     "section row one height: number/chip/buttons/info all 24px");
   assert(html.includes('id="copyNavBtn"') && html.includes('id="downloadBtn"') &&
-    html.includes('id="dlSvgNav"') && html.includes('id="dlPngNav"') &&
+    js.includes('mk("dlSvgNav", "Download SVG", downloadSvg)') &&
+    js.includes('mk("dlPngNav", "Download PNG", downloadPng)') &&
     css.includes("body.readOnly .navRight>#copyNavBtn"),
     "read-only copy-link icon + download SVG/PNG select");
   assert(!html.includes("pinToolbar") && !html.includes("Click a set to edit it") &&
@@ -986,8 +987,10 @@ await test("chart themes: all 25 render distinct, codec/JSON round-trip, contras
   assert(html.includes('id="themePicker"'), "theme picker in Display");
   assert(html.includes('id="themeSelectBtn"') &&
     html.includes('aria-haspopup="listbox"') &&
-    html.includes('id="themeMenu" role="listbox"'),
-    "theme picker is a dropdown, not a grid");
+    !html.includes('id="themeMenu"') &&
+    fs.readFileSync(new URL("../js/app.js", import.meta.url), "utf8")
+      .includes('pop.setAttribute("role", "listbox")'),
+    "theme picker is a dropdown, not a grid (menu on the popup shell)");
   const app = fs.readFileSync(new URL("../js/app.js", import.meta.url), "utf8");
   assert(app.includes('role", "option"') && app.includes("themeSwatch") &&
     app.includes("ArrowDown") && app.includes("Escape"),
@@ -2729,6 +2732,48 @@ await test("bundle: one confirm-dialog builder for both modals", () => {
     "new confirm goes through showConfirm, keeps its action");
   assert.equal(app.split("\n  showConfirm({").length - 1, 2,
     "exactly two showConfirm call sites");
+});
+
+
+await test("bundle: menus on the shared popup shell (colour, Download, theme)", () => {
+  const app = fs.readFileSync(new URL("../js/app.js", import.meta.url), "utf8");
+  const html = fs.readFileSync(new URL("../index.html", import.meta.url), "utf8");
+  const css = fs.readFileSync(new URL("../css/style.css", import.meta.url), "utf8");
+  // All three menus open through showPopup with a menuKey.
+  for (const frag of ['menuKey: "theme"', 'menuKey: "download"',
+    'menuKey: "color:" + id', 'pop.classList.add("themePopup")',
+    'pop.classList.add("downloadPopup")', 'pop.classList.add("colorPopup")']) {
+    assert(app.includes(frag), frag + " — menu built on showPopup");
+  }
+  // The hand-rolled implementations are gone.
+  for (const frag of ["positionThemeMenu", "closeThemeMenu", "colorAnchor",
+    "let colorMenu", "closeColorMenu", "closeDl", "dlMenu",
+    '$("themeMenu")', "openThemeMenu(focusCur = true) {\n  const menu"]) {
+    assert(!app.includes(frag), frag + " — hand-rolled menu code removed");
+  }
+  assert(!html.includes('id="themeMenu"') && !html.includes('id="downloadMenu"'),
+    "no static menu elements left in index.html");
+  assert(!css.includes("#themeMenu") && !css.includes("#downloadMenu"),
+    "no static menu CSS left");
+  assert(css.includes(".blockPopup.themePopup{") &&
+    css.includes(".blockPopup.downloadPopup{") &&
+    css.includes(".blockPopup.colorPopup{"),
+    "menu styling hangs off the popup shell classes");
+  // The shell gained the menu support exactly once.
+  for (const frag of ["opts.isAnchorTarget", "opts.globalEsc", "opts.liveAnchor",
+    "popupEl._menuKey", "popupEl._prep = opts.prep", "popupEl._onClose = opts.onClose"]) {
+    assert.equal(app.split(frag).length - 1, 1,
+      frag + " implemented once in the shell");
+  }
+  assert.equal(app.split("function showPopup(").length - 1, 1,
+    "showPopup defined once");
+  // Menu behaviours are wired through the shell options.
+  assert(app.includes('scroll: "close"'), "colour menu closes on scroll (as before)");
+  assert(app.includes('scroll: "move"'), "theme + Download menus reposition on scroll");
+  assert(app.includes("globalEsc: true"), "Download menu keeps its global Esc close");
+  assert(app.includes('mk("dlSvgNav", "Download SVG", downloadSvg)') &&
+    app.includes('mk("dlPngNav", "Download PNG", downloadPng)'),
+    "Download items keep their ids, labels and actions");
 });
 
 console.log(`\n${passed} passed, ${failed} failed`);

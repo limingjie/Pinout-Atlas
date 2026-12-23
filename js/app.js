@@ -1058,33 +1058,80 @@ function buildSets() {
    holding one slot. Add: pick the function set from the dropdown first,
    then type the label inside the chip; Enter commits and opens the next. */
 let popupEl = null;
-function closePopup() { popupEl?.remove(); popupEl = null; }
+function closePopup() {
+  if (!popupEl) return;
+  const el = popupEl; popupEl = null;
+  el._cleanups?.forEach(fn => fn()); el.remove();
+  el._onClose?.();
+}
 document.addEventListener("pointerdown", e => {
   if (popupEl && !popupEl.contains(e.target)) {
+    // A menu's own anchor toggles it: leave the popup for the
+    // anchor's click handler instead of closing it here.
+    if (popupEl._isAnchorTarget?.(e.target)) return;
     // Keep typed text: a block popup with text commits on outside
     // click instead of discarding it (Esc still cancels).
     if (popupEl._outsideCommit?.()) return;
     closePopup();
   }
 }, true);
-function showPopup(anchor, build) {
+/* showPopup(anchor, build, opts): the one popup shell. opts (menus,
+   bundle 4): cls extra class(es); menuKey identifies an open menu
+   for toggle checks; align "left"/"right" instead of centred;
+   liveAnchor keeps the real element as anchor (menus reposition /
+   close on scroll, opts.scroll "move"|"close"); prep(pop) runs at
+   every positionPopup (menu width / max-height); focus(pop)
+   overrides the default first-input focus; onClose() runs after
+   removal (aria-expanded reset); globalEsc closes on any Esc;
+   isAnchorTarget(target) marks the anchor for toggle clicks. */
+function showPopup(anchor, build, opts = {}) {
   closePopup();
   popupEl = document.createElement("div"); popupEl.className = "blockPopup";
+  if (opts.cls) popupEl.classList.add(...opts.cls.split(" "));
+  popupEl._menuKey = opts.menuKey || null;
+  popupEl._isAnchorTarget = opts.isAnchorTarget || null;
+  popupEl._prep = opts.prep || null;
+  popupEl._align = opts.align || null;
+  popupEl._onClose = opts.onClose || null;
+  popupEl._cleanups = [];
+  if (opts.globalEsc) {
+    const onKey = e => { if (e.key === "Escape") closePopup(); };
+    document.addEventListener("keydown", onKey);
+    popupEl._cleanups.push(() => document.removeEventListener("keydown", onKey));
+  }
+  if (opts.scroll) {
+    const onScroll = e => {
+      if (e.target === popupEl) return; // the menu's own scrolling
+      if (opts.scroll === "close") closePopup(); else positionPopup();
+    };
+    document.addEventListener("scroll", onScroll, true);
+    popupEl._cleanups.push(() =>
+      document.removeEventListener("scroll", onScroll, true));
+  }
   document.body.appendChild(popupEl);
   const rect = anchor?.getBoundingClientRect?.();
-  popupEl._anchor = rect ? { getBoundingClientRect: () => rect } : anchor;
+  popupEl._anchor = opts.liveAnchor ? anchor
+    : rect ? { getBoundingClientRect: () => rect } : anchor;
   build(popupEl);
   positionPopup(); requestAnimationFrame(positionPopup);
-  popupEl.querySelector("input")?.focus();
-  popupEl.querySelector("input")?.select();
+  if (opts.focus) opts.focus(popupEl);
+  else {
+    popupEl.querySelector("input")?.focus();
+    popupEl.querySelector("input")?.select();
+  }
 }
 function positionPopup() {
   if (!popupEl?._anchor || popupEl._anchor.isConnected === false) return;
+  popupEl._prep?.(popupEl);
   const r = popupEl._anchor.getBoundingClientRect();
   const w = popupEl.offsetWidth, h = popupEl.offsetHeight;
-  // centred on the clicked block, clamped into the viewport
+  // centred on the clicked block (menus align an edge instead),
+  // clamped into the viewport
+  const rawLeft = popupEl._align === "left" ? r.left
+    : popupEl._align === "right" ? r.right - w
+    : r.left + r.width / 2 - w / 2;
   popupEl.style.left = Math.max(8, Math.min(
-    r.left + r.width / 2 - w / 2, innerWidth - w - 8)) + "px";
+    rawLeft, innerWidth - w - 8)) + "px";
   const below = r.bottom + 8;
   popupEl.style.top = (below + h <= innerHeight - 8 ? below
     : Math.max(8, r.top - h - 8)) + "px";
@@ -2626,8 +2673,7 @@ const themeSwatch = t =>
   `<span class="themeSw" aria-hidden="true" style="background:${t.bg}">` +
   `<i style="background:${t.ink}"></i><i style="background:${t.muted}"></i>` +
   `<i style="background:${t.band}"></i></span>`;
-function buildThemePicker() {
-  const menu = $("themeMenu"); menu.innerHTML = "";
+function buildThemeMenu(pop) {
   // Menu order is grouped; theme index (wire format) is not, so walk
   // groups in display order and keep index order inside each group.
   const groups = ["Professional", "Screen", "Accessibility", "Print", "Fun"]
@@ -2642,7 +2688,7 @@ function buildThemePicker() {
       groupEl.setAttribute("role", "group");
       groupEl.setAttribute("aria-label", t.group);
       const h = document.createElement("div"); h.className = "themeGroup";
-      h.textContent = t.group; groupEl.appendChild(h); menu.appendChild(groupEl); }
+      h.textContent = t.group; groupEl.appendChild(h); pop.appendChild(groupEl); }
     const o = document.createElement("div");
     o.className = "themeOption"; o.dataset.theme = i; o.tabIndex = -1;
     o.id = "themeOpt" + i;
@@ -2653,6 +2699,7 @@ function buildThemePicker() {
     o.addEventListener("mousemove", () => { if (document.activeElement !== o) o.focus(); });
     groupEl.appendChild(o);
   });
+  syncThemePicker();
 }
 function syncThemePicker() {
   const cur = Math.min(THEMES.length - 1, Math.max(0, state.style?.chartTheme ?? 0));
@@ -2680,70 +2727,65 @@ function selectTheme(i) {
   // Paper Notebook: pin bands default off (ruled lines are the rows);
   // the user can turn them back on in Layout.
   if (THEMES[i]?.id === "notebook") state.showPinBands = false;
-  syncThemePicker(); closeThemeMenu(); render();
+  syncThemePicker(); closePopup(); render();
   $("themeSelectBtn").focus();
 }
-function positionThemeMenu() {
-  const btn = $("themeSelectBtn"), menu = $("themeMenu");
-  const r = btn.getBoundingClientRect();
-  const below = innerHeight - r.bottom - 12, above = r.top - 12;
-  const up = below < 240 && above > below;
-  menu.style.left = Math.max(8, Math.min(r.left, innerWidth - r.width - 8)) + "px";
-  menu.style.width = r.width + "px";
-  menu.style.maxHeight = Math.max(160, Math.min(440, up ? above : below)) + "px";
-  menu.style.top = up ? "" : (r.bottom + 6) + "px";
-  menu.style.bottom = up ? (innerHeight - r.top + 6) + "px" : "";
-}
 function openThemeMenu(focusCur = true) {
-  const menu = $("themeMenu");
-  menu.hidden = false; positionThemeMenu();
-  $("themeSelectBtn").setAttribute("aria-expanded", "true");
-  if (focusCur) {
-    const cur = menu.querySelector(".themeOption.on") || menu.querySelector(".themeOption");
-    cur?.focus(); cur?.scrollIntoView({ block: "nearest" });
-  }
+  const btn = $("themeSelectBtn");
+  showPopup(btn, pop => {
+    pop.classList.add("themePopup");
+    pop.setAttribute("role", "listbox");
+    pop.setAttribute("aria-label", "Chart Theme");
+    buildThemeMenu(pop);
+    pop.addEventListener("keydown", e => {
+      const opts = [...pop.querySelectorAll(".themeOption")];
+      const i = opts.indexOf(document.activeElement);
+      const move = j => { e.preventDefault();
+        const o = opts[Math.max(0, Math.min(opts.length - 1, j))];
+        o.focus(); o.scrollIntoView({ block: "nearest" }); };
+      if (e.key === "ArrowDown") move(i + 1);
+      else if (e.key === "ArrowUp") move(i - 1);
+      else if (e.key === "Home") move(0);
+      else if (e.key === "End") move(opts.length - 1);
+      else if (e.key === "PageDown") move(i + 8);
+      else if (e.key === "PageUp") move(i - 8);
+      else if ((e.key === "Enter" || e.key === " ") && i >= 0) {
+        e.preventDefault(); selectTheme(+opts[i].dataset.theme); }
+      else if (e.key === "Escape") { e.preventDefault(); closePopup();
+        btn.focus(); }
+      else if (e.key === "Tab") closePopup();
+      else if (/^[a-z0-9]$/i.test(e.key)) { // typeahead by first letter
+        const from = i + 1;
+        const hit = [...opts.slice(from), ...opts.slice(0, from)]
+          .find(o => THEMES[+o.dataset.theme].name.toLowerCase()
+            .startsWith(e.key.toLowerCase()));
+        if (hit) move(opts.indexOf(hit)); }
+    });
+  }, {
+    menuKey: "theme", align: "left", liveAnchor: true, scroll: "move",
+    isAnchorTarget: t => btn.contains(t),
+    prep: pop => {
+      const r = btn.getBoundingClientRect();
+      const below = innerHeight - r.bottom - 12, above = r.top - 12;
+      const up = below < 240 && above > below;
+      pop.style.width = r.width + "px";
+      pop.style.maxHeight =
+        Math.max(160, Math.min(440, up ? above : below)) + "px";
+    },
+    onClose: () => btn.setAttribute("aria-expanded", "false"),
+    focus: focusCur ? pop => {
+      const cur = pop.querySelector(".themeOption.on") ||
+        pop.querySelector(".themeOption");
+      cur?.focus(); cur?.scrollIntoView({ block: "nearest" });
+    } : null,
+  });
+  btn.setAttribute("aria-expanded", "true");
 }
-function closeThemeMenu() {
-  $("themeMenu").hidden = true;
-  $("themeSelectBtn").setAttribute("aria-expanded", "false");
-}
-buildThemePicker();
 $("themeSelectBtn").addEventListener("click", () =>
-  $("themeMenu").hidden ? openThemeMenu() : closeThemeMenu());
+  popupEl?._menuKey === "theme" ? closePopup() : openThemeMenu());
 $("themeSelectBtn").addEventListener("keydown", e => {
   if (["ArrowDown", "ArrowUp", "Enter", " "].includes(e.key)) {
     e.preventDefault(); openThemeMenu(); } });
-$("themeMenu").addEventListener("keydown", e => {
-  const opts = [...document.querySelectorAll(".themeOption")];
-  const i = opts.indexOf(document.activeElement);
-  const move = j => { e.preventDefault();
-    const o = opts[Math.max(0, Math.min(opts.length - 1, j))];
-    o.focus(); o.scrollIntoView({ block: "nearest" }); };
-  if (e.key === "ArrowDown") move(i + 1);
-  else if (e.key === "ArrowUp") move(i - 1);
-  else if (e.key === "Home") move(0);
-  else if (e.key === "End") move(opts.length - 1);
-  else if (e.key === "PageDown") move(i + 8);
-  else if (e.key === "PageUp") move(i - 8);
-  else if ((e.key === "Enter" || e.key === " ") && i >= 0) {
-    e.preventDefault(); selectTheme(+opts[i].dataset.theme); }
-  else if (e.key === "Escape") { e.preventDefault(); closeThemeMenu();
-    $("themeSelectBtn").focus(); }
-  else if (e.key === "Tab") closeThemeMenu();
-  else if (/^[a-z0-9]$/i.test(e.key)) { // typeahead by first letter
-    const from = i + 1;
-    const hit = [...opts.slice(from), ...opts.slice(0, from)]
-      .find(o => THEMES[+o.dataset.theme].name.toLowerCase()
-        .startsWith(e.key.toLowerCase()));
-    if (hit) move(opts.indexOf(hit)); }
-});
-document.addEventListener("click", e => {
-  if (!$("themeMenu").hidden && !$("themePicker").contains(e.target))
-    closeThemeMenu(); });
-addEventListener("resize", () => { if (!$("themeMenu").hidden) positionThemeMenu(); });
-document.addEventListener("scroll", e => {
-  if (!$("themeMenu").hidden && e.target !== $("themeMenu")) positionThemeMenu();
-}, true);
 
 /* ---------- Controls ---------- */
 const PKG_TYPES = [...new Set([...PACKAGES.map(p => p.type), "Header", "Image"])].sort((x,y)=>x.localeCompare(y,undefined,{numeric:true}));
@@ -3230,18 +3272,33 @@ $("copyReadOnly").addEventListener("click", copyReadOnlyLink);
     clearTimeout(timer);
     timer = setTimeout(() => { btn.innerHTML = orig; btn.dataset.tip = "Copy Read-Only Link"; }, 1600);
   });
-  const dlBtn = $("downloadBtn"), dlMenu = $("downloadMenu");
-  const closeDl = () => { dlMenu.hidden = true; dlBtn.setAttribute("aria-expanded", "false"); };
+  const dlBtn = $("downloadBtn");
+  const openDownloadMenu = () => {
+    showPopup(dlBtn, pop => {
+      pop.classList.add("downloadPopup");
+      pop.setAttribute("role", "menu");
+      const mk = (id, label, fn) => {
+        const b = document.createElement("button");
+        b.type = "button"; b.id = id;
+        b.setAttribute("role", "menuitem"); b.textContent = label;
+        b.addEventListener("click", () => { closePopup(); fn(); });
+        pop.appendChild(b);
+      };
+      mk("dlSvgNav", "Download SVG", downloadSvg);
+      mk("dlPngNav", "Download PNG", downloadPng);
+    }, {
+      menuKey: "download", align: "right", liveAnchor: true,
+      scroll: "move", globalEsc: true,
+      isAnchorTarget: t => dlBtn.contains(t),
+      onClose: () => dlBtn.setAttribute("aria-expanded", "false"),
+    });
+    dlBtn.setAttribute("aria-expanded", "true");
+  };
   dlBtn.addEventListener("click", e => {
     e.stopPropagation();
-    dlMenu.hidden = !dlMenu.hidden;
-    dlBtn.setAttribute("aria-expanded", String(!dlMenu.hidden));
+    if (popupEl?._menuKey === "download") closePopup();
+    else openDownloadMenu();
   });
-  $("dlSvgNav").addEventListener("click", () => { closeDl(); downloadSvg(); });
-  $("dlPngNav").addEventListener("click", () => { closeDl(); downloadPng(); });
-  document.addEventListener("click", e => {
-    if (!dlMenu.hidden && !$("downloadWrap").contains(e.target)) closeDl(); });
-  document.addEventListener("keydown", e => { if (e.key === "Escape") closeDl(); });
 }
 /* ---------- Splitter: click-and-drag only ---------- */
 {
@@ -3518,60 +3575,55 @@ document.addEventListener("keydown", e => {
    dot + name + chevron (native select cannot show a dot). Popup is
    the theme-dropdown language: dot + name + check, keyboard
    arrows/Home/End/Enter/Esc, flips up when space below is short. */
-let colorMenu = null, colorAnchor = null;
-function closeColorMenu() {
-  colorMenu?.remove(); colorMenu = null;
-  colorAnchor?.setAttribute("aria-expanded", "false"); colorAnchor = null;
-}
 function openColorMenu(id, colors, key, def, label) {
-  const btn = $(id), cur = state.style?.[key] || def;
-  if (colorAnchor === btn) { closeColorMenu(); return; }
-  closeColorMenu();
-  const menu = document.createElement("div");
-  menu.className = "colorPopup"; menu.setAttribute("role", "listbox");
-  menu.setAttribute("aria-label", label);
-  for (const name of Object.keys(colors)) {
-    const o = document.createElement("div");
-    o.className = "colorOption" + (name === cur ? " on" : "");
-    o.setAttribute("role", "option"); o.tabIndex = -1;
-    o.setAttribute("aria-selected", String(name === cur));
-    o.innerHTML = `<span class="colorDot" style="background:${dotBg(colors, name)}"></span>` +
-      `<span class="colorName">${name}</span><span class="themeCheck">✓</span>`;
-    o.addEventListener("click", () => pick(name));
-    menu.appendChild(o);
-  }
-  document.body.appendChild(menu);
-  const r = btn.getBoundingClientRect();
-  menu.style.width = Math.max(r.width, 168) + "px";
-  menu.style.left = Math.max(8, Math.min(r.left, innerWidth - menu.offsetWidth - 8)) + "px";
-  const below = innerHeight - r.bottom - 8;
-  menu.style.top = (menu.offsetHeight <= below ? r.bottom + 4
-    : Math.max(8, r.top - menu.offsetHeight - 4)) + "px";
-  colorMenu = menu; colorAnchor = btn;
-  btn.setAttribute("aria-expanded", "true");
-  const opts = [...menu.children];
-  (opts.find(o => o.classList.contains("on")) || opts[0])?.focus();
-  function pick(name) {
-    state.style = { ...(state.style || {}), [key]: name };
-    closeColorMenu(); syncColorZones(); render(); btn.focus();
-  }
-  menu.addEventListener("keydown", e => {
-    const i = opts.indexOf(document.activeElement);
-    if (e.key === "Escape") { e.preventDefault(); closeColorMenu(); btn.focus(); }
-    else if (e.key === "ArrowDown") { e.preventDefault(); opts[Math.min(opts.length - 1, i + 1)]?.focus(); }
-    else if (e.key === "ArrowUp") { e.preventDefault(); opts[Math.max(0, i - 1)]?.focus(); }
-    else if (e.key === "Home") { e.preventDefault(); opts[0]?.focus(); }
-    else if (e.key === "End") { e.preventDefault(); opts[opts.length - 1]?.focus(); }
-    else if (e.key === "Enter" || e.key === " ") {
-      e.preventDefault(); if (i >= 0) pick(Object.keys(colors)[i]); }
+  const btn = $(id);
+  if (popupEl?._menuKey === "color:" + id) { closePopup(); return; }
+  const cur = state.style?.[key] || def;
+  showPopup(btn, pop => {
+    pop.classList.add("colorPopup");
+    pop.setAttribute("role", "listbox");
+    pop.setAttribute("aria-label", label);
+    const opts = [];
+    for (const name of Object.keys(colors)) {
+      const o = document.createElement("div");
+      o.className = "colorOption" + (name === cur ? " on" : "");
+      o.setAttribute("role", "option"); o.tabIndex = -1;
+      o.setAttribute("aria-selected", String(name === cur));
+      o.innerHTML = `<span class="colorDot" style="background:${dotBg(colors, name)}"></span>` +
+        `<span class="colorName">${name}</span><span class="themeCheck">✓</span>`;
+      o.addEventListener("click", () => pick(name));
+      pop.appendChild(o); opts.push(o);
+    }
+    function pick(name) {
+      state.style = { ...(state.style || {}), [key]: name };
+      closePopup(); syncColorZones(); render(); btn.focus();
+    }
+    pop.addEventListener("keydown", e => {
+      const i = opts.indexOf(document.activeElement);
+      if (e.key === "Escape") { e.preventDefault(); closePopup(); btn.focus(); }
+      else if (e.key === "ArrowDown") { e.preventDefault(); opts[Math.min(opts.length - 1, i + 1)]?.focus(); }
+      else if (e.key === "ArrowUp") { e.preventDefault(); opts[Math.max(0, i - 1)]?.focus(); }
+      else if (e.key === "Home") { e.preventDefault(); opts[0]?.focus(); }
+      else if (e.key === "End") { e.preventDefault(); opts[opts.length - 1]?.focus(); }
+      else if (e.key === "Enter" || e.key === " ") {
+        e.preventDefault(); if (i >= 0) pick(Object.keys(colors)[i]); }
+    });
+  }, {
+    menuKey: "color:" + id, align: "left", liveAnchor: true,
+    scroll: "close",
+    isAnchorTarget: t => btn.contains(t),
+    prep: pop => {
+      const r = btn.getBoundingClientRect();
+      pop.style.width = Math.max(r.width, 168) + "px";
+    },
+    onClose: () => btn.setAttribute("aria-expanded", "false"),
+    focus: pop => (pop.querySelector(".colorOption.on") ||
+      pop.querySelector(".colorOption"))?.focus(),
   });
+  btn.setAttribute("aria-expanded", "true");
 }
 for (const zone of COLOR_ZONES)
   $(zone[0]).addEventListener("click", e => { e.stopPropagation(); openColorMenu(...zone); });
-document.addEventListener("click", e => {
-  if (colorMenu && !colorMenu.contains(e.target)) closeColorMenu(); });
-document.addEventListener("scroll", () => closeColorMenu(), true);
-addEventListener("resize", closeColorMenu);
 syncColorZones();
 
 /* Custom tooltip only — native title is never used (it clips at the
