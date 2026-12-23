@@ -1028,9 +1028,16 @@ html[data-theme="dark"] #tip{background:#0d1117;border:1px solid #30363d}
 .pinNumInput{width:34px;height:22px;text-align:center;font:700 12px ui-monospace,Menlo,monospace;
   border:1px solid var(--line);border-radius:11px;background:var(--card);color:var(--ink);padding:0}
 .pinNumInput.dup{border-color:#ef6c00;background:#fff3e0;color:#b26a00}
-/* Side group headers in the Pins list: quiet, no box */
+/* Side group headers in the Pins list: quiet, no box. One fixed
+   box for every group header (Left/Right, every package type):
+   the height is set explicitly and the label is flex-centred, so
+   it never derives from the platform font's line box — the two
+   headers render at exactly the same height everywhere
+   (2026-12-23, Mingjie: "Left and right should have the same
+   height"). */
 .pinSideHdr{font-size:11px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;
-  color:var(--muted);padding:6px 8px 2px;background:var(--card)}
+  color:var(--muted);background:var(--card);
+  height:24px;line-height:1;padding:0 8px;display:flex;align-items:center}
 /* (No hover "Gap" insert action: gaps are added from the row's
    Add (+) block popup, Gap type — one entry point, 2026-12-22.) */
 /* Grip handle: the only row-drag source */

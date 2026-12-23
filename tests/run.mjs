@@ -1564,6 +1564,8 @@ await test("bundle: pin gaps, custom numbers, precise image, link copy, popup fi
     "custom number input + duplicate flag");
   assert(js.includes("gapCard") && !js.includes("gapHover") && js.includes("pinSideHdr")
     && js.includes("pinGroups()") && js.includes("commitRowDrag"), "gap rows + grouped pins editor; hover Gap action removed (popup type instead)");
+  assert(css.includes("height:24px;line-height:1;padding:0 8px;display:flex;align-items:center"),
+    "side group headers: one fixed 24px flex box — Left/Right exactly the same height");
   assert(js.includes("imgScalePct") && !js.includes("alignImageToRows") &&
     !js.includes("syncAlignReadout") && !js.includes("data-anchor"),
     "precise image controls; anchors/readout removed");
