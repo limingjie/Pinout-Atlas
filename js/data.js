@@ -210,13 +210,19 @@ export function headerColumns(h, pins) {
 }
 export function chartSides(pkg, numbered, sideOrder) {
   // User side-order override (state.sideOrder, created by dragging
-  // rows in the Pins editor): only for package-defined sides
-  // (sidePins / header columns), where the order is not already the
-  // state.pins order. Default-split parts ignore it — their order
-  // IS state.pins order. A pin is placed at most once: the first
-  // side that claims it wins, so corrupt data renders once, never
-  // duplicated across both sides.
-  if (sideOrder && (pkg.sidePins || pkg.header)) {
+  // rows in the Pins editor). For package-defined sides
+  // (sidePins / header columns) it is the only place a drag order
+  // can live. For default-split parts the order normally IS the
+  // state.pins order, but a CROSS-SIDE drag can make the split
+  // unequal (|Left| != ceil(N/2)), which the flat pins order
+  // cannot represent — its re-split would silently move the
+  // boundary pin to the other side (Item B, 2026-12-23). So a
+  // COMPLETE override (every numbered pin listed exactly once)
+  // wins on every 2-sided package; an incomplete one falls
+  // through to the package default below. A pin is placed at
+  // most once: the first side that claims it wins, so corrupt
+  // data renders once, never duplicated across both sides.
+  if (sideOrder && pkg.sides !== 4) {
     const byN = n => numbered.find(p => p.n === n) || null;
     const seen = new Set();
     const take = arr => (arr || []).map(byN).filter(p =>

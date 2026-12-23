@@ -1535,7 +1535,10 @@ function displayGroups() {
 // - default-split packages: the order IS state.pins order, so the
 //   pins are rewritten (Left as shown, then Right reversed back,
 //   since the chart shows the right side top->bottom in reverse;
-//   Pin 0 stays last).
+//   Pin 0 stays last). EXCEPTION (Item B): a cross-side drag makes
+//   the split unequal, which the flat order cannot represent, so
+//   the exact partition is kept as state.sideOrder until a drag
+//   balances the split again (see commitRowDrag).
 // - package-defined sides (sidePins / header columns, incl.
 //   pkgCustom ones like the Arduino): a drag creates a user
 //   override, state.sideOrder = [[left chart order], [right chart
@@ -1792,6 +1795,20 @@ function commitRowDrag(wrap) {
     const rest = state.pins.filter(p => p.n !== 0 && !inDrag.has(p.n));
     const pin0 = state.pins.filter(p => p.n === 0);
     state.pins = [...uniq, ...rest, ...pin0];
+    // Cross-side drag (Item B, 2026-12-23): the flat state.pins
+    // order re-splits at ceil(N/2), so it can only represent a
+    // BALANCED split. A cross-side move makes the split unequal,
+    // and the re-split silently moved the boundary pin of the
+    // fuller side across to the other side on commit (the pin the
+    // user never touched changed sides). Keep the exact partition
+    // as a sideOrder override instead — chartSides honours a
+    // complete override on every 2-sided package. A drag back to
+    // the balanced split clears the override and the part returns
+    // to the pure flat model, byte-identical to before.
+    const draggedTotal = leftNs.length + rightNs.length;
+    if (leftNs.length !== Math.ceil(draggedTotal / 2))
+      state.sideOrder = [leftNs, rightNs];
+    else delete state.sideOrder;
   }
   buildPins(); render();
 }
@@ -1826,8 +1843,46 @@ function armCardDrag(wrap, card, grip) {
     e.preventDefault();
     const r = card.getBoundingClientRect();
     const after = (e.clientY - r.top) > r.height / 2;
-    if (dragGrp !== cardGrp) drag.dataset.group = cardGrp;
-    card.parentNode.insertBefore(drag, after ? card.nextSibling : card);
+    // A pin's gap cards travel WITH it (Item B, 2026-12-23): the
+    // gap sequence is stored on the pin, so the bundle is the pin
+    // card plus its adjacent gap cards — before it in chart order,
+    // after it in a flipped right display (the whole right sequence
+    // is reversed there, gaps included). Moving only the pin card
+    // left its gap behind, and commitRowDrag then landed that gap
+    // on the next pin of the side the pin had left. The bundle
+    // adopts the drop group together, gaps included, so the DOM
+    // commit sees the gap in the pin's new side, directly at its
+    // pin. (Gap cards themselves still drag alone, within their
+    // side — the guard above.)
+    let bundle = [drag];
+    if (!drag.classList.contains("gapCard")) {
+      const gaps = [];
+      let s = drag.previousElementSibling;
+      while (s && s.classList.contains("gapCard") &&
+             s.dataset.gapFor === drag.dataset.n) {
+        gaps.push(s); s = s.previousElementSibling; }
+      s = drag.nextElementSibling;
+      while (s && s.classList.contains("gapCard") &&
+             s.dataset.gapFor === drag.dataset.n) {
+        gaps.push(s); s = s.nextElementSibling; }
+      // Bundle order follows the DESTINATION display convention:
+      // gaps sit before their pin in chart order, but a flipped
+      // right display reverses the whole sequence, gaps included —
+      // there they sit after the pin, in reverse entry order.
+      // Inserting the bundle in source order into a flipped
+      // destination (or vice versa) would flip it once too few
+      // times, and the commit's flip-back would land the gap on
+      // the pin AFTER the dragged one instead of on it.
+      gaps.sort((a, b) => (+a.dataset.gapIdx || 0) - (+b.dataset.gapIdx || 0));
+      const destFlipped = cardGrp === "R" &&
+        rightDisplayFlipped(pinGroups().find(g => g.key === "R")?.pins);
+      bundle = destFlipped ? [drag, ...gaps.reverse()] : [...gaps, drag];
+    }
+    if (bundle.includes(card)) return;
+    if (dragGrp !== cardGrp)
+      for (const el of bundle) el.dataset.group = cardGrp;
+    const ref = after ? card.nextSibling : card;
+    for (const el of bundle) card.parentNode.insertBefore(el, ref);
   });
 }
 function buildPins() {

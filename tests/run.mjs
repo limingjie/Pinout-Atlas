@@ -2059,8 +2059,8 @@ await test("bundle: gap row UI (+ sign, right-edge actions, duplicate), trailing
     "Shift+Enter creates a gap below (trailing on the last row), documented in Pins info");
   // (5) cross-side drag: pin cards adopt the drop group; gap cards stay
   assert(js.includes('if (drag.classList.contains("gapCard") && dragGrp !== cardGrp) return;') &&
-    js.includes("drag.dataset.group = cardGrp"),
-    "pin rows drag across sides (group adoption); gap cards stay in-side");
+    js.includes("for (const el of bundle) el.dataset.group = cardGrp;"),
+    "pin rows drag across sides (group adoption, gap bundle included — Item B); gap cards stay in-side");
   // trailing gap model: render extends ONLY its own side's bottom
   const bandRows = out => { const r = [...out.matchAll(
       /<rect x="([\d.-]+)" y="([\d.-]+)" width="([\d.-]+)" height="([\d.-]+)"/g)]
@@ -3135,6 +3135,56 @@ await test("item A: right-side order control (defaults, persistence, chart untou
     "buildPins flips the right item sequence whole (gap cards travel with their pins)");
   assert(css.includes(".pinSideHdr .rightOrderCtl{margin-left:auto}"),
     "order control sits at the right edge of the group header");
+});
+
+await test("item B: cross-side pin drag (unequal split via sideOrder, gaps travel with the pin)", () => {
+  const js = fs.readFileSync(new URL("../js/app.js", import.meta.url), "utf8");
+  // Model: a COMPLETE sideOrder override now wins on a default-split
+  // package too — that is what lets a cross-side drag keep an
+  // unequal split. DIP-14 with pin 14 moved into the Left side:
+  const dip = canonicalizeState(blankPart("DIP-14"));
+  const dipPkg = pkgById("DIP-14");
+  const dipNum = dip.pins.filter(p => p.n !== 0);
+  const unequal = [[1, 2, 14, 3], [4, 5, 6, 7, 8, 9, 10, 11, 12, 13]];
+  const sides = chartSides(dipPkg, dipNum, unequal);
+  assert.deepEqual(sides.left.map(p => p.n), unequal[0],
+    "complete override honoured on a default-split part (unequal split survives)");
+  assert.deepEqual(sides.right.map(p => p.n), unequal[1]);
+  // An INCOMPLETE override still falls through to the default split
+  // (the pre-Item-B DIP behaviour the older test pins down).
+  assert.deepEqual(chartSides(dipPkg, dipNum, [[2, 1], [3]]).left.map(p => p.n),
+    [1, 2, 3, 4, 5, 6, 7], "incomplete override ignored, default split applies");
+  // 4-sided packages never take a sideOrder (their sides are the
+  // perimeter derivation, not editor groups).
+  const qfn = canonicalizeState(blankPart("QFN-28"));
+  const qfnSides = chartSides(pkgById("QFN-28"), qfn.pins.filter(p => p.n !== 0),
+    [[1, 2], [3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28]]);
+  assert.equal(qfnSides.left.length, 14, "QFN ignores sideOrder, default derivation intact");
+  // The override round-trips through canonicalize / JSON / codec on
+  // a default-split part, and the chart follows it.
+  const withOrder = canonicalizeState({ ...structuredClone(dip), sideOrder: unequal });
+  assert.deepEqual(withOrder.sideOrder, unequal, "canonical keeps the unequal override");
+  assert.deepEqual(parseJsonV1(jsonV1Text(withOrder)).sideOrder, unequal, "JSON round-trip");
+  assert.deepEqual(unpack(pack(withOrder)).sideOrder, unequal, "codec slot 16 round-trip");
+  const svg = renderSVG(withOrder);
+  assert(svg.startsWith("<svg") && !svg.includes("NaN"), "chart renders with the override");
+  assert.notEqual(svg, renderSVG(dip), "chart actually follows the cross-side partition");
+  // Commit wiring (source guards; behaviour Playwright-verified):
+  // the flat-model branch writes the override exactly when the
+  // split is unequal and clears it when a drag rebalances.
+  assert(js.includes("if (leftNs.length !== Math.ceil(draggedTotal / 2))") &&
+    js.includes("state.sideOrder = [leftNs, rightNs];") &&
+    js.includes("else delete state.sideOrder;"),
+    "commitRowDrag keeps an unequal split as sideOrder, clears it when balanced");
+  // The dragged pin's gap cards move as one bundle with it and
+  // adopt the drop group, so its gap lands on it in the new side.
+  assert(js.includes("let bundle = [drag];") &&
+    js.includes("s.dataset.gapFor === drag.dataset.n") &&
+    js.includes("const destFlipped = cardGrp === \"R\" &&") &&
+    js.includes("bundle = destFlipped ? [drag, ...gaps.reverse()] : [...gaps, drag];") &&
+    js.includes("for (const el of bundle) el.dataset.group = cardGrp;") &&
+    js.includes("if (bundle.includes(card)) return;"),
+    "dragover moves the pin's gap cards with it, ordered for the destination display, group adoption for the whole bundle");
 });
 
 await test("bundle: Examples menu on the shared popup shell, viewport-clamped (phone fix)", () => {
