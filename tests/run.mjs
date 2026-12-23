@@ -548,7 +548,7 @@ await test("nav, favicon, unified controls statics", () => {
   assert(js.includes("makeNumCtl") && js.includes("wrapLayoutNums") &&
     css.includes(".layCtl:hover .layStack,.layCtl:focus-within .layStack{width:16px"),
     "Layout numbers: stacked +/- inside field on hover, idle 42x22");
-  assert(css.includes(".footSeg{grid-template-columns:58px 52px") &&
+  assert(css.includes(".footSeg{grid-template-columns:58px 88px") &&
     css.includes(".fontSeg{grid-template-columns:minmax(0,1fr) 58px 56px") &&
     css.includes("border:none;cursor:pointer}") &&
     css.includes(".tog .sw{width:28px;height:16px") &&
@@ -1166,7 +1166,7 @@ await test("bundle: subtitle, marking color, B/I, segmented controls", async () 
     html.includes("<h3>Block Dimension</h3>") &&
     html.includes('class="segCtl footSeg"') &&
     css.includes(".ctlIndent{padding-left:68px;max-width:calc(var(--ctlMax) + 68px)") &&
-    css.includes(".footSeg #footAuto.on{background:var(--btn)"),
+    css.includes(".footSeg{grid-template-columns:58px 88px"),
     "Package Width + Block Dimension headers, Auto segmented zone");
   assert(css.includes('body.readOnly #chart svg,html[data-read-only="1"] #chart svg{width:100%;height:100%;max-width:none') && !css.includes('data-readOnly') &&
     html.includes('dataset.readOnly="1"') &&
@@ -2809,6 +2809,59 @@ await test("bundle: one dropdown species — native selects, one focus treatment
     "colour caret drops the outline; its control paints the accent (:focus-within)");
   assert(css.includes(".segCtl>select:focus-visible,.segCtl>button:focus-visible,.segCtl>input:focus-visible{outline:none;box-shadow:inset 0 0 0 2px var(--accent)}"),
     "segmented children keep the same inset treatment (header seam rule intact)");
+});
+
+await test("bundle: one on/off control — the .tog switch everywhere", () => {
+  const app = fs.readFileSync(new URL("../js/app.js", import.meta.url), "utf8");
+  const html = fs.readFileSync(new URL("../index.html", import.meta.url), "utf8");
+  const css = fs.readFileSync(new URL("../css/style.css", import.meta.url), "utf8");
+  // No native checkbox remains as an on/off control anywhere.
+  assert(!html.includes('type="checkbox"') && !app.includes('type="checkbox"') &&
+    !app.includes('type=\"checkbox\"'), "no checkbox inputs in html or app.js");
+  assert(!css.includes("label.check") && !css.includes(".autoPill") &&
+    !html.includes("autoPill"), "the .check and .autoPill patterns are gone");
+  // The one pattern: button.tog, role="switch", state in aria-checked,
+  // track+knob from the single .tog .sw rule keyed off aria-checked.
+  assert(css.includes("button.tog{border:none;background:transparent;cursor:pointer;padding:0;display:inline-flex;align-items:center;gap:5px"),
+    "one switch base style");
+  assert(css.includes('.tog[aria-checked="false"] .sw{background:#b9c2ca}'),
+    "off state presentation lives in the one .sw rule");
+  // Pins header: Remap + EP are switches inside .togWrap label spans.
+  for (const id of ["noRemapView", "epToggle"])
+    assert(html.includes(`class="tog" id="${id}" role="switch"`), id + " is a switch");
+  assert(html.includes('class="togWrap" id="remapCheck"') &&
+    html.includes('class="togWrap" id="epCheck"'), "header wraps kept (ids + hidden behaviour)");
+  assert(app.includes('$(\"noRemapView\").setAttribute("aria-checked", String(view === "full"))') &&
+    app.includes('$(\"epToggle\").setAttribute("aria-checked", String(!!state.ep))'),
+    "header switches sync via aria-checked, never .checked");
+  assert(!app.includes('noRemapView").checked') && !app.includes('epToggle").checked') &&
+    !app.includes('addEventListener("change", e => {\n  state.ep'),
+    "no .checked sync or change listener remains for the header switches");
+  // Custom-package Auto: five switches, state text + aria-checked.
+  assert.equal(html.split('class="tog autoSw"').length - 1, 5, "five Auto switches");
+  for (const k of ["pitch", "lead", "bodyL", "bodyW", "span"])
+    assert(html.includes(`class="tog autoSw" data-auto-key="${k}" role="switch"`), "autoSw " + k);
+  assert(app.includes('b.querySelector(".swTxt").textContent = on ? "Auto" : "Manual"') &&
+    app.includes('b.setAttribute("aria-checked", String(on))') &&
+    !app.includes('b.classList.toggle("manual"'), "Auto switches sync text + aria-checked");
+  // Package Width Auto: a switch in the footSeg zone, bidirectional —
+  // off freezes the effective width, on returns to Auto.
+  assert(html.includes('id="footAuto" type="button" class="tog" role="switch" aria-checked="true"'),
+    "footAuto is a switch");
+  assert(app.includes('$(\"footAuto\").setAttribute("aria-checked", String(auto))') &&
+    !css.includes("#footAuto.on{"), "footAuto state is aria-checked only");
+  assert(app.includes("const fw = +document.querySelector(\"#chart svg\")?.dataset.footW"),
+    "footAuto off freezes the effective width as Manual");
+  // Block popup dashed: built as a switch, no checkbox.
+  assert(app.includes('styleSw.className = "tog"') &&
+    app.includes('styleSw.setAttribute("aria-checked", String(dashed))'),
+    "popup Remapping (dashed) is a switch");
+  // The four Layout show/hide switches are untouched canonical uses.
+  assert.equal(html.split('class="tog" data-show=').length - 1, 4, "four layout switches kept");
+  // Documented exception: the Package header Auto is a one-shot reset
+  // ACTION (no on/off state), so it stays a plain button.
+  assert(html.includes('id="cpResetAuto" data-tip="Reset All Custom Fields to Auto">Auto</button>'),
+    "cpResetAuto stays an action button (decisions.md exception)");
 });
 
 console.log(`\n${passed} passed, ${failed} failed`);

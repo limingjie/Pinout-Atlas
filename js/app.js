@@ -289,7 +289,7 @@ function syncEpControls() {
   // Single merged option; hidden only when there is nothing to show
   // (no EP on the package and no Pin 0 data, e.g. 74HC00 DIP-14).
   $("epCheck").hidden = !(ep || hasPin0);
-  $("epToggle").checked = !!state.ep;
+  $("epToggle").setAttribute("aria-checked", String(!!state.ep));
 }
 /* Show Remapping Functions greyed out when no remapping function is
    defined anywhere (kind "r" block); toggling would change nothing. */
@@ -329,8 +329,7 @@ function render() {
       if (document.activeElement !== slider) slider.value = fw;
       if (document.activeElement !== num) num.value = fw;
       num.classList.toggle("auto", auto);
-      $("footAuto").classList.toggle("on", auto);
-      $("footAuto").setAttribute("aria-pressed", String(auto));
+      $("footAuto").setAttribute("aria-checked", String(auto));
     }
     const silkInp = document.querySelector('[data-fs-key="silkFs"]');
     if (silkInp && d.silkFs) silkInp.placeholder = d.silkFs;
@@ -1241,11 +1240,18 @@ function openBlockPopup(pin, ri, ci, block, anchor, startType, initLabel) {
     const textLbl = document.createElement("label"); textLbl.textContent = "Text";
     textField.append(textLbl, input);
     editRow.append(setField, textField);
-    const styleRow = document.createElement("label"); styleRow.className = "popStyle";
-    styleRow.innerHTML = `<input type="checkbox" ${dashed ? "checked" : ""}>
-      <span>Remapping (dashed)</span>`;
-    styleRow.querySelector("input").addEventListener("change", e => {
-      dashed = e.target.checked; paint(); });
+    const styleRow = document.createElement("div"); styleRow.className = "popStyle";
+    const styleLbl = document.createElement("span");
+    styleLbl.textContent = "Remapping (dashed)";
+    const styleSw = document.createElement("button"); styleSw.type = "button";
+    styleSw.className = "tog"; styleSw.setAttribute("role", "switch");
+    styleSw.setAttribute("aria-checked", String(dashed));
+    styleSw.setAttribute("aria-label", "Remapping (dashed)");
+    styleSw.innerHTML = `<span class="sw"></span>`;
+    styleSw.addEventListener("click", () => {
+      dashed = !dashed;
+      styleSw.setAttribute("aria-checked", String(dashed)); paint(); });
+    styleRow.append(styleLbl, styleSw);
     // Gap settings row: the SAME controls as the gap row in the Pins
     // list (Gap label, Rows number input, mm number input — native
     // steppers, same clamps), prefilled from the following pin's
@@ -2301,7 +2307,7 @@ function buildEditor() {
   $("silkRotate").querySelector("svg").style.transform = `rotate(${state.style?.silkRot ?? 90}deg)`;
   $("spec").value = state.spec || "";
   syncEpControls();
-  $("noRemapView").checked = view === "full";
+  $("noRemapView").setAttribute("aria-checked", String(view === "full"));
   syncColorZones();
   syncLayoutChart();
   document.querySelectorAll("[data-lpos]").forEach(b =>
@@ -2323,7 +2329,7 @@ function load(newState) {
   view = state.view || "full";
   selectedSet = 0; caret = null;
   query = ""; $("query").value = "";
-  $("noRemapView").checked = view === "full";
+  $("noRemapView").setAttribute("aria-checked", String(view === "full"));
   startupResolved = true;
   buildEditor();
   backfillImageDims();
@@ -2401,9 +2407,8 @@ function cpAuto() {
     ? `⚠ Body shorter than lead row (needs ≥ ${rowLen.toFixed(2)} mm)` : "";
   document.querySelectorAll("[data-auto-key]").forEach(b => {
     const k = b.dataset.autoKey, on = c.auto.includes(k);
-    b.textContent = on ? "Auto" : "Manual";
-    b.classList.toggle("manual", !on);
-    b.setAttribute("aria-pressed", String(on));
+    b.querySelector(".swTxt").textContent = on ? "Auto" : "Manual";
+    b.setAttribute("aria-checked", String(on));
     b.disabled = isImg && k !== "pitch";
     b.dataset.tip = on ? `${k} derived automatically — click for Manual`
       : `Auto would be ${auto[k]} mm — click to use Auto`;
@@ -2998,8 +3003,8 @@ $("cpResetAuto").addEventListener("click", () => {
   if (!state.pkgCustom) return;
   state.pkgCustom.auto = [...CP_AUTO_KEYS]; syncCustomPkg(); render();
 });
-$("noRemapView").addEventListener("change", e =>
-  load({ ...state, view: e.target.checked ? "full" : "no-remap" }));
+$("noRemapView").addEventListener("click", () =>
+  load({ ...state, view: view === "full" ? "no-remap" : "full" }));
 $("query").addEventListener("input", e => { query = e.target.value; render(); });
 { const q = $("query"), qb = $("queryBtn");
   qb.addEventListener("click", () => { q.hidden = false; qb.hidden = true; q.focus(); });
@@ -3025,7 +3030,12 @@ bindNumField($("footW"), { unit: "pt",
 $("footSlider").addEventListener("input", e => {
   (state.style = state.style || {}).footW = +e.target.value; render(); });
 $("footAuto").addEventListener("click", () => {
-  if (state.style) delete state.style.footW; render(); });
+  if (state.style?.footW) { delete state.style.footW; } // switch on = Auto
+  else { // switch off = Manual: freeze the current effective width
+    const fw = +document.querySelector("#chart svg")?.dataset.footW;
+    if (fw > 0) (state.style = state.style || {}).footW = fw;
+  }
+  render(); });
 document.querySelectorAll("[data-sp]").forEach(inp => {
   bindNumField(inp, {
     get: () => ({ ...DEFAULT_SPACING, ...(state.style?.spacing || {}) })[inp.dataset.sp],
@@ -3049,8 +3059,8 @@ for (const [id, key, unit, tag] of [["chipW","chipW","×","W"],["chipH","chipH",
     set: v => { (state.style = state.style || {})[key] = v || undefined; render(); },
     commit: () => { (state.style = state.style || {})[key] =
       readNumField($(id)) || undefined; render(); } });
-$("epToggle").addEventListener("change", e => {
-  state.ep = e.target.checked;
+$("epToggle").addEventListener("click", () => {
+  state.ep = $("epToggle").getAttribute("aria-checked") !== "true";
   if (state.ep) ensurePin0(); // checking creates Pin 0 if missing
   // off: chart hides Pin 0; row greys if it has a function, an
   // empty row is pruned by buildPins (no grey ghost)
@@ -3628,7 +3638,7 @@ syncColorZones();
 
 /* Custom tooltip only — native title is never used (it clips at the
    viewport edge and overlaps). Short labels only: nav icons, undo/redo,
-   info icons, header checkboxes, colour/type identity, and labels that
+   info icons, header switches, colour/type identity, and labels that
    are actually truncated (full text, nothing instructional). Block /
    set / cursor guidance lives in the section info-icon help.
    400ms delay so passing the mouse over the editor shows nothing. */

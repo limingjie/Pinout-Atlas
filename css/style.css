@@ -156,7 +156,6 @@ details.step{margin-bottom:8px}
 .popSet{border:2px solid transparent;border-radius:7px;padding:5px 10px;font-size:13px;font-weight:600}
 .popSet.on{border-color:var(--ink)}
 .popStyle{display:flex;flex-direction:row;align-items:center;gap:9px;font-size:13.5px;color:var(--ink);cursor:pointer}
-.popStyle input{width:18px;height:18px;flex:none}
 .dashIcon{width:26px;height:18px;border:2px dashed var(--muted);border-radius:4px;flex:none}
 .popFoot{display:flex;gap:8px;justify-content:flex-end}
 .popDel{background:var(--card);color:var(--danger);border-color:var(--dangerLine);margin-right:auto}
@@ -358,8 +357,7 @@ button,.fileBtn{font-size:12.5px;padding:5px 10px;border-radius:5px}
 .fontRow .boldBtn{margin-left:2px}
 .fontSel{flex:0 1 220px}
 .pinCard.pinInactive{opacity:.38;filter:grayscale(1)}
-label.check.checkDisabled{opacity:.45;cursor:not-allowed}
-label.check.checkDisabled input{cursor:not-allowed}
+.togWrap.checkDisabled{opacity:.45;cursor:not-allowed}
 /* Unified controls + editor blocks (prototype-approved, decisions.md).
    Single authoritative block: edit here, do not append overrides below.
    Editor block size: set chip = pin block = spacer = comment, 80x22.
@@ -377,7 +375,8 @@ details.step>*:last-child{margin-bottom:0!important}
 details.step summary .stepTitle{flex:none}
 .hdrOpts,.hdrSummary{margin-left:auto;display:none;align-items:center;gap:7px;font-weight:400;min-width:0}
 details.step[open] .hdrOpts,details.step:not([open]) .hdrSummary{display:flex}
-.hdrOpts label.check{margin:0;font-size:12px;white-space:nowrap;gap:4px;height:24px;align-items:center}
+.hdrOpts .togWrap{margin:0;font-size:12px;white-space:nowrap;gap:5px;height:24px;display:inline-flex;align-items:center}
+.hdrOpts .togWrap[hidden]{display:none}
 .hdrOpts button{padding:2px 7px;white-space:nowrap}
 .hdrCircle,.hdrOpts #undoBtn,.hdrOpts #redoBtn{width:24px;height:24px;min-width:24px;padding:0;border-radius:50%;border:1px solid var(--line);background:var(--card);color:var(--ink);display:grid;place-items:center;font-size:16px;line-height:1;cursor:pointer;flex:none}
 .hdrCircle:hover,.hdrOpts #undoBtn:hover,.hdrOpts #redoBtn:hover{color:var(--accent);border-color:var(--accent);background:var(--card)}
@@ -422,7 +421,7 @@ details.step:not([open]) .chev{transform:rotate(-90deg)}
 #infoPop .x{float:right;background:none;border:0;color:#9db4cc;cursor:pointer;font-size:14px;padding:0 0 4px 8px}
 #infoPop .x:hover{color:#fff;background:none}
 html[data-theme="dark"] #infoPop{background:#0d1117;border:1px solid #30363d}
-@media(max-width:520px){.hdrOpts label.check .lbl{display:none}}
+@media(max-width:520px){.hdrOpts .togWrap .lbl{display:none}}
 .field{display:flex;flex-direction:column;gap:4px;flex:1;min-width:0;margin:0;position:relative}
 .field>span{color:var(--muted);font-size:13px}
 .field input,.field select,.field textarea{width:100%;box-sizing:border-box;margin:0}
@@ -430,8 +429,6 @@ html[data-theme="dark"] #infoPop{background:#0d1117;border:1px solid #30363d}
 .row:has(.seg){align-items:center}
 .row:has(.seg) .muted{flex:0 0 104px}
 .cpGrid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
-label.check{display:flex;flex-direction:row;align-items:center;gap:7px;margin:0 0 6px;font-size:12.5px;color:var(--ink)}
-label.check input{width:auto;flex:none;margin:0}
 /* Unified controls v9 (2026-12-22, prototype unified-controls-v9,
    user "ship it"): one 32px height; dropdown chevron and unit each in
    a 24px line-divider zone (no background); number = [value | +/-
@@ -680,6 +677,13 @@ body.blockDragging #tip{display:none!important}
   width:28px!important;height:16px!important;border:none;background:transparent;
   cursor:pointer;padding:0;display:flex;align-items:center;justify-content:center;z-index:3}
 .pkgSec button.tog{top:auto;bottom:7px;right:auto;left:50%;transform:translateX(-50%)}
+/* One on/off control (2026-12-23, morning suggestion 6): every
+   on/off in the editor is a button.tog switch (role="switch",
+   state in aria-checked, .sw track + knob). Base here; the Layout
+   chart adds absolute positioning for its four show/hide switches. */
+button.tog{border:none;background:transparent;cursor:pointer;padding:0;display:inline-flex;align-items:center;gap:5px;font:inherit;color:inherit}
+button.tog:disabled{opacity:.45;cursor:not-allowed}
+.tog .swTxt,.tog .capTxt{font-weight:700;white-space:nowrap}
 .tog .sw{width:28px;height:16px;border-radius:8px;background:#2e7d4f;position:relative;transition:background .15s;flex:0 0 auto}
 .tog .sw::after{content:"";position:absolute;top:2px;left:14px;width:12px;height:12px;border-radius:50%;background:var(--card);transition:left .15s}
 .tog[aria-checked="false"] .sw{background:#b9c2ca}
@@ -854,13 +858,13 @@ details.step summary{font-weight:700}
    Auto attached as a zone of the number control */
 .sizeBlock{display:grid;grid-template-columns:104px minmax(0,1fr);align-items:center;gap:8px}
 .sizeRow{display:flex;align-items:center;gap:8px;min-width:0}
-.footSeg{grid-template-columns:58px 52px;flex:none;height:32px}
+.footSeg{grid-template-columns:58px 88px;flex:none;height:32px}
 .footSeg .numCtl{border:none;border-radius:0;height:30px;width:58px;min-width:0}
 .footSeg .numCtl input{padding-left:8px;font-variant-numeric:tabular-nums}
 .footSeg #footAuto{border:none;border-left:1px solid var(--line);border-radius:0;height:30px;min-height:30px;
-  padding:0;background:var(--card);color:var(--muted);font:600 12.5px system-ui;cursor:pointer}
-.footSeg #footAuto:hover{background:var(--hover);color:var(--ink)}
-.footSeg #footAuto.on{background:var(--btn);color:var(--btnInk)}
+  padding:0 6px;background:var(--card);color:var(--ink);cursor:pointer;justify-content:center}
+.footSeg #footAuto:hover{background:var(--hover)}
+.footSeg #footAuto .capTxt{font-size:12.5px}
 .blockDimSeg .numCtl .unit{width:22px}
 @media(max-width:520px){
   .pkgPreviewRow{margin-left:0;grid-template-columns:minmax(0,120px) minmax(0,1fr)}
@@ -931,11 +935,12 @@ html[data-theme="dark"] #tip{background:#0d1117;border:1px solid #30363d}
 .colorsSeg .colorZone{gap:4px;padding-left:6px}
 .colorsSeg .colorDot{width:10px;height:10px}
 
-.autoPill{font-size:8.5px;font-weight:700;border:1px solid var(--line);border-radius:99px;padding:0 5px;background:#1565c0;color:#fff;cursor:pointer;vertical-align:1px}
-.autoPill.manual{background:#ef6c00}
+.autoSw .swTxt{font-size:8px;color:var(--muted)}
+button.tog.autoSw{gap:3px;vertical-align:-5px}
+.customLabels span:has(>.autoSw){padding-left:5px;letter-spacing:0}
 /* "Reset All to Auto" lives in the Package title bar (2026-12-23,
    user decision: title-bar button, short label "Auto" — it matches
-   the per-field Auto pills; visibility is toggled by syncCustomPkg
+   the per-field Auto switches; visibility is toggled by syncCustomPkg
    via inline display since .hdrOpts shows only when open). */
 /* (No display rule for #pkgAutoWrap: it starts hidden via the
    inline style in index.html and syncCustomPkg toggles the inline
