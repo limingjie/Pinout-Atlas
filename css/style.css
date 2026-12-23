@@ -1032,8 +1032,8 @@ html[data-theme="dark"] #tip{background:#0d1117;border:1px solid #30363d}
 .warnBox .wt{font-weight:700;color:#b71c1c;font-size:13.5px;margin-bottom:2px}
 .popSetBtn{width:100%}
 .popFoot .popDelRight{margin-right:0}
-.blockPopup .popTypes{background:var(--hover);border-radius:8px;padding:4px;gap:3px;
-  justify-content:flex-start;align-items:center}
+.blockPopup .popTypes{background:transparent;border-radius:0;padding:0;gap:6px;
+  flex-direction:column;justify-content:flex-start;align-items:stretch}
 .blockPopup .popType{flex:none;width:auto;height:auto;padding:2px;background:transparent;
   border:2px solid transparent;border-radius:6px}
 .popSample{display:flex;align-items:center;justify-content:center;
@@ -1061,25 +1061,28 @@ html[data-theme="dark"] #tip{background:#0d1117;border:1px solid #30363d}
    func-popup-even-highlight): plain dropdown shell with real set
    blocks as items, plain text input, live-demo samples, EVEN
    highlight (uniform 4px box). Set popup shares the language. */
-.blockPopup .popTypes{padding:5px;gap:4px;border-radius:9px}
+.blockPopup .popTypes{padding:0;gap:6px;border-radius:0}
+/* Two type rows on ONE shared column grid (34 / 88 / 88 / 30 =
+   sample + the uniform 4px highlight each side), so Badge sits
+   over Badge Spacer, Function over Function Spacer, Comment over
+   Gap. Each row carries its own grey track. */
+.popTypeRow{display:grid;grid-template-columns:34px 88px 88px 30px;gap:2px;
+  align-items:center;background:var(--hover);border-radius:9px;padding:4px}
+.popTypeRow .popType{justify-self:center}
 .blockPopup .popType{padding:0;border:none;background:transparent}
 .blockPopup .popType.on{background:transparent;border-color:transparent;box-shadow:none}
 .popHl{display:flex;align-items:center;justify-content:center;padding:4px;border-radius:8px}
 .blockPopup .popType.on .popHl{background:var(--card);
   box-shadow:0 1px 4px rgba(20,30,45,.25),0 0 0 1px rgba(20,30,45,.06)}
-.popSample.tSpacer{width:52px;height:22px;border:1.5px dashed #9aa6b2;color:transparent;
+.popSample.tSpacer{width:80px;height:22px;border:1.5px dashed #9aa6b2;color:transparent;
   background:repeating-linear-gradient(45deg,transparent,transparent 5px,rgba(120,135,150,.10) 5px,rgba(120,135,150,.10) 10px)}
-.popSample.tComment{width:68px;height:22px;background:#f6f8fa;border:1.5px solid #b9c2cc;
+.popSample.tComment{width:80px;height:22px;background:#f6f8fa;border:1.5px solid #b9c2cc;
   color:#39434e;font-size:11px;font-weight:400}
-/* Gap type sample: a gap ROW miniature (normal row style — card
-   surface, hairline border — not a block): "Gap" label + two tiny
-   settings boxes standing in for the Rows / pt fields. */
-.popSample.tGap{width:52px;height:22px;border-radius:5px;background:var(--card);
-  border:1px solid var(--line);color:var(--muted);justify-content:flex-start;
-  gap:4px;padding:0 5px;font-size:9px;font-weight:600}
-.popSample.tGap .gapMiniBox{width:9px;height:11px;border:1px solid var(--line);
-  border-radius:2px;background:var(--card);flex:none}
-.popSample.tGap .gapMiniLbl{flex:none}
+/* Gap type sample: a dashed block the size of a function block,
+   with ↕ (prototype block-popup-2row v3 — supersedes the 52px
+   gap-row miniature). */
+.popSample.tGap{width:80px;height:22px;border-radius:5px;background:#fbfcfd;
+  border:1.5px dashed #9aa6b2;color:#5b6774;font-size:12px;letter-spacing:2px}
 /* Unavailable type (Gap with no pin below in the side): greyed, inert */
 .blockPopup .popType.popTypeOff{opacity:.35;cursor:default}
 /* Gap settings inside the block popup: the same controls as the

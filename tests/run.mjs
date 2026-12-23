@@ -1613,36 +1613,47 @@ await test("bundle: final func popup — plain dropdown, live demo, even highlig
     css.includes("0 0 0 1px rgba(20,30,45,.06)"),
     "even highlight: uniform 4px box, card-white + soft shadow");
   assert(css.includes(".popSample.tNewline{width:22px;height:22px") &&
-    css.includes(".popSample.tSpacer{width:52px;height:22px") &&
+    css.includes(".popSample.tSpacer{width:80px;height:22px") &&
     css.includes(".blockPopup .popSetWrap{flex:none;width:118px"),
-    "newline square at function height, spacer 52 wide, dropdown fixed 118px");
+    "newline square at function height, function spacer 80 wide (function size), dropdown fixed 118px");
   assert(css.includes(".blockPopup.setPopup{width:288px") &&
     css.includes(".popDone{background:var(--btn)"),
     "set popup shares the language: plain input class + primary Done");
 });
 
-await test("bundle: gap is a type in the block popup (after Newline)", () => {
+await test("bundle: gap is a type in the block popup (row 2, inserts on click)", () => {
   const js = fs.readFileSync(new URL("../js/app.js", import.meta.url), "utf8");
   const css = fs.readFileSync(new URL("../css/style.css", import.meta.url), "utf8");
-  // type order: Gap last, after Newline, in both the type row and
-  // the hidden-gem Tab cycle
-  assert(js.includes('"comment", "newline", "gap"]'),
-    "type row order ends ... comment, newline, gap");
-  assert(js.includes('if (nextPin) order.push("gap")'),
-    "Tab cycle includes gap only when a following pin exists");
+  // two type rows (prototype block-popup-2row v3): row 1 content
+  // types, row 2 no-content types with Gap last; the hidden-gem
+  // Tab cycle follows the rows and only ever selects
+  assert(js.includes('const ROW1 = ["badge", "function", "comment", "newline"]') &&
+    js.includes('const ROW2 = ["badgeSpacer", "spacer", "gap"]'),
+    "type rows: row 1 badge/function/comment/newline, row 2 badgeSpacer/spacer/gap");
+  assert(js.includes('"badge", "function", "comment", "newline", "badgeSpacer", "spacer"') &&
+    js.includes('if (nextPin) order.push("gap")'),
+    "Tab cycle follows the rows (gap last, only when a following pin exists)");
+  assert(css.includes(".popTypeRow{display:grid") &&
+    css.includes("grid-template-columns:34px 88px 88px 30px"),
+    "both rows share one column grid (sample + 4px highlight each side)");
+  // row 2 click inserts at once and closes; row 1 selects for Done
+  assert(js.includes("if (ROW2.includes(t)) { commit(false); return; }"),
+    "row 2 click commits immediately (insert + close)");
   // gap target = following pin in the side group (existing model)
   assert(js.includes("grp.pins[grp.pins.indexOf(pin) + 1]"),
     "gap lands on the following pin in its group");
   assert(js.includes('if (type === "gap") {') &&
     js.includes("setGapTotal(nextPin, { rows, pt })") &&
     js.includes('if (type === "gap") return false'),
-    "commit writes the gap on Done; outside click never commits a gap");
-  // settings row reuses the gap row's controls; sample is a row miniature
-  assert(js.includes("popGapRow") && js.includes("gapMiniLbl"),
-    "popup gap settings row + row-miniature sample");
-  assert(css.includes(".popSample.tGap{width:52px;height:22px") &&
+    "commit writes the gap total; outside click never commits a gap");
+  // settings row reuses the gap row's controls; sample is the
+  // dashed ↕ block at full function-block size (no row miniature)
+  assert(js.includes("popGapRow") && js.includes('gap:["↕","tGap"]') &&
+    !js.includes("gapMini"),
+    "popup gap settings row + dashed ↕ gap sample, miniature gone");
+  assert(css.includes(".popSample.tGap{width:80px;height:22px") &&
     css.includes(".popGapRow input{width:44px"),
-    "gap sample 52x22 row miniature; popup fields match gap row fields");
+    "gap sample 80x22 dashed block; popup fields match gap row fields");
   // one entry point: the hover Gap action is gone from source + CSS
   assert(!js.includes("gapHover") && !css.includes(".gapHover"),
     "hover Gap action removed from app.js and style.css");

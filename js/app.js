@@ -1009,12 +1009,20 @@ function openBlockPopup(pin, ri, ci, block, anchor, startType, initLabel) {
   showPopup(anchor, pop => {
     const types = document.createElement("div"); types.className = "popTypes";
     const SAMPLES = { badge:["IO","tBadge"], badgeSpacer:["","tBadgeSpacer"],
-      function:["FUNC","tFunction"], spacer:["","tSpacer"], comment:["Comment","tComment"], newline:["↵","tNewline"], gap:["","tGap"] };
+      function:["FUNC","tFunction"], spacer:["","tSpacer"], comment:["Comment","tComment"], newline:["↵","tNewline"], gap:["↕","tGap"] };
     const samples = {}; // live demo: samples update from text + set
     const typeBtns = {};
-    // Type order: Gap comes last, after Newline — one Add entry point
-    // for every row item, gaps included (consistency over brevity).
-    for (const t of ["badge", "badgeSpacer", "function", "spacer", "comment", "newline", "gap"]) {
+    // Two type rows on one shared column grid (prototype
+    // block-popup-2row v3): row 1 = content types (Badge, Function,
+    // Comment, Newline) — click selects, edit below, then Done.
+    // Row 2 = no-content types (Badge Spacer, Function Spacer,
+    // Gap) — there is nothing to edit, so a click INSERTS the item
+    // at once and closes the popup. One Add entry point for every
+    // row item, gaps included (consistency over brevity). The Gap
+    // sample is the dashed ↕ block at full function-block size.
+    const ROW1 = ["badge", "function", "comment", "newline"];
+    const ROW2 = ["badgeSpacer", "spacer", "gap"];
+    const mkTypeBtn = t => {
       // Even highlight: the sample sits in a box with a uniform 4px
       // pad on every side; the selected type's box turns card-white
       // with a soft shadow. Samples keep the blocks' true styles.
@@ -1024,13 +1032,6 @@ function openBlockPopup(pin, ri, ci, block, anchor, startType, initLabel) {
       const sample = document.createElement("span");
       sample.className = "popSample " + SAMPLES[t][1];
       sample.textContent = SAMPLES[t][0];
-      if (t === "gap") {
-        // Gap sample = a gap ROW miniature (normal row style, not a
-        // block): "Gap" label + two tiny settings boxes, like the
-        // Rows / pt fields of the real gap row.
-        sample.innerHTML = `<span class="gapMiniLbl">Gap</span>` +
-          `<span class="gapMiniBox"></span><span class="gapMiniBox"></span>`;
-      }
       hl.appendChild(sample); b.appendChild(hl);
       samples[t] = sample; typeBtns[t] = b;
       b.dataset.tip = t === "badgeSpacer" ? "Badge Spacer" : t[0].toUpperCase() + t.slice(1);
@@ -1041,9 +1042,19 @@ function openBlockPopup(pin, ri, ci, block, anchor, startType, initLabel) {
         b.setAttribute("aria-label", b.dataset.tip);
       }
       b.addEventListener("click", () => { type = t; paint();
-        if (t === "gap") gapRowsInp.focus(); else input.focus(); });
-      types.appendChild(b);
-    }
+        // Row 2 inserts immediately (commit closes the popup); the
+        // gap commits its prefilled values (the following pin's
+        // current total, or 1 row + 0 pt) and is then edited in the
+        // Pins-list gap row, like a Shift+Enter gap.
+        if (ROW2.includes(t)) { commit(false); return; }
+        input.focus(); });
+      return b;
+    };
+    const typeRow1 = document.createElement("div"); typeRow1.className = "popTypeRow";
+    ROW1.forEach(t => typeRow1.appendChild(mkTypeBtn(t)));
+    const typeRow2 = document.createElement("div"); typeRow2.className = "popTypeRow";
+    ROW2.forEach(t => typeRow2.appendChild(mkTypeBtn(t)));
+    types.append(typeRow1, typeRow2);
     const input = document.createElement("input");
     input.value = initLabel ?? block?.label ?? block?.badge ?? block?.comment ?? "";
     // function-set dropdown (left) + text field (right), one row
@@ -1109,6 +1120,8 @@ function openBlockPopup(pin, ri, ci, block, anchor, startType, initLabel) {
       inp.setAttribute("aria-label", label);
       inp.addEventListener("keydown", e => {
         if (e.key === "Enter") { e.preventDefault(); e.stopPropagation(); commit(false); }
+        else if (e.key === "Tab") { e.preventDefault(); e.stopPropagation();
+          cycleType(e.shiftKey ? -1 : 1); }
         else if (e.key === "Escape") { e.stopPropagation(); closePopup(); }
       });
       return inp; };
@@ -1225,7 +1238,11 @@ function openBlockPopup(pin, ri, ci, block, anchor, startType, initLabel) {
     // strand focus — so the type buttons carry the same keys, and
     // cycling hands focus to whichever control stays visible.
     const cycleType = dir => {
-      const order = ["badge", "badgeSpacer", "function", "spacer", "comment", "newline"];
+      // Tab order follows the two rows: row 1 left-to-right, then
+      // row 2. Tab only SELECTS — it never inserts; Enter confirms
+      // (row 1: focus the fields; row 2: the focused button's
+      // native click inserts, exactly like a mouse click).
+      const order = ["badge", "function", "comment", "newline", "badgeSpacer", "spacer"];
       if (nextPin) order.push("gap"); // unavailable gap is skipped, never landed on
       const i = order.indexOf(type);
       type = order[(i + dir + order.length) % order.length];
