@@ -3531,6 +3531,13 @@ function syncImageCfg() {
   if (!im) return;
   document.querySelectorAll("[data-img-fit]").forEach(b =>
     b.classList.toggle("on", b.dataset.imgFit === im.fit));
+  // Scale + Move only take effect in Custom fit (the renderer
+  // ignores them in Fit/Stretch), so their rows show only there.
+  // Values stay in state, untouched, while the rows are hidden.
+  const custom = im.fit === "custom";
+  $("imgScaleRow").hidden = !custom;
+  $("imgMoveRow").hidden = !custom;
+  $("imgMoveHint").hidden = !custom;
   $("imgMarking").value = im.marking;
   $("imgRotate").value = String(im.rotate || 0);
   if (document.activeElement !== $("imgOpacity")) $("imgOpacity").value = im.opacity;

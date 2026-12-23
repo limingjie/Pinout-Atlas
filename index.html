@@ -102,15 +102,15 @@ if(new URLSearchParams(location.search).get("view")==="readonly"||(localStorage.
             <select id="imgMarking" aria-label="Marking Over Image"><option value="over">Over</option><option value="under">Under</option><option value="hidden">Hidden</option></select>
             <select id="imgRotate" aria-label="Image Rotate"><option value="0">0°</option><option value="45">45°</option><option value="90">90°</option><option value="135">135°</option><option value="180">180°</option><option value="225">225°</option><option value="270">270°</option><option value="315">315°</option></select>
           </div></div></div>
-          <div class="segRow"><span class="segLabel">Scale</span><div class="imgScaleWrap">
+          <div class="segRow" id="imgScaleRow"><span class="segLabel">Scale</span><div class="imgScaleWrap">
             <input id="imgScaleRange" type="range" min="10" max="400" step="1" aria-label="Image Scale (Percent)">
             <span class="segCtl"><input id="imgScalePct" type="number" min="10" max="400" step="1" aria-label="Image Scale (Percent)"></span>
           </div></div>
-          <div class="segRow"><span class="segLabel">Move</span><div class="customWrap"><div class="customLabels cols2"><span>X (pt)</span><span>Y (pt)</span></div><div class="segCtl customSeg cols2">
+          <div class="segRow" id="imgMoveRow"><span class="segLabel">Move</span><div class="customWrap"><div class="customLabels cols2"><span>X (pt)</span><span>Y (pt)</span></div><div class="segCtl customSeg cols2">
             <input id="imgPtX" type="number" step="1" aria-label="Image Move X (pt)">
             <input id="imgPtY" type="number" step="1" aria-label="Image Move Y (pt)">
           </div></div></div>
-          <p class="muted imgMoveHint">Math coordinates: +X moves right, +Y moves up. Scale and Move apply in Custom fit (drag the image to move it, wheel over it to scale).</p>
+          <p class="muted imgMoveHint" id="imgMoveHint">+X right, +Y up — or drag / wheel on the chart.</p>
           <div class="segRow"><span class="segLabel">Opacity</span><div class="segCtl">
             <input id="imgOpacity" type="number" min="0" max="1" step="0.05" aria-label="Image Opacity">
           </div></div>
@@ -121,7 +121,6 @@ if(new URLSearchParams(location.search).get("view")==="readonly"||(localStorage.
             <label class="check"><input id="imgFlipX" type="checkbox"> Flip X</label>
             <label class="check"><input id="imgFlipY" type="checkbox"> Flip Y</label>
           </div>
-          <p class="muted">No mode to pick: on an IC package the image is an overlay clipped inside the body (transparent artwork — own silkscreen / internal structure); on the Image package type it fills the area defined by Length × Width in the Package section, and pin gaps in the Pins section line the rows up with a board photo's contacts. Fit = on an IC package, largest size inside the body keeping the ratio; on the Image type, the image height fills the area height exactly (width follows the ratio), so a board photo cropped to the board outline lands its contacts on the pin rows at the entered Length × Width and Pitch; Stretch = fill the area on both axes; Custom = your Scale and Move. Full image bytes live in the JSON; a share link can carry a small copy (Share section) — without one the chart simply shows no image.</p>
         </div>
       </div>
     </details>

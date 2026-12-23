@@ -1916,6 +1916,25 @@ await test("bundle: Image Overlay is its own section (out of Package)", () => {
     "help text + chip sync for the new section");
 });
 
+await test("bundle: overlay Scale/Move rows only in Custom fit; section text simplified", () => {
+  const html = fs.readFileSync(new URL("../index.html", import.meta.url), "utf8");
+  const js = fs.readFileSync(new URL("../js/app.js", import.meta.url), "utf8");
+  const imgSec = html.slice(html.indexOf('stepTitle">Image Overlay'),
+    html.indexOf('stepTitle">Function Sets'));
+  assert(imgSec.includes('id="imgScaleRow"') && imgSec.includes('id="imgMoveRow"') &&
+    imgSec.includes('id="imgMoveHint"'),
+    "Scale row, Move row and the move hint carry ids for mode toggling");
+  assert(js.includes('$("imgScaleRow").hidden = !custom') &&
+    js.includes('$("imgMoveRow").hidden = !custom') &&
+    js.includes('$("imgMoveHint").hidden = !custom') &&
+    js.includes('const custom = im.fit === "custom"'),
+    "syncImageCfg shows Scale/Move/hint only when fit is Custom (values stay in state)");
+  assert(!imgSec.includes("No mode to pick"),
+    "the long explanatory paragraph is gone from the section (help popup keeps it)");
+  assert(imgSec.includes("+X right, +Y up"),
+    "move hint cut to the essential coordinate note");
+});
+
 await test("bundle: header fields show ONLY for Header packages", () => {
   const js = fs.readFileSync(new URL("../js/app.js", import.meta.url), "utf8");
   // Exact repro (Mingjie): Custom Header -> DIP left the header options
