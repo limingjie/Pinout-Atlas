@@ -1,7 +1,7 @@
 // Test harness: node tests/run.mjs  (no dependencies, Node >= 18)
 import assert from "node:assert";
 import fs from "node:fs";
-import { GENERIC_EXAMPLE, blankExample, PACKAGES, DEFAULT_SETS, blankPart, epOf, pkgById, chartSides, effGap } from "../js/data.js";
+import { GENERIC_EXAMPLE, blankExample, PACKAGES, DEFAULT_SETS, blankPart, epOf, pkgById, chartSides, effGap, gapMM } from "../js/data.js";
 import { canonicalizeState, toJsonV1, jsonV1Text, parseJsonV1, fromJsonV1, migrateLegacyState, parseNumText, fmtNum, stepNumText } from "../js/format.js";
 // Examples are standalone JSON (the submission format); tests load the
 // same files the site loads, so a broken submission fails here.
@@ -1392,13 +1392,13 @@ await test("bundle: valign, rotate/DIP/QFN silk, QFP dims, asymmetric, image, he
       assert.equal(bandRows(base), 3, id+" base chart is exactly 3 rows");
       const leftLast = p.sidePins[0][p.sidePins[0].length - 1];
       const tallerPins = basePins();
-      tallerPins[leftLast - 1].gap = { rows: 1, pt: 0 };
+      tallerPins[leftLast - 1].gap = { rows: 1, mm: 0 };
       assert.equal(bandRows(renderSVG(mk(tallerPins))), 4,
         id+" one genuine extra gap row = 4 rows");
       const rightMid = Object.keys(p.pkgGap).map(Number)
         .find(n => p.sidePins[1].includes(n));
       const suppPins = basePins();
-      suppPins[rightMid - 1].gapSet = { rows: 0, pt: 0 };
+      suppPins[rightMid - 1].gapSet = { rows: 0, mm: 0 };
       assert.equal(bandRows(renderSVG(mk(suppPins))), 3,
         id+" suppressing right built-in gap: still 3 rows (no phantom row)");
     }
@@ -1510,8 +1510,10 @@ await test("bundle: pin gaps, custom numbers, precise image, link copy, popup fi
     image: { data: "data:image/webp;base64,AAAA", fit: "custom",
       anchors: { 1: [0.04, 0.1, "L"], 2: [0.04, 0.3, "L"] }, ptX: 5, ptY: -12 },
   });
-  // canonical: gap/num survive, num == n dropped, zero gap dropped
-  assert.deepEqual(base.pins[1].gap, { rows: 1, pt: 10 });
+  // canonical: gap/num survive, num == n dropped, zero gap dropped.
+  // The gap input above is LEGACY pt: canonicalize converts it to
+  // mm at the part's pitch scale (SOP-8 pitch 1.27, pair pitch 84).
+  assert.deepEqual(base.pins[1].gap, { rows: 1, mm: 10 / (84 / 1.27) });
   assert.equal(base.pins[1].num, "A5");
   assert.equal(base.pins[3].num, "", "empty num = unnumbered, kept");
   assert.equal(base.image.ptX, 5); assert.equal(base.image.ptY, -12);
@@ -1520,32 +1522,35 @@ await test("bundle: pin gaps, custom numbers, precise image, link copy, popup fi
     i === 0 ? { ...p, num: "TOOLONG" } : p) }), /num.*at most 3/);
   assert.throws(() => canonicalizeState({ ...base, pins: base.pins.map((p, i) =>
     i === 0 ? { ...p, gap: { rows: -1 } } : p) }), /gap\.rows/);
-  // JSON round-trip keeps gap/num/pt/link
+  // JSON round-trip keeps gap (mm)/num/link
   const withLink = { ...base, image: { ...base.image, link: "data:image/webp;base64,BBBB" } };
   const back = parseJsonV1(jsonV1Text(withLink));
-  assert.deepEqual(back.pins[1].gap, { rows: 1, pt: 10 });
+  assert.deepEqual(back.pins[1].gap, { rows: 1, mm: 10 / (84 / 1.27) });
   assert.equal(back.pins[1].num, "A5");
   assert.equal(back.image.link, "data:image/webp;base64,BBBB");
   assert.equal(back.image.data, base.image.data, "link copy never replaces full image in JSON");
-  // codec round-trip: slots 14/15 carry gap/num + pt offsets + link copy as data
+  // codec round-trip: slot 20 carries the gap in mm, slot 14 the
+  // num, slot 15 the image pt offsets + link copy as data
   const dec = await decodeState(await encodeState(withLink));
-  assert.deepEqual(dec.pins[1].gap, { rows: 1, pt: 10 });
+  assert.deepEqual(dec.pins[1].gap, { rows: 1, mm: 10 / (84 / 1.27) });
   assert.equal(dec.pins[1].num, "A5");
   assert.equal(dec.image.ptX, 5); assert.equal(dec.image.ptY, -12);
   assert.equal(dec.image.data, "data:image/webp;base64,BBBB", "link copy restores the image");
   const decNoLink = await decodeState(await encodeState(base));
   assert.equal(decNoLink.image.data, "", "no copy in link -> no image data");
   assert.equal(decNoLink.image.ptY, -12, "pt offsets travel without a copy");
-  // render: gap shifts pin 2's lead down by rows x pair pitch + pt
+  // render: gap shifts pin 2's lead down by rows x pair pitch +
+  // mm x k (k = pair pitch / pitch mm — the same 10 pt as before,
+  // expressed in mm at the SOP-8 pitch)
   const leadOf = svg => Object.fromEntries(
     (svg.match(/data-lead-y="([^"]*)"/)?.[1] || "").split(",")
       .filter(Boolean).map(s => s.split(":").map(Number)).map(([n, y]) => [n, y]));
   const noGap = canonicalizeState({ ...base, image: null,
     pins: base.pins.map(p => ({ n: p.n, rows: p.rows })) });
   const y0 = leadOf(renderSVG(noGap)), y1 = leadOf(renderSVG({ ...noGap, image: null,
-    pins: noGap.pins.map(p => p.n === 2 ? { ...p, gap: { rows: 1, pt: 10 } } : p) }));
+    pins: noGap.pins.map(p => p.n === 2 ? { ...p, gap: { rows: 1, mm: 10 / (84 / 1.27) } } : p) }));
   const pairPitch = (68 + 16); // LINE_H + 16 at default block height
-  assert.equal(y1[2] - y0[2], pairPitch + 10, "gap = 1 row + 10 pt on its pin");
+  assert.equal(y1[2] - y0[2], pairPitch + 10, "gap = 1 row + 10 pt worth of mm on its pin");
   assert.equal(y1[3] - y0[3], pairPitch + 10, "gap is cumulative down the side");
   assert.equal(y1[1] - y0[1], 0, "pins above the gap unmoved");
   // render: custom numbers in stubs, font shrinks, empty = blank
@@ -1646,7 +1651,7 @@ await test("bundle: gap is a type in the block popup (row 2, inserts on click)",
   assert(js.includes("grp.pins[grp.pins.indexOf(pin) + 1]"),
     "gap lands on the following pin in its group");
   assert(js.includes('if (type === "gap") {') &&
-    js.includes("setGapSeq(nextPin, [{ rows, pt }])") &&
+    js.includes("setGapSeq(nextPin, [{ rows, mm }])") &&
     js.includes('if (type === "gap") return false'),
     "commit writes the gap total as the main entry; outside click never commits a gap");
   // settings row reuses the gap row's controls; sample is the
@@ -1851,33 +1856,37 @@ await test("bundle: Image package type + built-in gaps surface in the editor", (
     assert(Math.abs(eh - 68 * 84 / 2.54) < 0.06, "synthetic IMG Fit is height-driven");
     assert(Math.abs(ew - eh * 555 / 717) < 0.6, "synthetic IMG Fit width from aspect");
   }
-  // (B) gap totals: gapSet overrides, zero suppresses a built-in
+  // (B) gap totals: gapSet overrides, zero suppresses a built-in.
+  // Totals are in stored units {rows, mm} (gapMM); effGap converts
+  // to chart pt at a given k (pt per mm).
   const sot = pkgById("SOT-23-3");
-  assert.deepEqual(effGap(sot, { n: 3 }), { rows: 1, pt: 0 }, "built-in surfaces as total");
-  assert.deepEqual(effGap(sot, { n: 3, gapSet: { rows: 0, pt: 0 } }), { rows: 0, pt: 0 },
+  assert.deepEqual(gapMM(sot, { n: 3 }), { rows: 1, mm: 0 }, "built-in surfaces as total");
+  assert.deepEqual(gapMM(sot, { n: 3, gapSet: { rows: 0, mm: 0 } }), { rows: 0, mm: 0 },
     "gapSet 0/0 suppresses the built-in gap");
-  assert.deepEqual(effGap(sot, { n: 2, gapSet: { rows: 2, pt: 7 } }), { rows: 2, pt: 7 },
+  assert.deepEqual(gapMM(sot, { n: 2, gapSet: { rows: 2, mm: 7 } }), { rows: 2, mm: 7 },
     "gapSet replaces built-in + user for that pin");
-  assert.deepEqual(effGap(sot, { n: 3, gap: { rows: 1, pt: 5 } }), { rows: 2, pt: 5 },
+  assert.deepEqual(gapMM(sot, { n: 3, gap: { rows: 1, mm: 5 } }), { rows: 2, mm: 5 },
     "addition model still applies without an override");
-  // gapSet survives JSON (kept at 0/0) + codec slot 17
+  assert.deepEqual(effGap(sot, { n: 2, gapSet: { rows: 2, mm: 7 } }, 84 / 0.95),
+    { rows: 2, pt: 7 * (84 / 0.95) }, "effGap converts mm to pt at k = pair pitch / pitch");
+  // gapSet survives JSON (kept at 0/0) + codec slot 20
   const gs = canonicalizeState({ part: "Q", pkg: "SOT-23-3",
     pins: [{ n: 1, rows: [[]] }, { n: 2, rows: [[]] },
            { n: 3, rows: [[]], gapSet: { rows: 0, pt: 0 } }], sets: [] });
-  assert.deepEqual(gs.pins[2].gapSet, { rows: 0, pt: 0 }, "gapSet 0/0 kept by canonicalize");
-  assert.deepEqual(unpack(pack(gs)).pins[2].gapSet, { rows: 0, pt: 0 },
-    "gapSet codec round-trip (slot 17)");
+  assert.deepEqual(gs.pins[2].gapSet, { rows: 0, mm: 0 }, "gapSet 0/0 kept by canonicalize (legacy pt input)");
+  assert.deepEqual(unpack(pack(gs)).pins[2].gapSet, { rows: 0, mm: 0 },
+    "gapSet codec round-trip (slot 20)");
   const gs2 = canonicalizeState({ part: "Q", pkg: "SOT-23-3",
     pins: [{ n: 1, rows: [[]] }, { n: 2, rows: [[]], gapSet: { rows: 3, pt: -12 } },
            { n: 3, rows: [[]] }], sets: [] });
-  assert.deepEqual(unpack(pack(gs2)).pins[1].gapSet, { rows: 3, pt: -12 },
-    "gapSet values codec round-trip");
+  assert.deepEqual(unpack(pack(gs2)).pins[1].gapSet, { rows: 3, mm: -12 / (84 / 0.95) },
+    "gapSet values codec round-trip (legacy pt migrated at the SOT pitch)");
   // deleting SOT-23-3's right built-in gap moves pin 3 to the top row
   const sotState = blankPart("SOT-23-3");
   const leadY = s => Object.fromEntries(renderSVG(s).match(/data-lead-y="([^"]+)"/)[1]
     .split(",").map(e => e.split(":").map(Number)).map(([n, y]) => [n, y]));
   const before = leadY(sotState);
-  sotState.pins.find(p => p.n === 3).gapSet = { rows: 0, pt: 0 };
+  sotState.pins.find(p => p.n === 3).gapSet = { rows: 0, mm: 0 };
   const after = leadY(sotState);
   assert(after[3] < before[3] && after[3] === after[1],
     "pin 3 joins the top row once its built-in gap is overridden to 0");
@@ -2018,11 +2027,11 @@ await test("bundle: gap row UI (+ sign, right-edge actions, duplicate), trailing
   const js = fs.readFileSync(new URL("../js/app.js", import.meta.url), "utf8");
   const css = fs.readFileSync(new URL("../css/style.css", import.meta.url), "utf8");
   const rend = fs.readFileSync(new URL("../js/render.js", import.meta.url), "utf8");
-  // (1) "+" between rows and pt, in the gap row AND the popup row
+  // (1) "+" between rows and mm, in the gap row AND the popup row
   assert(js.includes('plus.textContent = "+"') &&
     js.includes('gapPlus.textContent = "+"') &&
-    js.includes("row.append(lbl, rowsInp, rowsLbl, plus, ptInp, ptLbl)"),
-    "gap displays rows + pt with a visible +");
+    js.includes("row.append(lbl, rowsInp, rowsLbl, plus, mmInp, mmLbl)"),
+    "gap displays rows + mm with a visible +");
   // (2) actions at the right edge: [duplicate] [x] in .rowTools language
   assert(js.includes('tools.className = "rowTools gapTools"') &&
     js.includes("tools.append(dup, rm)") &&
@@ -2034,7 +2043,7 @@ await test("bundle: gap row UI (+ sign, right-edge actions, duplicate), trailing
   // "lands on the following pin / trailing" behaviour asserted
   // here): never the next pin's total, never the trailing gap.
   assert(js.includes("Duplicate gap before pin") &&
-    js.includes("seq.splice(idx + 1, 0, { rows: g.rows || 0, pt: g.pt || 0 })") &&
+    js.includes("seq.splice(idx + 1, 0, { rows: g.rows || 0, mm: g.mm || 0 })") &&
     js.includes("setGapSeq(pin, seq)") &&
     !js.includes("Duplicate trailing gap below itself"),
     "duplicate inserts an independent copy below itself in the same pin's sequence");
@@ -2056,27 +2065,29 @@ await test("bundle: gap row UI (+ sign, right-edge actions, duplicate), trailing
   const sot = canonicalizeState({ part: "X", pkg: "SOT-23-3", marking: ["X"],
     pins: [1, 2, 3].map(n => ({ n, rows: [[{ label: "P" + n, cat: "GPIO" }]] })) });
   assert.equal(bandRows(renderSVG(sot)), 3, "SOT-23-3 base 3 rows");
-  const trailR = structuredClone(sot); trailR.gapEnd = [null, { rows: 2, pt: 0 }];
+  const trailR = structuredClone(sot); trailR.gapEnd = [null, { rows: 2, mm: 0 }];
   assert.equal(bandRows(renderSVG(trailR)), 4,
     "right trailing gap past the taller side = 4 rows");
-  const trailL = structuredClone(sot); trailL.gapEnd = [{ rows: 1, pt: 0 }, null];
+  const trailL = structuredClone(sot); trailL.gapEnd = [{ rows: 1, mm: 0 }, null];
   assert.equal(bandRows(renderSVG(trailL)), 4, "left trailing gap = 4 rows");
-  const trailR1 = structuredClone(sot); trailR1.gapEnd = [null, { rows: 1, pt: 0 }];
+  const trailR1 = structuredClone(sot); trailR1.gapEnd = [null, { rows: 1, mm: 0 }];
   assert.equal(bandRows(renderSVG(trailR1)), 3,
     "right trailing gap that only levels the sides = still 3 rows");
-  const trailPt = structuredClone(sot); trailPt.gapEnd = [{ rows: 0, pt: 40 }, null];
+  const trailMm = structuredClone(sot);
+  trailMm.gapEnd = [{ rows: 0, mm: 40 / (84 / 0.95) }, null]; // = 40 pt at the SOT pitch
   const H = out => +out.match(/<svg[^>]*height="([\d.]+)"/)[1];
-  assert(H(renderSVG(trailPt)) > H(renderSVG(sot)),
-    "pt-only trailing gap still extends the chart");
+  assert(H(renderSVG(trailMm)) > H(renderSVG(sot)),
+    "mm-only trailing gap still extends the chart");
   assert(rend.includes('state.gapEnd?.[side === "L" ? 0 : 1]'), "renderer reads gapEnd per side");
-  // gapEnd round-trips: JSON v1 + codec slot 18
+  // gapEnd round-trips: JSON v1 + codec slot 20 (legacy pt input
+  // migrates at the SOT-23-3 pitch scale)
   const withTrail = canonicalizeState({ ...structuredClone(sot),
     gapEnd: [null, { rows: 2, pt: -10 }] });
-  assert.deepEqual(withTrail.gapEnd, [null, { rows: 2, pt: -10 }], "gapEnd canonical");
+  assert.deepEqual(withTrail.gapEnd, [null, { rows: 2, mm: -10 / (84 / 0.95) }], "gapEnd canonical");
   assert.deepEqual(parseJsonV1(jsonV1Text(withTrail)).gapEnd,
-    [null, { rows: 2, pt: -10 }], "gapEnd JSON round-trip");
+    [null, { rows: 2, mm: -10 / (84 / 0.95) }], "gapEnd JSON round-trip");
   assert.deepEqual(unpack(pack(withTrail)).gapEnd,
-    [null, { rows: 2, pt: -10 }], "gapEnd codec round-trip (slot 18)");
+    [null, { rows: 2, mm: -10 / (84 / 0.95) }], "gapEnd codec round-trip (slot 20)");
   const noTrail = canonicalizeState({ ...structuredClone(sot),
     gapEnd: [{ rows: 0, pt: 0 }, null] });
   assert.equal(noTrail.gapEnd, undefined, "all-zero gapEnd is omitted");
@@ -2085,26 +2096,26 @@ await test("bundle: gap row UI (+ sign, right-edge actions, duplicate), trailing
 await test("bundle: gap duplicate simplification (independent gapList entries)", () => {
   const js = fs.readFileSync(new URL("../js/app.js", import.meta.url), "utf8");
   // model: entry 0 = main gap (gap/gapSet), extras = pin.gapList;
-  // the chart sums the whole sequence via effGap.
+  // the chart sums the whole sequence via gapMM/effGap.
   const pkg = pkgById("SOT-23-3");
-  assert.deepEqual(effGap(pkg, { n: 1, gap: { rows: 1, pt: 5 },
-    gapList: [{ rows: 1, pt: 5 }, { rows: 0, pt: -10 }] }),
-    { rows: 2, pt: 0 }, "effGap sums main + extras");
-  assert.deepEqual(effGap(pkg, { n: 3, gapSet: { rows: 2, pt: 0 },
-    gapList: [{ rows: 2, pt: 0 }] }),
-    { rows: 4, pt: 0 }, "extras add on top of a gapSet total too");
+  assert.deepEqual(gapMM(pkg, { n: 1, gap: { rows: 1, mm: 5 },
+    gapList: [{ rows: 1, mm: 5 }, { rows: 0, mm: -10 }] }),
+    { rows: 2, mm: 0 }, "gapMM sums main + extras");
+  assert.deepEqual(gapMM(pkg, { n: 3, gapSet: { rows: 2, mm: 0 },
+    gapList: [{ rows: 2, mm: 0 }] }),
+    { rows: 4, mm: 0 }, "extras add on top of a gapSet total too");
   // canonical JSON v1: gapList kept, zero entries dropped
   const st = canonicalizeState({ part: "X", pkg: "SOT-23-3", marking: ["X"],
     pins: [1, 2, 3].map(n => ({ n, rows: [[{ label: "P" + n, cat: "GPIO" }]],
-      ...(n === 2 ? { gap: { rows: 1, pt: 0 },
-                      gapList: [{ rows: 1, pt: 0 }, { rows: 0, pt: 0 }] } : {}) })) });
+      ...(n === 2 ? { gap: { rows: 1, mm: 0 },
+                      gapList: [{ rows: 1, mm: 0 }, { rows: 0, mm: 0 }] } : {}) })) });
   const p2 = st.pins.find(p => p.n === 2);
-  assert.deepEqual(p2.gapList, [{ rows: 1, pt: 0 }],
+  assert.deepEqual(p2.gapList, [{ rows: 1, mm: 0 }],
     "gapList canonical, 0/0 entries dropped");
   assert.deepEqual(parseJsonV1(jsonV1Text(st)).pins.find(p => p.n === 2).gapList,
-    [{ rows: 1, pt: 0 }], "gapList JSON round-trip");
+    [{ rows: 1, mm: 0 }], "gapList JSON round-trip");
   assert.deepEqual(unpack(pack(st)).pins.find(p => p.n === 2).gapList,
-    [{ rows: 1, pt: 0 }], "gapList codec round-trip (slot 19)");
+    [{ rows: 1, mm: 0 }], "gapList codec round-trip (slot 20)");
   // rendering: main {1,0} + extra {1,0} before pin 2 draws the
   // same total as a single {2,0} gap — chart sums the sequence.
   const bandRows = out => { const r = [...out.matchAll(
@@ -2114,7 +2125,7 @@ await test("bundle: gap duplicate simplification (independent gapList entries)",
     return (r[3] + 16) / 84; };
   const seqSt = canonicalizeState({ part: "X", pkg: "SOT-23-5", marking: ["X"],
     pins: [1, 2, 3, 4, 5].map(n => ({ n, rows: [[{ label: "P" + n, cat: "GPIO" }]],
-      ...(n === 2 ? { gapList: [{ rows: 1, pt: 0 }] } : {}) })) });
+      ...(n === 2 ? { gapList: [{ rows: 1, mm: 0 }] } : {}) })) });
   assert.equal(bandRows(renderSVG(seqSt)), 4,
     "an extra gap entry extends the chart like a main gap row");
   // editor source guards: sequence helpers + per-entry cards, and
@@ -2127,6 +2138,73 @@ await test("bundle: gap duplicate simplification (independent gapList entries)",
   assert(!js.includes("becomes (or extends) the trailing gap") &&
     !js.includes("Duplicate trailing gap"),
     "no duplicate path merges into the following pin or the trailing gap");
+});
+
+await test("bundle: gap offset pt -> mm — migration renders byte-identical", () => {
+  // The SAME chart described once with legacy pt gaps and once
+  // with mm gaps (mm = pt / k at the part's pitch, k = pair pitch
+  // 84 / pitch mm) must render BYTE-IDENTICAL SVG after load —
+  // for a catalogue 2-sided part (SOT), a DIP, a custom Image part
+  // and a custom header (header pitch) alike. Covers all four gap
+  // carriers (gap, gapSet, gapList, gapEnd).
+  const K = pitch => 84 / pitch;
+  const rowsOf = n => [[{ label: "P" + n, cat: "GPIO" }]];
+  const build = (base, pitch, unit) => {
+    const v = pt => unit === "mm" ? pt / K(pitch) : pt;
+    const st = { ...base, pins: base.pins.map(p => ({ ...p })) };
+    const p2 = st.pins.find(p => p.n === 2), p3 = st.pins.find(p => p.n === 3);
+    p2.gap = { rows: 1, [unit]: v(17) };
+    p2.gapList = [{ rows: 0, [unit]: v(5) }];
+    p3.gapSet = { rows: 2, [unit]: v(-13) };
+    st.gapEnd = [{ rows: 1, [unit]: v(21) }, null];
+    return canonicalizeState(st);
+  };
+  const cases = [
+    { base: { part: "MIG", pkg: "SOT-23-3",
+        pins: [1, 2, 3].map(n => ({ n, rows: rowsOf(n) })) }, pitch: 0.95 },
+    { base: { part: "MIG", pkg: "DIP-14",
+        pins: Array.from({ length: 14 }, (_, i) => ({ n: i + 1, rows: rowsOf(i + 1) })) },
+      pitch: 2.54 },
+    { base: { part: "MIG", pkg: "Custom",
+        pkgCustom: { pins: 4, bodyW: 53, bodyL: 68, span: 53, pitch: 2.54,
+          lead: 0.64, type: "IMG", sidePins: [[1, 2], [3, 4]] },
+        pins: [1, 2, 3, 4].map(n => ({ n, rows: rowsOf(n) })) }, pitch: 2.54 },
+    { base: { part: "MIG", pkg: "Custom",
+        pkgCustom: { pins: 8, bodyW: 5, bodyL: 20, span: 5, pitch: 2,
+          lead: 0.5, type: "HDR",
+          header: { rows: 2, positions: 4, pitch: 2, kind: "header",
+            numbering: "odd-even" } },
+        pins: Array.from({ length: 8 }, (_, i) => ({ n: i + 1, rows: rowsOf(i + 1) })) },
+      pitch: 2 },
+  ];
+  for (const { base, pitch } of cases) {
+    const fromPt = build(base, pitch, "pt");
+    const fromMm = build(base, pitch, "mm");
+    assert.equal(renderSVG(fromPt), renderSVG(fromMm),
+      `${base.pkgCustom?.type || base.pkg}: legacy pt file renders byte-identical after mm migration`);
+    // round-trip stability: canonical mm re-saved and re-opened
+    // renders the same again (no drift)
+    assert.equal(renderSVG(parseJsonV1(jsonV1Text(fromMm))), renderSVG(fromMm),
+      `${base.pkgCustom?.type || base.pkg}: mm round-trip is stable`);
+    assert.equal(renderSVG(unpack(pack(fromMm))), renderSVG(fromMm),
+      `${base.pkgCustom?.type || base.pkg}: mm codec round-trip is stable`);
+  }
+  // Old share link: pt payloads in slots 14/17/18/19, no slot 20 —
+  // unpack + canonicalize must land on the same chart as the mm
+  // state (SOT-23-3 case above).
+  const { base, pitch } = cases[0];
+  const fromMm = build(base, pitch, "mm");
+  const bare = canonicalizeState({ ...base,
+    pins: base.pins.map(p => ({ n: p.n, rows: p.rows })) });
+  const tuple = pack(bare);
+  const pad = n => { while (tuple.length < n)
+    tuple.push(tuple.length === 12 ? "" : 0); };
+  pad(14); tuple.push([[1, 1, 17, 0]]);   // pin 2 gap {1 row, 17 pt}
+  pad(17); tuple.push([[2, 2, -13]]);     // pin 3 gapSet {2, -13 pt}
+  pad(18); tuple.push([[1, 21], [0, 0]]); // gapEnd left {1, 21 pt}
+  pad(19); tuple.push([[1, [[0, 5]]]]);   // pin 2 gapList [{0, 5 pt}]
+  assert.equal(renderSVG(unpack(tuple)), renderSVG(fromMm),
+    "old pt share link renders byte-identical after mm migration");
 });
 
 await test("bundle: gaps on headers — header columns use the unified side/gap path", () => {
@@ -2153,28 +2231,31 @@ await test("bundle: gaps on headers — header columns use the unified side/gap 
       const i = arr.findIndex(p => p && p.n === pinN);
       if (i >= 0) arr.slice(i).forEach(p => p && affected.add(p.n));
     }
-    const shift = gap.rows * 84 + gap.pt; // pair pitch 84 at defaults
+    // gaps are mm now: every part in this test has pitch 2.54, so
+    // the shift is rows x pair pitch + mm x (84 / 2.54); lead Ys
+    // are rounded integers, so the expectation is rounded too
+    const shift = Math.round(gap.rows * 84 + (gap.mm || 0) * (84 / 2.54));
     for (const [n, y] of Object.entries(before))
       assert.equal(after[n] - y, affected.has(+n) ? shift : 0,
         `${label}: pin ${n} shifts by its side's gap only`);
   };
   const pi = () => canonicalizeState(structuredClone(byPart("Raspberry Pi GPIO Pinout")));
-  expectShift(pi(), 9, { rows: 1, pt: 17 }, "HDR-2x20 odd-even, left column gap");
-  expectShift(pi(), 20, { rows: 1, pt: 17 }, "HDR-2x20 odd-even, right column gap");
-  expectShift(pi(), 5, { rows: 3, pt: 21 }, "HDR-2x20, 3 rows + 21 pt gap");
+  expectShift(pi(), 9, { rows: 1, mm: 17 / (84 / 2.54) }, "HDR-2x20 odd-even, left column gap");
+  expectShift(pi(), 20, { rows: 1, mm: 17 / (84 / 2.54) }, "HDR-2x20 odd-even, right column gap");
+  expectShift(pi(), 5, { rows: 3, mm: 21 / (84 / 2.54) }, "HDR-2x20, 3 rows + larger gap");
   // identical spacing math as a DIP part carrying the same gap
   expectShift(canonicalizeState(structuredClone(byPart("74HC00"))),
-    9, { rows: 1, pt: 17 }, "DIP-14 control, same gap");
+    9, { rows: 1, mm: 17 / (84 / 2.54) }, "DIP-14 control, same gap");
   // sequential numbering + 1xN keep working through the same path
   const seq = pi(); seq.pkgCustom.header.numbering = "sequential";
-  expectShift(canonicalizeState(seq), 25, { rows: 2, pt: 0 }, "HDR-2x20 sequential");
+  expectShift(canonicalizeState(seq), 25, { rows: 2, mm: 0 }, "HDR-2x20 sequential");
   const one = pi();
   one.pkgCustom.header = { ...one.pkgCustom.header, rows: 1, positions: 8 };
   one.pkgCustom.pins = 8; one.pins = one.pins.slice(0, 8);
-  expectShift(canonicalizeState(one), 5, { rows: 1, pt: 17 }, "HDR-1x8");
+  expectShift(canonicalizeState(one), 5, { rows: 1, mm: 17 / (84 / 2.54) }, "HDR-1x8");
   // trailing gap extends a header chart like any other side
   const t = pi(), h0 = +renderSVG(t).match(/height="([\d.]+)"/)[1];
-  t.gapEnd = [{ rows: 2, pt: 0 }, { rows: 0, pt: 0 }];
+  t.gapEnd = [{ rows: 2, mm: 0 }, { rows: 0, mm: 0 }];
   assert.equal(+renderSVG(t).match(/height="([\d.]+)"/)[1] - h0, 168,
     "gapEnd on a header column extends the chart by 2 pitches");
 });

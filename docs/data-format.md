@@ -219,15 +219,23 @@ Rules:
   image (there is no "image missing" placeholder or error).
   SVG must be sanitized (whitelist, no
   script/metadata/handlers/href).
-- Pin `gap` (optional): `{rows, pt}` — a gap BEFORE this pin in the
+- Pin `gap` (optional): `{rows, mm}` — a gap BEFORE this pin in the
   standard two-sided arrangement: whole rows (one row = one pair
-  pitch) plus a pt trim, cumulative down its side only; sides are
-  independent. Bands split at ≥ 1 row or ≥ ½ pitch pt. Ignored by
-  QFN, fixed-slot (SOT) and header grids. Pin `gapList` (optional):
-  `[{rows, pt}, ...]` — independent EXTRA gap rows before the same
+  pitch) plus an mm trim, cumulative down its side only; sides are
+  independent. The mm trim is a physical distance: the renderer
+  converts it at the part's own pitch scale, k = pair pitch (pt) ÷
+  pitch (mm) — the same k as the Image area — so it means the same
+  thing on every package type (2-sided, perimeter, header) and at
+  any block height. Bands split at ≥ 1 row or ≥ ½ pitch. Applies
+  through the one side model to every package type; only the QFN
+  diamond keeps its own geometry and ignores user gaps. (Legacy
+  `{rows, pt}` values in old files/links are converted to mm on
+  load at the file's own scale — see the migration note below.)
+  Pin `gapList` (optional):
+  `[{rows, mm}, ...]` — independent EXTRA gap rows before the same
   pin, created only by duplicating a gap card in the editor; each
   entry is its own editable card and the chart sums them with
-  `gap`/`gapSet` (codec slot 19). Pin `num` (optional):
+  `gap`/`gapSet` (codec slot 20). Pin `num` (optional):
   custom display number, free text ≤ 3 chars; `""` = unnumbered;
   omitted = show `n`. Duplicates are allowed (the editor flags
   them, never blocks).
@@ -240,9 +248,22 @@ Rules:
   ignore it (their order is the `pins` array order). Each pin may
   appear at most once across both sides. Share links carry it in
   codec slot 16.
-- `gapEnd` (optional, top level): `[{rows, pt} | null, {rows, pt} | null]`
+- `gapEnd` (optional, top level): `[{rows, mm} | null, {rows, mm} | null]`
   — the trailing gap at the END of the Left / Right side: a gap
   BELOW the side's last pin (created by Shift+Enter on the side's
   last row, or by dragging a gap row to the end of its group). It
-  extends that side's chart height by rows × pitch + pt. Share
-  links carry it in codec slot 18.
+  extends that side's chart height by rows × pitch + mm × k. Share
+  links carry it in codec slot 20.
+- Gap unit migration (2026-12-23): the gap fine offset was pt
+  before this date and is mm now — the ONLY unit that changed
+  (page/layout values stay pt, font sizes stay pt). Canonical
+  files/links carry `{rows, mm}` only (codec slot 20 holds all
+  four gap carriers in mm; slots 14/17/18/19 no longer carry gap
+  payloads when writing). On load, a legacy `{rows, pt}` value —
+  in a JSON file or in an old link's pt slots — is converted with
+  mm = pt ÷ k at the FILE's own scale (its pitch and its block
+  height), and the renderer converts back with the same k, so a
+  migrated chart renders byte-identically at its own settings.
+  mm keeps full precision internally; editor fields display 2
+  decimals. The offset bound is unchanged in effect: |mm × k| ≤
+  400 pt at the file's scale.

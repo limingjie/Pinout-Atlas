@@ -194,7 +194,7 @@ export const pinFns = pin => (pin.rows || []).flat().filter(b => !b.spacer);
 // slot/null behaviour any more: an offset pin (SOT-23-3 pin 3 in the
 // middle row, SOT-223 tab, ...) is expressed as a built-in gap
 // (pkgGap = whole rows before that pin, in package data) and user gaps
-// (pin.gap {rows, pt}) add on top of it through the same cumulative
+// (pin.gap {rows, mm}) add on top of it through the same cumulative
 // per-side offset in the renderer. Header columns use the same shape.
 export function headerColumns(h, pins) {
   const byN = n => pins.find(p => p.n === n) || null;
@@ -246,12 +246,33 @@ export function chartSides(pkg, numbered, sideOrder) {
 // card, 2026-12-23): each is its own editable card in the editor,
 // and the chart simply sums the whole sequence — rendering is
 // unchanged from when the same total lived in one entry.
-export const effGap = (pkg, pin) => {
+//
+// The gap fine offset is stored in MILLIMETRES (2026-12-23 unit
+// conversion; page/layout values stay pt, font sizes stay pt).
+// gapMM is the total in stored units {rows, mm} — what the editor
+// shows and edits. effGap converts to chart pt for the renderer:
+// pt = mm x k, with k = pair pitch (pt) / pitch (mm) — the same
+// scale the Image area uses (imgK in render.js), so a gap offset
+// means the same physical distance at any block height. Legacy
+// files/links carrying {rows, pt} are converted to mm on load in
+// canonicalizeState (format.js), at the file's own scale.
+export const gapMM = (pkg, pin) => {
   const base = pin.gapSet
-    ? { rows: pin.gapSet.rows || 0, pt: pin.gapSet.pt || 0 }
+    ? { rows: pin.gapSet.rows || 0, mm: pin.gapSet.mm || 0 }
     : { rows: (pkg?.pkgGap?.[pin.n] || 0) + (pin.gap?.rows || 0),
-        pt: pin.gap?.pt || 0 };
+        mm: pin.gap?.mm || 0 };
   for (const g of pin.gapList || [])
-    { base.rows += g.rows || 0; base.pt += g.pt || 0; }
+    { base.rows += g.rows || 0; base.mm += g.mm || 0; }
   return base;
+};
+export const effGap = (pkg, pin, k = 1) => {
+  const g = gapMM(pkg, pin);
+  return { rows: g.rows, pt: g.mm * k };
+};
+// Numeric pitch (mm) of an effective package object: pkgOf always
+// exposes pitch as a "N.NN mm" string (catalogue data, custom dims
+// and header pitch alike). Falls back to 2.54 when unparseable.
+export const pitchMmOf = pkg => {
+  const v = parseFloat(String(pkg?.pitch ?? "").match(/[\d.]+/)?.[0]);
+  return v > 0 ? v : 2.54;
 };

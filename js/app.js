@@ -1,4 +1,4 @@
-import { PACKAGES, pkgById, epOf, DEFAULT_SETS, GENERIC_EXAMPLE, blankExample, activePins, pkgPinCount, effGap } from "./data.js";
+import { PACKAGES, pkgById, epOf, DEFAULT_SETS, GENERIC_EXAMPLE, blankExample, activePins, pkgPinCount, gapMM, pitchMmOf } from "./data.js";
 import { renderSVG, renderPackagePreview, editorSides, pkgOf, LEAD_COLORS, PKG_COLORS, MARKING_COLORS } from "./render.js";
 import { encodeState, decodeState } from "./codec.js";
 import { canonicalizeState, jsonV1Text, parseJsonV1, migrateLegacyState, DEFAULT_SPACING, headerPreset, parseNumText, fmtNum, stepNumText } from "./format.js";
@@ -1113,14 +1113,14 @@ function openBlockPopup(pin, ri, ci, block, anchor, startType, initLabel) {
     styleRow.querySelector("input").addEventListener("change", e => {
       dashed = e.target.checked; paint(); });
     // Gap settings row: the SAME controls as the gap row in the Pins
-    // list (Gap label, Rows number input, pt number input — native
+    // list (Gap label, Rows number input, mm number input — native
     // steppers, same clamps), prefilled from the following pin's
     // EFFECTIVE total gap when there is one (built-in + user, or
     // its override — so the popup also edits built-in gaps).
     const gapRow = document.createElement("div"); gapRow.className = "popGapRow";
     const nextTotal = nextPin ? gapTotalOf(nextPin) : null;
-    const gapInit = nextTotal && (nextTotal.rows || nextTotal.pt)
-      ? nextTotal : { rows: 1, pt: 0 };
+    const gapInit = nextTotal && (nextTotal.rows || nextTotal.mm)
+      ? nextTotal : { rows: 1, mm: 0 };
     const gapLbl = document.createElement("span"); gapLbl.className = "gapLbl";
     gapLbl.textContent = "Gap";
     const mkGapNum = (val, label) => {
@@ -1136,11 +1136,12 @@ function openBlockPopup(pin, ri, ci, block, anchor, startType, initLabel) {
       return inp; };
     const gapRowsInp = mkGapNum(gapInit.rows || 0, "Gap rows");
     const gapRowsLbl = document.createElement("span"); gapRowsLbl.textContent = "rows";
-    // rows PLUS pt: the "+" is shown, not implied (2026-12-22)
+    // rows PLUS mm: the "+" is shown, not implied (2026-12-22)
     const gapPlus = document.createElement("span"); gapPlus.textContent = "+";
-    const gapPtInp = mkGapNum(gapInit.pt || 0, "Gap pt");
-    const gapPtLbl = document.createElement("span"); gapPtLbl.textContent = "pt";
-    gapRow.append(gapLbl, gapRowsInp, gapRowsLbl, gapPlus, gapPtInp, gapPtLbl);
+    const gapMmInp = mkGapNum(fmtGapMM(gapInit.mm || 0), "Gap mm");
+    gapMmInp.step = "0.01";
+    const gapMmLbl = document.createElement("span"); gapMmLbl.textContent = "mm";
+    gapRow.append(gapLbl, gapRowsInp, gapRowsLbl, gapPlus, gapMmInp, gapMmLbl);
     const paint = () => {
       pop.querySelectorAll(".popType").forEach(el =>
         el.classList.toggle("on", el.dataset.type === type));
@@ -1175,15 +1176,15 @@ function openBlockPopup(pin, ri, ci, block, anchor, startType, initLabel) {
         // Insert (or update) the gap on the FOLLOWING pin: its gap
         // row renders immediately below this pin's row in the group.
         // Converting an existing block removes the block — a gap is
-        // a row, not a block. Zero rows + zero pt removes the gap,
+        // a row, not a block. Zero rows + zero mm removes the gap,
         // same rule as the gap row's own fields.
         if (nextPin) {
           const rows = Math.max(0, Math.min(99, Math.round(+gapRowsInp.value || 0)));
-          const pt = Math.max(-400, Math.min(400, Math.round(+gapPtInp.value || 0)));
+          const mm = clampGapMM(parseFloat(gapMmInp.value));
           // Writes the TOTAL as the pin's single main entry
           // (override when built-in); any duplicated extra entries
           // fold into it — the popup edits the whole gap at once.
-          setGapSeq(nextPin, [{ rows, pt }]);
+          setGapSeq(nextPin, [{ rows, mm }]);
           if (block) pin.rows[ri].splice(ci, 1);
           caret = { pin: nextPin.n, ri: 0, ci: 0, side: "func" };
         }
@@ -1362,19 +1363,29 @@ function pkgDefinedSides() {
   const p = pkgOf(state);
   return !!(p.sidePins || p.header);
 }
-// One gap TOTAL per pin in the editor (effGap in data.js): a
+// One gap TOTAL per pin in the editor (gapMM in data.js): a
 // package built-in gap (pkgGap, e.g. SOT-23-3's middle pin) and a
 // user gap present as ONE row showing the total — never a hidden
 // pkg+user addition the user cannot see. Editing writes the total
 // back as a per-pin override (pin.gapSet) when the pin has a
 // built-in gap, so what the editor shows is always exactly what
 // the chart draws.
-const gapTotalOf = pin => effGap(pkgOf(state), pin);
+// The gap fine offset is in MILLIMETRES (2026-12-23): fields show
+// it rounded to 2 decimals, but the stored value keeps its full
+// precision until the user edits the field. The entry limit
+// mirrors the canonical ±400 pt bound at the CURRENT scale
+// (pair pitch pt / pitch mm, the renderer's gapK).
+const gapTotalOf = pin => gapMM(pkgOf(state), pin);
+const fmtGapMM = v => Math.round((v || 0) * 100) / 100;
+const gapKOf = () => (Math.max(68, (state.style?.chipH || 50) + 14) + 16) /
+  pitchMmOf(pkgOf(state));
+const clampGapMM = v => { const lim = 400 / gapKOf();
+  return Math.max(-lim, Math.min(lim, +v || 0)); };
 const setGapTotal = (pin, t) => {
   const builtIn = pkgOf(state)?.pkgGap?.[pin.n] || 0;
-  if (builtIn) { pin.gapSet = { rows: t.rows || 0, pt: t.pt || 0 }; delete pin.gap; }
+  if (builtIn) { pin.gapSet = { rows: t.rows || 0, mm: t.mm || 0 }; delete pin.gap; }
   else { delete pin.gapSet;
-    if (t.rows || t.pt) pin.gap = { rows: t.rows || 0, pt: t.pt || 0 };
+    if (t.rows || t.mm) pin.gap = { rows: t.rows || 0, mm: t.mm || 0 };
     else delete pin.gap; }
 };
 // A pin's gap SEQUENCE (2026-12-23 duplicate simplification):
@@ -1384,23 +1395,23 @@ const setGapTotal = (pin, t) => {
 // editable card, created ONLY by duplicating a gap card. The copy
 // sits directly below the original in the sequence; it never
 // merges into a following pin's total and never extends the
-// trailing gap. The chart sums the sequence (effGap), so
+// trailing gap. The chart sums the sequence (gapMM), so
 // rendering is unchanged. When extras exist, entry 0 stores only
 // the FIRST entry's share of the total (setGapTotal writes it as
-// the pin's main gap; effGap adds the extras back on top).
+// the pin's main gap; gapMM adds the extras back on top).
 const gapSeqOf = pin => {
-  const extras = (pin.gapList || []).map(g => ({ rows: g.rows || 0, pt: g.pt || 0 }));
+  const extras = (pin.gapList || []).map(g => ({ rows: g.rows || 0, mm: g.mm || 0 }));
   if (!extras.length) return [gapTotalOf(pin)];
   const total = gapTotalOf(pin);
   return [{ rows: total.rows - extras.reduce((a, g) => a + g.rows, 0),
-            pt: total.pt - extras.reduce((a, g) => a + g.pt, 0) },
+            mm: total.mm - extras.reduce((a, g) => a + g.mm, 0) },
           ...extras];
 };
 const setGapSeq = (pin, seq) => {
   const [main, ...rest] = seq;
-  setGapTotal(pin, main || { rows: 0, pt: 0 });
-  const extras = rest.filter(g => g.rows || g.pt)
-    .map(g => ({ rows: g.rows || 0, pt: g.pt || 0 }));
+  setGapTotal(pin, main || { rows: 0, mm: 0 });
+  const extras = rest.filter(g => g.rows || g.mm)
+    .map(g => ({ rows: g.rows || 0, mm: g.mm || 0 }));
   if (extras.length) pin.gapList = extras; else delete pin.gapList;
 };
 // Trailing gap: a gap BELOW the last pin of a side (state.gapEnd
@@ -1413,7 +1424,7 @@ const gapEndOf = key => state.gapEnd?.[key === "L" ? 0 : 1] || null;
 const setGapEnd = (key, t) => {
   const ge = [state.gapEnd?.[0] || null, state.gapEnd?.[1] || null];
   ge[key === "L" ? 0 : 1] =
-    t && (t.rows || t.pt) ? { rows: t.rows || 0, pt: t.pt || 0 } : null;
+    t && (t.rows || t.mm) ? { rows: t.rows || 0, mm: t.mm || 0 } : null;
   if (ge[0] || ge[1]) state.gapEnd = ge; else delete state.gapEnd;
 };
 // Shift+Enter on a pin row: create a gap BELOW that row. On any
@@ -1430,11 +1441,11 @@ function addGapBelow(pinN) {
     const next = g.pins[i + 1];
     if (next) {
       const t = gapTotalOf(next);
-      if (!t.rows && !t.pt) setGapTotal(next, { rows: 1, pt: 0 });
+      if (!t.rows && !t.mm) setGapTotal(next, { rows: 1, mm: 0 });
       buildPins(); render();
       focusGapRows(`.gapCard[data-gap-for="${next.n}"]`);
     } else if (g.key === "L" || g.key === "R") {
-      if (!gapEndOf(g.key)) setGapEnd(g.key, { rows: 1, pt: 0 });
+      if (!gapEndOf(g.key)) setGapEnd(g.key, { rows: 1, mm: 0 });
       buildPins(); render();
       focusGapRows(`.gapCard[data-gap-trail="${g.key}"]`);
     }
@@ -1475,8 +1486,8 @@ function commitRowDrag(wrap) {
       const entry = gapSeqOf(owner)[it.gapIdx || 0];
       if (!entry) continue;
       const part = (it.gapIdx || 0) === 0
-        ? { rows: entry.rows - builtInOf(owner), pt: entry.pt || 0 }
-        : { rows: entry.rows || 0, pt: entry.pt || 0 };
+        ? { rows: entry.rows - builtInOf(owner), mm: entry.mm || 0 }
+        : { rows: entry.rows || 0, mm: entry.mm || 0 };
       if (!settings.has(it.gapFor)) settings.set(it.gapFor, []);
       settings.get(it.gapFor).push(part);
     }
@@ -1498,15 +1509,15 @@ function commitRowDrag(wrap) {
       }
       if (it.gapTrail) {
         if (trailVal) pending.push({ rows: trailVal.rows || 0,
-                                  pt: trailVal.pt || 0, isTotal: true });
+                                  mm: trailVal.mm || 0, isTotal: true });
         continue;
       }
       const p = byN(it.n); if (!p) continue;
       if (pending.length) {
         const [first, ...rest] = pending;
-        const main = first.isTotal ? { rows: first.rows, pt: first.pt }
-          : { rows: builtInOf(p) + first.rows, pt: first.pt };
-        setGapSeq(p, [main, ...rest.map(({ rows, pt }) => ({ rows, pt }))]);
+        const main = first.isTotal ? { rows: first.rows, mm: first.mm }
+          : { rows: builtInOf(p) + first.rows, mm: first.mm };
+        setGapSeq(p, [main, ...rest.map(({ rows, mm }) => ({ rows, mm }))]);
         assigned.add(p.n); pending = [];
       }
       lastPin = p;
@@ -1519,7 +1530,7 @@ function commitRowDrag(wrap) {
     // duplicating a card never touches the trailing gap.
     if (pending.length) setGapEnd(key, {
       rows: pending.reduce((a, g) => a + (g.rows || 0), 0),
-      pt: pending.reduce((a, g) => a + (g.pt || 0), 0) });
+      mm: pending.reduce((a, g) => a + (g.mm || 0), 0) });
     for (const n of settings.keys())
       if (!assigned.has(n)) { const p = byN(n); if (p) setGapSeq(p, []); }
   };
@@ -1588,11 +1599,13 @@ function buildPins() {
   for (const p of state.pins) { const l = dispOf(p);
     if (l !== "") labelCounts[l] = (labelCounts[l] || 0) + 1; }
   const dupLabels = new Set(Object.keys(labelCounts).filter(l => labelCounts[l] > 1));
-  const halfPitch = (Math.max(68, (state.style?.chipH || 50) + 14) + 16) / 2;
+  // Half the part's pitch in mm: the "convert to rows" warning
+  // threshold for a gap's mm fine offset.
+  const halfPitchMm = pitchMmOf(pkgOf(state)) / 2;
   const gapRowEl = (pin, key, idx, val) => {
     // A gap row is a NORMAL pin row (same .pinCard shell, height,
     // zebra, padding) whose content holds settings instead of
-    // functions/badges: Rows stepper, pt field, x delete. A pin
+    // functions/badges: Rows stepper, mm field, x delete. A pin
     // with a single gap shows ONE card with its EFFECTIVE total —
     // including rows that exist only because of a package built-in
     // gap (pkgGap, e.g. SOT-23-3's middle pin), visually identical
@@ -1604,7 +1617,7 @@ function buildPins() {
     // no hidden addition. Editing or deleting writes that entry
     // back (setGapSeq). It is a drag item in its side group
     // exactly like a pin row — same grip; dragging it moves the
-    // gap within the side and the Rows/pt settings travel with it.
+    // gap within the side and the Rows/mm settings travel with it.
     const g = val, row = document.createElement("div");
     row.className = "pinCard gapCard"; row.dataset.n = pin.n;
     row.dataset.gapFor = pin.n; row.dataset.gapIdx = idx;
@@ -1635,20 +1648,21 @@ function buildPins() {
       return inp; };
     const rowsInp = mkNum(g.rows || 0, v => {
       const seq = gapSeqOf(pin);
-      seq[idx] = { rows: Math.max(0, Math.min(99, Math.round(+v || 0))), pt: g.pt || 0 };
+      seq[idx] = { rows: Math.max(0, Math.min(99, Math.round(+v || 0))), mm: g.mm || 0 };
       setGapSeq(pin, seq);
       buildPins(); render(); }, `Gap rows before pin ${pin.n}`);
     const rowsLbl = document.createElement("span"); rowsLbl.textContent = "rows";
-    // rows PLUS pt — the "+" is shown between the fields, not
+    // rows PLUS mm — the "+" is shown between the fields, not
     // implied (2026-12-22, user: 'Gap 1 rows 0 pt' reads as two
     // separate things without it).
     const plus = document.createElement("span"); plus.textContent = "+";
-    const ptInp = mkNum(g.pt || 0, v => {
+    const mmInp = mkNum(fmtGapMM(g.mm || 0), v => {
       const seq = gapSeqOf(pin);
-      seq[idx] = { rows: g.rows || 0, pt: Math.max(-400, Math.min(400, Math.round(+v || 0))) };
+      seq[idx] = { rows: g.rows || 0, mm: clampGapMM(parseFloat(v)) };
       setGapSeq(pin, seq);
-      buildPins(); render(); }, `Gap pt before pin ${pin.n}`);
-    const ptLbl = document.createElement("span"); ptLbl.textContent = "pt";
+      buildPins(); render(); }, `Gap mm before pin ${pin.n}`);
+    mmInp.step = "0.01";
+    const mmLbl = document.createElement("span"); mmLbl.textContent = "mm";
     // Row actions at the RIGHT edge, in the pin rows' action
     // language (.rowTools, 28px borderless): [duplicate] [x].
     const tools = document.createElement("span");
@@ -1664,7 +1678,7 @@ function buildPins() {
       // following pin's total and does NOT become or extend the
       // trailing gap, even on the side's last pin.
       const seq = gapSeqOf(pin);
-      seq.splice(idx + 1, 0, { rows: g.rows || 0, pt: g.pt || 0 });
+      seq.splice(idx + 1, 0, { rows: g.rows || 0, mm: g.mm || 0 });
       setGapSeq(pin, seq);
       buildPins(); render();
     });
@@ -1677,10 +1691,10 @@ function buildPins() {
       setGapSeq(pin, seq);
       buildPins(); render(); });
     tools.append(dup, rm);
-    row.append(lbl, rowsInp, rowsLbl, plus, ptInp, ptLbl);
-    if (Math.abs(g.pt || 0) > halfPitch) {
+    row.append(lbl, rowsInp, rowsLbl, plus, mmInp, mmLbl);
+    if (Math.abs(g.mm || 0) > halfPitchMm) {
       const w = document.createElement("span"); w.className = "gapWarn";
-      w.textContent = "pt beyond ±½ pitch — convert to rows";
+      w.textContent = "mm beyond ±½ pitch — convert to rows";
       row.appendChild(w);
     }
     row.appendChild(tools);
@@ -1692,7 +1706,7 @@ function buildPins() {
   // like any gap card — dragging it up turns it into a normal gap
   // on the pin it lands before (commitRowDrag).
   const gapTrailEl = key => {
-    const t = gapEndOf(key) || { rows: 0, pt: 0 };
+    const t = gapEndOf(key) || { rows: 0, mm: 0 };
     const row = document.createElement("div");
     row.className = "pinCard gapCard"; row.dataset.gapTrail = key;
     row.dataset.group = key;
@@ -1712,14 +1726,15 @@ function buildPins() {
       inp.addEventListener("change", () => fn(inp.value));
       return inp; };
     const rowsInp = mkNum(t.rows || 0, v => {
-      setGapEnd(key, { rows: Math.max(0, Math.min(99, Math.round(+v || 0))), pt: t.pt || 0 });
+      setGapEnd(key, { rows: Math.max(0, Math.min(99, Math.round(+v || 0))), mm: t.mm || 0 });
       buildPins(); render(); }, `Trailing gap rows, ${key} side`);
     const rowsLbl = document.createElement("span"); rowsLbl.textContent = "rows";
     const plus = document.createElement("span"); plus.textContent = "+";
-    const ptInp = mkNum(t.pt || 0, v => {
-      setGapEnd(key, { rows: t.rows || 0, pt: Math.max(-400, Math.min(400, Math.round(+v || 0))) });
-      buildPins(); render(); }, `Trailing gap pt, ${key} side`);
-    const ptLbl = document.createElement("span"); ptLbl.textContent = "pt";
+    const mmInp = mkNum(fmtGapMM(t.mm || 0), v => {
+      setGapEnd(key, { rows: t.rows || 0, mm: clampGapMM(parseFloat(v)) });
+      buildPins(); render(); }, `Trailing gap mm, ${key} side`);
+    mmInp.step = "0.01";
+    const mmLbl = document.createElement("span"); mmLbl.textContent = "mm";
     const tools = document.createElement("span");
     tools.className = "rowTools gapTools";
     // No duplicate button here (2026-12-23): the trailing gap is
@@ -1732,10 +1747,10 @@ function buildPins() {
     rm.setAttribute("aria-label", "Remove trailing gap");
     rm.addEventListener("click", () => { setGapEnd(key, null); buildPins(); render(); });
     tools.append(rm);
-    row.append(lbl, rowsInp, rowsLbl, plus, ptInp, ptLbl);
-    if (Math.abs(t.pt || 0) > halfPitch) {
+    row.append(lbl, rowsInp, rowsLbl, plus, mmInp, mmLbl);
+    if (Math.abs(t.mm || 0) > halfPitchMm) {
       const w = document.createElement("span"); w.className = "gapWarn";
-      w.textContent = "pt beyond ±½ pitch — convert to rows";
+      w.textContent = "mm beyond ±½ pitch — convert to rows";
       row.appendChild(w);
     }
     row.appendChild(tools);
@@ -1777,7 +1792,7 @@ function buildPins() {
       // entry never shows (with extras present the extras are the
       // visible cards; without them a 0/0 main means no gap at all)
       gapSeqOf(pin).forEach((g, gi) => {
-        if (g.rows || g.pt) wrap.appendChild(gapRowEl(pin, item.key, gi, g));
+        if (g.rows || g.mm) wrap.appendChild(gapRowEl(pin, item.key, gi, g));
       });
     const num = document.createElement("div"); num.className = "pinNum";
     const numInp = document.createElement("input");
@@ -3236,7 +3251,7 @@ $("copyReadOnly").addEventListener("click", copyReadOnlyLink);
     Package: "<b>Package</b> — type + package, preview, then Lead / Package / Marking colors (Marking Auto = white, black on White). Custom = your own Pins / Body sizes in mm; the title-bar Auto button resets every custom field to its derived value. The Image type: Length / Width are the board's real size in mm and Pitch (mm) defines the pin row height — one scale for the rows and the image area — while Lead / Span are greyed out (an image area has no leads) and the body is Transparent unless you pick a colour (the photo is the body). Pin Header / Socket: the top row squeezes Type / Kind / Package into one row; the only size fields are Pitch and Lead Size (a named variant) or [1 | 2] × [N], Pitch and Lead Size (Custom), with Numbering under Pins — strip, post and socket sizes derive from the pitch, the pin 1 marker is always shown, and headers have no marking or silkscreen. Exposed pad is toggled in Pins (EP).",
     "Image Overlay": "<b>Image Overlay</b> — an image on the part; there is no mode to pick: on an IC package it is an overlay clipped inside the body (transparent artwork — own silkscreen / internal structure); on the Image package type it fills the area defined by Length × Width (mm, scaled by the pitch) in the Package section. Fit = on an IC package, largest size inside the body keeping the ratio; on the Image type, the image height fills the area height exactly (width follows the ratio), so a board photo cropped to the board outline aligns at the entered Length × Width and Pitch. Stretch = fill both axes, Custom = your Scale % and Move X/Y in pt (math coordinates: +X right, +Y up; steppers ±1, Shift+arrow ±10, drag/wheel on the chart for coarse moves — dragging switches to Custom). Opacity is its own field; Flip X / Flip Y mirror the image. Centre & Fit restores the centred Fit. Pin gaps in the Pins section line the rows up with a board photo's contacts.",
     "Function Sets": "<b>Function Sets</b> — colour groups you define; legend is built from sets actually used. Click centre to edit, drag to reorder legend, left ⧉ duplicate, right × remove. A set in use shows a plain lock and cannot be removed until its blocks are gone; the broom in the title bar cleans up all unused sets at once (asks first).",
-    Pins: "<b>Pins</b> — one row per pin, blocks in definition order.<br>Centre click edit · drag move · left ⧉ duplicate · right × remove.<br>Click empty row for cursor · Space = spacer · type = new function.<br>+ add block · ↵ new row (× joins next row) · double-click empty space to add.<br>Badge ears duplicate/remove. Greyed pins exceed the package or have EP off; data is kept.<br>The number cell is the pin's display number — type any text (≤3 chars, empty = unnumbered); duplicates are flagged, not blocked. Pins are grouped Left / Right in chart order. In the + add-block popup, the Gap type (after Newline) adds a gap below that pin's row — it lands on the next pin in the side (a normal row holding Rows + pt settings; cumulative down its side) to line blocks up with a photo's contacts. Shift+Enter on a pin row adds a gap below it too — on the last row of a side it adds a trailing gap at that side's end. Drag a row by its ⠿ grip to reorder within its side; drag a pin row into the other side group to move the pin to that side.",
+    Pins: "<b>Pins</b> — one row per pin, blocks in definition order.<br>Centre click edit · drag move · left ⧉ duplicate · right × remove.<br>Click empty row for cursor · Space = spacer · type = new function.<br>+ add block · ↵ new row (× joins next row) · double-click empty space to add.<br>Badge ears duplicate/remove. Greyed pins exceed the package or have EP off; data is kept.<br>The number cell is the pin's display number — type any text (≤3 chars, empty = unnumbered); duplicates are flagged, not blocked. Pins are grouped Left / Right in chart order. In the + add-block popup, the Gap type (after Newline) adds a gap below that pin's row — it lands on the next pin in the side (a normal row holding Rows + mm settings; cumulative down its side) to line blocks up with a photo's contacts. Shift+Enter on a pin row adds a gap below it too — on the last row of a side it adds a trailing gap at that side's end. Drag a row by its ⠿ grip to reorder within its side; drag a pin row into the other side group to move the pin to that side.",
     Display: "<b>Display</b> — chart theme, Package Width, fonts (B/I/U), Block Dimension. Layout diagram = chart areas in pt: margins and gaps are the small number boxes, switches show/hide Package, Legend, Spec and Pin Bands, ⇤/⇥ move Package and Legend/Spec. Brand sits in the title row.",
     Share: "<b>Share</b> — the link is the file; nothing is stored on a server. Editor link opens editable, read-only link opens distraction-free. JSON reopens with Open JSON or drag-drop. With an IC image, a downscaled copy rides in the link while the whole link stays under 16,000 characters (Auto picks the largest that fits); when it cannot fit, a warning shows and the link goes out without the image — the JSON always keeps the full image. Verify against the datasheet.",
   };

@@ -20,9 +20,23 @@
 // [[pinIndex, [[rows, pt], ...]], ...] — independent extra gap
 // rows before a pin (duplicated gap cards; the chart sums them
 // with the pin's main gap, see effGap in data.js).
+// Slot 20 (appended 2026-12-23 gap mm conversion, omitted when
+// no gap exists): gapMm = [gapExtras, gapSetExtras, gapEndPair,
+// gapListExtras] — the four gap carriers with their fine offset
+// in MILLIMETRES: [[pinIndex, rows, mm], ...],
+// [[pinIndex, rows, mm], ...], [[rows, mm], [rows, mm]] or 0,
+// [[pinIndex, [[rows, mm], ...]], ...]; a sub-list is 0 when
+// empty. Slot 20 supersedes the pt payloads of slots 14 (gap
+// part), 17, 18 and 19: new links write gaps ONLY here (slot 14
+// still carries custom pin numbers). The pt slots remain
+// decode-only for old links — unpack passes their {rows, pt}
+// values through and canonicalizeState converts them to mm at
+// the file's own pitch scale, so old links render identically.
 // Slots 14/15 (appended 2026-12-22 image-gap bundle, omitted when
 // empty): pinExtras = [[pinIndex, gapRows, gapPt, numOr0], ...] for
-// pins carrying a gap {rows, pt} or a custom display num; imageExt =
+// pins carrying a gap {rows, pt} or a custom display num (the gap
+// part is legacy since slot 20 — pack writes only the num here,
+// unpack still reads old gap payloads); imageExt =
 // [ptX, ptY, linkDataOr0] — precise pt offsets plus the optional
 // downscaled image copy that rides in the link when it fits.
 // imageExt gained an optional 4th element (2026-12-23): flipY (1 =
@@ -173,8 +187,10 @@ export function pack(input) {
   ];
   const pinExtras = [];
   state.pins.forEach((p, i) => {
-    if (p.gap || p.num != null)
-      pinExtras.push([i, p.gap?.rows || 0, p.gap?.pt || 0, p.num ?? 0]);
+    // Slot 14 carries only the custom pin number now; the gap
+    // rides in slot 20 in mm (see header).
+    if (p.num != null)
+      pinExtras.push([i, 0, 0, p.num ?? 0]);
   });
   const im = state.image;
   const imageExt = im && (im.ptX || im.ptY || im.link || im.flipY || (im.iw > 0 && im.ih > 0))
@@ -190,35 +206,25 @@ export function pack(input) {
     while (tuple.length < 16) tuple.push(tuple.length === 12 ? "" : 0);
     tuple.push(state.sideOrder.map(s => [...s]));
   }
-  // Slot 17 (appended 2026-12-22 gap-total bundle, omitted when no
-  // pin carries one): gapSet extras = [[pinIndex, rows, pt], ...] —
-  // per-pin TOTAL gap overrides (see effGap in data.js).
-  const gapSetExtras = [];
+  // Slot 20 (see header): ALL gap carriers in one slot, fine
+  // offsets in mm. Slots 17/18/19 are no longer written.
+  const gapMmExtras = [], gapSetMmExtras = [], gapListMmExtras = [];
   state.pins.forEach((p, i) => {
-    if (p.gapSet) gapSetExtras.push([i, p.gapSet.rows || 0, p.gapSet.pt || 0]);
-  });
-  if (gapSetExtras.length) {
-    while (tuple.length < 17) tuple.push(tuple.length === 12 ? "" : 0);
-    tuple.push(gapSetExtras);
-  }
-  // Slot 18: trailing gaps at the end of each side (see header).
-  const ge = state.gapEnd;
-  if (ge && ge.some(t => t && (t.rows || t.pt))) {
-    while (tuple.length < 18) tuple.push(tuple.length === 12 ? "" : 0);
-    tuple.push(ge.map(t => t ? [t.rows || 0, t.pt || 0] : [0, 0]));
-  }
-  // Slot 19 (appended 2026-12-23 gap-duplicate simplification,
-  // omitted when no pin carries one): gapList extras =
-  // [[pinIndex, [[rows, pt], ...]], ...] — independent extra gap
-  // rows before a pin, each its own editor card (see effGap).
-  const gapListExtras = [];
-  state.pins.forEach((p, i) => {
+    if (p.gap) gapMmExtras.push([i, p.gap.rows || 0, p.gap.mm || 0]);
+    if (p.gapSet) gapSetMmExtras.push([i, p.gapSet.rows || 0, p.gapSet.mm || 0]);
     if (p.gapList?.length)
-      gapListExtras.push([i, p.gapList.map(g => [g.rows || 0, g.pt || 0])]);
+      gapListMmExtras.push([i, p.gapList.map(g => [g.rows || 0, g.mm || 0])]);
   });
-  if (gapListExtras.length) {
-    while (tuple.length < 19) tuple.push(tuple.length === 12 ? "" : 0);
-    tuple.push(gapListExtras);
+  const ge = state.gapEnd;
+  const gapEndMm = ge && ge.some(t => t && (t.rows || t.mm))
+    ? ge.map(t => t ? [t.rows || 0, t.mm || 0] : [0, 0]) : 0;
+  if (gapMmExtras.length || gapSetMmExtras.length || gapEndMm ||
+      gapListMmExtras.length) {
+    while (tuple.length < 20) tuple.push(tuple.length === 12 ? "" : 0);
+    tuple.push([gapMmExtras.length ? gapMmExtras : 0,
+                gapSetMmExtras.length ? gapSetMmExtras : 0,
+                gapEndMm,
+                gapListMmExtras.length ? gapListMmExtras : 0]);
   }
   return tuple;
 }
@@ -227,8 +233,8 @@ const bad = msg => { throw new Error(`This share link is damaged or uses unsuppo
 const isNum = v => typeof v === "number" && Number.isFinite(v);
 
 export function unpack(a) {
-  if (!Array.isArray(a) || a.length < 11 || a.length > 20) bad("tuple length");
-  const [part, pkg, marking, logo, spec, view, style, flags, setsRaw, pkgCustomRaw, pinsRaw, pinNumbers, subtitle, imageRaw, pinExtras, imageExt, sideOrderRaw, gapSetRaw, gapEndRaw, gapListRaw] = a;
+  if (!Array.isArray(a) || a.length < 11 || a.length > 21) bad("tuple length");
+  const [part, pkg, marking, logo, spec, view, style, flags, setsRaw, pkgCustomRaw, pinsRaw, pinNumbers, subtitle, imageRaw, pinExtras, imageExt, sideOrderRaw, gapSetRaw, gapEndRaw, gapListRaw, gapMmRaw] = a;
   if (subtitle != null && typeof subtitle !== "string") bad("subtitle");
   if (typeof part !== "string" || typeof pkg !== "string" ||
       !Array.isArray(marking) || marking.some(x => typeof x !== "string") ||
@@ -388,6 +394,41 @@ export function unpack(a) {
         bad("gap list extras");
       const list = e[1].filter(g => g[0] || g[1])
         .map(g => ({ rows: g[0], pt: g[1] }));
+      if (list.length) pins[e[0]].gapList = list;
+    }
+  }
+  // Slot 20: ALL gap carriers with mm fine offsets (see header).
+  // Applied after the legacy pt slots, so it supersedes them when
+  // a payload somehow carries both; canonicalizeState validates
+  // the mm magnitudes against the part's pitch scale.
+  if (gapMmRaw != null && gapMmRaw !== 0) {
+    if (!Array.isArray(gapMmRaw) || gapMmRaw.length !== 4) bad("gap mm extras");
+    const [gGap, gSet, gEnd, gList] = gapMmRaw;
+    const pair = e => Array.isArray(e) && e.length === 2 &&
+      Number.isInteger(e[0]) && e[0] >= 0 && e[0] <= 99 &&
+      isNum(e[1]) && Math.abs(e[1]) <= 400;
+    const ext = x => x === 0 || (Array.isArray(x) && x.every(e =>
+      Array.isArray(e) && e.length === 3 && Number.isInteger(e[0]) &&
+      e[0] >= 0 && e[0] < pins.length && pair([e[1], e[2]])));
+    if (!ext(gGap) || !ext(gSet) ||
+        !(gEnd === 0 || (Array.isArray(gEnd) && gEnd.length === 2 &&
+          gEnd.every(pair))) ||
+        !(gList === 0 || (Array.isArray(gList) && gList.every(e =>
+          Array.isArray(e) && e.length === 2 && Number.isInteger(e[0]) &&
+          e[0] >= 0 && e[0] < pins.length && Array.isArray(e[1]) &&
+          e[1].every(pair)))))
+      bad("gap mm extras");
+    if (gGap) for (const e of gGap)
+      if (e[1] || e[2]) pins[e[0]].gap = { rows: e[1], mm: e[2] };
+    if (gSet) for (const e of gSet)
+      pins[e[0]].gapSet = { rows: e[1], mm: e[2] };
+    if (gEnd) {
+      const m = gEnd.map(t => (t[0] || t[1]) ? { rows: t[0], mm: t[1] } : null);
+      if (m.some(Boolean)) gapEnd = m;
+    }
+    if (gList) for (const e of gList) {
+      const list = e[1].filter(g => g[0] || g[1])
+        .map(g => ({ rows: g[0], mm: g[1] }));
       if (list.length) pins[e[0]].gapList = list;
     }
   }

@@ -1,7 +1,7 @@
 // SVG renderer simulating the WCH-MCU-Pinouts PNG design language:
 // category columns, overflow wrap lines, shared-pad sub-rows with the lead
 // anchored on one sub-row, rich-text chips, badges, dimension inset, legend.
-import { pkgById, DEFAULT_SETS, LEAD_COLORS, PKG_COLORS, MARKING_COLORS, activePins, chartSides, effGap } from "./data.js";
+import { pkgById, DEFAULT_SETS, LEAD_COLORS, PKG_COLORS, MARKING_COLORS, activePins, chartSides, effGap, pitchMmOf } from "./data.js";
 export { headerColumns } from "./data.js";
 import { DEFAULT_SPACING } from "./format.js";
 import { themeByIndex, themeSetColor, mix } from "./themes.js";
@@ -659,7 +659,10 @@ export function renderSVG(state, opts = {}) {
   const chipInset = 8 + (LINE_H - CHIP_H) / 2; // pair top -> first chip top
   // Pin gaps apply to EVERY 2-sided package through the one side
   // model: a side's pin tops are the pair grid plus that side's
-  // cumulative gap offset (rows x pair pitch + pt). The effective gap
+  // cumulative gap offset (rows x pair pitch + mm x gapK, where
+  // gapK = pair pitch / pitch in mm — the gap fine offset is a
+  // physical millimetre value, converted at the part's own scale).
+  // The effective gap
   // before a pin is the package built-in gap (pkgGap, e.g. SOT-23-3's
   // middle pin) plus the user's pin.gap — same mechanism, no
   // per-package behaviour. Header columns are sides of the same
@@ -670,12 +673,16 @@ export function renderSVG(state, opts = {}) {
   // a header patch). Only the QFN diamond keeps its own geometry;
   // user gaps stay in the data there.
   const gapMode = !isQFN;
+  // pt per mm for gap fine offsets: the pair pitch spans exactly
+  // one pitch (mm) of the part, for every package type (2-sided,
+  // perimeter and header parts alike).
+  const gapK = (LINE_H + 16) / pitchMmOf(pkg);
   const sideTop = { L: [], R: [] }, sideLead = { L: [], R: [] };
   { let y = SP.top + titleFs * 0.72 + subtitleExtra + SP.titleGap - chipInset;
     const y0 = y;
     const gapOff = arr => { let acc = 0; const out = [];
       for (let i = 0; i < rows; i++) { const p = arr[i];
-        if (p) { const g = effGap(pkg, p);
+        if (p) { const g = effGap(pkg, p, gapK);
           acc += g.rows * (LINE_H + 16) + g.pt; }
         out.push(acc); } return out; };
     const goffL = gapMode ? gapOff(left) : null, goffR = gapMode ? gapOff(right) : null;
@@ -713,9 +720,10 @@ export function renderSVG(state, opts = {}) {
         return b; };
       // Trailing gap (state.gapEnd, per side): a gap BELOW the
       // side's last pin extends that side's bottom by its own
-      // rows x pitch + pt — it belongs to the side, not to a pin.
+      // rows x pitch + mm x gapK — it belongs to the side, not to
+      // a pin.
       const trail = side => { const t = state.gapEnd?.[side === "L" ? 0 : 1];
-        return t ? (t.rows || 0) * (LINE_H + 16) + (t.pt || 0) : 0; };
+        return t ? (t.rows || 0) * (LINE_H + 16) + (t.mm || 0) * gapK : 0; };
       pairH[rows - 1] = Math.max(pairH[rows - 1],
         Math.max(hLast("L") + trail("L"), hLast("R") + trail("R")) -
           pairTop[rows - 1]);

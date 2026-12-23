@@ -6,7 +6,7 @@
 // compatibility shim is migrateLegacyState(), used once to rescue a
 // pre-cleanup localStorage draft so work in progress is not lost; it
 // is not a file/link format and can be deleted next release.
-import { PACKAGES, DEFAULT_SETS, LEAD_COLORS, PKG_COLORS, MARKING_COLORS, pkgById, epOf } from "./data.js";
+import { PACKAGES, DEFAULT_SETS, LEAD_COLORS, PKG_COLORS, MARKING_COLORS, pkgById, epOf, pitchMmOf } from "./data.js";
 import { THEMES } from "./themes.js";
 
 // subtitleGap appended (wire order in codec spacing6 is the first six;
@@ -418,6 +418,46 @@ export function canonicalizeState(input) {
     seenSets.add(s.name);
   }
 
+  // Gap fine offsets are stored in MILLIMETRES (2026-12-23 unit
+  // conversion — only the gap offset changed units; page/layout
+  // values stay pt, font sizes stay pt). The load-time scale
+  // gapK (pt per mm) converts a LEGACY {rows, pt} gap value to
+  // mm: gapK = pair pitch (LINE_H + 16 at THIS state's block
+  // height, LINE_H = max(68, chipH + 14)) / pitch (mm) — the same
+  // scale the renderer applies in reverse (gapK in render.js),
+  // so a migrated chart renders identically at its own settings.
+  // The pitch is the part's own: pkgCustom.pitch for custom parts
+  // (the header pitch for HDR, set above), the catalogue pitch
+  // otherwise — one rule for 2-sided, perimeter and header parts.
+  const gapPitchMm = pkgCustom ? pkgCustom.pitch
+    : pitchMmOf(pkgById(input.pkg));
+  const gapK = (Math.max(68, style.chipH + 14) + 16) / gapPitchMm;
+  // One gap value {rows, pt|mm} -> canonical {rows, mm}. "mm"
+  // wins when both are present; a legacy "pt" converts at gapK.
+  // The offset bound is the historical ±400 pt, expressed at this
+  // state's scale (|mm x gapK| <= 400). mm keeps FULL precision
+  // (no rounding): the renderer converts back with the same gapK,
+  // so a migrated value returns to its exact pt and the chart
+  // renders byte-identically; the editor displays 2 decimals.
+  const canonGap = (g, path) => {
+    const rows = g.rows ?? 0;
+    if (!Number.isInteger(rows) || rows < 0 || rows > 99)
+      errs.push(`${path}.rows" must be an integer 0-99.`);
+    let mm = 0;
+    if (g.mm != null) {
+      if (typeof g.mm !== "number" || !Number.isFinite(g.mm) ||
+          Math.abs(g.mm * gapK) > 400.001)
+        errs.push(`${path}.mm" must be a number whose chart size stays within ±400 pt.`);
+      else mm = g.mm || 0;
+    } else if (g.pt != null) {
+      if (typeof g.pt !== "number" || !Number.isFinite(g.pt) ||
+          Math.abs(g.pt) > 400)
+        errs.push(`${path}.pt" must be a number within ±400.`);
+      else mm = g.pt / gapK || 0;
+    }
+    return { rows: Number.isInteger(rows) && rows >= 0 && rows <= 99 ? rows : 0, mm };
+  };
+
   // pins
   const pins = [];
   if (!Array.isArray(input.pins) || !input.pins.length)
@@ -444,53 +484,35 @@ export function canonicalizeState(input) {
       });
       const out = { n: pin.n, rows: rows.length ? rows : [[]] };
       // Gap before this pin (image-mode alignment): whole skipped
-      // rows + a pt fine trim, cumulative down the pin's side.
+      // rows + an mm fine trim, cumulative down the pin's side.
       // Zero/absent = no gap; the object is omitted when both are 0.
       if (pin.gap != null) {
-        if (!isObj(pin.gap)) errs.push(`Pin ${pin.n}: "gap" must be an object {rows, pt}.`);
+        if (!isObj(pin.gap)) errs.push(`Pin ${pin.n}: "gap" must be an object {rows, mm}.`);
         else {
-          const rows = pin.gap.rows ?? 0, pt = pin.gap.pt ?? 0;
-          if (!Number.isInteger(rows) || rows < 0 || rows > 99)
-            errs.push(`Pin ${pin.n}: "gap.rows" must be an integer 0-99.`);
-          if (typeof pt !== "number" || !Number.isFinite(pt) || Math.abs(pt) > 400)
-            errs.push(`Pin ${pin.n}: "gap.pt" must be a number within ±400.`);
-          if ((rows || pt) && Number.isInteger(rows) && Math.abs(pt) <= 400)
-            out.gap = { rows: rows || 0, pt: Math.round(pt * 10) / 10 || 0 };
+          const g = canonGap(pin.gap, `Pin ${pin.n}: "gap`);
+          if (g.rows || g.mm) out.gap = g;
         }
       }
       // Total gap override (editor's single-total model): replaces
       // the package built-in gap + user gap for this pin. Kept even
       // at 0/0 — zero is how a built-in gap is suppressed per pin.
       if (pin.gapSet != null) {
-        if (!isObj(pin.gapSet)) errs.push(`Pin ${pin.n}: "gapSet" must be an object {rows, pt}.`);
-        else {
-          const rows = pin.gapSet.rows ?? 0, pt = pin.gapSet.pt ?? 0;
-          if (!Number.isInteger(rows) || rows < 0 || rows > 99)
-            errs.push(`Pin ${pin.n}: "gapSet.rows" must be an integer 0-99.`);
-          if (typeof pt !== "number" || !Number.isFinite(pt) || Math.abs(pt) > 400)
-            errs.push(`Pin ${pin.n}: "gapSet.pt" must be a number within ±400.`);
-          if (Number.isInteger(rows) && Math.abs(pt) <= 400)
-            out.gapSet = { rows: rows || 0, pt: Math.round(pt * 10) / 10 || 0 };
-        }
+        if (!isObj(pin.gapSet)) errs.push(`Pin ${pin.n}: "gapSet" must be an object {rows, mm}.`);
+        else out.gapSet = canonGap(pin.gapSet, `Pin ${pin.n}: "gapSet`);
       }
       // Independent extra gap rows before this pin (duplicated
-      // gap cards): each entry is its own {rows, pt}; the chart
-      // sums them with the main gap above (see effGap). Zero
-      // entries are dropped — an extra gap of 0/0 is no gap.
+      // gap cards): each entry is its own {rows, mm}; the chart
+      // sums them with the main gap above (see gapMM in data.js).
+      // Zero entries are dropped — an extra gap of 0/0 is no gap.
       if (pin.gapList != null) {
         if (!Array.isArray(pin.gapList))
-          errs.push(`Pin ${pin.n}: "gapList" must be an array of {rows, pt}.`);
+          errs.push(`Pin ${pin.n}: "gapList" must be an array of {rows, mm}.`);
         else {
           const list = [];
           pin.gapList.forEach((g, gi) => {
-            if (!isObj(g)) { errs.push(`Pin ${pin.n}: "gapList[${gi}]" must be an object {rows, pt}.`); return; }
-            const rows = g.rows ?? 0, pt = g.pt ?? 0;
-            if (!Number.isInteger(rows) || rows < 0 || rows > 99)
-              errs.push(`Pin ${pin.n}: "gapList[${gi}].rows" must be an integer 0-99.`);
-            if (typeof pt !== "number" || !Number.isFinite(pt) || Math.abs(pt) > 400)
-              errs.push(`Pin ${pin.n}: "gapList[${gi}].pt" must be a number within ±400.`);
-            if ((rows || pt) && Number.isInteger(rows) && Math.abs(pt) <= 400)
-              list.push({ rows: rows || 0, pt: Math.round(pt * 10) / 10 || 0 });
+            if (!isObj(g)) { errs.push(`Pin ${pin.n}: "gapList[${gi}]" must be an object {rows, mm}.`); return; }
+            const c = canonGap(g, `Pin ${pin.n}: "gapList[${gi}]`);
+            if (c.rows || c.mm) list.push(c);
           });
           if (list.length) out.gapList = list;
         }
@@ -536,21 +558,20 @@ export function canonicalizeState(input) {
   }
 
   // Trailing gaps: a gap BELOW the last pin of a side (Shift+Enter
-  // on the side's last row). [left, right], each {rows, pt} or
+  // on the side's last row). [left, right], each {rows, mm} or
   // null; the field is omitted when neither side has one.
   let gapEnd;
   if (input.gapEnd != null) {
     const ge = input.gapEnd;
-    const one = t => t == null ? null
-      : isObj(t) && Number.isInteger(t.rows) && t.rows >= 0 && t.rows <= 99 &&
-        typeof t.pt === "number" && Number.isFinite(t.pt) &&
-        Math.abs(t.pt) <= 400
-        ? (t.rows || t.pt ? { rows: t.rows, pt: t.pt } : null) : undefined;
     if (!Array.isArray(ge) || ge.length !== 2 ||
-        one(ge[0]) === undefined || one(ge[1]) === undefined)
-      errs.push('"gapEnd" must be [{rows, pt} | null, {rows, pt} | null] (Left, Right).');
-    else if (one(ge[0]) || one(ge[1]))
-      gapEnd = [one(ge[0]), one(ge[1])];
+        ge.some(t => t != null && !isObj(t)))
+      errs.push('"gapEnd" must be [{rows, mm} | null, {rows, mm} | null] (Left, Right).');
+    else {
+      const ends = ge.map((t, i) => t == null ? null
+        : canonGap(t, `"gapEnd[${i}]`));
+      if (ends.some(t => t && (t.rows || t.mm)))
+        gapEnd = ends.map(t => t && (t.rows || t.mm) ? t : null);
+    }
   }
 
   const state = {
@@ -662,10 +683,12 @@ export function fromJsonV1(obj) {
     unknownKeys(s, ["name", "bg", "fg"], `sets[${i}]`, errs));
   if (Array.isArray(obj.pins)) obj.pins.forEach((pin, pi) => {
     unknownKeys(pin, ["n", "rows", "gap", "num", "gapSet", "gapList"], `pins[${pi}]`, errs);
-    unknownKeys(pin?.gap, ["rows", "pt"], `pins[${pi}].gap`, errs);
-    unknownKeys(pin?.gapSet, ["rows", "pt"], `pins[${pi}].gapSet`, errs);
+    // "pt" stays an accepted input key: it is the legacy gap unit,
+    // converted to mm by canonicalizeState (never emitted).
+    unknownKeys(pin?.gap, ["rows", "mm", "pt"], `pins[${pi}].gap`, errs);
+    unknownKeys(pin?.gapSet, ["rows", "mm", "pt"], `pins[${pi}].gapSet`, errs);
     (pin?.gapList || []).forEach((g, gi) =>
-      unknownKeys(g, ["rows", "pt"], `pins[${pi}].gapList[${gi}]`, errs));
+      unknownKeys(g, ["rows", "mm", "pt"], `pins[${pi}].gapList[${gi}]`, errs));
     if (Array.isArray(pin?.rows)) pin.rows.forEach((row, ri) => {
       if (Array.isArray(row)) row.forEach((b, bi) => {
         unknownKeys(b, ["label", "cat", "kind", "badge", "comment", "spacer", "badgeSpacer"],

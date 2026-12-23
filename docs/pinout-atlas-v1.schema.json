@@ -134,7 +134,7 @@
             "type": "array"
           },
           "gap": {
-            "description": "Gap before this pin in the two-sided arrangement: whole rows + pt trim, cumulative down its side.",
+            "description": "Gap before this pin in the two-sided arrangement: whole rows + mm trim, cumulative down its side. The mm trim converts to chart pt at the part's pitch scale (k = pair pitch / pitch); its chart size stays within ±400 pt. Legacy {rows, pt} inputs are accepted by the loader and converted to mm.",
             "type": "object",
             "additionalProperties": false,
             "properties": {
@@ -143,10 +143,8 @@
                 "minimum": 0,
                 "maximum": 99
               },
-              "pt": {
-                "type": "number",
-                "minimum": -400,
-                "maximum": 400
+              "mm": {
+                "type": "number"
               }
             }
           },
