@@ -1,7 +1,7 @@
 import { PACKAGES, pkgById, epOf, DEFAULT_SETS, GENERIC_EXAMPLE, blankExample, activePins, pkgPinCount, effGap } from "./data.js";
 import { renderSVG, renderPackagePreview, editorSides, pkgOf, LEAD_COLORS, PKG_COLORS, MARKING_COLORS } from "./render.js";
 import { encodeState, decodeState } from "./codec.js";
-import { canonicalizeState, jsonV1Text, parseJsonV1, migrateLegacyState, DEFAULT_SPACING, headerPreset } from "./format.js";
+import { canonicalizeState, jsonV1Text, parseJsonV1, migrateLegacyState, DEFAULT_SPACING, headerPreset, parseNumText, fmtNum, stepNumText } from "./format.js";
 import { THEMES } from "./themes.js";
 import { brandGroup, brandWidth } from "./brand.js";
 
@@ -9,7 +9,15 @@ const $ = id => document.getElementById(id);
 const DD_SVG = `<svg class="ddSvg" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 9l7 7 7-7"/></svg>`;
 /* Unified controls v9: [value | stacked +/- | unit]. Stack hidden
    idle, instant on hover/focus; buttons step the input itself and
-   fire input/change so existing listeners update the chart live. */
+   fire input/change so existing listeners update the chart live.
+   Stepping rewrites the TEXT with stepNumText (decimal-exact, works
+   from intermediate text) instead of native stepUp/stepDown, whose
+   result the old parse-on-input handlers then mangled. */
+const stepFieldBy = (input, dir) => {
+  input.value = stepNumText(input.value, parseFloat(input.step) || 1, dir);
+  input.dispatchEvent(new Event("input", { bubbles: true }));
+  input.dispatchEvent(new Event("change", { bubbles: true }));
+};
 function makeNumCtl(input, unit, tag) {
   const wrap = document.createElement("span"); wrap.className = "numCtl";
   if (tag) { const t = document.createElement("span"); t.className = "tag";
@@ -19,9 +27,7 @@ function makeNumCtl(input, unit, tag) {
     const b = document.createElement("button"); b.type = "button"; b.textContent = label;
     b.setAttribute("aria-label", (dir < 0 ? "Decrease " : "Increase ") +
       (input.getAttribute("aria-label") || "value"));
-    b.addEventListener("click", () => { dir < 0 ? input.stepDown() : input.stepUp();
-      input.dispatchEvent(new Event("input", { bubbles: true }));
-      input.dispatchEvent(new Event("change", { bubbles: true })); });
+    b.addEventListener("click", () => stepFieldBy(input, dir));
     arrows.appendChild(b);
   }
   wrap.append(input, arrows);
@@ -47,9 +53,7 @@ function wrapLayoutNums() {
       b.innerHTML = `<svg width="8" height="8" viewBox="0 0 8 8" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="${dir > 0 ? "M4 1v6M1 4h6" : "M1 4h6"}"/></svg>`;
       b.setAttribute("aria-label", (dir < 0 ? "Decrease " : "Increase ") +
         (input.getAttribute("aria-label") || "value"));
-      b.addEventListener("click", () => { dir < 0 ? input.stepDown() : input.stepUp();
-        input.dispatchEvent(new Event("input", { bubbles: true }));
-        input.dispatchEvent(new Event("change", { bubbles: true })); });
+      b.addEventListener("click", () => stepFieldBy(input, dir));
       stack.appendChild(b);
     }
     wrap.appendChild(stack);
@@ -2296,14 +2300,21 @@ function syncCustomPkg() {
     if (state.pins.filter(x => x.n !== 0).length < state.pkgCustom.pins)
       resizePins(state.pkgCustom.pins);
     cpAuto();
-    $("cpPins").value = state.pkgCustom.pins;
+    // Never rewrite the field the user is typing in: putting the
+    // model value back mid-type ate the decimal point ("2." -> "2")
+    // and jumped the caret, mangling 2.54 into 254. The focused
+    // field keeps the user's text; it is resynced on commit
+    // (change) or by any later sync once focus has left.
+    const put = (id, v) => { const el = $(id);
+      if (document.activeElement !== el) el.value = fmtNum(v); };
+    put("cpPins", state.pkgCustom.pins);
     $("cpPins").step = ["QFN","QFP"].includes(state.pkgCustom.type) ? 4 : 2;
     $("cpPins").min = ["QFN","QFP"].includes(state.pkgCustom.type) ? 8 : 4;
-    $("cpBodyW").value = state.pkgCustom.bodyW;
-    $("cpBodyL").value = state.pkgCustom.bodyL;
-    $("cpSpan").value = state.pkgCustom.span;
-    $("cpPitch").value = state.pkgCustom.pitch;
-    $("cpLead").value = state.pkgCustom.lead;
+    put("cpBodyW", state.pkgCustom.bodyW);
+    put("cpBodyL", state.pkgCustom.bodyL);
+    put("cpSpan", state.pkgCustom.span);
+    put("cpPitch", state.pkgCustom.pitch);
+    put("cpLead", state.pkgCustom.lead);
     syncImgFields(state.pkgCustom.type === "IMG");
     // Switching to Image may have defaulted the package colour to
     // Transparent above — refresh the colour zones to match.
@@ -2791,16 +2802,30 @@ $("pkg").addEventListener("change", e => {
   if (state.pkg !== "Custom") resizePins(pkgById(state.pkg).pins);
   syncCustomPkg(); syncHeaderCfg(); syncEpControls(); buildPins(); render();
 });
-for (const [id, key] of [["cpPins","pins"],["cpBodyW","bodyW"],["cpBodyL","bodyL"],
+$("cpPins").addEventListener("input", e => { // integer count: unchanged behaviour
+  state.pkgCustom.pins = +e.target.value || 0;
+  state.pkgCustom.pins = snapPins(state.pkgCustom.pins, state.pkgCustom.type);
+  resizePins(state.pkgCustom.pins); buildPins();
+  syncCustomPkg(); render();
+});
+/* Float fields: apply COMPLETE numbers live (chart follows the
+   typing), HOLD the model on intermediate text ("", "-", "2.") —
+   never write 0 into it — and let syncCustomPkg's focus guard keep
+   the typed text intact. Commit (change: blur / Enter / stepper)
+   resyncs the field from the model, so invalid or cleared text
+   reverts cleanly instead of sticking. */
+for (const [id, key] of [["cpBodyW","bodyW"],["cpBodyL","bodyL"],
                          ["cpSpan","span"],["cpPitch","pitch"],["cpLead","lead"]])
   $(id).addEventListener("input", e => {
-    state.pkgCustom[key] = +e.target.value || 0;
+    const v = parseNumText(e.target.value);
+    if (v === null) return; // intermediate text: hold
+    state.pkgCustom[key] = v;
     if (CP_AUTO_KEYS.includes(key)) // typed = yours, no longer auto
       state.pkgCustom.auto = (state.pkgCustom.auto || []).filter(k => k !== key);
-    if (key === "pins") { state.pkgCustom.pins = snapPins(state.pkgCustom.pins, state.pkgCustom.type);
-      resizePins(state.pkgCustom.pins); buildPins(); }
     syncCustomPkg(); render();
   });
+for (const id of ["cpPins","cpBodyW","cpBodyL","cpSpan","cpPitch","cpLead"])
+  $(id).addEventListener("change", () => { syncCustomPkg(); render(); });
 
 document.querySelectorAll("[data-auto-key]").forEach(b =>
   b.addEventListener("click", () => {
@@ -2835,13 +2860,23 @@ $("footSlider").addEventListener("input", e => {
   (state.style = state.style || {}).footW = +e.target.value; render(); });
 $("footAuto").addEventListener("click", () => {
   if (state.style) delete state.style.footW; render(); });
-document.querySelectorAll("[data-sp]").forEach(inp => inp.addEventListener("input", () => {
-  const st = state.style = state.style || {};
-  st.spacing = { ...DEFAULT_SPACING, ...(st.spacing || {}) };
-  const v = parseFloat(inp.value) || 0, key = inp.dataset.sp;
-  st.spacing[key] = v;
-  if (key === "side") $("spMirror").textContent = v; // side margin mirrored
-  render(); }));
+document.querySelectorAll("[data-sp]").forEach(inp => {
+  inp.addEventListener("input", () => {
+    const v = parseNumText(inp.value);
+    if (v === null) return; // intermediate text: hold, don't zero the spacing
+    const st = state.style = state.style || {};
+    st.spacing = { ...DEFAULT_SPACING, ...(st.spacing || {}) };
+    st.spacing[inp.dataset.sp] = v;
+    if (inp.dataset.sp === "side") $("spMirror").textContent = v; // side margin mirrored
+    render(); });
+  // Commit: refill from the model so cleared/invalid text reverts.
+  inp.addEventListener("change", () => {
+    if (document.activeElement === inp) return;
+    const sp = { ...DEFAULT_SPACING, ...(state.style?.spacing || {}) };
+    inp.value = fmtNum(sp[inp.dataset.sp]);
+    if (inp.dataset.sp === "side") $("spMirror").textContent = sp.side;
+  });
+});
 for (const [id, key] of [["chipW","chipW"],["chipH","chipH"]])
   $(id).addEventListener("input", e => {
     (state.style = state.style || {})[key] = +e.target.value || undefined; render(); });
@@ -3508,11 +3543,17 @@ $("hdrPerRow").addEventListener("input", e =>
 $("hdrPitchMm").addEventListener("input", e => {
   // Pitch is the one driver: editing it re-derives every preset
   // dimension (head/slot/strip/post/socket height), as the old
-  // pitch preset dropdown did.
-  const v = +e.target.value; if (v > 0) updateHeader({ pitch: v }, true); });
+  // pitch preset dropdown did. Complete numbers only: intermediate
+  // text ("2.") holds instead of re-deriving from a half-typed 2.
+  const v = parseNumText(e.target.value);
+  if (v !== null && v > 0) updateHeader({ pitch: v }, true); });
 $("hdrLead").addEventListener("input", e => {
-  const v = +e.target.value; if (!(v > 0)) return;
+  const v = parseNumText(e.target.value); if (v === null || !(v > 0)) return;
   updateHeader(state.pkgCustom.header.kind === "socket" ? { slot: v } : { head: v }); });
+// Commit resync: a cleared/invalid field refills from the model
+// (syncHeaderCfg already skips the focused field while typing).
+for (const id of ["hdrPitchMm", "hdrLead"])
+  $(id).addEventListener("change", () => syncHeaderCfg());
 document.querySelectorAll("[data-hdr-numbering]").forEach(b =>
   b.addEventListener("click", () => updateHeader({ numbering: b.dataset.hdrNumbering })));
 
@@ -3634,30 +3675,46 @@ $("imgFile").addEventListener("change", async e => {
   } catch (err) { $("status").textContent = "Image upload failed: " + err.message; }
 });
 for (const [id, key, num] of [["imgMarking","marking"],
-    ["imgRotate","rotate",1],["imgOpacity","opacity",1]])
+    ["imgRotate","rotate",1]])
   $(id).addEventListener("input", e =>
     updateImage({ [key]: num ? +e.target.value : e.target.value }));
+/* Opacity is a typed float: complete numbers only. The old handler
+   wrote +value on every keystroke, so clearing the field silently
+   set opacity 0 (invisible image) and "0." flickered the image off
+   mid-type. Commit resyncs the field from the model. */
+$("imgOpacity").addEventListener("input", e => {
+  const v = parseNumText(e.target.value);
+  if (v !== null) updateImage({ opacity: v });
+});
+$("imgOpacity").addEventListener("change", () => syncImageCfg());
 /* Precise image controls: Scale % (slider + field) and Move X/Y in
    pt (chart units, math coordinates: +X right, +Y up). Steppers
    step 1 (the field's step), Shift+arrow steps 10. Drag on the
    photo and wheel-over-photo write back here. */
 $("imgScalePct").addEventListener("input", e => {
-  const v = +e.target.value;
-  if (v > 0) updateImage({ scale: Math.min(4, Math.max(0.1, v / 100)) });
+  const v = parseNumText(e.target.value);
+  if (v !== null && v > 0) updateImage({ scale: Math.min(4, Math.max(0.1, v / 100)) });
 });
+$("imgScalePct").addEventListener("change", () => syncImageCfg());
 $("imgScaleRange").addEventListener("input", e =>
   updateImage({ scale: Math.min(4, Math.max(0.1, (+e.target.value || 100) / 100)) }));
-for (const [id, key] of [["imgPtX", "ptX"], ["imgPtY", "ptY"]])
+for (const [id, key] of [["imgPtX", "ptX"], ["imgPtY", "ptY"]]) {
   $(id).addEventListener("input", e => {
-    const v = Math.round(+e.target.value || 0);
-    updateImage({ [key]: Math.max(-4000, Math.min(4000, v)) });
+    // Complete numbers only: a lone "-" used to write 0 to the
+    // model (the image jumped) before the digits arrived.
+    const v = parseNumText(e.target.value);
+    if (v === null) return;
+    updateImage({ [key]: Math.max(-4000, Math.min(4000, Math.round(v))) });
   });
+  $(id).addEventListener("change", () => syncImageCfg());
+}
 for (const id of ["imgPtX", "imgPtY", "imgScalePct"])
   $(id).addEventListener("keydown", e => {
     if (!e.shiftKey || (e.key !== "ArrowUp" && e.key !== "ArrowDown")) return;
     e.preventDefault(); e.stopPropagation();
-    const step = (e.key === "ArrowUp" ? 10 : -10) * (+e.target.step || 1);
-    e.target.value = (+e.target.value || 0) + step;
+    const dir = e.key === "ArrowUp" ? 1 : -1;
+    e.target.value = stepNumText(e.target.value,
+      10 * (parseFloat(e.target.step) || 1), dir);
     e.target.dispatchEvent(new Event("input", { bubbles: true }));
   });
 $("imgReset").addEventListener("click", () =>

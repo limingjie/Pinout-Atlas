@@ -2,7 +2,7 @@
 import assert from "node:assert";
 import fs from "node:fs";
 import { GENERIC_EXAMPLE, blankExample, PACKAGES, DEFAULT_SETS, blankPart, epOf, pkgById, chartSides, effGap } from "../js/data.js";
-import { canonicalizeState, toJsonV1, jsonV1Text, parseJsonV1, fromJsonV1, migrateLegacyState } from "../js/format.js";
+import { canonicalizeState, toJsonV1, jsonV1Text, parseJsonV1, fromJsonV1, migrateLegacyState, parseNumText, fmtNum, stepNumText } from "../js/format.js";
 // Examples are standalone JSON (the submission format); tests load the
 // same files the site loads, so a broken submission fails here.
 const EXAMPLE_INDEX = JSON.parse(fs.readFileSync(new URL("../examples/index.json", import.meta.url), "utf8"));
@@ -2345,6 +2345,51 @@ await test("bundle: overlay Rotate in 45-degree steps", () => {
   assert.equal(mk(30).image.rotate, 0, "non-45-multiple falls back to 0");
   assert(renderSVG(mk(45)).includes("rotate(45 "), "SVG carries rotate(45)");
   assert.equal(unpack(pack(mk(315))).image.rotate, 315, "share link keeps 315");
+});
+
+await test("bundle: float number inputs — tolerant parse, no mid-type rewrite", () => {
+  // The parser: complete numbers parse, intermediate typing states hold.
+  for (const [t, v] of [["2.54", 2.54], ["75.7", 75.7], ["0.64", 0.64],
+      ["-40", -40], [".5", 0.5], ["+3", 3], ["0", 0], [" 2.54 ", 2.54],
+      ["1e3", 1000]])
+    assert.equal(parseNumText(t), v, "parses " + JSON.stringify(t));
+  for (const t of ["", "-", "+", ".", "2.", "-.", "abc", "1.2.3", "NaN", "Infinity"])
+    assert.equal(parseNumText(t), null, "holds " + JSON.stringify(t));
+  // The exact keystroke trails that used to mangle: every prefix of a
+  // decimal either parses to itself or holds (null) — never to a
+  // different number (2.54 -> 254, 75.7 -> 775, 0.64 -> 640).
+  const trail = s => [...s].map((_, i) => parseNumText(s.slice(0, i + 1)));
+  assert.deepEqual(trail("2.54"), [2, null, 2.5, 2.54], "pitch trail");
+  assert.deepEqual(trail("75.7"), [7, 75, null, 75.7], "body length trail");
+  assert.deepEqual(trail("0.64"), [0, null, 0.6, 0.64], "lead trail");
+  assert.deepEqual(trail("-40"), [null, -4, -40], "negative trail holds on '-'");
+  // Formatting: no FP tails in field text.
+  assert.equal(fmtNum(2.54), "2.54");
+  assert.equal(fmtNum(0.1 + 0.2), "0.3", "FP tail rounded away");
+  assert.equal(fmtNum(-40), "-40");
+  assert.equal(fmtNum(75.7), "75.7");
+  // Steppers: decimal-exact, and they start from the fallback when
+  // the text is intermediate instead of mangling it.
+  assert.equal(stepNumText("2.54", 0.05, 1), "2.59");
+  assert.equal(stepNumText("2.59", 0.05, 1), "2.64");
+  assert.equal(stepNumText("0.64", 0.01, 1), "0.65");
+  assert.equal(stepNumText("0.1", 0.1, 1), "0.2");
+  assert.equal(stepNumText("0.2", 0.1, 1), "0.3", "no 0.30000000000000004");
+  assert.equal(stepNumText("2.", 0.05, -1, 2.54), "2.49", "intermediate text steps from the model value");
+  assert.equal(stepNumText("", 5, 1, 0), "5");
+  assert.equal(stepNumText("150", 1, 1), "151");
+  // Wiring (source asserts): the shared pattern is what the fields use.
+  const app = fs.readFileSync(new URL("../js/app.js", import.meta.url), "utf8");
+  assert(!app.includes("input.stepUp()") && !app.includes("input.stepDown()"),
+    "steppers no longer use native stepUp/stepDown");
+  assert(app.includes("stepNumText(input.value"), "numCtl steppers step the text decimal-exactly");
+  assert(app.includes("if (document.activeElement !== el) el.value = fmtNum(v);"),
+    "syncCustomPkg never rewrites the focused field");
+  assert(app.includes('const v = parseNumText(e.target.value);\n    if (v === null) return; // intermediate text: hold'),
+    "custom-package floats hold on intermediate text");
+  assert(app.includes('$("imgOpacity").addEventListener("input"'), "opacity has its own tolerant handler");
+  assert(!app.includes('["imgOpacity","opacity",1]]'),
+    "opacity left the write-on-every-keystroke loop");
 });
 
 console.log(`\n${passed} passed, ${failed} failed`);

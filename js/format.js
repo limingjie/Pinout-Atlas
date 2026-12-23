@@ -30,6 +30,39 @@ export const headerPreset = pitch => HEADER_PRESETS[String(pitch)] ||
   { head: +(pitch*.25).toFixed(2), slot: +(pitch*.28).toFixed(2), stripW: pitch,
     stripH: 2.5, post: 6.0, socketH: 8.5 };
 export const CUSTOM_AUTO_KEYS = ["bodyW", "bodyL", "span", "pitch", "lead"];
+// Number-field text handling (2026-12-23): ONE tolerant parser for
+// every decimal input in the editor. The old handlers parsed with
+// +value || 0 on every keystroke and the sync functions rewrote the
+// field from the model, so typing "2.54" ate the dot at "2." and the
+// value landed as 254 (pitch), 775 (75.7 mm), 640 (0.64 mm) — and a
+// cleared field forced 0 into the model. Now: parseNumText returns
+// the value only for a COMPLETE number ("2.54", "-40", ".5"); the
+// intermediate text a user passes through while typing ("", "-",
+// "2.", ".") returns null, and callers HOLD the model (and never
+// rewrite the focused field) until the text completes or commits.
+export function parseNumText(t) {
+  t = String(t ?? "").trim();
+  if (!/^[+-]?(\d+(\.\d+)?|\.\d+)([eE][+-]?\d+)?$/.test(t)) return null;
+  const v = Number(t);
+  return Number.isFinite(v) ? v : null;
+}
+// Model value -> field text: shortest round-trip with FP tails
+// (0.30000000000000004) rounded away at 1e-10.
+export function fmtNum(v) {
+  if (!Number.isFinite(v)) return "";
+  return String(Math.round(v * 1e10) / 1e10);
+}
+// Step a field's TEXT by its step with decimal-exact arithmetic, so
+// the +/- steppers never produce 2.5900000000000003 and work from
+// intermediate text too (unparseable text starts from the fallback,
+// normally the current model value).
+export function stepNumText(text, step, dir, fallback = 0) {
+  const cur = parseNumText(text);
+  const base = cur !== null ? cur : (Number.isFinite(fallback) ? fallback : 0);
+  const dec = s => { const p = String(s).split(".")[1]; return p ? p.length : 0; };
+  const f = 10 ** Math.max(dec(base), dec(step));
+  return fmtNum(Math.round((base + dir * step) * f) / f);
+}
 const FONT_KEYS = ["title", "subtitle", "block", "spec", "silk"];
 const META_KEYS = ["author", "source", "license", "notes"];
 const BADGE_CAT = { IO: "GPIO", A: "ADC", "5V": "Power", P: "Power", G: "Ground" };
