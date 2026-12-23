@@ -1914,12 +1914,13 @@ function cpAuto() {
 }
 function syncCustomPkg() {
   const custom = state.pkg === "Custom";
-  const isHdr = custom && state.pkgCustom?.type === "HDR";
-  $("customPkg").hidden = !custom || isHdr;
-  if (isHdr) return;
-  if (custom) {
+  // Convert a stale pkgCustom shape BEFORE deciding which field group
+  // shows: after leaving a Header custom, pkgCustom.type is still "HDR",
+  // and computing isHdr from it hid the standard fields forever and
+  // skipped this conversion (the early return below).
+  if (custom && state.pkgCustom) {
     const shape = ({DIP:"DIP",QFN:"QFN",SOT:"SOT",LQFP:"QFP",TQFP:"QFP",Header:"HDR",Image:"IMG"})[$("pkgType").value] || "SOIC";
-    if (state.pkgCustom && state.pkgCustom.type !== shape) {
+    if (state.pkgCustom.type !== shape) {
       state.pkgCustom.type = shape;
       const f = CP_FAMILY[shape];
       state.pkgCustom.pitch = f.pitch; state.pkgCustom.lead = f.lead;
@@ -1927,6 +1928,11 @@ function syncCustomPkg() {
       state.pkgCustom.pins = snapPins(state.pkgCustom.pins, shape);
       resizePins(state.pkgCustom.pins);
     }
+  }
+  const isHdr = custom && state.pkgCustom?.type === "HDR";
+  $("customPkg").hidden = !custom || isHdr;
+  if (isHdr) return;
+  if (custom) {
     if (!state.pkgCustom) { // seed from the package being customized, pin 0 excluded
       const p = pkgById(prevPkg || "SOP-8"), _n = s => parseFloat(String(s).match(/[\d.]+/)?.[0] || 0);
       const nums = String(p.body).match(/[\d.]+/g).map(Number);
@@ -2351,7 +2357,7 @@ $("pkg").addEventListener("change", e => {
   // flag; canonicalizeState enforces the same on save/share.
   if (state.ep && !currentEp() && !state.pins.some(p => p.n === 0)) state.ep = false;
   if (state.pkg !== "Custom") resizePins(pkgById(state.pkg).pins);
-  syncCustomPkg(); syncEpControls(); buildPins(); render();
+  syncCustomPkg(); syncHeaderCfg(); syncEpControls(); buildPins(); render();
 });
 for (const [id, key] of [["cpPins","pins"],["cpBodyW","bodyW"],["cpBodyL","bodyL"],
                          ["cpSpan","span"],["cpPitch","pitch"],["cpLead","lead"]])

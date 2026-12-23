@@ -1677,5 +1677,28 @@ await test("bundle: Image Overlay is its own section (out of Package)", () => {
     "help text + chip sync for the new section");
 });
 
+await test("bundle: header fields show ONLY for Header packages", () => {
+  const js = fs.readFileSync(new URL("../js/app.js", import.meta.url), "utf8");
+  // Exact repro (Mingjie): Custom Header -> DIP left the header options
+  // on screen. The pkg change handler must re-sync the header section on
+  // EVERY branch, not just the header one.
+  assert(js.includes('syncCustomPkg(); syncHeaderCfg(); syncEpControls(); buildPins(); render();\n});'),
+    "pkg change handler syncs headerCfg on the non-header branch too");
+  // syncCustomPkg must convert a stale pkgCustom shape before computing
+  // isHdr: a leftover type "HDR" hid the standard grouped fields forever
+  const sync = js.slice(js.indexOf("function syncCustomPkg()"),
+    js.indexOf("function syncCustomPkg()") + 2600);
+  assert(sync.indexOf("state.pkgCustom.type !== shape") > -1 &&
+    sync.indexOf("state.pkgCustom.type !== shape") < sync.indexOf("const isHdr"),
+    "shape conversion runs before the isHdr decision in syncCustomPkg");
+  // headerCfg visibility itself stays gated on Custom + HDR + header data
+  assert(js.includes('$("headerCfg").hidden = !(state.pkg === "Custom" && state.pkgCustom?.type === "HDR" && h);'),
+    "headerCfg gated on Custom/HDR only");
+  // Image custom uses the standard grouped fields (not header fields):
+  // syncCustomPkg hides customPkg only for HDR, and IMG has a CP_FAMILY
+  assert(js.includes("IMG:{bodyW:50,span:50,margin:2.5,pitch:2.54,lead:0.64}"),
+    "IMG has standard custom-package geometry like IC packages");
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
