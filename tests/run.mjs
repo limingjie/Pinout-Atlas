@@ -3001,5 +3001,45 @@ await test("bundle: overlay Stretch/Custom fill the BODY box on 4-sided packages
     "DIP Stretch box = body box (unchanged)");
 });
 
+await test("bundle: package preview 50/50, raised height cap, photo in Image preview", async () => {
+  const css = fs.readFileSync(new URL("../css/style.css", import.meta.url), "utf8");
+  // 50/50 columns on desktop and in the <=520px media query; the row
+  // rule explicitly un-caps the preview width
+  assert(css.includes(".pkgPreviewRow{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr)"),
+    "preview row is 50/50");
+  assert(css.includes(".pkgPreviewRow #pkgPreview{margin:0!important;width:auto;max-width:none}"),
+    "row rule sets max-width:none");
+  const mq = css.slice(css.indexOf("@media(max-width:520px)"));
+  assert(mq.includes(".pkgPreviewRow{margin-left:0;grid-template-columns:minmax(0,1fr) minmax(0,1fr)}"),
+    "phone preview row is 50/50 too");
+  // height cap raised 190 -> 260 so a square QFN-28 is not capped at
+  // the widest half column (194px -> ~223px natural), while tall
+  // narrow packages stay bounded
+  assert(css.includes(".pkgPreviewRow #pkgPreview svg{width:100%;height:auto;max-height:260px}"),
+    "preview svg height cap is 260px");
+  assert(!css.includes("max-height:190px"), "old 190px cap gone");
+  // legacy bare #pkgPreview rules no longer carry the 170px cap
+  assert(!/#pkgPreview\{[^}]*max-width:170px/.test(css),
+    "no bare #pkgPreview rule carries max-width:170px");
+  assert(!css.includes("max-width:150px"), "old 150px preview cap gone");
+  // Image type: the preview embeds the part's photo (clipped to the
+  // body rect); a package without a photo gains no <image>
+  const imgState = canonicalizeState({ part: "Board", pkg: "Custom",
+    pkgCustom: { pins: 4, bodyW: 53.4, bodyL: 68.6, span: 53.4, pitch: 2.54,
+      lead: 0.64, type: "IMG" },
+    pins: [1, 2, 3, 4].map(n => ({ n, rows: [[{ label: "P" + n, cat: "GPIO" }]] })),
+    sets: [], image: { data: "data:image/webp;base64,AAAA", name: "board.webp" } });
+  const prev = renderPackagePreview(imgState);
+  assert(prev.includes("<image") && prev.includes('href="data:image/webp;base64,AAAA"'),
+    "IMG preview shows the photo");
+  assert(prev.includes('id="pkgPrevClip"'), "preview photo clipped to the body rect");
+  const noPhoto = canonicalizeState({ ...imgState, image: null });
+  assert(!renderPackagePreview(noPhoto).includes("<image"),
+    "IMG preview without a photo has no <image>");
+  const dip = canonicalizeState(structuredClone(byPart("LM358")));
+  assert(!renderPackagePreview(dip).includes("<image"),
+    "non-IMG preview unchanged (no <image>)");
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

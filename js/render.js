@@ -515,9 +515,17 @@ export function renderPackagePreview(state) {
   const pkg = pkgOf(state);
   const per = Math.max(1, Math.ceil((pkg.pins || state.pins.length) / 2));
   const box = footprintBox(pkg, pkg.id || state.pkg);
+  // Image type: the preview shows the part's photo inside the area
+  // (same imageEl area semantics as the chart), clipped to the body
+  // rectangle so the dimension lines outside it stay visible. The
+  // chart footer footprint is unchanged (no photo there).
+  const photo = pkg.img && state.image?.data
+    ? `<clipPath id="pkgPrevClip"><rect x="${box.left.toFixed(1)}" y="${box.top.toFixed(1)}" width="${box.bw.toFixed(1)}" height="${box.bh.toFixed(1)}"/></clipPath>` +
+      `<g clip-path="url(#pkgPrevClip)">${imageEl(state.image, box.left, box.top, box.bw, box.bh, true)}</g>`
+    : "";
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${box.width.toFixed(1)} ${box.height.toFixed(1)}" width="100%">` + GRAD +
     footprintGroup(pkg, pkg.id || state.pkg, per, box.left, box.top, box.S,
-      { lead:leadFill(state), pkg:pkg.img ? imgFill(state) : pkgFill(state), silk:silkFill(state) }) + "</svg>";
+      { lead:leadFill(state), pkg:pkg.img ? imgFill(state) : pkgFill(state), silk:silkFill(state) }) + photo + "</svg>";
 }
 
 const fontFamily = name => ({ mono:"ui-monospace,Menlo,Consolas,monospace",
