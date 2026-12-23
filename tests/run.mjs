@@ -1,7 +1,7 @@
 // Test harness: node tests/run.mjs  (no dependencies, Node >= 18)
 import assert from "node:assert";
 import fs from "node:fs";
-import { GENERIC_EXAMPLE, PACKAGES, DEFAULT_SETS, blankPart, epOf, pkgById, chartSides, effGap } from "../js/data.js";
+import { GENERIC_EXAMPLE, blankExample, PACKAGES, DEFAULT_SETS, blankPart, epOf, pkgById, chartSides, effGap } from "../js/data.js";
 import { canonicalizeState, toJsonV1, jsonV1Text, parseJsonV1, fromJsonV1, migrateLegacyState } from "../js/format.js";
 // Examples are standalone JSON (the submission format); tests load the
 // same files the site loads, so a broken submission fails here.
@@ -66,6 +66,32 @@ await test("website default is the EXAMPLE shown in prototypes", () => {
   assert.equal(jsonV1Text(byPart("EXAMPLE")), jsonV1Text(def));
   const app = fs.readFileSync(new URL("../js/app.js", import.meta.url), "utf8");
   assert(app.includes("load(GENERIC_EXAMPLE); // default"), "fresh load defaults to EXAMPLE");
+});
+await test("blankExample: + New blank start (EXAMPLE defaults, no sample content)", () => {
+  const s = canonicalizeState(structuredClone(blankExample()));
+  assert.equal(s.part, "", "part name cleared");
+  assert.equal(s.pkg, "SOP-8", "EXAMPLE default package");
+  assert.deepEqual(s.marking, [], "no silkscreen sample");
+  assert.equal(s.spec, "", "no spec sample line");
+  assert.equal(s.pins.length, 8, "SOP-8 pin count");
+  for (const p of s.pins) assert.deepEqual(p.rows, [[]], "every pin row empty");
+  assert.deepEqual(s.sets.map(x => x.name),
+    canonicalizeState(structuredClone(GENERIC_EXAMPLE)).sets.map(x => x.name),
+    "same default function sets as EXAMPLE");
+  for (const view of ["full", "no-remap"]) {
+    const svg = renderSVG(s, { view });
+    assert(svg.startsWith("<svg"), "svg root");
+    assert(!svg.includes("PA0") && !svg.includes("SWIO"), "no sample pin content");
+    assert(!svg.replace(/data:image\/[^"]+/g, "").includes("NaN") && !svg.includes("undefined"), "no NaN/undefined");
+  }
+  const html = fs.readFileSync(new URL("../index.html", import.meta.url), "utf8");
+  assert(html.indexOf('id="newBtn"') > -1, "nav New button exists");
+  assert(html.indexOf('id="newBtn"') < html.indexOf('id="examplesBtn"'),
+    "New button sits before Examples in the nav");
+  const app = fs.readFileSync(new URL("../js/app.js", import.meta.url), "utf8");
+  assert(app.includes("load(blankExample())"), "New loads the blank state");
+  assert(app.includes("Start a new pinout?"), "New confirm modal present");
+  assert(app.includes("can't be brought back with Undo"), "modal states Undo cannot restore");
 });
 await test("no-remap view hides dashed functions, full view shows them", () => {
   const s = canonicalizeState(structuredClone(byPart("CH32V003J4M6")));

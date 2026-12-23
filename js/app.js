@@ -1,4 +1,4 @@
-import { PACKAGES, pkgById, epOf, DEFAULT_SETS, GENERIC_EXAMPLE, activePins, pkgPinCount, effGap } from "./data.js";
+import { PACKAGES, pkgById, epOf, DEFAULT_SETS, GENERIC_EXAMPLE, blankExample, activePins, pkgPinCount, effGap } from "./data.js";
 import { renderSVG, renderPackagePreview, editorSides, pkgOf, LEAD_COLORS, PKG_COLORS, MARKING_COLORS } from "./render.js";
 import { encodeState, decodeState } from "./codec.js";
 import { canonicalizeState, jsonV1Text, parseJsonV1, migrateLegacyState, DEFAULT_SPACING, headerPreset } from "./format.js";
@@ -2512,6 +2512,62 @@ document.addEventListener("click", e => {
     }
   } catch {}
 }, true);
+/* "+ New": start a completely new design from the blank state (the
+   generic example's defaults with its sample content removed). When
+   the current draft holds work, ask first with the site modal: load()
+   resets the Undo history, so a replaced draft cannot be restored —
+   the modal says so. The untouched generic example and the blank
+   state itself count as "nothing to lose" and skip the question. */
+const designJson = s => {
+  const c = canonicalizeState(structuredClone(s)); delete c.view;
+  return JSON.stringify(c);
+};
+function startNew() {
+  load(blankExample());
+  const step = $("part").closest("details.step");
+  if (step) step.open = true;
+  $("part").focus();
+}
+function openNewConfirm() {
+  closePopup();
+  const back = document.createElement("div"); back.className = "modalBack";
+  const card = document.createElement("div"); card.className = "modalCard";
+  card.setAttribute("role", "dialog"); card.setAttribute("aria-modal", "true");
+  const h = document.createElement("h3");
+  h.textContent = "Start a new pinout?";
+  card.setAttribute("aria-label", h.textContent);
+  const note = document.createElement("p"); note.className = "modalNote";
+  note.textContent = "Your current draft will be replaced by a blank design. " +
+    "It can't be brought back with Undo — copy the share link or download " +
+    "the JSON first if you want to keep it.";
+  const btns = document.createElement("div"); btns.className = "modalBtns";
+  const cancel = document.createElement("button"); cancel.type = "button";
+  cancel.textContent = "Cancel";
+  const ok = document.createElement("button"); ok.type = "button";
+  ok.className = "primary"; ok.textContent = "Start New";
+  btns.append(cancel, ok);
+  card.append(h, note, btns); back.appendChild(card);
+  document.body.appendChild(back);
+  const close = () => {
+    back.remove(); removeEventListener("keydown", onKey, true);
+    $("newBtn")?.focus({ preventScroll: true });
+  };
+  const onKey = e => {
+    if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); close(); }
+  };
+  addEventListener("keydown", onKey, true);
+  back.addEventListener("pointerdown", e => { if (e.target === back) close(); });
+  cancel.addEventListener("click", close);
+  ok.addEventListener("click", () => { close(); startNew(); });
+  cancel.focus(); // safe default
+}
+$("newBtn").addEventListener("click", () => {
+  let cur = null;
+  try { cur = designJson(state); } catch {}
+  if (cur === designJson(blankExample()) || cur === designJson(GENERIC_EXAMPLE))
+    startNew();
+  else openNewConfirm();
+});
 $("examplesBtn").addEventListener("click", e => {
   e.stopPropagation(); $("examplesMenu").hidden = !$("examplesMenu").hidden; });
 document.addEventListener("click", () => { $("examplesMenu").hidden = true; });

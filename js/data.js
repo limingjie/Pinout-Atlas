@@ -171,6 +171,18 @@ export const GENERIC_EXAMPLE = {
     { n: 8, rows: [[badge("IO", "GPIO"), fn("PB2", "GPIO"), fn("SWIO", "Debug")]] },
   ],
 };
+
+// Fresh start for the nav "+ New" button: the generic example's own
+// defaults (SOP-8 package, the same function sets) with all sample
+// content removed — no part name, no silkscreen, no spec line, and
+// every pin row empty.
+export function blankExample() {
+  return {
+    part: "", subtitle: "", pkg: "SOP-8", marking: [], logo: "", spec: "",
+    sets: setsNamed(["GPIO", "Power", "XTAL", "Debug", "I2C", "PWM", "USART", "ADC", "Ground"]),
+    pins: Array.from({ length: 8 }, (_, i) => ({ n: i + 1, rows: [[]] })),
+  };
+}
 export const pinFns = pin => (pin.rows || []).flat().filter(b => !b.spacer);
 
 // ---- Unified side model (2026-12-22 gap bundle) ----
