@@ -1461,6 +1461,38 @@ await test("bundle: valign, rotate/DIP/QFN silk, QFP dims, asymmetric, image, he
     /sanitized/, "script svg rejected");
 });
 
+await test("item D: LM358 example adopts Mingjie's Custom/Stretch-Y tuning, wires land on rows", () => {
+  const lm = byPart("LM358");
+  // His tuned file (2026-12-23): Custom fit, scale 1, Stretch Y 0.84,
+  // ptX 0 — with ONE audit nudge: ptY -7 -> -4 (below). The share-link
+  // raster copy (image.link, a base64 PNG) is stripped: shipped
+  // examples carry link null, the SVG in image.data is the artwork.
+  assert.equal(lm.image.fit, "custom");
+  assert.equal(lm.image.scale, 1); assert.equal(lm.image.scaleY, 0.84);
+  assert.equal(lm.image.ptX, 0); assert.equal(lm.image.ptY, -4);
+  assert(!lm.image.link, "no share-link raster copy in a shipped example");
+  assert.equal(lm.image.marking, "hidden");
+  // Geometry audit: the SVG's six wire endpoints (viewBox 202 192
+  // 149 121) must land on their pin rows. Left x=205 wires -> pins
+  // 1/2/3, right x=348 wires -> pins 7/6/5. At ptY -7 every endpoint
+  // sat +1.9..+4.8 chart units BELOW its row centre (systematic, all
+  // six); the least-squares ptY at scaleY 0.84 is -3.9, so ptY -4
+  // leaves residuals within +/-1.8 (row pitch is 84).
+  const svg = renderSVG(lm);
+  const tag = svg.match(/<image data-ic-image="overlay"[^>]*>/)[0];
+  const at = Object.fromEntries([...tag.matchAll(/ (x|y|width|height)="([\d.-]+)"/g)]
+    .map(m => [m[1], +m[2]]));
+  const leads = Object.fromEntries(svg.match(/data-lead-y="([^"]+)"/)[1]
+    .split(",").map(e => e.split(":").map(Number)).map(([n, y]) => [n, y]));
+  const ends = [[205, 194, 1], [205, 231.5, 2], [205, 269, 3],
+                [348, 232.5, 7], [348, 269.5, 6], [348, 307.5, 5]];
+  for (const [sx, sy, pin] of ends) {
+    const cy = at.y + (sy - 192) / 121 * at.height;
+    assert(Math.abs(cy - leads[pin]) <= 2,
+      `LM358 wire for pin ${pin} lands on its row (residual ${+(cy - leads[pin]).toFixed(2)})`);
+  }
+});
+
 await test("bundle: always all sets, popup chips, multi-select, sticky, outside commit", () => {
   const js = fs.readFileSync(new URL("../js/app.js", import.meta.url), "utf8");
   const css = fs.readFileSync(new URL("../css/style.css", import.meta.url), "utf8");
