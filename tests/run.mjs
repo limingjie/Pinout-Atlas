@@ -1677,6 +1677,30 @@ await test("bundle: unified popups — one shell, labels everywhere, one selecti
     "exactly one .popSample.tNewline rule, 22x22");
 });
 
+await test("bundle: unified dropdown handle — one spec in all popups", () => {
+  const js = fs.readFileSync(new URL("../js/app.js", import.meta.url), "utf8");
+  const css = fs.readFileSync(new URL("../css/style.css", import.meta.url), "utf8");
+  // one chevron source: 14x14, path M5 9l7 7 7-7, stroke currentColor
+  // (the handle paints it var(--muted)); no hard-coded grey left in js
+  assert(js.includes('stroke="currentColor"') && js.includes('d="M5 9l7 7 7-7"') &&
+    !js.includes('stroke="#7a8a99"'),
+    "DD_SVG: 14x14 chevron, stroke currentColor");
+  // one handle: 24px zone (--ctlZone), full height (stretch),
+  // 1px var(--line) divider, muted chevron
+  assert(css.includes("--ctlZone:24px") &&
+    css.includes(".ddHandle{width:var(--ctlZone);flex:none;align-self:stretch") &&
+    css.includes("border-left:1px solid var(--line);box-sizing:border-box;color:var(--muted)"),
+    "handle: 24px zone, stretch height, 1px line divider, var(--muted)");
+  // open state rotates the chevron 180, driven by .menuOpen on the
+  // wrap — wired for BOTH the set dropdown and the colour controls
+  assert(css.includes(".popSetWrap.menuOpen .ddHandle .ddSvg") &&
+    css.includes(".colorWrap.menuOpen .ddHandle .ddSvg") &&
+    css.includes("transform:rotate(180deg)") &&
+    js.includes('setWrap.classList.toggle("menuOpen", !setMenu.hidden)') &&
+    js.includes('wrap.classList.toggle("menuOpen", !menu.hidden)'),
+    "chevron rotates 180 when open (set dropdown + colour controls)");
+});
+
 await test("bundle: Image package type + built-in gaps surface in the editor", () => {
   const js = fs.readFileSync(new URL("../js/app.js", import.meta.url), "utf8");
   const html = fs.readFileSync(new URL("../index.html", import.meta.url), "utf8");

@@ -862,8 +862,13 @@ html[data-theme="dark"] #tip{background:#0d1117;border:1px solid #30363d}
 /* One dropdown handle everywhere: 24px zone, 1px divider, no bg,
    14px SVG chevron. Native selects render the same via background. */
 .ddHandle{width:var(--ctlZone);flex:none;align-self:stretch;display:grid;place-items:center;
-  border-left:1px solid var(--line);box-sizing:border-box}
+  border-left:1px solid var(--line);box-sizing:border-box;color:var(--muted)}
 .ddSvg{display:block;flex:none}
+/* Open state: the one chevron rotates 180 (the wrap carries
+   .menuOpen while its menu is open — set dropdown + colour controls). */
+.ddHandle .ddSvg{transition:transform .15s ease}
+.popSetWrap.menuOpen .ddHandle .ddSvg,
+.colorWrap.menuOpen .ddHandle .ddSvg{transform:rotate(180deg)}
 .colorCaret{width:var(--ctlZone);font-size:0}
 .themeCaret{font-size:0}
 .chev .ddSvg{width:14px;height:14px}

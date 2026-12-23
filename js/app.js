@@ -6,7 +6,7 @@ import { THEMES } from "./themes.js";
 import { brandGroup, brandWidth } from "./brand.js";
 
 const $ = id => document.getElementById(id);
-const DD_SVG = `<svg class="ddSvg" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="#7a8a99" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 9l7 7 7-7"/></svg>`;
+const DD_SVG = `<svg class="ddSvg" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 9l7 7 7-7"/></svg>`;
 /* Unified controls v9: [value | stacked +/- | unit]. Stack hidden
    idle, instant on hover/focus; buttons step the input itself and
    fire input/change so existing listeners update the chart live. */
@@ -345,7 +345,8 @@ function makeColorDropdown(label, get, set) {
     b.type = "button"; b.className = "swatch"; b.dataset.c = c;
     b.style.background = c; b.dataset.tip = c.toUpperCase();
     b.setAttribute("aria-label", c.toUpperCase());
-    b.addEventListener("click", () => { set(c); menu.hidden = true; paint(); });
+    b.addEventListener("click", () => { set(c); menu.hidden = true;
+      wrap.classList.remove("menuOpen"); paint(); });
     menu.appendChild(b);
   }
   const custom = document.createElement("label"); custom.className = "customColor";
@@ -357,7 +358,10 @@ function makeColorDropdown(label, get, set) {
   const toggleMenu = force => {
     const was = menu.hidden;
     document.querySelectorAll(".colorMenu").forEach(m => m.hidden = true);
+    document.querySelectorAll(".colorWrap.menuOpen")
+      .forEach(w => w.classList.remove("menuOpen"));
     menu.hidden = force !== undefined ? !force : !was;
+    wrap.classList.toggle("menuOpen", !menu.hidden);
   };
   btn.addEventListener("click", e => { e.stopPropagation(); toggleMenu(); });
   sw.addEventListener("click", e => { e.stopPropagation(); toggleMenu(); });
@@ -1056,13 +1060,16 @@ function openBlockPopup(pin, ri, ci, block, anchor, startType, initLabel) {
       const hl = document.createElement("span"); hl.className = "popHl";
       hl.appendChild(chip); item.appendChild(hl);
       item.addEventListener("click", () => {
-        cat = s.name; setMenu.hidden = true; paint(); input.focus(); });
+        cat = s.name; setMenu.hidden = true; syncSetMenu(); paint(); input.focus(); });
       setMenu.appendChild(item);
     }
+    // .menuOpen drives the handle chevron's 180 rotation (one spec).
+    const syncSetMenu = () =>
+      setWrap.classList.toggle("menuOpen", !setMenu.hidden);
     setBtn.addEventListener("click", e => {
-      e.stopPropagation(); setMenu.hidden = !setMenu.hidden; });
+      e.stopPropagation(); setMenu.hidden = !setMenu.hidden; syncSetMenu(); });
     pop.addEventListener("pointerdown", e => {
-      if (!setWrap.contains(e.target)) setMenu.hidden = true; }, true);
+      if (!setWrap.contains(e.target)) { setMenu.hidden = true; syncSetMenu(); } }, true);
     setWrap.append(setBtn, setMenu);
     const editRow = document.createElement("div"); editRow.className = "popEditRow";
     const setField = document.createElement("div"); setField.className = "popField";
