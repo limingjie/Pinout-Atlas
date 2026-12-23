@@ -27,7 +27,16 @@ const ADV = { P: .66, N: .76, U: .76, T: .66, A: .72, t: .36, l: .28, a: .60, s:
 export const BRAND_W_EM = 7.32;
 export const brandWidth = fs => fs * BRAND_W_EM;
 
-export function brandGroup(x, base, fs, { ink = "#111820", blue = BRAND_BLUE, hole = "#ffffff" } = {}) {
+// The wordmark is two runs — PINOUT (ink, with resistor I and chip O)
+// and Atlas (blue) — drawn by separate helpers so the narrow header can
+// stack them (brandStackedGroup) without duplicating the geometry.
+// Run widths in em, from the same advances/slots the runs advance by:
+// chip slot = 2r + 2pl - 0.06 with r = 0.716*0.52, pl = r*0.34.
+const CHIP_SLOT_EM = 2 * (0.716 * 0.52) + 2 * (0.716 * 0.52) * 0.34 - 0.06;
+export const BRAND_PINOUT_EM = ADV.P + 0.54 + 0.02 + ADV.N + CHIP_SLOT_EM + ADV.U + ADV.T; // ≈4.338
+export const BRAND_ATLAS_EM = [..."Atlas"].reduce((s, ch) => s + ADV[ch], 0); // 2.51
+
+function pinoutRun(x, base, fs, { ink, blue, hole }) {
   const cap = fs * 0.716, out = [];
   let cx = x;
   const text = (s, col) => {
@@ -51,7 +60,36 @@ export function brandGroup(x, base, fs, { ink = "#111820", blue = BRAND_BLUE, ho
     cx += w;
   }
   text("U", ink); text("T", ink);
-  cx += fs * 0.28;
-  for (const ch of "Atlas") text(ch, blue);
-  return `<g data-brand-mark="1">${out.join("")}</g>`;
+  return out.join("");
+}
+
+function atlasRun(x, base, fs, { blue }) {
+  const out = [];
+  let cx = x;
+  for (const ch of "Atlas") {
+    out.push(`<text x="${f(cx)}" y="${f(base)}" font-size="${f(fs)}" font-weight="700" fill="${blue}">${ch}</text>`);
+    cx += ADV[ch] * fs;
+  }
+  return out.join("");
+}
+
+export function brandGroup(x, base, fs, { ink = "#111820", blue = BRAND_BLUE, hole = "#ffffff" } = {}) {
+  const o = { ink, blue, hole };
+  const pin = pinoutRun(x, base, fs, o);
+  const at = atlasRun(x + BRAND_PINOUT_EM * fs + fs * 0.28, base, fs, o);
+  return `<g data-brand-mark="1">${pin}${at}</g>`;
+}
+
+// U3 stacked lockup (narrow header, 2026-12-23): PINOUT over Atlas,
+// Atlas CENTRED under the PINOUT line. Line pitch fs + 0.8, total
+// height 2fs + 1.6 (fs 13.7 -> 59.4 wide x 29 tall, Atlas offset
+// (59.4 - 34.4) / 2 = 12.5 — the approved prototype's measurements).
+export const brandStackW = fs => BRAND_PINOUT_EM * fs;
+export const brandStackH = fs => 2 * fs + 1.6;
+export function brandStackedGroup(x, top, fs, { ink = "#111820", blue = BRAND_BLUE, hole = "#ffffff" } = {}) {
+  const o = { ink, blue, hole };
+  const base1 = top + fs - 2.2, base2 = base1 + fs + 0.8;
+  const pin = pinoutRun(x, base1, fs, o);
+  const at = atlasRun(x + (BRAND_PINOUT_EM - BRAND_ATLAS_EM) * fs / 2, base2, fs, o);
+  return `<g data-brand-mark="stacked">${pin}${at}</g>`;
 }

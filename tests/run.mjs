@@ -14,6 +14,7 @@ import { renderSVG, renderPackagePreview, footprintBox, pkgOf } from "../js/rend
 import { collectEntries } from "../scripts/library-index.mjs";
 import { pack, unpack, encodeState, decodeState } from "../js/codec.js";
 import { THEMES, themeSetColor, contrast } from "../js/themes.js";
+import { brandGroup, brandStackedGroup, brandStackW, brandStackH, BRAND_PINOUT_EM, BRAND_ATLAS_EM } from "../js/brand.js";
 
 let passed = 0, failed = 0;
 const test = (name, fn) => Promise.resolve()
@@ -3036,7 +3037,8 @@ await test("bundle: one button base — the .btn base + two size variants", () =
     "two size variants: .btn--sm and .btn--md");
   assert.equal(css.split(".btn,.fileBtn{").length - 1, 1, ".btn base defined once");
   // Every listed small-button style rides the base.
-  assert.equal(html.split("btn btn--md navBtn").length - 1, 8, "eight nav buttons on the base");
+  assert.equal(html.split("btn btn--md navBtn").length - 1, 9,
+    "nine nav buttons on the base (the U4 menu button joined the set)");
   assert.equal(html.split("btn btn--sm infoBtn").length - 1, 7, "seven info buttons on the base");
   assert.equal(html.split("btn btn--sm miniBtn").length - 1, 2, "two mini buttons on the base");
   assert.equal(html.split('class="btn btn--sm" type="button" data-hdr-rows').length - 1, 2,
@@ -3389,28 +3391,37 @@ await test("bundle: Examples menu on the shared popup shell, viewport-clamped (p
     css.includes("white-space:nowrap}"), "entries ink-coloured, never wrapped or cut");
 });
 
-await test("bundle: phone header — brand + all controls on row 1, title/spec full-width row 2 (spec visible)", () => {
+await test("bundle: unified nav — U3 centred stacked brand + U4 menu-hidden actions on phone", () => {
   const css = fs.readFileSync(new URL("../css/style.css", import.meta.url), "utf8");
-  // Approved prototype (Mingjie 2026-12-23 13:05, WITH the spec line
-  // shown on phone — the 79px variant): flex order rearranges the
-  // existing DOM (brand -> controls -> titleSpec), CSS-only, scoped
-  // to the existing <=600px header query. No HTML or JS change.
+  const html = fs.readFileSync(new URL("../index.html", import.meta.url), "utf8");
+  const app = fs.readFileSync(new URL("../js/app.js", import.meta.url), "utf8");
+  // Approved prototypes (Mingjie 2026-12-23): ONE element order at
+  // every width and mode (brand -> titleSpec -> actions, the DOM
+  // order); narrow shows the U3 stacked brand (PINOUT over Atlas,
+  // centred) and hides the actions behind the U4 menu button.
   const block = `@media(max-width:600px){
   header{padding:4px 8px;gap:6px;row-gap:4px;position:relative}
   .brand{order:1}
-  #brandMark svg{width:92px;height:auto}
+  #brandMark{display:none}
+  #brandMarkStacked{display:flex}
   .navDiv{display:none}
-  .navRight{order:2;flex:1 1 auto;flex-wrap:nowrap;justify-content:flex-end}
+  .titleSpec{order:2;flex:1 1 0;min-width:0}
+  #navMenuBtn{order:3;display:inline-flex;align-items:center;justify-content:center;width:38px;height:38px;min-width:38px;padding:0}
+  .navRight{order:4;flex:1 1 100%;flex-wrap:nowrap;justify-content:flex-end}
+  header:not(.navOpen) .navRight{display:none}
   button.navBtn{min-width:30px;padding:0 5px}
   button.navLabel{padding:0 7px}
   .navSep{display:none}
-  .titleSpec{order:3;flex:1 1 100%}
   .navSpec{display:block}
   #query{position:absolute;top:calc(100% + 6px);left:8px;right:8px;width:auto;`;
-  assert(css.includes(block), "phone header block present verbatim after the existing 600px header block");
+  assert(css.includes(block), "unified phone header block present verbatim after the existing 600px header block");
   assert(css.indexOf(block) > css.indexOf(".navRight{flex:1 1 100%;flex-wrap:wrap}"),
-    "phone header block comes after (and so overrides) the earlier wrap block");
-  // Spec line back on phone: the <=820px hide stays for tablets, the
+    "unified phone block comes after (and so overrides) the earlier wrap block");
+  // Wide: the stacked mark and the menu button never appear; the
+  // one-line brand is the only mark.
+  assert(css.includes("#brandMarkStacked{display:none}") && css.includes("#navMenuBtn{display:none}"),
+    "stacked brand + menu button hidden outside the <=600px query");
+  // Spec line on phone: the <=820px hide stays for tablets, the
   // later <=600px display:block wins on phones.
   assert(css.includes("@media(max-width:820px){\n  .navSpec{display:none}") &&
     css.indexOf(".navSpec{display:block}") > css.indexOf(".navSpec{display:none}"),
@@ -3422,7 +3433,42 @@ await test("bundle: phone header — brand + all controls on row 1, title/spec f
   assert(css.includes("header{padding:4px 12px;gap:10px;flex-wrap:nowrap}") &&
     css.includes("button.navBtn{height:34px;min-width:34px;padding:0 7px;") &&
     css.includes("button.navLabel{font-weight:600;padding:0 9px}"),
-    "desktop header rules unchanged (all trims are inside the <=600px query)");
+    "desktop header rules unchanged (all narrow rules are inside the <=600px query)");
+  // HTML: stacked-mark span beside the one-line mark, menu button
+  // between titleSpec and the nav it controls, collapsed by default.
+  assert(html.includes('<span id="brandMark" aria-hidden="true"></span><span id="brandMarkStacked" aria-hidden="true"></span>'),
+    "stacked brand span sits inside .brand next to the one-line mark");
+  assert(html.includes('id="navMenuBtn"') && html.includes('aria-expanded="false"') &&
+    html.includes('aria-controls="navRight"') && html.includes('<nav class="navRight" id="navRight"'),
+    "menu button present, collapsed, wired to #navRight");
+  assert(html.indexOf('id="navMenuBtn"') > html.indexOf('class="titleSpec"') &&
+    html.indexOf('id="navMenuBtn"') < html.indexOf('id="navRight"'),
+    "DOM order is brand -> titleSpec -> menu -> actions at every width");
+  // JS: both marks rendered from brand.js; the toggle is a view-only
+  // class on <header> with aria-expanded kept in sync.
+  assert(app.includes('brandStackedGroup(1, 0, fs, { ink: "currentColor", hole: "var(--card)" })') &&
+    app.includes('$("brandMarkStacked").innerHTML'), "stacked lockup rendered into the narrow span");
+  assert(app.includes('header.classList.toggle("navOpen")') &&
+    app.includes('btn.setAttribute("aria-expanded", String(open))'),
+    "menu button toggles header.navOpen + aria-expanded");
+  // The toggle is view behaviour only: no codec/format/data trace.
+  for (const f of ["../js/codec.js", "../js/format.js", "../js/data.js"]) {
+    const src = fs.readFileSync(new URL(f, import.meta.url), "utf8");
+    assert(!src.includes("navOpen") && !src.includes("navMenuBtn"), f + " carries no menu state");
+  }
+  // Stacked geometry: Atlas centred under PINOUT — the Atlas run's
+  // first letter x = (PINOUT em - Atlas em) / 2 * fs from the PINOUT
+  // run's start, and the stack is 2fs + 1.6 tall.
+  const g = brandStackedGroup(0, 0, 10, {});
+  const xs = [...g.matchAll(/<text x="([\d.-]+)"/g)].map(m => +m[1]);
+  assert.equal(xs.length, 9, "stacked mark has 4 PINOUT + 5 Atlas letters");
+  assert.equal(xs[0], 0, "PINOUT starts at the block's left edge");
+  assert(Math.abs(xs[4] - (BRAND_PINOUT_EM - BRAND_ATLAS_EM) * 10 / 2) < 0.06,
+    "Atlas centred: first Atlas letter at half the width difference");
+  assert(Math.abs(brandStackW(13.7) - 59.4) < 0.1 && Math.abs(brandStackH(13.7) - 29) < 0.001,
+    "at the shipped fs the block is the prototype's 59.4 x 29");
+  // The one-line brandGroup output is unchanged by the refactor.
+  assert(brandGroup(0, 0, 10, {}).includes('data-brand-mark="1"'), "one-line group keeps its marker");
 });
 
 await test("item E: overlay control refinements — shared row spacing, Centre in Move row, slider steppers", () => {

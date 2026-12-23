@@ -238,6 +238,11 @@ header{padding:4px 12px;gap:10px;flex-wrap:nowrap}
    + title/spec, plain pen Edit in the same rightmost spot. */
 .brand{display:flex;align-items:center;margin-right:0;color:var(--ink);flex:none}
 #brandMark{display:flex}
+/* Narrow-only header pieces (unified nav, 2026-12-23): the U3 stacked
+   brand and the U4 menu button exist in the DOM at every width but
+   only appear inside the <=600px query below. */
+#brandMarkStacked{display:none}
+#navMenuBtn{display:none}
 .navDiv{width:1px;height:28px;background:var(--line);flex:none}
 .titleSpec{flex:1;min-width:0;line-height:1.15}
 .titleSpec b{display:block;font-size:16px;letter-spacing:.2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -286,27 +291,35 @@ body.readOnly #chart svg,html[data-read-only="1"] #chart svg{width:100%;height:1
   header{flex-wrap:wrap;row-gap:2px}
   .navRight{flex:1 1 100%;flex-wrap:wrap}
 }
-/* Phone header layout (prototype, Mingjie 2026-12-23): smaller
-   brand + ALL controls share row 1; the title/spec block gets
-   row 2 to itself at full width, so title and subtitle no longer
-   truncate for typical part names and the spec line (hidden on
-   phone until now) comes back. Brand wordmark scales 165px ->
-   92px wide (fs 22 -> 12); control trims: icon buttons 34 -> 30px
-   wide, label padding 9 -> 7px, the two .navSep dividers drop,
-   header side padding 12 -> 8px, header gap 10 -> 6px. No control
-   is removed; button height stays 34px. The search field, when
-   opened, drops below the header as a full-width overlay instead
-   of stretching row 1. */
+/* Unified nav on phone (Mingjie 2026-12-23, prototypes U3 + U4):
+   ONE element order at every width and mode — brand -> titleSpec ->
+   actions — the same DOM order as wide; only wrapping changes.
+   Row 1: the U3 STACKED brand (PINOUT over Atlas, centred; the
+   one-line mark is hidden) + titleSpec beside it (flex basis 0, so
+   a long spec ellipsizes in place instead of wrapping the block to
+   its own row) + the U4 menu button at the far right. The action
+   row (navRight, right-aligned as on wide) is HIDDEN until the
+   menu button opens it (header.navOpen); it is the header's own
+   second row in flow, not a dropdown. Collapsed header = 47px,
+   expanded = 85px at 390px in both modes (prototype-measured).
+   Control trims kept from the earlier phone layout: icon buttons
+   34 -> 30px wide, label padding 9 -> 7px, the .navSep dividers
+   drop, header side padding 12 -> 8px, header gap 10 -> 6px. The
+   search field, when opened, drops below the header as a
+   full-width overlay instead of stretching row 1. */
 @media(max-width:600px){
   header{padding:4px 8px;gap:6px;row-gap:4px;position:relative}
   .brand{order:1}
-  #brandMark svg{width:92px;height:auto}
+  #brandMark{display:none}
+  #brandMarkStacked{display:flex}
   .navDiv{display:none}
-  .navRight{order:2;flex:1 1 auto;flex-wrap:nowrap;justify-content:flex-end}
+  .titleSpec{order:2;flex:1 1 0;min-width:0}
+  #navMenuBtn{order:3;display:inline-flex;align-items:center;justify-content:center;width:38px;height:38px;min-width:38px;padding:0}
+  .navRight{order:4;flex:1 1 100%;flex-wrap:nowrap;justify-content:flex-end}
+  header:not(.navOpen) .navRight{display:none}
   button.navBtn{min-width:30px;padding:0 5px}
   button.navLabel{padding:0 7px}
   .navSep{display:none}
-  .titleSpec{order:3;flex:1 1 100%}
   .navSpec{display:block}
   #query{position:absolute;top:calc(100% + 6px);left:8px;right:8px;width:auto;
     height:36px;z-index:60;background:var(--card);border:1px solid var(--line);

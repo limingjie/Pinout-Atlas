@@ -3,7 +3,7 @@ import { renderSVG, renderPackagePreview, editorSides, pkgOf, LEAD_COLORS, PKG_C
 import { encodeState, decodeState } from "./codec.js";
 import { canonicalizeState, jsonV1Text, parseJsonV1, migrateLegacyState, DEFAULT_SPACING, headerPreset, parseNumText, fmtNum, stepNumText } from "./format.js";
 import { THEMES } from "./themes.js";
-import { brandGroup, brandWidth } from "./brand.js";
+import { brandGroup, brandStackedGroup, brandStackW, brandStackH, brandWidth } from "./brand.js";
 
 const $ = id => document.getElementById(id);
 const DD_SVG = `<svg class="ddSvg" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 9l7 7 7-7"/></svg>`;
@@ -126,6 +126,21 @@ function wrapLayoutNums() {
   const fs = 22, w = brandWidth(fs) + 4; // 2px padding each side, s not cropped
   $("brandMark").innerHTML = `<svg viewBox="0 0 ${w} ${fs}" width="${w}" height="${fs}" font-family="system-ui,sans-serif" aria-hidden="true">` +
     brandGroup(2, fs - 3, fs, { ink: "currentColor", hole: "var(--card)" }) + `</svg>`;
+}
+{ // U3 stacked lockup (PINOUT over Atlas, centred): the narrow header
+  // shows this mark instead of the one-line one (CSS swaps them).
+  const fs = 13.7, w = brandStackW(fs) + 2, h = brandStackH(fs);
+  $("brandMarkStacked").innerHTML = `<svg viewBox="0 0 ${w} ${h}" width="${w}" height="${h}" font-family="system-ui,sans-serif" aria-hidden="true">` +
+    brandStackedGroup(1, 0, fs, { ink: "currentColor", hole: "var(--card)" }) + `</svg>`;
+}
+{ // U4 menu button (narrow only, CSS shows it): toggles the header's
+  // action row. View behaviour only — a class on <header>, never
+  // state, never persisted.
+  const btn = $("navMenuBtn"), header = document.querySelector("header");
+  btn.addEventListener("click", () => {
+    const open = header.classList.toggle("navOpen");
+    btn.setAttribute("aria-expanded", String(open));
+  });
 }
 const COLOR_ZONES = [["leadColor", LEAD_COLORS, "leadColor", "Silver", "Lead Color"],
                      ["pkgColor", PKG_COLORS, "pkgColor", "Black", "Package Color"],
