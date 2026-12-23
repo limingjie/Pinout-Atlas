@@ -2932,5 +2932,74 @@ await test("bundle: mobile header wrap + popup viewport cap (phone overflow fix)
     "compact desktop header unchanged");
 });
 
+await test("bundle: overlay Stretch/Custom fill the BODY box on 4-sided packages", () => {
+  // Mingjie 2026-12-23: LM358 artwork on LQFP-32, Stretch at
+  // Rotate 45 — the image rendered as a huge diamond overflowing
+  // the body. Root cause: the fill modes filled the pin-BAND box
+  // (760 x 1328 for LQFP-32) instead of the BODY box (the diamond's
+  // bounding square, 760 x 760 at the body centre).
+  const imgEl = svg => { const m = svg.match(/<image[^>]* x="([\d.-]+)" y="([\d.-]+)" width="([\d.-]+)" height="([\d.-]+)" preserveAspectRatio="([^"]*)"[^>]*transform="([^"]*)"/);
+    return { x: +m[1], y: +m[2], w: +m[3], h: +m[4], par: m[5], transform: m[6] }; };
+  const DATA = "data:image/webp;base64,AAAA";
+  const mk = image => canonicalizeState({ part: "LM358", pkg: "LQFP-32",
+    pins: Array.from({ length: 32 }, (_, i) => ({ n: i + 1, rows: [[{ label: "P" + (i + 1), cat: "GPIO" }]] })),
+    sets: [], image });
+  const bodyOf = svg => { const clip = svg.match(/<clipPath id="icClip">(.+?)<\/clipPath>/)[1];
+    const rect = clip.match(/<rect x="([\d.-]+)" y="([\d.-]+)" width="([\d.-]+)" height="([\d.-]+)"/);
+    if (rect) return { x: +rect[1], y: +rect[2], w: +rect[3], h: +rect[4],
+      cx: +rect[1] + rect[3] / 2, cy: +rect[2] + rect[4] / 2 };
+    const p = clip.match(/<polygon points="([^"]+)"/)[1]
+      .split(" ").map(pt => pt.split(",").map(Number));
+    const xs = p.map(q => q[0]), ys = p.map(q => q[1]);
+    return { x: Math.min(...xs), y: Math.min(...ys),
+      w: Math.max(...xs) - Math.min(...xs), h: Math.max(...ys) - Math.min(...ys),
+      cx: (Math.min(...xs) + Math.max(...xs)) / 2, cy: (Math.min(...ys) + Math.max(...ys)) / 2 }; };
+  const rotCorners = (e, deg) => { const cx = e.x + e.w / 2, cy = e.y + e.h / 2,
+      r = deg * Math.PI / 180, c = Math.cos(r), s = Math.sin(r);
+    return [[e.x, e.y], [e.x + e.w, e.y], [e.x + e.w, e.y + e.h], [e.x, e.y + e.h]]
+      .map(([px, py]) => [cx + (px - cx) * c - (py - cy) * s, cy + (px - cx) * s + (py - cy) * c]); };
+  const base = renderSVG(mk({ data: DATA, fit: "stretch", rotate: 0 }));
+  const B = bodyOf(base);
+  assert(Math.abs(B.w - B.h) < 0.3, "LQFP body is a square diamond bbox");
+  for (const deg of [0, 30, 45, 90]) {
+    const e = imgEl(renderSVG(mk({ data: DATA, fit: "stretch", rotate: deg })));
+    // Local frame: the element box IS the body box at every angle.
+    assert(Math.abs(e.x - B.x) < 0.2 && Math.abs(e.y - B.y) < 0.2 &&
+      Math.abs(e.w - B.w) < 0.2 && Math.abs(e.h - B.h) < 0.2 && e.par === "none",
+      "Stretch " + deg + ": box = body box");
+    // Rotated corners = the body box corners rotated about the
+    // body centre (image corners on body corners, local frame).
+    const want = rotCorners({ x: B.x, y: B.y, w: B.w, h: B.h }, deg);
+    rotCorners(e, deg).forEach(([px, py], i) =>
+      assert(Math.abs(px - want[i][0]) < 0.3 && Math.abs(py - want[i][1]) < 0.3,
+        "Stretch " + deg + ": corner " + i + " on rotated body corner"));
+    // The diamond body is inside the rotated fill at every angle
+    // (its vertices lie on the fill's inscribed circle), so the
+    // clipped visible image fills the body exactly: no underfill.
+    const ccx = B.cx, ccy = B.cy;
+    assert(Math.abs(e.x + e.w / 2 - ccx) < 0.2 && Math.abs(e.y + e.h / 2 - ccy) < 0.2,
+      "Stretch " + deg + ": centred on the body centre");
+  }
+  // Custom derived from Stretch (scale = scaleY = 1, Move 0)
+  // renders exactly the Stretch box at 45.
+  const s45 = imgEl(renderSVG(mk({ data: DATA, fit: "stretch", rotate: 45 })));
+  const c45 = imgEl(renderSVG(mk({ data: DATA, fit: "custom", scale: 1, scaleY: 1, rotate: 45 })));
+  assert.deepEqual([c45.x, c45.y, c45.w, c45.h], [s45.x, s45.y, s45.w, s45.h],
+    "Custom(1,1) at 45 = Stretch at 45 on LQFP");
+  // Fit on the same part is byte-identical to the pre-fix geometry
+  // (band-box reference, bd1ef02 factor): box 593.1 x 1036.4 at 45
+  // for a 149x121 image — measured on the real page before the fix.
+  const f45 = imgEl(renderSVG(mk({ data: "data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%22202%20192%20149%20121%22%3E%3C%2Fsvg%3E", fit: "fit", rotate: 45, iw: 149, ih: 121 })));
+  assert(Math.abs(f45.w - 593.1) < 0.3 && Math.abs(f45.h - 1036.4) < 0.3,
+    "Fit 45 on LQFP unchanged (band-box reference kept)");
+  // 2-sided packages: fill box == band box == body box, so Stretch
+  // at 0 is byte-identical (LM358 shipped example geometry).
+  const dip = canonicalizeState(structuredClone(byPart("LM358")));
+  const d0 = imgEl(renderSVG({ ...dip, image: { ...dip.image, fit: "stretch", rotate: 0 } }));
+  const dipBody = bodyOf(renderSVG({ ...dip, image: { ...dip.image, fit: "stretch", rotate: 0 } }));
+  assert(Math.abs(d0.x - dipBody.x) < 0.2 && Math.abs(d0.w - dipBody.w) < 0.2,
+    "DIP Stretch box = body box (unchanged)");
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

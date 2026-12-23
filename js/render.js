@@ -418,6 +418,21 @@ function imageDims(im) {
 // offsets, image filling that box exactly (par "none": the two
 // scales are independent, so Custom can reproduce a Stretch or a
 // Fit geometry exactly — see the Custom-entry note in app.js).
+// FILL BOX (2026-12-23, LQFP Stretch bug): the optional `fill`
+// argument is the BODY box the fill modes (Stretch/Custom) fill —
+// for a 4-sided (QFN/QFP) package the body is the diamond whose
+// bounding square is pkgW x pkgW centred on the body centre, NOT
+// the pin-band box (x, y, w, h): the band box is taller than the
+// body whenever the side row count makes it so (LQFP-32: band
+// 760 x 1328 vs body square 760 x 760), so Stretch filled the band
+// box and at Rotate 45 its corners landed ~738 units past the body
+// corners, the artwork spilling over the pin bands. Fit keeps the
+// band box as its reference (settled by the 45-degree Fit fix,
+// unchanged); the fill modes and Fit share the same centre, so
+// entering Custom from Stretch (scale = scaleY = 1, Move 0) is
+// still an exact no-jump. Without `fill`, the fill modes use the
+// passed box, which IS the body box for every other call site
+// (2-sided bodies, headers, the Image area).
 // ROTATION (2026-12-23, 45° bug): the transform rotates the drawn
 // box about its own centre, in the image's LOCAL frame — scaling
 // first, rotation second. That is exactly right for Stretch and
@@ -447,14 +462,15 @@ function imageDims(im) {
 // Without known dims the area fit falls back to contain.
 // Offsets are MATH coordinates: +X right, +Y UP — SVG y is down,
 // so Y terms subtract here.
-function imageEl(im, x, y, w, h, area = false) {
+function imageEl(im, x, y, w, h, area = false, fill = null) {
   if (!im.data) return "";
+  const [fx, fy, fw, fh] = fill || [x, y, w, h]; // body box (above)
   let ex = x, ey = y, ew = w, eh = h, par = "xMidYMid meet";
-  if (im.fit === "stretch") par = "none";
+  if (im.fit === "stretch") { ex = fx; ey = fy; ew = fw; eh = fh; par = "none"; }
   else if (im.fit === "custom") {
-    const cx = x + w / 2 + (im.offsetX || 0) * w + (im.ptX || 0),
-          cy = y + h / 2 - (im.offsetY || 0) * h - (im.ptY || 0);
-    ew = w * (im.scale || 1); eh = h * (im.scaleY ?? im.scale ?? 1);
+    const cx = fx + fw / 2 + (im.offsetX || 0) * fw + (im.ptX || 0),
+          cy = fy + fh / 2 - (im.offsetY || 0) * fh - (im.ptY || 0);
+    ew = fw * (im.scale || 1); eh = fh * (im.scaleY ?? im.scale ?? 1);
     ex = cx - ew / 2; ey = cy - eh / 2; par = "none";
   }
   else if (area && im.fit !== "stretch") {
@@ -1301,8 +1317,13 @@ export function renderSVG(state, opts = {}) {
     const clip = isQFN
       ? `<polygon points="${W/2},${midY-pkgW/2} ${W/2+pkgW/2},${midY} ${W/2},${midY+pkgW/2} ${W/2-pkgW/2},${midY}"/>`
       : `<rect x="${pkgX}" y="${pkgTop}" width="${pkgW}" height="${pkgBot-pkgTop}"/>`;
+    // Fill modes fill the BODY box: on a 4-sided package that is
+    // the diamond's bounding square (pkgW x pkgW at the body
+    // centre), not the taller pin-band box — see imageEl.
+    const fillBox = isQFN ? [pkgX, midY - pkgW / 2, pkgW, pkgW]
+      : [pkgX, pkgTop, pkgW, pkgBot - pkgTop];
     const art = `<defs><clipPath id="icClip">${clip}</clipPath></defs>` +
-      `<g clip-path="url(#icClip)">${imageEl(img, pkgX, pkgTop, pkgW, pkgBot - pkgTop)}</g>`;
+      `<g clip-path="url(#icClip)">${imageEl(img, pkgX, pkgTop, pkgW, pkgBot - pkgTop, false, fillBox)}</g>`;
     out.push(bodyShape + pin1Dot +
       (img.marking === "under" ? silkText + art
        : img.marking === "hidden" ? art : art + silkText));
