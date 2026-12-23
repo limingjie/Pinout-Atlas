@@ -1235,3 +1235,9 @@ button.tog.autoSw{gap:3px;vertical-align:-5px}
 .blockPopup .popDel{border-color:var(--line)}
 .popDone{background:var(--btn);color:var(--btnInk);border-color:var(--btn);font-weight:600}
 .colorCtl{border-radius:7px}
+/* Right-side order control on the RIGHT Pins group header
+   (2026-12-23, Item A): the existing .rowPick segmented species at
+   the header's right edge; the header box itself stays the fixed
+   24px shared by Left/Right. */
+.pinSideHdr .rightOrderCtl{margin-left:auto}
+.pinSideHdr .rightOrderCtl>button{text-transform:none;letter-spacing:0}

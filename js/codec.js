@@ -23,6 +23,12 @@
 // Slot 21 (appended 2026-12-23 pin number styles, omitted when
 // "circled" so default links stay byte-identical): pinNums index
 // into PIN_NUM_STYLES — 1 none, 2 dots, 3 plain.
+// Slot 22 (appended 2026-12-23 right-side order control, omitted
+// when absent so default links stay byte-identical): rightOrder
+// index — 1 natural, 2 reverse. This is the editor-only display
+// preference for the RIGHT Pins group (state.rightOrder); it is
+// NOT slot 16 sideOrder, which records the chart side order from
+// row drags and drives the renderer.
 // Slot 20 (appended 2026-12-23 gap mm conversion, omitted when
 // no gap exists): gapMm = [gapExtras, gapSetExtras, gapEndPair,
 // gapListExtras] — the four gap carriers with their fine offset
@@ -239,6 +245,12 @@ export function pack(input) {
     while (tuple.length < 21) tuple.push(tuple.length === 12 ? "" : 0);
     tuple.push(PIN_NUM_STYLES.indexOf(state.pinNums));
   }
+  // Slot 22: right-side editor order (omitted when the user never
+  // picked one — the package default then applies on decode).
+  if (state.rightOrder) {
+    while (tuple.length < 22) tuple.push(tuple.length === 12 ? "" : 0);
+    tuple.push(state.rightOrder === "reverse" ? 2 : 1);
+  }
   return tuple;
 }
 
@@ -246,9 +258,10 @@ const bad = msg => { throw new Error(`This share link is damaged or uses unsuppo
 const isNum = v => typeof v === "number" && Number.isFinite(v);
 
 export function unpack(a) {
-  if (!Array.isArray(a) || a.length < 11 || a.length > 22) bad("tuple length");
-  const [part, pkg, marking, logo, spec, view, style, flags, setsRaw, pkgCustomRaw, pinsRaw, pinNumbers, subtitle, imageRaw, pinExtras, imageExt, sideOrderRaw, gapSetRaw, gapEndRaw, gapListRaw, gapMmRaw, pinNumsRaw] = a;
+  if (!Array.isArray(a) || a.length < 11 || a.length > 23) bad("tuple length");
+  const [part, pkg, marking, logo, spec, view, style, flags, setsRaw, pkgCustomRaw, pinsRaw, pinNumbers, subtitle, imageRaw, pinExtras, imageExt, sideOrderRaw, gapSetRaw, gapEndRaw, gapListRaw, gapMmRaw, pinNumsRaw, rightOrderRaw] = a;
   if (pinNumsRaw != null && ![0, 1, 2, 3].includes(pinNumsRaw)) bad("pin number style");
+  if (rightOrderRaw != null && ![1, 2].includes(rightOrderRaw)) bad("right order");
   if (subtitle != null && typeof subtitle !== "string") bad("subtitle");
   if (typeof part !== "string" || typeof pkg !== "string" ||
       !Array.isArray(marking) || marking.some(x => typeof x !== "string") ||
@@ -537,6 +550,7 @@ export function unpack(a) {
     showGndPad: !(flags & 4), showPinBands: !(flags & 8),
     ep: !!(flags & 16), // bit 32 (old hideBrand) ignored: brand always on
     pinNums: PIN_NUM_STYLES[pinNumsRaw || 0],
+    rightOrder: rightOrderRaw ? ["natural", "reverse"][rightOrderRaw - 1] : undefined,
     sets, pkgCustom, pins, image, sideOrder, gapEnd,
   });
 }

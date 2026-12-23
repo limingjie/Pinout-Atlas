@@ -1,7 +1,7 @@
 // Test harness: node tests/run.mjs  (no dependencies, Node >= 18)
 import assert from "node:assert";
 import fs from "node:fs";
-import { GENERIC_EXAMPLE, blankExample, PACKAGES, DEFAULT_SETS, blankPart, epOf, pkgById, chartSides, effGap, gapMM } from "../js/data.js";
+import { GENERIC_EXAMPLE, blankExample, PACKAGES, DEFAULT_SETS, blankPart, epOf, pkgById, chartSides, effGap, gapMM, defaultRightOrder, effectiveRightOrder } from "../js/data.js";
 import { canonicalizeState, toJsonV1, jsonV1Text, parseJsonV1, fromJsonV1, migrateLegacyState, parseNumText, fmtNum, stepNumText } from "../js/format.js";
 // Examples are standalone JSON (the submission format); tests load the
 // same files the site loads, so a broken submission fails here.
@@ -9,7 +9,7 @@ const EXAMPLE_INDEX = JSON.parse(fs.readFileSync(new URL("../examples/index.json
 const CATALOGUE = EXAMPLE_INDEX.map(c =>
   parseJsonV1(fs.readFileSync(new URL("../examples/" + c.file, import.meta.url), "utf8")));
 const byPart = part => CATALOGUE.find(p => p.part === part);
-import { renderSVG, renderPackagePreview, footprintBox } from "../js/render.js";
+import { renderSVG, renderPackagePreview, footprintBox, pkgOf } from "../js/render.js";
 import { pack, unpack, encodeState, decodeState } from "../js/codec.js";
 import { THEMES, themeSetColor, contrast } from "../js/themes.js";
 
@@ -1897,7 +1897,7 @@ await test("bundle: Image package type + built-in gaps surface in the editor", (
   // the 2026-12-23 duplicate simplification the rows are per-entry
   // sequence cards (gapSeqOf/setGapSeq) whose sum is the total
   assert(js.includes("const gapTotalOf") && js.includes("const gapSeqOf") &&
-    js.includes("gapRowEl(pin, item.key, gi, g)") &&
+    js.includes("gapRowEl(item.gap, item.key, item.idx, item.val)") &&
     js.includes("seq.splice(idx, 1)"),
     "Pins editor gap rows show + write effective totals (per-entry cards)");
   // greyed beyond-count rows carry the inert grip too (Pin 0 rule),
@@ -2138,7 +2138,7 @@ await test("bundle: gap duplicate simplification (independent gapList entries)",
   assert(js.includes("const gapSeqOf = pin =>") &&
     js.includes("const setGapSeq = (pin, seq) =>") &&
     js.includes("row.dataset.gapIdx = idx") &&
-    js.includes("gapRowEl(pin, item.key, gi, g)"),
+    js.includes("gapRowEl(item.gap, item.key, item.idx, item.val)"),
     "editor renders one card per sequence entry");
   assert(!js.includes("becomes (or extends) the trailing gap") &&
     !js.includes("Duplicate trailing gap"),
@@ -3070,6 +3070,66 @@ await test("item 9: block popup shrunk to its content minimum (330px)", () => {
     "library popup keeps its own 408px width");
   assert(css.includes(".blockPopup.downloadPopup{width:auto"),
     "download menu keeps its auto width");
+});
+
+await test("item A: right-side order control (defaults, persistence, chart untouched)", async () => {
+  const js = fs.readFileSync(new URL("../js/app.js", import.meta.url), "utf8");
+  const css = fs.readFileSync(new URL("../css/style.css", import.meta.url), "utf8");
+  // Defaults by package (data.js helpers, pkg objects as pkgOf builds them)
+  assert.equal(defaultRightOrder({}), "natural", "normal package defaults Natural");
+  assert.equal(defaultRightOrder({ img: true }), "reverse", "Image package defaults Reverse");
+  assert.equal(defaultRightOrder({ header: { numbering: "odd-even" } }), "reverse",
+    "odd/even header defaults Reverse");
+  assert.equal(defaultRightOrder({ header: { numbering: "sequential" } }), "natural",
+    "sequential header defaults Natural");
+  assert.equal(effectiveRightOrder({ img: true }, "natural"), "natural",
+    "an explicit user pick overrides the package default");
+  assert.equal(effectiveRightOrder({}, undefined), "natural");
+  // Real examples resolve to the stated defaults
+  const ch32 = canonicalizeState(structuredClone(byPart("CH32V003F4P6")));
+  assert.equal(effectiveRightOrder(pkgOf(ch32), ch32.rightOrder), "natural", "CH32 example Natural");
+  const ard = canonicalizeState(structuredClone(byPart("Arduino Uno")));
+  assert.equal(effectiveRightOrder(pkgOf(ard), ard.rightOrder), "reverse", "Arduino Image example Reverse");
+  const pi = canonicalizeState(structuredClone(byPart("Raspberry Pi GPIO Pinout")));
+  assert.equal(effectiveRightOrder(pkgOf(pi), pi.rightOrder), "reverse", "Pi odd/even header Reverse");
+  // Persistence: canonical keeps a valid pick, rejects a bogus one;
+  // JSON v1 + codec slot 22 round-trip it; absent stays absent so
+  // default states/links are byte-identical to before.
+  const picked = canonicalizeState({ ...structuredClone(ch32), rightOrder: "reverse" });
+  assert.equal(picked.rightOrder, "reverse");
+  assert.equal(parseJsonV1(jsonV1Text(picked)).rightOrder, "reverse", "rightOrder JSON round-trip");
+  assert.equal(unpack(pack(picked)).rightOrder, "reverse", "rightOrder codec round-trip (slot 22)");
+  assert.equal(pack(picked).length, 23, "slot 22 is the appended tuple slot");
+  assert.equal(pack(ch32)[22], undefined, "no pick -> no slot 22 written");
+  assert.equal(ch32.rightOrder, undefined, "no pick -> canonical carries no rightOrder");
+  assert.throws(() => canonicalizeState({ ...structuredClone(ch32), rightOrder: "sideways" }),
+    /rightOrder/, "bogus rightOrder rejected");
+  // It is NOT sideOrder (slot 16): the chart order model is separate
+  // and the renderer never reads rightOrder — toggling the editor
+  // preference renders byte-identical charts for every example.
+  for (const base of [ch32, ard, pi]) {
+    const nat = renderSVG(canonicalizeState({ ...structuredClone(base), rightOrder: "natural" }));
+    const rev = renderSVG(canonicalizeState({ ...structuredClone(base), rightOrder: "reverse" }));
+    assert.equal(nat, rev, base.part + ": chart byte-identical in both orders");
+    assert.equal(canonicalizeState({ ...structuredClone(base), rightOrder: "reverse" }).sideOrder,
+      base.sideOrder, base.part + ": sideOrder untouched by the preference");
+  }
+  // Editor wiring (source guards; behaviour Playwright-verified):
+  // control on the RIGHT header only, display flip in one place,
+  // drag commit translates displayed -> chart order at the boundary.
+  assert(js.includes('seg.className = "rowPick rightOrderCtl"') &&
+    js.includes('if (item.key === "R")') &&
+    js.includes('state.rightOrder = val;') &&
+    js.includes('b.dataset.rightOrder = val') || js.includes('b.dataset.rightOrder = val'),
+    "order control built on the RIGHT group header");
+  assert(js.includes("function displayGroups()") &&
+    js.includes("function rightDisplayFlipped(chartRightPins)") &&
+    js.includes("R = [...R].reverse();"),
+    "display flip is one helper; commitRowDrag flips the right DOM sequence back to chart order");
+  assert(js.includes("if (g.key === \"R\" && rightDisplayFlipped(g.pins)) items.reverse();"),
+    "buildPins flips the right item sequence whole (gap cards travel with their pins)");
+  assert(css.includes(".pinSideHdr .rightOrderCtl{margin-left:auto}"),
+    "order control sits at the right edge of the group header");
 });
 
 console.log(`\n${passed} passed, ${failed} failed`);

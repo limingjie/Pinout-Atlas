@@ -272,6 +272,23 @@ export const effGap = (pkg, pin, k = 1) => {
 // Numeric pitch (mm) of an effective package object: pkgOf always
 // exposes pitch as a "N.NN mm" string (catalogue data, custom dims
 // and header pitch alike). Falls back to 2.54 when unparseable.
+// Right-side editor order (2026-12-23, Item A): the Pins editor's
+// RIGHT group can list pins in Natural order (pin numbers ascending
+// top-to-bottom, the same reading direction as LEFT) or Reverse
+// order (descending). The default is package-derived: Natural for
+// normal packages, Reverse for Image packages and for Header
+// packages with odd/even numbering. This is an EDITOR display
+// preference only (state.rightOrder, persisted per part) — it never
+// changes chartSides, pin data or the chart.
+export const RIGHT_ORDERS = ["natural", "reverse"];
+export function defaultRightOrder(pkg) {
+  if (pkg?.img) return "reverse";
+  if (pkg?.header && pkg.header.numbering !== "sequential") return "reverse";
+  return "natural";
+}
+export function effectiveRightOrder(pkg, stored) {
+  return RIGHT_ORDERS.includes(stored) ? stored : defaultRightOrder(pkg);
+}
 export const pitchMmOf = pkg => {
   const v = parseFloat(String(pkg?.pitch ?? "").match(/[\d.]+/)?.[0]);
   return v > 0 ? v : 2.54;

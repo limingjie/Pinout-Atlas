@@ -34,6 +34,10 @@ export const CUSTOM_AUTO_KEYS = ["bodyW", "bodyL", "span", "pitch", "lead"];
 // package type): "circled" is the original rendering (number on the
 // lead where a lead exists, circle + leader where there is none).
 export const PIN_NUM_STYLES = ["circled", "none", "dots", "plain"];
+// Right-side editor order preference (state.rightOrder): see
+// defaultRightOrder/effectiveRightOrder in data.js. Absent = the
+// package default; present only when the user picked an order.
+export const RIGHT_ORDERS = ["natural", "reverse"];
 // Number-field text handling (2026-12-23): ONE tolerant parser for
 // every decimal input in the editor. The old handlers parsed with
 // +value || 0 on every keystroke and the sync functions rewrote the
@@ -150,6 +154,8 @@ export function canonicalizeState(input) {
     if (typeof v !== "boolean") { errs.push(`"${name}" must be true or false.`); return def; }
     return v;
   };
+  if (input.rightOrder != null && !RIGHT_ORDERS.includes(input.rightOrder))
+    errs.push('"rightOrder" must be "natural" or "reverse".');
   if (input.view != null && !["full", "no-remap"].includes(input.view))
     errs.push('"view" must be "full" or "no-remap".');
 
@@ -602,6 +608,7 @@ export function canonicalizeState(input) {
     showLegend: bool(input.showLegend, "showLegend", true),
     showPinBands: bool(input.showPinBands, "showPinBands", true),
     pinNums: PIN_NUM_STYLES.includes(input.pinNums) ? input.pinNums : "circled",
+    ...(RIGHT_ORDERS.includes(input.rightOrder) ? { rightOrder: input.rightOrder } : {}),
     style, sets, pins, meta, image,
   };
   if (pkgCustom) state.pkgCustom = pkgCustom;
@@ -658,6 +665,7 @@ export function toJsonV1(input) {
     },
     sets: s.sets, pins: s.pins,
     ...(s.sideOrder ? { sideOrder: s.sideOrder } : {}),
+    ...(s.rightOrder ? { rightOrder: s.rightOrder } : {}),
     ...(s.gapEnd ? { gapEnd: s.gapEnd } : {}),
     ...(s.image ? { image: s.image } : {}),
   };
@@ -679,7 +687,7 @@ export function fromJsonV1(obj) {
   if (obj.version !== 1)
     fail([`Unsupported Pinout Atlas JSON version ${obj.version}. This version of the site opens version 1.`]);
   unknownKeys(obj, ["format", "version", "meta", "part", "subtitle", "pkg", "pkgCustom",
-    "marking", "logo", "spec", "view", "ep", "display", "style", "sets", "pins", "sideOrder", "gapEnd", "image"], "JSON", errs);
+    "marking", "logo", "spec", "view", "ep", "display", "style", "sets", "pins", "sideOrder", "rightOrder", "gapEnd", "image"], "JSON", errs);
   unknownKeys(obj.display, ["footprint", "legend", "spec", "pinBands", "pinNums", "gndPad", "brand"], "display", errs);
   unknownKeys(obj.style, ["chipW", "chipH", "leadColor", "pkgColor", "markingColor", "silkRot",
     "fonts", "fontSizes", "bold", "italic", "underline", "footPos", "legendPos", "footW", "spacing", "chartTheme"], "style", errs);
@@ -735,6 +743,7 @@ export function fromJsonV1(obj) {
       footW: st.footW ?? undefined, spacing: st.spacing, chartTheme: st.chartTheme,
     },
     sets: obj.sets, pins: obj.pins, sideOrder: obj.sideOrder ?? undefined,
+    rightOrder: obj.rightOrder ?? undefined,
     gapEnd: obj.gapEnd ?? undefined,
     image: obj.image ?? null,
   });

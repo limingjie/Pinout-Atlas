@@ -275,6 +275,14 @@ Rules:
   ignore it (their order is the `pins` array order). Each pin may
   appear at most once across both sides. Share links carry it in
   codec slot 16.
+- `rightOrder` (optional, top level): `"natural"` or `"reverse"` —
+  the user's order pick for the Pins editor's RIGHT group (Natural
+  = pin numbers ascending top-to-bottom, Reverse = descending).
+  Editor display only: it never changes the chart, the pin data or
+  `sideOrder`. Absent = the package default (Natural for normal
+  packages, Reverse for Image packages and Header packages with
+  odd/even numbering). Share links carry it in codec slot 22
+  (1 = natural, 2 = reverse; omitted when absent).
 - `gapEnd` (optional, top level): `[{rows, mm} | null, {rows, mm} | null]`
   — the trailing gap at the END of the Left / Right side: a gap
   BELOW the side's last pin (created by Shift+Enter on the side's
