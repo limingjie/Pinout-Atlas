@@ -1428,9 +1428,9 @@ await test("bundle: valign, rotate/DIP/QFN silk, QFP dims, asymmetric, image, he
     // block down, right group 2 starts at pin 25's gap
     const lm2 = Object.fromEntries(renderSVG(ard).match(/data-lead-y="([^"]+)"/)[1]
       .split(",").map(e => e.split(":").map(Number)).map(([n,y]) => [n,y]));
-    assert.equal(lm2[1] - lm2[15], 302, "arduino left top gap (10 rows + 39pt) vs right (7 rows - 11pt)");
-    assert.equal(lm2[9] - lm2[8], 180, "arduino power->analog gap");
-    assert.equal(lm2[25] - lm2[24], 148, "arduino D8->D7 gap");
+    assert(Math.abs(lm2[1] - lm2[15] - 303.4) <= 1, "arduino left top gap (13 rows + 0.72mm) vs right (10 rows - 0.83mm)");
+    assert(Math.abs(lm2[9] - lm2[8] - 169.8) <= 1, "arduino power->analog gap");
+    assert(Math.abs(lm2[25] - lm2[24] - 136.5) <= 1, "arduino D8->D7 gap");
   }
   const pi = byPart("Raspberry Pi GPIO Pinout");
   assert.equal(pi.pkgCustom.header.kind, "header");
@@ -1794,49 +1794,49 @@ await test("bundle: Image package type + built-in gaps surface in the editor", (
     const tp = canonicalizeState({ ...imgState, style: { pkgColor: "Transparent" } });
     assert(renderSVG(tp).includes('fill="none"'), "Transparent is a pickable package colour");
   }
-  // Arduino example on the mm image area: TRUE dims from the
-  // dimension drawing (68 x 53 mm), photo = the user's own latest
-  // upload (Arduino_Uno_Rev3.pinout__1.json, 2026-12-23) cropped to
-  // the measured board outline, Fit (height-driven) with an
-  // identity transform — no Custom solve, no fake dimensions.
-  // Gaps least-squares fitted over all 32 sockets of the new photo:
-  // max residual 6.6 / RMS 3.3 units, vs the previous photo's
-  // 8.3 / 3.1 under the same measurement pipeline — comparable, so
-  // the user's photo was adopted (his pin data was already
-  // identical to the shipped example's).
+  // Arduino example on the mm image area: Mingjie's instruction
+  // (2026-12-23) — do NOT crop the photo; keep the USB port. The
+  // photo is his UNCROPPED frame (530 x 757, USB/power overhang at
+  // the top included), so the package dims are the FRAME at socket
+  // scale, measured in the accuracy audit: 52.2 x 74.6 mm (not the
+  // board's 68 x 53, not his hand-entered 53 x 75.7). Fit
+  // (height-driven) with an identity transform — no Custom solve.
+  // Gaps least-squares fitted over all 32 socket centres measured
+  // in the uncropped photo (dark-core centroids, 2026-12-23):
+  // RMS 1.8 / max 3.8 units, no systematic drift.
   const ard = byPart("Arduino Uno");
   assert.equal(ard.pkgCustom.type, "IMG");
-  assert.deepEqual([ard.pkgCustom.bodyW, ard.pkgCustom.bodyL], [53, 68],
-    "arduino board size = 53 x 68 mm (dimension drawing)");
+  assert.deepEqual([ard.pkgCustom.bodyW, ard.pkgCustom.bodyL], [52.2, 74.6],
+    "arduino frame size at socket scale = 52.2 x 74.6 mm (USB kept, uncropped)");
   assert.equal(ard.image.fit, "fit");
   assert.deepEqual([ard.image.scale, ard.image.ptX, ard.image.ptY], [1, 0, 0],
     "arduino needs no transform under height-driven Fit");
-  assert.deepEqual([ard.image.iw, ard.image.ih], [530, 681],
-    "arduino photo cropped to the board outline (530 x 681)");
+  assert.deepEqual([ard.image.iw, ard.image.ih], [530, 757],
+    "arduino photo uncropped (530 x 757, USB port in frame)");
   assert.equal(ard.style.pkgColor, "Transparent", "arduino body transparent (photo is the body)");
   { // EVERY socket lands on its lead Y: fractions are the socket
-    // centres measured on the cropped photo (dark-valley centroids,
+    // centres measured on the uncropped photo (dark-core centroids,
     // 2026-12-23); the displayed image height is the area height
     // exactly (height-driven), so socket Y = imageY + f x imageH.
-    // Residuals are the photo's own scale non-uniformity (~1%):
-    // worst 6.6 units, inside the ~13-unit socket radius.
+    // Residuals after the least-squares gap fit: RMS 1.8, worst
+    // 3.8 units (plus lead-Y rounding), inside the socket radius.
     const svg = renderSVG(ard);
     const leadYs = Object.fromEntries(svg.match(/data-lead-y="([^"]+)"/)[1]
       .split(",").map(e => e.split(":").map(Number)).map(([n, y]) => [n, y]));
     const m = svg.match(/<image data-ic-image="replace"[^>]* x="([\d.-]+)" y="([\d.-]+)" width="([\d.-]+)" height="([\d.-]+)"/);
     const [ex, ey, ew, eh] = m.slice(1).map(Number);
-    assert(Math.abs(eh - 68 * 84 / 2.54) < 0.06, "displayed image height = Length x k exactly");
-    assert(Math.abs(ew - eh * 530 / 681) < 0.6, "displayed image width follows the photo aspect");
-    const fy = { 1: 0.40341, 2: 0.44120, 3: 0.47952, 4: 0.51740,
-      5: 0.55552, 6: 0.59385, 7: 0.63115, 8: 0.67032,
-      9: 0.74587, 10: 0.78247, 11: 0.82195, 12: 0.86013, 13: 0.89800, 14: 0.93461,
-      15: 0.26963, 16: 0.30786, 17: 0.34529, 18: 0.38295, 19: 0.42082,
-      20: 0.45894, 21: 0.49601, 22: 0.53542, 23: 0.57294, 24: 0.60969,
-      25: 0.67135, 26: 0.71010, 27: 0.74759, 28: 0.78486, 29: 0.82454,
-      30: 0.86103, 31: 0.89902, 32: 0.93668 };
+    assert(Math.abs(eh - 74.6 * 84 / 2.54) < 0.06, "displayed image height = Length x k exactly");
+    assert(Math.abs(ew - eh * 530 / 757) < 0.6, "displayed image width follows the photo aspect");
+    const fy = { 1: 0.46650, 2: 0.49905, 3: 0.53413, 4: 0.56885,
+      5: 0.60232, 6: 0.63600, 7: 0.67063, 8: 0.70450,
+      9: 0.77291, 10: 0.80576, 11: 0.84062, 12: 0.87618, 13: 0.91063, 14: 0.94416,
+      15: 0.34305, 16: 0.37820, 17: 0.41161, 18: 0.44394, 19: 0.47864,
+      20: 0.51382, 21: 0.54708, 22: 0.58197, 23: 0.61547, 24: 0.64925,
+      25: 0.70350, 26: 0.73910, 27: 0.77229, 28: 0.80727, 29: 0.84202,
+      30: 0.87448, 31: 0.90901, 32: 0.94446 };
     for (const [n, f] of Object.entries(fy))
-      assert(Math.abs(ey + f * eh - leadYs[n]) <= 7,
-        `arduino pin ${n} socket Y within 7 units of its lead Y`);
+      assert(Math.abs(ey + f * eh - leadYs[n]) <= 5,
+        `arduino pin ${n} socket Y within 5 units of its lead Y`);
   }
   // image iw/ih survive JSON + codec (imageExt elements 5/6)
   { const st = canonicalizeState({ part: "Board2", pkg: "Custom",
