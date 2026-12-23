@@ -145,8 +145,8 @@ details.step{margin-bottom:8px}
 .fnRow .fnChip.commentChip{flex:0 0 auto;background:var(--card);border:1.5px solid #b0bec5;color:var(--muted);padding:8px 14px}
 
 /* Block editor popup */
-.blockPopup{position:fixed;z-index:50;width:340px;max-height:calc(100vh - 16px);overflow-y:auto;background:var(--card);border:1px solid var(--line);
-  border-radius:14px;box-shadow:0 12px 40px var(--shadow);padding:14px;
+.blockPopup{position:fixed;z-index:50;width:438px;max-height:calc(100vh - 16px);overflow-y:auto;background:var(--card);border:1px solid var(--line);
+  border-radius:12px;box-shadow:0 12px 40px var(--shadow);padding:12px;
   display:flex;flex-direction:column;gap:10px}
 .popPreview{border-radius:9px;padding:10px;text-align:center;font-weight:700;font-size:18px;min-height:44px}
 .popPreview.remap{outline:2.5px dashed #222;outline-offset:-2.5px}
@@ -183,10 +183,10 @@ details.step{margin-bottom:8px}
 .colorWrap .caret{background:transparent;border:none;border-left:1px solid var(--line);
   color:var(--muted);cursor:pointer;padding:0;height:100%}
 .colorMenu{position:absolute;top:calc(100% + 6px);left:0;z-index:20;background:var(--card);border:1px solid var(--line);
-  border-radius:10px;box-shadow:0 10px 28px var(--shadow);padding:10px;
-  display:grid;grid-template-columns:repeat(7,28px);gap:6px}
+  border-radius:10px;box-shadow:0 10px 28px var(--shadow);padding:8px;
+  display:grid;grid-template-columns:repeat(7,24px);gap:4px}
 .colorMenu[hidden]{display:none}
-.colorMenu .swatch{width:28px;height:28px;border-radius:7px;border:2px solid var(--line);padding:0}
+.colorMenu .swatch{width:24px;height:24px;border-radius:7px;border:2px solid var(--line);padding:0}
 .colorMenu .swatch.on{border-color:var(--ink)}
 .colorMenu .customColor{grid-column:1/-1;display:flex;flex-direction:row;align-items:center;gap:8px;font-size:14px}
 .colorMenu .customColor input{flex:1;height:32px;padding:2px}
@@ -289,7 +289,6 @@ button,.fileBtn{font-size:12.5px;padding:5px 10px;border-radius:5px}
 @media(hover:none){.rowTools,.fnChip button{opacity:1}}
 .rowTools button{border-radius:5px;padding:2px 8px;font-size:12px;height:26px}
 /* Compact popup */
-.blockPopup{width:320px;border-radius:10px;padding:10px;gap:8px}
 .popPreview{padding:6px;font-size:15px;min-height:32px;border-radius:6px}
 .popPreview.badgePrev{width:40px;height:40px;min-height:40px}
 .popEditRow>input{font-size:14px;padding:6px 9px}
@@ -526,24 +525,14 @@ select:hover{background-color:var(--hover)}
 .rowTools button:hover{background:var(--hover)}
 .newlineChip{flex:0 0 28px;width:28px;min-width:28px;background:transparent;border:1px dashed #b0bec5;color:#607d8b;position:relative}
 .rowTools{opacity:1!important}
-.popType.tNewline{flex:0 0 44px;width:44px;height:44px;border-radius:8px}
 .badgeCol{flex-shrink:0!important}
 .fnRow{flex-wrap:wrap}
 .fnRow .newlineChip{flex:0 0 26px!important;width:26px!important;min-width:26px;max-width:26px;height:26px}
 .popTypes{display:flex;gap:6px;flex-wrap:nowrap;align-items:center}
-.popType.tNewline{flex:0 0 38px;width:38px;height:38px}
-.popType.tComment{flex:1 1 auto;min-width:0}
 .funcWrap{display:flex;flex-wrap:wrap;gap:4px;flex:1 1 auto;min-width:0;align-items:center}
 .fnRow{flex-wrap:nowrap}
-.blockPopup{width:430px;max-width:94vw}
-.popType.tComment{flex:0 0 84px}
 .fnRow .fnChip.newlineChip:not(.badgeChip){flex:0 0 26px;width:26px;min-width:26px;max-width:26px;height:26px}
-.blockPopup{width:438px} /* content width: 7 type samples incl. Gap (2026-12-22) */
 .popTypes{align-items:center}
-.popType.tBadge,.popType.tBadgeSpacer{flex:0 0 26px;width:26px;height:26px;border-radius:50%}
-.popType.tFunction,.popType.tSpacer,.popType.tComment{flex:0 0 80px;width:80px;height:22px;border-radius:5px;font-size:12px}
-.popType.tNewline{flex:0 0 26px;width:26px;height:26px;border-radius:5px}
-.popType.tNewline{background:transparent;border:1.5px dashed #b0bec5;color:#607d8b}
 .fnRow .fnChip.newlineChip:not(.badgeChip){background:transparent;border:1.5px dashed #b0bec5}
 input.badgeInput{border-radius:5px!important;width:auto!important;height:auto!important}
 .popEditRow>input.badgeInput{flex:1 1 auto;width:auto;min-width:0}
@@ -939,12 +928,22 @@ html[data-theme="dark"] #tip{background:#0d1117;border:1px solid #30363d}
 .popSetCount{grid-column:1/-1;color:var(--muted);font-size:11px;padding:0 2px}
 .popSet{overflow:hidden;display:inline-flex;align-items:center;justify-content:center}
 .popSet.on{box-shadow:inset 0 0 0 2px var(--ink)}
-.libGrid{display:grid;grid-template-columns:repeat(4,80px);gap:4px;margin:8px 0}
+/* Unified library grid: chips sit in even-highlight boxes on the
+   same grey track as the block popup's type row. Chosen = the box
+   raised white (no ink ring, no check). Already-added = chip at
+   45% + a corner check — the only check in the system. */
+.libGrid{display:grid;grid-template-columns:repeat(4,88px);gap:6px;margin:0;
+  background:var(--hover);border-radius:9px;padding:6px}
 .libGrid .setChip{position:relative;overflow:hidden;display:inline-flex;align-items:center;justify-content:center}
-.libGrid .setChip.libAdded{opacity:.45;cursor:default}
-.libGrid .setChip.libAdded::after{content:"✓";position:absolute;top:0;right:3px;font-size:10px;font-weight:700}
-.libGrid .setChip.libChosen{box-shadow:inset 0 0 0 2px var(--ink)}
-.customSetInput{width:80px;height:22px;font-size:12px;border-radius:5px;padding:2px 4px;box-sizing:border-box}
+.libCell{background:transparent;border:none;padding:0;cursor:pointer;display:flex;border-radius:8px}
+.libCell:disabled{cursor:default}
+.libCell.libChosen .popHl{background:var(--card);
+  box-shadow:0 1px 4px rgba(20,30,45,.25),0 0 0 1px rgba(20,30,45,.06)}
+.libCell.libAdded .setChip{opacity:.45}
+.libCell.libAdded .setChip::after{content:"✓";position:absolute;top:0;right:3px;font-size:10px;font-weight:700}
+.blockPopup.libPopup{width:408px;max-width:94vw}
+.popCustomRow{display:flex;gap:8px;align-items:center}
+.popCustomRow .plainInput{flex:1;width:auto}
 
 /* Image-gap bundle (2026-12-22): pin gaps + custom pin numbers,
    precise image controls, share-link image copy, block popup fixes
@@ -997,15 +996,12 @@ html[data-theme="dark"] #tip{background:#0d1117;border:1px solid #30363d}
 .warnBox{border:2px solid #e53935;background:#fdecea;border-radius:6px;padding:10px 12px;
   font-size:13px;line-height:1.55;margin-top:8px;color:#263238}
 .warnBox .wt{font-weight:700;color:#b71c1c;font-size:13.5px;margin-bottom:2px}
-.popSetWrap{flex:0 0 132px;width:132px}
 .popSetBtn{width:100%}
 .popFoot .popDelRight{margin-right:0}
 .blockPopup .popTypes{background:var(--hover);border-radius:8px;padding:4px;gap:3px;
   justify-content:flex-start;align-items:center}
 .blockPopup .popType{flex:none;width:auto;height:auto;padding:2px;background:transparent;
   border:2px solid transparent;border-radius:6px}
-.blockPopup .popType.on{background:var(--card);border-color:var(--card);
-  box-shadow:0 1px 4px rgba(20,30,45,.28);outline:none;color:inherit}
 .popSample{display:flex;align-items:center;justify-content:center;
   font:700 12px ui-monospace,Menlo,monospace;box-sizing:border-box}
 .popSample.tBadge{width:26px;height:26px;border-radius:50%;background:#2196f3;color:#fff}
@@ -1016,7 +1012,7 @@ html[data-theme="dark"] #tip{background:#0d1117;border:1px solid #30363d}
   border:1.5px dashed #90a4ae;color:#90a4ae}
 .popSample.tComment{width:80px;height:22px;border-radius:5px;background:var(--card);
   border:1.5px solid var(--line);color:var(--muted)}
-.popSample.tNewline{width:26px;height:26px;border-radius:5px;background:transparent;
+.popSample.tNewline{width:22px;height:22px;border-radius:5px;background:transparent;
   border:1.5px dashed #b0bec5;color:#607d8b}
 
 /* Grouped palette + narrow set popup (prototype
@@ -1041,7 +1037,6 @@ html[data-theme="dark"] #tip{background:#0d1117;border:1px solid #30363d}
   background:repeating-linear-gradient(45deg,transparent,transparent 5px,rgba(120,135,150,.10) 5px,rgba(120,135,150,.10) 10px)}
 .popSample.tComment{width:68px;height:22px;background:#f6f8fa;border:1.5px solid #b9c2cc;
   color:#39434e;font-size:11px;font-weight:400}
-.popSample.tNewline{width:22px;height:22px}
 /* Gap type sample: a gap ROW miniature (normal row style — card
    surface, hairline border — not a block): "Gap" label + two tiny
    settings boxes standing in for the Rows / pt fields. */
@@ -1067,17 +1062,23 @@ html[data-theme="dark"] #tip{background:#0d1117;border:1px solid #30363d}
 .blockPopup .plainInput{height:30px;border:1px solid var(--line);border-radius:7px;
   background:var(--card);color:var(--ink);font-size:13px;font-family:inherit;
   font-weight:400;padding:0 9px;text-align:left;flex:none;min-width:0;width:100%}
-.blockPopup .popSetWrap{flex:0 0 118px;width:118px}
+/* flex:none, NOT flex:0 0 118px: the wrap sits in a COLUMN flex
+   (.popField), where a flex-basis would set its HEIGHT — that was
+   the 118px of dead space under the 30px dropdown button. */
+.blockPopup .popSetWrap{flex:none;width:118px}
 .blockPopup .popSetBtn{background:var(--card);color:var(--ink);height:30px;min-height:30px;
   border:1px solid var(--line);border-radius:7px;font-size:13px;font-weight:400;padding:0 0 0 9px}
 .blockPopup .popSetMenu{width:118px;display:block;padding:5px;border-radius:8px;
   top:calc(100% + 4px);grid-template-columns:none;gap:0;max-height:264px}
 .blockPopup .popSetMenu[hidden]{display:none}
-.popSetItem{display:flex;align-items:center;justify-content:center;padding:4px 0;
+.popSetItem{display:flex;align-items:center;justify-content:flex-start;padding:2px;
   border-radius:6px;cursor:pointer}
 .popSetItem:hover{background:var(--hover)}
-.popSetItem.on{background:#e3ecfa;box-shadow:inset 0 0 0 1px #b9cff2}
-:root[data-theme="dark"] .popSetItem.on{background:#22344d;box-shadow:inset 0 0 0 1px #3d5a80}
+/* Selected item = the same even highlight as the type row and the
+   library grid: grey track behind, the chip's box raised white. */
+.popSetItem.on{background:var(--hover)}
+.popSetItem.on .popHl{background:var(--card);
+  box-shadow:0 1px 4px rgba(20,30,45,.25),0 0 0 1px rgba(20,30,45,.06)}
 .blockPopup .popDel{border-color:var(--line)}
 .popDone{background:var(--btn);color:var(--btnInk);border-color:var(--btn);font-weight:600}
 .colorCtl{border-radius:7px}

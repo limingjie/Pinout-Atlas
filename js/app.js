@@ -506,7 +506,14 @@ function openSetPopup(i, anchor, isNew) {
     done.className = "popDone"; done.textContent = "Done";
     done.addEventListener("click", closePopup);
     foot.appendChild(done);
-    pop.append(preview, input, nameNote, row, foot);
+    // Unified popup system: a label on EVERY field (Preview / Set
+    // Name / Background / Text — the colour row labels itself).
+    const mkField = (label, el) => {
+      const f = document.createElement("div"); f.className = "popField";
+      const l = document.createElement("label"); l.textContent = label;
+      f.append(l, el); return f; };
+    pop.append(mkField("Preview", preview), mkField("Set Name", input),
+      nameNote, row, foot);
     paint();
   });
 }
@@ -514,8 +521,7 @@ function openSetPopup(i, anchor, isNew) {
 // Predefined library: add only the sets this IC needs, or a custom one.
 function openLibraryPopup(anchor) {
   showPopup(anchor, pop => {
-    const title = document.createElement("div"); title.className = "muted";
-    title.textContent = "Add predefined sets, or create a custom one:";
+    pop.classList.add("libPopup"); // unified width (chip panel sets it)
     const grid = document.createElement("div"); grid.className = "libGrid";
     const have = new Set(state.sets.map(s => s.name));
     const chosen = new Set();
@@ -539,10 +545,17 @@ function openLibraryPopup(anchor) {
     footMulti.appendChild(addMulti);
     for (const s of DEFAULT_SETS) {
       const added = have.has(s.name);
+      // Unified selection: the chip sits in an even-highlight box on
+      // the grey track; chosen = the box raised white (no ink ring,
+      // no check). Already-added = chip at 45% + a corner check —
+      // the only check in the system, and it means "already yours".
       const b = document.createElement("button"); b.type = "button";
-      b.className = "setChip" + (added ? " libAdded" : "");
-      b.appendChild(chipLabel(s.name));
-      b.style.background = s.bg; b.style.color = s.fg;
+      b.className = "libCell" + (added ? " libAdded" : "");
+      const hl = document.createElement("span"); hl.className = "popHl";
+      const chip = document.createElement("span"); chip.className = "setChip";
+      chip.appendChild(chipLabel(s.name));
+      chip.style.background = s.bg; chip.style.color = s.fg;
+      hl.appendChild(chip); b.appendChild(hl);
       b.disabled = added;
       b.setAttribute("aria-pressed", "false");
       if (added) b.setAttribute("aria-label", `${s.name} set, already added`);
@@ -554,17 +567,23 @@ function openLibraryPopup(anchor) {
       });
       grid.appendChild(b);
     }
-    // Custom set fields, directly in this popup
-    const sep = document.createElement("div"); sep.className = "muted";
-    sep.textContent = "…or define a custom set:";
+    // Custom set fields, directly in this popup. Unified system:
+    // the name is a PLAIN input (never painted) with the preview
+    // chip beside it, under a plain field label.
     const draft = { name: "", bg: "#607d8b", fg: "#ffffff" };
+    const customRow = document.createElement("div"); customRow.className = "popCustomRow";
     const input = document.createElement("input");
-    input.className = "customSetInput";
-    input.placeholder = "CUSTOM";
+    input.className = "plainInput";
+    input.placeholder = "Custom set name";
+    input.setAttribute("aria-label", "Custom set name");
+    const chipPrev = document.createElement("span"); chipPrev.className = "setChip";
+    chipPrev.appendChild(chipLabel("CUSTOM"));
     const paint = () => {
-      input.style.background = draft.bg; input.style.color = draft.fg;
+      chipPrev.style.background = draft.bg; chipPrev.style.color = draft.fg;
+      chipPrev.textContent = input.value.trim() || "CUSTOM";
     };
     input.addEventListener("input", paint);
+    customRow.append(input, chipPrev);
     const row = document.createElement("div"); row.className = "popEditRow";
     row.append(
       makeColorDropdown("Background", () => draft.bg, v => { draft.bg = v; paint(); }),
@@ -591,7 +610,12 @@ function openLibraryPopup(anchor) {
     });
     foot.appendChild(addBtn);
     paint();
-    pop.append(title, grid, footMulti, sep, input, customNote, row, foot);
+    const mkField = (label, el) => {
+      const f = document.createElement("div"); f.className = "popField";
+      const l = document.createElement("label"); l.textContent = label;
+      f.append(l, el); return f; };
+    pop.append(mkField("Predefined Sets", grid), footMulti,
+      mkField("Define a Custom Set", customRow), customNote, row, foot);
   });
 }
 
@@ -1026,7 +1050,11 @@ function openBlockPopup(pin, ri, ci, block, anchor, startType, initLabel) {
       const chip = document.createElement("span");
       chip.className = "setChip"; chip.appendChild(chipLabel(s.name));
       chip.style.background = s.bg; chip.style.color = s.fg;
-      item.appendChild(chip);
+      // the chip sits in the same even-highlight box as everywhere
+      // else (unified popup system): selected = track behind, the
+      // box raised white on top of it
+      const hl = document.createElement("span"); hl.className = "popHl";
+      hl.appendChild(chip); item.appendChild(hl);
       item.addEventListener("click", () => {
         cat = s.name; setMenu.hidden = true; paint(); input.focus(); });
       setMenu.appendChild(item);
@@ -1216,7 +1244,12 @@ function openBlockPopup(pin, ri, ci, block, anchor, startType, initLabel) {
           e.stopPropagation(); cycleSet(e.key === "ArrowDown" ? 1 : -1); }
         else if (e.key === "Escape") { e.stopPropagation(); closePopup(); }
       });
-    pop.append(types, editRow, gapRow, foot);
+    // Type is a labelled field like every other field (unified
+    // popup system: a label on EVERY field, no exceptions).
+    const typeField = document.createElement("div"); typeField.className = "popField";
+    const typeLbl = document.createElement("label"); typeLbl.textContent = "Type";
+    typeField.append(typeLbl, types);
+    pop.append(typeField, editRow, gapRow, foot);
     paint();
   });
 }

@@ -1533,17 +1533,18 @@ await test("bundle: pin gaps, custom numbers, precise image, link copy, popup fi
     "share-link image rule + clear warnings");
   assert(!js.includes("popDelNote") && js.includes("popDelRight"),
     "set popup: no verbose in-use text, Delete beside Done");
-  assert(css.includes(".popSetWrap{flex:0 0 132px"), "set dropdown fixed width");
-  assert(js.includes("popSample") && css.includes(".popSample.tNewline{width:26px;height:26px") &&
-    css.includes(".popType.on{background:var(--card)") &&
-    css.includes("box-shadow:0 1px 4px rgba(20,30,45,.28)"),
-    "type row variant D segmented, newline sample square 26x26");
+  assert(css.includes(".blockPopup .popSetWrap{flex:none;width:118px"),
+    "set dropdown fixed width (flex:none — a basis in the column field set its height)");
+  assert(js.includes("popSample") && css.includes(".popSample.tNewline{width:22px;height:22px") &&
+    css.includes(".popType.on .popHl{background:var(--card)") &&
+    css.includes("box-shadow:0 1px 4px rgba(20,30,45,.25)"),
+    "type row even highlight via popHl, newline sample square 22x22 (single rule)");
   assert(js.includes("colorFamily") && js.includes("groupedColors") &&
     js.includes('"Yellow-Greens"') && js.includes('"#f48fb1"') &&
     js.includes("The whole control opens the palette"),
     "palette grouped by hue families + expansion, whole control opens it");
   assert(!js.includes("colorGroupLbl") &&
-    css.includes("grid-template-columns:repeat(7,28px)") &&
+    css.includes("grid-template-columns:repeat(7,24px)") &&
     js.includes("just colors"),
     "palette: flat 7-wide grid, first row the 7 neutrals, no label rows");
   assert(css.includes(".blockPopup.setPopup{width:288px") &&
@@ -1574,7 +1575,7 @@ await test("bundle: final func popup — plain dropdown, live demo, even highlig
     "even highlight: uniform 4px box, card-white + soft shadow");
   assert(css.includes(".popSample.tNewline{width:22px;height:22px") &&
     css.includes(".popSample.tSpacer{width:52px;height:22px") &&
-    css.includes(".blockPopup .popSetWrap{flex:0 0 118px"),
+    css.includes(".blockPopup .popSetWrap{flex:none;width:118px"),
     "newline square at function height, spacer 52 wide, dropdown fixed 118px");
   assert(css.includes(".blockPopup.setPopup{width:288px") &&
     css.includes(".popDone{background:var(--btn)"),
@@ -1606,9 +1607,48 @@ await test("bundle: gap is a type in the block popup (after Newline)", () => {
   // one entry point: the hover Gap action is gone from source + CSS
   assert(!js.includes("gapHover") && !css.includes(".gapHover"),
     "hover Gap action removed from app.js and style.css");
-  // popup widened exactly to the 7-type row (measured in Playwright)
-  assert(css.includes(".blockPopup{width:438px"),
-    "block popup width fits all 7 types with no slack");
+  // popup width lives in ONE rule (the base shell), fitted to the
+  // 7-type row (measured in Playwright)
+  assert(css.includes("z-index:50;width:438px") &&
+    !css.includes(".blockPopup{width:430px") && !css.includes(".blockPopup{width:320px"),
+    "block popup width fits all 7 types, single width rule in the base shell");
+});
+
+await test("bundle: unified popups — one shell, labels everywhere, one selection", () => {
+  const js = fs.readFileSync(new URL("../js/app.js", import.meta.url), "utf8");
+  const css = fs.readFileSync(new URL("../css/style.css", import.meta.url), "utf8");
+  // one shell: padding 12 / radius 12 in the base rule only
+  assert(css.includes("border-radius:12px;box-shadow:0 12px 40px var(--shadow);padding:12px"),
+    "one popup shell (padding 12, radius 12)");
+  // a label on EVERY field, in all three popups
+  assert(js.includes('mkField("Preview", preview)') && js.includes('mkField("Set Name", input)') &&
+    js.includes('mkField("Predefined Sets", grid)') &&
+    js.includes('mkField("Define a Custom Set", customRow)') &&
+    js.includes('typeLbl.textContent = "Type"') &&
+    js.includes('setLbl.textContent = "Function Set"') && js.includes('textLbl.textContent = "Text"'),
+    "labels on every field (Set / Library / Block popups)");
+  // library: chips in even-highlight boxes on the grey track; the
+  // chosen state is the raised white box — no ink ring anywhere
+  assert(js.includes('b.className = "libCell"') && js.includes("pop.classList.add(\"libPopup\")") &&
+    css.includes(".libCell.libChosen .popHl{background:var(--card)") &&
+    !css.includes(".libGrid .setChip.libChosen"),
+    "library selection = even highlight box, ink ring gone");
+  assert(css.includes(".libCell.libAdded .setChip{opacity:.45") &&
+    css.includes(".libCell.libAdded .setChip::after"),
+    "already-added = chip at 45% + corner check (already yours)");
+  // custom set name is a plain input with a preview chip, never painted
+  assert(js.includes('input.className = "plainInput"') && !js.includes("customSetInput") &&
+    js.includes("popCustomRow") && !js.includes("…or define a custom set") &&
+    !js.includes("Add predefined sets, or create a custom one:"),
+    "custom set: plain input + preview chip, no painted field, no '…or' line");
+  // dropdown items carry the same highlight box; selected = track + white box
+  assert(css.includes(".popSetItem.on .popHl{background:var(--card)") &&
+    !css.includes(".popSetItem.on{background:#e3ecfa"),
+    "set dropdown selected item uses the even highlight, not the blue fill");
+  // single newline size rule (the 26px twin is gone)
+  assert(css.split(".popSample.tNewline{").length - 1 === 1 &&
+    css.includes(".popSample.tNewline{width:22px;height:22px"),
+    "exactly one .popSample.tNewline rule, 22x22");
 });
 
 await test("bundle: Image package type + built-in gaps surface in the editor", () => {
