@@ -86,6 +86,10 @@ function syncColorZones() {
 }
 let state = canonicalizeState(structuredClone(GENERIC_EXAMPLE));
 let prevPkg = state.pkg; // editor-only: seeds Custom package, never saved
+let hdrCustomMode = false; // editor-only: header shows the Custom fields
+  // ([1|2] x [N] count) vs the fixed-variant fields (Pitch/Lead only);
+  // set by the Package dropdown choice, derived on load from whether
+  // rows x positions matches a named HDR variant. Never saved.
 let startupResolved = false; // draft writes wait until startup load decides
 let view = "full", query = "", linkTimer = null, selectedSet = 0, skipStatusOnce = false;
 let lastUsedSet = null; // sticky: last set committed on a function/badge block
@@ -1318,8 +1322,9 @@ function pinGroups() {
   if (!sides) return [{ name: null, key: "X", pins: numbered }];
   // Guard: a pin renders exactly once, in the first group that
   // claims it — corrupt side data must never duplicate a row.
+  // Null slots (a 1-row header's empty left column) are not pins.
   const seen = new Set();
-  const once = pins => pins.filter(p => !seen.has(p) && seen.add(p));
+  const once = pins => pins.filter(p => p && !seen.has(p) && seen.add(p));
   const groups = [{ name: "Left", key: "L", pins: once(sides.left) },
                   { name: "Right", key: "R", pins: once(sides.right) }];
   const extra = numbered.filter(p => !seen.has(p));
@@ -2064,6 +2069,9 @@ function buildEditor() {
   $("pkgType").value = curType;
   fillPkgVariants(curType, state.pkgCustom?.header
     ? `HDR-${state.pkgCustom.header.rows}x${state.pkgCustom.header.positions}` : state.pkg);
+  if (state.pkgCustom?.header)
+    hdrCustomMode = !HDR_VARIANT_KEYS.includes(
+      `${state.pkgCustom.header.rows}x${state.pkgCustom.header.positions}`);
   $("marking").value = [...(state.marking || []), ...(state.logo ? [state.logo] : [])].join("\n");
   growMarking();
   $("silkRotate").setAttribute("aria-label", `Rotate silkscreen text (${state.style?.silkRot ?? 90}°)`);
@@ -2542,6 +2550,8 @@ document.addEventListener("scroll", e => {
 /* ---------- Controls ---------- */
 const PKG_TYPES = [...new Set([...PACKAGES.map(p => p.type), "Header", "Image"])].sort((x,y)=>x.localeCompare(y,undefined,{numeric:true}));
 for (const t of PKG_TYPES) $("pkgType").add(new Option(t, t));
+const HDR_VARIANTS = [[2,8],[1,8],[2,20],[1,6],[2,40]];
+const HDR_VARIANT_KEYS = HDR_VARIANTS.map(([r, n]) => `${r}x${n}`);
 function fillPkgVariants(type, keep) {
   $("pkg").innerHTML = "";
   if (type === "Image") {
@@ -2550,10 +2560,11 @@ function fillPkgVariants(type, keep) {
     return;
   }
   if (type === "Header") {
-    for (const [r, n] of [[2,8],[1,8],[2,20],[1,6],[2,40]])
+    for (const [r, n] of HDR_VARIANTS)
       $("pkg").add(new Option(`HDR-${r}x${n} (${r*n} pins)`, `HDR-${r}x${n}`));
     $("pkg").add(new Option("Custom…", "Custom"));
     if (keep && [...$("pkg").options].some(o => o.value === keep)) $("pkg").value = keep;
+    else if (keep) $("pkg").value = "Custom"; // non-variant size = Custom
     return;
   }
   for (const p of PACKAGES.filter(p => p.type === type).sort((x,y)=>x.id.localeCompare(y.id,undefined,{numeric:true})))
@@ -2708,6 +2719,7 @@ $("pkg").addEventListener("change", e => {
   prevPkg = state.pkg;
   const hdrMatch = /^HDR-([12])x(\d+)$/.exec(e.target.value);
   if (hdrMatch || ($("pkgType").value === "Header" && e.target.value === "Custom")) {
+    hdrCustomMode = !hdrMatch; // named variant = fixed fields, Custom = count fields
     const rows = hdrMatch ? +hdrMatch[1] : state.pkgCustom?.header?.rows || 2;
     const positions = hdrMatch ? +hdrMatch[2] : state.pkgCustom?.header?.positions || 8;
     const pitch = state.pkgCustom?.header?.pitch || 2.54;
@@ -3136,7 +3148,7 @@ $("copyReadOnly").addEventListener("click", copyReadOnlyLink);
 {
   const HELP = {
     Part: "<b>Part</b> — name is the chart title, subtitle sits under it (empty = no space). Marking is silkscreen on the body, one line each; ↻ rotates it. Spec is the strip under the pinout.",
-    Package: "<b>Package</b> — type + package, preview, then Lead / Package / Marking colors (Marking Auto = white, black on White). Custom = your own Pins / Body sizes in mm; the title-bar Auto button resets every custom field to its derived value. The Image type: Length / Width are the board's real size in mm and Pitch (mm) defines the pin row height — one scale for the rows and the image area — while Lead / Span are greyed out (an image area has no leads) and the body is Transparent unless you pick a colour (the photo is the body). Exposed pad is toggled in Pins (EP).",
+    Package: "<b>Package</b> — type + package, preview, then Lead / Package / Marking colors (Marking Auto = white, black on White). Custom = your own Pins / Body sizes in mm; the title-bar Auto button resets every custom field to its derived value. The Image type: Length / Width are the board's real size in mm and Pitch (mm) defines the pin row height — one scale for the rows and the image area — while Lead / Span are greyed out (an image area has no leads) and the body is Transparent unless you pick a colour (the photo is the body). Pin Header / Socket: the top row squeezes Type / Kind / Package into one row; the only size fields are Pitch and Lead Size (a named variant) or [1 | 2] × [N], Pitch and Lead Size (Custom), with Numbering under Pins — strip, post and socket sizes derive from the pitch, the pin 1 marker is always shown, and headers have no marking or silkscreen. Exposed pad is toggled in Pins (EP).",
     "Image Overlay": "<b>Image Overlay</b> — an image on the part; there is no mode to pick: on an IC package it is an overlay clipped inside the body (transparent artwork — own silkscreen / internal structure); on the Image package type it fills the area defined by Length × Width (mm, scaled by the pitch) in the Package section. Fit = on an IC package, largest size inside the body keeping the ratio; on the Image type, the image height fills the area height exactly (width follows the ratio), so a board photo cropped to the board outline aligns at the entered Length × Width and Pitch. Stretch = fill both axes, Custom = your Scale % and Move X/Y in pt (math coordinates: +X right, +Y up; steppers ±1, Shift+arrow ±10, drag/wheel on the chart for coarse moves — dragging switches to Custom). Opacity is its own field; Flip X / Flip Y mirror the image. Centre & Fit restores the centred Fit. Pin gaps in the Pins section line the rows up with a board photo's contacts.",
     "Function Sets": "<b>Function Sets</b> — colour groups you define; legend is built from sets actually used. Click centre to edit, drag to reorder legend, left ⧉ duplicate, right × remove. A set in use shows a plain lock and cannot be removed until its blocks are gone; the broom in the title bar cleans up all unused sets at once (asks first).",
     Pins: "<b>Pins</b> — one row per pin, blocks in definition order.<br>Centre click edit · drag move · left ⧉ duplicate · right × remove.<br>Click empty row for cursor · Space = spacer · type = new function.<br>+ add block · ↵ new row (× joins next row) · double-click empty space to add.<br>Badge ears duplicate/remove. Greyed pins exceed the package or have EP off; data is kept.<br>The number cell is the pin's display number — type any text (≤3 chars, empty = unnumbered); duplicates are flagged, not blocked. Pins are grouped Left / Right in chart order. In the + add-block popup, the Gap type (after Newline) adds a gap below that pin's row — it lands on the next pin in the side (a normal row holding Rows + pt settings; cumulative down its side) to line blocks up with a photo's contacts. Shift+Enter on a pin row adds a gap below it too — on the last row of a side it adds a trailing gap at that side's end. Drag a row by its ⠿ grip to reorder within its side; drag a pin row into the other side group to move the pin to that side.",
@@ -3389,23 +3401,43 @@ syncColorZones();
 }
 
 /* ---------- Pin header/socket + IC image ---------- */
+/* Simplified header config (2026-12-23): the top row squeezes
+   Type / Kind / Package (layout D) while the Header family is
+   active; the config is a single Pins group — Custom adds a
+   [1|2] x [N] count, fixed variants show Pitch + Lead Size only —
+   with Numbering under Pins in both states and every other size
+   derived from the pitch. Marking colour is greyed out and the
+   silkscreen field disabled: a header has no body to print on.
+   The pin 1 marker is always shown (no option). */
 function syncHeaderCfg() {
   const h = state.pkgCustom?.header;
   $("headerCfg").hidden = !(state.pkg === "Custom" && state.pkgCustom?.type === "HDR" && h);
+  const hdrFamily = $("pkgType").value === "Header";
+  $("pkgRow").classList.toggle("hdrMode", hdrFamily);
+  $("hdrTopLabels").hidden = !hdrFamily;
+  $("hdrKindSel").hidden = !hdrFamily;
+  if (hdrFamily && h) $("hdrKindSel").value = h.kind;
+  const mk = $("markingColor");
+  mk.disabled = hdrFamily; mk.classList.toggle("off", hdrFamily);
+  $("marking").disabled = hdrFamily;
+  $("silkRotate").disabled = hdrFamily;
   if (!h) return;
   document.querySelectorAll("[data-hdr-rows]").forEach(b =>
     b.classList.toggle("on", +b.dataset.hdrRows === h.rows));
-  document.querySelectorAll("[data-hdr-kind]").forEach(b =>
-    b.classList.toggle("on", b.dataset.hdrKind === h.kind));
-  $("hdrPositions").value = h.positions;
-  $("hdrPitch").value = [2.54, 2, 1.27].includes(h.pitch) ? String(h.pitch) : "custom";
-  $("hdrNumbering").value = h.numbering;
-  $("hdrNumbering").disabled = h.rows === 1;
-  $("hdrPitchMm").value = h.pitch; $("hdrHead").value = h.head;
-  $("hdrSlot").value = h.slot; $("hdrStripW").value = h.stripW;
-  $("hdrStripH").value = h.stripH;
-  $("hdrPost").value = h.kind === "socket" ? h.socketH : h.post;
-  $("hdrPin1").checked = h.pin1 !== false;
+  $("hdrCountCell").hidden = !hdrCustomMode;
+  $("hdrCountLabel").hidden = !hdrCustomMode;
+  $("hdrPinsSeg").classList.toggle("fixed", !hdrCustomMode);
+  $("hdrPinsLabels").classList.toggle("fixed", !hdrCustomMode);
+  if (hdrCustomMode && document.activeElement !== $("hdrPerRow"))
+    $("hdrPerRow").value = h.positions;
+  if (document.activeElement !== $("hdrPitchMm")) $("hdrPitchMm").value = h.pitch;
+  if (document.activeElement !== $("hdrLead"))
+    $("hdrLead").value = h.kind === "socket" ? h.slot : h.head;
+  document.querySelectorAll("[data-hdr-numbering]").forEach(b =>
+    b.classList.toggle("on", b.dataset.hdrNumbering === h.numbering));
+  $("hdrDerived").textContent = "Derived from pitch — " +
+    `Strip ${h.stripW} × ${h.stripH} mm · ` +
+    (h.kind === "socket" ? `Socket height ${h.socketH} mm` : `Post ${h.post} mm`);
 }
 function updateHeader(patch, refillDims = false) {
   const c = state.pkgCustom; if (!c?.header) return;
@@ -3419,22 +3451,20 @@ function updateHeader(patch, refillDims = false) {
 }
 document.querySelectorAll("[data-hdr-rows]").forEach(b =>
   b.addEventListener("click", () => updateHeader({ rows: +b.dataset.hdrRows })));
-document.querySelectorAll("[data-hdr-kind]").forEach(b =>
-  b.addEventListener("click", () => updateHeader({ kind: b.dataset.hdrKind })));
-$("hdrPositions").addEventListener("input", e =>
+$("hdrKindSel").addEventListener("change", e =>
+  updateHeader({ kind: e.target.value }));
+$("hdrPerRow").addEventListener("input", e =>
   updateHeader({ positions: Math.max(2, Math.min(40, +e.target.value || 2)) }));
-$("hdrPitch").addEventListener("change", e => {
-  if (e.target.value !== "custom") updateHeader({ pitch: +e.target.value }, true); });
-$("hdrNumbering").addEventListener("change", e =>
-  updateHeader({ numbering: e.target.value }));
-for (const [id, key] of [["hdrPitchMm","pitch"],["hdrHead","head"],["hdrSlot","slot"],
-    ["hdrStripW","stripW"],["hdrStripH","stripH"]])
-  $(id).addEventListener("input", e => {
-    const v = +e.target.value; if (v > 0) updateHeader({ [key]: v }); });
-$("hdrPost").addEventListener("input", e => {
+$("hdrPitchMm").addEventListener("input", e => {
+  // Pitch is the one driver: editing it re-derives every preset
+  // dimension (head/slot/strip/post/socket height), as the old
+  // pitch preset dropdown did.
+  const v = +e.target.value; if (v > 0) updateHeader({ pitch: v }, true); });
+$("hdrLead").addEventListener("input", e => {
   const v = +e.target.value; if (!(v > 0)) return;
-  updateHeader(state.pkgCustom.header.kind === "socket" ? { socketH: v } : { post: v }); });
-$("hdrPin1").addEventListener("change", e => updateHeader({ pin1: e.target.checked }));
+  updateHeader(state.pkgCustom.header.kind === "socket" ? { slot: v } : { head: v }); });
+document.querySelectorAll("[data-hdr-numbering]").forEach(b =>
+  b.addEventListener("click", () => updateHeader({ numbering: b.dataset.hdrNumbering })));
 
 /* Image mode is implicit (2026-12-23): no Mode control. An image
    on an IC package renders as an overlay clipped inside the body;
@@ -3620,5 +3650,6 @@ wrapNum($("chipW"), "×", "W"); wrapNum($("chipH"), "pt", "H");
 wrapNum($("footW"), "pt");
 wrapNum($("imgScalePct"), "%"); wrapNum($("imgPtX"), "pt"); wrapNum($("imgPtY"), "pt");
 wrapNum($("imgOpacity"), "");
+wrapNum($("hdrPerRow"), ""); wrapNum($("hdrPitchMm"), "mm"); wrapNum($("hdrLead"), "mm");
 wrapLayoutNums();
 render();

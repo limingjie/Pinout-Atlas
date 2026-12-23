@@ -1929,6 +1929,56 @@ await test("bundle: header fields show ONLY for Header packages", () => {
     "IMG has standard custom-package fields (Length/Width in mm, Lead/Span greyed)");
 });
 
+await test("bundle: simplified header config (squeezed row, one Pins group, derived dims)", () => {
+  const html = fs.readFileSync(new URL("../index.html", import.meta.url), "utf8");
+  const js = fs.readFileSync(new URL("../js/app.js", import.meta.url), "utf8");
+  const css = fs.readFileSync(new URL("../css/style.css", import.meta.url), "utf8");
+  // Squeezed top row (layout D): Kind select + labels live in the
+  // Package row; 88 / 92 / rest columns so nothing truncates.
+  assert(html.includes('id="hdrKindSel"') && html.includes('id="hdrTopLabels"') &&
+    css.includes("#pkgRow.hdrMode .pkgSeg{grid-template-columns:88px 92px minmax(0,1fr)}"),
+    "squeezed Type/Kind/Package row with labels on top");
+  // One Pins group: [1|2] x [N] count cell, Pitch, Lead Size,
+  // Numbering segmented under Pins, derived read-only line.
+  assert(html.includes('id="hdrCountCell"') && html.includes('id="hdrPerRow"') &&
+    html.includes('id="hdrLead"') && html.includes('data-hdr-numbering="odd-even"') &&
+    html.includes('id="hdrDerived"') &&
+    js.includes('"Derived from pitch — "'),
+    "Pins group = count / pitch / lead size + numbering + derived line");
+  // Removed fields: Positions, pitch preset dropdown, numbering
+  // select, Head/Slot/Strip/Post inputs, Pin 1 Marker toggle.
+  for (const id of ["hdrPositions", "hdrPin1", "hdrHead", "hdrSlot",
+                    "hdrStripW", "hdrStripH", "hdrPost"])
+    assert(!html.includes(`id="${id}"`), `removed header field ${id}`);
+  assert(!html.includes('id="hdrPitch"') && !html.includes('id="hdrNumbering"'),
+    "pitch preset dropdown + numbering select removed");
+  // Fixed vs Custom is editor state driven by the dropdown choice,
+  // derived on load from the named-variant list.
+  assert(js.includes("hdrCustomMode = !hdrMatch") &&
+    js.includes("HDR_VARIANT_KEYS.includes("),
+    "fixed/custom header mode tracking");
+  // Headers have no body: marking colour greyed, silkscreen disabled.
+  assert(js.includes('$("marking").disabled = hdrFamily') &&
+    js.includes('mk.classList.toggle("off", hdrFamily)') &&
+    css.includes(".colorZone.off{"),
+    "marking greyed + silkscreen disabled for headers");
+  // Pin 1 marker always on: a stored pin1:false upgrades in canon.
+  const pi = canonicalizeState(structuredClone(byPart("Raspberry Pi GPIO Pinout")));
+  pi.pkgCustom.header.pin1 = false;
+  assert.equal(canonicalizeState(pi).pkgCustom.header.pin1, true,
+    "pin1 forced true (marker always shown)");
+  // Old header keys still canonicalize (preset dims fill, pins derive).
+  const h = canonicalizeState(structuredClone(byPart("Raspberry Pi GPIO Pinout")));
+  assert.equal(h.pkgCustom.pins, 40);
+  assert.equal(h.pkgCustom.header.rows, 2);
+  assert.equal(h.pkgCustom.header.positions, 20);
+  // Pre-existing crash fixed with this bundle: pinGroups passed the
+  // 1-row header's null left-column slots through as pins and
+  // buildPins died on pin.n — the [1|2] switch needs the null guard.
+  assert(js.includes("const once = pins => pins.filter(p => p && !seen.has(p) && seen.add(p));"),
+    "pinGroups filters null side slots (1-row header left column)");
+});
+
 await test("bundle: gap row UI (+ sign, right-edge actions, duplicate), trailing gap, Shift+Enter, cross-side drag", () => {
   const js = fs.readFileSync(new URL("../js/app.js", import.meta.url), "utf8");
   const css = fs.readFileSync(new URL("../css/style.css", import.meta.url), "utf8");

@@ -17,7 +17,10 @@ export const SPACING_KEYS = ["top", "bottom", "side", "titleGap", "footerGap", "
 export const DEFAULT_SPACING = { top: 50, bottom: 50, side: 50, titleGap: 50, footerGap: 50, legendSpecGap: 25, subtitleGap: 20 };
 export const CUSTOM_PKG_TYPES = ["SOIC", "DIP", "QFN", "SOT", "QFP", "HDR", "IMG"];
 // Pin header/socket presets by pitch: square post (head), socket slot
-// opening, strip width per row, heights. Every field stays editable.
+// opening, strip width per row, heights. Since the 2026-12-23
+// simplification these are DERIVED dimensions (shown as a read-only
+// line, re-derived when Pitch changes); only Lead Size (head for a
+// header, slot for a socket) stays directly editable on top.
 export const HEADER_PRESETS = {
   "2.54": { head: 0.64, slot: 0.70, stripW: 2.54, stripH: 2.5, post: 6.0, socketH: 8.5 },
   "2":    { head: 0.50, slot: 0.55, stripW: 2.00, stripH: 2.5, post: 5.0, socketH: 7.0 },
@@ -242,7 +245,10 @@ export function canonicalizeState(input) {
       stripW: hn(h.stripW, pre.stripW), stripH: hn(h.stripH, pre.stripH),
       post: hn(h.post, pre.post), socketH: hn(h.socketH, pre.socketH),
       rowSpacing: hn(h.rowSpacing, pitch),
-      pin1: h.pin1 !== false,
+      // Pin 1 marker is ALWAYS shown (2026-12-23 simplification):
+      // the option was removed from the editor; a stored false in
+      // an old file is accepted and upgraded to true here.
+      pin1: true,
     };
     pkgCustom.pins = rows * positions;
     pkgCustom.bodyW = +(rows * pkgCustom.header.stripW).toFixed(3);

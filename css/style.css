@@ -921,15 +921,53 @@ html[data-theme="dark"] #tip{background:#0d1117;border:1px solid #30363d}
 .libBrowse button:hover{background:var(--hover)}
 
 /* IC image + pin header/socket config */
-#headerCfg h3,#imageCfg h3{margin:10px 0 6px}
-#hdrRowsSeg button{flex:1}
-#hdrRowsSeg button.on,#imgFitSeg button.on{background:#111;color:#fff}
+#imageCfg h3{margin:10px 0 6px}
+#imgFitSeg button.on{background:#111;color:#fff}
 .imgChecks{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:6px 0}
 #imgNote:empty{display:none}
 [data-anchor]{cursor:move}
 
-#hdrRowsSeg{grid-template-columns:repeat(4,1fr)}
 #imgFitSeg{grid-template-columns:repeat(3,1fr)}
+/* Simplified header config (2026-12-23, prototype header-simplified
+   v3 / layout D): the top row squeezes Type / Kind / Package into
+   one row with labels on top (88 / 92 / rest — the Package values
+   are the long ones, nothing truncates; Type is 88 not the mock's
+   84 because the real browser's native select ellipsizes "Header"
+   at 84, verified on the page); the config itself is one
+   Pins group (Count as [1|2] x [N] in Custom only, Pitch, Lead
+   Size, Numbering under Pins) plus a read-only derived line —
+   strip/post/socket sizes derive from the pitch, and the pin 1
+   marker is always shown (no option). */
+.hdrTopLabels{display:grid;grid-template-columns:88px 92px minmax(0,1fr);margin-bottom:3px}
+.hdrTopLabels[hidden]{display:none}
+.hdrTopLabels span{font-size:9.5px;font-weight:600;letter-spacing:.04em;
+  text-transform:uppercase;color:var(--muted);padding-left:8px;
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#pkgRow.hdrMode{grid-template-columns:minmax(0,1fr)}
+#pkgRow.hdrMode .segLabel{display:none}
+#pkgRow.hdrMode .pkgSeg{grid-template-columns:88px 92px minmax(0,1fr)}
+#hdrPinsSeg.fixed{grid-template-columns:1fr 1fr}
+#hdrPinsLabels.fixed{grid-template-columns:1fr 1fr}
+#hdrPinsSeg>.numCell{display:flex;align-items:center;gap:5px;min-width:0;padding:0 4px 0 8px}
+#hdrPinsSeg>.numCtl{border-left:1px solid var(--line)}
+#hdrCountCell[hidden]{display:none}
+#hdrCountCell[hidden]+.numCtl{border-left:none}
+.rowPick{display:flex;border:1px solid var(--line);border-radius:4px;overflow:hidden;flex:none}
+.rowPick>button{border:none;background:var(--card);color:var(--muted);cursor:pointer;
+  font:inherit;font-size:12px;height:20px;padding:0 7px}
+.rowPick>button+button{border-left:1px solid var(--line)}
+.rowPick>button.on{background:var(--ink);color:#fff;font-weight:700}
+.countCell .times{color:var(--muted);font-size:12px;flex:none}
+.countCell .numCtl{flex:1}
+.pinsNum{margin-top:8px}
+.pinsNum .customLabels{grid-template-columns:1fr}
+#hdrNumberingSeg{grid-template-columns:1fr 1fr}
+#hdrNumberingSeg button.on{background:#111;color:#fff}
+.derived{margin:8px 0 0 68px;color:var(--muted);font-size:11.5px}
+/* Marking colour greyed out for headers (no body to print on) */
+.colorZone.off{opacity:.42;cursor:not-allowed;
+  background:repeating-linear-gradient(45deg,var(--card),var(--card) 6px,var(--hover) 6px,var(--hover) 12px)}
+.colorZone.off:hover{background:repeating-linear-gradient(45deg,var(--card),var(--card) 6px,var(--hover) 6px,var(--hover) 12px)}
 /* Image file row: filename field + Browse + x remove (2026-12-23) */
 .imgFileRow{display:flex;gap:6px;align-items:center;min-width:0}
 .imgFileRow input{flex:1;min-width:0;height:32px;box-sizing:border-box;
