@@ -885,6 +885,33 @@ await test("chart themes: all 25 render distinct, codec/JSON round-trip, contras
       }
   }
   assert.equal(svgs.size, 25, "every theme renders differently");
+  // Stub pin number always #111 on the lead (Neon was white-on-white
+  // 1.00:1): every theme lead / default Silver lead >= 4.5 vs #111.
+  for (const t of THEMES)
+    assert(contrast("#111111", t.lead || "#c0c0c0") >= 4.5,
+      t.name + " stub pin number contrast");
+  { const s = canonicalizeState(structuredClone(GENERIC_EXAMPLE));
+    s.style.chartTheme = THEMES.findIndex(t => t.id === "neon");
+    assert(renderSVG(s).includes('fill="#111">1</text>'), "Neon pin 1 number #111"); }
+  // Datasheet/Swiss rules: midpoint of their gap, reserve floors
+  // titleGap/bottom at 50 in those themes even when user set 0.
+  for (const [id, rule] of [["datasheet","datasheet-top"],["swiss","swiss-top"]]) {
+    const s = canonicalizeState(structuredClone(GENERIC_EXAMPLE));
+    s.style.chartTheme = THEMES.findIndex(t => t.id === id);
+    s.style.spacing = { ...s.style.spacing, titleGap: 0, bottom: 0 };
+    const svg = renderSVG(s);
+    const y = +svg.match(new RegExp(`data-rule="${rule}" x1="[\\d.-]+" y1="([\\d.-]+)"`))[1];
+    const titleY = +svg.match(/<text x="[\d.-]+" y="([\d.-]+)"[^>]*letter-spacing="-3">/)[1];
+    const bandTop = Math.min(...[...svg.matchAll(/<rect x="[\d.-]+" y="([\d.-]+)" width="[\d.-]+" height="68"/g)].map(m => +m[1]));
+    assert(Math.abs(y - (titleY + bandTop) / 2) < 0.6,
+      `${id} top rule midpoint ${y} vs ${(titleY + bandTop) / 2}`);
+    assert(bandTop - titleY >= 40, id + " reserve keeps a real gap");
+    if (id === "datasheet") {
+      const H = +svg.match(/height="(\d+)"/)[1];
+      const by = +svg.match(/data-rule="datasheet-bottom" x1="[\d.-]+" y1="([\d.-]+)"/)[1];
+      assert(by < H - 20 && by > H - 40, "datasheet bottom rule midpoint of reserved bottom: " + by + "/" + H);
+    }
+  }
   { // Notebook left side: dedicated 250 binding margin, 3 holes
     const s = canonicalizeState(structuredClone(GENERIC_EXAMPLE));
     s.style.chartTheme = THEMES.findIndex(t => t.id === "notebook");

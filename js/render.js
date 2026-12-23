@@ -329,7 +329,11 @@ const THEME_DEFS = `<defs>` +
   `<pattern id="thHoles" width="42" height="42" patternUnits="userSpaceOnUse"><circle cx="21" cy="21" r="5" fill="#bdbdbd"/></pattern>` +
   `<pattern id="thScan" width="8" height="8" patternUnits="userSpaceOnUse"><rect width="8" height="3" fill="#000" opacity=".35"/></pattern>` +
   `<radialGradient id="thVig" cx=".5" cy=".42" r=".85"><stop offset=".55" stop-color="#fff" stop-opacity=".07"/><stop offset="1" stop-color="#000" stop-opacity=".38"/></radialGradient></defs>`;
-function themeDecor(x, w, h, titleY, rowLines = []) {
+function themeDecor(x, w, h, titleY, rowLines = [], rules = {}) {
+  // Datasheet/Swiss header rules sit at the midpoint of the gap they
+  // divide (header baseline -> first band top; content bottom ->
+  // chart bottom), so they can never cross pinout or footer however
+  // the user sets spacing. Reserve below guarantees a real gap.
   const t = THEME, R = (rx, ry, rw, rh, fill, extra="") =>
     `<rect x="${rx}" y="${ry}" width="${rw}" height="${rh}" fill="${fill}"${extra}/>`;
   const frame = (c, inset, sw=3, dash="") =>
@@ -342,12 +346,12 @@ function themeDecor(x, w, h, titleY, rowLines = []) {
     case "scanlines": case "neon": return R(x,0,w,h,"url(#thScan)");
     case "vignette": return R(x,0,w,h,"url(#thVig)");
     case "datasheet": return R(x,0,w,14,"#263238") +
-      `<line x1="${x+40}" y1="${titleY+56}" x2="${x+w-40}" y2="${titleY+56}" stroke="#263238" stroke-width="3"/>` +
-      `<line x1="${x+40}" y1="${h-64}" x2="${x+w-40}" y2="${h-64}" stroke="#90a4ae" stroke-width="2"/>`;
+      `<line data-rule="datasheet-top" x1="${x+40}" y1="${((titleY + rules.bandTop) / 2).toFixed(1)}" x2="${x+w-40}" y2="${((titleY + rules.bandTop) / 2).toFixed(1)}" stroke="#263238" stroke-width="3"/>` +
+      `<line data-rule="datasheet-bottom" x1="${x+40}" y1="${((rules.contentBottom + h) / 2).toFixed(1)}" x2="${x+w-40}" y2="${((rules.contentBottom + h) / 2).toFixed(1)}" stroke="#90a4ae" stroke-width="2"/>`;
     case "schematic": return frame("#b71c1c",18,2.5) +
       `<text x="${x+w-44}" y="${h-40}" text-anchor="end" font-family="${MONO}" font-size="28" fill="#b71c1c">Rev A</text>`;
     case "swiss": return R(x+40,18,120,14,"#d32f2f") +
-      `<line x1="${x+40}" y1="${titleY+52}" x2="${x+w-40}" y2="${titleY+52}" stroke="#111" stroke-width="2"/>`;
+      `<line data-rule="swiss-top" x1="${x+40}" y1="${((titleY + rules.bandTop) / 2).toFixed(1)}" x2="${x+w-40}" y2="${((titleY + rules.bandTop) / 2).toFixed(1)}" stroke="#111" stroke-width="2"/>`;
     case "github": return frame(t.muted,14,2);
     case "scope": case "night": return R(x,0,w,h,"url(#thGrid)") + frame(t.muted,22,2.5);
     case "notebook": { let holes = "";
@@ -445,6 +449,14 @@ export function renderSVG(state, opts = {}) {
   // chip top, footerGap band bottom->footer top, legendSpecGap legend
   // chip bottom->spec cap top.
   const SP = { ...DEFAULT_SPACING, ...(state.style?.spacing || {}) };
+  // Midpoint-rule reserve: Datasheet/Swiss rules need a real gap to
+  // sit in. Effective titleGap (and Datasheet bottom) floor at the
+  // 50 default in those themes only; the stored/Layout value is
+  // untouched, other themes honour 0 exactly.
+  if (THEME.decor === "datasheet" || THEME.decor === "swiss")
+    SP.titleGap = Math.max(50, SP.titleGap);
+  if (THEME.decor === "datasheet")
+    SP.bottom = Math.max(50, SP.bottom);
   const sideMargin = SP.side;
   SETS = state.sets?.length ? state.sets : DEFAULT_SETS;
   CHIP_W = Math.max(60, Math.min(260, state.style?.chipW || 150));
@@ -635,9 +647,10 @@ export function renderSVG(state, opts = {}) {
       }
     }
   }
-  const H = Math.ceil(Math.max(pinoutBottom,
+  const contentBottom = Math.max(pinoutBottom,
     showFoot ? footY + footH : 0,
-    legendSpecH ? legendSpecY + legendSpecH : 0) + SP.bottom);
+    legendSpecH ? legendSpecY + legendSpecH : 0);
+  const H = Math.ceil(contentBottom + SP.bottom);
   const cropX0 = cropLeft, cropW0 = cropRight - cropLeft;
   const titleY = SP.top + titleFs * 0.72;
   // Notebook ruled lines: first band top (header rule) + every band
@@ -656,7 +669,7 @@ export function renderSVG(state, opts = {}) {
   const out = [`<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">`,
     `<title>${esc(state.part)}${subtitle ? " — " + esc(subtitle) : ""} pinout (${esc(state.pkg)})</title>`, GRAD, THEME_DEFS,
     `<rect x="${cropX0}" y="0" width="${cropW0}" height="${H}" fill="${THEME.bg}"/>`,
-    themeDecor(cropX0, cropW0, H, titleY + subtitleExtra, notebookLines)];
+    themeDecor(cropX0, cropW0, H, titleY + subtitleExtra, notebookLines, { bandTop, contentBottom })];
   { const left = THEME.title.align === "left";
     const fam = THEME.title.font === "serif" ? "Georgia,serif"
       : THEME.title.font === "mono" ? MONO : fontOf(state, 'title');
@@ -706,6 +719,9 @@ export function renderSVG(state, opts = {}) {
     });
     const ly = leadY(i);
     const stubH = 40;
+    // Stub pin number is always #111: it sits on the lead (every
+    // theme/user lead colour is light), not on the page background.
+    // Theme ink there was white-on-white in Neon (1.00:1).
     if (isQFN) {
       const midY0 = (pairTop[0] + bodyBottom) / 2, R = pkgW / 2;
       const N = pkg.pins, sd = Math.round(N / 4);
@@ -730,10 +746,10 @@ export function renderSVG(state, opts = {}) {
     }
     if (side === "L")
       out.push(`<rect x="${bandEndL.toFixed(0)}" y="${ly-stubH/2}" width="${stubW}" height="${stubH}" fill="${THEME.lead || leadFill(state)}"/>` +
-        `<text x="${(bandEndL+stubW/2).toFixed(0)}" y="${ly+11}" text-anchor="middle" font-family="${FONT}" font-size="${Math.round(30*TS)}" fill="${THEME.lead ? THEME.ink : "#111"}">${REDACT() && pin.n % 2 === 0 ? "█" : pin.n}</text>`);
+        `<text x="${(bandEndL+stubW/2).toFixed(0)}" y="${ly+11}" text-anchor="middle" font-family="${FONT}" font-size="${Math.round(30*TS)}" fill="#111">${REDACT() && pin.n % 2 === 0 ? "█" : pin.n}</text>`);
     else
       out.push(`<rect x="${(pkgX+pkgW).toFixed(0)}" y="${ly-stubH/2}" width="${stubW}" height="${stubH}" fill="${THEME.lead || leadFill(state)}"/>` +
-        `<text x="${(pkgX+pkgW+stubW/2).toFixed(0)}" y="${ly+11}" text-anchor="middle" font-family="${FONT}" font-size="${Math.round(30*TS)}" fill="${THEME.lead ? THEME.ink : "#111"}">${REDACT() && pin.n % 2 === 0 ? "█" : pin.n}</text>`);
+        `<text x="${(pkgX+pkgW+stubW/2).toFixed(0)}" y="${ly+11}" text-anchor="middle" font-family="${FONT}" font-size="${Math.round(30*TS)}" fill="#111">${REDACT() && pin.n % 2 === 0 ? "█" : pin.n}</text>`);
     return { top, lines };
   };
   const drawn = {};

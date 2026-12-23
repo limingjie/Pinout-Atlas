@@ -54,7 +54,7 @@ if(new URLSearchParams(location.search).get("view")==="readonly"||(localStorage.
       <summary><span class="stepNum">2</span><span class="stepTitle">Package</span><span class="hdrSummary"><span class="hdrChip" id="hdrPkgChip">SOP-8 · 8 pins</span></span><button type="button" class="infoBtn" data-help="Package" data-tip="Package Help" aria-label="Package Help" aria-haspopup="dialog" aria-expanded="false">i</button><span class="chev" aria-hidden="true"><svg class="ddSvg" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="#7a8a99" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 9l7 7 7-7"/></svg></span></summary>
       <div class="segRow"><span class="segLabel">Package</span><div class="segCtl pkgSeg"><select id="pkgType" aria-label="Package Type" data-tip="Package Type"></select><select id="pkg" aria-label="Package" data-tip="Package"></select></div></div>
       <div class="pkgPreviewRow"><div id="pkgPreview"></div><dl id="pkgSizes" aria-label="Package Dimensions"></dl></div>
-      <div class="segRow"><span class="segLabel">Colors</span><div class="segCtl colorsSeg"><button type="button" class="colorZone" id="leadColor" aria-label="Lead Color" data-tip="Lead Color" aria-haspopup="listbox" aria-expanded="false"></button><button type="button" class="colorZone" id="pkgColor" aria-label="Package Color" data-tip="Package Color" aria-haspopup="listbox" aria-expanded="false"></button><button type="button" class="colorZone" id="markingColor" aria-label="Marking Color" data-tip="Marking Color" aria-haspopup="listbox" aria-expanded="false"></button></div></div>
+      <div class="segRow colorsRow"><span class="segLabel">Colors</span><div class="customWrap"><div class="customLabels"><span>Lead</span><span>Package</span><span>Marking</span></div><div class="segCtl colorsSeg"><button type="button" class="colorZone" id="leadColor" aria-label="Lead Color" data-tip="Lead Color" aria-haspopup="listbox" aria-expanded="false"></button><button type="button" class="colorZone" id="pkgColor" aria-label="Package Color" data-tip="Package Color" aria-haspopup="listbox" aria-expanded="false"></button><button type="button" class="colorZone" id="markingColor" aria-label="Marking Color" data-tip="Marking Color" aria-haspopup="listbox" aria-expanded="false"></button></div></div></div>
       <div id="customPkg" hidden>
         <div class="segRow customRow"><span class="segLabel">Pins</span><div class="customWrap"><div class="customLabels"><span>Count</span><span>Pitch</span><span>Lead</span></div><div class="segCtl customSeg">
           <input id="cpPins" type="number" min="2" max="128" step="2" aria-label="Pin Count">
@@ -115,7 +115,7 @@ if(new URLSearchParams(location.search).get("view")==="readonly"||(localStorage.
         </div>
       </div>
       <h3>Package Width</h3>
-      <div class="ctlIndent"><div class="sizeRow" id="sizeRow">
+      <div class="ctlIndent ctlFlush"><div class="sizeRow" id="sizeRow">
           <input type="range" id="footSlider" min="80" max="900" step="1" aria-label="Package Width">
           <span class="segCtl footSeg"><input type="number" id="footW" min="80" step="5" aria-label="Package Width (pt)"><button id="footAuto" type="button" aria-pressed="true">Auto</button></span>
         </div></div>

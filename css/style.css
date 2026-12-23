@@ -858,3 +858,18 @@ html[data-theme="dark"] #tip{background:#0d1117;border:1px solid #30363d}
   .ctlIndent{padding-left:56px}
   .pkgPreviewRow{padding-left:0}
 }
+
+/* Slider flush left A (2026-12-22): Package Width row drops the 68px
+   shared-column indent so the slider takes all white space (252->320
+   default panel); max-width cap keeps right edge on the shared line.
+   Block Dimension keeps the indent (aligns with Fonts column). */
+.ctlFlush{padding-left:0}
+@media(max-width:520px){.ctlFlush{padding-left:0}}
+
+/* Colors labels on top (2026-12-22): Lead/Package/Marking small labels
+   above each zone like custom fields; smaller 10px dot + tighter
+   padding/gap so more of the colour name fits. Popup dots stay 14px. */
+.colorsRow{align-items:start}
+.colorsRow .segLabel{padding-top:19px}
+.colorsSeg .colorZone{gap:4px;padding-left:6px}
+.colorsSeg .colorDot{width:10px;height:10px}
