@@ -697,6 +697,16 @@ button:disabled,input:disabled{cursor:not-allowed}
 :focus{outline:none}
 :focus-visible{outline:2px solid var(--accent);outline-offset:1px}
 .segCtl :focus-visible,.numCtl input:focus-visible{outline:none;box-shadow:inset 0 0 0 2px var(--accent)}
+/* Segmented children carry the focus style on the element itself
+   (2026-12-23, header top row): in WebKit the focused Type select in
+   the squeezed Type / Kind / Package row fell back to the global
+   :focus-visible OUTLINE while Kind and Package showed the segmented
+   inset shadow — three controls, two focus looks. The child+element
+   rule below has the highest specificity of the focus rules, so
+   every segmented select / button / input (Package row, header row,
+   custom rows, image rows, font rows — all .segCtl) takes the one
+   inset treatment directly; no per-control overrides. */
+.segCtl>select:focus-visible,.segCtl>button:focus-visible,.segCtl>input:focus-visible{outline:none;box-shadow:inset 0 0 0 2px var(--accent)}
 ::selection{background:var(--accent);color:#fff}
 
 /* Chart theme picker (Display): dropdown button + grouped popup menu */

@@ -1182,8 +1182,9 @@ await test("bundle: subtitle, marking color, B/I, segmented controls", async () 
     css.includes("#navSubtitle{color:var(--muted);font-size:12px;font-weight:500;letter-spacing:.05em"),
     "nav row 2 spec only; subtitle distinct 12px/500/tracked vs title");
   assert(css.includes(":focus{outline:none}") &&
-    css.includes(".segCtl :focus-visible,.numCtl input:focus-visible{outline:none;box-shadow:inset"),
-    "focus subtle: mouse no ring, keyboard soft inset in zones");
+    css.includes(".segCtl :focus-visible,.numCtl input:focus-visible{outline:none;box-shadow:inset") &&
+    css.includes(".segCtl>select:focus-visible,.segCtl>button:focus-visible,.segCtl>input:focus-visible{outline:none;box-shadow:inset 0 0 0 2px var(--accent)}"),
+    "focus subtle: mouse no ring, keyboard soft inset in zones; segmented children carry it on the element");
   assert(js.includes('url.searchParams.set("view", "readonly")') &&
     js.includes("copyReadOnlyLink") &&
     html.includes("Copy Read-Only Link"),
