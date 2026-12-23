@@ -78,8 +78,24 @@ if(new URLSearchParams(location.search).get("view")==="readonly"||(localStorage.
         </div></div></div>
         <label class="check"><input id="hdrPin1" type="checkbox"> Pin 1 Marker</label>
       </div>
+      <div id="customPkg" hidden>
+        <div class="segRow customRow"><span class="segLabel">Pins</span><div class="customWrap"><div class="customLabels"><span>Count</span><span>Pitch <button type="button" class="autoPill" data-auto-key="pitch">Auto</button></span><span>Lead <button type="button" class="autoPill" data-auto-key="lead">Auto</button></span></div><div class="segCtl customSeg">
+          <input id="cpPins" type="number" min="2" max="128" step="2" aria-label="Pin Count">
+          <input id="cpPitch" type="number" step="0.05" aria-label="Pitch (mm)">
+          <input id="cpLead" type="number" step="0.05" aria-label="Lead Width (mm)">
+        </div></div></div>
+        <div class="segRow customRow"><span class="segLabel">Body</span><div class="customWrap"><div class="customLabels"><span>Length <button type="button" class="autoPill" data-auto-key="bodyL">Auto</button></span><span>Width <button type="button" class="autoPill" data-auto-key="bodyW">Auto</button></span><span>Span <button type="button" class="autoPill" data-auto-key="span">Auto</button></span></div><div class="segCtl customSeg">
+          <input id="cpBodyL" type="number" step="0.1" aria-label="Body Length (mm)">
+          <input id="cpBodyW" type="number" step="0.1" aria-label="Body Width (mm)">
+          <input id="cpSpan" type="number" step="0.1" aria-label="With Leads / Span (mm)">
+        </div></div></div>
+        <p id="cpWarn" class="muted"></p><button type="button" id="cpResetAuto" class="miniBtn">Reset All to Auto</button>
+      </div>
+    </details>
+
+    <details class="step">
+      <summary><span class="stepNum">3</span><span class="stepTitle">Image Overlay</span><span class="hdrSummary"><span class="hdrChip" id="hdrImgChip">No Image</span></span><button type="button" class="infoBtn" data-help="Image Overlay" data-tip="Image Overlay Help" aria-label="Image Overlay Help" aria-haspopup="dialog" aria-expanded="false">i</button><span class="chev" aria-hidden="true"><svg class="ddSvg" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="#7a8a99" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 9l7 7 7-7"/></svg></span></summary>
       <div id="imageCfg">
-        <h3>IC Image</h3>
         <div class="segRow"><span class="segLabel">Mode</span><div class="segCtl" id="imgModeSeg">
           <button type="button" data-img-mode="">None</button><button type="button" data-img-mode="overlay">Overlay</button><button type="button" data-img-mode="replace">Replace</button>
         </div></div>
@@ -112,34 +128,21 @@ if(new URLSearchParams(location.search).get("view")==="readonly"||(localStorage.
           <p class="muted">Overlay: transparent artwork on the body (own silkscreen / internal structure). Replace: photo replaces the body — pins stay in the normal left/right rows; line the photo up with Scale and Offset (drag the photo to move it, wheel over it to scale) and add pin gaps in the Pins section where the board's contacts are not evenly spaced. With the Image package type, an uploaded photo starts centred and auto-fitted (contain) inside the body box — Centre &amp; Fit restores that default. Full image bytes live in the JSON; a share link can carry a small copy (Share section) or shows an “image missing” flag.</p>
         </div>
       </div>
-      <div id="customPkg" hidden>
-        <div class="segRow customRow"><span class="segLabel">Pins</span><div class="customWrap"><div class="customLabels"><span>Count</span><span>Pitch <button type="button" class="autoPill" data-auto-key="pitch">Auto</button></span><span>Lead <button type="button" class="autoPill" data-auto-key="lead">Auto</button></span></div><div class="segCtl customSeg">
-          <input id="cpPins" type="number" min="2" max="128" step="2" aria-label="Pin Count">
-          <input id="cpPitch" type="number" step="0.05" aria-label="Pitch (mm)">
-          <input id="cpLead" type="number" step="0.05" aria-label="Lead Width (mm)">
-        </div></div></div>
-        <div class="segRow customRow"><span class="segLabel">Body</span><div class="customWrap"><div class="customLabels"><span>Length <button type="button" class="autoPill" data-auto-key="bodyL">Auto</button></span><span>Width <button type="button" class="autoPill" data-auto-key="bodyW">Auto</button></span><span>Span <button type="button" class="autoPill" data-auto-key="span">Auto</button></span></div><div class="segCtl customSeg">
-          <input id="cpBodyL" type="number" step="0.1" aria-label="Body Length (mm)">
-          <input id="cpBodyW" type="number" step="0.1" aria-label="Body Width (mm)">
-          <input id="cpSpan" type="number" step="0.1" aria-label="With Leads / Span (mm)">
-        </div></div></div>
-        <p id="cpWarn" class="muted"></p><button type="button" id="cpResetAuto" class="miniBtn">Reset All to Auto</button>
-      </div>
     </details>
 
     <details class="step">
-      <summary><span class="stepNum">3</span><span class="stepTitle">Function Sets</span><span class="hdrSummary"><span class="hdrChip" id="hdrSetsChip">0 sets</span></span><span class="hdrOpts"><button type="button" class="hdrCircle" id="cleanupSetsBtn" data-tip="Clean Up Unused Sets" aria-label="Clean Up Unused Sets" disabled><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 3 11 11"/><path d="M11 11 5 13l-1 8h8l2-7z"/><path d="M7 21l1-6M11 21l-1-7"/></svg><span class="hdrBadge" id="cleanupSetsBadge" hidden>0</span></button><button type="button" class="hdrCircle" id="addSetBtn" data-tip="Add Set" aria-label="Add Set"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button></span><button type="button" class="infoBtn" data-help="Function Sets" data-tip="Function Sets Help" aria-label="Function Sets Help" aria-haspopup="dialog" aria-expanded="false">i</button><span class="chev" aria-hidden="true"><svg class="ddSvg" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="#7a8a99" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 9l7 7 7-7"/></svg></span></summary>
+      <summary><span class="stepNum">4</span><span class="stepTitle">Function Sets</span><span class="hdrSummary"><span class="hdrChip" id="hdrSetsChip">0 sets</span></span><span class="hdrOpts"><button type="button" class="hdrCircle" id="cleanupSetsBtn" data-tip="Clean Up Unused Sets" aria-label="Clean Up Unused Sets" disabled><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 3 11 11"/><path d="M11 11 5 13l-1 8h8l2-7z"/><path d="M7 21l1-6M11 21l-1-7"/></svg><span class="hdrBadge" id="cleanupSetsBadge" hidden>0</span></button><button type="button" class="hdrCircle" id="addSetBtn" data-tip="Add Set" aria-label="Add Set"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button></span><button type="button" class="infoBtn" data-help="Function Sets" data-tip="Function Sets Help" aria-label="Function Sets Help" aria-haspopup="dialog" aria-expanded="false">i</button><span class="chev" aria-hidden="true"><svg class="ddSvg" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="#7a8a99" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 9l7 7 7-7"/></svg></span></summary>
       <div id="setChips"></div>
 
     </details>
 
     <details class="step">
-      <summary><span class="stepNum">4</span><span class="stepTitle">Pins</span><span class="hdrSummary"><span class="hdrChip" id="hdrPinsChip">8 pins</span></span><span class="hdrOpts"><label class="check" id="remapCheck" data-tip="Show Remapping Functions"><input id="noRemapView" type="checkbox"> <span class="lbl">Remap</span></label><label class="check" id="epCheck" data-tip="Show Exposed Pad (EP / Pin 0)" hidden><input id="epToggle" type="checkbox"> <span class="lbl">EP</span></label><button id="undoBtn" type="button" data-tip="Undo (Ctrl/⌘+Z)" aria-label="Undo"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg></button><button id="redoBtn" type="button" data-tip="Redo (Ctrl/⌘+Shift+Z)" aria-label="Redo"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 14 5-5-5-5"/><path d="M20 9H9.5a5.5 5.5 0 0 0 0 11H13"/></svg></button></span><button type="button" class="infoBtn" data-help="Pins" data-tip="Pins Help" aria-label="Pins Help" aria-haspopup="dialog" aria-expanded="false">i</button><span class="chev" aria-hidden="true"><svg class="ddSvg" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="#7a8a99" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 9l7 7 7-7"/></svg></span></summary>
+      <summary><span class="stepNum">5</span><span class="stepTitle">Pins</span><span class="hdrSummary"><span class="hdrChip" id="hdrPinsChip">8 pins</span></span><span class="hdrOpts"><label class="check" id="remapCheck" data-tip="Show Remapping Functions"><input id="noRemapView" type="checkbox"> <span class="lbl">Remap</span></label><label class="check" id="epCheck" data-tip="Show Exposed Pad (EP / Pin 0)" hidden><input id="epToggle" type="checkbox"> <span class="lbl">EP</span></label><button id="undoBtn" type="button" data-tip="Undo (Ctrl/⌘+Z)" aria-label="Undo"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg></button><button id="redoBtn" type="button" data-tip="Redo (Ctrl/⌘+Shift+Z)" aria-label="Redo"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 14 5-5-5-5"/><path d="M20 9H9.5a5.5 5.5 0 0 0 0 11H13"/></svg></button></span><button type="button" class="infoBtn" data-help="Pins" data-tip="Pins Help" aria-label="Pins Help" aria-haspopup="dialog" aria-expanded="false">i</button><span class="chev" aria-hidden="true"><svg class="ddSvg" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="#7a8a99" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 9l7 7 7-7"/></svg></span></summary>
       <div id="pinBuilder"></div>
     </details>
 
     <details class="step">
-      <summary><span class="stepNum">5</span><span class="stepTitle">Display</span><span class="hdrSummary"><span class="hdrChip" id="hdrThemeChip">Signature</span></span><button type="button" class="infoBtn" data-help="Display" data-tip="Display Help" aria-label="Display Help" aria-haspopup="dialog" aria-expanded="false">i</button><span class="chev" aria-hidden="true"><svg class="ddSvg" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="#7a8a99" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 9l7 7 7-7"/></svg></span></summary>
+      <summary><span class="stepNum">6</span><span class="stepTitle">Display</span><span class="hdrSummary"><span class="hdrChip" id="hdrThemeChip">Signature</span></span><button type="button" class="infoBtn" data-help="Display" data-tip="Display Help" aria-label="Display Help" aria-haspopup="dialog" aria-expanded="false">i</button><span class="chev" aria-hidden="true"><svg class="ddSvg" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="#7a8a99" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 9l7 7 7-7"/></svg></span></summary>
       <h3>Chart Theme</h3>
       <div id="themePicker" class="themeDropdown">
         <button id="themeSelectBtn" type="button" aria-haspopup="listbox" aria-expanded="false" aria-controls="themeMenu" aria-label="Select Chart Theme">
@@ -185,7 +188,7 @@ if(new URLSearchParams(location.search).get("view")==="readonly"||(localStorage.
       </div></div>
     </details>
     <details class="step" id="shareStep">
-      <summary><span class="stepNum">6</span><span class="stepTitle">Share</span><span class="hdrSummary"><span class="hdrChip">Link · SVG · PNG · JSON</span></span><button type="button" class="infoBtn" data-help="Share" data-tip="Share Help" aria-label="Share Help" aria-haspopup="dialog" aria-expanded="false">i</button><span class="chev" aria-hidden="true"><svg class="ddSvg" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="#7a8a99" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 9l7 7 7-7"/></svg></span></summary>
+      <summary><span class="stepNum">7</span><span class="stepTitle">Share</span><span class="hdrSummary"><span class="hdrChip">Link · SVG · PNG · JSON</span></span><button type="button" class="infoBtn" data-help="Share" data-tip="Share Help" aria-label="Share Help" aria-haspopup="dialog" aria-expanded="false">i</button><span class="chev" aria-hidden="true"><svg class="ddSvg" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="#7a8a99" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 9l7 7 7-7"/></svg></span></summary>
       <div class="shareGrid">
         <button id="copyLink">Copy Editor Link</button>
         <button id="copyReadOnly">Copy Read-Only Link</button>

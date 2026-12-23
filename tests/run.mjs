@@ -545,7 +545,7 @@ await test("unified section headers statics: collapsed summary, expanded control
   const js = fs.readFileSync(new URL("../js/app.js", import.meta.url), "utf8");
   const css = fs.readFileSync(new URL("../css/style.css", import.meta.url), "utf8");
   const summaries = [...html.matchAll(/<summary>(.*?)<\/summary>/g)].map(m => m[1]);
-  assert.equal(summaries.length, 6, "six section headers");
+  assert.equal(summaries.length, 7, "seven section headers");
   for (const sum of summaries) {
     assert(sum.includes('class="stepNum"') &&
       (sum.includes("hdrOpts") || sum.includes("hdrSummary")) &&
@@ -556,10 +556,10 @@ await test("unified section headers statics: collapsed summary, expanded control
   for (const id of ["remapCheck","epCheck","undoBtn","redoBtn","copyLink","addSetBtn",
                     "hdrPartChip","hdrPkgChip","hdrSetsChip","hdrPinsChip","hdrThemeChip","infoPop"])
     assert.equal(html.split(`id="${id}"`).length - 1, 1, id + " exactly once");
-  assert(summaries[3].includes('id="remapCheck"') && summaries[3].includes('id="epCheck"') &&
-    summaries[3].includes('id="undoBtn"'), "Pins options in title bar");
-  assert(!summaries[5].includes('id="copyLink"') &&
-    summaries[5].includes("Link · SVG · PNG · JSON"),
+  assert(summaries[4].includes('id="remapCheck"') && summaries[4].includes('id="epCheck"') &&
+    summaries[4].includes('id="undoBtn"'), "Pins options in title bar");
+  assert(!summaries[6].includes('id="copyLink"') &&
+    summaries[6].includes("Link · SVG · PNG · JSON"),
     "Copy Editor Link inside Share, collapsed summary chip");
   assert(html.indexOf('id="copyLink"') < html.indexOf('id="copyReadOnly"') &&
     html.indexOf('id="copyReadOnly"') < html.indexOf('id="dlSvg"') &&
@@ -567,9 +567,9 @@ await test("unified section headers statics: collapsed summary, expanded control
     html.indexOf('id="openJson"') < html.indexOf('id="dlJson"') &&
     !html.includes('id="copyMd"') && !html.includes("Copy Markdown"),
     "Share rows Links/Images/JSON, Markdown removed");
-  assert(summaries[2].includes('id="addSetBtn"') &&
-    summaries[2].includes('aria-label="Add Set"><svg') &&
-    summaries[2].includes('d="M12 5v14M5 12h14"'),
+  assert(summaries[3].includes('id="addSetBtn"') &&
+    summaries[3].includes('aria-label="Add Set"><svg') &&
+    summaries[3].includes('d="M12 5v14M5 12h14"'),
     "Add Set plain circle, SVG plus geometrically centred");
   assert(css.includes("details.step summary .stepNum{width:24px;height:24px") &&
     css.includes(".infoBtn{width:24px;height:24px") &&
@@ -1653,6 +1653,28 @@ await test("bundle: Image package type + built-in gaps surface in the editor", (
   assert(js.includes("is beyond the package pin count") &&
     js.includes("cannot be dragged here"),
     "beyond-count rows render the greyed inert grip");
+});
+
+await test("bundle: Image Overlay is its own section (out of Package)", () => {
+  const html = fs.readFileSync(new URL("../index.html", import.meta.url), "utf8");
+  const js = fs.readFileSync(new URL("../js/app.js", import.meta.url), "utf8");
+  const titles = [...html.matchAll(/stepNum">(\d)<\/span><span class="stepTitle">([^<]+)/g)]
+    .map(m => [m[1], m[2]]);
+  assert.deepEqual(titles, [["1", "Part"], ["2", "Package"], ["3", "Image Overlay"],
+    ["4", "Function Sets"], ["5", "Pins"], ["6", "Display"], ["7", "Share"]],
+    "numbered sections in order, Image Overlay third");
+  const pkgSec = html.slice(html.indexOf('stepTitle">Package'),
+    html.indexOf('stepTitle">Image Overlay'));
+  assert(!pkgSec.includes("imgModeSeg") && pkgSec.includes("customPkg"),
+    "Package keeps package fields only — no IC Image mode choice");
+  const imgSec = html.slice(html.indexOf('stepTitle">Image Overlay'),
+    html.indexOf('stepTitle">Function Sets'));
+  assert(imgSec.includes('id="imageCfg"') && imgSec.includes('id="imgModeSeg"') &&
+    imgSec.includes('id="imgReset"') && imgSec.includes('id="hdrImgChip"'),
+    "Overlay section holds the image controls + summary chip");
+  assert(js.includes('"Image Overlay": "<b>Image Overlay</b>') &&
+    js.includes('$("hdrImgChip").textContent'),
+    "help text + chip sync for the new section");
 });
 
 console.log(`\n${passed} passed, ${failed} failed`);

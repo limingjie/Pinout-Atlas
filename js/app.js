@@ -2760,7 +2760,8 @@ $("copyReadOnly").addEventListener("click", copyReadOnlyLink);
 {
   const HELP = {
     Part: "<b>Part</b> — name is the chart title, subtitle sits under it (empty = no space). Marking is silkscreen on the body, one line each; ↻ rotates it. Spec is the strip under the pinout.",
-    Package: "<b>Package</b> — type + package, preview, then Lead / Package / Marking colors (Marking Auto = white, black on White). Custom = your own Pins / Body sizes in mm. Exposed pad is toggled in Pins (EP). IC Image: Overlay = transparent artwork on the body, Replace = photo instead of body + leads; Scale % and Offset X/Y in pt position it precisely (steppers ±1, Shift+arrow ±10, drag/wheel on the chart for coarse moves); pin gaps in the Pins section line the rows up with the board's contacts.",
+    Package: "<b>Package</b> — type + package, preview, then Lead / Package / Marking colors (Marking Auto = white, black on White). Custom = your own Pins / Body sizes in mm. Exposed pad is toggled in Pins (EP).",
+    "Image Overlay": "<b>Image Overlay</b> — an image on the IC: Overlay = transparent artwork on the body (own silkscreen / internal structure), Replace = a photo over the body (with the Image package type the drawn body stays under it). Scale % and Offset X/Y in pt position it precisely (steppers ±1, Shift+arrow ±10, drag/wheel on the chart for coarse moves); Centre & Fit restores the centred auto-fit. With the Image package type, an uploaded photo starts centred and auto-fitted (contain) inside the body box. Pin gaps in the Pins section line the rows up with a board photo's contacts.",
     "Function Sets": "<b>Function Sets</b> — colour groups you define; legend is built from sets actually used. Click centre to edit, drag to reorder legend, left ⧉ duplicate, right × remove. A set in use shows a plain lock and cannot be removed until its blocks are gone; the broom in the title bar cleans up all unused sets at once (asks first).",
     Pins: "<b>Pins</b> — one row per pin, blocks in definition order.<br>Centre click edit · drag move · left ⧉ duplicate · right × remove.<br>Click empty row for cursor · Space = spacer · type = new function.<br>+ add block · ↵ new row (× joins next row) · double-click empty space to add.<br>Badge ears duplicate/remove. Greyed pins exceed the package or have EP off; data is kept.<br>The number cell is the pin's display number — type any text (≤3 chars, empty = unnumbered); duplicates are flagged, not blocked. Pins are grouped Left / Right in chart order. In the + add-block popup, the Gap type (after Newline) adds a gap below that pin's row — it lands on the next pin in the side (a normal row holding Rows + pt settings; cumulative down its side) to line blocks up with a photo's contacts. Drag a row by its ⠿ grip to reorder within its side.",
     Display: "<b>Display</b> — chart theme, Package Width, fonts (B/I/U), Block Dimension. Layout diagram = chart areas in pt: margins and gaps are the small number boxes, switches show/hide Package, Legend, Spec and Pin Bands, ⇤/⇥ move Package and Legend/Spec. Brand sits in the title row.",
@@ -3057,6 +3058,8 @@ function syncImageCfg() {
   document.querySelectorAll("[data-img-mode]").forEach(b =>
     b.classList.toggle("on", (b.dataset.imgMode || "") === (im?.mode || "")));
   $("imgControls").hidden = !im;
+  $("hdrImgChip").textContent = !im ? "No Image"
+    : im.mode === "overlay" ? "Overlay" : "Replace";
   if (!im) return;
   $("imgFit").value = im.fit; $("imgMarking").value = im.marking;
   $("imgRotate").value = String(im.rotate || 0);
@@ -3081,7 +3084,9 @@ document.querySelectorAll("[data-img-mode]").forEach(b =>
     const mode = b.dataset.imgMode;
     if (!mode) state.image = null;
     else if (!state.image)
-      state.image = { mode, data: "", fit: "stretch", opacity: 1, scale: 1,
+      state.image = { mode, data: "",
+        fit: state.pkgCustom?.type === "IMG" ? "contain" : "stretch",
+        opacity: 1, scale: 1,
         offsetX: 0, offsetY: 0, rotate: 0, flip: false, marking: "over",
         anchors: {} };
     else state.image.mode = mode;
