@@ -2095,6 +2095,30 @@ function load(newState) {
   $("noRemapView").checked = view === "full";
   startupResolved = true;
   buildEditor();
+  backfillImageDims();
+}
+// Files written before image iw/ih existed carry no natural size;
+// the Image-area Fit (height-driven) needs the aspect, so measure
+// the bytes once on load and store them (render() persists them
+// into the draft). SVG bytes resolve synchronously from viewBox.
+function backfillImageDims() {
+  const im = state.image;
+  if (!im?.data || (im.iw > 0 && im.ih > 0)) return;
+  if (im.data.startsWith("data:image/svg+xml")) {
+    try { Object.assign(im, svgNaturalDims(
+      decodeURIComponent(im.data.slice(im.data.indexOf(",") + 1)))); } catch {}
+    if (im.iw > 0 && im.ih > 0) render();
+    return;
+  }
+  const probe = new Image();
+  probe.onload = () => {
+    if (state.image?.data === im.data && probe.naturalWidth > 0) {
+      state.image.iw = probe.naturalWidth;
+      state.image.ih = probe.naturalHeight;
+      render();
+    }
+  };
+  probe.src = im.data;
 }
 function resizePins(count) {
   const gnd = state.pins.find(p => p.n === 0);
@@ -3113,7 +3137,7 @@ $("copyReadOnly").addEventListener("click", copyReadOnlyLink);
   const HELP = {
     Part: "<b>Part</b> — name is the chart title, subtitle sits under it (empty = no space). Marking is silkscreen on the body, one line each; ↻ rotates it. Spec is the strip under the pinout.",
     Package: "<b>Package</b> — type + package, preview, then Lead / Package / Marking colors (Marking Auto = white, black on White). Custom = your own Pins / Body sizes in mm; the title-bar Auto button resets every custom field to its derived value. The Image type: Length / Width are the board's real size in mm and Pitch (mm) defines the pin row height — one scale for the rows and the image area — while Lead / Span are greyed out (an image area has no leads) and the body is Transparent unless you pick a colour (the photo is the body). Exposed pad is toggled in Pins (EP).",
-    "Image Overlay": "<b>Image Overlay</b> — an image on the part; there is no mode to pick: on an IC package it is an overlay clipped inside the body (transparent artwork — own silkscreen / internal structure); on the Image package type it fills the area defined by Length × Width (mm, scaled by the pitch) in the Package section. Fit = largest size inside the area keeping the ratio, Stretch = fill both axes, Custom = your Scale % and Move X/Y in pt (math coordinates: +X right, +Y up; steppers ±1, Shift+arrow ±10, drag/wheel on the chart for coarse moves — dragging switches to Custom). Opacity is its own field; Flip X / Flip Y mirror the image. Centre & Fit restores the centred Fit. Pin gaps in the Pins section line the rows up with a board photo's contacts.",
+    "Image Overlay": "<b>Image Overlay</b> — an image on the part; there is no mode to pick: on an IC package it is an overlay clipped inside the body (transparent artwork — own silkscreen / internal structure); on the Image package type it fills the area defined by Length × Width (mm, scaled by the pitch) in the Package section. Fit = on an IC package, largest size inside the body keeping the ratio; on the Image type, the image height fills the area height exactly (width follows the ratio), so a board photo cropped to the board outline aligns at the entered Length × Width and Pitch. Stretch = fill both axes, Custom = your Scale % and Move X/Y in pt (math coordinates: +X right, +Y up; steppers ±1, Shift+arrow ±10, drag/wheel on the chart for coarse moves — dragging switches to Custom). Opacity is its own field; Flip X / Flip Y mirror the image. Centre & Fit restores the centred Fit. Pin gaps in the Pins section line the rows up with a board photo's contacts.",
     "Function Sets": "<b>Function Sets</b> — colour groups you define; legend is built from sets actually used. Click centre to edit, drag to reorder legend, left ⧉ duplicate, right × remove. A set in use shows a plain lock and cannot be removed until its blocks are gone; the broom in the title bar cleans up all unused sets at once (asks first).",
     Pins: "<b>Pins</b> — one row per pin, blocks in definition order.<br>Centre click edit · drag move · left ⧉ duplicate · right × remove.<br>Click empty row for cursor · Space = spacer · type = new function.<br>+ add block · ↵ new row (× joins next row) · double-click empty space to add.<br>Badge ears duplicate/remove. Greyed pins exceed the package or have EP off; data is kept.<br>The number cell is the pin's display number — type any text (≤3 chars, empty = unnumbered); duplicates are flagged, not blocked. Pins are grouped Left / Right in chart order. In the + add-block popup, the Gap type (after Newline) adds a gap below that pin's row — it lands on the next pin in the side (a normal row holding Rows + pt settings; cumulative down its side) to line blocks up with a photo's contacts. Shift+Enter on a pin row adds a gap below it too — on the last row of a side it adds a trailing gap at that side's end. Drag a row by its ⠿ grip to reorder within its side; drag a pin row into the other side group to move the pin to that side.",
     Display: "<b>Display</b> — chart theme, Package Width, fonts (B/I/U), Block Dimension. Layout diagram = chart areas in pt: margins and gaps are the small number boxes, switches show/hide Package, Legend, Spec and Pin Bands, ⇤/⇥ move Package and Legend/Spec. Brand sits in the title row.",
@@ -3450,6 +3474,19 @@ document.querySelectorAll("[data-img-fit]").forEach(b =>
 $("imgRemoveBtn").addEventListener("click", () => {
   state.image = null; syncImageCfg(); render(); });
 $("imgBrowseBtn").addEventListener("click", () => $("imgFile").click());
+// Natural size of an SVG from its viewBox (or width/height attrs):
+// the aspect is all the renderer needs (Image-area height-driven
+// Fit); raster uploads take the canvas size instead.
+function svgNaturalDims(text) {
+  const vb = String(text).match(/viewBox\s*=\s*"([\d.\s-]+)"/);
+  if (vb) { const p = vb[1].trim().split(/\s+/).map(Number);
+    if (p.length === 4 && p[2] > 0 && p[3] > 0)
+      return { iw: Math.round(p[2]), ih: Math.round(p[3]) }; }
+  const w = String(text).match(/<svg[^>]*\swidth\s*=\s*"([\d.]+)"/),
+        h = String(text).match(/<svg[^>]*\sheight\s*=\s*"([\d.]+)"/);
+  if (w && h) return { iw: Math.round(+w[1]), ih: Math.round(+h[1]) };
+  return {};
+}
 // SVG whitelist sanitize: strip metadata/scripts/handlers/href/url()
 function sanitizeSvg(text) {
   const doc = new DOMParser().parseFromString(text, "image/svg+xml");
@@ -3480,9 +3517,11 @@ $("imgFile").addEventListener("change", async e => {
       offsetX: 0, offsetY: 0, ptX: 0, ptY: 0, rotate: 0,
       flipX: false, flipY: false, marking: "over", anchors: {} };
   try {
-    let data;
+    let data, dims = {};
     if (/svg/.test(file.type) || /\.svg$/i.test(file.name)) {
-      data = "data:image/svg+xml," + encodeURIComponent(sanitizeSvg(await file.text()));
+      const clean = sanitizeSvg(await file.text());
+      data = "data:image/svg+xml," + encodeURIComponent(clean);
+      dims = svgNaturalDims(clean);
     } else {
       // downscale to <=1000px, WebP (PNG when transparency matters)
       const bmp = await createImageBitmap(file);
@@ -3494,6 +3533,7 @@ $("imgFile").addEventListener("change", async e => {
       let alpha = false;
       for (let i = 3; i < px.length; i += 16) if (px[i] < 250) { alpha = true; break; }
       data = alpha ? cv.toDataURL("image/png") : cv.toDataURL("image/webp", 0.85);
+      dims = { iw: cv.width, ih: cv.height };
       if (state.pkgCustom?.type !== "IMG" && !alpha)
         $("status").textContent = "Opaque image on an IC package — transparent background works best for silkscreen/internal artwork.";
     }
@@ -3502,7 +3542,7 @@ $("imgFile").addEventListener("change", async e => {
     // restores it). Fit mode always renders against the current
     // area/body box, so Length/Width edits re-fit it.
     Object.assign(state.image, { data, name: file.name, fit: "fit",
-      scale: 1, offsetX: 0, offsetY: 0, ptX: 0, ptY: 0 });
+      scale: 1, offsetX: 0, offsetY: 0, ptX: 0, ptY: 0, ...dims });
     syncImageCfg(); render();
   } catch (err) { $("status").textContent = "Image upload failed: " + err.message; }
 });

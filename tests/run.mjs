@@ -1427,9 +1427,9 @@ await test("bundle: valign, rotate/DIP/QFN silk, QFP dims, asymmetric, image, he
     // block down, right group 2 starts at pin 25's gap
     const lm2 = Object.fromEntries(renderSVG(ard).match(/data-lead-y="([^"]+)"/)[1]
       .split(",").map(e => e.split(":").map(Number)).map(([n,y]) => [n,y]));
-    assert.equal(lm2[1] - lm2[15], 273, "arduino left top gap 3 rows + 21pt");
-    assert.equal(lm2[9] - lm2[8], 185, "arduino power->analog gap");
-    assert.equal(lm2[25] - lm2[24], 152, "arduino D8->D7 gap");
+    assert.equal(lm2[1] - lm2[15], 306, "arduino left top gap (11 rows - 40pt) vs right (7 rows - 10pt)");
+    assert.equal(lm2[9] - lm2[8], 176, "arduino power->analog gap");
+    assert.equal(lm2[25] - lm2[24], 144, "arduino D8->D7 gap");
   }
   const pi = byPart("Raspberry Pi GPIO Pinout");
   assert.equal(pi.pkgCustom.header.kind, "header");
@@ -1747,7 +1747,7 @@ await test("bundle: Image package type + built-in gaps surface in the editor", (
   assert(rend.includes('const isImg = state.pkg === "Custom" && state.pkgCustom?.type === "IMG"') &&
     rend.includes("const imgK = isImg ? (LINE_H + 16) / Math.max(state.pkgCustom.pitch") &&
     rend.includes("const pkgW = isImg ? state.pkgCustom.bodyW * imgK") &&
-    rend.includes("imageEl(img, pkgX, pkgTop, pkgW, areaH)") &&
+    rend.includes("imageEl(img, pkgX, pkgTop, pkgW, areaH, true)") &&
     rend.includes("pkg.img") && !rend.includes("data-image-missing"),
     "IMG render: one mm scale (k = pair pitch / pitch), area = Width x k by Length x k, image inside it, leads hidden (pkg.img), no missing placeholder");
   assert(html.includes("Centre &amp; Fit") &&
@@ -1780,28 +1780,62 @@ await test("bundle: Image package type + built-in gaps surface in the editor", (
     const tp = canonicalizeState({ ...imgState, style: { pkgColor: "Transparent" } });
     assert(renderSVG(tp).includes('fill="none"'), "Transparent is a pickable package colour");
   }
-  // Arduino example on the mm image area, alignment re-solved
+  // Arduino example on the mm image area: TRUE dims from the
+  // dimension drawing (68 x 53 mm — fits the photo better than
+  // 68.6 x 53.4: max socket residual 5.1 vs 7.8 units), photo
+  // cropped to the board outline, Fit (height-driven) with an
+  // identity transform — no Custom solve, no fake dimensions.
   const ard = byPart("Arduino Uno");
   assert.equal(ard.pkgCustom.type, "IMG");
-  assert.deepEqual([ard.pkgCustom.bodyW, ard.pkgCustom.bodyL], [53.4, 68.6],
-    "arduino board size = 53.4 x 68.6 mm (real Uno dimensions)");
-  assert.equal(ard.image.fit, "custom");
-  assert.deepEqual([ard.image.scale, ard.image.ptX, ard.image.ptY], [1.1323, 73, 730.3],
-    "arduino re-solved under the mm scale (scale 1.1323, ptY +730.3 in math coords)");
+  assert.deepEqual([ard.pkgCustom.bodyW, ard.pkgCustom.bodyL], [53, 68],
+    "arduino board size = 53 x 68 mm (dimension drawing)");
+  assert.equal(ard.image.fit, "fit");
+  assert.deepEqual([ard.image.scale, ard.image.ptX, ard.image.ptY], [1, 0, 0],
+    "arduino needs no transform under height-driven Fit");
+  assert.deepEqual([ard.image.iw, ard.image.ih], [555, 717],
+    "arduino photo cropped to the board outline (555 x 717)");
   assert.equal(ard.style.pkgColor, "Transparent", "arduino body transparent (photo is the body)");
-  { // socket Ys land on lead Ys (fractions from the photo, measured
-    // against the previous verified solve); X is centred-symmetric
+  { // EVERY socket lands on its lead Y: fractions are the socket
+    // centres measured on the cropped photo (template correlation,
+    // 2026-12-23); the displayed image height is the area height
+    // exactly (height-driven), so socket Y = imageY + f x imageH.
+    // Residuals are the photo's own scale non-uniformity (~1%):
+    // worst 5.1 units, inside the ~15-unit socket radius.
     const svg = renderSVG(ard);
     const leadYs = Object.fromEntries(svg.match(/data-lead-y="([^"]+)"/)[1]
       .split(",").map(e => e.split(":").map(Number)).map(([n, y]) => [n, y]));
     const m = svg.match(/<image data-ic-image="replace"[^>]* x="([\d.-]+)" y="([\d.-]+)" width="([\d.-]+)" height="([\d.-]+)"/);
     const [ex, ey, ew, eh] = m.slice(1).map(Number);
-    const k = Math.min(ew / 576, eh / 812), bh = 812 * k, by = ey + (eh - bh) / 2;
-    const fy = { 15: 0.35602, 24: 0.65014, 25: 0.70930, 32: 0.93834,
-                 1: 0.46217, 8: 0.69102, 9: 0.76302, 14: 0.92645 };
+    assert(Math.abs(eh - 68 * 84 / 2.54) < 0.06, "displayed image height = Length x k exactly");
+    assert(Math.abs(ew - eh * 555 / 717) < 0.6, "displayed image width follows the photo aspect");
+    const fy = { 1: 0.40586, 2: 0.44491, 3: 0.48257, 4: 0.52022,
+      5: 0.55788, 6: 0.59554, 7: 0.63319, 8: 0.67085,
+      9: 0.74616, 10: 0.78382, 11: 0.82287, 12: 0.86053, 13: 0.89819, 14: 0.93584,
+      15: 0.27057, 16: 0.30837, 17: 0.34533, 18: 0.38285, 19: 0.42134,
+      20: 0.45886, 21: 0.49693, 22: 0.53487, 23: 0.57252, 24: 0.61018,
+      25: 0.67085, 26: 0.70795, 27: 0.74575, 28: 0.78382, 29: 0.82245,
+      30: 0.85927, 31: 0.89749, 32: 0.93556 };
     for (const [n, f] of Object.entries(fy))
-      assert(Math.abs(by + f * bh - leadYs[n]) <= 2,
-        `arduino pin ${n} socket Y within 2 units of its lead Y`);
+      assert(Math.abs(ey + f * eh - leadYs[n]) <= 6.5,
+        `arduino pin ${n} socket Y within 6.5 units of its lead Y`);
+  }
+  // image iw/ih survive JSON + codec (imageExt elements 5/6)
+  { const st = canonicalizeState({ part: "Board2", pkg: "Custom",
+      pkgCustom: { pins: 4, bodyW: 53, bodyL: 68, span: 53, pitch: 2.54,
+        lead: 0.64, type: "IMG" },
+      pins: [1,2,3,4].map(n => ({ n, rows: [[]] })), sets: [],
+      image: { data: "data:image/webp;base64,AAAA", fit: "fit", iw: 555, ih: 717 } });
+    assert.deepEqual([st.image.iw, st.image.ih], [555, 717], "iw/ih canonical");
+    const back = unpack(pack({ ...st, image: { ...st.image, link: "data:image/webp;base64,BBBB" } }));
+    assert.deepEqual([back.image.iw, back.image.ih], [555, 717],
+      "iw/ih codec round-trip (imageExt 5/6)");
+    // height-driven geometry on the synthetic state: displayed
+    // height = area height; width = areaH x iw/ih, centred
+    const svg = renderSVG({ ...st, image: { ...st.image, data: "data:image/webp;base64,AAAA" } });
+    const m = svg.match(/<image[^>]* x="([\d.-]+)" y="([\d.-]+)" width="([\d.-]+)" height="([\d.-]+)"/);
+    const [, , ew, eh] = m.slice(1).map(Number);
+    assert(Math.abs(eh - 68 * 84 / 2.54) < 0.06, "synthetic IMG Fit is height-driven");
+    assert(Math.abs(ew - eh * 555 / 717) < 0.6, "synthetic IMG Fit width from aspect");
   }
   // (B) gap totals: gapSet overrides, zero suppresses a built-in
   const sot = pkgById("SOT-23-3");

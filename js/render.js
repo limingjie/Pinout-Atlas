@@ -395,15 +395,43 @@ export function editorSides(state) {
 const pinLabel = pin => pin.num != null ? String(pin.num) : String(pin.n);
 const labelFs = (s, base) => s.length <= 1 ? base
   : s.length === 2 ? Math.round(base * .78) : Math.round(base * .55);
+// Natural pixel size of an image (for aspect math): the stored
+// iw/ih when present (set at upload, backfilled by the editor for
+// older files); for SVG bytes the viewBox is the natural frame.
+function imageDims(im) {
+  if (im.iw > 0 && im.ih > 0) return [im.iw, im.ih];
+  if (typeof im.data === "string" && im.data.startsWith("data:image/svg+xml")) {
+    try {
+      const svg = decodeURIComponent(im.data.slice(im.data.indexOf(",") + 1));
+      const m = svg.match(/viewBox\s*=\s*"([\d.\s-]+)"/);
+      if (m) { const p = m[1].trim().split(/\s+/).map(Number);
+        if (p.length === 4 && p[2] > 0 && p[3] > 0) return [p[2], p[3]]; }
+    } catch {}
+  }
+  return null;
+}
 // Draw the state's image into the area (x, y, w, h). No bytes = no
 // image at all (there is no missing placeholder/error state).
-// Fit modes: "fit" = contain into the area exactly (ratio kept,
-// scale/offsets ignored); "stretch" = fill the area on both axes;
-// "custom" = the area scaled by im.scale around its centre and
-// moved by the offsets, image contain-fitted inside that box.
+// Fit modes: "fit" = ratio kept, scale/offsets ignored; "stretch" =
+// fill the area on both axes; "custom" = the area scaled by
+// im.scale around its centre and moved by the offsets, image
+// contain-fitted inside that box.
+// "fit" differs by target: on an IC body (area = false) it is
+// contain into the box. In the IMAGE package area (area = true) it
+// is HEIGHT-DRIVEN: the displayed height is the area height
+// exactly, width follows the image aspect, centred horizontally.
+// Rows measure vertical pitch, so this is the only fit that makes
+// the displayed image pitch equal the row pitch by construction —
+// the area height is Length x k with k = row pitch / pitch mm, so
+// an image whose frame is the board outline (height = Length)
+// lands its sockets on the rows. Contain would let the WIDTH set
+// the vertical scale whenever the image aspect differs from the
+// area aspect, silently compressing the pitch (the Arduino photo
+// needed fake 77.5 x 55.2 mm dims under contain, 2026-12-23).
+// Without known dims the area fit falls back to contain.
 // Offsets are MATH coordinates: +X right, +Y UP — SVG y is down,
 // so Y terms subtract here.
-function imageEl(im, x, y, w, h) {
+function imageEl(im, x, y, w, h, area = false) {
   if (!im.data) return "";
   let ex = x, ey = y, ew = w, eh = h, par = "xMidYMid meet";
   if (im.fit === "stretch") par = "none";
@@ -412,6 +440,14 @@ function imageEl(im, x, y, w, h) {
           cy = y + h / 2 - (im.offsetY || 0) * h - (im.ptY || 0);
     ew = w * (im.scale || 1); eh = h * (im.scale || 1);
     ex = cx - ew / 2; ey = cy - eh / 2;
+  }
+  else if (area && im.fit !== "stretch") {
+    const dims = imageDims(im);
+    if (dims) { // height-driven: box ratio == image ratio, so
+      // "none" stretches nothing; height is the area height exactly
+      eh = h; ew = h * dims[0] / dims[1];
+      ex = x + (w - ew) / 2; ey = y; par = "none";
+    }
   }
   const cx = ex + ew / 2, cy = ey + eh / 2;
   const flip = (im.flipX || im.flip ? ` translate(${(2 * cx).toFixed(1)} 0) scale(-1 1)` : "") +
@@ -1055,7 +1091,8 @@ export function renderSVG(state, opts = {}) {
     // photo); it is TRANSPARENT by default (no fill — the photo is
     // the body) unless a package colour is picked or the theme
     // forces a body colour. The image renders inside it per its
-    // fit mode; silkscreen centres on the area.
+    // fit mode (Fit = height-driven here, see imageEl); silkscreen
+    // centres on the area.
     const areaH = state.pkgCustom.bodyL * imgK, areaCy = pkgTop + areaH / 2;
     const areaRect = `<rect x="${pkgX}" y="${pkgTop}" width="${pkgW}" height="${areaH}" fill="${THEME.body || imgFill(state)}"${state.style?.pkgColor === "White" && !THEME.body ? ` stroke="${THEME.muted}" stroke-width="2.5"` : ""}/>`;
     const silkArea = img?.marking === "hidden" ? "" :
@@ -1063,7 +1100,7 @@ export function renderSVG(state, opts = {}) {
       silk.map((m,i) => `<text x="${W/2}" y="${(areaCy + (i-(silk.length-1)/2)*silkFs*1.25 + silkFs*.36).toFixed(0)}" text-anchor="middle" font-family="${fontOf(state,'silk','Mono')}" ${textAttrs(state,'silk')} font-size="${silkFs.toFixed(0)}" fill="${THEME.body ? "#ffffff" : silkFill(state)}">${esc(m)}</text>`).join("") +
       `</g>`;
     out.push(areaRect +
-      (img ? imageEl(img, pkgX, pkgTop, pkgW, areaH) : "") + silkArea);
+      (img ? imageEl(img, pkgX, pkgTop, pkgW, areaH, true) : "") + silkArea);
   } else if (img) {
     // Transparent artwork ON the drawn body (own silkscreen /
     // internal structure); body colour shows through, clipped to

@@ -305,8 +305,11 @@ export function canonicalizeState(input) {
         else link = im.link;
       } else if (im.link != null && im.link !== "")
         errs.push('"image.link" must be a data URI string or null.');
-      // Fit modes (2026-12-23): "fit" = contain into the area,
-      // ratio kept, scale/offsets ignored; "stretch" = fill the
+      // Fit modes (2026-12-23): "fit" = ratio kept, scale/offsets
+      // ignored — contain into an IC body, HEIGHT-DRIVEN in the
+      // Image package area (displayed height = area height, so
+      // the displayed pitch equals the row pitch by construction);
+      // "stretch" = fill the
       // area on both axes; "custom" = the user's scale/offsets
       // apply (contain inside the scaled box). Legacy migration:
       // "contain" becomes "fit" when the transform is identity and
@@ -336,6 +339,14 @@ export function canonicalizeState(input) {
         // y-down; the in-repo examples were migrated in the same
         // change — see docs/decisions.md.)
         ptX: inum(im.ptX, 0, -4000, 4000), ptY: inum(im.ptY, 0, -4000, 4000),
+        // Natural pixel size of the stored bytes (set at upload;
+        // the editor backfills older files on load). Only the
+        // aspect is used: the Image-area Fit is height-driven and
+        // needs it to size the displayed width. Omitted when
+        // unknown (the area fit then falls back to contain).
+        ...(typeof im.iw === "number" && im.iw > 0 &&
+            typeof im.ih === "number" && im.ih > 0
+          ? { iw: Math.round(im.iw), ih: Math.round(im.ih) } : {}),
         link,
         rotate: [0, 90, 180, 270].includes(((im.rotate || 0) % 360 + 360) % 360)
           ? ((im.rotate || 0) % 360 + 360) % 360 : 0,
@@ -585,7 +596,7 @@ export function fromJsonV1(obj) {
   unknownKeys(obj.style?.spacing, SPACING_KEYS, "style.spacing", errs);
   unknownKeys(obj.pkgCustom, ["pins", "bodyW", "bodyL", "span", "pitch", "lead", "type", "auto", "header", "sidePins"], "pkgCustom", errs);
   unknownKeys(obj.pkgCustom?.header, ["rows","positions","pitch","kind","numbering","head","slot","stripW","stripH","post","socketH","rowSpacing","pin1"], "pkgCustom.header", errs);
-  unknownKeys(obj.image, ["mode","data","missing","name","fit","opacity","scale","offsetX","offsetY","ptX","ptY","link","rotate","flip","flipX","flipY","marking","showNumbers","leaders","anchors"], "image", errs);
+  unknownKeys(obj.image, ["mode","data","missing","name","fit","opacity","scale","offsetX","offsetY","ptX","ptY","iw","ih","link","rotate","flip","flipX","flipY","marking","showNumbers","leaders","anchors"], "image", errs);
   if (Array.isArray(obj.sets)) obj.sets.forEach((s, i) =>
     unknownKeys(s, ["name", "bg", "fg"], `sets[${i}]`, errs));
   if (Array.isArray(obj.pins)) obj.pins.forEach((pin, pi) => {

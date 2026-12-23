@@ -560,6 +560,14 @@
           "description": "Precise move in chart units (pt), math coordinates (+Y up; the renderer converts to SVG y-down).",
           "type": "number"
         },
+        "iw": {
+          "description": "Natural width of the stored image in pixels (only the iw/ih aspect is used: the Image-area Fit is height-driven). Omitted when unknown.",
+          "type": "number"
+        },
+        "ih": {
+          "description": "Natural height of the stored image in pixels. Omitted when unknown.",
+          "type": "number"
+        },
         "link": {
           "description": "Downscaled copy embedded in share links, or null. Never replaces data.",
           "type": [

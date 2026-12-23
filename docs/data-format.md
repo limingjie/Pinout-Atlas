@@ -179,7 +179,7 @@ Rules:
   names/pins, unknown package/fields).
 
 - `image` (optional): `{mode, data, name, fit, opacity,
-  scale, offsetX/Y, ptX, ptY, link, rotate, flipX, flipY,
+  scale, offsetX/Y, ptX, ptY, iw, ih, link, rotate, flipX, flipY,
   marking:"over"|"under"|"hidden", showNumbers, leaders, anchors}`.
   The mode is IMPLICIT — there is no mode field to choose: on an
   IC package the image is an overlay clipped inside the drawn body
@@ -187,10 +187,18 @@ Rules:
   the Image package type (`pkgCustom.type:"IMG"`) it renders in
   the defined image area. A stored `mode` is accepted but ignored
   (the canonical value is derived from the package). `fit` is
-  `"fit"` (default: largest size inside the area, ratio kept,
-  scale/offsets ignored), `"stretch"` (fill the area on both
+  `"fit"` (default, ratio kept, scale/offsets ignored: on an IC
+  body, largest size inside the body; in the Image area,
+  HEIGHT-DRIVEN — displayed height = area height exactly, width
+  from the image aspect, so the displayed pitch equals the row
+  pitch by construction), `"stretch"` (fill the area on both
   axes) or `"custom"` (the user's scale/offsets apply, contain
-  inside the scaled box). Legacy `contain`/`cover` migrate:
+  inside the scaled box). `iw`/`ih` are the stored bytes' natural
+  pixel size (only the aspect is used; set at upload, backfilled
+  by the editor for older files; omitted when unknown — the
+  Image-area Fit then falls back to contain; for SVG bytes the
+  viewBox supplies the aspect at render time). In share links
+  they ride as imageExt's optional 5th/6th elements. Legacy `contain`/`cover` migrate:
   contain → fit, or custom when a real transform is stored;
   cover → custom. On an Image part the pins stay in the normal
   left/right rows and the photo is lined up with pin `gap`s +

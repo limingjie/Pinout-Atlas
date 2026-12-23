@@ -131,7 +131,7 @@ if(new URLSearchParams(location.search).get("view")==="readonly"||(localStorage.
             <label class="check"><input id="imgFlipX" type="checkbox"> Flip X</label>
             <label class="check"><input id="imgFlipY" type="checkbox"> Flip Y</label>
           </div>
-          <p class="muted">No mode to pick: on an IC package the image is an overlay clipped inside the body (transparent artwork — own silkscreen / internal structure); on the Image package type it fills the area defined by Length × Width in the Package section, and pin gaps in the Pins section line the rows up with a board photo's contacts. Fit = largest size inside the area keeping the ratio; Stretch = fill the area on both axes; Custom = your Scale and Move. Full image bytes live in the JSON; a share link can carry a small copy (Share section) — without one the chart simply shows no image.</p>
+          <p class="muted">No mode to pick: on an IC package the image is an overlay clipped inside the body (transparent artwork — own silkscreen / internal structure); on the Image package type it fills the area defined by Length × Width in the Package section, and pin gaps in the Pins section line the rows up with a board photo's contacts. Fit = on an IC package, largest size inside the body keeping the ratio; on the Image type, the image height fills the area height exactly (width follows the ratio), so a board photo cropped to the board outline lands its contacts on the pin rows at the entered Length × Width and Pitch; Stretch = fill the area on both axes; Custom = your Scale and Move. Full image bytes live in the JSON; a share link can carry a small copy (Share section) — without one the chart simply shows no image.</p>
         </div>
       </div>
     </details>
