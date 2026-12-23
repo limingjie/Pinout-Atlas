@@ -1,5 +1,5 @@
 import { PACKAGES, pkgById, epOf, DEFAULT_SETS, GENERIC_EXAMPLE, activePins, pkgPinCount } from "./data.js";
-import { renderSVG, renderPackagePreview, LEAD_COLORS, PKG_COLORS, MARKING_COLORS } from "./render.js";
+import { renderSVG, renderPackagePreview, editorSides, LEAD_COLORS, PKG_COLORS, MARKING_COLORS } from "./render.js";
 import { encodeState, decodeState } from "./codec.js";
 import { canonicalizeState, jsonV1Text, parseJsonV1, migrateLegacyState, DEFAULT_SPACING, headerPreset } from "./format.js";
 import { THEMES } from "./themes.js";
@@ -238,7 +238,7 @@ function render() {
   const specTxt = String(state.spec || "").split("\n").map(x => x.trim()).filter(Boolean).join(" / ");
   $("navSpec").textContent = specTxt; // nav row 2: spec only, no package
   document.title = `${state.part || "Untitled"}${state.subtitle?.trim() ? " — " + state.subtitle.trim() : ""} · ${state.pkg} — Pinout Atlas`;
-  $("chart").innerHTML = renderSVG(state, { view, query, anchors: true });
+  $("chart").innerHTML = renderSVG(state, { view, query });
   { // reflect computed geometry: auto footW, Package block proportion, silk size
     const svg = $("chart").querySelector("svg"), d = svg?.dataset || {};
     if (d.footW) {
@@ -278,7 +278,7 @@ function render() {
       ...(p.aliases?.length ? [["Also known", p.aliases.join(", ")]] : [])];
     $("pkgSizes").innerHTML = rows.map(([k, v]) =>
       `<div><dt>${k}</dt><dd>${v}</dd></div>`).join(""); }
-  syncEpControls(); syncRemapControl(); syncCleanupBtn(); syncAlignReadout();
+  syncEpControls(); syncRemapControl(); syncCleanupBtn();
   const saveDraft = frag => {
     if (!startupResolved) return;
     try { localStorage.setItem("draftV3", JSON.stringify({ version: 3, frag, state, view })); } catch {}
@@ -1176,9 +1176,52 @@ function moveBlock(fromPin, fromRi, fromCi, toPin, toRi, toCi) {
 // (buildPins, caret ArrowUp/Down) must use this, not state order —
 // otherwise Down from the top Pin 0 row clamps and Up jumps to the
 // last pin.
+// Pins grouped by side (unified side model): Left group in chart
+// order, then Right group in chart order (perimeter parts run in
+// reverse number order on the right). Pin numbers travel with pins.
+// QFN/QFP (editorSides null) fall back to one ungrouped list.
+function pinGroups() {
+  const numbered = state.pins.filter(p => p.n !== 0);
+  const sides = editorSides(state);
+  if (!sides) return [{ name: null, key: "X", pins: numbered }];
+  const inSides = new Set([...sides.left, ...sides.right]);
+  const groups = [{ name: "Left", key: "L", pins: sides.left },
+                  { name: "Right", key: "R", pins: sides.right }];
+  const extra = numbered.filter(p => !inSides.has(p));
+  if (extra.length) groups.push({ name: null, key: "X", pins: extra });
+  return groups;
+}
 function displayPins() {
   return [...state.pins.filter(p => p.n === 0),
-          ...state.pins.filter(p => p.n !== 0)];
+          ...pinGroups().flatMap(g => g.pins)];
+}
+// Row drag is only offered where pin order is user-owned (default
+// split): package-fixed orders (sidePins SOT, headers, QFN) are set
+// by the package, so their rows cannot be dragged out of order.
+function rowDragEnabled() {
+  const p = pkgById(state.pkg);
+  return !p.sidePins && !p.header && !state.pkgCustom?.header &&
+    !state.pkgCustom?.sidePins &&
+    !["QFN", "QFP"].includes(state.pkgCustom?.type || "");
+}
+// Commit a grip drag: state order follows the cards' DOM order per
+// group (Left as shown; Right reversed back to state order, since
+// the chart shows the right side top->bottom in reverse). Pin 0
+// stays last in state.pins. Only called for default-split packages.
+function commitRowDrag(wrap) {
+  const orderOf = key => [...wrap.querySelectorAll(
+    `.pinCard[data-group="${key}"]`)].map(c => +c.dataset.n);
+  const left = orderOf("L"), right = orderOf("R");
+  if (!left.length && !right.length) return;
+  const byN = n => state.pins.find(p => p.n === n);
+  const numbered = [...left, ...right.reverse()].map(byN).filter(Boolean);
+  const inDrag = new Set(numbered.map(p => p.n));
+  const rest = state.pins.filter(p => p.n !== 0 && !inDrag.has(p));
+  const pin0 = state.pins.filter(p => p.n === 0);
+  const next = [...numbered, ...rest, ...pin0];
+  if (next.some((p, i) => p !== state.pins[i])) {
+    state.pins = next; buildPins(); render();
+  }
 }
 function buildPins() {
   pruneEmptyPin0(); // empty Pin 0 + EP off: row hidden/pruned
@@ -1192,10 +1235,13 @@ function buildPins() {
   const dupLabels = new Set(Object.keys(labelCounts).filter(l => labelCounts[l] > 1));
   const halfPitch = (Math.max(68, (state.style?.chipH || 50) + 14) + 16) / 2;
   const gapRowEl = pin => {
+    // A gap row is a NORMAL pin row (same .pinCard shell, height,
+    // zebra, padding) whose content holds settings instead of
+    // functions/badges: Rows stepper, pt field, x delete.
     const g = pin.gap, row = document.createElement("div");
-    row.className = "gapRow";
+    row.className = "pinCard gapCard"; row.dataset.n = pin.n;
     const lbl = document.createElement("span"); lbl.className = "gapLbl";
-    lbl.textContent = `Gap before pin ${pin.n}:`;
+    lbl.textContent = "Gap";
     const mkNum = (val, fn, label) => {
       const inp = document.createElement("input");
       inp.type = "number"; inp.value = val;
@@ -1227,9 +1273,24 @@ function buildPins() {
   // badge reserve like the chart: every row pads to the longest badge run
   const badgeReserve = Math.max(0, ...activePins(state).flatMap(p =>
     p.rows.map(r => r.filter(b => b.badge || b.badgeSpacer).length)));
-  const orderedPins = displayPins();
-  for (const pin of orderedPins) {
+  // Build order: Pin 0 first (no header), then side groups with
+  // quiet Left / Right headers, gap row directly above its pin.
+  const orderedItems = [];
+  for (const pin of state.pins.filter(p => p.n === 0))
+    orderedItems.push({ pin, key: "0" });
+  for (const g of pinGroups()) {
+    if (g.name) orderedItems.push({ hdr: g.name });
+    for (const pin of g.pins) orderedItems.push({ pin, key: g.key });
+  }
+  for (const item of orderedItems) {
+    if (item.hdr) {
+      const h = document.createElement("div");
+      h.className = "pinSideHdr"; h.textContent = item.hdr;
+      wrap.appendChild(h); continue;
+    }
+    const pin = item.pin;
     const card = document.createElement("div"); card.className = "pinCard"; card.dataset.n = pin.n;
+    card.dataset.group = item.key;
     const pkgPins = pkgPinCount(state);
     if (pin.n > pkgPins) card.classList.add("pinInactive");
     // Pin 0 with a function but EP option off: grey like beyond-count
@@ -1254,17 +1315,48 @@ function buildPins() {
       buildPins(); render();
     });
     num.appendChild(numInp);
+    const rowsWrap = document.createElement("div"); rowsWrap.className = "pinRows";
+    // Grip handle: the ONLY drag source for the pin row, and only
+    // within its own side group. Blocks/caret/keyboard inside the
+    // row are untouched (drag is armed from the grip alone).
+    if (pin.n !== 0 && rowDragEnabled() && (item.key === "L" || item.key === "R")) {
+      const grip = document.createElement("span");
+      grip.className = "pinGrip"; grip.textContent = "⠿";
+      grip.setAttribute("aria-label", `Drag pin ${pin.n} within its side`);
+      grip.dataset.tip = "Drag to reorder within this side";
+      grip.addEventListener("mousedown", () => { card.draggable = true; });
+      grip.addEventListener("mouseup", () => { card.draggable = false; });
+      card.appendChild(grip);
+      card.addEventListener("dragstart", e => {
+        card.classList.add("dragging");
+        e.dataTransfer.effectAllowed = "move";
+        e.dataTransfer.setData("text/plain", String(pin.n));
+      });
+      card.addEventListener("dragend", () => {
+        card.classList.remove("dragging"); card.draggable = false;
+        commitRowDrag(wrap);
+      });
+      card.addEventListener("dragover", e => {
+        const drag = wrap.querySelector(".pinCard.dragging");
+        if (!drag || drag === card || drag.dataset.group !== card.dataset.group) return;
+        e.preventDefault();
+        const r = card.getBoundingClientRect();
+        const after = (e.clientY - r.top) > r.height / 2;
+        card.parentNode.insertBefore(drag, after ? card.nextSibling : card);
+      });
+    }
+    card.append(num, rowsWrap);
+    // Insert a gap: a quiet "Gap" text action at the row's right
+    // edge, visible on hover/focus only — nothing is drawn between
+    // rows at rest (no seam widget).
     if (pin.n !== 0 && !pin.gap) {
       const gb = document.createElement("button"); gb.type = "button";
-      gb.className = "gapAdd"; gb.textContent = "⇅";
+      gb.className = "gapHover"; gb.textContent = "Gap";
       gb.setAttribute("aria-label", `Add gap before pin ${pin.n}`);
-      gb.dataset.tip = "Add gap before this pin";
       gb.addEventListener("click", () => {
         pin.gap = { rows: 1, pt: 0 }; buildPins(); render(); });
-      num.appendChild(gb);
+      card.appendChild(gb);
     }
-    const rowsWrap = document.createElement("div"); rowsWrap.className = "pinRows";
-    card.append(num, rowsWrap);
 
     pin.rows.forEach((row, ri) => {
       const rowEl = document.createElement("div");
@@ -2472,9 +2564,9 @@ $("copyReadOnly").addEventListener("click", copyReadOnlyLink);
 {
   const HELP = {
     Part: "<b>Part</b> — name is the chart title, subtitle sits under it (empty = no space). Marking is silkscreen on the body, one line each; ↻ rotates it. Spec is the strip under the pinout.",
-    Package: "<b>Package</b> — type + package, preview, then Lead / Package / Marking colors (Marking Auto = white, black on White). Custom = your own Pins / Body sizes in mm. Exposed pad is toggled in Pins (EP). IC Image: Overlay = transparent artwork on the body, Replace = photo instead of body + leads; Scale % and Offset X/Y in pt position it precisely (steppers ±1, Shift+arrow ±10, drag/wheel on the chart for coarse moves, Align to Rows solves Scale + Offset Y from the anchors).",
+    Package: "<b>Package</b> — type + package, preview, then Lead / Package / Marking colors (Marking Auto = white, black on White). Custom = your own Pins / Body sizes in mm. Exposed pad is toggled in Pins (EP). IC Image: Overlay = transparent artwork on the body, Replace = photo instead of body + leads; Scale % and Offset X/Y in pt position it precisely (steppers ±1, Shift+arrow ±10, drag/wheel on the chart for coarse moves); pin gaps in the Pins section line the rows up with the board's contacts.",
     "Function Sets": "<b>Function Sets</b> — colour groups you define; legend is built from sets actually used. Click centre to edit, drag to reorder legend, left ⧉ duplicate, right × remove. A set in use shows a plain lock and cannot be removed until its blocks are gone; the broom in the title bar cleans up all unused sets at once (asks first).",
-    Pins: "<b>Pins</b> — one row per pin, blocks in definition order.<br>Centre click edit · drag move · left ⧉ duplicate · right × remove.<br>Click empty row for cursor · Space = spacer · type = new function.<br>+ add block · ↵ new row (× joins next row) · double-click empty space to add.<br>Badge ears duplicate/remove. Greyed pins exceed the package or have EP off; data is kept.<br>The number cell is the pin's display number — type any text (≤3 chars, empty = unnumbered); duplicates are flagged, not blocked. ⇅ adds a gap before a pin (whole rows + pt trim, cumulative down its side) to line blocks up with a photo's contacts.",
+    Pins: "<b>Pins</b> — one row per pin, blocks in definition order.<br>Centre click edit · drag move · left ⧉ duplicate · right × remove.<br>Click empty row for cursor · Space = spacer · type = new function.<br>+ add block · ↵ new row (× joins next row) · double-click empty space to add.<br>Badge ears duplicate/remove. Greyed pins exceed the package or have EP off; data is kept.<br>The number cell is the pin's display number — type any text (≤3 chars, empty = unnumbered); duplicates are flagged, not blocked. Pins are grouped Left / Right in chart order. Hover a row and click Gap to add a gap before that pin (a normal row holding Rows + pt settings; cumulative down its side) to line blocks up with a photo's contacts. Drag a row by its ⠿ grip to reorder within its side.",
     Display: "<b>Display</b> — chart theme, Package Width, fonts (B/I/U), Block Dimension. Layout diagram = chart areas in pt: margins and gaps are the small number boxes, switches show/hide Package, Legend, Spec and Pin Bands, ⇤/⇥ move Package and Legend/Spec. Brand sits in the title row.",
     Share: "<b>Share</b> — the link is the file; nothing is stored on a server. Editor link opens editable, read-only link opens distraction-free. JSON reopens with Open JSON or drag-drop. With an IC image, a downscaled copy rides in the link while the whole link stays under 16,000 characters (Auto picks the largest that fits); when it cannot fit, a warning shows and the link goes out without the image — the JSON always keeps the full image. Verify against the datasheet.",
   };
@@ -2764,17 +2856,6 @@ $("hdrPost").addEventListener("input", e => {
   updateHeader(state.pkgCustom.header.kind === "socket" ? { socketH: v } : { post: v }); });
 $("hdrPin1").addEventListener("change", e => updateHeader({ pin1: e.target.checked }));
 
-function defaultAnchors() {
-  const pins = state.pins.filter(p => p.n !== 0);
-  const half = Math.ceil(pins.length / 2), anchors = {};
-  pins.forEach((p, i) => {
-    const left = i < half, k = left ? i : i - half;
-    const count = left ? half : pins.length - half;
-    anchors[p.n] = [left ? 0.04 : 0.96,
-      count <= 1 ? 0.5 : 0.06 + 0.88 * k / (count - 1), left ? "L" : "R"];
-  });
-  return anchors;
-}
 function syncImageCfg() {
   const im = state.image;
   document.querySelectorAll("[data-img-mode]").forEach(b =>
@@ -2790,98 +2871,9 @@ function syncImageCfg() {
   if (document.activeElement !== $("imgPtX")) $("imgPtX").value = Math.round(im.ptX || 0);
   if (document.activeElement !== $("imgPtY")) $("imgPtY").value = Math.round(im.ptY || 0);
   $("imgFlip").checked = !!im.flip;
-  $("imgNumbers").checked = im.showNumbers !== false;
-  $("imgLeaders").checked = im.leaders !== false;
-  $("imgAutoAnchors").hidden = im.mode !== "replace";
-  $("imgAlign").style.display = im.mode === "replace" ? "" : "none";
   $("imgNote").textContent = !im.data
     ? "Image missing — it was not in the share link. Upload it again or open the JSON."
     : `${im.mode === "overlay" ? "Overlay" : "Replace"} image loaded (${Math.round(im.data.length / 1024)} KB in JSON).`;
-}
-/* Alignment readout (Replace mode): per-side max |lead Y - socket Y|
-   from the rendered chart (data-lead-y) and the drawn image rect. */
-function syncAlignReadout() {
-  const out = $("imgAlignOut"); if (!out) return;
-  const im = state.image;
-  const svg = $("chart").querySelector("svg");
-  const imEl = svg?.querySelector("[data-ic-image]");
-  if (!im || im.mode !== "replace" || !im.data || !imEl ||
-      !Object.keys(im.anchors || {}).length) { out.hidden = true; return; }
-  const lead = {};
-  for (const part of (svg.dataset.leadY || "").split(",")) {
-    const [n, y] = part.split(":"); if (n) lead[+n] = +y; }
-  const iy = +imEl.getAttribute("y"), ih = +imEl.getAttribute("height");
-  const numbered = state.pins.filter(p => p.n !== 0);
-  const sides = { L: [], R: [] };
-  for (const [n, a] of Object.entries(im.anchors)) {
-    if (lead[n] == null) continue;
-    const side = a[2] || (numbered.findIndex(p => p.n === +n) < Math.ceil(numbered.length / 2) ? "L" : "R");
-    sides[side === "R" ? "R" : "L"].push({ n: +n, fy: a[1], d: lead[n] - (iy + a[1] * ih) });
-  }
-  const all = [...sides.L, ...sides.R];
-  if (!all.length) { out.hidden = true; return; }
-  const worst = arr => arr.reduce((m, e) => Math.abs(e.d) > Math.abs(m.d) ? e : m, { n: 0, d: 0 });
-  const wL = worst(sides.L), wR = worst(sides.R), w = worst(all);
-  const pitchOf = arr => {
-    if (arr.length < 2) return null;
-    const s = [...arr].sort((a, b) => a.fy - b.fy);
-    const diffs = [];
-    for (let i = 1; i < s.length; i++) {
-      const ds = (s[i].fy - s[i - 1].fy) * ih;
-      if (ds > 1) diffs.push([ds, Math.abs(lead[s[i].n] - lead[s[i - 1].n])]);
-    }
-    if (!diffs.length) return null;
-    diffs.sort((a, b) => a[0] - b[0]);
-    const mid = diffs[Math.floor(diffs.length / 2)];
-    return { sock: mid[0], row: mid[1] };
-  };
-  const pitch = pitchOf(sides.L.length >= sides.R.length ? sides.L : sides.R);
-  const ok = Math.abs(w.d) <= 2;
-  out.hidden = false;
-  out.classList.toggle("bad", !ok);
-  out.innerHTML =
-    (pitch ? `Socket pitch <b>${pitch.sock.toFixed(1)} pt</b> vs row pitch <b>${pitch.row.toFixed(1)} pt</b><br>` : "") +
-    `Left max Δ <b>${wL.d.toFixed(1)} pt</b> (pin ${wL.n}) · Right max Δ <b>${wR.d.toFixed(1)} pt</b> (pin ${wR.n})<br>` +
-    (ok ? "<b>✓ Aligned</b> — every leader meets its socket within 2 pt."
-        : `<b>✗ Not aligned</b> — worst: pin ${w.n} is ${Math.abs(w.d).toFixed(1)} pt ${w.d > 0 ? "too low" : "too high"}. Adjust Scale, then Offset Y, or add pin gaps.`);
-}
-/* Align to Rows: solve Scale + Offset Y from the first two anchored
-   pins so their leaders land exactly on their sockets (Fit must be
-   Stretch, no rotate/flip — the fy mapping is linear only then). */
-function alignImageToRows() {
-  const im = state.image;
-  if (!im?.data || im.mode !== "replace") return;
-  if (im.rotate || im.flip || im.fit !== "stretch") {
-    $("status").textContent = "Align to Rows needs Fit = Stretch and no rotate/flip.";
-    return;
-  }
-  const svg = $("chart").querySelector("svg");
-  const imEl = svg?.querySelector("[data-ic-image]");
-  if (!svg || !imEl) return;
-  const lead = {};
-  for (const part of (svg.dataset.leadY || "").split(",")) {
-    const [n, y] = part.split(":"); if (n) lead[+n] = +y; }
-  const byFy = Object.entries(im.anchors || {})
-    .map(([n, a]) => ({ n: +n, fy: a[1] }))
-    .filter(a => lead[a.n] != null)
-    .sort((a, b) => a.fy - b.fy);
-  const pair = [];
-  for (const a of byFy) {
-    if (!pair.length || Math.abs(a.fy - pair[0].fy) > 0.01) pair.push(a);
-    if (pair.length === 2) break;
-  }
-  if (pair.length < 2) { $("status").textContent = "Align to Rows needs at least two anchored pins."; return; }
-  const iy = +imEl.getAttribute("y"), ih = +imEl.getAttribute("height");
-  const dSock = (pair[1].fy - pair[0].fy) * ih;
-  const dLead = lead[pair[1].n] - lead[pair[0].n];
-  if (!dSock || !dLead) return;
-  const scale0 = im.scale || 1;
-  const newScale = Math.min(4, Math.max(0.1, scale0 * dLead / dSock));
-  const ihNew = ih * (newScale / scale0);
-  const topNew = iy + (ih - ihNew) / 2; // centre-anchored rescale
-  const dPtY = lead[pair[0].n] - (topNew + pair[0].fy * ihNew);
-  updateImage({ scale: Math.round(newScale * 1000) / 1000,
-    ptY: Math.round((im.ptY || 0) + dPtY) });
 }
 function updateImage(patch) {
   if (!state.image) return;
@@ -2895,11 +2887,8 @@ document.querySelectorAll("[data-img-mode]").forEach(b =>
     else if (!state.image)
       state.image = { mode, data: "", fit: "stretch", opacity: 1, scale: 1,
         offsetX: 0, offsetY: 0, rotate: 0, flip: false, marking: "over",
-        showNumbers: true, leaders: true,
-        anchors: mode === "replace" ? defaultAnchors() : {} };
-    else { state.image.mode = mode;
-      if (mode === "replace" && !Object.keys(state.image.anchors || {}).length)
-        state.image.anchors = defaultAnchors(); }
+        anchors: {} };
+    else state.image.mode = mode;
     syncImageCfg(); render();
   }));
 $("imgRemoveBtn").addEventListener("click", () => {
@@ -2949,8 +2938,6 @@ $("imgFile").addEventListener("change", async e => {
         $("status").textContent = "Opaque image in Overlay mode — transparent background works best for silkscreen/internal artwork, or switch to Replace.";
     }
     state.image.data = data;
-    if (state.image.mode === "replace" && !Object.keys(state.image.anchors || {}).length)
-      state.image.anchors = defaultAnchors();
     syncImageCfg(); render();
   } catch (err) { $("status").textContent = "Image upload failed: " + err.message; }
 });
@@ -2982,18 +2969,12 @@ for (const id of ["imgPtX", "imgPtY", "imgScalePct"])
   });
 $("imgReset").addEventListener("click", () =>
   updateImage({ scale: 1, offsetX: 0, offsetY: 0, ptX: 0, ptY: 0 }));
-$("imgAlign").addEventListener("click", alignImageToRows);
 $("imgFlip").addEventListener("change", e => updateImage({ flip: e.target.checked }));
-$("imgNumbers").addEventListener("change", e => updateImage({ showNumbers: e.target.checked }));
-$("imgLeaders").addEventListener("change", e => updateImage({ leaders: e.target.checked }));
-$("imgAutoAnchors").addEventListener("click", () =>
-  updateImage({ anchors: defaultAnchors() }));
 // Drag the photo itself = coarse move in pt; wheel over it = scale.
 // Both write back into the precise Scale/Offset fields (updateImage
 // syncs them), so precision is never lost.
 $("chart").addEventListener("pointerdown", e => {
-  if (!e.target.closest?.("[data-ic-image]") || e.target.closest("[data-anchor]") ||
-      !state.image?.data) return;
+  if (!e.target.closest?.("[data-ic-image]") || !state.image?.data) return;
   e.preventDefault();
   const svg = $("chart").querySelector("svg");
   const toSvg = ev => new DOMPoint(ev.clientX, ev.clientY)
@@ -3014,32 +2995,8 @@ $("chart").addEventListener("wheel", e => {
   const s = (state.image.scale || 1) + (e.deltaY < 0 ? 0.01 : -0.01);
   updateImage({ scale: Math.min(4, Math.max(0.1, Math.round(s * 1000) / 1000)) });
 }, { passive: false });
-// Drag blue anchor dots on the chart (Replace mode)
-$("chart").addEventListener("pointerdown", e => {
-  const dot = e.target.closest?.("[data-anchor]");
-  if (!dot || !state.image) return;
-  e.preventDefault();
-  const svg = $("chart").querySelector("svg");
-  const pin = dot.dataset.anchor;
-  const move = ev => {
-    const pt = new DOMPoint(ev.clientX, ev.clientY)
-      .matrixTransform(svg.getScreenCTM().inverse());
-    // image rect = body+stub area; recover fractions from dot's
-    // current anchor by mapping through the rendered image element
-    const imEl = svg.querySelector("[data-ic-image]");
-    const box = imEl?.getBBox();
-    if (!box) return;
-    const x = Math.min(1, Math.max(0, (pt.x - box.x) / box.width));
-    const y = Math.min(1, Math.max(0, (pt.y - box.y) / box.height));
-    const side = state.image.anchors[pin]?.[2] || (x < 0.5 ? "L" : "R");
-    state.image.anchors[pin] = [Math.round(x * 10000) / 10000,
-                                Math.round(y * 10000) / 10000, side];
-    render();
-  };
-  const up = () => { removeEventListener("pointermove", move);
-                     removeEventListener("pointerup", up); };
-  addEventListener("pointermove", move); addEventListener("pointerup", up);
-});
+// (Anchor-dot dragging removed with the unified gap model: image
+// alignment is gaps + Scale/Offset only, no dots on the chart.)
 
 // Unified number controls for the static fields (font rows build
 // their own in buildFontRows; Layout numbers get the overlay stack).

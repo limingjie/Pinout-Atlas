@@ -48,12 +48,12 @@ export const PACKAGES = [
   { id:"QFN-48", ep:"inherent", type:"QFN", aliases:[], pins:48, sides:4, body:"7.0 × 7.0 mm", span:"7.0 mm", pitch:"0.5 mm", lead:"0.25 mm" },
   // SOT
   { id:"SOT-23-6",type:"SOT", aliases:["SOT23-6"], pins:6, sides:2, body:"1.6 × 2.9 mm", span:"2.8 mm", pitch:"0.95 mm", lead:"0.4 mm" },
-  { id:"SOT-223", lr:[3,1], leadPos:[[0,1,2],[1]], chartL:[1,2,3], chartR:[null,4,null], tabW:3.0, type:"SOT", aliases:[], pins:4, sides:2, body:"3.5 × 6.5 mm", span:"7.0 mm", pitch:"2.3 mm", lead:"0.7 mm" },
-  { id:"SOT-23-3", lr:[2,1], leadPos:[[0,2],[1]], chartL:[1,null,2], chartR:[null,3,null],type:"SOT", aliases:["SOT23"], pins:3, sides:2, body:"1.3 × 2.9 mm", span:"2.3 mm", pitch:"0.95 mm", lead:"0.4 mm" },
-  { id:"SOT-23-5", lr:[3,2], leadPos:[[0,1,2],[0,2]], chartL:[1,2,3], chartR:[5,null,4],type:"SOT", aliases:["SOT23-5"], pins:5, sides:2, body:"1.6 × 2.9 mm", span:"2.8 mm", pitch:"0.95 mm", lead:"0.4 mm" },
-  { id:"SC-70-5", lr:[3,2], leadPos:[[0,1,2],[0,2]], chartL:[1,2,3], chartR:[5,null,4], type:"SOT", aliases:["SOT-353"], pins:5, sides:2, body:"1.25 × 2.0 mm", span:"2.1 mm", pitch:"0.65 mm", lead:"0.3 mm" },
+  { id:"SOT-223", lr:[3,1], leadPos:[[0,1,2],[1]], sidePins:[[1,2,3],[4]], pkgGap:{4:1}, tabW:3.0, type:"SOT", aliases:[], pins:4, sides:2, body:"3.5 × 6.5 mm", span:"7.0 mm", pitch:"2.3 mm", lead:"0.7 mm" },
+  { id:"SOT-23-3", lr:[2,1], leadPos:[[0,2],[1]], sidePins:[[1,2],[3]], pkgGap:{2:1,3:1},type:"SOT", aliases:["SOT23"], pins:3, sides:2, body:"1.3 × 2.9 mm", span:"2.3 mm", pitch:"0.95 mm", lead:"0.4 mm" },
+  { id:"SOT-23-5", lr:[3,2], leadPos:[[0,1,2],[0,2]], sidePins:[[1,2,3],[5,4]], pkgGap:{4:1},type:"SOT", aliases:["SOT23-5"], pins:5, sides:2, body:"1.6 × 2.9 mm", span:"2.8 mm", pitch:"0.95 mm", lead:"0.4 mm" },
+  { id:"SC-70-5", lr:[3,2], leadPos:[[0,1,2],[0,2]], sidePins:[[1,2,3],[5,4]], pkgGap:{4:1}, type:"SOT", aliases:["SOT-353"], pins:5, sides:2, body:"1.25 × 2.0 mm", span:"2.1 mm", pitch:"0.65 mm", lead:"0.3 mm" },
   { id:"SC-70-6", type:"SOT", aliases:["SOT-363"], pins:6, sides:2, body:"1.25 × 2.0 mm", span:"2.1 mm", pitch:"0.65 mm", lead:"0.3 mm" },
-  { id:"SOT-89", lr:[2,1], leadPos:[[0,2],[1]], chartL:[1,null,3], chartR:[null,2,null],  type:"SOT", aliases:[], pins:3, sides:2, body:"2.5 × 4.5 mm", span:"4.1 mm", pitch:"1.5 mm", lead:"0.45 mm" },
+  { id:"SOT-89", lr:[2,1], leadPos:[[0,2],[1]], sidePins:[[1,3],[2]], pkgGap:{3:1,2:1},  type:"SOT", aliases:[], pins:3, sides:2, body:"2.5 × 4.5 mm", span:"4.1 mm", pitch:"1.5 mm", lead:"0.45 mm" },
   { id:"DFN-6", ep:"inherent",   type:"QFN", aliases:["DFN6"], pins:6, sides:2, body:"2.0 × 2.0 mm", span:"2.0 mm", pitch:"0.65 mm", lead:"0.3 mm" },
   { id:"DFN-8", ep:"inherent",   type:"QFN", aliases:["DFN8"], pins:8, sides:2, body:"2.0 × 3.0 mm", span:"2.0 mm", pitch:"0.65 mm", lead:"0.3 mm" },
   { id:"DFN-10", ep:"inherent",  type:"QFN", aliases:[], pins:10, sides:2, body:"3.0 × 3.0 mm", span:"3.0 mm", pitch:"0.5 mm", lead:"0.25 mm" },
@@ -172,3 +172,39 @@ export const GENERIC_EXAMPLE = {
   ],
 };
 export const pinFns = pin => (pin.rows || []).flat().filter(b => !b.spacer);
+
+// ---- Unified side model (2026-12-22 gap bundle) ----
+// Every 2-sided package resolves to the same shape: each side is a
+// list of pins in chart order (top -> bottom). There is no per-package
+// slot/null behaviour any more: an offset pin (SOT-23-3 pin 3 in the
+// middle row, SOT-223 tab, ...) is expressed as a built-in gap
+// (pkgGap = whole rows before that pin, in package data) and user gaps
+// (pin.gap {rows, pt}) add on top of it through the same cumulative
+// per-side offset in the renderer. Header columns use the same shape.
+export function headerColumns(h, pins) {
+  const byN = n => pins.find(p => p.n === n) || null;
+  const pos = h.positions;
+  if (h.rows === 1)
+    return { left: Array(pos).fill(null),
+             right: Array.from({ length: pos }, (_, i) => byN(i + 1)) };
+  if (h.numbering === "sequential")
+    return { left: Array.from({ length: pos }, (_, i) => byN(i + 1)),
+             right: Array.from({ length: pos }, (_, i) => byN(pos + i + 1)) };
+  return { left: Array.from({ length: pos }, (_, i) => byN(2 * i + 1)),
+           right: Array.from({ length: pos }, (_, i) => byN(2 * i + 2)) };
+}
+export function chartSides(pkg, numbered) {
+  if (pkg.header) return headerColumns(pkg.header, numbered);
+  if (pkg.sidePins) {
+    const byN = n => numbered.find(p => p.n === n) || null;
+    return { left: pkg.sidePins[0].map(byN).filter(Boolean),
+             right: pkg.sidePins[1].map(byN).filter(Boolean) };
+  }
+  const half = Math.ceil(numbered.length / 2);
+  return { left: numbered.slice(0, half),
+           right: [...numbered.slice(half)].reverse() };
+}
+// Effective gap before a pin: package built-in rows + user gap.
+export const effGap = (pkg, pin) => ({
+  rows: (pkg?.pkgGap?.[pin.n] || 0) + (pin.gap?.rows || 0),
+  pt: pin.gap?.pt || 0 });

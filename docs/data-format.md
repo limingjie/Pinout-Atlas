@@ -167,7 +167,7 @@ Rules:
   extra keys are allowed inside `meta` only. Unknown fields anywhere
   else are rejected as likely typos.
 - `pkgCustom` is an object only when `pkg` is `"Custom"`, else `null`.
-  Custom types: SOIC/DIP/QFN/SOT/QFP/HDR (pin header/socket: `pkgCustom.header` rows 1/2, positions, pitch, kind header|socket, numbering odd-even|sequential, head/slot/strip dimensions; female = Pin Socket, slot = opening only; 3+ rows not supported); `auto` may list pitch/lead/bodyW/bodyL/span (per-field Auto, custom only). Library files add `meta.layer` (Examples/Verified/Community), vendor, family; data CC0-1.0.
+  Custom types: SOIC/DIP/QFN/SOT/QFP/HDR (pin header/socket: `pkgCustom.header` rows 1/2, positions, pitch, kind header|socket, numbering odd-even|sequential, head/slot/strip dimensions; female = Pin Socket, slot = opening only; 3+ rows not supported); `auto` may list pitch/lead/bodyW/bodyL/span (per-field Auto, custom only). Board-style custom parts may set `pkgCustom.sidePins` = [[left pin numbers in chart order], [right pin numbers in chart order]] — the same unified side model as catalogue packages (catalogue asymmetric packages carry `sidePins` + built-in `pkgGap` rows in js/data.js instead of slot arrays); offsets always come from pin gaps. Library files add `meta.layer` (Examples/Verified/Community), vendor, family; data CC0-1.0.
   `footW: null` and `fontSizes.silk: null` mean auto.
 - Blocks are exactly one of function `{label, cat, kind?}` (`kind:"r"`
   = remapping), badge `{badge, cat}`, comment `{comment}`, spacer
@@ -183,9 +183,11 @@ Rules:
   marking:"over"|"under"|"hidden", showNumbers, leaders, anchors}`.
   Overlay = transparent artwork on the drawn body (own silkscreen /
   internal structure, Stretch default so wires land on pin rows).
-  Replace = photo replaces body + leads; `anchors` maps pin number
-  to `[x, y, "L"|"R"]` fractions, leaders are QFN-style lines, no
-  lead stubs. `ptX`/`ptY` are a precise move in chart units (pt),
+  Replace = photo replaces the body; pins stay in the normal
+  left/right rows (normal stub + number, drawn on the photo) and
+  the photo is lined up with pin `gap`s + Scale/Offset only — no
+  anchor dots, no leader lines. `anchors`, `showNumbers` and
+  `leaders` are accepted for old files but unused. `ptX`/`ptY` are a precise move in chart units (pt),
   added on top of the coarse fraction offsets; edited as numeric
   fields in the editor. Full image bytes live in JSON/draft only;
   `link` is a downscaled copy the editor embeds in share links

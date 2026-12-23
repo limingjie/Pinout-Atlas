@@ -1,7 +1,8 @@
 // SVG renderer simulating the WCH-MCU-Pinouts PNG design language:
 // category columns, overflow wrap lines, shared-pad sub-rows with the lead
 // anchored on one sub-row, rich-text chips, badges, dimension inset, legend.
-import { pkgById, DEFAULT_SETS, LEAD_COLORS, PKG_COLORS, MARKING_COLORS, activePins } from "./data.js";
+import { pkgById, DEFAULT_SETS, LEAD_COLORS, PKG_COLORS, MARKING_COLORS, activePins, chartSides, effGap } from "./data.js";
+export { headerColumns } from "./data.js";
 import { DEFAULT_SPACING } from "./format.js";
 import { themeByIndex, themeSetColor, mix } from "./themes.js";
 import { brandGroup, brandWidth } from "./brand.js";
@@ -327,7 +328,7 @@ export function pkgOf(state) {
   if (state.pkg === "Custom" && state.pkgCustom) {
     const c = state.pkgCustom, h = c.header;
     return { id: h ? `HDR-${h.rows}x${h.positions}` : c.type || "SOIC",
-      pins: c.pins, header: h || null,
+      pins: c.pins, header: h || null, sidePins: c.sidePins || undefined,
       body: `${c.bodyW} × ${c.bodyL} mm`, span: `${c.span} mm`,
       pitch: `${c.pitch} mm`, lead: `${c.lead} mm`,
       sides: ["QFN", "QFP"].includes(c.type) ? 4 : 2,
@@ -336,19 +337,15 @@ export function pkgOf(state) {
   }
   return pkgById(state.pkg);
 }
-// Header pin columns: 2xN odd/even (IDC/Pi) odd left, even right;
-// sequential left column then right; 1xN functions right only.
-export function headerColumns(h, pins) {
-  const byN = n => pins.find(p => p.n === n) || null;
-  const pos = h.positions;
-  if (h.rows === 1)
-    return { left: Array(pos).fill(null),
-             right: Array.from({ length: pos }, (_, i) => byN(i + 1)) };
-  if (h.numbering === "sequential")
-    return { left: Array.from({ length: pos }, (_, i) => byN(i + 1)),
-             right: Array.from({ length: pos }, (_, i) => byN(pos + i + 1)) };
-  return { left: Array.from({ length: pos }, (_, i) => byN(2 * i + 1)),
-           right: Array.from({ length: pos }, (_, i) => byN(2 * i + 2)) };
+// Header pin columns live in data.js (headerColumns) as part of the
+// unified side model (chartSides) shared by renderer and editor.
+// Editor grouping: the same sides the chart draws, for 2-sided
+// packages; null for QFN/QFP (editor falls back to number order).
+export function editorSides(state) {
+  const pkg = pkgOf(state);
+  if (pkg.sides === 4 || ["QFN", "QFP"].includes(pkg.id)) return null;
+  const numbered = activePins(state).filter(p => p.n !== 0);
+  return chartSides(pkg, numbered);
 }
 const imgPreserve = fit => fit === "contain" ? "xMidYMid meet"
   : fit === "cover" ? "xMidYMid slice" : "none";
@@ -482,7 +479,11 @@ export function renderSVG(state, opts = {}) {
   const active = activePins(state);
   const numbered = active.filter(p => p.n !== 0);
   const half = Math.ceil(numbered.length / 2);
-  let left = numbered.slice(0, half), right = [...numbered.slice(half)].reverse();
+  // Unified side model: chartSides() resolves every 2-sided package
+  // (default split, sidePins SOT, header columns) to pins in chart
+  // order per side. QFN re-derives its diamond below.
+  const _sides = chartSides(pkg, numbered);
+  let left = _sides.left, right = _sides.right;
   // Pin 0 (exposed pad): the single merged EP option (state.ep) decides.
   // On with no Pin 0 data synthesizes GND (editor also creates the row);
   // off hides Pin 0 but keeps its data. Name is 0 / GND, never *.
@@ -494,22 +495,9 @@ export function renderSVG(state, opts = {}) {
   // narrow band, solid connector (no lead; dashed is remapping only),
   // circled 0 on the line.
   const gndBottom = !isQFN && showGndPad ? gndPin : null;
-  if (pkg.chartL) { const byN2 = n => state.pins.find(p => p.n === n);
-    left = pkg.chartL.map(n => n ? byN2(n) : null);
-    right = pkg.chartR.map(n => n ? byN2(n) : null); }
-  if (hdr) { const cols = headerColumns(hdr, numbered);
-    left = cols.left; right = cols.right; }
-  if (replace && img.anchors && Object.keys(img.anchors).length) {
-    // Board picture: anchors decide side + order (group gaps survive
-    // as leader angles); pins without anchors keep grid order after.
-    const sideOf = p => img.anchors[p.n]?.[2];
-    if (numbered.some(p => sideOf(p))) {
-      const sortA = arr => arr.sort((a, b) =>
-        (img.anchors[a.n]?.[1] ?? 9) - (img.anchors[b.n]?.[1] ?? 9));
-      left = sortA(numbered.filter(p => sideOf(p) === "L"));
-      right = sortA(numbered.filter(p => sideOf(p) !== "L"));
-    }
-  }
+  // Image Replace mode no longer reorders pins: sides and order come
+  // from the package alone; the photo is aligned to the rows with
+  // gaps + Scale/Offset only (no anchors, no leader lines).
   if (isQFN) { // 45° diamond: left 22-28,[0],1-7 · right 21-15,14-8 (28-pin)
     const byN = n => state.pins.find(p => p.n === n);
     const N = pkg.pins, side = Math.round(N / 4);
@@ -572,19 +560,21 @@ export function renderSVG(state, opts = {}) {
   const leadIdxOf = p => Math.max(0, linesOf(p).findIndex(l => l.badges.length));
   const pairH = [], pairTop = [], leadYs = [];
   const chipInset = 8 + (LINE_H - CHIP_H) / 2; // pair top -> first chip top
-  // Pin gaps (gap {rows, pt} on a pin, cumulative down its side) apply
-  // to the standard 2-sided arrangement — normal packages, Custom and
-  // image Replace mode. Each side flows independently: a side's pin
-  // tops are the pair grid plus that side's cumulative gap offset
-  // (rows x pair pitch + pt). QFN diamond, fixed chartL/chartR (SOT)
-  // and header grids keep their own geometry; gaps stay in the data.
-  const gapMode = !isQFN && !hdr && !pkg.chartL;
+  // Pin gaps apply to EVERY 2-sided package through the one side
+  // model: a side's pin tops are the pair grid plus that side's
+  // cumulative gap offset (rows x pair pitch + pt). The effective gap
+  // before a pin is the package built-in gap (pkgGap, e.g. SOT-23-3's
+  // middle pin) plus the user's pin.gap — same mechanism, no
+  // per-package behaviour. QFN diamond and header grids keep their
+  // own geometry; user gaps stay in the data there.
+  const gapMode = !isQFN && !hdr;
   const sideTop = { L: [], R: [] }, sideLead = { L: [], R: [] };
   { let y = SP.top + titleFs * 0.72 + subtitleExtra + SP.titleGap - chipInset;
     const y0 = y;
     const gapOff = arr => { let acc = 0; const out = [];
       for (let i = 0; i < rows; i++) { const p = arr[i];
-        if (p?.gap) acc += (p.gap.rows || 0) * (LINE_H + 16) + (p.gap.pt || 0);
+        if (p) { const g = effGap(pkg, p);
+          acc += g.rows * (LINE_H + 16) + g.pt; }
         out.push(acc); } return out; };
     const goffL = gapMode ? gapOff(left) : null, goffR = gapMode ? gapOff(right) : null;
     for (let i = 0; i < rows; i++) {
@@ -849,26 +839,20 @@ export function renderSVG(state, opts = {}) {
     // Stub pin number is always #111: it sits on the lead (every
     // theme/user lead colour is light), not on the page background.
     // Theme ink there was white-on-white in Neon (1.00:1).
-    if (hdr || replace) {
-      // No lead stubs: QFN-style leader lines from the pin cell /
-      // image anchor to the band, circled number in the gap.
-      let ax, ay = ly;
-      if (hdr) ax = hdr.rows === 1 ? W / 2
-        : pkgX + pkgW * (side === "L" ? 0.25 : 0.75);
-      else { const a = img.anchors?.[pin.n];
-        const ix = pkgX - stubW, iw = pkgW + stubW * 2;
-        ax = a ? ix + a[0] * iw : (side === "L" ? pkgX : pkgX + pkgW);
-        ay = a ? pkgTop + a[1] * (pkgBot - pkgTop) : ly; }
+    if (hdr) {
+      // Header/socket cells: no lead stubs, circled number in the gap
+      // with a short leader to the cell. (Image Replace mode is NOT
+      // here any more: it draws the normal stub + number below, and
+      // no anchor dots or leader lines anywhere.)
+      const ax = hdr.rows === 1 ? W / 2
+        : pkgX + pkgW * (side === "L" ? 0.25 : 0.75), ay = ly;
       const nx = side === "L" ? bandEndL + 38 : W - bandEndL - 38;
       const bendX = side === "L" ? Math.min(ax, nx + Math.abs(ly - ay))
                                  : Math.max(ax, nx - Math.abs(ly - ay));
-      if (img?.leaders !== false)
-        leaderOut.push(`<polyline points="${nx},${ly} ${bendX.toFixed(0)},${ly} ${ax.toFixed(0)},${ay.toFixed(0)}" fill="none" stroke="${THEME.muted}" stroke-width="2.5"/>`);
-      if (img?.showNumbers !== false) { const lbl = REDACT() && pin.n % 2 === 0 ? "█" : pinLabel(pin);
+      leaderOut.push(`<polyline points="${nx},${ly} ${bendX.toFixed(0)},${ly} ${ax.toFixed(0)},${ay.toFixed(0)}" fill="none" stroke="${THEME.muted}" stroke-width="2.5"/>`);
+      { const lbl = REDACT() && pin.n % 2 === 0 ? "█" : pinLabel(pin);
         leaderOut.push(`<circle cx="${nx}" cy="${ly}" r="24" fill="${THEME.bg}" stroke="${THEME.muted}" stroke-width="2"/>` +
           `<text x="${nx}" y="${(ly + labelFs(lbl, 28) * .36).toFixed(1)}" text-anchor="middle" font-family="${FONT}" font-size="${labelFs(lbl, 28)}" fill="${THEME.ink}">${esc(lbl)}</text>`); }
-      if (opts.anchors && replace)
-        leaderOut.push(`<circle data-anchor="${pin.n}" cx="${ax.toFixed(0)}" cy="${ay.toFixed(0)}" r="16" fill="#1e9bf0" fill-opacity=".55" stroke="#fff" stroke-width="3" style="cursor:move"/>`);
       return { top, lines };
     }
     if (isQFN) {
@@ -894,11 +878,15 @@ export function renderSVG(state, opts = {}) {
       return { top, lines };
     }
     { const lbl = REDACT() && pin.n % 2 === 0 ? "█" : pinLabel(pin), lfs = labelFs(lbl, 30);
+    // Replace mode: stub + number go into leaderOut so they draw ON
+    // the photo (after the body), at the same stub position — the
+    // normal stub look, just layered over the picture.
+    const sink = replace ? leaderOut : out;
     if (side === "L")
-      out.push(`<rect x="${bandEndL.toFixed(0)}" y="${ly-stubH/2}" width="${stubW}" height="${stubH}" fill="${THEME.lead || leadFill(state)}"/>` +
+      sink.push(`<rect x="${bandEndL.toFixed(0)}" y="${ly-stubH/2}" width="${stubW}" height="${stubH}" fill="${THEME.lead || leadFill(state)}"/>` +
         `<text x="${(bandEndL+stubW/2).toFixed(0)}" y="${(ly+lfs*.36).toFixed(1)}" text-anchor="middle" font-family="${FONT}" font-size="${lfs}" fill="#111">${esc(lbl)}</text>`);
     else
-      out.push(`<rect x="${(pkgX+pkgW).toFixed(0)}" y="${ly-stubH/2}" width="${stubW}" height="${stubH}" fill="${THEME.lead || leadFill(state)}"/>` +
+      sink.push(`<rect x="${(pkgX+pkgW).toFixed(0)}" y="${ly-stubH/2}" width="${stubW}" height="${stubH}" fill="${THEME.lead || leadFill(state)}"/>` +
         `<text x="${(pkgX+pkgW+stubW/2).toFixed(0)}" y="${(ly+lfs*.36).toFixed(1)}" text-anchor="middle" font-family="${FONT}" font-size="${lfs}" fill="#111">${esc(lbl)}</text>`); }
     return { top, lines };
   };

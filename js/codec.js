@@ -129,7 +129,10 @@ export function pack(input) {
                        CUSTOM_PKG_TYPES.indexOf(state.pkgCustom.type),
                        state.pkgCustom.auto.reduce((m, k) =>
                          m | (1 << CUSTOM_AUTO_KEYS.indexOf(k)), 0),
-                       ...(state.pkgCustom.header ? [headerTuple(state.pkgCustom.header)] : [])] : 0,
+                       ...(state.pkgCustom.header || state.pkgCustom.sidePins
+                         ? [state.pkgCustom.header ? headerTuple(state.pkgCustom.header) : 0,
+                            ...(state.pkgCustom.sidePins ? [state.pkgCustom.sidePins] : [])]
+                         : [])] : 0,
     state.pins.map(pin => pin.rows.map(row => row.map(b =>
       b.badgeSpacer ? ["", -3] : b.spacer ? 0
       : b.badge ? [b.badge, -1, idx(b.cat)]
@@ -213,7 +216,7 @@ export function unpack(a) {
 
   let pkgCustom;
   if (pkgCustomRaw !== 0) {
-    if (!Array.isArray(pkgCustomRaw) || ![8, 9].includes(pkgCustomRaw.length) ||
+    if (!Array.isArray(pkgCustomRaw) || ![8, 9, 10].includes(pkgCustomRaw.length) ||
         pkgCustomRaw.slice(0, 6).some(v => !isNum(v) || v <= 0) ||
         !Number.isInteger(pkgCustomRaw[6]) || pkgCustomRaw[6] < 0 ||
         pkgCustomRaw[6] >= CUSTOM_PKG_TYPES.length ||
@@ -223,7 +226,14 @@ export function unpack(a) {
       span: pkgCustomRaw[3], pitch: pkgCustomRaw[4], lead: pkgCustomRaw[5],
       type: CUSTOM_PKG_TYPES[pkgCustomRaw[6]],
       auto: CUSTOM_AUTO_KEYS.filter((_, i) => pkgCustomRaw[7] & (1 << i)) };
-    if (pkgCustomRaw[8] != null) {
+    if (pkgCustomRaw[9] != null) {
+      const sp = pkgCustomRaw[9];
+      if (!Array.isArray(sp) || sp.length !== 2 ||
+          sp.some(s => !Array.isArray(s) || s.some(n => !Number.isInteger(n) || n < 1)))
+        bad("sidePins");
+      pkgCustom.sidePins = sp;
+    }
+    if (pkgCustomRaw[8]) {
       const h = pkgCustomRaw[8];
       if (!Array.isArray(h) || h.length !== 13 || h.some(v => !isNum(v))) bad("header");
       pkgCustom.header = { rows: h[0], positions: h[1], pitch: h[2],

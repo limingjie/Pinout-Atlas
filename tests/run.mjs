@@ -986,8 +986,9 @@ await test("Redacted ~50%: half stripped from SVG, red seals on top", () => {
 await test("Caret ArrowUp/Down walks display order (Pin 0 first)", () => {
   const app = fs.readFileSync(new URL("../js/app.js", import.meta.url), "utf8");
   assert(app.includes("function displayPins()"), "displayPins helper exists");
-  assert(app.includes("const orderedPins = displayPins();"),
-    "buildPins renders Pin 0 first via displayPins");
+  assert(app.includes("orderedItems.push({ pin, key: \"0\" })") &&
+    app.includes("pinGroups()"),
+    "buildPins renders Pin 0 first, then side groups");
   assert(app.includes("const flat = displayPins().flatMap"),
     "caret ArrowUp/Down flat list is display order, not state order");
   assert(!app.includes("const flat = state.pins.flatMap"),
@@ -1278,8 +1279,14 @@ await test("bundle: valign, rotate/DIP/QFN silk, QFP dims, asymmetric, image, he
     const out = renderSVG(st);
     const yOf = n => +out.match(new RegExp(`>${n}</text>`)) && null;
     assert(out.includes(">P"+p.pins+"</text>"), id+" renders");
-    assert.equal(p.chartR[0], null, id+" right top empty");
-    assert.equal(p.chartR[1], {"SOT-23-3":3,"SOT-89":2,"SOT-223":4}[id], id+" middle right pin");
+    // unified side model: offset pin is a built-in gap (pkgGap),
+    // and its lead Y sits exactly one pair pitch below pin 1's
+    const mid = {"SOT-23-3":3,"SOT-89":2,"SOT-223":4}[id];
+    assert(!("chartL" in p) && Array.isArray(p.sidePins), id+" sidePins model, no chartL/chartR");
+    assert.equal(p.pkgGap[mid], 1, id+" middle pin built-in gap");
+    const leadMap = Object.fromEntries(out.match(/data-lead-y="([^"]+)"/)[1]
+      .split(",").map(e => e.split(":").map(Number)).map(([n,y]) => [n,y]));
+    assert.equal(leadMap[mid] - leadMap[1], 84, id+" middle pin one pitch down");
   }
   // image overlay/replace + header examples
   const lm = byPart("LM358");
@@ -1288,8 +1295,21 @@ await test("bundle: valign, rotate/DIP/QFN silk, QFP dims, asymmetric, image, he
   assert(renderSVG(lm).includes('data-ic-image="overlay"'), "overlay renders");
   const ard = byPart("Arduino Uno");
   assert.equal(ard.image.mode, "replace");
-  assert.equal(Object.keys(ard.image.anchors).length, 32, "arduino anchors");
-  assert(renderSVG(ard,{anchors:true}).includes('data-anchor="32"'), "anchor dots");
+  assert(!Object.keys(ard.image.anchors || {}).length, "arduino: no anchors");
+  assert(!renderSVG(ard).includes("data-anchor"), "no anchor dots in chart");
+  assert(!/<polyline[^>]*stroke-width="2.5"/.test(renderSVG(ard)),
+    "no leader lines in chart (brand glyph polyline is not a leader)");
+  assert.deepEqual(ard.pkgCustom.sidePins, [Array.from({length:14},(_,i)=>i+1),
+    Array.from({length:18},(_,i)=>i+15)], "arduino sides 14/18 via sidePins");
+  assert(ard.image.data.startsWith("data:image/webp"), "arduino user photo webp");
+  { // solved alignment: socket rows (lead Ys) — left starts one gap
+    // block down, right group 2 starts at pin 25's gap
+    const lm2 = Object.fromEntries(renderSVG(ard).match(/data-lead-y="([^"]+)"/)[1]
+      .split(",").map(e => e.split(":").map(Number)).map(([n,y]) => [n,y]));
+    assert.equal(lm2[1] - lm2[15], 273, "arduino left top gap 3 rows + 21pt");
+    assert.equal(lm2[9] - lm2[8], 185, "arduino power->analog gap");
+    assert.equal(lm2[25] - lm2[24], 152, "arduino D8->D7 gap");
+  }
   const pi = byPart("Raspberry Pi GPIO Pinout");
   assert.equal(pi.pkgCustom.header.kind, "header");
   assert.equal(pi.pkgCustom.pins, 40);
@@ -1418,9 +1438,11 @@ await test("bundle: pin gaps, custom numbers, precise image, link copy, popup fi
   // statics: editor + popup fixes
   assert(js.includes("pinNumInput") && js.includes("Duplicate pin number(s)"),
     "custom number input + duplicate flag");
-  assert(js.includes("gapRow") && js.includes("Add gap before this pin"), "gap editor rows");
-  assert(js.includes("imgScalePct") && js.includes("alignImageToRows") &&
-    js.includes("syncAlignReadout"), "precise image controls + readout");
+  assert(js.includes("gapCard") && js.includes("gapHover") && js.includes("pinSideHdr")
+    && js.includes("pinGroups()") && js.includes("commitRowDrag"), "gap rows + grouped pins editor");
+  assert(js.includes("imgScalePct") && !js.includes("alignImageToRows") &&
+    !js.includes("syncAlignReadout") && !js.includes("data-anchor"),
+    "precise image controls; anchors/readout removed");
   assert(html.includes('id="imgLinkSize"') && js.includes("LINK_LIMIT = 16000") &&
     js.includes("Image too large for a share link") && js.includes("This link contains NO image"),
     "share-link image rule + clear warnings");

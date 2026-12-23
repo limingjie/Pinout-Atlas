@@ -210,6 +210,17 @@ export function canonicalizeState(input) {
       pkgCustom = { pins: c.pins, bodyW: c.bodyW, bodyL: c.bodyL, span: c.span,
         pitch: c.pitch, lead: c.lead, type,
         auto: CUSTOM_AUTO_KEYS.filter(k => Array.isArray(auto) && auto.includes(k)) };
+      // Optional explicit side assignment for board-style custom
+      // parts (unified side model): sidePins = [[left pins in chart
+      // order], [right pins in chart order]]; offsets come from pin
+      // gaps, never from per-package slot behaviour.
+      if (c.sidePins != null) {
+        if (!Array.isArray(c.sidePins) || c.sidePins.length !== 2 ||
+            c.sidePins.some(s => !Array.isArray(s) ||
+              s.some(n => !Number.isInteger(n) || n < 1 || n > c.pins)))
+          errs.push('"pkgCustom.sidePins" must be [[left pin numbers], [right pin numbers]] within the pin count.');
+        else pkgCustom.sidePins = c.sidePins.map(s => [...s]);
+      }
     }
   }
 
@@ -486,7 +497,7 @@ export function fromJsonV1(obj) {
   unknownKeys(obj.style?.italic, FONT_KEYS, "style.italic", errs);
   unknownKeys(obj.style?.underline, FONT_KEYS, "style.underline", errs);
   unknownKeys(obj.style?.spacing, SPACING_KEYS, "style.spacing", errs);
-  unknownKeys(obj.pkgCustom, ["pins", "bodyW", "bodyL", "span", "pitch", "lead", "type", "auto", "header"], "pkgCustom", errs);
+  unknownKeys(obj.pkgCustom, ["pins", "bodyW", "bodyL", "span", "pitch", "lead", "type", "auto", "header", "sidePins"], "pkgCustom", errs);
   unknownKeys(obj.pkgCustom?.header, ["rows","positions","pitch","kind","numbering","head","slot","stripW","stripH","post","socketH","rowSpacing","pin1"], "pkgCustom.header", errs);
   unknownKeys(obj.image, ["mode","data","missing","fit","opacity","scale","offsetX","offsetY","ptX","ptY","link","rotate","flip","marking","showNumbers","leaders","anchors"], "image", errs);
   if (Array.isArray(obj.sets)) obj.sets.forEach((s, i) =>

@@ -105,16 +105,11 @@ if(new URLSearchParams(location.search).get("view")==="readonly"||(localStorage.
           </div></div></div>
           <div class="imgBtnRow">
             <button type="button" id="imgReset" class="miniBtn">Reset Position</button>
-            <button type="button" id="imgAlign" class="miniBtn">Align to Rows</button>
           </div>
-          <div id="imgAlignOut" class="imgAlign" hidden></div>
           <div class="imgChecks">
             <label class="check"><input id="imgFlip" type="checkbox"> Flip L/R</label>
-            <label class="check"><input id="imgNumbers" type="checkbox"> Pin Numbers</label>
-            <label class="check"><input id="imgLeaders" type="checkbox"> Leaders</label>
-            <button type="button" id="imgAutoAnchors" class="miniBtn">Auto-Space Anchors</button>
           </div>
-          <p class="muted">Overlay: transparent artwork on the body (own silkscreen / internal structure). Replace: photo replaces body + leads — drag the blue anchor dots to each lead, drag the photo to move it, wheel over it to scale. Full image bytes live in the JSON; a share link can carry a small copy (Share section) or shows an “image missing” flag.</p>
+          <p class="muted">Overlay: transparent artwork on the body (own silkscreen / internal structure). Replace: photo replaces the body — pins stay in the normal left/right rows; line the photo up with Scale and Offset (drag the photo to move it, wheel over it to scale) and add pin gaps in the Pins section where the board's contacts are not evenly spaced. Full image bytes live in the JSON; a share link can carry a small copy (Share section) or shows an “image missing” flag.</p>
         </div>
       </div>
       <div id="customPkg" hidden>
