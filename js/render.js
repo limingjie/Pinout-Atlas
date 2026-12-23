@@ -345,7 +345,7 @@ export function editorSides(state) {
   const pkg = pkgOf(state);
   if (pkg.sides === 4 || ["QFN", "QFP"].includes(pkg.id)) return null;
   const numbered = activePins(state).filter(p => p.n !== 0);
-  return chartSides(pkg, numbered);
+  return chartSides(pkg, numbered, state.sideOrder);
 }
 const imgPreserve = fit => fit === "contain" ? "xMidYMid meet"
   : fit === "cover" ? "xMidYMid slice" : "none";
@@ -482,7 +482,7 @@ export function renderSVG(state, opts = {}) {
   // Unified side model: chartSides() resolves every 2-sided package
   // (default split, sidePins SOT, header columns) to pins in chart
   // order per side. QFN re-derives its diamond below.
-  const _sides = chartSides(pkg, numbered);
+  const _sides = chartSides(pkg, numbered, state.sideOrder);
   let left = _sides.left, right = _sides.right;
   // Pin 0 (exposed pad): the single merged EP option (state.ep) decides.
   // On with no Pin 0 data synthesizes GND (editor also creates the row);

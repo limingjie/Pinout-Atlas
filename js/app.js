@@ -1,5 +1,5 @@
 import { PACKAGES, pkgById, epOf, DEFAULT_SETS, GENERIC_EXAMPLE, activePins, pkgPinCount } from "./data.js";
-import { renderSVG, renderPackagePreview, editorSides, LEAD_COLORS, PKG_COLORS, MARKING_COLORS } from "./render.js";
+import { renderSVG, renderPackagePreview, editorSides, pkgOf, LEAD_COLORS, PKG_COLORS, MARKING_COLORS } from "./render.js";
 import { encodeState, decodeState } from "./codec.js";
 import { canonicalizeState, jsonV1Text, parseJsonV1, migrateLegacyState, DEFAULT_SPACING, headerPreset } from "./format.js";
 import { THEMES } from "./themes.js";
@@ -1184,10 +1184,13 @@ function pinGroups() {
   const numbered = state.pins.filter(p => p.n !== 0);
   const sides = editorSides(state);
   if (!sides) return [{ name: null, key: "X", pins: numbered }];
-  const inSides = new Set([...sides.left, ...sides.right]);
-  const groups = [{ name: "Left", key: "L", pins: sides.left },
-                  { name: "Right", key: "R", pins: sides.right }];
-  const extra = numbered.filter(p => !inSides.has(p));
+  // Guard: a pin renders exactly once, in the first group that
+  // claims it — corrupt side data must never duplicate a row.
+  const seen = new Set();
+  const once = pins => pins.filter(p => !seen.has(p) && seen.add(p));
+  const groups = [{ name: "Left", key: "L", pins: once(sides.left) },
+                  { name: "Right", key: "R", pins: once(sides.right) }];
+  const extra = numbered.filter(p => !seen.has(p));
   if (extra.length) groups.push({ name: null, key: "X", pins: extra });
   return groups;
 }
@@ -1195,33 +1198,108 @@ function displayPins() {
   return [...state.pins.filter(p => p.n === 0),
           ...pinGroups().flatMap(g => g.pins)];
 }
-// Row drag is only offered where pin order is user-owned (default
-// split): package-fixed orders (sidePins SOT, headers, QFN) are set
-// by the package, so their rows cannot be dragged out of order.
-function rowDragEnabled() {
-  const p = pkgById(state.pkg);
-  return !p.sidePins && !p.header && !state.pkgCustom?.header &&
-    !state.pkgCustom?.sidePins &&
-    !["QFN", "QFP"].includes(state.pkgCustom?.type || "");
+// Row drag: EVERY grouped pin row on EVERY package type carries
+// the grip and drags within its own side group — same behaviour
+// for every IC (QFN/QFP have no side groups in the editor, so no
+// grips there). What a commit writes depends on where the side
+// order lives:
+// - default-split packages: the order IS state.pins order, so the
+//   pins are rewritten (Left as shown, then Right reversed back,
+//   since the chart shows the right side top->bottom in reverse;
+//   Pin 0 stays last).
+// - package-defined sides (sidePins / header columns, incl.
+//   pkgCustom ones like the Arduino): a drag creates a user
+//   override, state.sideOrder = [[left chart order], [right chart
+//   order]]; the package default is unchanged for new parts.
+// Gap rows are items in the same sequence: a gap's settings travel
+// with its card and land on the pin that follows it in the group.
+function pkgDefinedSides() {
+  const p = pkgOf(state);
+  return !!(p.sidePins || p.header);
 }
-// Commit a grip drag: state order follows the cards' DOM order per
-// group (Left as shown; Right reversed back to state order, since
-// the chart shows the right side top->bottom in reverse). Pin 0
-// stays last in state.pins. Only called for default-split packages.
 function commitRowDrag(wrap) {
-  const orderOf = key => [...wrap.querySelectorAll(
-    `.pinCard[data-group="${key}"]`)].map(c => +c.dataset.n);
-  const left = orderOf("L"), right = orderOf("R");
-  if (!left.length && !right.length) return;
+  const itemsOf = key => [...wrap.querySelectorAll(
+    `.pinCard[data-group="${key}"]`)].map(c => c.classList.contains("gapCard")
+      ? { gapFor: +c.dataset.gapFor } : { n: +c.dataset.n });
+  const L = itemsOf("L"), R = itemsOf("R");
+  if (!L.length && !R.length) return;
   const byN = n => state.pins.find(p => p.n === n);
-  const numbered = [...left, ...right.reverse()].map(byN).filter(Boolean);
-  const inDrag = new Set(numbered.map(p => p.n));
-  const rest = state.pins.filter(p => p.n !== 0 && !inDrag.has(p));
-  const pin0 = state.pins.filter(p => p.n === 0);
-  const next = [...numbered, ...rest, ...pin0];
-  if (next.some((p, i) => p !== state.pins[i])) {
-    state.pins = next; buildPins(); render();
+  // Gaps first: clear each side's gaps, then reassign by item walk —
+  // a gap card's settings land on the next pin card in its group
+  // (a trailing gap card lands on the group's last pin).
+  const applyGaps = items => {
+    const settings = new Map();
+    for (const it of items) if (it.gapFor != null) {
+      const owner = byN(it.gapFor);
+      if (owner?.gap) settings.set(it.gapFor, owner.gap);
+    }
+    const sidePins = items.filter(i => i.n != null)
+      .map(i => byN(i.n)).filter(Boolean);
+    for (const p of sidePins) delete p.gap;
+    let pending = null, lastPin = null;
+    for (const it of items) {
+      if (it.gapFor != null) {
+        if (settings.has(it.gapFor)) pending = settings.get(it.gapFor);
+        continue;
+      }
+      const p = byN(it.n); if (!p) continue;
+      if (pending) { p.gap = pending; pending = null; }
+      lastPin = p;
+    }
+    if (pending && lastPin) {
+      if (!lastPin.gap) lastPin.gap = pending;
+      else {
+        const merged = { rows: (lastPin.gap.rows || 0) + (pending.rows || 0),
+                         pt: (lastPin.gap.pt || 0) + (pending.pt || 0) };
+        if (merged.rows || merged.pt) lastPin.gap = merged;
+        else delete lastPin.gap;
+      }
+    }
+  };
+  applyGaps(L); applyGaps(R);
+  const pinSeq = items => items.filter(i => i.n != null).map(i => i.n);
+  const leftNs = pinSeq(L), rightNs = pinSeq(R);
+  if (pkgDefinedSides()) {
+    state.sideOrder = [leftNs, rightNs];
+  } else {
+    const numbered = [...leftNs, ...[...rightNs].reverse()]
+      .map(byN).filter(Boolean);
+    const seen = new Set();
+    const uniq = numbered.filter(p => !seen.has(p) && seen.add(p));
+    const inDrag = new Set(uniq.map(p => p.n));
+    // NOTE: inDrag holds pin NUMBERS — test p.n, never the pin
+    // object (has(p) silently kept every pin in `rest` and the
+    // 2026-12-22 drag duplicated the whole list into state).
+    const rest = state.pins.filter(p => p.n !== 0 && !inDrag.has(p.n));
+    const pin0 = state.pins.filter(p => p.n === 0);
+    state.pins = [...uniq, ...rest, ...pin0];
   }
+  buildPins(); render();
+}
+// Arm one card (pin row or gap row) as a drag item: the grip is the
+// only drag source; dragstart/dragend/dragover are shared so pin
+// rows and gap rows behave identically within their side group.
+function armCardDrag(wrap, card, grip) {
+  grip.addEventListener("mousedown", () => { card.draggable = true; });
+  grip.addEventListener("mouseup", () => { card.draggable = false; });
+  card.addEventListener("dragstart", e => {
+    card.classList.add("dragging");
+    e.dataTransfer.effectAllowed = "move";
+    e.dataTransfer.setData("text/plain",
+      card.classList.contains("gapCard") ? `gap:${card.dataset.gapFor}` : String(card.dataset.n));
+  });
+  card.addEventListener("dragend", () => {
+    card.classList.remove("dragging"); card.draggable = false;
+    commitRowDrag(wrap);
+  });
+  card.addEventListener("dragover", e => {
+    const drag = wrap.querySelector(".pinCard.dragging");
+    if (!drag || drag === card || drag.dataset.group !== card.dataset.group) return;
+    e.preventDefault();
+    const r = card.getBoundingClientRect();
+    const after = (e.clientY - r.top) > r.height / 2;
+    card.parentNode.insertBefore(drag, after ? card.nextSibling : card);
+  });
 }
 function buildPins() {
   pruneEmptyPin0(); // empty Pin 0 + EP off: row hidden/pruned
@@ -1234,12 +1312,25 @@ function buildPins() {
     if (l !== "") labelCounts[l] = (labelCounts[l] || 0) + 1; }
   const dupLabels = new Set(Object.keys(labelCounts).filter(l => labelCounts[l] > 1));
   const halfPitch = (Math.max(68, (state.style?.chipH || 50) + 14) + 16) / 2;
-  const gapRowEl = pin => {
+  const gapRowEl = (pin, key) => {
     // A gap row is a NORMAL pin row (same .pinCard shell, height,
     // zebra, padding) whose content holds settings instead of
-    // functions/badges: Rows stepper, pt field, x delete.
+    // functions/badges: Rows stepper, pt field, x delete. It is a
+    // drag item in its side group exactly like a pin row — same
+    // grip; dragging it moves the gap within the side and the
+    // Rows/pt settings travel with it.
     const g = pin.gap, row = document.createElement("div");
     row.className = "pinCard gapCard"; row.dataset.n = pin.n;
+    row.dataset.gapFor = pin.n;
+    if (key === "L" || key === "R") {
+      row.dataset.group = key;
+      const grip = document.createElement("span");
+      grip.className = "pinGrip"; grip.textContent = "⠿";
+      grip.setAttribute("aria-label", `Drag gap before pin ${pin.n} within its side`);
+      grip.dataset.tip = "Drag to move this gap within its side";
+      row.appendChild(grip);
+      armCardDrag(wrap, row, grip);
+    }
     const lbl = document.createElement("span"); lbl.className = "gapLbl";
     lbl.textContent = "Gap";
     const mkNum = (val, fn, label) => {
@@ -1299,7 +1390,7 @@ function buildPins() {
     if (pin.n === 0 && !state.ep) {
       card.classList.add("pinInactive");
     }
-    if (pin.gap && pin.n !== 0) wrap.appendChild(gapRowEl(pin));
+    if (pin.gap && pin.n !== 0) wrap.appendChild(gapRowEl(pin, item.key));
     const num = document.createElement("div"); num.className = "pinNum";
     const numInp = document.createElement("input");
     numInp.className = "pinNumInput" +
@@ -1316,34 +1407,28 @@ function buildPins() {
     });
     num.appendChild(numInp);
     const rowsWrap = document.createElement("div"); rowsWrap.className = "pinRows";
-    // Grip handle: the ONLY drag source for the pin row, and only
-    // within its own side group. Blocks/caret/keyboard inside the
-    // row are untouched (drag is armed from the grip alone).
-    if (pin.n !== 0 && rowDragEnabled() && (item.key === "L" || item.key === "R")) {
+    // Grip handle: the ONLY drag source for the row, and only
+    // within its own side group — every grouped row on every
+    // package type gets one (default split, sidePins, headers).
+    // Blocks/caret/keyboard inside the row are untouched (drag is
+    // armed from the grip alone).
+    // Pin 0 gets the same grip, greyed out and inert (Pin 0 is not
+    // draggable), so its number/badges/blocks share the exact column
+    // geometry of every other row instead of shifting left.
+    if (pin.n === 0) {
+      if (editorSides(state)) {
+        const grip0 = document.createElement("span");
+        grip0.className = "pinGrip pinGripOff"; grip0.textContent = "⠿";
+        grip0.setAttribute("aria-label", "Pin 0 cannot be dragged");
+        card.appendChild(grip0);
+      }
+    } else if (item.key === "L" || item.key === "R") {
       const grip = document.createElement("span");
       grip.className = "pinGrip"; grip.textContent = "⠿";
       grip.setAttribute("aria-label", `Drag pin ${pin.n} within its side`);
       grip.dataset.tip = "Drag to reorder within this side";
-      grip.addEventListener("mousedown", () => { card.draggable = true; });
-      grip.addEventListener("mouseup", () => { card.draggable = false; });
       card.appendChild(grip);
-      card.addEventListener("dragstart", e => {
-        card.classList.add("dragging");
-        e.dataTransfer.effectAllowed = "move";
-        e.dataTransfer.setData("text/plain", String(pin.n));
-      });
-      card.addEventListener("dragend", () => {
-        card.classList.remove("dragging"); card.draggable = false;
-        commitRowDrag(wrap);
-      });
-      card.addEventListener("dragover", e => {
-        const drag = wrap.querySelector(".pinCard.dragging");
-        if (!drag || drag === card || drag.dataset.group !== card.dataset.group) return;
-        e.preventDefault();
-        const r = card.getBoundingClientRect();
-        const after = (e.clientY - r.top) > r.height / 2;
-        card.parentNode.insertBefore(drag, after ? card.nextSibling : card);
-      });
+      armCardDrag(wrap, card, grip);
     }
     card.append(num, rowsWrap);
     // Insert a gap: a quiet "Gap" text action at the row's right

@@ -405,6 +405,23 @@ export function canonicalizeState(input) {
     sets.push(...structuredClone(DEFAULT_SETS.filter(s =>
       ["GPIO", "Power", "Ground", "Default"].includes(s.name))));
 
+  // User side-order override (Pins editor row drags on packages
+  // whose side assignment is package-defined: sidePins / header).
+  // [[left pin numbers in chart order], [right ...]]; package
+  // defaults are unchanged — this only records the user's order.
+  let sideOrder;
+  if (input.sideOrder != null) {
+    const so = input.sideOrder;
+    if (!Array.isArray(so) || so.length !== 2 ||
+        so.some(s => !Array.isArray(s) ||
+          s.some(n => !Number.isInteger(n) || n < 1)))
+      errs.push('"sideOrder" must be [[left pin numbers], [right pin numbers]] of positive integers.');
+    else if (new Set([...so[0], ...so[1]]).size !== so[0].length + so[1].length)
+      errs.push('"sideOrder" lists a pin more than once; each pin belongs to exactly one side.');
+    else if (so[0].length || so[1].length)
+      sideOrder = [ [...so[0]], [...so[1]] ];
+  }
+
   const state = {
     part: typeof input.part === "string" ? input.part : "",
     subtitle: str(input.subtitle, "subtitle"),
@@ -423,6 +440,7 @@ export function canonicalizeState(input) {
     style, sets, pins, meta, image,
   };
   if (pkgCustom) state.pkgCustom = pkgCustom;
+  if (sideOrder) state.sideOrder = sideOrder;
   if (state.ep && !epAvailable(state) && !pins.some(p => p.n === 0))
     state.ep = false; // stale EP flag: no EP, no Pin 0 data
   // Empty Pin 0 + EP unchecked: prune the row entirely (editor hides
@@ -467,6 +485,7 @@ export function toJsonV1(input) {
       chartTheme: s.style.chartTheme,
     },
     sets: s.sets, pins: s.pins,
+    ...(s.sideOrder ? { sideOrder: s.sideOrder } : {}),
     ...(s.image ? { image: s.image } : {}),
   };
 }
@@ -487,7 +506,7 @@ export function fromJsonV1(obj) {
   if (obj.version !== 1)
     fail([`Unsupported Pinout Atlas JSON version ${obj.version}. This version of the site opens version 1.`]);
   unknownKeys(obj, ["format", "version", "meta", "part", "subtitle", "pkg", "pkgCustom",
-    "marking", "logo", "spec", "view", "ep", "display", "style", "sets", "pins", "image"], "JSON", errs);
+    "marking", "logo", "spec", "view", "ep", "display", "style", "sets", "pins", "sideOrder", "image"], "JSON", errs);
   unknownKeys(obj.display, ["footprint", "legend", "spec", "pinBands", "gndPad", "brand"], "display", errs);
   unknownKeys(obj.style, ["chipW", "chipH", "leadColor", "pkgColor", "markingColor", "silkRot",
     "fonts", "fontSizes", "bold", "italic", "underline", "footPos", "legendPos", "footW", "spacing", "chartTheme"], "style", errs);
@@ -536,7 +555,8 @@ export function fromJsonV1(obj) {
       legendPos: st.legendPos, showSpec: d.spec,
       footW: st.footW ?? undefined, spacing: st.spacing, chartTheme: st.chartTheme,
     },
-    sets: obj.sets, pins: obj.pins, image: obj.image ?? null,
+    sets: obj.sets, pins: obj.pins, sideOrder: obj.sideOrder ?? undefined,
+    image: obj.image ?? null,
   });
 }
 export function parseJsonV1(text) {

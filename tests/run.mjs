@@ -1,7 +1,7 @@
 // Test harness: node tests/run.mjs  (no dependencies, Node >= 18)
 import assert from "node:assert";
 import fs from "node:fs";
-import { GENERIC_EXAMPLE, PACKAGES, DEFAULT_SETS, blankPart, epOf, pkgById } from "../js/data.js";
+import { GENERIC_EXAMPLE, PACKAGES, DEFAULT_SETS, blankPart, epOf, pkgById, chartSides } from "../js/data.js";
 import { canonicalizeState, toJsonV1, jsonV1Text, parseJsonV1, fromJsonV1, migrateLegacyState } from "../js/format.js";
 // Examples are standalone JSON (the submission format); tests load the
 // same files the site loads, so a broken submission fails here.
@@ -995,6 +995,51 @@ await test("Caret ArrowUp/Down walks display order (Pin 0 first)", () => {
     "caret must not walk state.pins (Pin 0 last: Down stuck, Up jumps to last pin)");
   assert(app.includes("if (caret) return;"),
     "pinBuilder focus-jump yields ArrowUp/Down to the caret handler");
+});
+
+await test("sideOrder override + drag guards (74HC00 duplication regression)", () => {
+  const pkg = pkgById("SOT-23-3");
+  const base = canonicalizeState(blankPart("SOT-23-3"));
+  const numbered = base.pins.filter(p => p.n !== 0);
+  // package default: Left 1,2 / Right 3
+  assert.deepEqual(chartSides(pkg, numbered).left.map(p => p.n), [1, 2]);
+  assert.deepEqual(chartSides(pkg, numbered).right.map(p => p.n), [3]);
+  // user override wins; each pin is placed exactly once
+  const withOrder = canonicalizeState({ ...structuredClone(base), sideOrder: [[2, 1], [3]] });
+  assert.deepEqual(withOrder.sideOrder, [[2, 1], [3]]);
+  const sides = chartSides(pkg, numbered, withOrder.sideOrder);
+  assert.deepEqual(sides.left.map(p => p.n), [2, 1]);
+  assert.deepEqual(sides.right.map(p => p.n), [3]);
+  // a pin listed on both sides is rejected, never rendered twice
+  assert.throws(() => canonicalizeState({ ...structuredClone(base),
+    sideOrder: [[1, 2], [2, 3]] }), /sideOrder/);
+  // codec (slot 16) + JSON round-trips carry the override
+  assert.deepEqual(unpack(pack(withOrder)).sideOrder, [[2, 1], [3]]);
+  assert.deepEqual(parseJsonV1(jsonV1Text(withOrder)).sideOrder, [[2, 1], [3]]);
+  // default-split parts ignore sideOrder: their order is state.pins
+  const dip = canonicalizeState(blankPart("DIP-14"));
+  const dipSides = chartSides(pkgById("DIP-14"),
+    dip.pins.filter(p => p.n !== 0), [[2, 1], [3]]);
+  assert.deepEqual(dipSides.left.map(p => p.n), [1, 2, 3, 4, 5, 6, 7]);
+  // drag-commit guards in the editor source
+  const app = fs.readFileSync(new URL("../js/app.js", import.meta.url), "utf8");
+  assert(app.includes("!inDrag.has(p.n)"),
+    "commitRowDrag tests rest against p.n, not the pin object (duplication bug)");
+  assert(!app.includes("!inDrag.has(p)"),
+    "the pin object is never tested against the number set");
+  assert(app.includes("armCardDrag(wrap, row, grip)"),
+    "gap rows are armed as drag items with the same grip");
+  assert(app.includes("state.sideOrder = [leftNs, rightNs]"),
+    "package-defined side drag writes the sideOrder override");
+});
+
+await test("Pin 0 row carries a greyed-out grip for column alignment", () => {
+  const app = fs.readFileSync(new URL("../js/app.js", import.meta.url), "utf8");
+  const css = fs.readFileSync(new URL("../css/style.css", import.meta.url), "utf8");
+  assert(app.includes('grip0.className = "pinGrip pinGripOff"'),
+    "Pin 0 row renders the same grip element, disabled variant");
+  assert(css.includes(".pinGripOff{cursor:default;opacity:.35}"),
+    "Pin 0 grip is greyed out in CSS");
 });
 
 await test("bundle: subtitle, marking color, B/I, segmented controls", async () => {

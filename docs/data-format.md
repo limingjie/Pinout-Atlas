@@ -203,3 +203,12 @@ Rules:
   custom display number, free text ≤ 3 chars; `""` = unnumbered;
   omitted = show `n`. Duplicates are allowed (the editor flags
   them, never blocks).
+- `sideOrder` (optional, top level): `[[left pin numbers in chart
+  order], [right pin numbers in chart order]]` — the user's
+  row-drag order override for packages whose sides are
+  package-defined (`sidePins` / header columns). Created by
+  dragging a pin or gap row in the Pins editor; the package
+  default order is unchanged for new parts. Default-split packages
+  ignore it (their order is the `pins` array order). Each pin may
+  appear at most once across both sides. Share links carry it in
+  codec slot 16.

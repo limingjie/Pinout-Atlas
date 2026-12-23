@@ -193,12 +193,29 @@ export function headerColumns(h, pins) {
   return { left: Array.from({ length: pos }, (_, i) => byN(2 * i + 1)),
            right: Array.from({ length: pos }, (_, i) => byN(2 * i + 2)) };
 }
-export function chartSides(pkg, numbered) {
+export function chartSides(pkg, numbered, sideOrder) {
+  // User side-order override (state.sideOrder, created by dragging
+  // rows in the Pins editor): only for package-defined sides
+  // (sidePins / header columns), where the order is not already the
+  // state.pins order. Default-split parts ignore it — their order
+  // IS state.pins order. A pin is placed at most once: the first
+  // side that claims it wins, so corrupt data renders once, never
+  // duplicated across both sides.
+  if (sideOrder && (pkg.sidePins || pkg.header)) {
+    const byN = n => numbered.find(p => p.n === n) || null;
+    const seen = new Set();
+    const take = arr => (arr || []).map(byN).filter(p =>
+      p && !seen.has(p) && seen.add(p));
+    const left = take(sideOrder[0]), right = take(sideOrder[1]);
+    if (seen.size === numbered.length) return { left, right };
+  }
   if (pkg.header) return headerColumns(pkg.header, numbered);
   if (pkg.sidePins) {
     const byN = n => numbered.find(p => p.n === n) || null;
-    return { left: pkg.sidePins[0].map(byN).filter(Boolean),
-             right: pkg.sidePins[1].map(byN).filter(Boolean) };
+    const seen = new Set();
+    const take = arr => arr.map(byN).filter(p =>
+      p && !seen.has(p) && seen.add(p));
+    return { left: take(pkg.sidePins[0]), right: take(pkg.sidePins[1]) };
   }
   const half = Math.ceil(numbered.length / 2);
   return { left: numbered.slice(0, half),

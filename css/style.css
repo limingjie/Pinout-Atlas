@@ -967,6 +967,9 @@ html[data-theme="dark"] #tip{background:#0d1117;border:1px solid #30363d}
 .pinGrip{cursor:grab;color:var(--muted);font-size:13px;line-height:1;padding:6px 2px 0 6px;
   user-select:none;align-self:stretch}
 .pinGrip:active{cursor:grabbing}
+/* Pin 0's grip: present for column alignment, greyed + inert */
+.pinGripOff{cursor:default;opacity:.35}
+.pinGripOff:active{cursor:default}
 .pinCard.dragging{opacity:.45}
 /* Gap row = a normal pin row holding settings, not blocks */
 .gapCard{align-items:center;gap:6px;font-size:12px;color:var(--muted);
