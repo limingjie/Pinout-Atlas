@@ -2198,5 +2198,60 @@ await test("bundle: Image type mm area + no leads, implicit mode, fit/flip rewor
     !js.includes("image missing"), "no 'image missing' text in render/editor");
 });
 
+await test("bundle: QFN/LQFP/TQFP fanout — minimized horizontal straights, angle and landings unchanged", async () => {
+  // Fanout lines: 3-point polylines (circle -> bend -> pad). The
+  // horizontal straight is (bend - circle); the diagonal must stay
+  // exactly 45°, landings stay on pad centres, no line goes back and
+  // no two lines cross.
+  const fanout = svg => {
+    const re = /<polyline points="([\d.,\s-]+)" fill="none" stroke="[^"]*" stroke-width="2\.5"\/>\s*<circle cx="([\d.]+)" cy="([\d.]+)" r="24"[^/]*\/>\s*<text[^>]*>([^<]*)<\/text>/g;
+    const rows = []; let m;
+    while ((m = re.exec(svg))) {
+      const pts = m[1].trim().split(/\s+/).map(p => p.split(",").map(Number));
+      if (pts.length === 3) rows.push({ pin: m[4], a: pts[0], b: pts[1], c: pts[2] });
+    }
+    return rows;
+  };
+  const segInt = (p1, p2, p3, p4) => {
+    const d = (p2[0]-p1[0])*(p4[1]-p3[1]) - (p2[1]-p1[1])*(p4[0]-p3[0]);
+    if (!d) return false;
+    const t = ((p3[0]-p1[0])*(p4[1]-p3[1]) - (p3[1]-p1[1])*(p4[0]-p3[0])) / d;
+    const u = ((p3[0]-p1[0])*(p2[1]-p1[1]) - (p3[1]-p1[1])*(p2[0]-p1[0])) / d;
+    return t > 0.001 && t < 0.999 && u > 0.001 && u < 0.999;
+  };
+  const checkFanout = (label, state, maxAvg, maxMax) => {
+    const rows = fanout(renderSVG(state, { view: "full" }));
+    assert(rows.length >= 16, label + ": fanout lines present");
+    const hs = rows.map(r => Math.abs(r.b[0] - r.a[0]));
+    const avg = hs.reduce((s, x) => s + x, 0) / hs.length;
+    assert(Math.min(...hs) >= 24 - 1.5, label + ": every straight >= circle radius (min " + Math.min(...hs).toFixed(0) + ")");
+    assert(avg <= maxAvg, label + ": avg straight " + avg.toFixed(0) + " <= " + maxAvg);
+    assert(Math.max(...hs) <= maxMax, label + ": max straight " + Math.max(...hs).toFixed(0) + " <= " + maxMax);
+    for (const r of rows) {
+      assert(Math.abs(Math.abs(r.c[0]-r.b[0]) - Math.abs(r.c[1]-r.b[1])) <= 1.5,
+        label + " pin " + r.pin + ": diagonal stays 45°");
+      const dir = Math.sign(r.c[0] - r.a[0]);
+      assert(!Math.sign(r.b[0] - r.a[0]) || Math.sign(r.b[0] - r.a[0]) === dir,
+        label + " pin " + r.pin + ": no line goes back");
+    }
+    for (let i = 0; i < rows.length; i++) for (let j = i + 1; j < rows.length; j++)
+      for (const [a1, a2] of [[rows[i].a, rows[i].b], [rows[i].b, rows[i].c]])
+        for (const [b1, b2] of [[rows[j].a, rows[j].b], [rows[j].b, rows[j].c]])
+          assert(!segInt(a1, a2, b1, b2), label + ": lines " + rows[i].pin + "/" + rows[j].pin + " must not cross");
+  };
+  const mk = (pkgId, n) => {
+    const s = canonicalizeState(structuredClone(GENERIC_EXAMPLE));
+    s.pkg = pkgId; s.pins = [];
+    for (let k = 1; k <= n; k++) s.pins.push({ n: k, rows: [[{ label: "P" + k, cat: "GPIO" }]] });
+    return canonicalizeState(s);
+  };
+  // before the derived zone these averaged 402 (max 485) on 64 pins
+  checkFanout("LQFP-64", mk("LQFP-64-10x10", 64), 130, 220);
+  checkFanout("QFN-64", mk("QFN-64", 64), 130, 220);
+  checkFanout("QFN-48", mk("QFN-48", 48), 110, 180);
+  checkFanout("CH592F (real example)", byPart("CH592F"), 80, 120);
+  checkFanout("CH591F (real example)", byPart("CH591F"), 80, 120);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

@@ -768,7 +768,76 @@ export function renderSVG(state, opts = {}) {
   const badgeReserve = Math.max(0, ...active.filter(p => p.n !== 0).flatMap(p =>
     p.rows.map(row => row.filter(b => b.badge || b.badgeSpacer).length)));
   const GAP = PITCH() - CHIP_W, BP = BADGE_R * 2 + GAP;
-  const stubW = isQFN ? Math.max(180, qfnSd * 22) : 76;
+  // QFN/QFP fanout zone (the stub slot the number circles sit in):
+  // DERIVED from the fanout geometry, not sized by pin count
+  // (2026-12-23, user: minimize the parallel horizontal straights in
+  // the QFN/LQFP/TQFP fanout — do not change the line angle, no line
+  // goes back). With the pad point and the row fixed, the 45°
+  // diagonal fixes the bend, so a line's horizontal straight is
+  // exactly (bend − circle): the old zone width max(180, sd*22) left
+  // straights of 300–500 units on big parts. stubW is now the
+  // smallest width (never more than the old formula) for which every
+  // fanout line keeps:
+  // (a) a horizontal straight of at least the circle radius (24) —
+  //     the bend never hides under its own disc, so the line always
+  //     leaves the disc horizontally before it bends;
+  // (b) its disc clear of the diamond edges (centre-to-edge ≥ 28);
+  // (c) its disc clear of every other line's segments (≥ 27).
+  // Angles, pad-centre landings and bend order are untouched, so no
+  // line crosses or reverses. Clearances grow monotonically with
+  // stubW (discs only move away from the body and each other), so a
+  // binary search finds the minimum.
+  const stubW = !isQFN ? 76 : (() => {
+    const cap = Math.max(180, qfnSd * 22);
+    const midY0 = (pairTop[0] + bodyBottom) / 2, R = pkgW / 2;
+    const V = [[W/2-R, midY0], [W/2, midY0+R], [W/2+R, midY0], [W/2, midY0-R]];
+    const pad = pin => { // drawPin's fanout endpoint on the diamond edge
+      if (pin.n === 0) return [W/2 - R, midY0];
+      const e = Math.floor((pin.n - 1) / qfnSd), t = ((pin.n - 1) % qfnSd + .5) / qfnSd;
+      const a = V[e], b = V[(e + 1) % 4];
+      return [a[0] + (b[0]-a[0]) * t, a[1] + (b[1]-a[1]) * t];
+    };
+    const segs = []; // one fanout line: {side, ly, bend, ex, ey}
+    [["L", left], ["R", right]].forEach(([side, arr]) => arr.forEach((p, i) => {
+      if (!p) return;
+      const [ex, ey] = pad(p), ly = leadYs[i];
+      segs.push({ side, ly, ex, ey,
+        bend: side === "L" ? ex - Math.abs(ly - ey) : ex + Math.abs(ly - ey) });
+    }));
+    if (!segs.length) return cap;
+    const nxOf = (l, s) => l.side === "L" ? pkgX - s + 38 : pkgX + pkgW + s - 38;
+    const minRel = Math.min(
+      ...segs.filter(l => l.side === "L").map(l => l.bend - pkgX),
+      ...segs.filter(l => l.side === "R").map(l => pkgX + pkgW - l.bend));
+    const lo0 = Math.max(38, Math.ceil(38 + 24 - minRel)); // (a)
+    if (lo0 >= cap) return cap;
+    const dSeg = (px, py, x1, y1, x2, y2) => {
+      const dx = x2 - x1, dy = y2 - y1, L2 = dx * dx + dy * dy;
+      let t = L2 ? ((px - x1) * dx + (py - y1) * dy) / L2 : 0;
+      t = Math.max(0, Math.min(1, t));
+      return Math.hypot(px - (x1 + t * dx), py - (y1 + t * dy));
+    };
+    const edges = [[V[3], V[0]], [V[0], V[1]], [V[1], V[2]], [V[2], V[3]]];
+    const clear = s => {
+      for (const l of segs) {
+        const nx = nxOf(l, s);
+        for (const [a, b] of edges)
+          if (dSeg(nx, l.ly, a[0], a[1], b[0], b[1]) < 28) return false;
+        for (const o of segs) {
+          if (o === l) continue;
+          const onx = nxOf(o, s);
+          if (dSeg(nx, l.ly, onx, o.ly, o.bend, o.ly) < 27) return false;
+          if (dSeg(nx, l.ly, o.bend, o.ly, o.ex, o.ey) < 27) return false;
+        }
+      }
+      return true;
+    };
+    if (!clear(cap)) return cap;
+    let lo = lo0, hi = cap;
+    while (lo < hi) { const mid = (lo + hi) >> 1;
+      if (clear(mid)) hi = mid; else lo = mid + 1; }
+    return lo;
+  })();
   let bandEndL = pkgX - stubW;
   let badge0 = bandEndL - BADGE_R - GAP; // badge-to-stub gap = every other gap
   let fn0 = badgeReserve
