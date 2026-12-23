@@ -414,8 +414,24 @@ function imageDims(im) {
 // image at all (there is no missing placeholder/error state).
 // Fit modes: "fit" = ratio kept, scale/offsets ignored; "stretch" =
 // fill the area on both axes; "custom" = the area scaled by
-// im.scale around its centre and moved by the offsets, image
-// contain-fitted inside that box.
+// im.scale (X) / im.scaleY (Y) around its centre and moved by the
+// offsets, image filling that box exactly (par "none": the two
+// scales are independent, so Custom can reproduce a Stretch or a
+// Fit geometry exactly — see the Custom-entry note in app.js).
+// ROTATION (2026-12-23, 45° bug): the transform rotates the drawn
+// box about its own centre, in the image's LOCAL frame — scaling
+// first, rotation second. That is exactly right for Stretch and
+// Custom (their box IS the filled area, so a rotated Stretch fills
+// the area in its local frame just like 0°). It was wrong for Fit:
+// the fitted content was sized from the UNROTATED box, so at a
+// diagonal angle its rotated bounding box (cw·|cosθ| + ch·|sinθ|)
+// overflowed the area on both axes (the Arduino photo at 45°
+// spilled past the board area and its edges no longer corresponded
+// to the area the leader lines land on). Fit now shrinks the
+// content by the exact factor that makes its ROTATED bounding box
+// fit the target box (k = min(w/bw, h/bh), capped at 1 so nothing
+// ever grows), about the box centre. Cardinal angles (0/90/180/270)
+// keep the legacy geometry byte-for-byte: no factor is applied.
 // "fit" differs by target: on an IC body (area = false) it is
 // contain into the box. In the IMAGE package area (area = true) it
 // is HEIGHT-DRIVEN: the displayed height is the area height
@@ -438,8 +454,8 @@ function imageEl(im, x, y, w, h, area = false) {
   else if (im.fit === "custom") {
     const cx = x + w / 2 + (im.offsetX || 0) * w + (im.ptX || 0),
           cy = y + h / 2 - (im.offsetY || 0) * h - (im.ptY || 0);
-    ew = w * (im.scale || 1); eh = h * (im.scale || 1);
-    ex = cx - ew / 2; ey = cy - eh / 2;
+    ew = w * (im.scale || 1); eh = h * (im.scaleY ?? im.scale ?? 1);
+    ex = cx - ew / 2; ey = cy - eh / 2; par = "none";
   }
   else if (area && im.fit !== "stretch") {
     const dims = imageDims(im);
@@ -447,6 +463,31 @@ function imageEl(im, x, y, w, h, area = false) {
       // "none" stretches nothing; height is the area height exactly
       eh = h; ew = h * dims[0] / dims[1];
       ex = x + (w - ew) / 2; ey = y; par = "none";
+    }
+  }
+  if (im.fit === "fit") {
+    // Diagonal Fit: shrink about the box centre by the exact
+    // rotated-bounding-box factor (see the note above). Content
+    // size first: the element box for Stretch/Custom IS the
+    // content; for Fit it is the contain / height-driven result.
+    const rot = ((im.rotate || 0) % 360 + 360) % 360;
+    if (rot % 90 !== 0) {
+      const dims = imageDims(im);
+      let cw = ew, ch = eh;
+      if (dims && !area) { // IC contain inside the element box
+        const s = Math.min(ew / dims[0], eh / dims[1]);
+        cw = dims[0] * s; ch = dims[1] * s;
+      } // area Fit: the box ratio IS the image ratio (or, without
+      // dims, the contain fallback — content inside the box, and
+      // the box bound is the safe one)
+      const r = rot * Math.PI / 180,
+            c = Math.abs(Math.cos(r)), s = Math.abs(Math.sin(r)),
+            bw = cw * c + ch * s, bh = cw * s + ch * c,
+            k = Math.min(1, w / bw, h / bh);
+      if (k < 1) {
+        const ccx = ex + ew / 2, ccy = ey + eh / 2;
+        ew *= k; eh *= k; ex = ccx - ew / 2; ey = ccy - eh / 2;
+      }
     }
   }
   const cx = ex + ew / 2, cy = ey + eh / 2;

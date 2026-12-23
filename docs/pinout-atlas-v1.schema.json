@@ -549,6 +549,10 @@
         "scale": {
           "type": "number"
         },
+        "scaleY": {
+          "description": "Independent Y scale for Custom fit (the Stretch Y control). Optional; defaults to scale when absent, so older files render unchanged.",
+          "type": "number"
+        },
         "offsetX": {
           "type": "number"
         },

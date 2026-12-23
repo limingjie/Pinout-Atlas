@@ -85,7 +85,7 @@ if(new URLSearchParams(location.search).get("view")==="readonly"||(localStorage.
     </details>
 
     <details class="step">
-      <summary><span class="stepNum">3</span><span class="stepTitle">Image Overlay</span><span class="hdrSummary"><span class="hdrChip" id="hdrImgChip">No Image</span></span><button type="button" class="infoBtn" data-help="Image Overlay" data-tip="Image Overlay Help" aria-label="Image Overlay Help" aria-haspopup="dialog" aria-expanded="false">i</button><span class="chev" aria-hidden="true"><svg class="ddSvg" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="#7a8a99" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 9l7 7 7-7"/></svg></span></summary>
+      <summary><span class="stepNum">3</span><span class="stepTitle">Image Overlay</span><span class="hdrSummary"><span class="hdrChip" id="hdrImgChip">No Image</span></span><span class="hdrOpts"><button type="button" class="hdrCircle" id="imgFlipXBtn" data-tip="Flip X" aria-label="Flip X" aria-pressed="false" disabled><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v18" stroke-dasharray="3 3"/><path d="M9.5 8 4.5 12l5 4z" fill="currentColor" stroke="none"/><path d="M14.5 8l5 4-5 4z" fill="currentColor" stroke="none"/></svg></button><button type="button" class="hdrCircle" id="imgFlipYBtn" data-tip="Flip Y" aria-label="Flip Y" aria-pressed="false" disabled><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12h18" stroke-dasharray="3 3"/><path d="M8 9.5 12 4.5l4 5z" fill="currentColor" stroke="none"/><path d="M8 14.5l4 5 4-5z" fill="currentColor" stroke="none"/></svg></button><button type="button" class="hdrCircle" id="imgCentreBtn" data-tip="Centre Image" aria-label="Centre Image" disabled><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="3.2"/><path d="M12 3v3.5M12 17.5V21M3 12h3.5M17.5 12H21"/></svg></button></span><button type="button" class="infoBtn" data-help="Image Overlay" data-tip="Image Overlay Help" aria-label="Image Overlay Help" aria-haspopup="dialog" aria-expanded="false">i</button><span class="chev" aria-hidden="true"><svg class="ddSvg" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="#7a8a99" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 9l7 7 7-7"/></svg></span></summary>
       <div id="imageCfg">
         <div class="segRow"><span class="segLabel">Image</span><div class="imgFileRow">
           <input id="imgName" readonly placeholder="No image" aria-label="Image File Name">
@@ -106,6 +106,10 @@ if(new URLSearchParams(location.search).get("view")==="readonly"||(localStorage.
             <input id="imgScaleRange" type="range" min="10" max="400" step="1" aria-label="Image Scale (Percent)">
             <span class="segCtl"><input id="imgScalePct" type="number" min="10" max="400" step="1" aria-label="Image Scale (Percent)"></span>
           </div></div>
+          <div class="segRow" id="imgStretchRow"><span class="segLabel">Stretch Y</span><div class="imgScaleWrap">
+            <input id="imgScaleYRange" type="range" min="10" max="400" step="1" aria-label="Image Stretch Y (Percent)">
+            <span class="segCtl"><input id="imgScaleYPct" type="number" min="10" max="400" step="1" aria-label="Image Stretch Y (Percent)"></span>
+          </div></div>
           <div class="segRow" id="imgMoveRow"><span class="segLabel">Move</span><div class="customWrap"><div class="customLabels cols2"><span>X (pt)</span><span>Y (pt)</span></div><div class="segCtl customSeg cols2">
             <input id="imgPtX" type="number" step="1" aria-label="Image Move X (pt)">
             <input id="imgPtY" type="number" step="1" aria-label="Image Move Y (pt)">
@@ -114,13 +118,6 @@ if(new URLSearchParams(location.search).get("view")==="readonly"||(localStorage.
           <div class="segRow"><span class="segLabel">Opacity</span><div class="segCtl">
             <input id="imgOpacity" type="number" min="0" max="1" step="0.05" aria-label="Image Opacity">
           </div></div>
-          <div class="imgBtnRow">
-            <button type="button" id="imgReset" class="miniBtn">Centre &amp; Fit</button>
-          </div>
-          <div class="imgChecks">
-            <label class="check"><input id="imgFlipX" type="checkbox"> Flip X</label>
-            <label class="check"><input id="imgFlipY" type="checkbox"> Flip Y</label>
-          </div>
         </div>
       </div>
     </details>

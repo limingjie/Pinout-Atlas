@@ -3348,7 +3348,7 @@ $("copyReadOnly").addEventListener("click", copyReadOnlyLink);
   const HELP = {
     Part: "<b>Part</b> — name is the chart title, subtitle sits under it (empty = no space). Marking is silkscreen on the body, one line each; ↻ rotates it. Spec is the strip under the pinout.",
     Package: "<b>Package</b> — type + package, preview, then Lead / Package / Marking colors (Marking Auto = white, black on White). Custom = your own Pins / Body sizes in mm; the title-bar Auto button resets every custom field to its derived value. The Image type: Length / Width are the board's real size in mm and Pitch (mm) defines the pin row height — one scale for the rows and the image area — while Lead / Span are greyed out (an image area has no leads) and the body is Transparent unless you pick a colour (the photo is the body). Pin Header / Socket: the top row squeezes Type / Kind / Package into one row; the only size fields are Pitch and Lead Size (a named variant) or [1 | 2] × [N], Pitch and Lead Size (Custom), with Numbering under Pins — strip, post and socket sizes derive from the pitch, the pin 1 marker is always shown, and headers have no marking or silkscreen. Exposed pad is toggled in Pins (EP).",
-    "Image Overlay": "<b>Image Overlay</b> — an image on the part; there is no mode to pick: on an IC package it is an overlay clipped inside the body (transparent artwork — own silkscreen / internal structure); on the Image package type it fills the area defined by Length × Width (mm, scaled by the pitch) in the Package section. Fit = on an IC package, largest size inside the body keeping the ratio; on the Image type, the image height fills the area height exactly (width follows the ratio), so a board photo cropped to the board outline aligns at the entered Length × Width and Pitch. Stretch = fill both axes, Custom = your Scale % and Move X/Y in pt (math coordinates: +X right, +Y up; steppers ±1, Shift+arrow ±10, drag/wheel on the chart for coarse moves — dragging switches to Custom). Opacity is its own field; Flip X / Flip Y mirror the image. Centre & Fit restores the centred Fit. Pin gaps in the Pins section line the rows up with a board photo's contacts.",
+    "Image Overlay": "<b>Image Overlay</b> — an image on the part; there is no mode to pick: on an IC package it is an overlay clipped inside the body (transparent artwork — own silkscreen / internal structure); on the Image package type it fills the area defined by Length × Width (mm, scaled by the pitch) in the Package section. Fit = on an IC package, largest size inside the body keeping the ratio; on the Image type, the image height fills the area height exactly (width follows the ratio), so a board photo cropped to the board outline aligns at the entered Length × Width and Pitch. Stretch = fill both axes, Custom = your Scale % (X), Stretch Y % and Move X/Y in pt (math coordinates: +X right, +Y up; steppers ±1, Shift+arrow ±10, drag/wheel on the chart for coarse moves — dragging switches to Custom, which starts from the current Fit/Stretch geometry with Move at 0). At a diagonal Rotate angle, Fit shrinks the image by the exact factor that keeps its rotated outline inside the body/area. Opacity is its own field. The title-bar buttons mirror the image (Flip X / Flip Y, highlighted when on) and centre it (Move back to 0, keeping Scale/Stretch). Pin gaps in the Pins section line the rows up with a board photo's contacts.",
     "Function Sets": "<b>Function Sets</b> — colour groups you define; legend is built from sets actually used. Click centre to edit, drag to reorder legend, left ⧉ duplicate, right × remove. A set in use shows a plain lock and cannot be removed until its blocks are gone; the broom in the title bar cleans up all unused sets at once (asks first).",
     Pins: "<b>Pins</b> — one row per pin, blocks in definition order.<br>Centre click edit · drag move · left ⧉ duplicate · right × remove.<br>Click empty row for cursor · Space = spacer · type = new function.<br>+ add block · ↵ new row (× joins next row) · double-click empty space to add.<br>Badge ears duplicate/remove. Greyed pins exceed the package or have EP off; data is kept.<br>The number cell is the pin's display number — type any text (≤3 chars, empty = unnumbered); duplicates are flagged, not blocked. Pins are grouped Left / Right in chart order. In the + add-block popup, the Gap type (after Newline) adds a gap below that pin's row — it lands on the next pin in the side (a normal row holding Rows + mm settings; cumulative down its side) to line blocks up with a photo's contacts. Shift+Enter on a pin row adds a gap below it too — on the last row of a side it adds a trailing gap at that side's end. Drag a row by its ⠿ grip to reorder within its side; drag a pin row into the other side group to move the pin to that side.",
     Display: "<b>Display</b> — chart theme, Pin Numbers, Package Width, fonts (B/I/U), Block Dimension. Pin Numbers is one style for every package: Circled = number on the lead where a lead exists, circle + leader where there is none; None / Dots / Plain hide or simplify the numbers and reclaim the number column's space. Layout diagram = chart areas in pt: margins and gaps are the small number boxes, switches show/hide Package, Legend, Spec and Pin Bands, ⇤/⇥ move Package and Legend/Spec. Brand sits in the title row.",
@@ -3688,7 +3688,13 @@ function syncImageCfg() {
   $("imgRemoveBtn").disabled = !im;
   $("hdrImgChip").textContent = !im ? "No Image"
     : state.pkgCustom?.type === "IMG" ? "Image Area" : "Overlay";
-  if (!im) return;
+  if (!im) { // title-bar image buttons have nothing to act on
+    for (const id of ["imgFlipXBtn", "imgFlipYBtn", "imgCentreBtn"]) {
+      $(id).disabled = true; $(id).classList.remove("on");
+      $(id).setAttribute("aria-pressed", "false");
+    }
+    return;
+  }
   document.querySelectorAll("[data-img-fit]").forEach(b =>
     b.classList.toggle("on", b.dataset.imgFit === im.fit));
   // Scale + Move only take effect in Custom fit (the renderer
@@ -3696,6 +3702,7 @@ function syncImageCfg() {
   // Values stay in state, untouched, while the rows are hidden.
   const custom = im.fit === "custom";
   $("imgScaleRow").hidden = !custom;
+  $("imgStretchRow").hidden = !custom;
   $("imgMoveRow").hidden = !custom;
   $("imgMoveHint").hidden = !custom;
   $("imgMarking").value = im.marking;
@@ -3704,10 +3711,20 @@ function syncImageCfg() {
   if (document.activeElement !== $("imgScalePct"))
     $("imgScalePct").value = Math.round((im.scale || 1) * 1000) / 10;
   $("imgScaleRange").value = Math.round((im.scale || 1) * 100);
+  if (document.activeElement !== $("imgScaleYPct"))
+    $("imgScaleYPct").value = Math.round((im.scaleY ?? im.scale ?? 1) * 1000) / 10;
+  $("imgScaleYRange").value = Math.round((im.scaleY ?? im.scale ?? 1) * 100);
   if (document.activeElement !== $("imgPtX")) $("imgPtX").value = Math.round(im.ptX || 0);
   if (document.activeElement !== $("imgPtY")) $("imgPtY").value = Math.round(im.ptY || 0);
-  $("imgFlipX").checked = !!im.flipX;
-  $("imgFlipY").checked = !!im.flipY;
+  // Title-bar toggles (Flip X / Flip Y / Centre live in the section
+  // title bar now, the established expanded-only hdrOpts pattern):
+  // stateful .on + aria-pressed, disabled without an image.
+  for (const [id, on] of [["imgFlipXBtn", im.flipX], ["imgFlipYBtn", im.flipY]]) {
+    $(id).classList.toggle("on", !!on);
+    $(id).setAttribute("aria-pressed", on ? "true" : "false");
+    $(id).disabled = false;
+  }
+  $("imgCentreBtn").disabled = false;
   $("imgNote").textContent = im.data
     ? `Image loaded (${Math.round(im.data.length / 1024)} KB in JSON).` : "";
 }
@@ -3716,8 +3733,58 @@ function updateImage(patch) {
   Object.assign(state.image, patch);
   syncImageCfg(); render();
 }
+/* Entering Custom (2026-12-23): Custom starts from the CURRENT
+   mode's effective geometry — no jump, no re-fit. Move defaults
+   to 0 (X = 0, Y = 0, offsets 0). From Stretch the image fills the
+   box, so scale = scaleY = 1 reproduces it (Custom fills its box
+   exactly). From Fit the displayed content is the contain result
+   (IC body) or the height-driven result (Image area): with image
+   aspect a and target-box aspect b, the content occupies the
+   fractions fx = min(1, a/b), fy = min(1, b/a) of the box (area:
+   fx = a/b, fy = 1) — those fractions become scale / scaleY. At a
+   diagonal rotation the renderer's Fit additionally applies its
+   rotated-bounding-box factor k (render.js imageEl), so the entry
+   scales are multiplied by the same k: entering Custom at 45°
+   keeps the exact displayed size. Without known image dims the
+   entry falls back to scale = scaleY = 1. Scales clamp to the
+   canonical 0.1..4 range, as everywhere. */
+function customEntryPatch() {
+  const im = state.image;
+  const patch = { fit: "custom", scale: 1, scaleY: 1,
+    offsetX: 0, offsetY: 0, ptX: 0, ptY: 0 };
+  if (!im || im.fit !== "fit") return patch;
+  const iw = im.iw, ih = im.ih;
+  if (!(iw > 0 && ih > 0)) return patch;
+  const a = iw / ih;
+  let b, fx, fy;
+  if (state.pkgCustom?.type === "IMG") {
+    b = (state.pkgCustom.bodyW || 1) / (state.pkgCustom.bodyL || 1);
+    fx = a / b; fy = 1;
+  } else {
+    const el = document.querySelector("#chart [data-ic-image]");
+    if (!el) return patch;
+    b = (+el.getAttribute("width") || 1) / (+el.getAttribute("height") || 1);
+    fx = Math.min(1, a / b); fy = Math.min(1, b / a);
+  }
+  let k = 1;
+  const rot = ((im.rotate || 0) % 360 + 360) % 360;
+  if (rot % 90 !== 0) { // the renderer's diagonal-Fit factor
+    const r = rot * Math.PI / 180,
+          c = Math.abs(Math.cos(r)), s = Math.abs(Math.sin(r)),
+          cw = fx * b, ch = fy; // content size, box height = 1
+    k = Math.min(1, b / (cw * c + ch * s), 1 / (cw * s + ch * c));
+  }
+  const clampS = v => Math.min(4, Math.max(0.1, Math.round(v * 10000) / 10000));
+  patch.scale = clampS(fx * k); patch.scaleY = clampS(fy * k);
+  return patch;
+}
 document.querySelectorAll("[data-img-fit]").forEach(b =>
-  b.addEventListener("click", () => updateImage({ fit: b.dataset.imgFit })));
+  b.addEventListener("click", () => {
+    const target = b.dataset.imgFit;
+    if (target === "custom" && state.image && state.image.fit !== "custom")
+      updateImage(customEntryPatch());
+    else updateImage({ fit: target });
+  }));
 $("imgRemoveBtn").addEventListener("click", () => {
   state.image = null; syncImageCfg(); render(); });
 $("imgBrowseBtn").addEventListener("click", () => $("imgFile").click());
@@ -3760,7 +3827,7 @@ $("imgFile").addEventListener("change", async e => {
   const file = e.target.files[0]; e.target.value = "";
   if (!file) return;
   if (!state.image) // Browse creates the image; mode stays implicit
-    state.image = { data: "", name: "", fit: "fit", opacity: 1, scale: 1,
+    state.image = { data: "", name: "", fit: "fit", opacity: 1, scale: 1, scaleY: 1,
       offsetX: 0, offsetY: 0, ptX: 0, ptY: 0, rotate: 0,
       flipX: false, flipY: false, marking: "over", anchors: {} };
   try {
@@ -3785,11 +3852,11 @@ $("imgFile").addEventListener("change", async e => {
         $("status").textContent = "Opaque image on an IC package — transparent background works best for silkscreen/internal artwork.";
     }
     // A fresh upload starts centred + fitted (Fit mode, transform
-    // identity); the user adjusts from there (Centre & Fit
-    // restores it). Fit mode always renders against the current
-    // area/body box, so Length/Width edits re-fit it.
+    // identity); the user adjusts from there (the title-bar Centre
+    // button re-centres it). Fit mode always renders against the
+    // current area/body box, so Length/Width edits re-fit it.
     Object.assign(state.image, { data, name: file.name, fit: "fit",
-      scale: 1, offsetX: 0, offsetY: 0, ptX: 0, ptY: 0, ...dims });
+      scale: 1, scaleY: 1, offsetX: 0, offsetY: 0, ptX: 0, ptY: 0, ...dims });
     syncImageCfg(); render();
   } catch (err) { $("status").textContent = "Image upload failed: " + err.message; }
 });
@@ -3817,6 +3884,17 @@ bindNumField($("imgScalePct"), { unit: "%",
   commit: () => syncImageCfg() });
 $("imgScaleRange").addEventListener("input", e =>
   updateImage({ scale: Math.min(4, Math.max(0.1, (+e.target.value || 100) / 100)) }));
+/* Stretch Y: the independent Y scale (Custom only). Scale % is the
+   X scale; Stretch Y % is the Y scale — together they set the
+   Custom box the image fills exactly, so the aspect can be
+   changed deliberately. Wired like Scale % (helper + slider). */
+bindNumField($("imgScaleYPct"), { unit: "%",
+  get: () => state.image ? Math.round((state.image.scaleY ?? state.image.scale ?? 1) * 1000) / 10 : undefined,
+  set: v => { if (v > 0)
+    updateImage({ scaleY: Math.min(4, Math.max(0.1, v / 100)) }); },
+  commit: () => syncImageCfg() });
+$("imgScaleYRange").addEventListener("input", e =>
+  updateImage({ scaleY: Math.min(4, Math.max(0.1, (+e.target.value || 100) / 100)) }));
 for (const [id, key] of [["imgPtX", "ptX"], ["imgPtY", "ptY"]])
   bindNumField($(id), { unit: "pt",
     get: () => state.image?.[key],
@@ -3824,7 +3902,7 @@ for (const [id, key] of [["imgPtX", "ptX"], ["imgPtY", "ptY"]])
     // model (the image jumped) before the digits arrived.
     set: v => updateImage({ [key]: Math.max(-4000, Math.min(4000, Math.round(v))) }),
     commit: () => syncImageCfg() });
-for (const id of ["imgPtX", "imgPtY", "imgScalePct"])
+for (const id of ["imgPtX", "imgPtY", "imgScalePct", "imgScaleYPct"])
   $(id).addEventListener("keydown", e => {
     if (!e.shiftKey || (e.key !== "ArrowUp" && e.key !== "ArrowDown")) return;
     e.preventDefault(); e.stopPropagation();
@@ -3833,10 +3911,16 @@ for (const id of ["imgPtX", "imgPtY", "imgScalePct"])
       10 * (parseFloat(e.target.step) || 1), dir);
     e.target.dispatchEvent(new Event("input", { bubbles: true }));
   });
-$("imgReset").addEventListener("click", () =>
-  updateImage({ fit: "fit", scale: 1, offsetX: 0, offsetY: 0, ptX: 0, ptY: 0 }));
-$("imgFlipX").addEventListener("change", e => updateImage({ flipX: e.target.checked }));
-$("imgFlipY").addEventListener("change", e => updateImage({ flipY: e.target.checked }));
+/* Title-bar buttons (moved out of the section body, 2026-12-23):
+   Flip X / Flip Y are stateful toggles; Centre resets Move to 0
+   and centres the image, keeping the current scale / stretch
+   ratio and fit mode (it is NOT the old Centre & Fit reset). */
+$("imgFlipXBtn").addEventListener("click", () => {
+  if (state.image) updateImage({ flipX: !state.image.flipX }); });
+$("imgFlipYBtn").addEventListener("click", () => {
+  if (state.image) updateImage({ flipY: !state.image.flipY }); });
+$("imgCentreBtn").addEventListener("click", () => {
+  if (state.image) updateImage({ offsetX: 0, offsetY: 0, ptX: 0, ptY: 0 }); });
 // Drag the photo itself = coarse move in pt; wheel over it = scale.
 // Both write back into the precise Scale/Move fields (updateImage
 // syncs them), so precision is never lost. Dragging implies the
@@ -3846,7 +3930,7 @@ $("imgFlipY").addEventListener("change", e => updateImage({ flipY: e.target.chec
 $("chart").addEventListener("pointerdown", e => {
   if (!e.target.closest?.("[data-ic-image]") || !state.image?.data) return;
   e.preventDefault();
-  if (state.image.fit !== "custom") updateImage({ fit: "custom" });
+  if (state.image.fit !== "custom") updateImage(customEntryPatch());
   const svg = $("chart").querySelector("svg");
   const toSvg = ev => new DOMPoint(ev.clientX, ev.clientY)
     .matrixTransform(svg.getScreenCTM().inverse());
@@ -3863,9 +3947,14 @@ $("chart").addEventListener("pointerdown", e => {
 $("chart").addEventListener("wheel", e => {
   if (!e.target.closest?.("[data-ic-image]") || !state.image?.data) return;
   e.preventDefault();
-  if (state.image.fit !== "custom") updateImage({ fit: "custom" });
-  const s = (state.image.scale || 1) + (e.deltaY < 0 ? 0.01 : -0.01);
-  updateImage({ scale: Math.min(4, Math.max(0.1, Math.round(s * 1000) / 1000)) });
+  if (state.image.fit !== "custom") updateImage(customEntryPatch());
+  // Wheel zoom is uniform: scaleY follows scale by the same ratio,
+  // so a deliberate stretch ratio survives a zoom.
+  const s0 = state.image.scale || 1,
+        y0 = state.image.scaleY ?? s0,
+        s = Math.min(4, Math.max(0.1, Math.round((s0 + (e.deltaY < 0 ? 0.01 : -0.01)) * 1000) / 1000));
+  updateImage({ scale: s,
+    scaleY: Math.min(4, Math.max(0.1, Math.round(y0 * s / s0 * 1000) / 1000)) });
 }, { passive: false });
 // (Anchor-dot dragging removed with the unified gap model: image
 // alignment is gaps + Scale/Offset only, no dots on the chart.)

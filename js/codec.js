@@ -109,7 +109,11 @@ const headerTuple = h => [h.rows, h.positions, h.pitch,
   h.head, h.slot, h.stripW, h.stripH, h.post, h.socketH, h.rowSpacing,
   h.pin1 ? 1 : 0];
 // Image config tuple (no bytes): [mode, fit, opacity, scale, offsetX,
-// offsetY, rotate, flip, marking, showNumbers, leaders, anchors]
+// offsetY, rotate, flip, marking, showNumbers, leaders, anchors,
+// scaleY?] — the optional 13th element (2026-12-23) carries the
+// Custom fit Y scale, written only when it differs from scale, so
+// older links (12 elements) decode with scaleY = scale and links
+// for unchanged states stay byte-identical.
 // anchors = [[pin, x, y, side(0=L,1=R,2=none)], ...]
 const imageTuple = im => !im ? 0 : [
   im.mode === "replace" ? 1 : 0,
@@ -119,6 +123,7 @@ const imageTuple = im => !im ? 0 : [
   im.showNumbers ? 1 : 0, im.leaders ? 1 : 0,
   Object.entries(im.anchors || {}).map(([n, a]) =>
     [+n, a[0], a[1], a[2] === "R" ? 1 : a[2] === "L" ? 0 : 2]),
+  ...((im.scaleY ?? im.scale) !== im.scale ? [im.scaleY] : []),
 ];
 export function pack(input) {
   const state = canonicalizeState(input);
@@ -472,12 +477,13 @@ export function unpack(a) {
   let image = null;
   if (imageRaw != null && imageRaw !== 0) {
     const im = imageRaw;
-    if (!Array.isArray(im) || im.length !== 12 ||
+    if (!Array.isArray(im) || ![12, 13].includes(im.length) ||
         ![0, 1].includes(im[0]) || ![0, 1, 2].includes(im[1]) ||
         im.slice(2, 7).some(v => !isNum(v)) ||
         ![0, 1].includes(im[7]) || ![0, 1, 2].includes(im[8]) ||
         ![0, 1].includes(im[9]) || ![0, 1].includes(im[10]) ||
-        !Array.isArray(im[11])) bad("image");
+        !Array.isArray(im[11]) ||
+        (im.length === 13 && !isNum(im[12]))) bad("image");
     const anchors = {};
     for (const a of im[11]) {
       if (!Array.isArray(a) || a.length !== 4 || !Number.isInteger(a[0]) ||
@@ -492,7 +498,8 @@ export function unpack(a) {
     // package (Image type = area, anything else = overlay).
     image = { mode: im[0] ? "replace" : "overlay",
       fit: ["stretch", "fit", "custom"][im[1]], opacity: im[2],
-      scale: im[3], offsetX: im[4], offsetY: im[5], rotate: im[6],
+      scale: im[3], scaleY: im.length === 13 ? im[12] : im[3],
+      offsetX: im[4], offsetY: im[5], rotate: im[6],
       flipX: !!im[7], flipY: imgFlipY,
       marking: ["over", "under", "hidden"][im[8]],
       showNumbers: !!im[9], leaders: !!im[10], anchors,

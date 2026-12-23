@@ -1764,9 +1764,9 @@ await test("bundle: Image package type + built-in gaps surface in the editor", (
     rend.includes("imageEl(img, pkgX, pkgTop, pkgW, areaH, true)") &&
     rend.includes("pkg.img") && !rend.includes("data-image-missing"),
     "IMG render: one mm scale (k = pair pitch / pitch), area = Width x k by Length x k, image inside it, leads hidden (pkg.img), no missing placeholder");
-  assert(html.includes("Centre &amp; Fit") &&
-    js.includes('fit: "fit", scale: 1, offsetX: 0, offsetY: 0, ptX: 0, ptY: 0'),
-    "Centre & Fit restores the centred Fit default");
+  assert(html.includes('id="imgCentreBtn"') &&
+    js.includes('fit: "fit",') && js.includes("scale: 1, scaleY: 1, offsetX: 0, offsetY: 0, ptX: 0, ptY: 0"),
+    "a fresh upload starts centred + fitted (Fit, identity transform); the title-bar Centre button re-centres");
   // IMG survives JSON + codec round-trips
   const imgState = canonicalizeState({ part: "Board", pkg: "Custom",
     pkgCustom: { pins: 4, bodyW: 53.4, bodyL: 68.6, span: 53.4, pitch: 2.54,
@@ -1920,10 +1920,10 @@ await test("bundle: Image Overlay is its own section (out of Package)", () => {
     html.indexOf('stepTitle">Function Sets'));
   assert(imgSec.includes('id="imageCfg"') && imgSec.includes('id="imgName"') &&
     imgSec.includes('id="imgBrowseBtn"') && imgSec.includes('id="imgRemoveBtn"') &&
-    imgSec.includes('id="imgFitSeg"') && imgSec.includes('id="imgFlipX"') &&
-    imgSec.includes('id="imgFlipY"') && imgSec.includes('id="imgReset"') &&
+    imgSec.includes('id="imgFitSeg"') && imgSec.includes('id="imgFlipXBtn"') &&
+    imgSec.includes('id="imgFlipYBtn"') && imgSec.includes('id="imgCentreBtn"') &&
     imgSec.includes('id="hdrImgChip"'),
-    "Overlay section: filename + Browse + x, Fit seg, Flip X/Y, reset, summary chip");
+    "Overlay section: filename + Browse + x, Fit seg, title-bar Flip X/Y + Centre, summary chip");
   assert(!html.includes("imgModeSeg") && !js.includes("data-img-mode"),
     "Mode control removed — image mode is implicit (IC = overlay, Image type = area)");
   assert(js.includes('"Image Overlay": "<b>Image Overlay</b>') &&
@@ -1936,10 +1936,11 @@ await test("bundle: overlay Scale/Move rows only in Custom fit; section text sim
   const js = fs.readFileSync(new URL("../js/app.js", import.meta.url), "utf8");
   const imgSec = html.slice(html.indexOf('stepTitle">Image Overlay'),
     html.indexOf('stepTitle">Function Sets'));
-  assert(imgSec.includes('id="imgScaleRow"') && imgSec.includes('id="imgMoveRow"') &&
-    imgSec.includes('id="imgMoveHint"'),
-    "Scale row, Move row and the move hint carry ids for mode toggling");
+  assert(imgSec.includes('id="imgScaleRow"') && imgSec.includes('id="imgStretchRow"') &&
+    imgSec.includes('id="imgMoveRow"') && imgSec.includes('id="imgMoveHint"'),
+    "Scale row, Stretch Y row, Move row and the move hint carry ids for mode toggling");
   assert(js.includes('$("imgScaleRow").hidden = !custom') &&
+    js.includes('$("imgStretchRow").hidden = !custom') &&
     js.includes('$("imgMoveRow").hidden = !custom') &&
     js.includes('$("imgMoveHint").hidden = !custom') &&
     js.includes('const custom = im.fit === "custom"'),
@@ -2486,12 +2487,12 @@ await test("bundle: one number-field helper for every numeric input", () => {
   // Every numeric field family is bound through it.
   for (const id of ["cpPins", "cpBodyW", "cpBodyL", "cpSpan", "cpPitch", "cpLead",
       "footW", "chipW", "chipH", "hdrPerRow", "hdrPitchMm", "hdrLead",
-      "imgOpacity", "imgScalePct", "imgPtX", "imgPtY"])
+      "imgOpacity", "imgScalePct", "imgScaleYPct", "imgPtX", "imgPtY"])
     assert(app.includes(`"${id}"`), id + " present");
   for (const frag of ['bindNumField($("cpPins")', 'bindNumField($("footW")',
       'bindNumField($("hdrPerRow")', 'bindNumField($("hdrPitchMm")',
       'bindNumField($("hdrLead")', 'bindNumField($("imgOpacity")',
-      'bindNumField($("imgScalePct")', "bindNumField(inp, {",
+      'bindNumField($("imgScalePct")', 'bindNumField($("imgScaleYPct")', "bindNumField(inp, {",
       'bindNumField(inp, { events: "change", set: v => fn(v) });',
       'bindNumField(inp, { events: "none" });',
       "const sizeCtl = bindNumField(size, { unit: \"pt\","])
@@ -2568,6 +2569,94 @@ await test("bundle: unified pin number styles for all packages", async () => {
   const unDots = structuredClone(un); unDots.pinNums = "dots";
   const dotCount = s => (renderSVG(canonicalizeState(s)).match(/r="7"/g) || []).length;
   assert.equal(dotCount(unDots), 13, "dots: one per numbered pin, none for the unnumbered pin");
+});
+
+await test("bundle: overlay 45-degree Fit bbox + Custom stretch ratio + title-bar image buttons", async () => {
+  const html = fs.readFileSync(new URL("../index.html", import.meta.url), "utf8");
+  const css = fs.readFileSync(new URL("../css/style.css", import.meta.url), "utf8");
+  const app = fs.readFileSync(new URL("../js/app.js", import.meta.url), "utf8");
+  const imgEl = svg => { const m = svg.match(/<image[^>]* x="([\d.-]+)" y="([\d.-]+)" width="([\d.-]+)" height="([\d.-]+)" preserveAspectRatio="([^"]*)"[^>]*transform="([^"]*)"/);
+    return { x: +m[1], y: +m[2], w: +m[3], h: +m[4], par: m[5], transform: m[6] }; };
+  const rotBBox = (cw, ch, deg) => { const r = deg * Math.PI / 180,
+    c = Math.abs(Math.cos(r)), s = Math.abs(Math.sin(r));
+    return [cw * c + ch * s, cw * s + ch * c]; };
+  // Non-square generic Image part: area 53 x 68 mm at pitch 2.54,
+  // image 530 x 680 (aspect differs from the area's).
+  const mk = image => canonicalizeState({ part: "Board", pkg: "Custom",
+    pkgCustom: { pins: 4, bodyW: 53, bodyL: 68, span: 53, pitch: 2.54,
+      lead: 0.64, type: "IMG" },
+    pins: [1, 2, 3, 4].map(n => ({ n, rows: [[{ label: "P" + n, cat: "GPIO" }]] })),
+    sets: [], image });
+  const DATA = "data:image/webp;base64,AAAA";
+  const k = 84 / 2.54, AW = 53 * k, AH = 68 * k;
+  // Fit at 0: height-driven, exactly as before.
+  const f0 = imgEl(renderSVG(mk({ data: DATA, fit: "fit", iw: 530, ih: 680 })));
+  assert(Math.abs(f0.h - AH) < 0.2 && Math.abs(f0.w - AH * 530 / 680) < 0.2, "Fit 0: height-driven");
+  // Fit at 45: rotated bbox fits the area entirely and touches it
+  // (exact factor, no unexplained shrink).
+  const f45 = imgEl(renderSVG(mk({ data: DATA, fit: "fit", iw: 530, ih: 680, rotate: 45 })));
+  const [bw45, bh45] = rotBBox(f45.w, f45.h, 45);
+  assert(bw45 <= AW + 0.3 && bh45 <= AH + 0.3, "Fit 45: rotated bbox inside the area");
+  assert(Math.abs(bw45 - AW) < 1.5, "Fit 45: bbox touches the limiting dimension exactly");
+  // Fit at 90/180/270: legacy geometry byte-identical (box dims and
+  // centre unchanged from 0).
+  for (const deg of [90, 180, 270]) {
+    const f = imgEl(renderSVG(mk({ data: DATA, fit: "fit", iw: 530, ih: 680, rotate: deg })));
+    assert(Math.abs(f.w - f0.w) < 0.05 && Math.abs(f.h - f0.h) < 0.05 &&
+      Math.abs(f.x + f.w / 2 - (f0.x + f0.w / 2)) < 0.05, "Fit " + deg + ": unchanged geometry");
+  }
+  // Stretch at 45: the element box IS the area box (fills exactly
+  // in the local frame), rotation about the area centre.
+  const s45 = imgEl(renderSVG(mk({ data: DATA, fit: "stretch", rotate: 45 })));
+  assert(Math.abs(s45.w - AW) < 0.2 && Math.abs(s45.h - AH) < 0.2 && s45.par === "none",
+    "Stretch 45: box = area box, par none");
+  assert(s45.transform.startsWith("rotate(45 "), "Stretch 45: rotated in the local frame");
+  // IC Fit at 45: content's rotated bbox fits the body box (the 0°
+  // element box), computed via the contain content size.
+  const soic = canonicalizeState({ part: "IC", pkg: "Custom",
+    pkgCustom: { pins: 4, bodyW: 3.9, bodyL: 5, span: 6, pitch: 1.27, lead: 0.45, type: "SOIC" },
+    pins: [1, 2, 3, 4].map(n => ({ n, rows: [[{ label: "P" + n, cat: "GPIO" }]] })), sets: [] });
+  const ic0 = imgEl(renderSVG({ ...soic, image: { data: DATA, fit: "fit", iw: 200, ih: 50 } }));
+  const ic45 = imgEl(renderSVG({ ...soic, image: { data: DATA, fit: "fit", iw: 200, ih: 50, rotate: 45 } }));
+  const cs = Math.min(ic45.w / 200, ic45.h / 50),
+        [ibw, ibh] = rotBBox(200 * cs, 50 * cs, 45);
+  assert(ibw <= ic0.w + 0.3 && ibh <= ic0.h + 0.3, "IC Fit 45: rotated content inside the body");
+  // Custom: independent X/Y scales, fills its box, composes with
+  // Rotate + Flip.
+  const cu = imgEl(renderSVG(mk({ data: DATA, fit: "custom", scale: 0.5, scaleY: 1.5, rotate: 45, flipX: true })));
+  assert(Math.abs(cu.w - AW * 0.5) < 0.2 && Math.abs(cu.h - AH * 1.5) < 0.2 && cu.par === "none",
+    "Custom: box = area x scale / scaleY, filled exactly");
+  assert(cu.transform.includes("rotate(45") && cu.transform.includes("scale(-1 1)"),
+    "Custom: rotate + flip compose");
+  // scaleY storage: JSON + codec round-trips; absent = scale.
+  const stY = mk({ data: DATA, fit: "custom", scale: 0.5, scaleY: 1.5 });
+  assert.equal(stY.image.scaleY, 1.5, "canonical keeps a distinct scaleY");
+  assert.equal(parseJsonV1(jsonV1Text(stY)).image.scaleY, 1.5, "scaleY round-trips JSON");
+  const decY = await decodeState(await encodeState(stY));
+  assert.equal(decY.image.scaleY, 1.5, "scaleY round-trips share links (tuple slot 13)");
+  const stEq = mk({ data: DATA, fit: "custom", scale: 2 });
+  assert.equal(stEq.image.scaleY, undefined, "scaleY omitted when equal to scale (byte-stable files)");
+  const decEq = await decodeState(await encodeState(stEq));
+  assert.equal(decEq.image.scaleY ?? decEq.image.scale, 2, "old/equal links decode scaleY = scale");
+  // Editor wiring: Custom entry from current geometry, Stretch Y
+  // row, title-bar buttons; the body controls are gone.
+  assert(app.includes("function customEntryPatch()") &&
+    app.includes("updateImage(customEntryPatch())"),
+    "entering Custom (seg control, drag, wheel) initialises from the current geometry");
+  const imgSec = html.slice(html.indexOf('stepTitle">Image Overlay'),
+    html.indexOf('stepTitle">Function Sets'));
+  assert(imgSec.includes('id="imgStretchRow"') && imgSec.includes('id="imgScaleYPct"'),
+    "Stretch Y row in Custom");
+  assert(imgSec.includes('id="imgFlipXBtn"') && imgSec.includes('id="imgFlipYBtn"') &&
+    imgSec.includes('id="imgCentreBtn"') && imgSec.includes('class="hdrOpts"'),
+    "Flip X / Flip Y / Centre are title-bar circle buttons");
+  assert(!imgSec.includes('id="imgReset"') && !imgSec.includes('id="imgFlipX"') &&
+    !imgSec.includes("Centre &amp; Fit"), "bottom Centre & Fit button + Flip checkboxes removed");
+  assert(app.includes('$("imgFlipXBtn").addEventListener("click"') &&
+    app.includes('$("imgCentreBtn").addEventListener("click"') &&
+    app.includes("offsetX: 0, offsetY: 0, ptX: 0, ptY: 0 }); });"),
+    "title-bar buttons wired (Centre = Move 0, scale kept)");
+  assert(css.includes(".hdrCircle.on{"), "title-bar toggle has a clear active state");
 });
 
 console.log(`\n${passed} passed, ${failed} failed`);

@@ -368,12 +368,20 @@ export function canonicalizeState(input) {
         : im.fit === "cover" ? "custom"
         : im.fit === "stretch" ? (transformed ? "custom" : "stretch")
         : "fit";
+      const imgScale = inum(im.scale, 1, 0.1, 4);
       image = {
         mode, data,
         name: typeof im.name === "string" ? im.name.slice(0, 200) : "",
         fit,
         opacity: inum(im.opacity, 1, 0, 1),
-        scale: inum(im.scale, 1, 0.1, 4),
+        scale: imgScale,
+        // Independent Y scale for Custom fit (the Stretch Y
+        // control). Absent in older files: defaults to scale, so
+        // every pre-existing Custom rendering is unchanged. Only
+        // emitted when it actually differs from scale, so a file
+        // with no stretch (or an even stretch) stays byte-identical.
+        ...(inum(im.scaleY, imgScale, 0.1, 4) !== imgScale
+          ? { scaleY: inum(im.scaleY, imgScale, 0.1, 4) } : {}),
         offsetX: inum(im.offsetX, 0, -1, 1), offsetY: inum(im.offsetY, 0, -1, 1),
         // Precise move in chart units (pt), MATH coordinates:
         // +X = right, +Y = UP (render converts to SVG's y-down).
@@ -683,7 +691,7 @@ export function fromJsonV1(obj) {
   unknownKeys(obj.style?.spacing, SPACING_KEYS, "style.spacing", errs);
   unknownKeys(obj.pkgCustom, ["pins", "bodyW", "bodyL", "span", "pitch", "lead", "type", "auto", "header", "sidePins"], "pkgCustom", errs);
   unknownKeys(obj.pkgCustom?.header, ["rows","positions","pitch","kind","numbering","head","slot","stripW","stripH","post","socketH","rowSpacing","pin1"], "pkgCustom.header", errs);
-  unknownKeys(obj.image, ["mode","data","missing","name","fit","opacity","scale","offsetX","offsetY","ptX","ptY","iw","ih","link","rotate","flip","flipX","flipY","marking","showNumbers","leaders","anchors"], "image", errs);
+  unknownKeys(obj.image, ["mode","data","missing","name","fit","opacity","scale","scaleY","offsetX","offsetY","ptX","ptY","iw","ih","link","rotate","flip","flipX","flipY","marking","showNumbers","leaders","anchors"], "image", errs);
   if (Array.isArray(obj.sets)) obj.sets.forEach((s, i) =>
     unknownKeys(s, ["name", "bg", "fg"], `sets[${i}]`, errs));
   if (Array.isArray(obj.pins)) obj.pins.forEach((pin, pi) => {

@@ -191,8 +191,14 @@ Rules:
   names/pins, unknown package/fields).
 
 - `image` (optional): `{mode, data, name, fit, opacity,
-  scale, offsetX/Y, ptX, ptY, iw, ih, link, rotate, flipX, flipY,
+  scale, scaleY, offsetX/Y, ptX, ptY, iw, ih, link, rotate, flipX, flipY,
   marking:"over"|"under"|"hidden", showNumbers, leaders, anchors}`.
+  `scaleY` is the Custom fit's independent Y scale (the Stretch Y
+  control); it is optional and defaults to `scale` when absent, so
+  older files render unchanged. In share links it rides as the
+  image tuple's optional 13th element, written only when it
+  differs from `scale` (12-element links decode with scaleY =
+  scale).
   The mode is IMPLICIT — there is no mode field to choose: on an
   IC package the image is an overlay clipped inside the drawn body
   (transparent artwork: own silkscreen / internal structure); on
@@ -204,8 +210,17 @@ Rules:
   HEIGHT-DRIVEN — displayed height = area height exactly, width
   from the image aspect, so the displayed pitch equals the row
   pitch by construction), `"stretch"` (fill the area on both
-  axes) or `"custom"` (the user's scale/offsets apply, contain
-  inside the scaled box). `iw`/`ih` are the stored bytes' natural
+  axes) or `"custom"` (the user's scale (X) / scaleY (Y) /
+  offsets apply; the image fills the scaled box exactly, so
+  entering Custom from Fit or Stretch — which initialises
+  scale/scaleY from the current mode's effective geometry, Move
+  0 — reproduces the displayed geometry with no jump). Rotation
+  is applied in the image's local frame (scale first, then
+  rotate about the box centre); at diagonal angles Fit also
+  shrinks by the exact rotated-bounding-box factor so the
+  rotated image fits entirely inside the body/area, while
+  Stretch and Custom keep their local-frame geometry at every
+  angle and cardinal angles are unchanged. `iw`/`ih` are the stored bytes' natural
   pixel size (only the aspect is used; set at upload, backfilled
   by the editor for older files; omitted when unknown — the
   Image-area Fit then falls back to contain; for SVG bytes the

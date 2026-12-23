@@ -382,6 +382,8 @@ details.step[open] .hdrOpts,details.step:not([open]) .hdrSummary{display:flex}
 .hdrOpts button{padding:2px 7px;white-space:nowrap}
 .hdrCircle,.hdrOpts #undoBtn,.hdrOpts #redoBtn{width:24px;height:24px;min-width:24px;padding:0;border-radius:50%;border:1px solid var(--line);background:var(--card);color:var(--ink);display:grid;place-items:center;font-size:16px;line-height:1;cursor:pointer;flex:none}
 .hdrCircle:hover,.hdrOpts #undoBtn:hover,.hdrOpts #redoBtn:hover{color:var(--accent);border-color:var(--accent);background:var(--card)}
+.hdrCircle.on{background:var(--accent);border-color:var(--accent);color:#fff}
+.hdrCircle:disabled{opacity:.4;cursor:default}
 .hdrOpts .hdrCircle{padding:0} /* specificity: .hdrOpts button padding shifted + 3px right */
 .hdrCircle svg,.hdrOpts #undoBtn svg,.hdrOpts #redoBtn svg{display:block}
 .hdrOpts #undoBtn:disabled,.hdrOpts #redoBtn:disabled{opacity:.4;cursor:default}
