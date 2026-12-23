@@ -119,7 +119,7 @@ await test("pack/unpack is lossless for pins", () => {
   assert.equal(blocks(back).length, blocks(s).length);
 });
 await test("packages have sane metadata", () => {
-  assert.equal(PACKAGES.length, 51, "51 packages (SSOP-36 added 2026-12-22)");
+  assert.equal(PACKAGES.length, 70, "70 packages (LQFP/TQFP added 2026-12-22)");
   const ssop36 = pkgById("SSOP-36");
   assert.equal(ssop36.pins, 36); assert.equal(ssop36.body, "7.6 × 10.3 mm");
   assert.equal(ssop36.pitch, "0.5 mm"); assert.equal(ssop36.span, "10.4 mm");
@@ -1068,8 +1068,8 @@ await test("bundle: subtitle, marking color, B/I, segmented controls", async () 
     html.includes('class="colorZone" id="markingColor"') &&
     js.includes("colorDot") && js.includes("openColorMenu") &&
     css.includes(".colorPopup{"), "colour dots: custom popup zones for the 3 colours");
-  assert(html.includes("<span>Count</span><span>Pitch</span><span>Lead</span>") &&
-    html.includes("<span>Length</span><span>Width</span><span>Span</span>") &&
+  assert(html.includes("<span>Count</span>") && html.includes('data-auto-key="pitch"') &&
+    html.includes('data-auto-key="bodyL"') &&
     !js.includes('"COUNT"') && css.includes(".customLabels{"),
     "custom fields A: small label above each field, no tag inside");
   assert(css.includes(".hdrOpts .hdrCircle{padding:0}") &&
@@ -1197,6 +1197,43 @@ await test("bundle: descender gap B, set lock/cleanup, JSON array order", () => 
   assert(css.includes(".modalBack{") && css.includes(".hdrBadge{") &&
     css.includes(".blkInteract.locked .blkZone.del{cursor:default}"),
     "modal, badge and locked-zone styles");
+});
+
+await test("bundle: LQFP/TQFP, per-field Auto, SEO library layers", () => {
+  const qfp = PACKAGES.filter(p => ["LQFP","TQFP"].includes(p.type));
+  assert.equal(qfp.length, 19, "19 LQFP/TQFP entries");
+  for (const p of qfp) {
+    assert.equal(p.sides, 4, p.id + " 4-sided");
+    assert.equal(parseFloat(p.span), parseFloat(p.body) + 2, p.id + " span body+2");
+    const box = footprintBox(p, p.id);
+    assert(box.stub > 6, p.id + " true lead stub, not QFN 6");
+    assert(renderPackagePreview({ pkg:p.id, pins:[], sets:[] }).includes("<svg"), p.id + " preview");
+  }
+  assert.equal(footprintBox(pkgById("QFN-28"), "QFN-28").stub, 6, "QFN stub stays 6");
+  const custom = canonicalizeState({ part:"X", pkg:"Custom",
+    pkgCustom:{ pins:64, bodyW:10, bodyL:10, span:12, pitch:.5, lead:.22,
+      type:"QFP", auto:["pitch","lead","bodyW","bodyL","span"] },
+    pins:Array.from({length:64},(_,i)=>({n:i+1,rows:[[]]})), sets:[] });
+  assert.deepEqual(custom.pkgCustom.auto, ["bodyW","bodyL","span","pitch","lead"]);
+  assert.deepEqual(unpack(pack(custom)).pkgCustom, custom.pkgCustom, "QFP + auto mask round-trip");
+  const html = fs.readFileSync(new URL("../index.html", import.meta.url), "utf8");
+  const js = fs.readFileSync(new URL("../js/app.js", import.meta.url), "utf8");
+  assert(html.includes('id="prepareSubmission"') && html.includes('id="cpResetAuto"') &&
+    js.includes("cpAutoValues") && js.includes("Auto would be") &&
+    js.includes('fetch("catalogue.json")'), "per-field pills + submission + catalogue menu");
+  const build = fs.readFileSync(new URL("../scripts/build-library.mjs", import.meta.url), "utf8");
+  const pages = fs.readFileSync(new URL("../.github/workflows/pages.yml", import.meta.url), "utf8");
+  assert(build.includes("sitemap.xml") && build.includes("catalogue.json") &&
+    build.includes("Pin Table") && pages.includes("upload-pages-artifact") &&
+    pages.includes("deploy-pages"), "SEO static build + Pages Actions");
+  const lib = [];
+  (function walk(d){ for (const e of fs.readdirSync(d,{withFileTypes:true}))
+    e.isDirectory() ? walk(new URL(e.name+"/",d)) :
+      e.name.endsWith(".json") && lib.push(new URL(e.name,d)); })(new URL("../library/",import.meta.url));
+  assert.equal(lib.length, 10, "10 curated library files");
+  for (const u of lib) { const s = parseJsonV1(fs.readFileSync(u,"utf8"));
+    assert(["Examples","Verified","Community"].includes(s.meta.layer), "layer");
+    assert.equal(s.meta.license, "CC0-1.0", "CC0 data"); }
 });
 
 console.log(`\n${passed} passed, ${failed} failed`);

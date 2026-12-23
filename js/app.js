@@ -138,7 +138,7 @@ const redo = () => restore(historyIdx + 1);
 function currentEp() {
   if (state.pkg === "Custom")
     return epOf({ ep: state.pkgCustom?.type === "QFN" ? "inherent"
-      : state.pkgCustom?.type === "SOIC" || !state.pkgCustom?.type ? "varies" : undefined });
+      : ["SOIC","QFP"].includes(state.pkgCustom?.type) || !state.pkgCustom?.type ? "varies" : undefined });
   return epOf(pkgById(state.pkg));
 }
 function ensurePin0() {
@@ -1307,7 +1307,7 @@ function buildEditor() {
   $("part").value = state.part;
   $("subtitle").value = state.subtitle || "";
   const curType = state.pkg === "Custom"
-    ? ({SOIC:"SOIC",DIP:"DIP",QFN:"QFN",SOT:"SOT"}[state.pkgCustom?.type] || "SOIC")
+    ? ({SOIC:"SOIC",DIP:"DIP",QFN:"QFN",SOT:"SOT",QFP:"QFP",LQFP:"LQFP",TQFP:"TQFP"}[state.pkgCustom?.type] || "SOIC")
     : pkgById(state.pkg).type;
   $("pkgType").value = curType;
   fillPkgVariants(curType, state.pkg);
@@ -1350,34 +1350,52 @@ function resizePins(count) {
   pins.forEach((p, i) => p.n = i + 1);
   state.pins = gnd ? [...pins, gnd] : pins;
 }
-const CP_FAMILY = { SOIC:{bodyW:3.9,span:6.0,margin:0.8,pitch:1.27,lead:0.45},
+const CP_FAMILY = { SOIC:{bodyW:3.9,span:6.0,margin:0.3,pitch:1.27,lead:0.45},
   DIP:{bodyW:6.35,span:7.62,margin:1.2,pitch:2.54,lead:0.5},
   QFN:{bodyW:4,span:4,margin:0.6,pitch:0.4,lead:0.2},
-  SOT:{bodyW:1.6,span:2.8,margin:0.5,pitch:0.95,lead:0.4} };
-const snapPins = (n, type) => type === "QFN"
+  SOT:{bodyW:1.6,span:2.8,margin:0.5,pitch:0.95,lead:0.4},
+  QFP:{bodyW:10,span:12,margin:0.3,pitch:0.5,lead:0.22} };
+const snapPins = (n, type) => ["QFN","QFP"].includes(type)
   ? Math.max(8, Math.round(n / 4) * 4) : Math.max(4, Math.round(n / 2) * 2);
-function cpAuto() { // derive untouched fields from pin count + pitch + family
+const CP_AUTO_KEYS = ["pitch","lead","bodyL","bodyW","span"];
+function cpAutoValues() { // one-direction derivation, no reverse-solving
   const c = state.pkgCustom, f = CP_FAMILY[c.type || "SOIC"];
-  const per = c.type === "QFN" ? Math.ceil(c.pins / 4) : Math.ceil(c.pins / 2);
-  const rowLen = (per - 1) * c.pitch + c.lead;
-  const auto = { bodyW: f.bodyW, span: f.span,
+  const quad = ["QFN","QFP"].includes(c.type);
+  const per = quad ? Math.ceil(c.pins / 4) : Math.ceil(c.pins / 2);
+  const pitch = (c.auto || []).includes("pitch") ? f.pitch : c.pitch;
+  const lead = (c.auto || []).includes("lead") ? f.lead : c.lead;
+  const rowLen = (per - 1) * pitch + lead;
+  const auto = { pitch: f.pitch, lead: f.lead, bodyW: f.bodyW, span: f.span,
     bodyL: Math.round((rowLen + 2 * f.margin) * 10) / 10 };
-  if (c.type === "QFN") { auto.bodyL = auto.bodyW = Math.max(f.bodyW, auto.bodyL); auto.span = auto.bodyW; }
+  if (quad) { auto.bodyL = auto.bodyW = Math.max(f.bodyW, auto.bodyL);
+    auto.span = c.type === "QFP" ? auto.bodyW + 2 : auto.bodyW; }
+  return { auto, rowLen };
+}
+function cpAuto() {
+  const c = state.pkgCustom, { auto, rowLen } = cpAutoValues();
   c.auto = c.auto || ["bodyW","bodyL","span"];
-  for (const k of c.auto) c[k] = auto[k];
+  for (const k of c.auto) if (k in auto) c[k] = auto[k];
   $("cpWarn").textContent = c.bodyL < rowLen
     ? `⚠ Body shorter than lead row (needs ≥ ${rowLen.toFixed(2)} mm)` : "";
+  document.querySelectorAll("[data-auto-key]").forEach(b => {
+    const k = b.dataset.autoKey, on = c.auto.includes(k);
+    b.textContent = on ? "Auto" : "Manual";
+    b.classList.toggle("manual", !on);
+    b.setAttribute("aria-pressed", String(on));
+    b.dataset.tip = on ? `${k} derived automatically — click for Manual`
+      : `Auto would be ${auto[k]} mm — click to use Auto`;
+  });
 }
 function syncCustomPkg() {
   const custom = state.pkg === "Custom";
   $("customPkg").hidden = !custom;
   if (custom) {
-    const shape = ({DIP:"DIP",QFN:"QFN",SOT:"SOT"})[$("pkgType").value] || "SOIC";
+    const shape = ({DIP:"DIP",QFN:"QFN",SOT:"SOT",LQFP:"QFP",TQFP:"QFP"})[$("pkgType").value] || "SOIC";
     if (state.pkgCustom && state.pkgCustom.type !== shape) {
       state.pkgCustom.type = shape;
       const f = CP_FAMILY[shape];
       state.pkgCustom.pitch = f.pitch; state.pkgCustom.lead = f.lead;
-      state.pkgCustom.auto = ["bodyW","bodyL","span"];
+      state.pkgCustom.auto = [...CP_AUTO_KEYS];
       state.pkgCustom.pins = snapPins(state.pkgCustom.pins, shape);
       resizePins(state.pkgCustom.pins);
     }
@@ -1385,7 +1403,7 @@ function syncCustomPkg() {
       const p = pkgById(prevPkg || "SOP-8"), _n = s => parseFloat(String(s).match(/[\d.]+/)?.[0] || 0);
       const nums = String(p.body).match(/[\d.]+/g).map(Number);
       state.pkgCustom = { pins: p.pins,
-        type: ({DIP:"DIP",QFN:"QFN",SOT:"SOT"})[$("pkgType").value] || "SOIC",
+        type: ({DIP:"DIP",QFN:"QFN",SOT:"SOT",LQFP:"QFP",TQFP:"QFP"})[$("pkgType").value] || "SOIC",
         bodyW: nums[0], bodyL: nums[1] || nums[0], span: _n(p.span) || nums[0],
         pitch: _n(p.pitch), lead: _n(p.lead), auto: [] };
     }
@@ -1393,8 +1411,8 @@ function syncCustomPkg() {
       resizePins(state.pkgCustom.pins);
     cpAuto();
     $("cpPins").value = state.pkgCustom.pins;
-    $("cpPins").step = state.pkgCustom.type === "QFN" ? 4 : 2;
-    $("cpPins").min = state.pkgCustom.type === "QFN" ? 8 : 4;
+    $("cpPins").step = ["QFN","QFP"].includes(state.pkgCustom.type) ? 4 : 2;
+    $("cpPins").min = ["QFN","QFP"].includes(state.pkgCustom.type) ? 8 : 4;
     $("cpBodyW").value = state.pkgCustom.bodyW;
     $("cpBodyL").value = state.pkgCustom.bodyL;
     $("cpSpan").value = state.pkgCustom.span;
@@ -1687,16 +1705,18 @@ $("pkgType").addEventListener("change", e => {
   fillPkgVariants(e.target.value);
   $("pkg").dispatchEvent(new Event("change"));
 });
-fetch("examples/index.json").then(r=>r.json()).then(idx=>{
-  idx.forEach(c => {
-    const b=document.createElement("button"); b.type="button";
-    b.textContent=`${c.part} · ${c.pkg}`;
-    b.addEventListener("click", async () => { $("examplesMenu").hidden=true;
-      try { load(parseJsonV1(await (await fetch("examples/"+c.file)).text())); }
-      catch (e) { $("shareStep").open = true; $("status").textContent = e.message; } });
-    $("examplesMenu").appendChild(b);
-  });
-}).catch(()=>{});
+const addLibraryEntry = c => {
+  const b=document.createElement("button"); b.type="button";
+  b.textContent=`${c.part} · ${c.pkg}` + (c.layer ? ` · ${c.layer}` : "");
+  b.addEventListener("click", async () => { $("examplesMenu").hidden=true;
+    try { load(parseJsonV1(await (await fetch(c.url || ("examples/"+c.file))).text())); }
+    catch (e) { $("shareStep").open = true; $("status").textContent = e.message; } });
+  $("examplesMenu").appendChild(b);
+};
+fetch("catalogue.json").then(r=>{ if(!r.ok) throw 0; return r.json(); })
+  .then(idx=>idx.forEach(addLibraryEntry))
+  .catch(()=>fetch("examples/index.json").then(r=>r.json())
+    .then(idx=>idx.forEach(addLibraryEntry)).catch(()=>{}));
 $("examplesBtn").addEventListener("click", e => {
   e.stopPropagation(); $("examplesMenu").hidden = !$("examplesMenu").hidden; });
 document.addEventListener("click", () => { $("examplesMenu").hidden = true; });
@@ -1727,13 +1747,23 @@ for (const [id, key] of [["cpPins","pins"],["cpBodyW","bodyW"],["cpBodyL","bodyL
                          ["cpSpan","span"],["cpPitch","pitch"],["cpLead","lead"]])
   $(id).addEventListener("input", e => {
     state.pkgCustom[key] = +e.target.value || 0;
-    if (["bodyW","bodyL","span"].includes(key)) // typed = yours, no longer auto
+    if (CP_AUTO_KEYS.includes(key)) // typed = yours, no longer auto
       state.pkgCustom.auto = (state.pkgCustom.auto || []).filter(k => k !== key);
     if (key === "pins") { state.pkgCustom.pins = snapPins(state.pkgCustom.pins, state.pkgCustom.type);
       resizePins(state.pkgCustom.pins); buildPins(); }
     syncCustomPkg(); render();
   });
 
+document.querySelectorAll("[data-auto-key]").forEach(b =>
+  b.addEventListener("click", () => {
+    const k = b.dataset.autoKey, c = state.pkgCustom; if (!c) return;
+    c.auto = c.auto.includes(k) ? c.auto.filter(x => x !== k) : [...c.auto, k];
+    syncCustomPkg(); render();
+  }));
+$("cpResetAuto").addEventListener("click", () => {
+  if (!state.pkgCustom) return;
+  state.pkgCustom.auto = [...CP_AUTO_KEYS]; syncCustomPkg(); render();
+});
 $("noRemapView").addEventListener("change", e =>
   load({ ...state, view: e.target.checked ? "full" : "no-remap" }));
 $("query").addEventListener("input", e => { query = e.target.value; render(); });
@@ -1801,6 +1831,20 @@ $("dlJson").addEventListener("click", () => {
     download(`${state.part || "pinout"}.pinout.json`,
       new Blob([jsonV1Text({ ...state, view })], { type: "application/json" }));
     $("status").textContent = "JSON v1 downloaded — reopen it any time with Open JSON.";
+  } catch (e) { $("status").textContent = e.message; }
+});
+$("prepareSubmission").addEventListener("click", () => {
+  try {
+    const obj = JSON.parse(jsonV1Text({ ...state, view }));
+    obj.meta = { ...obj.meta, license: "CC0-1.0",
+      notes: [obj.meta?.notes, "Library submission: verify pin 1, power and ground against the datasheet; add datasheet source before PR."]
+        .filter(Boolean).join(" ") };
+    const slug = String(state.part || "part").replace(/[^A-Za-z0-9]+/g, "-");
+    const file = `${slug}--${state.pkg}.json`;
+    download(file, new Blob([JSON.stringify(obj, null, 2) + "\n"], { type: "application/json" }));
+    $("status").textContent =
+      `Downloaded ${file}. Add it under library/<vendor>/<family>/ in a GitHub PR (CC0), with datasheet source.`;
+    window.open("https://github.com/limingjie/Pinout-Atlas/new/main/library", "_blank", "noopener");
   } catch (e) { $("status").textContent = e.message; }
 });
 async function openJsonFile(file) {

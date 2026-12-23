@@ -900,3 +900,8 @@ html[data-theme="dark"] #tip{background:#0d1117;border:1px solid #30363d}
 .colorsRow .segLabel{padding-top:19px}
 .colorsSeg .colorZone{gap:4px;padding-left:6px}
 .colorsSeg .colorDot{width:10px;height:10px}
+
+.autoPill{font-size:8.5px;font-weight:700;border:1px solid var(--line);border-radius:99px;padding:0 5px;background:#1565c0;color:#fff;cursor:pointer;vertical-align:1px}
+.autoPill.manual{background:#ef6c00}
+#cpResetAuto{margin-top:4px;width:auto;background:var(--card);color:var(--ink);border:1px solid var(--line)}
+.shareGrid a{display:flex;align-items:center;justify-content:center;text-decoration:none}

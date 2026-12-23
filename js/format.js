@@ -15,8 +15,8 @@ import { THEMES } from "./themes.js";
 // is present, title baseline -> pinout when it is empty (zero height).
 export const SPACING_KEYS = ["top", "bottom", "side", "titleGap", "footerGap", "legendSpecGap", "subtitleGap"];
 export const DEFAULT_SPACING = { top: 50, bottom: 50, side: 50, titleGap: 50, footerGap: 50, legendSpecGap: 25, subtitleGap: 20 };
-export const CUSTOM_PKG_TYPES = ["SOIC", "DIP", "QFN", "SOT"];
-export const CUSTOM_AUTO_KEYS = ["bodyW", "bodyL", "span"];
+export const CUSTOM_PKG_TYPES = ["SOIC", "DIP", "QFN", "SOT", "QFP"];
+export const CUSTOM_AUTO_KEYS = ["bodyW", "bodyL", "span", "pitch", "lead"];
 const FONT_KEYS = ["title", "subtitle", "block", "spec", "silk"];
 const META_KEYS = ["author", "source", "license", "notes"];
 const BADGE_CAT = { IO: "GPIO", A: "ADC", "5V": "Power", P: "Power", G: "Ground" };
@@ -39,7 +39,7 @@ const fail = msgs => { throw new Error(msgs.join(" ")); };
 // function/block; empty + unchecked is pruned (nothing to keep).
 export function epAvailable(state) {
   if (state.pkg === "Custom")
-    return state.pkgCustom?.type === "SOIC" || state.pkgCustom?.type === "QFN";
+    return ["SOIC","QFN","QFP"].includes(state.pkgCustom?.type);
   return !!epOf(pkgById(state.pkg));
 }
 

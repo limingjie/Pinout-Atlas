@@ -19,7 +19,7 @@ vanilla JS, no build step. Run locally with any static server, e.g.
 - **Function sets are yours**: define sets and their background/text
   colours; badges take colour from a set too (unified colour). The
   legend is auto-built from sets actually used.
-- **Package metadata built in** (SOP/MSOP/TSSOP/DIP/SOT/QFN…), or a
+- **Package metadata built in** (SOP/MSOP/TSSOP/DIP/SOT/QFN/LQFP/TQFP…), or a
   custom package with your own dimensions. The footprint dimension
   drawing is drawn in true proportion, toggleable.
 - **No persistence**: the whole pinout is encoded in the URL,
@@ -32,6 +32,7 @@ vanilla JS, no build step. Run locally with any static server, e.g.
 
 ```sh
 ./scripts/check.sh   # syntax check + tests (Node >= 18, no deps)
+node scripts/build-library.mjs  # dist/: SEO part pages + catalogue
 ```
 
 Docs: [architecture](docs/architecture.md) ·
@@ -48,3 +49,5 @@ outputs.
 
 [MIT](LICENSE) © 2026 Mingjie Li. Generated charts are yours to use
 freely — they carry no attribution or licence badge.
+
+Library contributions: see [CONTRIBUTING.md](CONTRIBUTING.md) (CC0 data, PR reviewed).

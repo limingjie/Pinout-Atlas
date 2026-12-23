@@ -167,6 +167,7 @@ Rules:
   extra keys are allowed inside `meta` only. Unknown fields anywhere
   else are rejected as likely typos.
 - `pkgCustom` is an object only when `pkg` is `"Custom"`, else `null`.
+  Custom types: SOIC/DIP/QFN/SOT/QFP; `auto` may list pitch/lead/bodyW/bodyL/span (per-field Auto, custom only). Library files add `meta.layer` (Examples/Verified/Community), vendor, family; data CC0-1.0.
   `footW: null` and `fontSizes.silk: null` mean auto.
 - Blocks are exactly one of function `{label, cat, kind?}` (`kind:"r"`
   = remapping), badge `{badge, cat}`, comment `{comment}`, spacer

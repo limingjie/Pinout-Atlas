@@ -56,17 +56,17 @@ if(new URLSearchParams(location.search).get("view")==="readonly"||(localStorage.
       <div class="pkgPreviewRow"><div id="pkgPreview"></div><dl id="pkgSizes" aria-label="Package Dimensions"></dl></div>
       <div class="segRow colorsRow"><span class="segLabel">Colors</span><div class="customWrap"><div class="customLabels"><span>Lead</span><span>Package</span><span>Marking</span></div><div class="segCtl colorsSeg"><button type="button" class="colorZone" id="leadColor" aria-label="Lead Color" data-tip="Lead Color" aria-haspopup="listbox" aria-expanded="false"></button><button type="button" class="colorZone" id="pkgColor" aria-label="Package Color" data-tip="Package Color" aria-haspopup="listbox" aria-expanded="false"></button><button type="button" class="colorZone" id="markingColor" aria-label="Marking Color" data-tip="Marking Color" aria-haspopup="listbox" aria-expanded="false"></button></div></div></div>
       <div id="customPkg" hidden>
-        <div class="segRow customRow"><span class="segLabel">Pins</span><div class="customWrap"><div class="customLabels"><span>Count</span><span>Pitch</span><span>Lead</span></div><div class="segCtl customSeg">
+        <div class="segRow customRow"><span class="segLabel">Pins</span><div class="customWrap"><div class="customLabels"><span>Count</span><span>Pitch <button type="button" class="autoPill" data-auto-key="pitch">Auto</button></span><span>Lead <button type="button" class="autoPill" data-auto-key="lead">Auto</button></span></div><div class="segCtl customSeg">
           <input id="cpPins" type="number" min="2" max="128" step="2" aria-label="Pin Count">
           <input id="cpPitch" type="number" step="0.05" aria-label="Pitch (mm)">
           <input id="cpLead" type="number" step="0.05" aria-label="Lead Width (mm)">
         </div></div></div>
-        <div class="segRow customRow"><span class="segLabel">Body</span><div class="customWrap"><div class="customLabels"><span>Length</span><span>Width</span><span>Span</span></div><div class="segCtl customSeg">
+        <div class="segRow customRow"><span class="segLabel">Body</span><div class="customWrap"><div class="customLabels"><span>Length <button type="button" class="autoPill" data-auto-key="bodyL">Auto</button></span><span>Width <button type="button" class="autoPill" data-auto-key="bodyW">Auto</button></span><span>Span <button type="button" class="autoPill" data-auto-key="span">Auto</button></span></div><div class="segCtl customSeg">
           <input id="cpBodyL" type="number" step="0.1" aria-label="Body Length (mm)">
           <input id="cpBodyW" type="number" step="0.1" aria-label="Body Width (mm)">
           <input id="cpSpan" type="number" step="0.1" aria-label="With Leads / Span (mm)">
         </div></div></div>
-        <p id="cpWarn" class="muted"></p>
+        <p id="cpWarn" class="muted"></p><button type="button" id="cpResetAuto" class="miniBtn">Reset All to Auto</button>
       </div>
     </details>
 
@@ -136,6 +136,8 @@ if(new URLSearchParams(location.search).get("view")==="readonly"||(localStorage.
         <button id="dlPng">Download PNG</button>
         <button id="openJson">Open JSON…</button>
         <button id="dlJson">Download JSON</button>
+        <button id="prepareSubmission">Prepare Library Submission</button>
+        <a id="catalogueLink" href="catalogue/">Browse Library</a>
         <input id="openJsonFile" type="file" accept=".json,application/json" hidden>
       </div>
       <p id="status" class="muted" aria-live="polite"></p>

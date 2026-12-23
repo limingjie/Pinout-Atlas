@@ -69,6 +69,27 @@ export const PACKAGES = [
   { id:"DIP-24N", type:"DIP", aliases:[], pins:24, sides:2, body:"6.35 × 30.5 mm", span:"7.62 mm rows", pitch:"2.54 mm", lead:"0.5 mm" },
   { id:"QFN-40", ep:"inherent",  type:"QFN", aliases:[], pins:40, sides:4, body:"5.0 × 5.0 mm", span:"5.0 mm", pitch:"0.4 mm", lead:"0.2 mm" },
   { id:"QFN-64", ep:"inherent",  type:"QFN", aliases:[], pins:64, sides:4, body:"9.0 × 9.0 mm", span:"9.0 mm", pitch:"0.5 mm", lead:"0.25 mm" },
+
+  // LQFP/TQFP (4-sided gull-wing, span = body + 2.0 mm; EP varies)
+  { id:"LQFP-32", ep:"varies", type:"LQFP", aliases:[], pins:32, sides:4, body:"7.0 × 7.0 mm", span:"9.0 mm", pitch:"0.8 mm", lead:"0.35 mm" },
+  { id:"LQFP-44", ep:"varies", type:"LQFP", aliases:[], pins:44, sides:4, body:"10.0 × 10.0 mm", span:"12.0 mm", pitch:"0.8 mm", lead:"0.35 mm" },
+  { id:"LQFP-48", ep:"varies", type:"LQFP", aliases:[], pins:48, sides:4, body:"7.0 × 7.0 mm", span:"9.0 mm", pitch:"0.5 mm", lead:"0.22 mm" },
+  { id:"LQFP-52", ep:"varies", type:"LQFP", aliases:[], pins:52, sides:4, body:"10.0 × 10.0 mm", span:"12.0 mm", pitch:"0.65 mm", lead:"0.3 mm" },
+  { id:"LQFP-64-10x10", ep:"varies", type:"LQFP", aliases:["LQFP-64 · 10×10"], pins:64, sides:4, body:"10.0 × 10.0 mm", span:"12.0 mm", pitch:"0.5 mm", lead:"0.22 mm" },
+  { id:"LQFP-80", ep:"varies", type:"LQFP", aliases:[], pins:80, sides:4, body:"12.0 × 12.0 mm", span:"14.0 mm", pitch:"0.5 mm", lead:"0.22 mm" },
+  { id:"LQFP-100", ep:"varies", type:"LQFP", aliases:[], pins:100, sides:4, body:"14.0 × 14.0 mm", span:"16.0 mm", pitch:"0.5 mm", lead:"0.22 mm" },
+  { id:"LQFP-128", ep:"varies", type:"LQFP", aliases:[], pins:128, sides:4, body:"14.0 × 14.0 mm", span:"16.0 mm", pitch:"0.4 mm", lead:"0.18 mm" },
+  { id:"LQFP-144", ep:"varies", type:"LQFP", aliases:[], pins:144, sides:4, body:"20.0 × 20.0 mm", span:"22.0 mm", pitch:"0.5 mm", lead:"0.22 mm" },
+  { id:"LQFP-176", ep:"varies", type:"LQFP", aliases:[], pins:176, sides:4, body:"20.0 × 20.0 mm", span:"22.0 mm", pitch:"0.4 mm", lead:"0.18 mm" },
+  { id:"TQFP-32-5x5", ep:"varies", type:"TQFP", aliases:["TQFP-32 · 5×5"], pins:32, sides:4, body:"5.0 × 5.0 mm", span:"7.0 mm", pitch:"0.5 mm", lead:"0.22 mm" },
+  { id:"TQFP-44", ep:"varies", type:"TQFP", aliases:[], pins:44, sides:4, body:"10.0 × 10.0 mm", span:"12.0 mm", pitch:"0.8 mm", lead:"0.35 mm" },
+  { id:"TQFP-48", ep:"varies", type:"TQFP", aliases:[], pins:48, sides:4, body:"7.0 × 7.0 mm", span:"9.0 mm", pitch:"0.5 mm", lead:"0.22 mm" },
+  { id:"TQFP-64-10x10", ep:"varies", type:"TQFP", aliases:["TQFP-64 · 10×10"], pins:64, sides:4, body:"10.0 × 10.0 mm", span:"12.0 mm", pitch:"0.5 mm", lead:"0.22 mm" },
+  { id:"TQFP-80", ep:"varies", type:"TQFP", aliases:[], pins:80, sides:4, body:"12.0 × 12.0 mm", span:"14.0 mm", pitch:"0.5 mm", lead:"0.22 mm" },
+  { id:"TQFP-100", ep:"varies", type:"TQFP", aliases:[], pins:100, sides:4, body:"14.0 × 14.0 mm", span:"16.0 mm", pitch:"0.5 mm", lead:"0.22 mm" },
+  { id:"TQFP-128", ep:"varies", type:"TQFP", aliases:[], pins:128, sides:4, body:"14.0 × 14.0 mm", span:"16.0 mm", pitch:"0.4 mm", lead:"0.18 mm" },
+  { id:"TQFP-144", ep:"varies", type:"TQFP", aliases:[], pins:144, sides:4, body:"16.0 × 16.0 mm", span:"18.0 mm", pitch:"0.4 mm", lead:"0.18 mm" },
+  { id:"TQFP-176", ep:"varies", type:"TQFP", aliases:[], pins:176, sides:4, body:"20.0 × 20.0 mm", span:"22.0 mm", pitch:"0.4 mm", lead:"0.18 mm" },
 ];
 // Function sets: name -> block/text colors. Fully user-defined in the editor;
 // the renderer makes no assumption about any label (T1, T2, ... treated equal).

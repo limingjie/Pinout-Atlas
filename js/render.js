@@ -123,7 +123,7 @@ export function footprintBox(pkg, label) {
   const span = _n(pkg.span) || bodyW, pitch = _n(pkg.pitch), leadW = _n(pkg.lead);
   const S = 520 / Math.max(bodyL, 1), bw = bodyL * S, bh = bodyW * S;
   const leadLen = Math.max(0, (span - bodyW) / 2) * S;
-  const stub = pkg.sides === 4 ? 6 : Math.max(leadLen, 14);
+  const stub = pkg.sides === 4 && span <= bodyW + 0.01 ? 6 : Math.max(leadLen, 14); // QFN pad stub; QFP true lead
   const sameSpan = span <= bodyW + 0.01;
   const per = Math.max(1, Math.ceil((pkg.pins || 8) / (pkg.sides === 4 ? 4 : 2)));
   const topN = pkg.lr ? pkg.lr[1] : per, botN = pkg.lr ? pkg.lr[0] : per;
@@ -179,7 +179,7 @@ function footprintGroup(pkg, label, per, bx, by, S, colors = {}) {
     const leadLen = Math.max(0, (span - bodyW) / 2) * S;
     // QFN-style: leads barely visible; draw a small stub so pitch and
     // lead width stay meaningful as a legend
-    const stub = pkg.sides === 4 ? 6 : Math.max(leadLen, 14);
+    const stub = pkg.sides === 4 && span <= bodyW + 0.01 ? 6 : Math.max(leadLen, 14); // QFN pad stub; QFP true lead
     const sameSpan = span <= bodyW + 0.01;
     if (pkg.sides === 4) per = Math.max(1, Math.round((pkg.pins || per * 2) / 4));
     const firstLead = bx + bw / 2 - (per - 1) * pitch * S / 2;
@@ -296,7 +296,7 @@ export function renderPackagePreview(state) {
     ? { body:`${state.pkgCustom.bodyW} × ${state.pkgCustom.bodyL} mm`,
         span:`${state.pkgCustom.span} mm`, pitch:`${state.pkgCustom.pitch} mm`,
         lead:`${state.pkgCustom.lead} mm`, pins: state.pkgCustom.pins, id: state.pkgCustom.type || "SOIC",
-        ep: state.pkgCustom.type === "QFN" ? "inherent" : state.pkgCustom.type === "SOIC" || !state.pkgCustom.type ? "varies" : undefined }
+        sides: ["QFN","QFP"].includes(state.pkgCustom.type) ? 4 : 2, ep: state.pkgCustom.type === "QFN" ? "inherent" : ["SOIC","QFP"].includes(state.pkgCustom.type) || !state.pkgCustom.type ? "varies" : undefined }
     : pkgById(state.pkg);
   const per = Math.max(1, Math.ceil((pkg.pins || state.pins.length) / 2));
   const box = footprintBox(pkg, pkg.id || state.pkg);
@@ -409,9 +409,9 @@ export function renderSVG(state, opts = {}) {
         body:`${state.pkgCustom.bodyW} × ${state.pkgCustom.bodyL} mm`,
         span:`${state.pkgCustom.span} mm`, pitch:`${state.pkgCustom.pitch} mm`,
         lead:`${state.pkgCustom.lead} mm`,
-        ep: state.pkgCustom.type === "QFN" ? "inherent" : state.pkgCustom.type === "SOIC" || !state.pkgCustom.type ? "varies" : undefined }
+        sides: ["QFN","QFP"].includes(state.pkgCustom.type) ? 4 : 2, ep: state.pkgCustom.type === "QFN" ? "inherent" : ["SOIC","QFP"].includes(state.pkgCustom.type) || !state.pkgCustom.type ? "varies" : undefined }
     : pkgById(state.pkg);
-  const isQFN = pkg.sides === 4 || pkg.id === "QFN";
+  const isQFN = pkg.sides === 4 || ["QFN","QFP"].includes(pkg.id);
   const active = activePins(state);
   const numbered = active.filter(p => p.n !== 0);
   const half = Math.ceil(numbered.length / 2);

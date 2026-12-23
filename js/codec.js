@@ -179,7 +179,7 @@ export function unpack(a) {
         pkgCustomRaw.slice(0, 6).some(v => !isNum(v) || v <= 0) ||
         !Number.isInteger(pkgCustomRaw[6]) || pkgCustomRaw[6] < 0 ||
         pkgCustomRaw[6] >= CUSTOM_PKG_TYPES.length ||
-        !Number.isInteger(pkgCustomRaw[7]) || pkgCustomRaw[7] < 0 || pkgCustomRaw[7] > 7)
+        !Number.isInteger(pkgCustomRaw[7]) || pkgCustomRaw[7] < 0 || pkgCustomRaw[7] > 31)
       bad("custom package");
     pkgCustom = { pins: pkgCustomRaw[0], bodyW: pkgCustomRaw[1], bodyL: pkgCustomRaw[2],
       span: pkgCustomRaw[3], pitch: pkgCustomRaw[4], lead: pkgCustomRaw[5],
