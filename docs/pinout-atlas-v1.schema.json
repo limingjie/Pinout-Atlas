@@ -72,6 +72,11 @@
         "pinBands": {
           "type": "boolean"
         },
+        "pinNums": {
+          "description": "Pin number style for every package type: circled (default; on the lead where a lead exists, circle + leader where not), none, dots or plain. Non-circled styles reclaim the number slot in the layout.",
+          "enum": ["circled", "none", "dots", "plain"],
+          "type": "string"
+        },
         "spec": {
           "type": "boolean"
         }

@@ -2474,5 +2474,60 @@ await test("bundle: float number inputs — tolerant parse, no mid-type rewrite"
     "opacity left the write-on-every-keystroke loop");
 });
 
+await test("bundle: unified pin number styles for all packages", async () => {
+  // Storage: canonical default, JSON v1 round-trip, codec slot 21.
+  const dip = canonicalizeState(structuredClone(byPart("74HC00")));
+  assert.equal(dip.pinNums, "circled", "default is circled");
+  assert.equal(toJsonV1(dip).display.pinNums, "circled");
+  for (const style of ["none", "dots", "plain"]) {
+    const s = canonicalizeState(structuredClone(byPart("74HC00")));
+    s.pinNums = style;
+    assert.equal(parseJsonV1(jsonV1Text(s)).pinNums, style, "JSON round-trip " + style);
+    const back = await decodeState(await encodeState(s));
+    assert.equal(back.pinNums, style, "link round-trip " + style);
+    assert.equal(pack(s).length, 22, "slot 21 appended for " + style);
+  }
+  assert.equal(pack(dip).length <= 21, true, "circled writes no slot 21");
+  assert.equal(canonicalizeState({ ...dip, pinNums: "bogus" }).pinNums, "circled",
+    "unknown style falls back to circled");
+  // On-lead (DIP): the number sits on the stub — Plain renders
+  // exactly like Circled, None keeps the stub and drops the text,
+  // and no style changes the layout width.
+  const cropW = svg => +svg.match(/<rect x="-?[\d.]+" y="0" width="([\d.]+)"/)[1];
+  const dipSvg = st => { const s = canonicalizeState(structuredClone(byPart("74HC00")));
+    s.pinNums = st; return renderSVG(s); };
+  assert.equal(dipSvg("plain"), dipSvg("circled"), "DIP plain == circled (number on the lead)");
+  assert.equal(cropW(dipSvg("none")), cropW(dipSvg("circled")), "DIP none: no width change");
+  assert.equal(cropW(dipSvg("dots")), cropW(dipSvg("circled")), "DIP dots: no width change");
+  // Off-lead families reclaim the number slot in None/Dots:
+  // QFN fanout zone, header number column, Image number column.
+  const fam = (part, st) => { const s = canonicalizeState(structuredClone(byPart(part)));
+    s.pinNums = st; return renderSVG(s); };
+  for (const part of ["CH592F", "Raspberry Pi GPIO Pinout", "Arduino Uno"]) {
+    assert(cropW(fam(part, "none")) < cropW(fam(part, "circled")), part + " none reclaims width");
+    assert.equal(cropW(fam(part, "dots")), cropW(fam(part, "none")), part + " dots reclaims like none");
+    assert(!(fam(part, "none").match(/r="24"/g) || []).length, part + " none: no number circles");
+    assert((fam(part, "none").match(/<polyline/g) || []).length <= 1, part + " none: leaders gone");
+  }
+  // QFN Plain keeps a standard slot but no circles/leaders.
+  assert(cropW(fam("CH592F", "plain")) < cropW(fam("CH592F", "circled")), "QFN plain shrinks the fanout zone");
+  assert(!(fam("CH592F", "plain").match(/r="24"/g) || []).length, "QFN plain: no circles");
+  // Pin 0 follows the style (74HC00 has no EP; use the generic
+  // example with EP on): circled 0 exists only in Circled/Plain.
+  const ep = canonicalizeState(structuredClone(GENERIC_EXAMPLE));
+  ep.ep = true;
+  const epSvg = st => { const s = structuredClone(ep); s.pinNums = st; return renderSVG(canonicalizeState(s)); };
+  assert(epSvg("circled").includes('data-pin0-circle="1"'), "pin 0 circled");
+  assert(!epSvg("none").includes('data-pin0-circle="1"'), "pin 0 none: no circle");
+  assert(epSvg("none").includes('data-pin0-line="1"'), "pin 0 none: connector line stays");
+  assert(!epSvg("plain").includes('data-pin0-circle="1"'), "pin 0 plain: bare number");
+  // Unnumbered pins (num "") stay unnumbered in every style.
+  const un = canonicalizeState(structuredClone(byPart("74HC00")));
+  un.pins[0].num = "";
+  const unDots = structuredClone(un); unDots.pinNums = "dots";
+  const dotCount = s => (renderSVG(canonicalizeState(s)).match(/r="7"/g) || []).length;
+  assert.equal(dotCount(unDots), 13, "dots: one per numbered pin, none for the unnumbered pin");
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

@@ -6,9 +6,9 @@
     "source": "",
     "license": "CC0-1.0",
     "notes": "",
+    "family": "ch59x",
     "layer": "Verified",
-    "vendor": "wch",
-    "family": "ch59x"
+    "vendor": "wch"
   },
   "part": "CH592F",
   "subtitle": "",
@@ -26,7 +26,8 @@
     "footprint": true,
     "legend": true,
     "spec": true,
-    "pinBands": true
+    "pinBands": true,
+    "pinNums": "circled"
   },
   "style": {
     "chipW": 150,
@@ -885,7 +886,7 @@
             "cat": "Power"
           },
           {
-            "comment": "\u2190 VDCID"
+            "comment": "← VDCID"
           }
         ]
       ]

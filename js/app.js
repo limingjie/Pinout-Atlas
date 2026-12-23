@@ -2152,7 +2152,7 @@ function buildEditor() {
   syncLayoutChart();
   document.querySelectorAll("[data-lpos]").forEach(b =>
     b.classList.toggle("on", b.dataset.lpos === (state.style?.legendPos || "centre")));
-  growSpec(); buildFontRows(); syncThemePicker();
+  growSpec(); buildFontRows(); syncThemePicker(); syncPinNumsSeg();
   $("chipW").value = state.style?.chipW || 150;
   { const sp = { ...DEFAULT_SPACING, ...(state.style?.spacing || {}) };
     document.querySelectorAll("[data-sp]").forEach(x => x.value = sp[x.dataset.sp]);
@@ -2553,6 +2553,15 @@ function syncThemePicker() {
     o.classList.toggle("on", on);
     o.setAttribute("aria-selected", String(on)); });
 }
+function syncPinNumsSeg() {
+  document.querySelectorAll("[data-pin-nums]").forEach(b =>
+    b.classList.toggle("on", b.dataset.pinNums === (state.pinNums || "circled")));
+}
+document.querySelectorAll("[data-pin-nums]").forEach(b =>
+  b.addEventListener("click", () => {
+    state.pinNums = b.dataset.pinNums;
+    syncPinNumsSeg(); render();
+  }));
 function selectTheme(i) {
   (state.style = state.style || {}).chartTheme = i;
   // Paper Notebook: pin bands default off (ruled lines are the rows);
@@ -3252,7 +3261,7 @@ $("copyReadOnly").addEventListener("click", copyReadOnlyLink);
     "Image Overlay": "<b>Image Overlay</b> — an image on the part; there is no mode to pick: on an IC package it is an overlay clipped inside the body (transparent artwork — own silkscreen / internal structure); on the Image package type it fills the area defined by Length × Width (mm, scaled by the pitch) in the Package section. Fit = on an IC package, largest size inside the body keeping the ratio; on the Image type, the image height fills the area height exactly (width follows the ratio), so a board photo cropped to the board outline aligns at the entered Length × Width and Pitch. Stretch = fill both axes, Custom = your Scale % and Move X/Y in pt (math coordinates: +X right, +Y up; steppers ±1, Shift+arrow ±10, drag/wheel on the chart for coarse moves — dragging switches to Custom). Opacity is its own field; Flip X / Flip Y mirror the image. Centre & Fit restores the centred Fit. Pin gaps in the Pins section line the rows up with a board photo's contacts.",
     "Function Sets": "<b>Function Sets</b> — colour groups you define; legend is built from sets actually used. Click centre to edit, drag to reorder legend, left ⧉ duplicate, right × remove. A set in use shows a plain lock and cannot be removed until its blocks are gone; the broom in the title bar cleans up all unused sets at once (asks first).",
     Pins: "<b>Pins</b> — one row per pin, blocks in definition order.<br>Centre click edit · drag move · left ⧉ duplicate · right × remove.<br>Click empty row for cursor · Space = spacer · type = new function.<br>+ add block · ↵ new row (× joins next row) · double-click empty space to add.<br>Badge ears duplicate/remove. Greyed pins exceed the package or have EP off; data is kept.<br>The number cell is the pin's display number — type any text (≤3 chars, empty = unnumbered); duplicates are flagged, not blocked. Pins are grouped Left / Right in chart order. In the + add-block popup, the Gap type (after Newline) adds a gap below that pin's row — it lands on the next pin in the side (a normal row holding Rows + mm settings; cumulative down its side) to line blocks up with a photo's contacts. Shift+Enter on a pin row adds a gap below it too — on the last row of a side it adds a trailing gap at that side's end. Drag a row by its ⠿ grip to reorder within its side; drag a pin row into the other side group to move the pin to that side.",
-    Display: "<b>Display</b> — chart theme, Package Width, fonts (B/I/U), Block Dimension. Layout diagram = chart areas in pt: margins and gaps are the small number boxes, switches show/hide Package, Legend, Spec and Pin Bands, ⇤/⇥ move Package and Legend/Spec. Brand sits in the title row.",
+    Display: "<b>Display</b> — chart theme, Pin Numbers, Package Width, fonts (B/I/U), Block Dimension. Pin Numbers is one style for every package: Circled = number on the lead where a lead exists, circle + leader where there is none; None / Dots / Plain hide or simplify the numbers and reclaim the number column's space. Layout diagram = chart areas in pt: margins and gaps are the small number boxes, switches show/hide Package, Legend, Spec and Pin Bands, ⇤/⇥ move Package and Legend/Spec. Brand sits in the title row.",
     Share: "<b>Share</b> — the link is the file; nothing is stored on a server. Editor link opens editable, read-only link opens distraction-free. JSON reopens with Open JSON or drag-drop. With an IC image, a downscaled copy rides in the link while the whole link stays under 16,000 characters (Auto picks the largest that fits); when it cannot fit, a warning shows and the link goes out without the image — the JSON always keeps the full image. Verify against the datasheet.",
   };
   const pop = $("infoPop");

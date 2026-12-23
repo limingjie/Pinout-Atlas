@@ -6,9 +6,9 @@
     "source": "",
     "license": "CC0-1.0",
     "notes": "",
+    "family": "ch32v003",
     "layer": "Verified",
-    "vendor": "wch",
-    "family": "ch32v003"
+    "vendor": "wch"
   },
   "part": "CH32V003F4P6",
   "subtitle": "",
@@ -27,7 +27,8 @@
     "footprint": true,
     "legend": true,
     "spec": true,
-    "pinBands": true
+    "pinBands": true,
+    "pinNums": "circled"
   },
   "style": {
     "chipW": 150,

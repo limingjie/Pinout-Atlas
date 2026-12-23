@@ -6,9 +6,9 @@
     "source": "",
     "license": "CC0-1.0",
     "notes": "",
+    "family": "examples",
     "layer": "Examples",
-    "vendor": "generic",
-    "family": "examples"
+    "vendor": "generic"
   },
   "part": "EXAMPLE",
   "subtitle": "",
@@ -19,14 +19,15 @@
     "SOP-8"
   ],
   "logo": "",
-  "spec": "Generic example \u2014 edit anything, or open an example above",
+  "spec": "Generic example — edit anything, or open an example above",
   "view": "full",
   "ep": false,
   "display": {
     "footprint": true,
     "legend": true,
     "spec": true,
-    "pinBands": true
+    "pinBands": true,
+    "pinNums": "circled"
   },
   "style": {
     "chipW": 150,

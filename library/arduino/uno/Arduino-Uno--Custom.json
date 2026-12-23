@@ -70,7 +70,8 @@
     "footprint": true,
     "legend": true,
     "spec": true,
-    "pinBands": true
+    "pinBands": true,
+    "pinNums": "circled"
   },
   "style": {
     "chipW": 150,

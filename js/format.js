@@ -30,6 +30,10 @@ export const headerPreset = pitch => HEADER_PRESETS[String(pitch)] ||
   { head: +(pitch*.25).toFixed(2), slot: +(pitch*.28).toFixed(2), stripW: pitch,
     stripH: 2.5, post: 6.0, socketH: 8.5 };
 export const CUSTOM_AUTO_KEYS = ["bodyW", "bodyL", "span", "pitch", "lead"];
+// Pin number styles (Display > Pin Numbers, one option for every
+// package type): "circled" is the original rendering (number on the
+// lead where a lead exists, circle + leader where there is none).
+export const PIN_NUM_STYLES = ["circled", "none", "dots", "plain"];
 // Number-field text handling (2026-12-23): ONE tolerant parser for
 // every decimal input in the editor. The old handlers parsed with
 // +value || 0 on every keystroke and the sync functions rewrote the
@@ -589,6 +593,7 @@ export function canonicalizeState(input) {
     showFootprint: bool(input.showFootprint, "showFootprint", true),
     showLegend: bool(input.showLegend, "showLegend", true),
     showPinBands: bool(input.showPinBands, "showPinBands", true),
+    pinNums: PIN_NUM_STYLES.includes(input.pinNums) ? input.pinNums : "circled",
     style, sets, pins, meta, image,
   };
   if (pkgCustom) state.pkgCustom = pkgCustom;
@@ -630,7 +635,7 @@ export function toJsonV1(input) {
     part: s.part, subtitle: s.subtitle, pkg: s.pkg, pkgCustom: s.pkgCustom ?? null,
     marking: s.marking, logo: s.logo, spec: s.spec, view: s.view, ep: s.ep,
     display: { footprint: s.showFootprint, legend: s.showLegend,
-      spec: s.style.showSpec, pinBands: s.showPinBands },
+      spec: s.style.showSpec, pinBands: s.showPinBands, pinNums: s.pinNums },
     style: {
       chipW: s.style.chipW, chipH: s.style.chipH,
       leadColor: s.style.leadColor, pkgColor: s.style.pkgColor,
@@ -667,7 +672,7 @@ export function fromJsonV1(obj) {
     fail([`Unsupported Pinout Atlas JSON version ${obj.version}. This version of the site opens version 1.`]);
   unknownKeys(obj, ["format", "version", "meta", "part", "subtitle", "pkg", "pkgCustom",
     "marking", "logo", "spec", "view", "ep", "display", "style", "sets", "pins", "sideOrder", "gapEnd", "image"], "JSON", errs);
-  unknownKeys(obj.display, ["footprint", "legend", "spec", "pinBands", "gndPad", "brand"], "display", errs);
+  unknownKeys(obj.display, ["footprint", "legend", "spec", "pinBands", "pinNums", "gndPad", "brand"], "display", errs);
   unknownKeys(obj.style, ["chipW", "chipH", "leadColor", "pkgColor", "markingColor", "silkRot",
     "fonts", "fontSizes", "bold", "italic", "underline", "footPos", "legendPos", "footW", "spacing", "chartTheme"], "style", errs);
   unknownKeys(obj.style?.fonts, FONT_KEYS, "style.fonts", errs);
@@ -709,6 +714,7 @@ export function fromJsonV1(obj) {
     marking: obj.marking, logo: obj.logo, spec: obj.spec, view: obj.view,
     ep: obj.ep, meta: obj.meta,
     showFootprint: d.footprint, showLegend: d.legend, showPinBands: d.pinBands,
+    pinNums: d.pinNums,
     showGndPad: d.gndPad, // legacy gndPad merges into ep; legacy brand ignored (always on)
     style: {
       chipW: st.chipW, chipH: st.chipH, leadColor: st.leadColor,

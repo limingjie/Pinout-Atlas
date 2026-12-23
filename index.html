@@ -147,6 +147,10 @@ if(new URLSearchParams(location.search).get("view")==="readonly"||(localStorage.
         </button>
         <div id="themeMenu" role="listbox" aria-label="Chart Theme" hidden></div>
       </div>
+      <h3>Pin Numbers</h3>
+      <div class="ctlIndent"><div class="segCtl" id="pinNumsSeg">
+        <button type="button" data-pin-nums="circled">Circled</button><button type="button" data-pin-nums="none">None</button><button type="button" data-pin-nums="dots">Dots</button><button type="button" data-pin-nums="plain">Plain</button>
+      </div></div>
       <h3>Layout (pt)</h3>
       <div class="layoutChart">
         <input class="sp posT" type="number" min="0" step="5" data-sp="top" value="50" aria-label="Top Margin (pt)"><input class="sp posB" type="number" min="0" step="5" data-sp="bottom" value="50" aria-label="Bottom Margin (pt)">

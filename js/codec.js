@@ -20,6 +20,9 @@
 // [[pinIndex, [[rows, pt], ...]], ...] — independent extra gap
 // rows before a pin (duplicated gap cards; the chart sums them
 // with the pin's main gap, see effGap in data.js).
+// Slot 21 (appended 2026-12-23 pin number styles, omitted when
+// "circled" so default links stay byte-identical): pinNums index
+// into PIN_NUM_STYLES — 1 none, 2 dots, 3 plain.
 // Slot 20 (appended 2026-12-23 gap mm conversion, omitted when
 // no gap exists): gapMm = [gapExtras, gapSetExtras, gapEndPair,
 // gapListExtras] — the four gap carriers with their fine offset
@@ -78,7 +81,7 @@
 // DEFAULT_SETS order, package ids, color names and custom-package
 // type order are frozen wire vocabulary — append only (see data.js).
 import { DEFAULT_SETS } from "./data.js";
-import { canonicalizeState, SPACING_KEYS, DEFAULT_SPACING, CUSTOM_PKG_TYPES, CUSTOM_AUTO_KEYS } from "./format.js";
+import { canonicalizeState, SPACING_KEYS, DEFAULT_SPACING, CUSTOM_PKG_TYPES, CUSTOM_AUTO_KEYS, PIN_NUM_STYLES } from "./format.js";
 import { THEMES } from "./themes.js";
 
 const b64url = buf => {
@@ -226,6 +229,11 @@ export function pack(input) {
                 gapEndMm,
                 gapListMmExtras.length ? gapListMmExtras : 0]);
   }
+  // Slot 21: pin number style (omitted when "circled", the default).
+  if (state.pinNums && state.pinNums !== "circled") {
+    while (tuple.length < 21) tuple.push(tuple.length === 12 ? "" : 0);
+    tuple.push(PIN_NUM_STYLES.indexOf(state.pinNums));
+  }
   return tuple;
 }
 
@@ -233,8 +241,9 @@ const bad = msg => { throw new Error(`This share link is damaged or uses unsuppo
 const isNum = v => typeof v === "number" && Number.isFinite(v);
 
 export function unpack(a) {
-  if (!Array.isArray(a) || a.length < 11 || a.length > 21) bad("tuple length");
-  const [part, pkg, marking, logo, spec, view, style, flags, setsRaw, pkgCustomRaw, pinsRaw, pinNumbers, subtitle, imageRaw, pinExtras, imageExt, sideOrderRaw, gapSetRaw, gapEndRaw, gapListRaw, gapMmRaw] = a;
+  if (!Array.isArray(a) || a.length < 11 || a.length > 22) bad("tuple length");
+  const [part, pkg, marking, logo, spec, view, style, flags, setsRaw, pkgCustomRaw, pinsRaw, pinNumbers, subtitle, imageRaw, pinExtras, imageExt, sideOrderRaw, gapSetRaw, gapEndRaw, gapListRaw, gapMmRaw, pinNumsRaw] = a;
+  if (pinNumsRaw != null && ![0, 1, 2, 3].includes(pinNumsRaw)) bad("pin number style");
   if (subtitle != null && typeof subtitle !== "string") bad("subtitle");
   if (typeof part !== "string" || typeof pkg !== "string" ||
       !Array.isArray(marking) || marking.some(x => typeof x !== "string") ||
@@ -520,6 +529,7 @@ export function unpack(a) {
     // legacy bit 4 (hideGndPad) merges into ep via canonicalizeState
     showGndPad: !(flags & 4), showPinBands: !(flags & 8),
     ep: !!(flags & 16), // bit 32 (old hideBrand) ignored: brand always on
+    pinNums: PIN_NUM_STYLES[pinNumsRaw || 0],
     sets, pkgCustom, pins, image, sideOrder, gapEnd,
   });
 }

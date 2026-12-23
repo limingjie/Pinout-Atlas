@@ -6,9 +6,9 @@
     "source": "",
     "license": "CC0-1.0",
     "notes": "",
+    "family": "ch55x",
     "layer": "Verified",
-    "vendor": "wch",
-    "family": "ch55x"
+    "vendor": "wch"
   },
   "part": "CH552/4E",
   "subtitle": "",
@@ -25,7 +25,8 @@
     "footprint": true,
     "legend": true,
     "spec": true,
-    "pinBands": true
+    "pinBands": true,
+    "pinNums": "circled"
   },
   "style": {
     "chipW": 150,

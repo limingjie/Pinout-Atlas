@@ -573,6 +573,20 @@ export function renderSVG(state, opts = {}) {
   // inside the IC body.
   const isImg = state.pkg === "Custom" && state.pkgCustom?.type === "IMG";
   const isQFN = pkg.sides === 4 || ["QFN","QFP"].includes(pkg.id);
+  // Pin number style (Display > Pin Numbers): ONE switch for every
+  // package type. "circled" is the original rendering — the number
+  // sits ON the lead where a lead exists (2-sided stubs, no extra
+  // space), and only where there is no lead (perimeter fanout,
+  // headers, Image parts) does it take the circle + leader in its
+  // own slot. The other styles drop the glyphs AND reclaim that
+  // slot: layout below is computed from the style, so None/Dots
+  // shrink the fanout zone / number column instead of leaving it
+  // empty. Plain keeps a standard 76 slot for the bare number where
+  // the number stood off the body; on a lead it is the number as-is.
+  const pinNums = ["none", "dots", "plain"].includes(state.pinNums)
+    ? state.pinNums : "circled";
+  const numDot = (x, y, fill = THEME.muted) =>
+    `<circle cx="${x}" cy="${y}" r="7" fill="${fill}"/>`;
   const active = activePins(state);
   const numbered = active.filter(p => p.n !== 0);
   const half = Math.ceil(numbered.length / 2);
@@ -800,7 +814,7 @@ export function renderSVG(state, opts = {}) {
   // line crosses or reverses. Clearances grow monotonically with
   // stubW (discs only move away from the body and each other), so a
   // binary search finds the minimum.
-  const stubW = !isQFN ? 76 : (() => {
+  let stubW = !isQFN ? 76 : (() => {
     const cap = Math.max(180, qfnSd * 22);
     const midY0 = (pairTop[0] + bodyBottom) / 2, R = pkgW / 2;
     const V = [[W/2-R, midY0], [W/2, midY0+R], [W/2+R, midY0], [W/2, midY0-R]];
@@ -851,6 +865,17 @@ export function renderSVG(state, opts = {}) {
       if (clear(mid)) hi = mid; else lo = mid + 1; }
     return lo;
   })();
+  // Pin number styles reclaim the number slot (see pinNums above):
+  // off the body, the slot exists only to hold the circle + leader
+  // (Circled) or the bare number (Plain, standard 76). None/Dots
+  // need no slot — the dot sits on the pin's own contact point — so
+  // the slot collapses to one gap (14) and bands/body close up.
+  // On-lead 2-sided packages keep 76 in every style: the stub IS
+  // the lead, and the number never took extra space there.
+  if (isQFN || hdr || isImg) {
+    if (pinNums === "none" || pinNums === "dots") stubW = 14;
+    else if (pinNums === "plain" && isQFN) stubW = 76;
+  }
   let bandEndL = pkgX - stubW;
   let badge0 = bandEndL - BADGE_R - GAP; // badge-to-stub gap = every other gap
   let fn0 = badgeReserve
@@ -1058,6 +1083,19 @@ export function renderSVG(state, opts = {}) {
       // no anchor dots or leader lines anywhere.)
       const ax = hdr.rows === 1 ? W / 2
         : pkgX + pkgW * (side === "L" ? 0.25 : 0.75), ay = ly;
+      if (pinNums !== "circled") {
+        // No circle, no leader: Plain = the bare number where the
+        // circle stood; Dots = a dot on the cell itself; None =
+        // nothing (the number slot is already reclaimed above).
+        const lbl = pinLabel(pin);
+        if (lbl && pinNums === "dots") leaderOut.push(numDot(ax, ay));
+        else if (lbl && pinNums === "plain") {
+          const nx = side === "L" ? bandEndL + 38 : W - bandEndL - 38;
+          const pl = REDACT() && pin.n % 2 === 0 ? "█" : lbl;
+          leaderOut.push(`<text x="${nx}" y="${(ly + labelFs(pl, 28) * .36).toFixed(1)}" text-anchor="middle" font-family="${FONT}" font-size="${labelFs(pl, 28)}" fill="${THEME.ink}">${esc(pl)}</text>`);
+        }
+        return { top, lines };
+      }
       const nx = side === "L" ? bandEndL + 38 : W - bandEndL - 38;
       const bendX = side === "L" ? Math.min(ax, nx + Math.abs(ly - ay))
                                  : Math.max(ax, nx - Math.abs(ly - ay));
@@ -1084,6 +1122,15 @@ export function renderSVG(state, opts = {}) {
       const bendX = side === "L" ? ex - Math.abs(ly - ey) : ex + Math.abs(ly - ey);
       const pts = `${nx},${ly} ${bendX.toFixed(0)},${ly} ${ex.toFixed(0)},${ey.toFixed(0)}`;
       const pLabel = REDACT() && pin.n % 2 === 0 ? "█" : pinLabel(pin);
+      if (pinNums !== "circled") {
+        // No fanout: Plain = the bare number in the (standard 76)
+        // number column; Dots = a dot on the pad point itself;
+        // None = nothing, and the fanout zone is already reclaimed.
+        if (pinLabel(pin) && pinNums === "dots") leaderOut.push(numDot(ex, ey));
+        else if (pinLabel(pin) && pinNums === "plain")
+          leaderOut.push(`<text x="${nx}" y="${(ly+labelFs(pLabel, 28)*.36).toFixed(1)}" text-anchor="middle" font-family="${FONT}" font-size="${labelFs(pLabel, 28)}" fill="${REDACT() && pin.n % 2 === 0 ? "#fff" : THEME.ink}">${esc(pLabel)}</text>`);
+        return { top, lines };
+      }
       out.push(`<polyline points="${pts}" fill="none" stroke="${THEME.muted}" stroke-width="2.5"/>` +
         `<circle cx="${nx}" cy="${ly}" r="24" fill="${REDACT() && pin.n % 2 === 0 ? "#111" : THEME.bg}" stroke="${THEME.muted}" stroke-width="2"/>` +
         `<text x="${nx}" y="${(ly+labelFs(pLabel, 28)*.36).toFixed(1)}" text-anchor="middle" font-family="${FONT}" font-size="${labelFs(pLabel, 28)}" fill="${REDACT() && pin.n % 2 === 0 ? "#fff" : THEME.ink}">${esc(pLabel)}</text>`);
@@ -1103,20 +1150,34 @@ export function renderSVG(state, opts = {}) {
       const ex = side === "L" ? pkgX : pkgX + pkgW, ey = ly;
       const bendX = side === "L" ? ex - Math.abs(ly - ey) : ex + Math.abs(ly - ey);
       const pts = `${nx},${ly} ${bendX.toFixed(0)},${ly} ${ex.toFixed(0)},${ey.toFixed(0)}`;
+      if (pinNums !== "circled") {
+        // No leader: Plain = the bare number where the circle
+        // stood; Dots = a dot on the pin's row position at the
+        // area edge (the point the leader used to land on); None =
+        // nothing, and the number column is already reclaimed.
+        if (lbl && pinNums === "dots") leaderOut.push(numDot(ex, ey));
+        else if (lbl && pinNums === "plain")
+          leaderOut.push(`<text x="${nx}" y="${(ly+labelFs(lbl, 28)*.36).toFixed(1)}" text-anchor="middle" font-family="${FONT}" font-size="${labelFs(lbl, 28)}" fill="${REDACT() && pin.n % 2 === 0 ? "#fff" : THEME.ink}">${esc(lbl)}</text>`);
+        return { top, lines };
+      }
       leaderOut.push(`<polyline points="${pts}" fill="none" stroke="${THEME.muted}" stroke-width="2.5"/>` +
         `<circle cx="${nx}" cy="${ly}" r="24" fill="${REDACT() && pin.n % 2 === 0 ? "#111" : THEME.bg}" stroke="${THEME.muted}" stroke-width="2"/>` +
         `<text x="${nx}" y="${(ly+labelFs(lbl, 28)*.36).toFixed(1)}" text-anchor="middle" font-family="${FONT}" font-size="${labelFs(lbl, 28)}" fill="${REDACT() && pin.n % 2 === 0 ? "#fff" : THEME.ink}">${esc(lbl)}</text>`);
       return { top, lines };
     }
     // Normal packages: stub + number drawn with the pin (the
-    // Image-type branch above already returned).
+    // Image-type branch above already returned). The number sits
+    // ON the lead in every style that shows one — Circled and
+    // Plain are the same here (a lead has no circle); Dots puts a
+    // dot on the stub instead; None leaves the bare lead.
     const sink = out;
+    const stubGlyph = pinNums === "none" ? ""
+      : pinNums === "dots" ? (lbl ? numDot(side === "L" ? bandEndL + stubW / 2 : pkgX + pkgW + stubW / 2, ly, "#111") : "")
+      : `<text x="${(side === "L" ? bandEndL + stubW / 2 : pkgX + pkgW + stubW / 2).toFixed(0)}" y="${(ly+lfs*.36).toFixed(1)}" text-anchor="middle" font-family="${FONT}" font-size="${lfs}" fill="#111">${esc(lbl)}</text>`;
     if (side === "L")
-      sink.push(`<rect x="${bandEndL.toFixed(0)}" y="${ly-stubH/2}" width="${stubW}" height="${stubH}" fill="${THEME.lead || leadFill(state)}"/>` +
-        `<text x="${(bandEndL+stubW/2).toFixed(0)}" y="${(ly+lfs*.36).toFixed(1)}" text-anchor="middle" font-family="${FONT}" font-size="${lfs}" fill="#111">${esc(lbl)}</text>`);
+      sink.push(`<rect x="${bandEndL.toFixed(0)}" y="${ly-stubH/2}" width="${stubW}" height="${stubH}" fill="${THEME.lead || leadFill(state)}"/>` + stubGlyph);
     else
-      sink.push(`<rect x="${(pkgX+pkgW).toFixed(0)}" y="${ly-stubH/2}" width="${stubW}" height="${stubH}" fill="${THEME.lead || leadFill(state)}"/>` +
-        `<text x="${(pkgX+pkgW+stubW/2).toFixed(0)}" y="${(ly+lfs*.36).toFixed(1)}" text-anchor="middle" font-family="${FONT}" font-size="${lfs}" fill="#111">${esc(lbl)}</text>`); }
+      sink.push(`<rect x="${(pkgX+pkgW).toFixed(0)}" y="${ly-stubH/2}" width="${stubW}" height="${stubH}" fill="${THEME.lead || leadFill(state)}"/>` + stubGlyph); }
     return { top, lines };
   };
   const leaderOut = [];
@@ -1211,9 +1272,16 @@ export function renderSVG(state, opts = {}) {
   if (gndBottom) {
     const midY0 = pkgBot + LINE_H / 2; // centre of the connector row
     const lbl0 = pinLabel(gndBottom), lfs0 = labelFs(lbl0, 30);
-    out.push(`<line data-pin0-line="1" x1="${W/2}" y1="${pkgBot}" x2="${W/2}" y2="${gndBandTop.toFixed(0)}" stroke="${THEME.muted}" stroke-width="2.5"/>` +
-      `<circle data-pin0-circle="1" cx="${W/2}" cy="${midY0.toFixed(1)}" r="24" fill="${THEME.bg}" stroke="${THEME.muted}" stroke-width="2"/>` +
-      `<text x="${W/2}" y="${(midY0 + lfs0*.36).toFixed(1)}" text-anchor="middle" font-family="${FONT}" font-size="${lfs0}" fill="${THEME.ink}">${esc(lbl0)}</text>`);
+    // Pin 0 follows the same pin-number style as every other pin:
+    // Circled = circle + number on the connector line; Plain = the
+    // bare number; Dots = a dot on the line; None = the line only.
+    const glyph0 = pinNums === "circled"
+      ? `<circle data-pin0-circle="1" cx="${W/2}" cy="${midY0.toFixed(1)}" r="24" fill="${THEME.bg}" stroke="${THEME.muted}" stroke-width="2"/>` +
+        `<text x="${W/2}" y="${(midY0 + lfs0*.36).toFixed(1)}" text-anchor="middle" font-family="${FONT}" font-size="${lfs0}" fill="${THEME.ink}">${esc(lbl0)}</text>`
+      : pinNums === "dots" ? (lbl0 ? numDot(W / 2, midY0) : "")
+      : pinNums === "plain" ? `<text x="${W/2}" y="${(midY0 + lfs0*.36).toFixed(1)}" text-anchor="middle" font-family="${FONT}" font-size="${lfs0}" fill="${THEME.ink}">${esc(lbl0)}</text>`
+      : "";
+    out.push(`<line data-pin0-line="1" x1="${W/2}" y1="${pkgBot}" x2="${W/2}" y2="${gndBandTop.toFixed(0)}" stroke="${THEME.muted}" stroke-width="2.5"/>` + glyph0);
   }
   if (showFoot)
     out.push(`<g transform="translate(${footX} ${footY.toFixed(1)}) scale(${footK})">` +
