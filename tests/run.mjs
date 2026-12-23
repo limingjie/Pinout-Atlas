@@ -1958,7 +1958,7 @@ await test("bundle: Image Overlay is its own section (out of Package)", () => {
     imgSec.includes('id="imgFitSeg"') && imgSec.includes('id="imgFlipXBtn"') &&
     imgSec.includes('id="imgFlipYBtn"') && imgSec.includes('id="imgCentreBtn"') &&
     imgSec.includes('id="hdrImgChip"'),
-    "Overlay section: filename + Browse + x, Fit seg, title-bar Flip X/Y + Centre, summary chip");
+    "Overlay section: filename + Browse + x, Fit seg, title-bar Flip X/Y, summary chip");
   assert(!html.includes("imgModeSeg") && !js.includes("data-img-mode"),
     "Mode control removed — image mode is implicit (IC = overlay, Image type = area)");
   assert(js.includes('"Image Overlay": "<b>Image Overlay</b>') &&
@@ -2775,14 +2775,14 @@ await test("bundle: overlay 45-degree Fit bbox + Custom stretch ratio + title-ba
   assert(imgSec.includes('id="imgStretchRow"') && imgSec.includes('id="imgScaleYPct"'),
     "Stretch Y row in Custom");
   assert(imgSec.includes('id="imgFlipXBtn"') && imgSec.includes('id="imgFlipYBtn"') &&
-    imgSec.includes('id="imgCentreBtn"') && imgSec.includes('class="hdrOpts"'),
-    "Flip X / Flip Y / Centre are title-bar circle buttons");
+    imgSec.includes('class="hdrOpts"'),
+    "Flip X / Flip Y are title-bar circle buttons (Centre moved to the Move row, Item E)");
   assert(!imgSec.includes('id="imgReset"') && !imgSec.includes('id="imgFlipX"') &&
     !imgSec.includes("Centre &amp; Fit"), "bottom Centre & Fit button + Flip checkboxes removed");
   assert(app.includes('$("imgFlipXBtn").addEventListener("click"') &&
     app.includes('$("imgCentreBtn").addEventListener("click"') &&
     app.includes("offsetX: 0, offsetY: 0, ptX: 0, ptY: 0 }); });"),
-    "title-bar buttons wired (Centre = Move 0, scale kept)");
+    "image buttons wired (Centre = Move 0, scale kept)");
   assert(css.includes(".hdrCircle.on{"), "title-bar toggle has a clear active state");
 });
 
@@ -3378,6 +3378,51 @@ await test("bundle: phone header — brand + all controls on row 1, title/spec f
     css.includes("button.navBtn{height:34px;min-width:34px;padding:0 7px;") &&
     css.includes("button.navLabel{font-weight:600;padding:0 9px}"),
     "desktop header rules unchanged (all trims are inside the <=600px query)");
+});
+
+await test("item E: overlay control refinements — shared row spacing, Centre in Move row, slider steppers", () => {
+  const html = fs.readFileSync(new URL("../index.html", import.meta.url), "utf8");
+  const css = fs.readFileSync(new URL("../css/style.css", import.meta.url), "utf8");
+  const app = fs.readFileSync(new URL("../js/app.js", import.meta.url), "utf8");
+  const imgSec = html.slice(html.indexOf('stepTitle">Image Overlay'),
+    html.indexOf('stepTitle">Function Sets'));
+  const summary = imgSec.slice(0, imgSec.indexOf("</summary>"));
+  // 1. ONE shared spacing value: --rowGap 10px drives the section
+  // direct-child margin AND the nested row stacks (overlay, header
+  // config, custom package) — no overlay-only spacing rule.
+  assert(css.includes(":root{--ctlMax:400px;--rowGap:10px}") &&
+    css.includes("details.step>*:not(summary){margin:0 0 var(--rowGap)!important}") &&
+    css.includes("#imageCfg,#imgControls,#headerCfg{display:flex;flex-direction:column;gap:var(--rowGap)}") &&
+    css.includes("#customPkg{display:flex;flex-direction:column;gap:var(--rowGap)}"),
+    "shared --rowGap:10px for section children + every nested control-row stack");
+  // 2. Centre is part of the Move control: inside the Move row,
+  // gone from the title bar; Flip X / Flip Y stay in the title bar.
+  assert(!summary.includes("imgCentreBtn") &&
+    summary.includes('id="imgFlipXBtn"') && summary.includes('id="imgFlipYBtn"'),
+    "title bar keeps Flip X / Flip Y only — Centre is gone from it");
+  const moveRow = imgSec.slice(imgSec.indexOf('id="imgMoveRow"'),
+    imgSec.indexOf('id="imgMoveHint"'));
+  assert(moveRow.includes('id="imgCentreBtn"') && moveRow.includes('id="imgPtX"') &&
+    moveRow.includes('id="imgPtY"') && moveRow.includes("imgMoveWrap"),
+    "Centre button sits in the Move row beside the X/Y fields");
+  assert(app.includes('$("imgCentreBtn").addEventListener("click"') &&
+    app.includes("offsetX: 0, offsetY: 0, ptX: 0, ptY: 0 }); });"),
+    "Centre still resets Move to 0 (scale / stretch kept)");
+  // 3. Fine steppers: one reusable pattern, − / + at both ends of
+  // the Scale AND Stretch Y sliders, stepping exactly 1 percent.
+  for (const id of ["imgScaleMinus", "imgScalePlus", "imgScaleYMinus", "imgScaleYPlus"])
+    assert(imgSec.includes(`id="${id}"`) && imgSec.includes('class="sliderStep"'),
+      `stepper ${id} present with the shared .sliderStep pattern`);
+  const scaleRow = imgSec.slice(imgSec.indexOf('id="imgScaleRow"'), imgSec.indexOf('id="imgStretchRow"'));
+  assert(scaleRow.indexOf("imgScaleMinus") < scaleRow.indexOf("imgScaleRange") &&
+    scaleRow.indexOf("imgScaleRange") < scaleRow.indexOf("imgScalePlus"),
+    "Scale steppers flank the slider (left −, right +)");
+  assert.equal(app.split("function bindPctSteppers(").length - 1, 1,
+    "bindPctSteppers is defined exactly once (one reusable pattern)");
+  assert(app.includes('bindPctSteppers("imgScaleMinus", "imgScalePlus"') &&
+    app.includes('bindPctSteppers("imgScaleYMinus", "imgScaleYPlus"') &&
+    app.includes("Math.min(400, Math.max(10, Math.round((cur + dir) * 10) / 10))"),
+    "both sliders use the shared stepper helper, 1-percent step, 10..400 clamp");
 });
 
 console.log(`\n${passed} passed, ${failed} failed`);

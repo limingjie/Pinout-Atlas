@@ -434,7 +434,7 @@ button,.fileBtn{font-size:12.5px;padding:5px 10px;border-radius:5px}
 details.step{padding:8px!important}
 details.step summary{padding:0!important;margin:0!important}
 details.step[open] summary{margin-bottom:8px!important}
-details.step>*:not(summary){margin:0 0 8px!important}
+details.step>*:not(summary){margin:0 0 var(--rowGap)!important}
 details.step>*:last-child{margin-bottom:0!important}
 /* Unified section headers (2026-12-22, prototypes section-headers-exact
    + section-header-collapsed-expanded, user "ship it"): collapsed =
@@ -841,7 +841,7 @@ select:focus-visible,#themeSelectBtn:focus-visible,.popSetBtn:focus-visible{outl
 .numCtl .tag{display:grid;place-items:center;flex:none;width:42px;padding-left:4px;color:var(--muted);font-size:10px;font-weight:600;letter-spacing:.02em;box-sizing:border-box}
 .customSeg .numCtl .unit{width:22px;border-left:none;font-size:11px}
 .customSeg .numCtl input{padding-left:2px}
-#customPkg{display:flex;flex-direction:column;gap:6px}
+#customPkg{display:flex;flex-direction:column;gap:var(--rowGap)}
 #customPkg[hidden]{display:none!important}
 .sizeBlock{display:flex;flex-direction:column;gap:2px}
 .sizeLabel{font-weight:700;font-size:13px}
@@ -950,7 +950,7 @@ html[data-theme="dark"] #tip{background:#0d1117;border:1px solid #30363d}
 
 /* Bundle 2026-12-22 late: shared max width, unified dropdown handle,
    header-style Package Width / Block Dimension, nav ellipsis priority. */
-:root{--ctlMax:400px}
+:root{--ctlMax:400px;--rowGap:10px}
 .segRow,.fontRow{grid-template-columns:60px minmax(0,var(--ctlMax))}
 .pkgPreviewRow{max-width:calc(var(--ctlMax) + 68px);padding-left:68px;box-sizing:border-box}
 .ctlIndent{padding-left:68px;max-width:calc(var(--ctlMax) + 68px);box-sizing:border-box} /* padding: step>* margin !important kills margin-left */
@@ -1063,7 +1063,7 @@ button.tog.autoSw{gap:3px;vertical-align:-5px}
 .pinsNum .customLabels{grid-template-columns:1fr}
 #hdrNumberingSeg{grid-template-columns:1fr 1fr}
 #hdrNumberingSeg button.on{background:#111;color:#fff}
-.derived{margin:8px 0 0 68px;color:var(--muted);font-size:11.5px}
+.derived{margin:0 0 0 68px;color:var(--muted);font-size:11.5px}
 /* Marking colour greyed out for headers (no body to print on) */
 .colorZone.off{opacity:.42;cursor:not-allowed;
   background:repeating-linear-gradient(45deg,var(--card),var(--card) 6px,var(--hover) 6px,var(--hover) 12px)}
@@ -1082,7 +1082,7 @@ button.tog.autoSw{gap:3px;vertical-align:-5px}
 /* Two-column variants of the labelled custom-field rows */
 .customLabels.cols2{grid-template-columns:1fr 1fr}
 .customSeg.cols2{grid-template-columns:1fr 1fr}
-.imgMoveHint{margin:2px 0 6px 68px;font-size:11.5px}
+.imgMoveHint{margin:0 0 0 68px;font-size:11.5px}
 /* Greyed-out custom fields (Image type: Lead + Span are ignored) */
 #customPkg .dimOff{opacity:.45}
 #customPkg .dimOff input{pointer-events:none}
@@ -1163,6 +1163,29 @@ button.tog.autoSw{gap:3px;vertical-align:-5px}
 .dupHint{color:#b26a00;font-size:12px;padding:4px 2px}
 .imgScaleWrap{display:flex;align-items:center;gap:8px;max-width:calc(var(--ctlMax) + 68px)}
 .imgScaleWrap input[type=range]{flex:1;min-width:0}
+/* Item E (2026-12-23): ONE shared vertical spacing for control rows
+   everywhere in the panel — --rowGap (10px, :root above). Section
+   direct children already space by it (the details.step>* margin);
+   the nested row stacks (Image Overlay, the header config, the
+   custom-package fields) are flex columns with the same gap, and
+   their children carry no vertical margins of their own, so the
+   measured gap between any two control rows is --rowGap in every
+   section. No overlay-only spacing exists. */
+#imageCfg,#imgControls,#headerCfg{display:flex;flex-direction:column;gap:var(--rowGap)}
+#imageCfg>*,#imgControls>*,#headerCfg>*{margin-top:0;margin-bottom:0}
+#imgNote{margin:0}
+/* Slider with fine steppers (Item E): one reusable pattern — a
+   26px − button at the left end and a 26px + button at the right
+   end of the range input (Scale and Stretch Y in Image Overlay). */
+.sliderStep{flex:none;width:26px;height:26px;padding:0;display:grid;place-items:center;
+  border:1px solid var(--line);border-radius:6px;background:var(--card);color:var(--ink);
+  cursor:pointer;font-size:16px;line-height:1}
+.sliderStep:hover{background:var(--hover)}
+/* Move row (Item E): the Centre button is part of the Move control,
+   bottom-aligned beside the X/Y fields (its labels sit above them). */
+.imgMoveWrap{display:flex;align-items:flex-end;gap:8px;min-width:0}
+.imgMoveWrap .customWrap{flex:1;min-width:0}
+.imgMoveWrap #imgCentreBtn{flex:none}
 .imgBtnRow{display:flex;gap:8px;margin:6px 0 0 68px}
 .imgAlign{border-radius:6px;padding:8px 10px;font-size:12.5px;line-height:1.6;
   background:#f1f8e9;border:1px solid #aed581;margin-top:8px;color:#263238}
