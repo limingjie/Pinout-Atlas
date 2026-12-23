@@ -1691,6 +1691,12 @@ await test("bundle: unified popups — one shell, labels everywhere, one selecti
     js.includes("popCustomRow") && !js.includes("…or define a custom set") &&
     !js.includes("Add predefined sets, or create a custom one:"),
     "custom set: plain input + preview chip, no painted field, no '…or' line");
+  // the preview chip must actually be VISIBLE: the row's input rule
+  // outranks .blockPopup .plainInput (flex:none;width:100%), else the
+  // chip is pushed outside the popup (the lost-preview bug)
+  assert(css.includes(".blockPopup .popCustomRow .plainInput{flex:1 1 auto") &&
+    js.includes('chipPrev.querySelector(".chipLabel")'),
+    "custom set preview chip visible in the popup, label text paints live");
   // dropdown items carry the same highlight box; selected = track + white box
   assert(css.includes(".popSetItem.on .popHl{background:var(--card)") &&
     !css.includes(".popSetItem.on{background:#e3ecfa"),

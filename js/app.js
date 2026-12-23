@@ -596,7 +596,8 @@ function openLibraryPopup(anchor) {
     chipPrev.appendChild(chipLabel("CUSTOM"));
     const paint = () => {
       chipPrev.style.background = draft.bg; chipPrev.style.color = draft.fg;
-      chipPrev.textContent = input.value.trim() || "CUSTOM";
+      chipPrev.querySelector(".chipLabel").textContent =
+        input.value.trim() || "CUSTOM";
     };
     input.addEventListener("input", paint);
     customRow.append(input, chipPrev);
