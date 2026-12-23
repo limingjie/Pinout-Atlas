@@ -2104,6 +2104,56 @@ await test("bundle: gap duplicate simplification (independent gapList entries)",
     "no duplicate path merges into the following pin or the trailing gap");
 });
 
+await test("bundle: gaps on headers — header columns use the unified side/gap path", () => {
+  // 2026-12-23 (user): "Gap should work on every package, including
+  // headers" + "the render to the pin row and gap should be always
+  // consistent for any type of package". Header columns are sides of
+  // the one side model (chartSides/headerColumns): the renderer must
+  // NOT exclude headers from gapMode, and the body cells must sit at
+  // the pins' per-side lead Ys, not a rigid leadY(r) grid.
+  const rjs = fs.readFileSync(new URL("../js/render.js", import.meta.url), "utf8");
+  assert(rjs.includes("const gapMode = !isQFN;"),
+    "gapMode excludes only the QFN diamond, headers included");
+  const leadMap = svg => Object.fromEntries(
+    (svg.match(/data-lead-y="([^"]*)"/)[1]).split(",").map(s => s.split(":").map(Number)));
+  const expectShift = (state, pinN, gap, label) => {
+    const before = leadMap(renderSVG(state));
+    const s2 = structuredClone(state);
+    s2.pins.find(p => p.n === pinN).gap = gap;
+    const after = leadMap(renderSVG(s2));
+    const sides = chartSides({ header: s2.pkgCustom?.header || null },
+      s2.pins.filter(p => p.n !== 0), s2.sideOrder);
+    const affected = new Set();
+    for (const arr of [sides.left, sides.right]) {
+      const i = arr.findIndex(p => p && p.n === pinN);
+      if (i >= 0) arr.slice(i).forEach(p => p && affected.add(p.n));
+    }
+    const shift = gap.rows * 84 + gap.pt; // pair pitch 84 at defaults
+    for (const [n, y] of Object.entries(before))
+      assert.equal(after[n] - y, affected.has(+n) ? shift : 0,
+        `${label}: pin ${n} shifts by its side's gap only`);
+  };
+  const pi = () => canonicalizeState(structuredClone(byPart("Raspberry Pi GPIO Pinout")));
+  expectShift(pi(), 9, { rows: 1, pt: 17 }, "HDR-2x20 odd-even, left column gap");
+  expectShift(pi(), 20, { rows: 1, pt: 17 }, "HDR-2x20 odd-even, right column gap");
+  expectShift(pi(), 5, { rows: 3, pt: 21 }, "HDR-2x20, 3 rows + 21 pt gap");
+  // identical spacing math as a DIP part carrying the same gap
+  expectShift(canonicalizeState(structuredClone(byPart("74HC00"))),
+    9, { rows: 1, pt: 17 }, "DIP-14 control, same gap");
+  // sequential numbering + 1xN keep working through the same path
+  const seq = pi(); seq.pkgCustom.header.numbering = "sequential";
+  expectShift(canonicalizeState(seq), 25, { rows: 2, pt: 0 }, "HDR-2x20 sequential");
+  const one = pi();
+  one.pkgCustom.header = { ...one.pkgCustom.header, rows: 1, positions: 8 };
+  one.pkgCustom.pins = 8; one.pins = one.pins.slice(0, 8);
+  expectShift(canonicalizeState(one), 5, { rows: 1, pt: 17 }, "HDR-1x8");
+  // trailing gap extends a header chart like any other side
+  const t = pi(), h0 = +renderSVG(t).match(/height="([\d.]+)"/)[1];
+  t.gapEnd = [{ rows: 2, pt: 0 }, { rows: 0, pt: 0 }];
+  assert.equal(+renderSVG(t).match(/height="([\d.]+)"/)[1] - h0, 168,
+    "gapEnd on a header column extends the chart by 2 pitches");
+});
+
 await test("bundle: Image type mm area + no leads, implicit mode, fit/flip rework", async () => {
   const js = fs.readFileSync(new URL("../js/app.js", import.meta.url), "utf8");
   const html = fs.readFileSync(new URL("../index.html", import.meta.url), "utf8");

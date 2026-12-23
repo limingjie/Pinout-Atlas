@@ -662,9 +662,14 @@ export function renderSVG(state, opts = {}) {
   // cumulative gap offset (rows x pair pitch + pt). The effective gap
   // before a pin is the package built-in gap (pkgGap, e.g. SOT-23-3's
   // middle pin) plus the user's pin.gap — same mechanism, no
-  // per-package behaviour. QFN diamond and header grids keep their
-  // own geometry; user gaps stay in the data there.
-  const gapMode = !isQFN && !hdr;
+  // per-package behaviour. Header columns are sides of the same
+  // model (chartSides/headerColumns in data.js): header pins, bands,
+  // leaders and body cells all take the per-side geometry below, so
+  // a gap in a header column renders exactly like a gap on any other
+  // side (2026-12-23: gaps must work on headers too — one path, not
+  // a header patch). Only the QFN diamond keeps its own geometry;
+  // user gaps stay in the data there.
+  const gapMode = !isQFN;
   const sideTop = { L: [], R: [] }, sideLead = { L: [], R: [] };
   { let y = SP.top + titleFs * 0.72 + subtitleExtra + SP.titleGap - chipInset;
     const y0 = y;
@@ -1142,8 +1147,17 @@ export function renderSVG(state, opts = {}) {
     // each cell. Female = Pin Socket; slot = the opening only.
     let cells = "";
     const cellW = pkgW / hdr.rows, post = Math.min(cellW, LINE_H) * 0.42;
+    // Cells are per pin, not a rigid grid: each post/slot sits in
+    // its column at the pin's own lead Y from the unified side
+    // geometry (sideLead = pair grid + that side's cumulative gap
+    // offset) — the same Y the pin's leader line lands on, so a gap
+    // in either header column moves its cells with its pins. With
+    // no gaps this is exactly the old grid (same order, same Ys).
     for (let r = 0; r < hdr.positions; r++) for (let c = 0; c < hdr.rows; c++) {
-      const cx = pkgX + cellW * (c + 0.5), cy = leadY(r);
+      const side = hdr.rows === 1 || c === 1 ? "R" : "L";
+      if (!(side === "L" ? left : right)[r]) continue; // no pin, no post
+      const cx = pkgX + cellW * (c + 0.5),
+            cy = gapMode ? sideLead[side][r] : leadY(r);
       cells += hdr.kind === "socket"
         ? `<rect x="${cx-post/2}" y="${cy-post/2}" width="${post}" height="${post}" fill="#111" stroke="${THEME.lead || leadFill(state)}" stroke-width="4"/>`
         : `<rect x="${cx-post/2}" y="${cy-post/2}" width="${post}" height="${post}" fill="${THEME.lead || leadFill(state)}" stroke="#8a6d1f" stroke-width="2"/>`;
