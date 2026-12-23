@@ -1319,8 +1319,10 @@ await test("bundle: always all sets, popup chips, multi-select, sticky, outside 
   const css = fs.readFileSync(new URL("../css/style.css", import.meta.url), "utf8");
   assert(js.includes("always show all function sets") &&
     !js.includes("if (!used.has(set.name) && i !== selectedSet) return;"), "all sets shown");
-  assert(js.includes('b.className = "setChip popSet"') &&
-    css.includes(".popSetMenu{width:348px"), "dropdown chips are setChip blocks");
+  assert(js.includes('item.className = "popSetItem"') &&
+    js.includes('chip.className = "setChip"') &&
+    css.includes(".blockPopup .popSetMenu{width:118px"),
+    "dropdown items are real setChip blocks (plain list since the final popup bundle)");
   assert(js.includes("Add ${chosen.size} Set") && js.includes("libAdded") &&
     !js.includes("if (have.has(s.name)) continue;"), "multi-select, added dimmed not filtered");
   assert(js.includes("lastUsedSet = cat") && js.includes('"ArrowDown"') &&
@@ -1438,6 +1440,35 @@ await test("bundle: pin gaps, custom numbers, precise image, link copy, popup fi
     css.includes(".popSetBtn .ddHandle{border-left-color:var(--line)}") &&
     !css.includes(".colorCaret{width:22px"),
     "group labels, set popup 288px, unified handle, dead rule gone");
+});
+
+await test("bundle: final func popup — plain dropdown, live demo, even highlight", () => {
+  const js = fs.readFileSync(new URL("../js/app.js", import.meta.url), "utf8");
+  const css = fs.readFileSync(new URL("../css/style.css", import.meta.url), "utf8");
+  assert(js.includes('item.className = "popSetItem"') &&
+    js.includes("Plain dropdown shell") &&
+    !js.includes("setBtn.style.background"),
+    "set dropdown is a plain shell; menu items are the real set blocks");
+  assert(js.includes('samples.function.textContent = txt || "FUNC"') &&
+    js.includes('samples.badge.textContent = (txt || "IO").slice(0, 2).toUpperCase()') &&
+    js.includes("2px dashed ${s.bg}"),
+    "samples are a live demo of text + set (+ remap outline)");
+  assert(!js.includes("input.style.background = s.bg") &&
+    js.includes('input.className = "plainInput"'),
+    "text input stays plain, never painted with set colours");
+  assert(js.includes('e.key === "Tab"') && js.includes("Hidden-gem keyboard"),
+    "Tab/Shift+Tab cycles type, no hint text");
+  assert(css.includes(".popHl{display:flex") && css.includes("padding:4px") &&
+    css.includes(".popType.on .popHl{background:var(--card)") &&
+    css.includes("0 0 0 1px rgba(20,30,45,.06)"),
+    "even highlight: uniform 4px box, card-white + soft shadow");
+  assert(css.includes(".popSample.tNewline{width:22px;height:22px") &&
+    css.includes(".popSample.tSpacer{width:52px;height:22px") &&
+    css.includes(".blockPopup .popSetWrap{flex:0 0 118px"),
+    "newline square at function height, spacer 52 wide, dropdown fixed 118px");
+  assert(css.includes(".blockPopup.setPopup{width:288px") &&
+    css.includes(".popDone{background:var(--btn)"),
+    "set popup shares the language: plain input class + primary Done");
 });
 
 console.log(`\n${passed} passed, ${failed} failed`);

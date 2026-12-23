@@ -1009,3 +1009,40 @@ html[data-theme="dark"] #tip{background:#0d1117;border:1px solid #30363d}
   text-transform:uppercase;color:var(--muted);margin-top:3px}
 .blockPopup.setPopup{width:288px}
 .colorWrap .sw{cursor:pointer}
+
+/* Final func popup (prototypes func-popup-plain-dropdown +
+   func-popup-even-highlight): plain dropdown shell with real set
+   blocks as items, plain text input, live-demo samples, EVEN
+   highlight (uniform 4px box). Set popup shares the language. */
+.blockPopup .popTypes{padding:5px;gap:4px;border-radius:9px}
+.blockPopup .popType{padding:0;border:none;background:transparent}
+.blockPopup .popType.on{background:transparent;border-color:transparent;box-shadow:none}
+.popHl{display:flex;align-items:center;justify-content:center;padding:4px;border-radius:8px}
+.blockPopup .popType.on .popHl{background:var(--card);
+  box-shadow:0 1px 4px rgba(20,30,45,.25),0 0 0 1px rgba(20,30,45,.06)}
+.popSample.tSpacer{width:52px;height:22px;border:1.5px dashed #9aa6b2;color:transparent;
+  background:repeating-linear-gradient(45deg,transparent,transparent 5px,rgba(120,135,150,.10) 5px,rgba(120,135,150,.10) 10px)}
+.popSample.tComment{width:68px;height:22px;background:#f6f8fa;border:1.5px solid #b9c2cc;
+  color:#39434e;font-size:11px;font-weight:400}
+.popSample.tNewline{width:22px;height:22px}
+.popField{display:flex;flex-direction:column;gap:4px}
+.popField.grow{flex:1;min-width:0}
+.popField>label{font-size:10px;letter-spacing:.05em;text-transform:uppercase;
+  color:var(--muted);font-weight:600}
+.blockPopup .plainInput{height:30px;border:1px solid var(--line);border-radius:7px;
+  background:var(--card);color:var(--ink);font-size:13px;font-family:inherit;
+  font-weight:400;padding:0 9px;text-align:left;flex:none;min-width:0;width:100%}
+.blockPopup .popSetWrap{flex:0 0 118px;width:118px}
+.blockPopup .popSetBtn{background:var(--card);color:var(--ink);height:30px;min-height:30px;
+  border:1px solid var(--line);border-radius:7px;font-size:13px;font-weight:400;padding:0 0 0 9px}
+.blockPopup .popSetMenu{width:118px;display:block;padding:5px;border-radius:8px;
+  top:calc(100% + 4px);grid-template-columns:none;gap:0;max-height:264px}
+.blockPopup .popSetMenu[hidden]{display:none}
+.popSetItem{display:flex;align-items:center;justify-content:center;padding:4px 0;
+  border-radius:6px;cursor:pointer}
+.popSetItem:hover{background:var(--hover)}
+.popSetItem.on{background:#e3ecfa;box-shadow:inset 0 0 0 1px #b9cff2}
+:root[data-theme="dark"] .popSetItem.on{background:#22344d;box-shadow:inset 0 0 0 1px #3d5a80}
+.blockPopup .popDel{border-color:var(--line)}
+.popDone{background:var(--btn);color:var(--btnInk);border-color:var(--btn);font-weight:600}
+.colorCtl{border-radius:7px}

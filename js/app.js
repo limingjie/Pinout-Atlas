@@ -458,6 +458,7 @@ function openSetPopup(i, anchor, isNew) {
     pop.classList.add("setPopup"); // narrower than the block popup
     const preview = document.createElement("div"); preview.className = "setPreview";
     const input = document.createElement("input"); input.value = cur.name;
+    input.className = "plainInput"; // same plain shell as the block popup
     input.placeholder = "set name";
     const paint = () => {
       preview.style.background = cur.bg; preview.style.color = cur.fg;
@@ -969,18 +970,22 @@ function openBlockPopup(pin, ri, ci, block, anchor, startType, initLabel) {
   let dashed = block?.kind === "r";
   showPopup(anchor, pop => {
     const types = document.createElement("div"); types.className = "popTypes";
-    const SAMPLES = { badge:["IO","tBadge"], badgeSpacer:["␣","tBadgeSpacer"],
-      function:["PA0","tFunction"], spacer:["␣","tSpacer"], comment:["Comment","tComment"], newline:["↵","tNewline"] };
+    const SAMPLES = { badge:["IO","tBadge"], badgeSpacer:["","tBadgeSpacer"],
+      function:["FUNC","tFunction"], spacer:["","tSpacer"], comment:["Comment","tComment"], newline:["↵","tNewline"] };
+    const samples = {}; // live demo: samples update from text + set
+    const typeBtns = {};
     for (const t of ["badge", "badgeSpacer", "function", "spacer", "comment", "newline"]) {
-      // Segmented control (variant D): the button is the segment,
-      // the inner sample keeps the block's true style — it is a live
-      // preview of the block that will be created.
+      // Even highlight: the sample sits in a box with a uniform 4px
+      // pad on every side; the selected type's box turns card-white
+      // with a soft shadow. Samples keep the blocks' true styles.
       const b = document.createElement("button"); b.type = "button";
       b.className = "popType"; b.dataset.type = t;
+      const hl = document.createElement("span"); hl.className = "popHl";
       const sample = document.createElement("span");
       sample.className = "popSample " + SAMPLES[t][1];
       sample.textContent = SAMPLES[t][0];
-      b.appendChild(sample);
+      hl.appendChild(sample); b.appendChild(hl);
+      samples[t] = sample; typeBtns[t] = b;
       b.dataset.tip = t === "badgeSpacer" ? "Badge Spacer" : t[0].toUpperCase() + t.slice(1);
       b.setAttribute("aria-label", b.dataset.tip);
       b.addEventListener("click", () => { type = t; paint(); input.focus(); });
@@ -989,21 +994,25 @@ function openBlockPopup(pin, ri, ci, block, anchor, startType, initLabel) {
     const input = document.createElement("input");
     input.value = initLabel ?? block?.label ?? block?.badge ?? block?.comment ?? "";
     // function-set dropdown (left) + text field (right), one row
+    // Plain dropdown shell (name + chevron, fixed size); the open
+    // menu is a plain list whose items are the real 80x22 set blocks.
     const setWrap = document.createElement("span"); setWrap.className = "popSetWrap";
     const setBtn = document.createElement("button"); setBtn.type = "button";
     setBtn.className = "popSetBtn";
-    const setMenu = document.createElement("span"); setMenu.className = "popSetMenu";
+    setBtn.innerHTML = `<span class="ddLabel"></span><span class="ddHandle" aria-hidden="true">${DD_SVG}</span>`;
+    const setMenu = document.createElement("div"); setMenu.className = "popSetMenu";
     setMenu.hidden = true;
-    { const head = document.createElement("div"); head.className = "popSetCount";
-      head.textContent = `${state.sets.length} sets`; setMenu.appendChild(head); }
     for (const s of state.sets) {
-      const b = document.createElement("button"); b.type = "button";
-      b.className = "setChip popSet"; b.dataset.name = s.name;
-      b.appendChild(chipLabel(s.name));
-      b.style.background = s.bg; b.style.color = s.fg;
-      b.addEventListener("click", () => {
+      const item = document.createElement("div");
+      item.className = "popSetItem"; item.dataset.name = s.name;
+      item.setAttribute("role", "option");
+      const chip = document.createElement("span");
+      chip.className = "setChip"; chip.appendChild(chipLabel(s.name));
+      chip.style.background = s.bg; chip.style.color = s.fg;
+      item.appendChild(chip);
+      item.addEventListener("click", () => {
         cat = s.name; setMenu.hidden = true; paint(); input.focus(); });
-      setMenu.appendChild(b);
+      setMenu.appendChild(item);
     }
     setBtn.addEventListener("click", e => {
       e.stopPropagation(); setMenu.hidden = !setMenu.hidden; });
@@ -1011,36 +1020,42 @@ function openBlockPopup(pin, ri, ci, block, anchor, startType, initLabel) {
       if (!setWrap.contains(e.target)) setMenu.hidden = true; }, true);
     setWrap.append(setBtn, setMenu);
     const editRow = document.createElement("div"); editRow.className = "popEditRow";
-    editRow.append(setWrap, input);
+    const setField = document.createElement("div"); setField.className = "popField";
+    const setLbl = document.createElement("label"); setLbl.textContent = "Function Set";
+    setField.append(setLbl, setWrap);
+    const textField = document.createElement("div"); textField.className = "popField grow";
+    const textLbl = document.createElement("label"); textLbl.textContent = "Text";
+    textField.append(textLbl, input);
+    editRow.append(setField, textField);
     const styleRow = document.createElement("label"); styleRow.className = "popStyle";
     styleRow.innerHTML = `<input type="checkbox" ${dashed ? "checked" : ""}>
       <span>Remapping (dashed)</span>`;
     styleRow.querySelector("input").addEventListener("change", e => {
       dashed = e.target.checked; paint(); });
-    const note = document.createElement("div"); note.className = "muted";
     const paint = () => {
       pop.querySelectorAll(".popType").forEach(el =>
         el.classList.toggle("on", el.dataset.type === type));
-      pop.querySelectorAll(".popSet").forEach(el =>
+      pop.querySelectorAll(".popSetItem").forEach(el =>
         el.classList.toggle("on", el.dataset.name === cat));
-      { const s = setOf(cat); setBtn.innerHTML = `<span class="ddLabel">${cat}</span><span class="ddHandle" aria-hidden="true">${DD_SVG}</span>`;
-        setBtn.style.background = s.bg; setBtn.style.color = s.fg; }
-      setWrap.style.display = (type === "comment" || type === "spacer" || type === "badgeSpacer" || type === "newline") ? "none" : "";
+      setBtn.querySelector(".ddLabel").textContent = cat; // plain shell
+      // live demo samples: text + set drive the function/badge/
+      // comment samples; remap shows as a dashed outline on the
+      // function sample. The text input itself stays plain.
+      const s = setOf(cat), txt = input.value.trim();
+      samples.function.textContent = txt || "FUNC";
+      samples.function.style.background = s.bg;
+      samples.function.style.color = s.fg;
+      samples.function.style.outline = dashed ? `2px dashed ${s.bg}` : "none";
+      samples.badge.textContent = (txt || "IO").slice(0, 2).toUpperCase();
+      samples.badge.style.background = s.bg;
+      samples.badge.style.color = s.fg;
+      samples.comment.textContent = txt || "Comment";
+      setField.style.display = (type === "comment" || type === "spacer" || type === "badgeSpacer" || type === "newline") ? "none" : "";
       styleRow.style.display = type === "function" ? "" : "none";
-      note.textContent = type === "badge" ? "Circle at the beginning of the row."
-        : type === "comment" ? "Longer text at the end of the row."
-        : type === "spacer" ? "Empty slot, holds one block position for alignment."
-        : type === "badgeSpacer" ? "Empty badge slot — place badges flexibly." : "";
       editRow.style.display = (type === "spacer" || type === "badgeSpacer" || type === "newline") ? "none" : "";
       input.placeholder = type === "badge" ? "IO, A, 5V, P, G…"
         : type === "comment" ? "2.7-5.5V" : "label, e.g. T2CH3_";
-      input.className = "blockInput"
-        + (type === "function" && dashed ? " remap" : "");
-      if (type === "function" || type === "badge") { const s = setOf(cat);
-        input.style.background = s.bg; input.style.color = s.fg;
-        input.style.border = ""; }
-      else { input.style.background = "#fff"; input.style.color = "#555";
-        input.style.border = "1.5px dashed #b0bec5"; }
+      input.className = "plainInput";
       positionPopup();
     };
     const foot = document.createElement("div"); foot.className = "popFoot";
@@ -1087,10 +1102,10 @@ function openBlockPopup(pin, ri, ci, block, anchor, startType, initLabel) {
       if (!input.value.trim()) return false; // nothing typed: plain close
       commit(false); return true;
     };
-    foot.append(note, styleRow);
+    foot.append(styleRow);
     if (block) {
       const del = document.createElement("button"); del.type = "button";
-      del.className = "popDel"; del.textContent = "Delete";
+      del.className = "popDel popDelRight"; del.textContent = "Delete";
       del.addEventListener("click", () => {
         pin.rows[ri].splice(ci, 1); closePopup(); buildPins(); render(); });
       foot.appendChild(del);
@@ -1100,18 +1115,44 @@ function openBlockPopup(pin, ri, ci, block, anchor, startType, initLabel) {
     done.addEventListener("click", () => commit(!block));
     foot.appendChild(done);
     input.addEventListener("input", paint);
+    // Hidden-gem keyboard (no hint text anywhere): Tab / Shift+Tab
+    // cycles the block type, ArrowUp/Down switches function set.
+    // Spacer/badgeSpacer/newline hide the text row, which would
+    // strand focus — so the type buttons carry the same keys, and
+    // cycling hands focus to whichever control stays visible.
+    const cycleType = dir => {
+      const order = ["badge", "badgeSpacer", "function", "spacer", "comment", "newline"];
+      const i = order.indexOf(type);
+      type = order[(i + dir + order.length) % order.length];
+      paint();
+      if (editRow.style.display === "none") typeBtns[type].focus();
+      else input.focus();
+    };
+    const cycleSet = dir => {
+      const names = state.sets.map(s => s.name);
+      cat = names[(names.indexOf(cat) + dir + names.length) % names.length];
+      paint();
+    };
     input.addEventListener("keydown", e => {
       e.stopPropagation();
-      if (e.key === "Enter") { e.preventDefault(); commit(false); } // Enter closes; Space = add next
+      if (e.key === "Tab") { e.preventDefault(); cycleType(e.shiftKey ? -1 : 1); }
+      else if (e.key === "Enter") { e.preventDefault(); commit(false); } // Enter closes; Space = add next
       else if (e.key === " " && type === "function" && !block) {
         e.preventDefault(); commit(true); }
       if ((e.key === "ArrowDown" || e.key === "ArrowUp") &&
           (type === "function" || type === "badge")) { e.preventDefault();
-        const names = state.sets.map(s => s.name);
-        cat = names[(names.indexOf(cat) + (e.key === "ArrowDown" ? 1 : -1) + names.length) % names.length];
-        paint(); } // Tab stays normal focus movement
+        cycleSet(e.key === "ArrowDown" ? 1 : -1); }
       if (e.key === "Escape") closePopup();
     });
+    for (const b of Object.values(typeBtns))
+      b.addEventListener("keydown", e => {
+        if (e.key === "Tab") { e.preventDefault(); e.stopPropagation();
+          cycleType(e.shiftKey ? -1 : 1); }
+        else if ((e.key === "ArrowDown" || e.key === "ArrowUp") &&
+            (type === "function" || type === "badge")) { e.preventDefault();
+          e.stopPropagation(); cycleSet(e.key === "ArrowDown" ? 1 : -1); }
+        else if (e.key === "Escape") { e.stopPropagation(); closePopup(); }
+      });
     pop.append(types, editRow, foot);
     paint();
   });
