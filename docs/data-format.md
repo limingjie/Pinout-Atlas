@@ -167,7 +167,7 @@ Rules:
   extra keys are allowed inside `meta` only. Unknown fields anywhere
   else are rejected as likely typos.
 - `pkgCustom` is an object only when `pkg` is `"Custom"`, else `null`.
-  Custom types: SOIC/DIP/QFN/SOT/QFP/HDR (pin header/socket: `pkgCustom.header` rows 1/2, positions, pitch, kind header|socket, numbering odd-even|sequential, head/slot/strip dimensions; female = Pin Socket, slot = opening only; 3+ rows not supported) and IMG (image area: for this type only, `bodyW`/`bodyL` are chart units (pt) — the pinout chart's body area is exactly `bodyL` pt tall × `bodyW` pt wide — `lead`/`span` are ignored and no leads are drawn anywhere; only `pitch` derives via Auto); `auto` may list pitch/lead/bodyW/bodyL/span (per-field Auto, custom only). Board-style custom parts may set `pkgCustom.sidePins` = [[left pin numbers in chart order], [right pin numbers in chart order]] — the same unified side model as catalogue packages (catalogue asymmetric packages carry `sidePins` + built-in `pkgGap` rows in js/data.js instead of slot arrays); offsets always come from pin gaps. Library files add `meta.layer` (Examples/Verified/Community), vendor, family; data CC0-1.0.
+  Custom types: SOIC/DIP/QFN/SOT/QFP/HDR (pin header/socket: `pkgCustom.header` rows 1/2, positions, pitch, kind header|socket, numbering odd-even|sequential, head/slot/strip dimensions; female = Pin Socket, slot = opening only; 3+ rows not supported) and IMG (image area: `bodyW`/`bodyL`/`pitch` are the board's real dimensions in mm; the chart scales them by ONE factor k (pt per mm) = pair pitch ÷ pitch, so the pitch defines the pin row height and the body area is `bodyL` × k pt tall × `bodyW` × k pt wide with the same k as the rows — `lead`/`span` are ignored and no leads are drawn anywhere; only `pitch` derives via Auto; the body is transparent by default — an IMG part whose input never picked a package colour canonicalizes to `pkgColor: "Transparent"`, an explicit colour is respected); `auto` may list pitch/lead/bodyW/bodyL/span (per-field Auto, custom only). Board-style custom parts may set `pkgCustom.sidePins` = [[left pin numbers in chart order], [right pin numbers in chart order]] — the same unified side model as catalogue packages (catalogue asymmetric packages carry `sidePins` + built-in `pkgGap` rows in js/data.js instead of slot arrays); offsets always come from pin gaps. Library files add `meta.layer` (Examples/Verified/Community), vendor, family; data CC0-1.0.
   `footW: null` and `fontSizes.silk: null` mean auto.
 - Blocks are exactly one of function `{label, cat, kind?}` (`kind:"r"`
   = remapping), badge `{badge, cat}`, comment `{comment}`, spacer
@@ -194,9 +194,10 @@ Rules:
   contain → fit, or custom when a real transform is stored;
   cover → custom. On an Image part the pins stay in the normal
   left/right rows and the photo is lined up with pin `gap`s +
-  Scale/Move only — no anchor dots, no leader lines, and NO
-  leads: the Image type draws no lead stubs, its pin numbers are
-  plain text beside the area, and Lead/Span are ignored.
+  Scale/Move only — no anchor dots, and NO leads: the Image type
+  draws no lead stubs; its pin numbers use the QFP fanout style
+  (number in a circle at the band edge, leader line to the pin's
+  row position on the area edge), and Lead/Span are ignored.
   `anchors`, `showNumbers` and `leaders` are accepted for old
   files but unused. `ptX`/`ptY` are a precise move in chart
   units (pt) in MATH coordinates — +X right, +Y up (the renderer

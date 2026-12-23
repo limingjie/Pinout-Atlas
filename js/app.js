@@ -65,13 +65,19 @@ const COLOR_ZONES = [["leadColor", LEAD_COLORS, "leadColor", "Silver", "Lead Col
                      ["markingColor", MARKING_COLORS, "markingColor", "Auto", "Marking Color"]];
 const dotBg = (colors, name) => name === "Auto"
   ? "linear-gradient(135deg,#111 50%,#fff 50%)"
+  : colors[name] === "none"
+    ? "repeating-conic-gradient(#c9d2d9 0% 25%, #ffffff 0% 50%) 0 0/8px 8px"
   : colors[name] === "url(#leadGrad)"
     ? "linear-gradient(180deg,#f6e27a,#d4af37 45%,#aa771c 55%,#f6e27a)"
     : colors[name];
 function syncColorZones() {
   for (const [id, colors, key, def, label] of COLOR_ZONES) {
     const btn = $(id); if (!btn) continue;
-    const name = state.style?.[key] || def;
+    // Image type with no explicit package colour: the body is
+    // transparent (the photo is the body) — show the truth.
+    const name = key === "pkgColor" && !state.style?.[key] &&
+        state.pkgCustom?.type === "IMG" ? "Transparent"
+      : state.style?.[key] || def;
     btn.dataset.value = name;
     btn.dataset.tip = `${label}: ${name}`;
     btn.innerHTML = `<span class="colorDot" style="background:${dotBg(colors, name)}"></span>` +
@@ -260,9 +266,7 @@ function render() {
   }
   $("pkgPreview").innerHTML = renderPackagePreview(state);
   const p = state.pkg === "Custom" && state.pkgCustom
-    ? { body: state.pkgCustom.type === "IMG"
-          ? `${state.pkgCustom.bodyW} × ${state.pkgCustom.bodyL} pt`
-          : `${state.pkgCustom.bodyW} × ${state.pkgCustom.bodyL} mm`,
+    ? { body: `${state.pkgCustom.bodyW} × ${state.pkgCustom.bodyL} mm`,
         span:`${state.pkgCustom.span} mm`, pitch:`${state.pkgCustom.pitch} mm`,
         lead:`${state.pkgCustom.lead} mm`, aliases:[],
         header: state.pkgCustom.header || null }
@@ -2088,11 +2092,13 @@ const CP_FAMILY = { SOIC:{bodyW:3.9,span:6.0,margin:0.3,pitch:1.27,lead:0.45},
   QFN:{bodyW:4,span:4,margin:0.6,pitch:0.4,lead:0.2},
   SOT:{bodyW:1.6,span:2.8,margin:0.5,pitch:0.95,lead:0.4},
   QFP:{bodyW:10,span:12,margin:0.3,pitch:0.5,lead:0.22},
-  // Image type: bodyW/bodyL are the image area in PT (Width x
-  // Length), span mirrors bodyW (unused — no leads), pitch stays
-  // mm (the board's real pin pitch, drives row geometry only
-  // through the pin count), lead unused.
-  IMG:{bodyW:300,bodyL:450,span:300,margin:2.5,pitch:2.54,lead:0.64} };
+  // Image type: bodyW/bodyL/pitch are the board's real dimensions
+  // in mm (Width x Length, pitch = the real pin pitch). The chart
+  // scales them by one factor k = pair pitch / pitch, so pitch
+  // defines the pin row height and the area follows the same
+  // scale. Span mirrors bodyW (unused — no leads), lead unused.
+  // Defaults: a 50 x 70 mm board at the standard 2.54 pitch.
+  IMG:{bodyW:50,bodyL:70,span:50,margin:2.5,pitch:2.54,lead:0.64} };
 const snapPins = (n, type) => ["QFN","QFP"].includes(type)
   ? Math.max(8, Math.round(n / 4) * 4) : Math.max(4, Math.round(n / 2) * 2);
 const CP_AUTO_KEYS = ["pitch","lead","bodyL","bodyW","span"];
@@ -2114,9 +2120,9 @@ function cpAuto() {
   c.auto = c.auto || ["bodyW","bodyL","span"];
   const isImg = c.type === "IMG";
   // Image type: only Pitch DERIVES. The other Auto keys fall back
-  // to the family defaults (Length = the 450 pt default, not the
-  // row-length formula) — that is what Reset All to Auto restores;
-  // typing in a field removes its key, as everywhere else.
+  // to the family defaults (Length = the 70 mm board default, not
+  // the row-length formula) — that is what Reset All to Auto
+  // restores; typing in a field removes its key, as everywhere else.
   for (const k of c.auto) if (k in auto)
     c[k] = isImg && k === "bodyL" ? CP_FAMILY.IMG.bodyL : auto[k];
   $("cpWarn").textContent = !isImg && c.bodyL < rowLen
@@ -2128,7 +2134,7 @@ function cpAuto() {
     b.setAttribute("aria-pressed", String(on));
     b.disabled = isImg && k !== "pitch";
     b.dataset.tip = on ? `${k} derived automatically — click for Manual`
-      : `Auto would be ${auto[k]} ${isImg && (k === "bodyW" || k === "bodyL") ? "pt" : "mm"} — click to use Auto`;
+      : `Auto would be ${auto[k]} mm — click to use Auto`;
   });
 }
 function syncCustomPkg() {
@@ -2145,11 +2151,17 @@ function syncCustomPkg() {
       state.pkgCustom.pitch = f.pitch; state.pkgCustom.lead = f.lead;
       state.pkgCustom.auto = [...CP_AUTO_KEYS];
       if (shape === "IMG") {
-        // Switching TO Image: Length/Width become the pt image
-        // area (fresh defaults), only Pitch stays derivable.
+        // Switching TO Image: Length/Width become the board's real
+        // size in mm (fresh defaults), only Pitch stays derivable.
+        // The body defaults to Transparent (the photo is the body)
+        // when no package colour was explicitly picked.
         state.pkgCustom.bodyW = f.bodyW; state.pkgCustom.bodyL = f.bodyL;
         state.pkgCustom.span = f.span;
         state.pkgCustom.auto = ["pitch"];
+        if (!state.style?.pkgColor || state.style.pkgColor === "Black") {
+          state.style = state.style || {};
+          state.style.pkgColor = "Transparent";
+        }
       }
       state.pkgCustom.pins = snapPins(state.pkgCustom.pins, shape);
       resizePins(state.pkgCustom.pins);
@@ -2167,6 +2179,12 @@ function syncCustomPkg() {
       const p = pkgById(prevPkg || "SOP-8"), _n = s => parseFloat(String(s).match(/[\d.]+/)?.[0] || 0);
       const nums = String(p.body).match(/[\d.]+/g).map(Number);
       const seedType = ({DIP:"DIP",QFN:"QFN",SOT:"SOT",LQFP:"QFP",TQFP:"QFP",Header:"HDR",Image:"IMG"})[$("pkgType").value] || "SOIC";
+      if (seedType === "IMG" &&
+          (!state.style?.pkgColor || state.style.pkgColor === "Black")) {
+        // Image seed: body Transparent by default (photo = body).
+        state.style = state.style || {};
+        state.style.pkgColor = "Transparent";
+      }
       state.pkgCustom = seedType === "IMG"
         ? { pins: p.pins, type: "IMG",
             bodyW: CP_FAMILY.IMG.bodyW, bodyL: CP_FAMILY.IMG.bodyL,
@@ -2188,11 +2206,15 @@ function syncCustomPkg() {
     $("cpPitch").value = state.pkgCustom.pitch;
     $("cpLead").value = state.pkgCustom.lead;
     syncImgFields(state.pkgCustom.type === "IMG");
+    // Switching to Image may have defaulted the package colour to
+    // Transparent above — refresh the colour zones to match.
+    syncColorZones();
   }
 }
 /* Image type field state: Lead + Span are greyed out (disabled,
-   values ignored — there are no leads), and Length/Width switch
-   from mm to PT (they define the image area in chart units).
+   values ignored — there are no leads). Length/Width/Pitch stay
+   in mm for every type: for Image they are the board's real
+   dimensions, and pitch defines the pin row height (one scale).
    Everything reverses for the IC types. */
 function syncImgFields(isImg) {
   for (const id of ["cpLead", "cpSpan"]) {
@@ -2203,14 +2225,6 @@ function syncImgFields(isImg) {
       .forEach(b => b.disabled = isImg);
     document.querySelector(`[data-auto-key="${id === "cpLead" ? "lead" : "span"}"]`)
       ?.parentElement?.classList.toggle("dimOff", isImg);
-  }
-  for (const id of ["cpBodyL", "cpBodyW"]) {
-    const inp = $(id);
-    inp.step = isImg ? 1 : 0.1;
-    const unit = inp.closest(".numCtl")?.querySelector(".unit");
-    if (unit) unit.textContent = isImg ? "pt" : "mm";
-    inp.setAttribute("aria-label",
-      (id === "cpBodyL" ? "Body Length" : "Body Width") + (isImg ? " (pt)" : " (mm)"));
   }
 }
 
@@ -3081,8 +3095,8 @@ $("copyReadOnly").addEventListener("click", copyReadOnlyLink);
 {
   const HELP = {
     Part: "<b>Part</b> — name is the chart title, subtitle sits under it (empty = no space). Marking is silkscreen on the body, one line each; ↻ rotates it. Spec is the strip under the pinout.",
-    Package: "<b>Package</b> — type + package, preview, then Lead / Package / Marking colors (Marking Auto = white, black on White). Custom = your own Pins / Body sizes in mm; the title-bar Auto button resets every custom field to its derived value. The Image type is the exception: Length / Width are the image area in pt and Lead / Span are greyed out (an image area has no leads). Exposed pad is toggled in Pins (EP).",
-    "Image Overlay": "<b>Image Overlay</b> — an image on the part; there is no mode to pick: on an IC package it is an overlay clipped inside the body (transparent artwork — own silkscreen / internal structure); on the Image package type it fills the area defined by Length × Width (pt) in the Package section. Fit = largest size inside the area keeping the ratio, Stretch = fill both axes, Custom = your Scale % and Move X/Y in pt (math coordinates: +X right, +Y up; steppers ±1, Shift+arrow ±10, drag/wheel on the chart for coarse moves — dragging switches to Custom). Opacity is its own field; Flip X / Flip Y mirror the image. Centre & Fit restores the centred Fit. Pin gaps in the Pins section line the rows up with a board photo's contacts.",
+    Package: "<b>Package</b> — type + package, preview, then Lead / Package / Marking colors (Marking Auto = white, black on White). Custom = your own Pins / Body sizes in mm; the title-bar Auto button resets every custom field to its derived value. The Image type: Length / Width are the board's real size in mm and Pitch (mm) defines the pin row height — one scale for the rows and the image area — while Lead / Span are greyed out (an image area has no leads) and the body is Transparent unless you pick a colour (the photo is the body). Exposed pad is toggled in Pins (EP).",
+    "Image Overlay": "<b>Image Overlay</b> — an image on the part; there is no mode to pick: on an IC package it is an overlay clipped inside the body (transparent artwork — own silkscreen / internal structure); on the Image package type it fills the area defined by Length × Width (mm, scaled by the pitch) in the Package section. Fit = largest size inside the area keeping the ratio, Stretch = fill both axes, Custom = your Scale % and Move X/Y in pt (math coordinates: +X right, +Y up; steppers ±1, Shift+arrow ±10, drag/wheel on the chart for coarse moves — dragging switches to Custom). Opacity is its own field; Flip X / Flip Y mirror the image. Centre & Fit restores the centred Fit. Pin gaps in the Pins section line the rows up with a board photo's contacts.",
     "Function Sets": "<b>Function Sets</b> — colour groups you define; legend is built from sets actually used. Click centre to edit, drag to reorder legend, left ⧉ duplicate, right × remove. A set in use shows a plain lock and cannot be removed until its blocks are gone; the broom in the title bar cleans up all unused sets at once (asks first).",
     Pins: "<b>Pins</b> — one row per pin, blocks in definition order.<br>Centre click edit · drag move · left ⧉ duplicate · right × remove.<br>Click empty row for cursor · Space = spacer · type = new function.<br>+ add block · ↵ new row (× joins next row) · double-click empty space to add.<br>Badge ears duplicate/remove. Greyed pins exceed the package or have EP off; data is kept.<br>The number cell is the pin's display number — type any text (≤3 chars, empty = unnumbered); duplicates are flagged, not blocked. Pins are grouped Left / Right in chart order. In the + add-block popup, the Gap type (after Newline) adds a gap below that pin's row — it lands on the next pin in the side (a normal row holding Rows + pt settings; cumulative down its side) to line blocks up with a photo's contacts. Shift+Enter on a pin row adds a gap below it too — on the last row of a side it adds a trailing gap at that side's end. Drag a row by its ⠿ grip to reorder within its side; drag a pin row into the other side group to move the pin to that side.",
     Display: "<b>Display</b> — chart theme, Package Width, fonts (B/I/U), Block Dimension. Layout diagram = chart areas in pt: margins and gaps are the small number boxes, switches show/hide Package, Legend, Spec and Pin Bands, ⇤/⇥ move Package and Legend/Spec. Brand sits in the title row.",

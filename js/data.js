@@ -113,7 +113,10 @@ export const LEAD_COLORS = {
   "Warm silver":"#c9bfae", "Copper":"#b87333" };
 export const PKG_COLORS = {
   "Black":"#111111", "Charcoal":"#2b2b2b", "Dark blue":"#1a237e",
-  "Dark green":"#1b3a2a", "White":"#f5f5f5" };
+  "Dark green":"#1b3a2a", "White":"#f5f5f5",
+  // No body fill at all (SVG fill "none") — the default for the
+  // Image package type, whose photo IS the body; pickable anywhere.
+  "Transparent":"none" };
 // Marking (silkscreen + pin-1 dot) colour. Auto preserves the historic
 // behaviour exactly: white, black on a White package. Explicit choices
 // override; themes with their own body colour still win in render.js.

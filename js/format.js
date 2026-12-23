@@ -499,6 +499,12 @@ export function canonicalizeState(input) {
     style, sets, pins, meta, image,
   };
   if (pkgCustom) state.pkgCustom = pkgCustom;
+  // Image type: the body is TRANSPARENT by default (the photo IS
+  // the body) — when the input never picked a package colour, the
+  // canonical default for an IMG part is "Transparent", not
+  // "Black". An explicit colour (incl. "Black") is respected.
+  if (pkgCustom?.type === "IMG" && input.style?.pkgColor == null)
+    state.style.pkgColor = "Transparent";
   if (sideOrder) state.sideOrder = sideOrder;
   if (gapEnd) state.gapEnd = gapEnd;
   if (state.ep && !epAvailable(state) && !pins.some(p => p.n === 0))

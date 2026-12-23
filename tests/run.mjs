@@ -1411,8 +1411,15 @@ await test("bundle: valign, rotate/DIP/QFN silk, QFP dims, asymmetric, image, he
   assert.equal(ard.image.mode, "replace");
   assert(!Object.keys(ard.image.anchors || {}).length, "arduino: no anchors");
   assert(!renderSVG(ard).includes("data-anchor"), "no anchor dots in chart");
-  assert(!/<polyline[^>]*stroke-width="2.5"/.test(renderSVG(ard)),
-    "no leader lines in chart (brand glyph polyline is not a leader)");
+  { // Image-type pin numbers are QFP-style: circled numbers at the
+    // band edge with leader lines to the area edge (2026-12-23) —
+    // one circle + one leader per pin, no plain-text stub numbers.
+    const ardSvg = renderSVG(ard);
+    assert.equal((ardSvg.match(/<circle cx="[\d.-]+" cy="[\d.-]+" r="24"/g) || []).length, 32,
+      "arduino: 32 circled pin numbers (QFP style)");
+    assert.equal((ardSvg.match(/<polyline points="[^"]*" fill="none" stroke="[^"]*" stroke-width="2.5"\/>/g) || []).length, 32,
+      "arduino: 32 leader lines to the area edge");
+  }
   assert.deepEqual(ard.pkgCustom.sidePins, [Array.from({length:14},(_,i)=>i+1),
     Array.from({length:18},(_,i)=>i+15)], "arduino sides 14/18 via sidePins");
   assert(ard.image.data.startsWith("data:image/webp"), "arduino user photo webp");
@@ -1725,12 +1732,13 @@ await test("bundle: Image package type + built-in gaps surface in the editor", (
   // (A) Image is a package TYPE whose only variant is Custom
   assert(js.includes('"Header", "Image"') && js.includes('type === "Image"') &&
     js.includes('IMG:"Image"') && js.includes('Image:"IMG"') &&
-    js.includes("IMG:{bodyW:300,bodyL:450,span:300"), "Image type plumbing (list, variants, maps, auto family)");
+    js.includes("IMG:{bodyW:50,bodyL:70,span:50"), "Image type plumbing (list, variants, maps, auto family)");
   assert(rend.includes('const isImg = state.pkg === "Custom" && state.pkgCustom?.type === "IMG"') &&
-    rend.includes("const pkgW = isImg ? state.pkgCustom.bodyW") &&
+    rend.includes("const imgK = isImg ? (LINE_H + 16) / Math.max(state.pkgCustom.pitch") &&
+    rend.includes("const pkgW = isImg ? state.pkgCustom.bodyW * imgK") &&
     rend.includes("imageEl(img, pkgX, pkgTop, pkgW, areaH)") &&
     rend.includes("pkg.img") && !rend.includes("data-image-missing"),
-    "IMG render: body area exactly Width pt x Length pt, image inside it, leads hidden (pkg.img), no missing placeholder");
+    "IMG render: one mm scale (k = pair pitch / pitch), area = Width x k by Length x k, image inside it, leads hidden (pkg.img), no missing placeholder");
   assert(html.includes("Centre &amp; Fit") &&
     js.includes('fit: "fit", scale: 1, offsetX: 0, offsetY: 0, ptX: 0, ptY: 0'),
     "Centre & Fit restores the centred Fit default");
@@ -1742,14 +1750,34 @@ await test("bundle: Image package type + built-in gaps surface in the editor", (
   assert.equal(imgState.pkgCustom.type, "IMG", "IMG is a valid custom type");
   assert.deepEqual(unpack(pack(imgState)).pkgCustom, imgState.pkgCustom,
     "IMG pkgCustom codec round-trip");
-  // Arduino example on the pt image area, alignment re-solved
+  // one mm scale, measured on the small IMG state: k = pair pitch
+  // (84 pt at the default block height) / 2.54 mm; the area rect is
+  // Width x k by Length x k and TRANSPARENT by default (no explicit
+  // package colour — the photo is the body); an explicit colour wins.
+  { const k = 84 / 2.54;
+    const svg = renderSVG(imgState);
+    const area = [...svg.matchAll(/<rect x="([\d.-]+)" y="([\d.-]+)" width="([\d.-]+)" height="([\d.-]+)" fill="([^"]*)"/g)]
+      .map(r => r.slice(1).map((v, i) => i < 4 ? +v : v))
+      .find(r => Math.abs(r[2] - 53.4 * k) < 0.01);
+    assert(area, "IMG area rect present at Width x k");
+    assert(Math.abs(area[3] - 68.6 * k) < 0.01, "IMG area height = Length x k (same k as the rows)");
+    assert.equal(area[4], "none", "IMG body transparent by default");
+    const vbH = +svg.match(/viewBox="[\d.-]+ [\d.-]+ [\d.-]+ ([\d.-]+)"/)[1];
+    assert(area[1] + area[3] < vbH, "chart height includes the whole area (footer below the board)");
+    const black = canonicalizeState({ ...imgState, style: { pkgColor: "Black" } });
+    assert(renderSVG(black).includes('fill="#111111"'), "explicit package colour fills the IMG body");
+    const tp = canonicalizeState({ ...imgState, style: { pkgColor: "Transparent" } });
+    assert(renderSVG(tp).includes('fill="none"'), "Transparent is a pickable package colour");
+  }
+  // Arduino example on the mm image area, alignment re-solved
   const ard = byPart("Arduino Uno");
   assert.equal(ard.pkgCustom.type, "IMG");
-  assert.deepEqual([ard.pkgCustom.bodyW, ard.pkgCustom.bodyL], [900, 1564],
-    "arduino image area = 900 pt wide x 1564 pt tall (the old band height)");
+  assert.deepEqual([ard.pkgCustom.bodyW, ard.pkgCustom.bodyL], [53.4, 68.6],
+    "arduino board size = 53.4 x 68.6 mm (real Uno dimensions)");
   assert.equal(ard.image.fit, "custom");
-  assert.deepEqual([ard.image.scale, ard.image.ptX, ard.image.ptY], [2.0246, 73, 378],
-    "arduino re-solved for the exact area (scale 2.0246, ptY +378 in math coords)");
+  assert.deepEqual([ard.image.scale, ard.image.ptX, ard.image.ptY], [1.1323, 73, 730.3],
+    "arduino re-solved under the mm scale (scale 1.1323, ptY +730.3 in math coords)");
+  assert.equal(ard.style.pkgColor, "Transparent", "arduino body transparent (photo is the body)");
   { // socket Ys land on lead Ys (fractions from the photo, measured
     // against the previous verified solve); X is centred-symmetric
     const svg = renderSVG(ard);
@@ -1852,8 +1880,8 @@ await test("bundle: header fields show ONLY for Header packages", () => {
     "headerCfg gated on Custom/HDR only");
   // Image custom uses the standard grouped fields (not header fields):
   // syncCustomPkg hides customPkg only for HDR, and IMG has a CP_FAMILY
-  assert(js.includes("IMG:{bodyW:300,bodyL:450,span:300,margin:2.5,pitch:2.54,lead:0.64}"),
-    "IMG has standard custom-package fields (Length/Width in pt, Lead/Span greyed)");
+  assert(js.includes("IMG:{bodyW:50,bodyL:70,span:50,margin:2.5,pitch:2.54,lead:0.64}"),
+    "IMG has standard custom-package fields (Length/Width in mm, Lead/Span greyed)");
 });
 
 await test("bundle: gap row UI (+ sign, right-edge actions, duplicate), trailing gap, Shift+Enter, cross-side drag", () => {
@@ -1920,17 +1948,19 @@ await test("bundle: gap row UI (+ sign, right-edge actions, duplicate), trailing
   assert.equal(noTrail.gapEnd, undefined, "all-zero gapEnd is omitted");
 });
 
-await test("bundle: Image type pt area + no leads, implicit mode, fit/flip rework", async () => {
+await test("bundle: Image type mm area + no leads, implicit mode, fit/flip rework", async () => {
   const js = fs.readFileSync(new URL("../js/app.js", import.meta.url), "utf8");
   const html = fs.readFileSync(new URL("../index.html", import.meta.url), "utf8");
   const rend = fs.readFileSync(new URL("../js/render.js", import.meta.url), "utf8");
   const { pkgOf, renderPackagePreview, footprintBox } =
     await import("../js/render.js");
-  // (A) Image type: Lead/Span greyed, Length/Width in pt, Auto in
-  // the Package title bar (label "Auto", Mingjie's pick over "Reset")
+  // (A) Image type: Lead/Span greyed, Length/Width stay in mm (the
+  // board's real dimensions — the pt experiment was replaced the
+  // same day by the one-mm-scale model), Auto in the Package title
+  // bar (label "Auto", Mingjie's pick over "Reset")
   assert(js.includes("function syncImgFields") && js.includes('inp.disabled = isImg') &&
-    js.includes('unit.textContent = isImg ? "pt" : "mm"'),
-    "Lead/Span disabled + pt units for IMG in the editor");
+    !js.includes('isImg ? "pt" : "mm"'),
+    "Lead/Span disabled for IMG; Length/Width stay mm (no pt unit switch)");
   const pkgSummary = html.slice(html.indexOf('stepTitle">Package'),
     html.indexOf('stepTitle">Image Overlay'));
   assert(pkgSummary.includes('id="pkgAutoWrap"') &&
@@ -1945,16 +1975,18 @@ await test("bundle: Image type pt area + no leads, implicit mode, fit/flip rewor
     pkgSummary.includes('id="pkgAutoWrap" style="display:none"'),
     "Auto wrap hides via INLINE display only (a stylesheet display:none " +
     "would override the JS '' show value — Playwright-caught regression)");
-  // (A2) render: exact area, no leads anywhere, numbers not on leads
+  // (A2) render: area = mm dims x k (k = pair pitch / pitch), no
+  // leads anywhere, numbers not on leads
   const imgState = canonicalizeState({ part: "Board", pkg: "Custom",
-    pkgCustom: { pins: 4, bodyW: 300, bodyL: 450, span: 300, pitch: 2.54,
+    pkgCustom: { pins: 4, bodyW: 53.4, bodyL: 68.6, span: 53.4, pitch: 2.54,
       lead: 0.64, type: "IMG" },
     pins: [1, 2, 3, 4].map(n => ({ n, rows: [[{ label: "P" + n, cat: "GPIO" }]] })),
     sets: [], image: { data: "data:image/webp;base64,AAAA", name: "board.webp" } });
   assert.equal(pkgOf(imgState).img, true, "pkgOf flags IMG");
-  assert.equal(pkgOf(imgState).body, "300 × 450 pt", "IMG body is pt");
+  assert.equal(pkgOf(imgState).body, "53.4 × 68.6 mm", "IMG body is mm");
   const svg = renderSVG(imgState);
-  assert(svg.includes('width="300" height="450"'), "chart area exactly 300 x 450 pt");
+  assert(svg.includes('width="1765.98') && svg.includes('height="2268.66'),
+    "chart area = 53.4 x k wide x 68.6 x k tall (k = 84 / 2.54)");
   assert(!svg.includes('width="76" height="40"'), "no lead stubs in the pinout chart");
   assert(!renderPackagePreview(imgState).includes('fill="url(#leadGrad)"'),
     "no leads in the footprint preview");

@@ -103,6 +103,10 @@ function pinLines(pin, view) {
 
 const leadFill = st => LEAD_COLORS[st?.style?.leadColor] || "#c0c0c0";
 const pkgFill = st => PKG_COLORS[st?.style?.pkgColor] || "#111111";
+// Image type: the body is TRANSPARENT by default — the photo IS
+// the body, so with no explicit package colour the area rect gets
+// no fill at all. An explicit colour (incl. "Transparent") wins.
+const imgFill = st => st?.style?.pkgColor ? pkgFill(st) : "none";
 const silkFill = st => MARKING_COLORS[st?.style?.markingColor] ||
   (st?.style?.pkgColor === "White" ? "#111111" : "#ffffff"); // Auto default
 const GRAD = `<defs><linearGradient id="leadGrad" x1="0" y1="0" x2="0" y2="1">` +
@@ -123,11 +127,12 @@ export function footprintBox(pkg, label) {
   const bodyW = _n(pkg.body), bodyL = parseFloat(String(pkg.body).match(/[\d.]+/g)?.[1] || bodyW);
   if (pkg.img) {
     // Image area drawing: the body rectangle only (no leads, no
-    // lead dimensions), Length/Width in pt. Reserves cover the two
-    // dimension labels that ARE drawn (length on top, width right).
+    // lead dimensions), Length/Width in mm (real board dimensions).
+    // Reserves cover the two dimension labels that ARE drawn
+    // (length on top, width right).
     const S = 520 / Math.max(bodyL, 1), bw = bodyL * S, bh = bodyW * S;
     const sideNeed = DIM_ARROW + DIM_TEXT + DIM_FS / 2;
-    const lenLabel = bodyL + " pt";
+    const lenLabel = bodyL + " mm";
     const left = DIM_PAD + Math.max(0, dimTextW(lenLabel) / 2 - bw / 2);
     const right = DIM_PAD + sideNeed;
     const top = DIM_PAD + sideNeed, bottom = top;
@@ -249,7 +254,7 @@ function footprintGroup(pkg, label, per, bx, by, S, colors = {}) {
              (h.kind === "socket" ? h.slot : h.head) + " mm", true, "middle",
              Math.min(lastCx, bx + bw + DIM_ARROW + DIM_TEXT + DIM_FS / 2 - dimTextW("0.64 mm") / 2));
     }
-    if (pkg.img) { // image area: body rectangle + Length/Width (pt)
+    if (pkg.img) { // image area: body rectangle + Length/Width (mm)
       // dimensions only — no leads, no pitch/lead/span dimensions.
       parts.push(`<rect x="${bx}" y="${by}" width="${bw.toFixed(1)}" height="${bh.toFixed(1)}" fill="${colors.pkg || "#111"}"/>`);
       const extL = (x1, y1, x2, y2) =>
@@ -258,8 +263,8 @@ function footprintGroup(pkg, label, per, bx, by, S, colors = {}) {
         extL(bx, by, bx, by - DIM_ARROW - 5) + extL(bx + bw, by, bx + bw, by - DIM_ARROW - 5) +
         extL(bx + bw, by, bx + bw + DIM_ARROW + 5, by) +
         extL(bx + bw, by + bh, bx + bw + DIM_ARROW + 5, by + bh) + `</g>`);
-      parts.push(hDim(bx, bx + bw, by - DIM_ARROW, bodyL + " pt"));
-      parts.push(vDim(by, by + bh, bx + bw + DIM_ARROW, bodyW + " pt"));
+      parts.push(hDim(bx, bx + bw, by - DIM_ARROW, bodyL + " mm"));
+      parts.push(vDim(by, by + bh, bx + bw + DIM_ARROW, bodyW + " mm"));
       return parts.join("\n");
     }
     const isDIP = /^DIP/i.test(label), isQFN = pkg.sides === 4;
@@ -354,13 +359,15 @@ function footprintGroup(pkg, label, per, bx, by, S, colors = {}) {
 export function pkgOf(state) {
   if (state.pkg === "Custom" && state.pkgCustom) {
     const c = state.pkgCustom, h = c.header;
-    // Image type: bodyW/bodyL are the image AREA in chart units
-    // (pt), not mm — Length (bodyL) tall x Width (bodyW) wide,
-    // exactly. No leads anywhere (footprint, dimensions, chart).
+    // Image type: bodyW/bodyL/pitch are the board's real dimensions
+    // in mm. The chart scales them by ONE factor k (pt per mm) =
+    // pair pitch / pitch, derived in renderSVG — the same k as the
+    // pin rows, so the area is Width x k pt wide by Length x k pt
+    // tall. No leads anywhere (footprint, dimensions, chart).
     if (c.type === "IMG")
       return { id: "IMG", img: true,
         pins: c.pins, header: null, sidePins: c.sidePins || undefined,
-        body: `${c.bodyW} × ${c.bodyL} pt`, span: `${c.bodyW} pt`,
+        body: `${c.bodyW} × ${c.bodyL} mm`, span: `${c.bodyW} mm`,
         pitch: `${c.pitch} mm`, lead: `${c.lead} mm`,
         sides: 2, ep: undefined };
     return { id: h ? `HDR-${h.rows}x${h.positions}` : c.type || "SOIC",
@@ -417,7 +424,7 @@ export function renderPackagePreview(state) {
   const box = footprintBox(pkg, pkg.id || state.pkg);
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${box.width.toFixed(1)} ${box.height.toFixed(1)}" width="100%">` + GRAD +
     footprintGroup(pkg, pkg.id || state.pkg, per, box.left, box.top, box.S,
-      { lead:leadFill(state), pkg:pkgFill(state), silk:silkFill(state) }) + "</svg>";
+      { lead:leadFill(state), pkg:pkg.img ? imgFill(state) : pkgFill(state), silk:silkFill(state) }) + "</svg>";
 }
 
 const fontFamily = name => ({ mono:"ui-monospace,Menlo,Consolas,monospace",
@@ -524,9 +531,10 @@ export function renderSVG(state, opts = {}) {
   const img = state.image || null;
   // Image package type (pkgCustom.type "IMG"): the image mode is
   // implicit — an IMG part's image renders in its defined area
-  // (Width pt x Length pt, no leads anywhere, pin numbers layered
-  // over the photo); any other package's image is an overlay
-  // clipped inside the IC body.
+  // (board Width x Length in mm, scaled by the one mm factor k —
+  // see imgK below; no leads anywhere, pin numbers layered over
+  // the photo); any other package's image is an overlay clipped
+  // inside the IC body.
   const isImg = state.pkg === "Custom" && state.pkgCustom?.type === "IMG";
   const isQFN = pkg.sides === 4 || ["QFN","QFP"].includes(pkg.id);
   const active = activePins(state);
@@ -682,7 +690,14 @@ export function renderSVG(state, opts = {}) {
   // these are exactly two ruled rows.
   const gndBandTop = gndBottom ? bandBottom + LINE_H : 0;
   const gndCy = gndBottom ? gndBandTop + LINE_H / 2 : 0;
-  const pinoutBottom = gndBottom ? gndBandTop + LINE_H : bandBottom;
+  // Image type: the pinout region extends to the AREA bottom
+  // (bandTop + Length x k, same k as imgK below) — Length beyond
+  // the pin span is empty board, and the footer sits below the
+  // board like below any other package body.
+  const pinoutBottom = Math.max(
+    gndBottom ? gndBandTop + LINE_H : bandBottom,
+    isImg ? bandTop + state.pkgCustom.bodyL *
+      (LINE_H + 16) / Math.max(state.pkgCustom.pitch || 2.54, 0.01) : 0);
   const gndChips = gndBottom
     ? (linesOf(gndBottom).flatMap(ln => ln.fns).filter(f => !f.spacer).length
         ? linesOf(gndBottom).flatMap(ln => ln.fns).filter(f => !f.spacer)
@@ -694,9 +709,16 @@ export function renderSVG(state, opts = {}) {
   const box = footprintBox(pkg, pkg.id || state.pkg);
   // package body aligns with the pin-band edges, width even for exact centre
   const pkgTop = bandTop, pkgBot = bandBottom;
-  // Image type: the body IS the image area — exactly Width pt wide
-  // (pkgCustom.bodyW), no ratio derivation, no rounding.
-  const pkgW = isImg ? state.pkgCustom.bodyW
+  // Image type: ONE mm scale for rows and area. The pitch (mm)
+  // defines the pin row height: k (pt per mm) = the chart's pair
+  // pitch (LINE_H + 16 — 84 pt at the default block height 50) /
+  // pitch. The body IS the image area — Width x k pt wide by
+  // Length x k pt tall, the SAME k as the rows, so a photo whose
+  // sockets sit at the real pitch lands on the rows by
+  // construction. Pins anchor at the area TOP (pkgTop = first band
+  // top); Length beyond the pin span is empty board below.
+  const imgK = isImg ? (LINE_H + 16) / Math.max(state.pkgCustom.pitch || 2.54, 0.01) : 0;
+  const pkgW = isImg ? state.pkgCustom.bodyW * imgK
     : 2 * Math.round((isQFN ? Math.max(420, qfnSd * 95)
     : hdr ? Math.max(120, Math.min(260, (pkgBot - pkgTop) * (_bw / Math.max(_bl, .1))))
     : Math.max(150, Math.min(300, (pkgBot - pkgTop) * (_bw / Math.max(_bl, .1))))) / 2);
@@ -951,11 +973,21 @@ export function renderSVG(state, opts = {}) {
     }
     { const lbl = REDACT() && pin.n % 2 === 0 ? "█" : pinLabel(pin), lfs = labelFs(lbl, 30);
     if (isImg) {
-      // Image type: NO leads — no stub rect anywhere. The pin
-      // number is plain text (theme ink) centred in the stub slot,
-      // layered over the photo via leaderOut like the stubs were.
-      const nx = side === "L" ? bandEndL + stubW / 2 : pkgX + pkgW + stubW / 2;
-      leaderOut.push(`<text x="${nx.toFixed(0)}" y="${(ly+lfs*.36).toFixed(1)}" text-anchor="middle" font-family="${FONT}" font-size="${lfs}" fill="${THEME.ink}">${esc(lbl)}</text>`);
+      // Image type: NO leads — no stub rect anywhere. Pin numbers
+      // use the QFP fanout style (same geometry as the isQFN
+      // branch above): the number in a CIRCLE at the band edge
+      // (circle centre in the stub slot, r 24), with a leader line
+      // to the pin's row position on the area edge. The area-edge
+      // point is (pkgX, ly) / (pkgX + pkgW, ly), so the QFP 45°
+      // bend degenerates to a straight horizontal line. Drawn via
+      // leaderOut so circles + lines layer OVER the photo.
+      const nx = side === "L" ? bandEndL + 38 : pkgX + pkgW + 38;
+      const ex = side === "L" ? pkgX : pkgX + pkgW, ey = ly;
+      const bendX = side === "L" ? ex - Math.abs(ly - ey) : ex + Math.abs(ly - ey);
+      const pts = `${nx},${ly} ${bendX.toFixed(0)},${ly} ${ex.toFixed(0)},${ey.toFixed(0)}`;
+      leaderOut.push(`<polyline points="${pts}" fill="none" stroke="${THEME.muted}" stroke-width="2.5"/>` +
+        `<circle cx="${nx}" cy="${ly}" r="24" fill="${REDACT() && pin.n % 2 === 0 ? "#111" : THEME.bg}" stroke="${THEME.muted}" stroke-width="2"/>` +
+        `<text x="${nx}" y="${(ly+labelFs(lbl, 28)*.36).toFixed(1)}" text-anchor="middle" font-family="${FONT}" font-size="${labelFs(lbl, 28)}" fill="${REDACT() && pin.n % 2 === 0 ? "#fff" : THEME.ink}">${esc(lbl)}</text>`);
       return { top, lines };
     }
     // Normal packages: stub + number drawn with the pin (the
@@ -1017,12 +1049,15 @@ export function renderSVG(state, opts = {}) {
       (img ? imageEl(img, pkgX, pkgTop, pkgW, pkgBot - pkgTop) : "") +
       (img?.marking === "hidden" ? "" : silkText));
   } else if (isImg) {
-    // Image area: exactly Width pt wide x Length pt tall, top at
-    // the first band top. The area rect IS the body for this type
-    // (drawn with or without a photo); the image renders inside
-    // it per its fit mode; silkscreen centres on the area.
-    const areaH = state.pkgCustom.bodyL, areaCy = pkgTop + areaH / 2;
-    const areaRect = `<rect x="${pkgX}" y="${pkgTop}" width="${pkgW}" height="${areaH}" fill="${THEME.body || pkgFill(state)}"${state.style?.pkgColor === "White" && !THEME.body ? ` stroke="${THEME.muted}" stroke-width="2.5"` : ""}/>`;
+    // Image area: Width x k pt wide by Length x k pt tall (the one
+    // mm scale — see imgK), top at the first band top. The area
+    // rect IS the body for this type (drawn with or without a
+    // photo); it is TRANSPARENT by default (no fill — the photo is
+    // the body) unless a package colour is picked or the theme
+    // forces a body colour. The image renders inside it per its
+    // fit mode; silkscreen centres on the area.
+    const areaH = state.pkgCustom.bodyL * imgK, areaCy = pkgTop + areaH / 2;
+    const areaRect = `<rect x="${pkgX}" y="${pkgTop}" width="${pkgW}" height="${areaH}" fill="${THEME.body || imgFill(state)}"${state.style?.pkgColor === "White" && !THEME.body ? ` stroke="${THEME.muted}" stroke-width="2.5"` : ""}/>`;
     const silkArea = img?.marking === "hidden" ? "" :
       `<g transform="rotate(${silkRot} ${W/2} ${areaCy})">` +
       silk.map((m,i) => `<text x="${W/2}" y="${(areaCy + (i-(silk.length-1)/2)*silkFs*1.25 + silkFs*.36).toFixed(0)}" text-anchor="middle" font-family="${fontOf(state,'silk','Mono')}" ${textAttrs(state,'silk')} font-size="${silkFs.toFixed(0)}" fill="${THEME.body ? "#ffffff" : silkFill(state)}">${esc(m)}</text>`).join("") +
@@ -1056,7 +1091,7 @@ export function renderSVG(state, opts = {}) {
     out.push(`<g transform="translate(${footX} ${footY.toFixed(1)}) scale(${footK})">` +
       footprintGroup(pkg, pkg.id || state.pkg, Math.max(1, Math.ceil((pkg.pins || half * 2) / 2)),
         box.left, box.top, box.S,
-        { lead:THEME.lead || leadFill(state), pkg:THEME.body || pkgFill(state), silk:THEME.body ? "#ffffff" : silkFill(state), dim:THEME.dim || undefined }) + "</g>");
+        { lead:THEME.lead || leadFill(state), pkg:THEME.body || (pkg.img ? imgFill(state) : pkgFill(state)), silk:THEME.body ? "#ffffff" : silkFill(state), dim:THEME.dim || undefined }) + "</g>");
   // Legend/spec: beside the package, vertically centred in the footer;
   // left origin and right edge are the exact content edges, centre is the
   // beside-area centre.
