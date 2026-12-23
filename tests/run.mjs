@@ -1996,24 +1996,24 @@ await test("bundle: Image Overlay is its own section (out of Package)", () => {
     "help text + chip sync for the new section");
 });
 
-await test("bundle: overlay Scale/Move rows only in Custom fit; section text simplified", () => {
+await test("bundle: overlay Scale/Move rows only in Custom fit; move hint removed", () => {
   const html = fs.readFileSync(new URL("../index.html", import.meta.url), "utf8");
   const js = fs.readFileSync(new URL("../js/app.js", import.meta.url), "utf8");
   const imgSec = html.slice(html.indexOf('stepTitle">Image Overlay'),
     html.indexOf('stepTitle">Function Sets'));
   assert(imgSec.includes('id="imgScaleRow"') && imgSec.includes('id="imgStretchRow"') &&
-    imgSec.includes('id="imgMoveRow"') && imgSec.includes('id="imgMoveHint"'),
-    "Scale row, Stretch Y row, Move row and the move hint carry ids for mode toggling");
+    imgSec.includes('id="imgMoveRow"'),
+    "Scale row, Stretch Y row and Move row carry ids for mode toggling");
   assert(js.includes('$("imgScaleRow").hidden = !custom') &&
     js.includes('$("imgStretchRow").hidden = !custom') &&
     js.includes('$("imgMoveRow").hidden = !custom') &&
-    js.includes('$("imgMoveHint").hidden = !custom') &&
     js.includes('const custom = im.fit === "custom"'),
-    "syncImageCfg shows Scale/Move/hint only when fit is Custom (values stay in state)");
+    "syncImageCfg shows Scale/Move only when fit is Custom (values stay in state)");
   assert(!imgSec.includes("No mode to pick"),
     "the long explanatory paragraph is gone from the section (help popup keeps it)");
-  assert(imgSec.includes("+X right, +Y up"),
-    "move hint cut to the essential coordinate note");
+  assert(!imgSec.includes("imgMoveHint") && !js.includes("imgMoveHint") &&
+    !imgSec.includes("+X right, +Y up"),
+    "the move hint is deleted outright (Mingjie: remove the comment, let user find out)");
 });
 
 await test("bundle: header fields show ONLY for Header packages", () => {
@@ -3446,7 +3446,7 @@ await test("item E: overlay control refinements — shared row spacing, Centre i
     summary.includes('id="imgFlipXBtn"') && summary.includes('id="imgFlipYBtn"'),
     "title bar keeps Flip X / Flip Y only — Centre is gone from it");
   const moveRow = imgSec.slice(imgSec.indexOf('id="imgMoveRow"'),
-    imgSec.indexOf('id="imgMoveHint"'));
+    imgSec.indexOf('id="imgScaleRow"'));
   assert(moveRow.includes('id="imgCentreBtn"') && moveRow.includes('id="imgPtX"') &&
     moveRow.includes('id="imgPtY"') && moveRow.includes("imgMoveWrap"),
     "Centre button sits in the Move row beside the X/Y fields");
@@ -3466,8 +3466,50 @@ await test("item E: overlay control refinements — shared row spacing, Centre i
     "bindPctSteppers is defined exactly once (one reusable pattern)");
   assert(app.includes('bindPctSteppers("imgScaleMinus", "imgScalePlus"') &&
     app.includes('bindPctSteppers("imgScaleYMinus", "imgScaleYPlus"') &&
-    app.includes("Math.min(400, Math.max(10, Math.round((cur + dir) * 10) / 10))"),
-    "both sliders use the shared stepper helper, 1-percent step, 10..400 clamp");
+    app.includes("function bindPctSteppers(minusId, plusId, get, set, min = 10, max = 400)") &&
+    app.includes("Math.min(max, Math.max(min, Math.round((cur + dir) * 10) / 10))"),
+    "both sliders use the shared stepper helper, 1-percent step, 10..400 default clamp");
+});
+
+await test("bundle: overlay opacity control set + Move-row cleanup (Mingjie 2026-12-23)", () => {
+  const html = fs.readFileSync(new URL("../index.html", import.meta.url), "utf8");
+  const css = fs.readFileSync(new URL("../css/style.css", import.meta.url), "utf8");
+  const app = fs.readFileSync(new URL("../js/app.js", import.meta.url), "utf8");
+  const imgSec = html.slice(html.indexOf('stepTitle">Image Overlay'),
+    html.indexOf('stepTitle">Function Sets'));
+  // 1. Opacity has the SAME control set as Scale / Stretch Y:
+  // − / slider / + / % field, in that order, in an .imgScaleWrap.
+  const opRow = imgSec.slice(imgSec.indexOf('id="imgOpacityRow"'));
+  assert(opRow.includes("imgScaleWrap") &&
+    opRow.indexOf("imgOpacityMinus") < opRow.indexOf("imgOpacityRange") &&
+    opRow.indexOf("imgOpacityRange") < opRow.indexOf("imgOpacityPlus") &&
+    opRow.indexOf("imgOpacityPlus") < opRow.indexOf('id="imgOpacity"'),
+    "Opacity row: steppers flank the slider, % field last (the Scale pattern)");
+  assert(opRow.includes('id="imgOpacityRange" type="range" min="0" max="100" step="1"') &&
+    opRow.includes('id="imgOpacity" type="number" min="0" max="100" step="1"'),
+    "Opacity slider and field are integer percent, 0..100");
+  assert(app.includes('bindNumField($("imgOpacity"), { unit: "%"') &&
+    app.includes('$("imgOpacityRange").addEventListener("input"') &&
+    app.includes('bindPctSteppers("imgOpacityMinus", "imgOpacityPlus"') &&
+    app.includes('updateImage({ opacity: v / 100 }), 0, 100);') &&
+    app.includes('$("imgOpacityRange").value = Math.round((im.opacity ?? 1) * 100)'),
+    "opacity field / slider / steppers all wired on the shared patterns, model stays 0..1, steppers clamp 0..100");
+  // 2. Move unit appears exactly once: in the fields (the helper's
+  // pt suffix); the column headers are plain X / Y.
+  assert(imgSec.includes("<span>X</span><span>Y</span>") &&
+    !imgSec.includes("<span>X (pt)</span>") && !imgSec.includes("<span>Y (pt)</span>") &&
+    app.includes('bindNumField($(id), { unit: "pt"'),
+    "Move headers read X / Y; the pt unit lives in the fields only");
+  // 3. The hint under Move is gone from markup, script and style.
+  assert(!html.includes("imgMoveHint") && !app.includes("imgMoveHint") &&
+    !css.includes("imgMoveHint") && !html.includes("+X right, +Y up"),
+    "no move hint anywhere (Mingjie: let user find out)");
+  // 4. Cluster order: Marking, Move, Scale, Stretch Y, Opacity.
+  const order = ['id="imgMarking"', 'id="imgMoveRow"', 'id="imgScaleRow"',
+    'id="imgStretchRow"', 'id="imgOpacityRow"'].map(s => imgSec.indexOf(s));
+  assert(order.every(i => i > -1) &&
+    order.every((v, i) => i === 0 || v > order[i - 1]),
+    "section order: Marking < Move < Scale < Stretch Y < Opacity");
 });
 
 await test("bundle: unify-move — one Pins-editor row-move model for every package", () => {

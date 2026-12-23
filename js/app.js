@@ -3707,7 +3707,7 @@ $("copyReadOnly").addEventListener("click", copyReadOnlyLink);
   const HELP = {
     Part: "<b>Part</b> — name is the chart title, subtitle sits under it (empty = no space). Marking is silkscreen on the body, one line each; ↻ rotates it. Spec is the strip under the pinout.",
     Package: "<b>Package</b> — type + package, preview, then Lead / Package / Marking colors (Marking Auto = white, black on White). Custom = your own Pins / Body sizes in mm; the title-bar Auto button resets every custom field to its derived value. The Image type: Length / Width are the board's real size in mm and Pitch (mm) defines the pin row height — one scale for the rows and the image area — while Lead / Span are greyed out (an image area has no leads) and the body is Transparent unless you pick a colour (the photo is the body). Pin Header / Socket: the top row squeezes Type / Kind / Package into one row; the only size fields are Pitch and Lead Size (a named variant) or [1 | 2] × [N], Pitch and Lead Size (Custom), with Numbering under Pins — strip, post and socket sizes derive from the pitch, the pin 1 marker is always shown, and headers have no marking or silkscreen. Exposed pad is toggled in Pins (EP).",
-    "Image Overlay": "<b>Image Overlay</b> — an image on the part; there is no mode to pick: on an IC package it is an overlay clipped inside the body (transparent artwork — own silkscreen / internal structure); on the Image package type it fills the area defined by Length × Width (mm, scaled by the pitch) in the Package section. Fit = on an IC package, largest size inside the body keeping the ratio; on the Image type, the image height fills the area height exactly (width follows the ratio), so a board photo cropped to the board outline aligns at the entered Length × Width and Pitch. Stretch = fill both axes, Custom = your Scale % (X), Stretch Y % and Move X/Y in pt (math coordinates: +X right, +Y up; steppers ±1, Shift+arrow ±10, drag/wheel on the chart for coarse moves — dragging switches to Custom, which starts from the current Fit/Stretch geometry with Move at 0). At a diagonal Rotate angle, Fit shrinks the image by the exact factor that keeps its rotated outline inside the body/area. Opacity is its own field. The title-bar buttons mirror the image (Flip X / Flip Y, highlighted when on); the Centre button in the Move row centres it (Move back to 0, keeping Scale/Stretch). The − / + buttons at the ends of the Scale and Stretch Y sliders step by 1%. Pin gaps in the Pins section line the rows up with a board photo's contacts.",
+    "Image Overlay": "<b>Image Overlay</b> — an image on the part; there is no mode to pick: on an IC package it is an overlay clipped inside the body (transparent artwork — own silkscreen / internal structure); on the Image package type it fills the area defined by Length × Width (mm, scaled by the pitch) in the Package section. Fit = on an IC package, largest size inside the body keeping the ratio; on the Image type, the image height fills the area height exactly (width follows the ratio), so a board photo cropped to the board outline aligns at the entered Length × Width and Pitch. Stretch = fill both axes, Custom = your Scale % (X), Stretch Y % and Move X/Y in pt (math coordinates: +X right, +Y up; steppers ±1, Shift+arrow ±10, drag/wheel on the chart for coarse moves — dragging switches to Custom, which starts from the current Fit/Stretch geometry with Move at 0). At a diagonal Rotate angle, Fit shrinks the image by the exact factor that keeps its rotated outline inside the body/area. Opacity is a percent slider with the same control set as Scale and Stretch Y. The title-bar buttons mirror the image (Flip X / Flip Y, highlighted when on); the Centre button in the Move row centres it (Move back to 0, keeping Scale/Stretch). The − / + buttons at the ends of the Scale, Stretch Y and Opacity sliders step by 1%. Pin gaps in the Pins section line the rows up with a board photo's contacts.",
     "Function Sets": "<b>Function Sets</b> — colour groups you define; legend is built from sets actually used. Click centre to edit, drag to reorder legend, left ⧉ duplicate, right × remove. A set in use shows a plain lock and cannot be removed until its blocks are gone; the broom in the title bar cleans up all unused sets at once (asks first).",
     Pins: "<b>Pins</b> — one row per pin, blocks in definition order.<br>Centre click edit · drag move · left ⧉ duplicate · right × remove.<br>Click empty row for cursor · Space = spacer · type = new function.<br>+ add block · ↵ new row (× joins next row) · double-click empty space to add.<br>Badge ears duplicate/remove. Greyed pins exceed the package or have EP off; data is kept.<br>The number cell is the pin's display number — type any text (≤3 chars, empty = unnumbered); duplicates are flagged, not blocked. Pins are grouped Left / Right in chart order. In the + add-block popup, the Gap type (after Newline) adds a gap below that pin's row — it lands on the next pin in the side (a normal row holding Rows + mm settings; cumulative down its side) to line blocks up with a photo's contacts. Shift+Enter on a pin row adds a gap below it too — on the last row of a side it adds a trailing gap at that side's end. Drag a row by its ⠿ grip to reorder within its side; drag a pin row into the other side group to move the pin to that side. The RIGHT group header carries the right side's order control: Natural lists its pins ascending top to bottom, Reverse descending; the default is Natural for normal packages and Reverse for Image packages and odd/even headers, and your pick is saved with the part. It changes only the editor list order — the chart and the pin data never move.",
     Display: "<b>Display</b> — chart theme, Pin Numbers, Package Width, fonts (B/I/U), Block Dimension. Pin Numbers is one style for every package: Circled = number on the lead where a lead exists, circle + leader where there is none; None / Dots / Plain hide or simplify the numbers and reclaim the number column's space. Layout diagram = chart areas in pt: margins and gaps are the small number boxes, switches show/hide Package, Legend, Spec and Pin Bands, ⇤/⇥ move Package and Legend/Spec. Brand sits in the title row.",
@@ -4058,10 +4058,11 @@ function syncImageCfg() {
   $("imgScaleRow").hidden = !custom;
   $("imgStretchRow").hidden = !custom;
   $("imgMoveRow").hidden = !custom;
-  $("imgMoveHint").hidden = !custom;
   $("imgMarking").value = im.marking;
   $("imgRotate").value = String(im.rotate || 0);
-  if (document.activeElement !== $("imgOpacity")) $("imgOpacity").value = im.opacity;
+  if (document.activeElement !== $("imgOpacity"))
+    $("imgOpacity").value = Math.round((im.opacity ?? 1) * 1000) / 10;
+  $("imgOpacityRange").value = Math.round((im.opacity ?? 1) * 100);
   if (document.activeElement !== $("imgScalePct"))
     $("imgScalePct").value = Math.round((im.scale || 1) * 1000) / 10;
   $("imgScaleRange").value = Math.round((im.scale || 1) * 100);
@@ -4219,15 +4220,20 @@ for (const [id, key, num] of [["imgMarking","marking"],
     ["imgRotate","rotate",1]])
   $(id).addEventListener("input", e =>
     updateImage({ [key]: num ? +e.target.value : e.target.value }));
-/* Opacity is a typed float: complete numbers only (the helper
-   holds intermediate text). The old handler wrote +value on every
-   keystroke, so clearing the field silently set opacity 0
-   (invisible image) and "0." flickered the image off mid-type.
-   Commit resyncs the field from the model. */
-bindNumField($("imgOpacity"), { unit: "",
-  get: () => state.image?.opacity,
-  set: v => updateImage({ opacity: v }),
+/* Opacity is a PERCENT control (Mingjie 2026-12-23): the same
+   control set as Scale / Stretch Y — slider, % field and the
+   steppers further below — while the model stays 0..1. The field
+   shows percent (one decimal max, like the Scale field) and
+   keeps the typed-float discipline: complete numbers only (the
+   helper holds intermediate text — the old write-on-every-
+   keystroke handler silently set opacity 0 when the field was
+   cleared). Commit resyncs the field from the model. */
+bindNumField($("imgOpacity"), { unit: "%",
+  get: () => state.image ? Math.round((state.image.opacity ?? 1) * 1000) / 10 : undefined,
+  set: v => updateImage({ opacity: Math.min(1, Math.max(0, v / 100)) }),
   commit: () => syncImageCfg() });
+$("imgOpacityRange").addEventListener("input", e =>
+  updateImage({ opacity: Math.min(1, Math.max(0, (+e.target.value || 0) / 100)) }));
 /* Precise image controls: Scale % (slider + field) and Move X/Y in
    pt (chart units, math coordinates: +X right, +Y up). Steppers
    step 1 (the field's step), Shift+arrow steps 10. Drag on the
@@ -4251,15 +4257,16 @@ bindNumField($("imgScaleYPct"), { unit: "%",
 $("imgScaleYRange").addEventListener("input", e =>
   updateImage({ scaleY: Math.min(4, Math.max(0.1, (+e.target.value || 100) / 100)) }));
 /* Fine steppers (Item E): ONE reusable pattern for the slider rows
-   — the − / + buttons at the ends of the Scale and Stretch Y
-   sliders step the value by exactly 1 percentage point (the fine
-   step; the sliders and number fields stay in sync through
-   updateImage -> syncImageCfg). Values clamp to the canonical
-   10..400% range, like the sliders and fields. */
-function bindPctSteppers(minusId, plusId, get, set) {
+   — the − / + buttons at the ends of the percent sliders step the
+   value by exactly 1 percentage point (the fine step; the sliders
+   and number fields stay in sync through updateImage ->
+   syncImageCfg). Scale / Stretch Y clamp to the canonical
+   10..400% range, like their sliders and fields; Opacity (same
+   control set, Mingjie 2026-12-23) clamps to its own 0..100%. */
+function bindPctSteppers(minusId, plusId, get, set, min = 10, max = 400) {
   const stepBy = dir => { if (!state.image) return;
     const cur = Math.round((get() ?? 1) * 1000) / 10;
-    set(Math.min(400, Math.max(10, Math.round((cur + dir) * 10) / 10))); };
+    set(Math.min(max, Math.max(min, Math.round((cur + dir) * 10) / 10))); };
   $(minusId).addEventListener("click", () => stepBy(-1));
   $(plusId).addEventListener("click", () => stepBy(1));
 }
@@ -4267,6 +4274,8 @@ bindPctSteppers("imgScaleMinus", "imgScalePlus",
   () => state.image?.scale, v => updateImage({ scale: v / 100 }));
 bindPctSteppers("imgScaleYMinus", "imgScaleYPlus",
   () => state.image?.scaleY ?? state.image?.scale, v => updateImage({ scaleY: v / 100 }));
+bindPctSteppers("imgOpacityMinus", "imgOpacityPlus",
+  () => state.image?.opacity, v => updateImage({ opacity: v / 100 }), 0, 100);
 for (const [id, key] of [["imgPtX", "ptX"], ["imgPtY", "ptY"]])
   bindNumField($(id), { unit: "pt",
     get: () => state.image?.[key],
@@ -4274,7 +4283,7 @@ for (const [id, key] of [["imgPtX", "ptX"], ["imgPtY", "ptY"]])
     // model (the image jumped) before the digits arrived.
     set: v => updateImage({ [key]: Math.max(-4000, Math.min(4000, Math.round(v))) }),
     commit: () => syncImageCfg() });
-for (const id of ["imgPtX", "imgPtY", "imgScalePct", "imgScaleYPct"])
+for (const id of ["imgPtX", "imgPtY", "imgScalePct", "imgScaleYPct", "imgOpacity"])
   $(id).addEventListener("keydown", e => {
     if (!e.shiftKey || (e.key !== "ArrowUp" && e.key !== "ArrowDown")) return;
     e.preventDefault(); e.stopPropagation();

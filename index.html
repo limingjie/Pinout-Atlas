@@ -102,6 +102,10 @@ if(new URLSearchParams(location.search).get("view")==="readonly"||(localStorage.
             <select id="imgMarking" aria-label="Marking Over Image"><option value="over">Over</option><option value="under">Under</option><option value="hidden">Hidden</option></select>
             <select id="imgRotate" aria-label="Image Rotate"><option value="0">0°</option><option value="45">45°</option><option value="90">90°</option><option value="135">135°</option><option value="180">180°</option><option value="225">225°</option><option value="270">270°</option><option value="315">315°</option></select>
           </div></div></div>
+          <div class="segRow" id="imgMoveRow"><span class="segLabel">Move</span><div class="imgMoveWrap"><div class="customWrap"><div class="customLabels cols2"><span>X</span><span>Y</span></div><div class="segCtl customSeg cols2">
+            <input id="imgPtX" type="number" step="1" aria-label="Image Move X (pt)">
+            <input id="imgPtY" type="number" step="1" aria-label="Image Move Y (pt)">
+          </div></div><button type="button" class="btn btn--md" id="imgCentreBtn" data-tip="Centre Image" aria-label="Centre Image" disabled>Centre</button></div></div>
           <div class="segRow" id="imgScaleRow"><span class="segLabel">Scale</span><div class="imgScaleWrap">
             <button type="button" class="sliderStep" id="imgScaleMinus" aria-label="Decrease Image Scale by 1 Percent">−</button>
             <input id="imgScaleRange" type="range" min="10" max="400" step="1" aria-label="Image Scale (Percent)">
@@ -114,13 +118,11 @@ if(new URLSearchParams(location.search).get("view")==="readonly"||(localStorage.
             <button type="button" class="sliderStep" id="imgScaleYPlus" aria-label="Increase Image Stretch Y by 1 Percent">+</button>
             <span class="segCtl"><input id="imgScaleYPct" type="number" min="10" max="400" step="1" aria-label="Image Stretch Y (Percent)"></span>
           </div></div>
-          <div class="segRow" id="imgMoveRow"><span class="segLabel">Move</span><div class="imgMoveWrap"><div class="customWrap"><div class="customLabels cols2"><span>X (pt)</span><span>Y (pt)</span></div><div class="segCtl customSeg cols2">
-            <input id="imgPtX" type="number" step="1" aria-label="Image Move X (pt)">
-            <input id="imgPtY" type="number" step="1" aria-label="Image Move Y (pt)">
-          </div></div><button type="button" class="btn btn--md" id="imgCentreBtn" data-tip="Centre Image" aria-label="Centre Image" disabled>Centre</button></div></div>
-          <p class="muted imgMoveHint" id="imgMoveHint">+X right, +Y up — or drag / wheel on the chart.</p>
-          <div class="segRow"><span class="segLabel">Opacity</span><div class="segCtl">
-            <input id="imgOpacity" type="number" min="0" max="1" step="0.05" aria-label="Image Opacity">
+          <div class="segRow" id="imgOpacityRow"><span class="segLabel">Opacity</span><div class="imgScaleWrap">
+            <button type="button" class="sliderStep" id="imgOpacityMinus" aria-label="Decrease Image Opacity by 1 Percent">−</button>
+            <input id="imgOpacityRange" type="range" min="0" max="100" step="1" aria-label="Image Opacity (Percent)">
+            <button type="button" class="sliderStep" id="imgOpacityPlus" aria-label="Increase Image Opacity by 1 Percent">+</button>
+            <span class="segCtl"><input id="imgOpacity" type="number" min="0" max="100" step="1" aria-label="Image Opacity (Percent)"></span>
           </div></div>
         </div>
       </div>
