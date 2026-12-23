@@ -286,6 +286,32 @@ body.readOnly #chart svg,html[data-read-only="1"] #chart svg{width:100%;height:1
   header{flex-wrap:wrap;row-gap:2px}
   .navRight{flex:1 1 100%;flex-wrap:wrap}
 }
+/* Phone header layout (prototype, Mingjie 2026-12-23): smaller
+   brand + ALL controls share row 1; the title/spec block gets
+   row 2 to itself at full width, so title and subtitle no longer
+   truncate for typical part names and the spec line (hidden on
+   phone until now) comes back. Brand wordmark scales 165px ->
+   92px wide (fs 22 -> 12); control trims: icon buttons 34 -> 30px
+   wide, label padding 9 -> 7px, the two .navSep dividers drop,
+   header side padding 12 -> 8px, header gap 10 -> 6px. No control
+   is removed; button height stays 34px. The search field, when
+   opened, drops below the header as a full-width overlay instead
+   of stretching row 1. */
+@media(max-width:600px){
+  header{padding:4px 8px;gap:6px;row-gap:4px;position:relative}
+  .brand{order:1}
+  #brandMark svg{width:92px;height:auto}
+  .navDiv{display:none}
+  .navRight{order:2;flex:1 1 auto;flex-wrap:nowrap;justify-content:flex-end}
+  button.navBtn{min-width:30px;padding:0 5px}
+  button.navLabel{padding:0 7px}
+  .navSep{display:none}
+  .titleSpec{order:3;flex:1 1 100%}
+  .navSpec{display:block}
+  #query{position:absolute;top:calc(100% + 6px);left:8px;right:8px;width:auto;
+    height:36px;z-index:60;background:var(--card);border:1px solid var(--line);
+    border-radius:8px;box-shadow:0 10px 30px var(--shadow)}
+}
 main{padding:8px 10px;gap:4px}
 #chartWrap{border-radius:8px;padding:6px}
 #panel{gap:6px}

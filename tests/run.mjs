@@ -3170,5 +3170,41 @@ await test("bundle: Examples menu on the shared popup shell, viewport-clamped (p
     css.includes("white-space:nowrap}"), "entries ink-coloured, never wrapped or cut");
 });
 
+await test("bundle: phone header — brand + all controls on row 1, title/spec full-width row 2 (spec visible)", () => {
+  const css = fs.readFileSync(new URL("../css/style.css", import.meta.url), "utf8");
+  // Approved prototype (Mingjie 2026-12-23 13:05, WITH the spec line
+  // shown on phone — the 79px variant): flex order rearranges the
+  // existing DOM (brand -> controls -> titleSpec), CSS-only, scoped
+  // to the existing <=600px header query. No HTML or JS change.
+  const block = `@media(max-width:600px){
+  header{padding:4px 8px;gap:6px;row-gap:4px;position:relative}
+  .brand{order:1}
+  #brandMark svg{width:92px;height:auto}
+  .navDiv{display:none}
+  .navRight{order:2;flex:1 1 auto;flex-wrap:nowrap;justify-content:flex-end}
+  button.navBtn{min-width:30px;padding:0 5px}
+  button.navLabel{padding:0 7px}
+  .navSep{display:none}
+  .titleSpec{order:3;flex:1 1 100%}
+  .navSpec{display:block}
+  #query{position:absolute;top:calc(100% + 6px);left:8px;right:8px;width:auto;`;
+  assert(css.includes(block), "phone header block present verbatim after the existing 600px header block");
+  assert(css.indexOf(block) > css.indexOf(".navRight{flex:1 1 100%;flex-wrap:wrap}"),
+    "phone header block comes after (and so overrides) the earlier wrap block");
+  // Spec line back on phone: the <=820px hide stays for tablets, the
+  // later <=600px display:block wins on phones.
+  assert(css.includes("@media(max-width:820px){\n  .navSpec{display:none}") &&
+    css.indexOf(".navSpec{display:block}") > css.indexOf(".navSpec{display:none}"),
+    "navSpec hidden <=820px but restored on phone by the later rule");
+  // Search opened drops below the header as a full-width overlay.
+  assert(css.includes("border-radius:8px;box-shadow:0 10px 30px var(--shadow)}"),
+    "search overlay styling present");
+  // Desktop header untouched: base rules byte-identical.
+  assert(css.includes("header{padding:4px 12px;gap:10px;flex-wrap:nowrap}") &&
+    css.includes("button.navBtn{height:34px;min-width:34px;padding:0 7px;") &&
+    css.includes("button.navLabel{font-weight:600;padding:0 9px}"),
+    "desktop header rules unchanged (all trims are inside the <=600px query)");
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
