@@ -1670,7 +1670,7 @@ await test("bundle: gap is a type in the block popup (row 2, inserts on click)",
     "hover Gap action removed from app.js and style.css");
   // popup width lives in ONE rule (the base shell), fitted to the
   // 7-type row (measured in Playwright)
-  assert(css.includes("z-index:50;width:438px") &&
+  assert(css.includes("z-index:50;width:330px") &&
     !css.includes(".blockPopup{width:430px") && !css.includes(".blockPopup{width:320px"),
     "block popup width fits all 7 types, single width rule in the base shell");
 });
@@ -2924,10 +2924,10 @@ await test("bundle: mobile header wrap + popup viewport cap (phone overflow fix)
     "no overflow-x clip on html/body");
   // The fixed-width block popup is capped to the viewport (positionPopup
   // clamps its left edge to 8px, so width must leave that margin).
-  assert(css.includes(".blockPopup{position:fixed;z-index:50;width:438px;max-width:calc(100vw - 16px);"),
+  assert(css.includes(".blockPopup{position:fixed;z-index:50;width:330px;max-width:calc(100vw - 16px);"),
     "block popup capped at 100vw - 16px");
   // Desktop rules untouched: the compact header stays nowrap and the
-  // popup keeps its 438px width above the phone breakpoint.
+  // popup keeps its 330px width above the phone breakpoint.
   assert(css.includes("header{padding:4px 12px;gap:10px;flex-wrap:nowrap}"),
     "compact desktop header unchanged");
 });
@@ -3039,6 +3039,37 @@ await test("bundle: package preview 50/50, raised height cap, photo in Image pre
   const dip = canonicalizeState(structuredClone(byPart("LM358")));
   assert(!renderPackagePreview(dip).includes("<image"),
     "non-IMG preview unchanged (no <image>)");
+});
+
+await test("item 9: block popup shrunk to its content minimum (330px)", () => {
+  const css = fs.readFileSync(new URL("../css/style.css", import.meta.url), "utf8");
+  // Mingjie 2026-12-23: "Shrink the width of the dialog." The base
+  // shell width IS the block popup's width (the one shell rule).
+  // Minimum from the widest row, measured in Playwright on the real
+  // page at 438px: the function-edit footer (Remapping 168.2 +
+  // Delete 60 + Done 54.2 + 2x8 gaps = 298.4 content) + shell
+  // padding 24 + border 2 = 324.4 -> 330 with breathing slack.
+  assert(css.includes(".blockPopup{position:fixed;z-index:50;width:330px;max-width:calc(100vw - 16px);"),
+    "block popup base width 330px, phone viewport cap kept");
+  assert(!css.includes("width:438px"), "old 438px popup width gone");
+  // Type samples keep their real sizes and the 2-row shared column
+  // grid (34 / 88 / 88 / 30 = 254 content, fits the 304 content box).
+  assert(css.includes("grid-template-columns:34px 88px 88px 30px"),
+    "type row column grid unchanged");
+  assert(css.includes(".popSample.tFunction{width:80px;height:22px"),
+    "function sample keeps its real 80x22 block size");
+  // Function Set dropdown keeps its fixed 118px; the Text field
+  // flexes into what remains (178px at 330).
+  assert(css.includes(".blockPopup .popSetWrap{flex:none;width:118px"),
+    "function set dropdown width unchanged");
+  // Sibling popups keep their OWN widths (per-popup, not the shell
+  // width): Set 288, Library/Add-Set 408, Download auto.
+  assert(css.includes(".blockPopup.setPopup{width:288px"),
+    "set popup keeps its own 288px width");
+  assert(css.includes(".blockPopup.libPopup{width:408px"),
+    "library popup keeps its own 408px width");
+  assert(css.includes(".blockPopup.downloadPopup{width:auto"),
+    "download menu keeps its auto width");
 });
 
 console.log(`\n${passed} passed, ${failed} failed`);
