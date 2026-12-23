@@ -11,6 +11,10 @@
 // Slot 17 (appended 2026-12-22 gap-total bundle, omitted when no
 // pin carries one): gapSet extras = [[pinIndex, rows, pt], ...] —
 // per-pin TOTAL gap overrides (replace built-in + user gap).
+// Slot 18 (appended 2026-12-22 trailing-gap bundle, omitted when
+// neither side has one): gapEnd = [[rows, pt], [rows, pt]] — the
+// trailing gap at the END of the Left / Right side (a gap below
+// the side's last pin; [0, 0] = none on that side).
 // Slots 14/15 (appended 2026-12-22 image-gap bundle, omitted when
 // empty): pinExtras = [[pinIndex, gapRows, gapPt, numOr0], ...] for
 // pins carrying a gap {rows, pt} or a custom display num; imageExt =
@@ -176,6 +180,12 @@ export function pack(input) {
     while (tuple.length < 17) tuple.push(tuple.length === 12 ? "" : 0);
     tuple.push(gapSetExtras);
   }
+  // Slot 18: trailing gaps at the end of each side (see header).
+  const ge = state.gapEnd;
+  if (ge && ge.some(t => t && (t.rows || t.pt))) {
+    while (tuple.length < 18) tuple.push(tuple.length === 12 ? "" : 0);
+    tuple.push(ge.map(t => t ? [t.rows || 0, t.pt || 0] : [0, 0]));
+  }
   return tuple;
 }
 
@@ -183,8 +193,8 @@ const bad = msg => { throw new Error(`This share link is damaged or uses unsuppo
 const isNum = v => typeof v === "number" && Number.isFinite(v);
 
 export function unpack(a) {
-  if (!Array.isArray(a) || a.length < 11 || a.length > 18) bad("tuple length");
-  const [part, pkg, marking, logo, spec, view, style, flags, setsRaw, pkgCustomRaw, pinsRaw, pinNumbers, subtitle, imageRaw, pinExtras, imageExt, sideOrderRaw, gapSetRaw] = a;
+  if (!Array.isArray(a) || a.length < 11 || a.length > 19) bad("tuple length");
+  const [part, pkg, marking, logo, spec, view, style, flags, setsRaw, pkgCustomRaw, pinsRaw, pinNumbers, subtitle, imageRaw, pinExtras, imageExt, sideOrderRaw, gapSetRaw, gapEndRaw] = a;
   if (subtitle != null && typeof subtitle !== "string") bad("subtitle");
   if (typeof part !== "string" || typeof pkg !== "string" ||
       !Array.isArray(marking) || marking.some(x => typeof x !== "string") ||
@@ -320,6 +330,17 @@ export function unpack(a) {
       pins[e[0]].gapSet = { rows: e[1], pt: e[2] };
     }
   }
+  // Slot 18: trailing gaps at the end of the Left / Right side.
+  let gapEnd;
+  if (gapEndRaw != null && gapEndRaw !== 0) {
+    if (!Array.isArray(gapEndRaw) || gapEndRaw.length !== 2 ||
+        gapEndRaw.some(t => !Array.isArray(t) || t.length !== 2 ||
+          !Number.isInteger(t[0]) || t[0] < 0 || t[0] > 99 ||
+          !isNum(t[1]) || Math.abs(t[1]) > 400))
+      bad("gap end");
+    gapEnd = gapEndRaw.map(t => (t[0] || t[1]) ? { rows: t[0], pt: t[1] } : null);
+    if (!gapEnd.some(Boolean)) gapEnd = undefined;
+  }
   // Slot 16: user side-order override for package-defined sides.
   let sideOrder;
   if (sideOrderRaw != null && sideOrderRaw !== 0) {
@@ -397,7 +418,7 @@ export function unpack(a) {
     // legacy bit 4 (hideGndPad) merges into ep via canonicalizeState
     showGndPad: !(flags & 4), showPinBands: !(flags & 8),
     ep: !!(flags & 16), // bit 32 (old hideBrand) ignored: brand always on
-    sets, pkgCustom, pins, image, sideOrder,
+    sets, pkgCustom, pins, image, sideOrder, gapEnd,
   });
 }
 

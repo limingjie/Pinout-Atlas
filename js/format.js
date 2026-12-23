@@ -437,6 +437,24 @@ export function canonicalizeState(input) {
       sideOrder = [ [...so[0]], [...so[1]] ];
   }
 
+  // Trailing gaps: a gap BELOW the last pin of a side (Shift+Enter
+  // on the side's last row). [left, right], each {rows, pt} or
+  // null; the field is omitted when neither side has one.
+  let gapEnd;
+  if (input.gapEnd != null) {
+    const ge = input.gapEnd;
+    const one = t => t == null ? null
+      : isObj(t) && Number.isInteger(t.rows) && t.rows >= 0 && t.rows <= 99 &&
+        typeof t.pt === "number" && Number.isFinite(t.pt) &&
+        Math.abs(t.pt) <= 400
+        ? (t.rows || t.pt ? { rows: t.rows, pt: t.pt } : null) : undefined;
+    if (!Array.isArray(ge) || ge.length !== 2 ||
+        one(ge[0]) === undefined || one(ge[1]) === undefined)
+      errs.push('"gapEnd" must be [{rows, pt} | null, {rows, pt} | null] (Left, Right).');
+    else if (one(ge[0]) || one(ge[1]))
+      gapEnd = [one(ge[0]), one(ge[1])];
+  }
+
   const state = {
     part: typeof input.part === "string" ? input.part : "",
     subtitle: str(input.subtitle, "subtitle"),
@@ -456,6 +474,7 @@ export function canonicalizeState(input) {
   };
   if (pkgCustom) state.pkgCustom = pkgCustom;
   if (sideOrder) state.sideOrder = sideOrder;
+  if (gapEnd) state.gapEnd = gapEnd;
   if (state.ep && !epAvailable(state) && !pins.some(p => p.n === 0))
     state.ep = false; // stale EP flag: no EP, no Pin 0 data
   // Empty Pin 0 + EP unchecked: prune the row entirely (editor hides
@@ -501,6 +520,7 @@ export function toJsonV1(input) {
     },
     sets: s.sets, pins: s.pins,
     ...(s.sideOrder ? { sideOrder: s.sideOrder } : {}),
+    ...(s.gapEnd ? { gapEnd: s.gapEnd } : {}),
     ...(s.image ? { image: s.image } : {}),
   };
 }
@@ -521,7 +541,7 @@ export function fromJsonV1(obj) {
   if (obj.version !== 1)
     fail([`Unsupported Pinout Atlas JSON version ${obj.version}. This version of the site opens version 1.`]);
   unknownKeys(obj, ["format", "version", "meta", "part", "subtitle", "pkg", "pkgCustom",
-    "marking", "logo", "spec", "view", "ep", "display", "style", "sets", "pins", "sideOrder", "image"], "JSON", errs);
+    "marking", "logo", "spec", "view", "ep", "display", "style", "sets", "pins", "sideOrder", "gapEnd", "image"], "JSON", errs);
   unknownKeys(obj.display, ["footprint", "legend", "spec", "pinBands", "gndPad", "brand"], "display", errs);
   unknownKeys(obj.style, ["chipW", "chipH", "leadColor", "pkgColor", "markingColor", "silkRot",
     "fonts", "fontSizes", "bold", "italic", "underline", "footPos", "legendPos", "footW", "spacing", "chartTheme"], "style", errs);
@@ -572,6 +592,7 @@ export function fromJsonV1(obj) {
       footW: st.footW ?? undefined, spacing: st.spacing, chartTheme: st.chartTheme,
     },
     sets: obj.sets, pins: obj.pins, sideOrder: obj.sideOrder ?? undefined,
+    gapEnd: obj.gapEnd ?? undefined,
     image: obj.image ?? null,
   });
 }

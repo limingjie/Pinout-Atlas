@@ -1333,6 +1333,46 @@ await test("bundle: valign, rotate/DIP/QFN silk, QFP dims, asymmetric, image, he
       .split(",").map(e => e.split(":").map(Number)).map(([n,y]) => [n,y]));
     assert.equal(leadMap[mid] - leadMap[1], 84, id+" middle pin one pitch down");
   }
+  // chart height = max side height exactly, no phantom row. Per
+  // package (same package, so footprint/spec sizes cancel): adding
+  // one genuine gap row on the last left pin adds exactly one pitch
+  // (84) of height, and suppressing the right side's built-in gap
+  // adds NOTHING (the left side still defines the 3-row height) —
+  // the buggy hLast made the suppressed render one row SHORTER
+  // than the base render on SC-70-5/SOT-23-5/SOT-223/SOT-89.
+  { // band rows from the drawn body rect: height = rows*84 - 16
+    const bandRows = out => { const r = [...out.matchAll(
+        /<rect x="([\d.-]+)" y="([\d.-]+)" width="([\d.-]+)" height="([\d.-]+)"/g)]
+        .map(m => m.slice(1).map(Number))
+        .find(r => r[2] < 400 && r[3] >= 100 && (r[3] + 16) % 84 === 0);
+      return (r[3] + 16) / 84; };
+    for (const id of ["SOT-23-3","SOT-89","SOT-223","SOT-23-5","SC-70-5"]) {
+      const p = pkgById(id);
+      const mk = pins => canonicalizeState({part:"X",pkg:id,marking:["X"],pins});
+      const basePins = () => Array.from({length:p.pins},(_,i)=>
+        ({n:i+1,rows:[[{label:"P"+(i+1),cat:"GPIO"}]]}));
+      const base = renderSVG(mk(basePins()));
+      const lm = Object.fromEntries(base.match(/data-lead-y="([^"]+)"/)[1]
+        .split(",").map(e => e.split(":").map(Number)).map(([n,y]) => [n,y]));
+      if (id === "SC-70-5" || id === "SOT-23-5") {
+        assert.equal(lm[5] - lm[1], 0, id+" pin 5 level with pin 1");
+        assert.equal(lm[4] - lm[1], 168, id+" pin 4 two pitches down");
+        assert.equal(lm[3] - lm[1], 168, id+" pin 4 aligns with pin 3");
+      }
+      assert.equal(bandRows(base), 3, id+" base chart is exactly 3 rows");
+      const leftLast = p.sidePins[0][p.sidePins[0].length - 1];
+      const tallerPins = basePins();
+      tallerPins[leftLast - 1].gap = { rows: 1, pt: 0 };
+      assert.equal(bandRows(renderSVG(mk(tallerPins))), 4,
+        id+" one genuine extra gap row = 4 rows");
+      const rightMid = Object.keys(p.pkgGap).map(Number)
+        .find(n => p.sidePins[1].includes(n));
+      const suppPins = basePins();
+      suppPins[rightMid - 1].gapSet = { rows: 0, pt: 0 };
+      assert.equal(bandRows(renderSVG(mk(suppPins))), 3,
+        id+" suppressing right built-in gap: still 3 rows (no phantom row)");
+    }
+  }
   // image overlay/replace + header examples
   const lm = byPart("LM358");
   assert.equal(lm.image.mode, "overlay"); assert(lm.image.data.startsWith("data:image/svg+xml"));
@@ -1597,8 +1637,8 @@ await test("bundle: Image package type + built-in gaps surface in the editor", (
   const ard = byPart("Arduino Uno");
   assert.equal(ard.pkgCustom.type, "IMG");
   assert.equal(ard.image.fit, "contain");
-  assert.deepEqual([ard.image.scale, ard.image.ptX, ard.image.ptY], [1.732, 73, -531],
-    "arduino re-solved for contain fit");
+  assert.deepEqual([ard.image.scale, ard.image.ptX, ard.image.ptY], [1.732, 73, -378],
+    "arduino re-solved for contain fit (ptY -378 after phantom-row height fix)");
   { // socket Ys land on lead Ys (fractions from the photo, measured
     // against the previous verified solve); X is centred-symmetric
     const svg = renderSVG(ard);
@@ -1698,6 +1738,70 @@ await test("bundle: header fields show ONLY for Header packages", () => {
   // syncCustomPkg hides customPkg only for HDR, and IMG has a CP_FAMILY
   assert(js.includes("IMG:{bodyW:50,span:50,margin:2.5,pitch:2.54,lead:0.64}"),
     "IMG has standard custom-package geometry like IC packages");
+});
+
+await test("bundle: gap row UI (+ sign, right-edge actions, duplicate), trailing gap, Shift+Enter, cross-side drag", () => {
+  const js = fs.readFileSync(new URL("../js/app.js", import.meta.url), "utf8");
+  const css = fs.readFileSync(new URL("../css/style.css", import.meta.url), "utf8");
+  const rend = fs.readFileSync(new URL("../js/render.js", import.meta.url), "utf8");
+  // (1) "+" between rows and pt, in the gap row AND the popup row
+  assert(js.includes('plus.textContent = "+"') &&
+    js.includes('gapPlus.textContent = "+"') &&
+    js.includes("row.append(lbl, rowsInp, rowsLbl, plus, ptInp, ptLbl)"),
+    "gap displays rows + pt with a visible +");
+  // (2) actions at the right edge: [duplicate] [x] in .rowTools language
+  assert(js.includes('tools.className = "rowTools gapTools"') &&
+    js.includes("tools.append(dup, rm)") &&
+    css.includes(".gapCard .gapTools{margin-left:auto") &&
+    css.includes(".gapCard .gapTools button{width:28px;height:28px"),
+    "gap actions [duplicate][x] at right edge, pin-row action style");
+  // (3) duplicate lands on the following pin / trailing past the last
+  assert(js.includes("Duplicate gap before pin") &&
+    js.includes("grp.pins.indexOf(pin)") &&
+    js.includes("setGapEnd(key, { rows: (cur?.rows || 0) + (t.rows || 0)"),
+    "duplicate copies the gap below itself (next pin, else trailing)");
+  // (4) Shift+Enter in both keyboard contexts + info text
+  assert(js.includes("function addGapBelow(pinN)") &&
+    js.includes('e.key === "Enter" && e.shiftKey') &&
+    js.includes("Shift+Enter on a pin row adds a gap below it"),
+    "Shift+Enter creates a gap below (trailing on the last row), documented in Pins info");
+  // (5) cross-side drag: pin cards adopt the drop group; gap cards stay
+  assert(js.includes('if (drag.classList.contains("gapCard") && dragGrp !== cardGrp) return;') &&
+    js.includes("drag.dataset.group = cardGrp"),
+    "pin rows drag across sides (group adoption); gap cards stay in-side");
+  // trailing gap model: render extends ONLY its own side's bottom
+  const bandRows = out => { const r = [...out.matchAll(
+      /<rect x="([\d.-]+)" y="([\d.-]+)" width="([\d.-]+)" height="([\d.-]+)"/g)]
+      .map(m => m.slice(1).map(Number))
+      .find(r => r[2] < 400 && r[3] >= 100 && (r[3] + 16) % 84 === 0);
+    return (r[3] + 16) / 84; };
+  const sot = canonicalizeState({ part: "X", pkg: "SOT-23-3", marking: ["X"],
+    pins: [1, 2, 3].map(n => ({ n, rows: [[{ label: "P" + n, cat: "GPIO" }]] })) });
+  assert.equal(bandRows(renderSVG(sot)), 3, "SOT-23-3 base 3 rows");
+  const trailR = structuredClone(sot); trailR.gapEnd = [null, { rows: 2, pt: 0 }];
+  assert.equal(bandRows(renderSVG(trailR)), 4,
+    "right trailing gap past the taller side = 4 rows");
+  const trailL = structuredClone(sot); trailL.gapEnd = [{ rows: 1, pt: 0 }, null];
+  assert.equal(bandRows(renderSVG(trailL)), 4, "left trailing gap = 4 rows");
+  const trailR1 = structuredClone(sot); trailR1.gapEnd = [null, { rows: 1, pt: 0 }];
+  assert.equal(bandRows(renderSVG(trailR1)), 3,
+    "right trailing gap that only levels the sides = still 3 rows");
+  const trailPt = structuredClone(sot); trailPt.gapEnd = [{ rows: 0, pt: 40 }, null];
+  const H = out => +out.match(/<svg[^>]*height="([\d.]+)"/)[1];
+  assert(H(renderSVG(trailPt)) > H(renderSVG(sot)),
+    "pt-only trailing gap still extends the chart");
+  assert(rend.includes('state.gapEnd?.[side === "L" ? 0 : 1]'), "renderer reads gapEnd per side");
+  // gapEnd round-trips: JSON v1 + codec slot 18
+  const withTrail = canonicalizeState({ ...structuredClone(sot),
+    gapEnd: [null, { rows: 2, pt: -10 }] });
+  assert.deepEqual(withTrail.gapEnd, [null, { rows: 2, pt: -10 }], "gapEnd canonical");
+  assert.deepEqual(parseJsonV1(jsonV1Text(withTrail)).gapEnd,
+    [null, { rows: 2, pt: -10 }], "gapEnd JSON round-trip");
+  assert.deepEqual(unpack(pack(withTrail)).gapEnd,
+    [null, { rows: 2, pt: -10 }], "gapEnd codec round-trip (slot 18)");
+  const noTrail = canonicalizeState({ ...structuredClone(sot),
+    gapEnd: [{ rows: 0, pt: 0 }, null] });
+  assert.equal(noTrail.gapEnd, undefined, "all-zero gapEnd is omitted");
 });
 
 console.log(`\n${passed} passed, ${failed} failed`);

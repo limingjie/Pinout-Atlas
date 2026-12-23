@@ -600,11 +600,28 @@ export function renderSVG(state, opts = {}) {
             (p ? leadIdxOf(p) : 0) * LINE_H + LINE_H / 2);
         }
       }
-      // body bottom follows the lower side's last pair
-      const hLast = side => { const p = side === "L" ? left[rows - 1] : right[rows - 1];
-        const lines = p ? linesOf(p).length : 1;
-        return sideTop[side][rows - 1] + (LINE_H + 16) + (lines - 1) * LINE_H; };
-      pairH[rows - 1] = Math.max(hLast("L"), hLast("R")) - pairTop[rows - 1];
+      // body bottom follows the lower side's last pair. A side's
+      // bottom is the max over its OWN pins of (pin top + pin
+      // height). Using pairTop[rows - 1] + the side's total offset
+      // instead double-counts gaps on a side whose last pin is not
+      // on the last grid row — phantom empty row (SC-70-5 chart
+      // rendered 4 rows for a 3-row part; Arduino's 14-pin left
+      // side in an 18-row grid overshot by 4 rows, 2026-12-22).
+      const hLast = side => { const arr = side === "L" ? left : right;
+        let b = -Infinity;
+        for (let i = 0; i < arr.length; i++) { const p = arr[i];
+          if (!p) continue;
+          b = Math.max(b, sideTop[side][i] + (LINE_H + 16) +
+            (linesOf(p).length - 1) * LINE_H); }
+        return b; };
+      // Trailing gap (state.gapEnd, per side): a gap BELOW the
+      // side's last pin extends that side's bottom by its own
+      // rows x pitch + pt — it belongs to the side, not to a pin.
+      const trail = side => { const t = state.gapEnd?.[side === "L" ? 0 : 1];
+        return t ? (t.rows || 0) * (LINE_H + 16) + (t.pt || 0) : 0; };
+      pairH[rows - 1] = Math.max(pairH[rows - 1],
+        Math.max(hLast("L") + trail("L"), hLast("R") + trail("R")) -
+          pairTop[rows - 1]);
     } }
   const qfnSd = isQFN ? Math.max(1, Math.round(pkg.pins / 4)) : 0;
   let W = isQFN ? Math.max(3600, 2400 + qfnSd * 280) : 2800; // widened below if content needs it

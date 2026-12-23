@@ -1071,9 +1071,11 @@ function openBlockPopup(pin, ri, ci, block, anchor, startType, initLabel) {
       return inp; };
     const gapRowsInp = mkGapNum(gapInit.rows || 0, "Gap rows");
     const gapRowsLbl = document.createElement("span"); gapRowsLbl.textContent = "rows";
+    // rows PLUS pt: the "+" is shown, not implied (2026-12-22)
+    const gapPlus = document.createElement("span"); gapPlus.textContent = "+";
     const gapPtInp = mkGapNum(gapInit.pt || 0, "Gap pt");
     const gapPtLbl = document.createElement("span"); gapPtLbl.textContent = "pt";
-    gapRow.append(gapLbl, gapRowsInp, gapRowsLbl, gapPtInp, gapPtLbl);
+    gapRow.append(gapLbl, gapRowsInp, gapRowsLbl, gapPlus, gapPtInp, gapPtLbl);
     const paint = () => {
       pop.querySelectorAll(".popType").forEach(el =>
         el.classList.toggle("on", el.dataset.type === type));
@@ -1297,10 +1299,53 @@ const setGapTotal = (pin, t) => {
     if (t.rows || t.pt) pin.gap = { rows: t.rows || 0, pt: t.pt || 0 };
     else delete pin.gap; }
 };
+// Trailing gap: a gap BELOW the last pin of a side (state.gapEnd
+// [Left, Right]) — the one place a gap cannot live on a following
+// pin, because there is none. Created by Shift+Enter on the side's
+// last row, by duplicating the side's last gap, or by dragging a
+// gap card to the end of its group.
+const gapEndOf = key => state.gapEnd?.[key === "L" ? 0 : 1] || null;
+const setGapEnd = (key, t) => {
+  const ge = [state.gapEnd?.[0] || null, state.gapEnd?.[1] || null];
+  ge[key === "L" ? 0 : 1] =
+    t && (t.rows || t.pt) ? { rows: t.rows || 0, pt: t.pt || 0 } : null;
+  if (ge[0] || ge[1]) state.gapEnd = ge; else delete state.gapEnd;
+};
+// Shift+Enter on a pin row: create a gap BELOW that row. On any
+// pin but the side's last, the gap lands on the following pin
+// (the usual model, default 1 row + 0 pt when none exists yet);
+// on the side's LAST pin it creates the side's trailing gap —
+// the case the + popup cannot reach (its Gap type needs a pin
+// below). The new gap card's Rows field is focused so the size
+// can be typed immediately.
+function addGapBelow(pinN) {
+  for (const g of pinGroups()) {
+    const i = g.pins.findIndex(p => p.n === pinN);
+    if (i < 0) continue;
+    const next = g.pins[i + 1];
+    if (next) {
+      const t = gapTotalOf(next);
+      if (!t.rows && !t.pt) setGapTotal(next, { rows: 1, pt: 0 });
+      buildPins(); render();
+      focusGapRows(`.gapCard[data-gap-for="${next.n}"]`);
+    } else if (g.key === "L" || g.key === "R") {
+      if (!gapEndOf(g.key)) setGapEnd(g.key, { rows: 1, pt: 0 });
+      buildPins(); render();
+      focusGapRows(`.gapCard[data-gap-trail="${g.key}"]`);
+    }
+    return;
+  }
+}
+const focusGapRows = sel => requestAnimationFrame(() => {
+  const inp = document.querySelector(`${sel} input`);
+  if (inp) { inp.focus(); inp.select(); }
+});
 function commitRowDrag(wrap) {
   const itemsOf = key => [...wrap.querySelectorAll(
     `.pinCard[data-group="${key}"]`)].map(c => c.classList.contains("gapCard")
-      ? { gapFor: +c.dataset.gapFor } : { n: +c.dataset.n });
+      ? (c.dataset.gapTrail ? { gapTrail: c.dataset.gapTrail }
+         : { gapFor: +c.dataset.gapFor })
+      : { n: +c.dataset.n });
   const L = itemsOf("L"), R = itemsOf("R");
   if (!L.length && !R.length) return;
   const byN = n => state.pins.find(p => p.n === n);
@@ -1312,7 +1357,7 @@ function commitRowDrag(wrap) {
   // in its group (a trailing gap card merges into the group's last
   // pin). A pin whose gap card moved away and got nothing keeps NO
   // gap: setGapTotal(0) suppresses a built-in that would resurrect.
-  const applyGaps = items => {
+  const applyGaps = (items, key) => {
     const pkg = pkgOf(state);
     const builtInOf = p => pkg?.pkgGap?.[p.n] || 0;
     const settings = new Map();
@@ -1321,33 +1366,44 @@ function commitRowDrag(wrap) {
       if (owner) { const t = gapTotalOf(owner);
         settings.set(it.gapFor, { rows: t.rows - builtInOf(owner), pt: t.pt || 0 }); }
     }
+    // A trailing gap card transports its FULL value (no built-in
+    // anywhere at the end of a side); capture before clearing.
+    const trailItem = items.find(i => i.gapTrail);
+    const trailVal = trailItem ? gapEndOf(key) : null;
     const sidePins = items.filter(i => i.n != null)
       .map(i => byN(i.n)).filter(Boolean);
     for (const p of sidePins) { delete p.gap; delete p.gapSet; }
+    setGapEnd(key, null); // rewritten below if a gap ends trailing
     let pending = null, lastPin = null;
     const assigned = new Set();
     for (const it of items) {
       if (it.gapFor != null) {
-        if (settings.has(it.gapFor)) pending = settings.get(it.gapFor);
+        if (settings.has(it.gapFor))
+          pending = { ...settings.get(it.gapFor), isTotal: false };
+        continue;
+      }
+      if (it.gapTrail) {
+        if (trailVal) pending = { rows: trailVal.rows || 0,
+                                  pt: trailVal.pt || 0, isTotal: true };
         continue;
       }
       const p = byN(it.n); if (!p) continue;
       if (pending) {
-        setGapTotal(p, { rows: builtInOf(p) + pending.rows, pt: pending.pt });
+        setGapTotal(p, pending.isTotal ? pending
+          : { rows: builtInOf(p) + pending.rows, pt: pending.pt });
         assigned.add(p.n); pending = null;
       }
       lastPin = p;
     }
-    if (pending && lastPin) {
-      const cur = gapTotalOf(lastPin);
-      setGapTotal(lastPin, { rows: (cur.rows || 0) + pending.rows,
-                             pt: (cur.pt || 0) + pending.pt });
-      assigned.add(lastPin.n);
-    }
+    // A gap left over at the end of the group is the side's
+    // TRAILING gap now (gapEnd) — it no longer merges into the
+    // last pin's own gap (that moved the pin instead of extending
+    // the side below it).
+    if (pending) setGapEnd(key, { rows: pending.rows, pt: pending.pt });
     for (const n of settings.keys())
       if (!assigned.has(n)) { const p = byN(n); if (p) setGapTotal(p, { rows: 0, pt: 0 }); }
   };
-  applyGaps(L); applyGaps(R);
+  applyGaps(L, "L"); applyGaps(R, "R");
   const pinSeq = items => items.filter(i => i.n != null).map(i => i.n);
   const leftNs = pinSeq(L), rightNs = pinSeq(R);
   if (pkgDefinedSides()) {
@@ -1385,10 +1441,20 @@ function armCardDrag(wrap, card, grip) {
   });
   card.addEventListener("dragover", e => {
     const drag = wrap.querySelector(".pinCard.dragging");
-    if (!drag || drag === card || drag.dataset.group !== card.dataset.group) return;
+    if (!drag || drag === card) return;
+    const dragGrp = drag.dataset.group, cardGrp = card.dataset.group;
+    if (!dragGrp || !cardGrp) return;
+    // Gap cards stay within their own side (a gap belongs to its
+    // side's sequence). PIN rows may also be dragged into the
+    // OTHER side group: the card adopts the group it is dropped
+    // into, and commitRowDrag rewrites both sides from the DOM
+    // (sideOrder for package-defined sides, the state.pins split
+    // for default parts) — the chart follows the same model.
+    if (drag.classList.contains("gapCard") && dragGrp !== cardGrp) return;
     e.preventDefault();
     const r = card.getBoundingClientRect();
     const after = (e.clientY - r.top) > r.height / 2;
+    if (dragGrp !== cardGrp) drag.dataset.group = cardGrp;
     card.parentNode.insertBefore(drag, after ? card.nextSibling : card);
   });
 }
@@ -1448,20 +1514,111 @@ function buildPins() {
       setGapTotal(pin, { rows: Math.max(0, Math.min(99, Math.round(+v || 0))), pt: g.pt || 0 });
       buildPins(); render(); }, `Gap rows before pin ${pin.n}`);
     const rowsLbl = document.createElement("span"); rowsLbl.textContent = "rows";
+    // rows PLUS pt — the "+" is shown between the fields, not
+    // implied (2026-12-22, user: 'Gap 1 rows 0 pt' reads as two
+    // separate things without it).
+    const plus = document.createElement("span"); plus.textContent = "+";
     const ptInp = mkNum(g.pt || 0, v => {
       setGapTotal(pin, { rows: g.rows || 0, pt: Math.max(-400, Math.min(400, Math.round(+v || 0))) });
       buildPins(); render(); }, `Gap pt before pin ${pin.n}`);
     const ptLbl = document.createElement("span"); ptLbl.textContent = "pt";
+    // Row actions at the RIGHT edge, in the pin rows' action
+    // language (.rowTools, 28px borderless): [duplicate] [x].
+    const tools = document.createElement("span");
+    tools.className = "rowTools gapTools";
+    const dup = document.createElement("button"); dup.type = "button";
+    dup.textContent = "⧉";
+    dup.setAttribute("aria-label", `Duplicate gap before pin ${pin.n} below itself`);
+    dup.dataset.tip = "Duplicate this gap below";
+    dup.addEventListener("click", () => {
+      // The copy lands BELOW this gap card in the side's item
+      // sequence: on the pin that follows the owner (added to any
+      // gap that pin already has); past the side's last pin it
+      // becomes (or extends) the trailing gap.
+      const t = gapTotalOf(pin);
+      const grp = pinGroups().find(gr => gr.key === key);
+      const idx = grp ? grp.pins.indexOf(pin) : -1;
+      const next = idx >= 0 ? grp.pins[idx + 1] : null;
+      if (next) { const nt = gapTotalOf(next);
+        setGapTotal(next, { rows: (nt.rows || 0) + (t.rows || 0),
+                            pt: (nt.pt || 0) + (t.pt || 0) });
+      } else { const cur = gapEndOf(key);
+        setGapEnd(key, { rows: (cur?.rows || 0) + (t.rows || 0),
+                         pt: (cur?.pt || 0) + (t.pt || 0) }); }
+      buildPins(); render();
+    });
     const rm = document.createElement("button"); rm.type = "button";
     rm.textContent = "×";
     rm.setAttribute("aria-label", `Remove gap before pin ${pin.n}`);
     rm.addEventListener("click", () => { setGapTotal(pin, { rows: 0, pt: 0 }); buildPins(); render(); });
-    row.append(lbl, rowsInp, rowsLbl, ptInp, ptLbl, rm);
+    tools.append(dup, rm);
+    row.append(lbl, rowsInp, rowsLbl, plus, ptInp, ptLbl);
     if (Math.abs(g.pt || 0) > halfPitch) {
       const w = document.createElement("span"); w.className = "gapWarn";
       w.textContent = "pt beyond ±½ pitch — convert to rows";
       row.appendChild(w);
     }
+    row.appendChild(tools);
+    return row;
+  };
+  // Trailing gap row: the gap BELOW a side's last pin (gapEnd).
+  // Same normal-row shell and controls as a gap row; its settings
+  // live in state.gapEnd, not on a pin. Draggable within its side
+  // like any gap card — dragging it up turns it into a normal gap
+  // on the pin it lands before (commitRowDrag).
+  const gapTrailEl = key => {
+    const t = gapEndOf(key) || { rows: 0, pt: 0 };
+    const row = document.createElement("div");
+    row.className = "pinCard gapCard"; row.dataset.gapTrail = key;
+    row.dataset.group = key;
+    const grip = document.createElement("span");
+    grip.className = "pinGrip"; grip.textContent = "⠿";
+    grip.setAttribute("aria-label", `Drag the trailing gap of the ${key === "L" ? "left" : "right"} side within its side`);
+    grip.dataset.tip = "Drag to move this gap within its side";
+    row.appendChild(grip);
+    armCardDrag(wrap, row, grip);
+    const lbl = document.createElement("span"); lbl.className = "gapLbl";
+    lbl.textContent = "Gap";
+    lbl.dataset.tip = "Trailing gap — below the last pin of this side";
+    const mkNum = (val, fn, label) => {
+      const inp = document.createElement("input");
+      inp.type = "number"; inp.value = val;
+      inp.setAttribute("aria-label", label);
+      inp.addEventListener("change", () => fn(inp.value));
+      return inp; };
+    const rowsInp = mkNum(t.rows || 0, v => {
+      setGapEnd(key, { rows: Math.max(0, Math.min(99, Math.round(+v || 0))), pt: t.pt || 0 });
+      buildPins(); render(); }, `Trailing gap rows, ${key} side`);
+    const rowsLbl = document.createElement("span"); rowsLbl.textContent = "rows";
+    const plus = document.createElement("span"); plus.textContent = "+";
+    const ptInp = mkNum(t.pt || 0, v => {
+      setGapEnd(key, { rows: t.rows || 0, pt: Math.max(-400, Math.min(400, Math.round(+v || 0))) });
+      buildPins(); render(); }, `Trailing gap pt, ${key} side`);
+    const ptLbl = document.createElement("span"); ptLbl.textContent = "pt";
+    const tools = document.createElement("span");
+    tools.className = "rowTools gapTools";
+    const dup = document.createElement("button"); dup.type = "button";
+    dup.textContent = "⧉";
+    dup.setAttribute("aria-label", "Duplicate trailing gap below itself");
+    dup.dataset.tip = "Duplicate this gap below";
+    dup.addEventListener("click", () => {
+      const cur = gapEndOf(key);
+      setGapEnd(key, { rows: (cur?.rows || 0) + (t.rows || 0),
+                       pt: (cur?.pt || 0) + (t.pt || 0) });
+      buildPins(); render();
+    });
+    const rm = document.createElement("button"); rm.type = "button";
+    rm.textContent = "×";
+    rm.setAttribute("aria-label", "Remove trailing gap");
+    rm.addEventListener("click", () => { setGapEnd(key, null); buildPins(); render(); });
+    tools.append(dup, rm);
+    row.append(lbl, rowsInp, rowsLbl, plus, ptInp, ptLbl);
+    if (Math.abs(t.pt || 0) > halfPitch) {
+      const w = document.createElement("span"); w.className = "gapWarn";
+      w.textContent = "pt beyond ±½ pitch — convert to rows";
+      row.appendChild(w);
+    }
+    row.appendChild(tools);
     return row;
   };
   // badge reserve like the chart: every row pads to the longest badge run
@@ -1475,6 +1632,8 @@ function buildPins() {
   for (const g of pinGroups()) {
     if (g.name) orderedItems.push({ hdr: g.name });
     for (const pin of g.pins) orderedItems.push({ pin, key: g.key });
+    if ((g.key === "L" || g.key === "R") && gapEndOf(g.key))
+      orderedItems.push({ trail: g.key });
   }
   for (const item of orderedItems) {
     if (item.hdr) {
@@ -1482,6 +1641,7 @@ function buildPins() {
       h.className = "pinSideHdr"; h.textContent = item.hdr;
       wrap.appendChild(h); continue;
     }
+    if (item.trail) { wrap.appendChild(gapTrailEl(item.trail)); continue; }
     const pin = item.pin;
     const card = document.createElement("div"); card.className = "pinCard"; card.dataset.n = pin.n;
     card.dataset.group = item.key;
@@ -1529,8 +1689,8 @@ function buildPins() {
     } else if (item.key === "L" || item.key === "R") {
       const grip = document.createElement("span");
       grip.className = "pinGrip"; grip.textContent = "⠿";
-      grip.setAttribute("aria-label", `Drag pin ${pin.n} within its side`);
-      grip.dataset.tip = "Drag to reorder within this side";
+      grip.setAttribute("aria-label", `Drag pin ${pin.n} to reorder, or move to the other side`);
+      grip.dataset.tip = "Drag to reorder, or move to the other side";
       card.appendChild(grip);
       armCardDrag(wrap, card, grip);
     } else if (editorSides(state)) {
@@ -1815,6 +1975,10 @@ document.addEventListener("keydown", e => {
     const b = (ci < runLenS || (ci === runLenS && caret.side !== "func"))
       ? { badgeSpacer: true } : { spacer: true };
     row.splice(ci, 0, b); caret.ci = ci + 1; buildPins(); render(); }
+  else if (e.key === "Enter" && e.shiftKey) {
+    // Shift+Enter = gap below this pin's row (trailing gap on
+    // the side's last pin) — NOT a row split.
+    e.preventDefault(); addGapBelow(pin.n); }
   else if (e.key === "Enter") {
     pin.rows.splice(caret.ri + 1, 0, row.splice(ci));
     caret = { pin: pin.n, ri: caret.ri + 1, ci: 0, side: "func" }; buildPins(); render(); }
@@ -2769,7 +2933,7 @@ $("copyReadOnly").addEventListener("click", copyReadOnlyLink);
     Package: "<b>Package</b> — type + package, preview, then Lead / Package / Marking colors (Marking Auto = white, black on White). Custom = your own Pins / Body sizes in mm. Exposed pad is toggled in Pins (EP).",
     "Image Overlay": "<b>Image Overlay</b> — an image on the IC: Overlay = transparent artwork on the body (own silkscreen / internal structure), Replace = a photo over the body (with the Image package type the drawn body stays under it). Scale % and Offset X/Y in pt position it precisely (steppers ±1, Shift+arrow ±10, drag/wheel on the chart for coarse moves); Centre & Fit restores the centred auto-fit. With the Image package type, an uploaded photo starts centred and auto-fitted (contain) inside the body box. Pin gaps in the Pins section line the rows up with a board photo's contacts.",
     "Function Sets": "<b>Function Sets</b> — colour groups you define; legend is built from sets actually used. Click centre to edit, drag to reorder legend, left ⧉ duplicate, right × remove. A set in use shows a plain lock and cannot be removed until its blocks are gone; the broom in the title bar cleans up all unused sets at once (asks first).",
-    Pins: "<b>Pins</b> — one row per pin, blocks in definition order.<br>Centre click edit · drag move · left ⧉ duplicate · right × remove.<br>Click empty row for cursor · Space = spacer · type = new function.<br>+ add block · ↵ new row (× joins next row) · double-click empty space to add.<br>Badge ears duplicate/remove. Greyed pins exceed the package or have EP off; data is kept.<br>The number cell is the pin's display number — type any text (≤3 chars, empty = unnumbered); duplicates are flagged, not blocked. Pins are grouped Left / Right in chart order. In the + add-block popup, the Gap type (after Newline) adds a gap below that pin's row — it lands on the next pin in the side (a normal row holding Rows + pt settings; cumulative down its side) to line blocks up with a photo's contacts. Drag a row by its ⠿ grip to reorder within its side.",
+    Pins: "<b>Pins</b> — one row per pin, blocks in definition order.<br>Centre click edit · drag move · left ⧉ duplicate · right × remove.<br>Click empty row for cursor · Space = spacer · type = new function.<br>+ add block · ↵ new row (× joins next row) · double-click empty space to add.<br>Badge ears duplicate/remove. Greyed pins exceed the package or have EP off; data is kept.<br>The number cell is the pin's display number — type any text (≤3 chars, empty = unnumbered); duplicates are flagged, not blocked. Pins are grouped Left / Right in chart order. In the + add-block popup, the Gap type (after Newline) adds a gap below that pin's row — it lands on the next pin in the side (a normal row holding Rows + pt settings; cumulative down its side) to line blocks up with a photo's contacts. Shift+Enter on a pin row adds a gap below it too — on the last row of a side it adds a trailing gap at that side's end. Drag a row by its ⠿ grip to reorder within its side; drag a pin row into the other side group to move the pin to that side.",
     Display: "<b>Display</b> — chart theme, Package Width, fonts (B/I/U), Block Dimension. Layout diagram = chart areas in pt: margins and gaps are the small number boxes, switches show/hide Package, Legend, Spec and Pin Bands, ⇤/⇥ move Package and Legend/Spec. Brand sits in the title row.",
     Share: "<b>Share</b> — the link is the file; nothing is stored on a server. Editor link opens editable, read-only link opens distraction-free. JSON reopens with Open JSON or drag-drop. With an IC image, a downscaled copy rides in the link while the whole link stays under 16,000 characters (Auto picks the largest that fits); when it cannot fit, a warning shows and the link goes out without the image — the JSON always keeps the full image. Verify against the datasheet.",
   };
@@ -2862,6 +3026,13 @@ if (typeof ResizeObserver !== "undefined")
     } else if (e.key === "+" && card) {
       e.preventDefault();
       card.querySelector(".rowTools button")?.click();
+    } else if (e.key === "Enter" && e.shiftKey && card && !caret &&
+        !card.classList.contains("gapCard") && card.dataset.n) {
+      // Shift+Enter on a focused pin row (no caret active): gap
+      // below the row — the caret handler above covers the
+      // caret case; gap cards and inputs are excluded.
+      e.preventDefault();
+      addGapBelow(+card.dataset.n);
     }
   });
 }

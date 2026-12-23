@@ -974,6 +974,11 @@ html[data-theme="dark"] #tip{background:#0d1117;border:1px solid #30363d}
 .gapCard input{width:44px;height:20px;border:1px solid var(--line);border-radius:4px;text-align:center;
   font:12px ui-monospace,Menlo,monospace;padding:0;background:var(--card);color:var(--ink)}
 .gapCard button{border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:4px;width:20px;height:20px;cursor:pointer;line-height:1;padding:0}
+/* Gap row actions sit at the row's RIGHT edge in the pin rows'
+   action language: [duplicate] [x], 28px borderless like .rowTools */
+.gapCard .gapTools{margin-left:auto;flex:none;opacity:1}
+.gapCard .gapTools button{width:28px;height:28px;min-width:28px;padding:0;border:none;background:transparent;color:var(--ink);border-radius:6px;display:inline-grid;place-items:center;font-size:16px;line-height:1;cursor:pointer}
+.gapCard .gapTools button:hover{background:var(--hover)}
 .gapCard .gapWarn{color:#b26a00}
 .dupHint{color:#b26a00;font-size:12px;padding:4px 2px}
 .imgScaleWrap{display:flex;align-items:center;gap:8px;max-width:calc(var(--ctlMax) + 68px)}
