@@ -1435,11 +1435,14 @@ await test("bundle: pin gaps, custom numbers, precise image, link copy, popup fi
     js.includes('"Yellow-Greens"') && js.includes('"#f48fb1"') &&
     js.includes("The whole control opens the palette"),
     "palette grouped by hue families + expansion, whole control opens it");
-  assert(css.includes(".colorGroupLbl") &&
-    css.includes(".blockPopup.setPopup{width:288px") &&
+  assert(!js.includes("colorGroupLbl") &&
+    css.includes("grid-template-columns:repeat(7,28px)") &&
+    js.includes("just colors"),
+    "palette: flat 7-wide grid, first row the 7 neutrals, no label rows");
+  assert(css.includes(".blockPopup.setPopup{width:288px") &&
     css.includes(".popSetBtn .ddHandle{border-left-color:var(--line)}") &&
     !css.includes(".colorCaret{width:22px"),
-    "group labels, set popup 288px, unified handle, dead rule gone");
+    "set popup 288px, unified handle, dead rule gone");
 });
 
 await test("bundle: final func popup — plain dropdown, live demo, even highlight", () => {

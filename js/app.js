@@ -89,7 +89,7 @@ const layoutPct = 30; // Package column fixed 30% of Layout diagram (never dynam
 // algorithm (prototype set-popup-narrow-colors): neutrals first (white -> grey -> black), then hue
 // families by hue-angle bin — Reds, Oranges, Yellows,
 // Yellow-Greens, Greens, Teals, Cyans, Blues, Purples, Pinks —
-// within a family sorted by lightness (dark -> light; neutrals
+// within a family sorted by lightness (light -> dark; neutrals
 // white -> black). Grouping is computed
 // from HSL at menu build, so any future palette color groups
 // itself; DEFAULT_SETS wire order is untouched.
@@ -136,13 +136,14 @@ const COLORS = [...new Set([
   "#01579b","#9fa8da","#1a237e","#ce93d8","#4a148c","#f48fb1","#880e4f","#a1887f",
 ]))];
 function groupedColors() {
+  // Flat ordered list (no label rows in the menu — "just colors"):
+  // families in COLOR_FAMILIES order, light -> dark inside each
+  // family; the 7 neutrals land in the first row of the 7-wide grid.
   const groups = new Map(COLOR_FAMILIES.map(f => [f, []]));
   for (const c of COLORS) groups.get(colorFamily(c)).push(c);
-  for (const [fam, list] of groups)
-    list.sort((a, b) => fam === "Neutrals"
-      ? hslOf(b)[2] - hslOf(a)[2] // white -> black
-      : hslOf(a)[2] - hslOf(b)[2]); // dark -> light
-  return [...groups].filter(([, list]) => list.length);
+  for (const list of groups.values())
+    list.sort((a, b) => hslOf(b)[2] - hslOf(a)[2]); // light -> dark
+  return [...groups.values()].flat();
 }
 const setOf = name => (state.sets || []).find(s => s.name === name)
   || { name, bg:"#78909c", fg:"#ffffff" };
@@ -339,18 +340,13 @@ function makeColorDropdown(label, get, set) {
     if (e.key === "Escape") { hex.value = get().toUpperCase(); hex.blur(); }
   });
   hex.addEventListener("pointerdown", e => e.stopPropagation());
-  for (const [fam, list] of groupedColors()) {
-    const lbl = document.createElement("span"); lbl.className = "colorGroupLbl";
-    lbl.textContent = fam;
-    menu.appendChild(lbl);
-    for (const c of list) {
-      const b = document.createElement("button");
-      b.type = "button"; b.className = "swatch"; b.dataset.c = c;
-      b.style.background = c; b.dataset.tip = c.toUpperCase();
-      b.setAttribute("aria-label", c.toUpperCase());
-      b.addEventListener("click", () => { set(c); menu.hidden = true; paint(); });
-      menu.appendChild(b);
-    }
+  for (const c of groupedColors()) {
+    const b = document.createElement("button");
+    b.type = "button"; b.className = "swatch"; b.dataset.c = c;
+    b.style.background = c; b.dataset.tip = c.toUpperCase();
+    b.setAttribute("aria-label", c.toUpperCase());
+    b.addEventListener("click", () => { set(c); menu.hidden = true; paint(); });
+    menu.appendChild(b);
   }
   const custom = document.createElement("label"); custom.className = "customColor";
   custom.innerHTML = `Custom <input type="color" value="${get()}">`;
