@@ -42,8 +42,10 @@ Docs: [architecture](docs/architecture.md) ·
 [user journey](docs/user-journey.md) ·
 [ideas](docs/ideas.md)
 
-`prototype/` holds the first renderer sketches; `examples/` their
-outputs.
+`library/` holds the curated parts collection the site's Examples
+menu and Browse Library read. `archive/prototype/` holds the first
+renderer sketches. `reference/` is design source material — the
+original WCH charts the design was matched against, not site code.
 
 ## License
 

@@ -3,27 +3,27 @@
 // stays no-build vanilla JS. Output: dist/ for GitHub Pages artifact.
 import fs from "node:fs"; import path from "node:path";
 import { parseJsonV1 } from "../js/format.js";
+import { collectEntries } from "./library-index.mjs";
 import { renderSVG } from "../js/render.js";
 import { encodeState } from "../js/codec.js";
 const root = path.resolve(path.dirname(new URL(import.meta.url).pathname), "..");
 const dist = path.join(root, "dist"), SITE = "https://limingjie.github.io/Pinout-Atlas";
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c =>
   ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]));
-const slug = s => String(s).replace(/[^A-Za-z0-9]+/g, "-").replace(/^-|-$/g, "");
 fs.rmSync(dist, { recursive: true, force: true }); fs.mkdirSync(dist, { recursive: true });
-for (const p of ["index.html","css","js","examples","library","favicon.svg",
+for (const p of ["index.html","css","js","library","favicon.svg",
                  "favicon-32.png","apple-touch-icon.png","LICENSE","README.md"])
   fs.cpSync(path.join(root,p), path.join(dist,p), { recursive: true });
-const files = [];
-(function walk(d){ for (const e of fs.readdirSync(d,{withFileTypes:true}))
-  e.isDirectory() ? walk(path.join(d,e.name)) :
-    e.name.endsWith(".json") && files.push(path.join(d,e.name)); })(path.join(root,"library"));
-const entries = [];
-for (const file of files.sort()) {
-  const rel = path.relative(root, file).split(path.sep).join("/");
-  const state = parseJsonV1(fs.readFileSync(file,"utf8")); // validates
-  const partSlug = slug(state.part), page = `part/${partSlug}/`;
-  const layer = state.meta?.layer || "Community";
+// Entries come from the shared shaping module — the same entries the
+// committed library/index.json carries. Category is the first folder
+// under library/; part pages keep their part-name slugs, gaining the
+// package only on a name collision.
+const entries = collectEntries(root);
+for (const e of entries) {
+  const rel = e.url;
+  const state = parseJsonV1(fs.readFileSync(path.join(root, rel),"utf8")); // validates
+  const page = e.page;
+  const layer = e.layer;
   const frag = await encodeState(state);
   const pins = [...state.pins].sort((a,b)=>a.n-b.n).map(pin =>
     `<tr><td>${pin.n}</td><td>${esc(pin.rows.flat().map(b =>
@@ -49,11 +49,7 @@ ${renderSVG(state)}
   fs.mkdirSync(path.join(dist,page),{recursive:true});
   fs.writeFileSync(path.join(dist,page,"index.html"),html);
   fs.writeFileSync(path.join(dist,page,"og.svg"),renderSVG(state));
-  entries.push({ part:state.part, pkg:state.pkg, layer,
-    vendor:state.meta?.vendor||"", family:state.meta?.family||"",
-    url:rel, page, spec:state.spec||"" });
 }
-entries.sort((a,b)=>(a.part==="EXAMPLE"?-1:b.part==="EXAMPLE"?1:a.part.localeCompare(b.part)));
 fs.writeFileSync(path.join(dist,"catalogue.json"),JSON.stringify(entries,null,2)+"\n");
 fs.mkdirSync(path.join(dist,"catalogue"),{recursive:true});
 fs.writeFileSync(path.join(dist,"catalogue","index.html"),
@@ -64,7 +60,7 @@ fs.writeFileSync(path.join(dist,"catalogue","index.html"),
 <body><p><a href="../">Pinout Atlas</a></p><h1>Pinout Library</h1>
 <p>Layers: Examples (curated) · Verified (checked against datasheet) · Community (PR reviewed). Your own share links are never published.</p>
 <input id="q" type="search" placeholder="Search part, package, function…" aria-label="Search library">
-<ul id="list">${entries.map(e=>`<li data-s="${esc((e.part+" "+e.pkg+" "+e.layer+" "+e.spec).toLowerCase())}"><a href="../${e.page}">${esc(e.part)} · ${esc(e.pkg)}</a> — ${esc(e.layer)}</li>`).join("")}</ul>
+<ul id="list">${entries.map(e=>`<li data-s="${esc((e.part+" "+e.pkg+" "+e.layer+" "+e.category+" "+e.spec).toLowerCase())}"><a href="../${e.page}">${esc(e.part)} · ${esc(e.pkg)}</a> — ${esc(e.layer)}</li>`).join("")}</ul>
 <script>q.oninput=()=>document.querySelectorAll("#list li").forEach(li=>li.hidden=!li.dataset.s.includes(q.value.toLowerCase()))</script>
 </body><script>document.addEventListener("click",e=>{const a=e.target.closest("a[href]");if(a&&/^https?:/.test(a.href)&&new URL(a.href).origin!==location.origin){a.target="_blank";a.rel="noopener noreferrer"}},true)</script></html>`);
 const urls=["", "catalogue/", ...entries.map(e=>e.page)];

@@ -1018,6 +1018,11 @@ button.tog.autoSw{gap:3px;vertical-align:-5px}
 .libBrowse button{text-align:left;background:transparent;color:var(--ink);border:none;
   padding:7px 9px;border-radius:6px;cursor:pointer;font:inherit}
 .libBrowse button:hover{background:var(--hover)}
+.libModes{margin:8px 0 6px}
+.libModes button{flex:1;padding:5px 9px;cursor:pointer;font:inherit}
+.libBrowse button.libGroup{font-weight:600}
+.libBrowse button.libPart{padding-left:22px}
+.libFam{padding:5px 9px 1px 22px;font-size:11px}
 
 /* IC image + pin header/socket config */
 #imageCfg h3{margin:10px 0 6px}

@@ -2977,12 +2977,12 @@ $("pkgType").addEventListener("change", e => {
 });
 let libraryEntries = [];
 const loadLibraryEntry = async c => {
-  try { load(parseJsonV1(await (await fetch(c.url || ("examples/"+c.file))).text())); }
+  try { load(parseJsonV1(await (await fetch(c.url)).text())); }
   catch (e) { $("shareStep").open = true; $("status").textContent = e.message; }
 };
 fetch("catalogue.json").then(r=>{ if(!r.ok) throw 0; return r.json(); })
   .then(idx=>{ libraryEntries = idx; })
-  .catch(()=>fetch("examples/index.json").then(r=>r.json())
+  .catch(()=>fetch("library/index.json").then(r=>r.json())
     .then(idx=>{ libraryEntries = idx; }).catch(()=>{}));
 /* Examples menu: built fresh from libraryEntries on every open,
    through the shared popup shell like Download/theme/colour
@@ -3021,40 +3021,114 @@ function openExamplesMenu() {
 }
 /* Browse Library works in-app over the same entries as Examples:
    catalogue/ only exists in the Actions dist build, so linking to
-   it 404s on the branch-served Pages site. Search + click loads. */
+   it 404s on the branch-served Pages site. The list is a collapsible
+   tree grouped By category (the library/ folders) or By vendor
+   (meta.vendor as a filter), EXAMPLE pinned first; search flattens
+   across all parts. Search + click loads. */
+const LIB_CAT_LABELS = { examples: "Examples", mcu: "MCU", logic: "Logic",
+  analog: "Analog", board: "Boards" };
+const LIB_CAT_ORDER = ["examples", "mcu", "logic", "analog", "board"];
+const LIB_VENDOR_LABELS = { wch: "WCH", generic: "Generic",
+  arduino: "Arduino", "raspberry-pi": "Raspberry Pi" };
+const libLabel = (map, key) => map[key] ||
+  key.replace(/(^|-)(\w)/g, (m, sep, ch) => (sep ? " " : "") + ch.toUpperCase());
+let libMode = "category";
+const libCollapsed = new Set();
 $("browseLibrary").addEventListener("click", e => {
   showPopup(e.currentTarget, pop => {
     const title = document.createElement("div"); title.className = "muted";
-    title.textContent = "Pinout Library — Examples · Verified · Community";
+    title.textContent = "Pinout Library \u2014 Examples \u00b7 Verified \u00b7 Community";
+    const modes = document.createElement("div"); modes.className = "seg libModes";
+    modes.setAttribute("role", "group");
+    modes.setAttribute("aria-label", "Group library by");
+    const modeBtns = {};
+    for (const [mode, label] of [["category", "By category"], ["vendor", "By vendor"]]) {
+      const b = document.createElement("button"); b.type = "button";
+      b.textContent = label;
+      b.addEventListener("click", () => { libMode = mode; paint(); });
+      modeBtns[mode] = b; modes.appendChild(b);
+    }
     const q = document.createElement("input");
-    q.type = "search"; q.placeholder = "Search part or package…";
+    q.type = "search"; q.placeholder = "Search part or package\u2026";
     q.setAttribute("aria-label", "Search library");
     const list = document.createElement("div"); list.className = "libBrowse";
+    const partBtn = c => {
+      const b = document.createElement("button"); b.type = "button";
+      b.className = "libPart";
+      b.textContent = `${c.part} \u00b7 ${c.pkg}` + (c.layer ? ` \u00b7 ${c.layer}` : "");
+      b.addEventListener("click", () => { closePopup(); loadLibraryEntry(c); });
+      return b;
+    };
     const paint = () => {
+      for (const [mode, b] of Object.entries(modeBtns)) {
+        b.classList.toggle("on", mode === libMode);
+        b.setAttribute("aria-pressed", String(mode === libMode));
+      }
       list.innerHTML = "";
-      const needle = q.value.trim().toLowerCase();
-      const hits = libraryEntries.filter(c =>
-        !needle || `${c.part} ${c.pkg} ${c.layer || ""} ${c.spec || ""}`
-          .toLowerCase().includes(needle));
-      if (!hits.length) {
+      if (!libraryEntries.length) {
         const none = document.createElement("div"); none.className = "muted";
-        none.textContent = libraryEntries.length ? "No matches." : "Library is still loading…";
+        none.textContent = "Library is still loading\u2026";
         list.appendChild(none); return;
       }
-      for (const c of hits) {
-        const b = document.createElement("button"); b.type = "button";
-        b.textContent = `${c.part} · ${c.pkg}` + (c.layer ? ` · ${c.layer}` : "");
-        b.addEventListener("click", () => { closePopup(); loadLibraryEntry(c); });
-        list.appendChild(b);
+      const needle = q.value.trim().toLowerCase();
+      if (needle) {
+        const hits = libraryEntries.filter(c =>
+          `${c.part} ${c.pkg} ${c.layer || ""} ${c.spec || ""} ${c.category || ""} ${c.vendor || ""} ${c.family || ""}`
+            .toLowerCase().includes(needle));
+        if (!hits.length) {
+          const none = document.createElement("div"); none.className = "muted";
+          none.textContent = "No matches."; list.appendChild(none); return;
+        }
+        for (const c of hits) list.appendChild(partBtn(c));
+        return;
+      }
+      // Tree: EXAMPLE pinned first, then collapsible groups; inside a
+      // group, families are subheads with their parts beneath.
+      const keyOf = c => libMode === "category" ? (c.category || "") : (c.vendor || "");
+      const labelOf = k => libMode === "category"
+        ? libLabel(LIB_CAT_LABELS, k) : libLabel(LIB_VENDOR_LABELS, k);
+      const groups = new Map();
+      for (const c of libraryEntries) {
+        if (c.part === "EXAMPLE") { list.appendChild(partBtn(c)); continue; }
+        const k = keyOf(c);
+        if (!groups.has(k)) groups.set(k, new Map());
+        const fams = groups.get(k);
+        if (!fams.has(c.family || "")) fams.set(c.family || "", []);
+        fams.get(c.family || "").push(c);
+      }
+      const order = libMode === "category"
+        ? [...LIB_CAT_ORDER.filter(k => groups.has(k)),
+           ...[...groups.keys()].filter(k => !LIB_CAT_ORDER.includes(k)).sort()]
+        : [...groups.keys()].sort((a, b) => labelOf(a).localeCompare(labelOf(b)));
+      for (const k of order) {
+        const gKey = libMode + ":" + k;
+        const open = !libCollapsed.has(gKey);
+        const head = document.createElement("button"); head.type = "button";
+        head.className = "libGroup";
+        head.setAttribute("aria-expanded", String(open));
+        head.textContent = (open ? "\u25be " : "\u25b8 ") + labelOf(k);
+        head.addEventListener("click", () => {
+          open ? libCollapsed.add(gKey) : libCollapsed.delete(gKey); paint();
+        });
+        list.appendChild(head);
+        if (!open) continue;
+        for (const [fam, parts] of groups.get(k)) {
+          if (fam) {
+            const fl = document.createElement("div");
+            fl.className = "muted libFam"; fl.textContent = fam;
+            list.appendChild(fl);
+          }
+          for (const c of parts) list.appendChild(partBtn(c));
+        }
       }
     };
     q.addEventListener("input", paint);
     q.addEventListener("keydown", ev => {
       ev.stopPropagation();
       if (ev.key === "Escape") closePopup();
-      if (ev.key === "Enter") list.querySelector("button")?.click();
+      if (ev.key === "Enter") list.querySelector("button.libPart")?.click();
     });
-    pop.append(title, q, list); paint();
+    pop.append(title, modes, q, list); paint();
   });
 });
 /* External URLs always open in a new tab (never lose the editor). */
@@ -3290,7 +3364,7 @@ $("prepareSubmission").addEventListener("click", () => {
     const file = `${slug}--${state.pkg}.json`;
     download(file, new Blob([JSON.stringify(obj, null, 2) + "\n"], { type: "application/json" }));
     $("status").textContent =
-      `Downloaded ${file}. Add it under library/<vendor>/<family>/ in a GitHub PR (CC0), with datasheet source.`;
+      `Downloaded ${file}. Add it under library/<category>/<family>/ in a GitHub PR (CC0), with datasheet source.`;
     window.open("https://github.com/limingjie/Pinout-Atlas/new/main/library", "_blank", "noopener");
   } catch (e) { $("status").textContent = e.message; }
 });

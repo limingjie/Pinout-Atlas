@@ -3,13 +3,15 @@ import assert from "node:assert";
 import fs from "node:fs";
 import { GENERIC_EXAMPLE, blankExample, PACKAGES, DEFAULT_SETS, blankPart, epOf, pkgById, chartSides, effGap, gapMM, defaultRightOrder, effectiveRightOrder } from "../js/data.js";
 import { canonicalizeState, toJsonV1, jsonV1Text, parseJsonV1, fromJsonV1, migrateLegacyState, parseNumText, fmtNum, stepNumText } from "../js/format.js";
-// Examples are standalone JSON (the submission format); tests load the
-// same files the site loads, so a broken submission fails here.
-const EXAMPLE_INDEX = JSON.parse(fs.readFileSync(new URL("../examples/index.json", import.meta.url), "utf8"));
-const CATALOGUE = EXAMPLE_INDEX.map(c =>
-  parseJsonV1(fs.readFileSync(new URL("../examples/" + c.file, import.meta.url), "utf8")));
+// Library parts are standalone JSON (the submission format); tests
+// load the same committed index + files the site loads, so a broken
+// submission fails here.
+const LIBRARY_INDEX = JSON.parse(fs.readFileSync(new URL("../library/index.json", import.meta.url), "utf8"));
+const CATALOGUE = LIBRARY_INDEX.map(c =>
+  parseJsonV1(fs.readFileSync(new URL("../" + c.url, import.meta.url), "utf8")));
 const byPart = part => CATALOGUE.find(p => p.part === part);
 import { renderSVG, renderPackagePreview, footprintBox, pkgOf } from "../js/render.js";
+import { collectEntries } from "../scripts/library-index.mjs";
 import { pack, unpack, encodeState, decodeState } from "../js/codec.js";
 import { THEMES, themeSetColor, contrast } from "../js/themes.js";
 
@@ -19,29 +21,44 @@ const test = (name, fn) => Promise.resolve()
   .catch(e => { failed++; console.log("FAIL", name, "-", e.message); });
 const blocks = s => s.pins.flatMap(p => p.rows.flat());
 
-await test("examples index matches files, sorted, part/pkg agree", () => {
-  const files = fs.readdirSync(new URL("../examples/", import.meta.url))
-    .filter(f => f.endsWith(".json") && f !== "index.json").sort();
-  assert.deepEqual(EXAMPLE_INDEX.map(c => c.file).sort(), files, "every example file indexed, no orphans");
-  const parts = EXAMPLE_INDEX.map(c => c.part);
+await test("library index matches files, sorted, part/pkg/meta agree", () => {
+  const files = [];
+  (function walk(d, rel) { for (const e of fs.readdirSync(d, { withFileTypes: true })) {
+    const r = rel ? rel + "/" + e.name : e.name;
+    e.isDirectory() ? walk(new URL(e.name + "/", d), r)
+      : e.name.endsWith(".json") && e.name !== "index.json" && files.push("library/" + r);
+  } })(new URL("../library/", import.meta.url), "");
+  assert.deepEqual(LIBRARY_INDEX.map(c => c.url).sort(), files.sort(),
+    "every library part file indexed, no orphans");
+  const parts = LIBRARY_INDEX.map(c => c.part);
   assert.equal(parts[0], "EXAMPLE", "default EXAMPLE pinned first in Examples menu");
   assert.deepEqual(parts.slice(1), [...parts.slice(1)].sort((a, b) => a.localeCompare(b, undefined, { numeric: true })), "rest of index sorted by part");
-  EXAMPLE_INDEX.forEach((c, i) => {
-    assert.equal(CATALOGUE[i].part, c.part, c.file + " part");
-    assert.equal(CATALOGUE[i].pkg, c.pkg, c.file + " pkg");
+  // The committed index must be exactly what the generator produces
+  // (run scripts/gen-library-index.mjs after adding/moving a part).
+  assert.deepEqual(LIBRARY_INDEX, collectEntries(new URL("..", import.meta.url).pathname),
+    "committed library/index.json is fresh");
+  LIBRARY_INDEX.forEach((c, i) => {
+    assert.equal(CATALOGUE[i].part, c.part, c.url + " part");
+    assert.equal(CATALOGUE[i].pkg, c.pkg, c.url + " pkg");
+    assert.equal(CATALOGUE[i].meta.vendor, c.vendor, c.url + " vendor");
+    assert.equal(CATALOGUE[i].meta.family, c.family, c.url + " family");
+    assert.equal(CATALOGUE[i].meta.layer, c.layer, c.url + " layer");
+    assert.equal(c.url.split("/")[1], c.category, c.url + " category is first folder");
+    assert(["mcu", "logic", "analog", "board", "examples"].includes(c.category),
+      c.url + " category on the frozen list");
   });
 });
-await test("examples are canonical JSON v1; generic + blank are clean rows", () => {
-  for (const c of EXAMPLE_INDEX) {
-    const text = fs.readFileSync(new URL("../examples/" + c.file, import.meta.url), "utf8");
-    assert.equal(jsonV1Text(parseJsonV1(text)), text, c.file + " canonical byte-identical");
+await test("library parts are canonical JSON v1; generic + blank are clean rows", () => {
+  for (const c of LIBRARY_INDEX) {
+    const text = fs.readFileSync(new URL("../" + c.url, import.meta.url), "utf8");
+    assert.equal(jsonV1Text(parseJsonV1(text)), text, c.url + " canonical byte-identical");
     assert(!/"kind": null|"col":|"badges":|"setsOrder"|"showNoRemapBadge"|"blockFont"|"showPkgName"/.test(text),
-      c.file + " no dead fields");
+      c.url + " no dead fields");
   }
   for (const s of [canonicalizeState(structuredClone(GENERIC_EXAMPLE)), canonicalizeState(blankPart("SOP-8"))])
     for (const pin of s.pins) assert(Array.isArray(pin.rows), "rows model");
 });
-await test("examples + generic example canonicalize and render both views", () => {
+await test("library parts + generic example canonicalize and render both views", () => {
   for (const part of [...CATALOGUE, GENERIC_EXAMPLE]) {
     const s = canonicalizeState(structuredClone(part));
     for (const view of ["full", "no-remap"]) {
@@ -61,9 +78,11 @@ await test("website default is the EXAMPLE shown in prototypes", () => {
   assert.deepEqual(blocks(def).filter(b => b.label).map(b => b.label),
     ["PA0", "ADC0", "TX", "PA1", "OSCI", "PA2", "OSCO", "VDD", "GND",
      "PB0", "SDA", "PWM0", "PB1", "SCL", "RX_", "PB2", "SWIO"]);
-  // The Examples-menu EXAMPLE is byte-identical data, so menu and
-  // first load can never drift apart.
-  assert.equal(jsonV1Text(byPart("EXAMPLE")), jsonV1Text(def));
+  // The Examples-menu EXAMPLE is byte-identical pinout data, so menu
+  // and first load can never drift apart. Its library file carries
+  // extended meta (layer/vendor/family/license) on top, so compare
+  // with meta normalised to the editor default's.
+  assert.equal(jsonV1Text({ ...byPart("EXAMPLE"), meta: def.meta }), jsonV1Text(def));
   const app = fs.readFileSync(new URL("../js/app.js", import.meta.url), "utf8");
   assert(app.includes("load(GENERIC_EXAMPLE); // default"), "fresh load defaults to EXAMPLE");
 });
@@ -779,7 +798,11 @@ await test("pins round-trip: Pin 0 first/last, greyed, gaps, empty rows, all blo
       assert.deepEqual(back.image.anchors, ex.image.anchors, ex.part + " anchors in link");
       assert(!renderSVG(back).includes("<image"), ex.part + " no image element without bytes");
     } else {
-      canonEq(back, ex, ex.part + " link");
+      // Share links do not carry meta (JSON-only bookkeeping), and the
+      // library files carry extended meta — compare link round-trips
+      // with meta stripped from both sides.
+      const stripMeta = o => { const c = structuredClone(o); delete c.meta; return c; };
+      canonEq(stripMeta(back), stripMeta(ex), ex.part + " link");
       assert.equal(renderSVG(back), renderSVG(ex), ex.part + " svg");
     }
     assert.equal(jsonV1Text(parseJsonV1(jsonV1Text(ex))), jsonV1Text(ex), ex.part + " json canonical");
@@ -1318,8 +1341,12 @@ await test("bundle: LQFP/TQFP, per-field Auto, SEO library layers", () => {
   const lib = [];
   (function walk(d){ for (const e of fs.readdirSync(d,{withFileTypes:true}))
     e.isDirectory() ? walk(new URL(e.name+"/",d)) :
-      e.name.endsWith(".json") && lib.push(new URL(e.name,d)); })(new URL("../library/",import.meta.url));
+      e.name.endsWith(".json") && e.name !== "index.json" && lib.push(new URL(e.name,d)); })(new URL("../library/",import.meta.url));
   assert.equal(lib.length, 13, "13 curated library files");
+  assert(build.includes("collectEntries") && build.includes('"library"') &&
+    !build.includes('"examples"'), "build copies library only, entries carry category");
+  assert(js.includes('fetch("library/index.json")') && !js.includes("examples/index.json"),
+    "editor falls back to the committed library index");
   for (const u of lib) { const s = parseJsonV1(fs.readFileSync(u,"utf8"));
     assert(["Examples","Verified","Community"].includes(s.meta.layer), "layer");
     assert(["CC0-1.0","CC BY-SA 4.0 (photo)"].includes(s.meta.license), "CC0 data / CC photo"); }
@@ -1466,7 +1493,7 @@ await test("item D: LM358 example adopts Mingjie's Custom/Stretch-Y tuning, wire
   // His tuned file (2026-12-23): Custom fit, scale 1, Stretch Y 0.84,
   // ptX 0 — with ONE audit nudge: ptY -7 -> -4 (below). The share-link
   // raster copy (image.link, a base64 PNG) is stripped: shipped
-  // examples carry link null, the SVG in image.data is the artwork.
+  // library parts carry link null, the SVG in image.data is the artwork.
   assert.equal(lm.image.fit, "custom");
   assert.equal(lm.image.scale, 1); assert.equal(lm.image.scaleY, 0.84);
   assert.equal(lm.image.ptX, 0); assert.equal(lm.image.ptY, -4);
@@ -1522,6 +1549,9 @@ await test("bundle: sorted colors, hex in row labels top, Enter closes popup", (
   const html = fs.readFileSync(new URL("../index.html", import.meta.url), "utf8");
   assert(html.includes('id="browseLibrary"') && !html.includes('href="catalogue/"'),
     "Browse Library in-app, no catalogue/ 404 link");
+  assert(js.includes('"By category"') && js.includes('"By vendor"') &&
+    js.includes("LIB_CAT_ORDER") && js.includes("libCollapsed"),
+    "Browse Library: collapsible tree with By category / By vendor toggle");
   assert(js.includes("External URLs always open in a new tab") &&
     js.includes('a.target = "_blank"'), "external URLs new tab");
 });

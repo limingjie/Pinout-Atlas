@@ -1,0 +1,145 @@
+[
+  {
+    "part": "EXAMPLE",
+    "pkg": "SOP-8",
+    "layer": "Examples",
+    "vendor": "generic",
+    "family": "examples",
+    "category": "examples",
+    "url": "library/examples/EXAMPLE--SOP-8.json",
+    "page": "part/EXAMPLE/",
+    "spec": "Generic example — edit anything, or open an example above"
+  },
+  {
+    "part": "74HC00",
+    "pkg": "DIP-14",
+    "layer": "Examples",
+    "vendor": "generic",
+    "family": "74xx",
+    "category": "logic",
+    "url": "library/logic/74xx/74HC00--DIP-14.json",
+    "page": "part/74HC00/",
+    "spec": "Quad 2-input NAND / 2-6V / 4 gates"
+  },
+  {
+    "part": "Arduino Uno",
+    "pkg": "Custom",
+    "layer": "Examples",
+    "vendor": "arduino",
+    "family": "uno",
+    "category": "board",
+    "url": "library/board/arduino/Arduino-Uno--Custom.json",
+    "page": "part/Arduino-Uno/",
+    "spec": "ATmega328P / Digital + Power + Analog headers / Photo: user-supplied"
+  },
+  {
+    "part": "CH32V003F4P6",
+    "pkg": "TSSOP-20",
+    "layer": "Verified",
+    "vendor": "wch",
+    "family": "ch32v003",
+    "category": "mcu",
+    "url": "library/mcu/ch32v003/CH32V003F4P6--TSSOP-20.json",
+    "page": "part/CH32V003F4P6/",
+    "spec": "32-bit RISC-V 48MHz / 16kB Flash / 2kB SRAM / SWIO / ADC / OPAMP / USART / I2C / SPI"
+  },
+  {
+    "part": "CH32V003F4P6 No Remapping",
+    "pkg": "TSSOP-20",
+    "layer": "Verified",
+    "vendor": "wch",
+    "family": "ch32v003",
+    "category": "mcu",
+    "url": "library/mcu/ch32v003/CH32V003F4P6-No-Remapping--TSSOP-20.json",
+    "page": "part/CH32V003F4P6-No-Remapping/",
+    "spec": "32-bit RISC-V 48MHz / 16kB Flash / 2kB SRAM / SWIO / ADC / OPAMP / USART / I2C / SPI"
+  },
+  {
+    "part": "CH32V003J4M6",
+    "pkg": "SOP-8",
+    "layer": "Verified",
+    "vendor": "wch",
+    "family": "ch32v003",
+    "category": "mcu",
+    "url": "library/mcu/ch32v003/CH32V003J4M6--SOP-8.json",
+    "page": "part/CH32V003J4M6/",
+    "spec": "32-bit RISC-V 48MHz / 16kB Flash / 2kB SRAM / SWIO / ADC / OPAMP / USART / I2C / SPI"
+  },
+  {
+    "part": "CH552/4E",
+    "pkg": "MSOP-10",
+    "layer": "Verified",
+    "vendor": "wch",
+    "family": "ch55x",
+    "category": "mcu",
+    "url": "library/mcu/ch55x/CH552-4E--MSOP-10.json",
+    "page": "part/CH552-4E/",
+    "spec": "8-bit E8051 24MHz / 16kB Flash / 1kB+256 RAM / USB Type-C / Touch Key / ADC / Timer / CAP / PWM / UART / SPI"
+  },
+  {
+    "part": "CH552/4G",
+    "pkg": "SOP-16",
+    "layer": "Verified",
+    "vendor": "wch",
+    "family": "ch55x",
+    "category": "mcu",
+    "url": "library/mcu/ch55x/CH552-4G--SOP-16.json",
+    "page": "part/CH552-4G/",
+    "spec": "8-bit E8051 24MHz / 16kB Flash / 1kB+256 RAM / USB Type-C / Touch Key / ADC / Timer / CAP / PWM / UART / SPI"
+  },
+  {
+    "part": "CH552/4T",
+    "pkg": "TSSOP-20",
+    "layer": "Verified",
+    "vendor": "wch",
+    "family": "ch55x",
+    "category": "mcu",
+    "url": "library/mcu/ch55x/CH552-4T--TSSOP-20.json",
+    "page": "part/CH552-4T/",
+    "spec": "8-bit E8051 24MHz / 16kB Flash / 1kB+256 RAM / USB Type-C / Touch Key / ADC / Timer / CAP / PWM / UART / SPI"
+  },
+  {
+    "part": "CH591F",
+    "pkg": "QFN-28",
+    "layer": "Verified",
+    "vendor": "wch",
+    "family": "ch59x",
+    "category": "mcu",
+    "url": "library/mcu/ch59x/CH591F--QFN-28.json",
+    "page": "part/CH591F/",
+    "spec": "32-bit RISC-V4C 20MHz / BLE 5.4 / 256kB Flash / 26kB SRAM / USB Device / SPI / PWM / UART / ADC"
+  },
+  {
+    "part": "CH592F",
+    "pkg": "QFN-28",
+    "layer": "Verified",
+    "vendor": "wch",
+    "family": "ch59x",
+    "category": "mcu",
+    "url": "library/mcu/ch59x/CH592F--QFN-28.json",
+    "page": "part/CH592F/",
+    "spec": "32-bit RISC-V4C 20MHz / BLE 5.4 / 512kB Flash / 26kB SRAM / USB Host & Device SPI / PWM / I2C / UART / ADC / Segment LCD"
+  },
+  {
+    "part": "LM358",
+    "pkg": "DIP-8",
+    "layer": "Examples",
+    "vendor": "generic",
+    "family": "opamp",
+    "category": "analog",
+    "url": "library/analog/opamp/LM358--DIP-8.json",
+    "page": "part/LM358/",
+    "spec": "Dual operational amplifier / 3-32V / DIP-8"
+  },
+  {
+    "part": "Raspberry Pi GPIO Pinout",
+    "pkg": "Custom",
+    "layer": "Examples",
+    "vendor": "raspberry-pi",
+    "family": "gpio",
+    "category": "board",
+    "url": "library/board/raspberry-pi/Raspberry-Pi-GPIO--HDR-2x20.json",
+    "page": "part/Raspberry-Pi-GPIO-Pinout/",
+    "spec": "3.3 V logic, GPIO not 5 V tolerant\n50 mA maximum total across all GPIO pins\nGPIO2 and GPIO3 have fixed 1.8 kΩ pull-ups\nBCM GPIO numbering; circled numbers are physical pins\nSPI, PWM and other alternate functions must be enabled in software\nPWM0 (GPIO12/18) and PWM1 (GPIO13/19) each share one channel between two pins"
+  }
+]

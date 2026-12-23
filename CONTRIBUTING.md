@@ -3,7 +3,8 @@
 Use **Share → Prepare Library Submission** in the editor, then open a
 GitHub pull request adding one file:
 
-`library/<vendor>/<family>/<PART>--<PKG>.json`
+`library/<category>/<family>/<PART>--<PKG>.json` (category: one of
+`mcu` / `logic` / `analog` / `board` — see `library/README.md`)
 
 Layers: **Examples** (curated, EXAMPLE first) · **Verified** (maintainer
 checked pin 1 / power / ground against the datasheet) · **Community**

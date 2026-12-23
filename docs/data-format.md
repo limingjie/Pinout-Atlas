@@ -5,7 +5,7 @@ approved). There is exactly one link format and one file format:
 
 - **Share link** `#p3.…` — the whole pinout in the URL fragment.
 - **JSON v1** — Download JSON / Open JSON (file picker or drag-drop),
-  and the example submission format in `examples/`.
+  and the library submission format in `library/`.
 
 Old `p0.`/`p1.`/`p2.` links and unversioned JSON are **not** opened;
 they produce an explicit old-format error instead of silently showing
@@ -161,7 +161,7 @@ Rules:
   hand-written submission needs only `format`, `version`, `part`,
   `pkg`, `pins`). The Download JSON writer always emits the full
   canonical form with stable key order, so download → open → download
-  is byte-identical, and every file in `examples/` is already
+  is byte-identical, and every part file in `library/` is already
   canonical (enforced by tests).
 - `meta` is optional, renderer-ignored and preserved on round-trip;
   extra keys are allowed inside `meta` only. Unknown fields anywhere

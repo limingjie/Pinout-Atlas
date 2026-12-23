@@ -4,19 +4,21 @@
   "meta": {
     "author": "",
     "source": "",
-    "license": "",
-    "notes": ""
+    "license": "CC0-1.0",
+    "notes": "",
+    "family": "74xx",
+    "layer": "Examples",
+    "vendor": "generic"
   },
-  "part": "EXAMPLE",
+  "part": "74HC00",
   "subtitle": "",
-  "pkg": "SOP-8",
+  "pkg": "DIP-14",
   "pkgCustom": null,
   "marking": [
-    "EXAMPLE",
-    "SOP-8"
+    "74HC00"
   ],
   "logo": "",
-  "spec": "Generic example — edit anything, or open an example above",
+  "spec": "Quad 2-input NAND / 2-6V / 4 gates",
   "view": "full",
   "ep": false,
   "display": {
@@ -32,7 +34,7 @@
     "leadColor": "Silver",
     "pkgColor": "Black",
     "markingColor": "Auto",
-    "silkRot": 90,
+    "silkRot": 0,
     "fonts": {
       "title": "Sans",
       "subtitle": "Sans",
@@ -77,48 +79,23 @@
   },
   "sets": [
     {
-      "name": "GPIO",
-      "bg": "#1e9bf0",
-      "fg": "#ffffff"
-    },
-    {
       "name": "Power",
       "bg": "#ff0000",
       "fg": "#ffffff"
     },
     {
-      "name": "XTAL",
-      "bg": "#bbdefb",
-      "fg": "#0d2a6b"
-    },
-    {
-      "name": "Debug",
-      "bg": "#ff7043",
-      "fg": "#ffffff"
-    },
-    {
-      "name": "I2C",
-      "bg": "#c04df0",
-      "fg": "#ffffff"
-    },
-    {
-      "name": "PWM",
-      "bg": "#00bcd4",
-      "fg": "#ffffff"
-    },
-    {
-      "name": "USART",
-      "bg": "#ec008c",
-      "fg": "#ffffff"
-    },
-    {
-      "name": "ADC",
-      "bg": "#ffc400",
-      "fg": "#111111"
-    },
-    {
       "name": "Ground",
       "bg": "#424242",
+      "fg": "#ffffff"
+    },
+    {
+      "name": "Input",
+      "bg": "#607d8b",
+      "fg": "#ffffff"
+    },
+    {
+      "name": "Output",
+      "bg": "#37474f",
       "fg": "#ffffff"
     }
   ],
@@ -128,20 +105,8 @@
       "rows": [
         [
           {
-            "badge": "IO",
-            "cat": "GPIO"
-          },
-          {
-            "label": "PA0",
-            "cat": "GPIO"
-          },
-          {
-            "label": "ADC0",
-            "cat": "ADC"
-          },
-          {
-            "label": "TX",
-            "cat": "USART"
+            "label": "1A",
+            "cat": "Input"
           }
         ]
       ]
@@ -151,16 +116,8 @@
       "rows": [
         [
           {
-            "badge": "IO",
-            "cat": "GPIO"
-          },
-          {
-            "label": "PA1",
-            "cat": "GPIO"
-          },
-          {
-            "label": "OSCI",
-            "cat": "XTAL"
+            "label": "1B",
+            "cat": "Input"
           }
         ]
       ]
@@ -170,16 +127,8 @@
       "rows": [
         [
           {
-            "badge": "IO",
-            "cat": "GPIO"
-          },
-          {
-            "label": "PA2",
-            "cat": "GPIO"
-          },
-          {
-            "label": "OSCO",
-            "cat": "XTAL"
+            "label": "1Y",
+            "cat": "Output"
           }
         ]
       ]
@@ -189,21 +138,36 @@
       "rows": [
         [
           {
-            "badge": "P",
-            "cat": "Power"
-          },
-          {
-            "label": "VDD",
-            "cat": "Power"
-          },
-          {
-            "comment": "3.3V"
+            "label": "2A",
+            "cat": "Input"
           }
         ]
       ]
     },
     {
       "n": 5,
+      "rows": [
+        [
+          {
+            "label": "2B",
+            "cat": "Input"
+          }
+        ]
+      ]
+    },
+    {
+      "n": 6,
+      "rows": [
+        [
+          {
+            "label": "2Y",
+            "cat": "Output"
+          }
+        ]
+      ]
+    },
+    {
+      "n": 7,
       "rows": [
         [
           {
@@ -218,67 +182,85 @@
       ]
     },
     {
-      "n": 6,
-      "rows": [
-        [
-          {
-            "badge": "IO",
-            "cat": "GPIO"
-          },
-          {
-            "label": "PB0",
-            "cat": "GPIO"
-          },
-          {
-            "label": "SDA",
-            "cat": "I2C"
-          },
-          {
-            "label": "PWM0",
-            "cat": "PWM"
-          }
-        ]
-      ]
-    },
-    {
-      "n": 7,
-      "rows": [
-        [
-          {
-            "badge": "IO",
-            "cat": "GPIO"
-          },
-          {
-            "label": "PB1",
-            "cat": "GPIO"
-          },
-          {
-            "label": "SCL",
-            "cat": "I2C"
-          },
-          {
-            "label": "RX_",
-            "cat": "USART",
-            "kind": "r"
-          }
-        ]
-      ]
-    },
-    {
       "n": 8,
       "rows": [
         [
           {
-            "badge": "IO",
-            "cat": "GPIO"
+            "label": "3Y",
+            "cat": "Output"
+          }
+        ]
+      ]
+    },
+    {
+      "n": 9,
+      "rows": [
+        [
+          {
+            "label": "3A",
+            "cat": "Input"
+          }
+        ]
+      ]
+    },
+    {
+      "n": 10,
+      "rows": [
+        [
+          {
+            "label": "3B",
+            "cat": "Input"
+          }
+        ]
+      ]
+    },
+    {
+      "n": 11,
+      "rows": [
+        [
+          {
+            "label": "4Y",
+            "cat": "Output"
+          }
+        ]
+      ]
+    },
+    {
+      "n": 12,
+      "rows": [
+        [
+          {
+            "label": "4A",
+            "cat": "Input"
+          }
+        ]
+      ]
+    },
+    {
+      "n": 13,
+      "rows": [
+        [
+          {
+            "label": "4B",
+            "cat": "Input"
+          }
+        ]
+      ]
+    },
+    {
+      "n": 14,
+      "rows": [
+        [
+          {
+            "badge": "P",
+            "cat": "Power"
           },
           {
-            "label": "PB2",
-            "cat": "GPIO"
+            "label": "VCC",
+            "cat": "Power"
           },
           {
-            "label": "SWIO",
-            "cat": "Debug"
+            "comment": "2-6V"
           }
         ]
       ]
