@@ -17,7 +17,7 @@ const DD_SVG = `<svg class="ddSvg" viewBox="0 0 24 24" width="14" height="14" fi
    1): bindNumField is the ONLY way a numeric input is wired.
    Every numeric field in the editor — the static custom-package,
    header and image fields, the spacing .sp fields, footW, chipW/chipH, the font
-   size fields and all three gap-field builders — goes through it,
+   size fields and the shared gap-field builder — goes through it,
    so the parse/hold/commit pattern lives in exactly one place:
    - live "input" (events: "input", the default): a COMPLETE
      number (parseNumText) applies via set(v) at once; intermediate
@@ -1184,32 +1184,22 @@ function openBlockPopup(pin, ri, ci, block, anchor, startType, initLabel) {
     const nextTotal = nextPin ? gapTotalOf(nextPin) : null;
     const gapInit = nextTotal && (nextTotal.rows || nextTotal.mm)
       ? nextTotal : { rows: 1, mm: 0 };
-    const gapLbl = document.createElement("span"); gapLbl.className = "gapLbl";
-    gapLbl.textContent = "Gap";
-    const mkGapNum = (val, label) => {
-      const inp = document.createElement("input");
-      inp.type = "number"; inp.value = val;
-      inp.setAttribute("aria-label", label);
-      // One number-field helper, manual mode: the popup's own
-      // commit reads the fields back through the helper's read()
-      // (commit parse), so no per-field parsing lives here.
-      const ctl = bindNumField(inp, { events: "none" });
-      inp.readValue = ctl.read;
-      inp.addEventListener("keydown", e => {
+    // Shared gap-field builder, manual mode: the popup's own
+    // commit reads the fields back through the builder's clamped
+    // readRows()/readMm() (the helper's commit parse), so no
+    // per-field parsing or clamping lives here.
+    const gapF = buildGapFields({
+      rows: gapInit.rows || 0, mm: gapInit.mm || 0,
+      rowsLabel: "Gap rows", mmLabel: "Gap mm", events: "none",
+      onKeydown: e => {
         if (e.key === "Enter") { e.preventDefault(); e.stopPropagation(); commit(false); }
         else if (e.key === "Tab") { e.preventDefault(); e.stopPropagation();
           cycleType(e.shiftKey ? -1 : 1); }
         else if (e.key === "Escape") { e.stopPropagation(); closePopup(); }
-      });
-      return inp; };
-    const gapRowsInp = mkGapNum(gapInit.rows || 0, "Gap rows");
-    const gapRowsLbl = document.createElement("span"); gapRowsLbl.textContent = "rows";
-    // rows PLUS mm: the "+" is shown, not implied (2026-12-22)
-    const gapPlus = document.createElement("span"); gapPlus.textContent = "+";
-    const gapMmInp = mkGapNum(fmtGapMM(gapInit.mm || 0), "Gap mm");
-    gapMmInp.step = "0.01";
-    const gapMmLbl = document.createElement("span"); gapMmLbl.textContent = "mm";
-    gapRow.append(gapLbl, gapRowsInp, gapRowsLbl, gapPlus, gapMmInp, gapMmLbl);
+      } });
+    const gapRowsInp = gapF.rowsInp, gapMmInp = gapF.mmInp;
+    gapRow.append(...gapF.parts);
+    if (gapF.warn) gapRow.appendChild(gapF.warn);
     const paint = () => {
       pop.querySelectorAll(".popType").forEach(el =>
         el.classList.toggle("on", el.dataset.type === type));
@@ -1247,8 +1237,8 @@ function openBlockPopup(pin, ri, ci, block, anchor, startType, initLabel) {
         // a row, not a block. Zero rows + zero mm removes the gap,
         // same rule as the gap row's own fields.
         if (nextPin) {
-          const rows = Math.max(0, Math.min(99, Math.round(gapRowsInp.readValue())));
-          const mm = clampGapMM(gapMmInp.readValue());
+          const rows = gapF.readRows();
+          const mm = gapF.readMm();
           // Writes the TOTAL as the pin's single main entry
           // (override when built-in); any duplicated extra entries
           // fold into it — the popup edits the whole gap at once.
@@ -1449,6 +1439,56 @@ const gapKOf = () => (Math.max(68, (state.style?.chipH || 50) + 14) + 16) /
   pitchMmOf(pkgOf(state));
 const clampGapMM = v => { const lim = 400 / gapKOf();
   return Math.max(-lim, Math.min(lim, +v || 0)); };
+const clampGapRows = v => Math.max(0, Math.min(99, Math.round(v)));
+/* One shared gap-field builder (2026-12-23 bundle, morning
+   suggestion 2): the Rows + mm gap editor is built ONCE here and
+   used by all three sites that used to hand-build it — the block
+   popup's Gap row, the Pins-list gap card and the trailing-gap
+   card. It builds on bindNumField (suggestion 1): change-mode
+   sites commit through the helper's commit parse, the popup uses
+   events: "none" and reads back through readRows()/readMm().
+   The clamps/conversions live only here, so every site behaves
+   identically: rows clamp to an integer 0..99 (clampGapRows), mm
+   displays fmtGapMM (2 decimals) with step 0.01 and commits
+   through clampGapMM (the ±400 pt bound at the current scale),
+   and the .gapWarn warning ("mm beyond ±½ pitch") is computed
+   once, from the same half-pitch threshold. Returns the ordered
+   parts [Gap label, rows input, "rows", "+", mm input, "mm"],
+   the two inputs, the warning element (or null) and the clamped
+   read-backs for manual-commit callers. */
+function buildGapFields({ rows = 0, mm = 0, rowsLabel, mmLabel,
+    labelTip, events = "change", onRows, onMm, onKeydown } = {}) {
+  const lbl = document.createElement("span"); lbl.className = "gapLbl";
+  lbl.textContent = "Gap";
+  if (labelTip) lbl.dataset.tip = labelTip;
+  const mk = (val, label, step, apply) => {
+    const inp = document.createElement("input");
+    inp.type = "number"; inp.value = val;
+    inp.setAttribute("aria-label", label);
+    const ctl = bindNumField(inp, { events,
+      ...(step != null ? { step } : {}),
+      ...(apply ? { set: v => apply(v) } : {}) });
+    inp.readValue = ctl.read;
+    if (onKeydown) inp.addEventListener("keydown", onKeydown);
+    return { inp, ctl }; };
+  const r = mk(rows || 0, rowsLabel, null,
+    v => onRows && onRows(clampGapRows(v)));
+  const m = mk(fmtGapMM(mm || 0), mmLabel, "0.01",
+    v => onMm && onMm(clampGapMM(v)));
+  const rowsLbl = document.createElement("span"); rowsLbl.textContent = "rows";
+  // rows PLUS mm — the "+" is shown between the fields, not implied.
+  const plus = document.createElement("span"); plus.textContent = "+";
+  const mmLbl = document.createElement("span"); mmLbl.textContent = "mm";
+  let warn = null;
+  if (Math.abs(mm || 0) > pitchMmOf(pkgOf(state)) / 2) {
+    warn = document.createElement("span"); warn.className = "gapWarn";
+    warn.textContent = "mm beyond ±½ pitch — convert to rows";
+  }
+  return { parts: [lbl, r.inp, rowsLbl, plus, m.inp, mmLbl],
+    rowsInp: r.inp, mmInp: m.inp, warn,
+    readRows: () => clampGapRows(r.ctl.read()),
+    readMm: () => clampGapMM(m.ctl.read()) };
+}
 const setGapTotal = (pin, t) => {
   const builtIn = pkgOf(state)?.pkgGap?.[pin.n] || 0;
   if (builtIn) { pin.gapSet = { rows: t.rows || 0, mm: t.mm || 0 }; delete pin.gap; }
@@ -1667,9 +1707,6 @@ function buildPins() {
   for (const p of state.pins) { const l = dispOf(p);
     if (l !== "") labelCounts[l] = (labelCounts[l] || 0) + 1; }
   const dupLabels = new Set(Object.keys(labelCounts).filter(l => labelCounts[l] > 1));
-  // Half the part's pitch in mm: the "convert to rows" warning
-  // threshold for a gap's mm fine offset.
-  const halfPitchMm = pitchMmOf(pkgOf(state)) / 2;
   const gapRowEl = (pin, key, idx, val) => {
     // A gap row is a NORMAL pin row (same .pinCard shell, height,
     // zebra, padding) whose content holds settings instead of
@@ -1706,33 +1743,23 @@ function buildPins() {
       gripX.setAttribute("aria-label", `Gap before pin ${pin.n} cannot be dragged here`);
       row.appendChild(gripX);
     }
-    const lbl = document.createElement("span"); lbl.className = "gapLbl";
-    lbl.textContent = "Gap";
-    const mkNum = (val, fn, label) => {
-      const inp = document.createElement("input");
-      inp.type = "number"; inp.value = val;
-      inp.setAttribute("aria-label", label);
-      // One number-field helper, change mode: fn receives the
-      // commit parse (a number), never the raw field text.
-      bindNumField(inp, { events: "change", set: v => fn(v) });
-      return inp; };
-    const rowsInp = mkNum(g.rows || 0, v => {
-      const seq = gapSeqOf(pin);
-      seq[idx] = { rows: Math.max(0, Math.min(99, Math.round(v))), mm: g.mm || 0 };
-      setGapSeq(pin, seq);
-      buildPins(); render(); }, `Gap rows before pin ${pin.n}`);
-    const rowsLbl = document.createElement("span"); rowsLbl.textContent = "rows";
-    // rows PLUS mm — the "+" is shown between the fields, not
-    // implied (2026-12-22, user: 'Gap 1 rows 0 pt' reads as two
-    // separate things without it).
-    const plus = document.createElement("span"); plus.textContent = "+";
-    const mmInp = mkNum(fmtGapMM(g.mm || 0), v => {
-      const seq = gapSeqOf(pin);
-      seq[idx] = { rows: g.rows || 0, mm: clampGapMM(v) };
-      setGapSeq(pin, seq);
-      buildPins(); render(); }, `Gap mm before pin ${pin.n}`);
-    mmInp.step = "0.01";
-    const mmLbl = document.createElement("span"); mmLbl.textContent = "mm";
+    // Shared gap-field builder, change mode: the callbacks receive
+    // the already-clamped values (rows integer 0..99, mm clamped),
+    // never the raw field text.
+    const gapF = buildGapFields({
+      rows: g.rows || 0, mm: g.mm || 0,
+      rowsLabel: `Gap rows before pin ${pin.n}`,
+      mmLabel: `Gap mm before pin ${pin.n}`,
+      onRows: v => {
+        const seq = gapSeqOf(pin);
+        seq[idx] = { rows: v, mm: g.mm || 0 };
+        setGapSeq(pin, seq);
+        buildPins(); render(); },
+      onMm: v => {
+        const seq = gapSeqOf(pin);
+        seq[idx] = { rows: g.rows || 0, mm: v };
+        setGapSeq(pin, seq);
+        buildPins(); render(); } });
     // Row actions at the RIGHT edge, in the pin rows' action
     // language (.rowTools, 28px borderless): [duplicate] [x].
     const tools = document.createElement("span");
@@ -1761,12 +1788,8 @@ function buildPins() {
       setGapSeq(pin, seq);
       buildPins(); render(); });
     tools.append(dup, rm);
-    row.append(lbl, rowsInp, rowsLbl, plus, mmInp, mmLbl);
-    if (Math.abs(g.mm || 0) > halfPitchMm) {
-      const w = document.createElement("span"); w.className = "gapWarn";
-      w.textContent = "mm beyond ±½ pitch — convert to rows";
-      row.appendChild(w);
-    }
+    row.append(...gapF.parts);
+    if (gapF.warn) row.appendChild(gapF.warn);
     row.appendChild(tools);
     return row;
   };
@@ -1786,27 +1809,19 @@ function buildPins() {
     grip.dataset.tip = "Drag to move this gap within its side";
     row.appendChild(grip);
     armCardDrag(wrap, row, grip);
-    const lbl = document.createElement("span"); lbl.className = "gapLbl";
-    lbl.textContent = "Gap";
-    lbl.dataset.tip = "Trailing gap — below the last pin of this side";
-    const mkNum = (val, fn, label) => {
-      const inp = document.createElement("input");
-      inp.type = "number"; inp.value = val;
-      inp.setAttribute("aria-label", label);
-      // One number-field helper, change mode: fn receives the
-      // commit parse (a number), never the raw field text.
-      bindNumField(inp, { events: "change", set: v => fn(v) });
-      return inp; };
-    const rowsInp = mkNum(t.rows || 0, v => {
-      setGapEnd(key, { rows: Math.max(0, Math.min(99, Math.round(v))), mm: t.mm || 0 });
-      buildPins(); render(); }, `Trailing gap rows, ${key} side`);
-    const rowsLbl = document.createElement("span"); rowsLbl.textContent = "rows";
-    const plus = document.createElement("span"); plus.textContent = "+";
-    const mmInp = mkNum(fmtGapMM(t.mm || 0), v => {
-      setGapEnd(key, { rows: t.rows || 0, mm: clampGapMM(v) });
-      buildPins(); render(); }, `Trailing gap mm, ${key} side`);
-    mmInp.step = "0.01";
-    const mmLbl = document.createElement("span"); mmLbl.textContent = "mm";
+    // Shared gap-field builder, change mode (same clamped
+    // callbacks as the Pins-list gap card).
+    const gapF = buildGapFields({
+      rows: t.rows || 0, mm: t.mm || 0,
+      rowsLabel: `Trailing gap rows, ${key} side`,
+      mmLabel: `Trailing gap mm, ${key} side`,
+      labelTip: "Trailing gap — below the last pin of this side",
+      onRows: v => {
+        setGapEnd(key, { rows: v, mm: t.mm || 0 });
+        buildPins(); render(); },
+      onMm: v => {
+        setGapEnd(key, { rows: t.rows || 0, mm: v });
+        buildPins(); render(); } });
     const tools = document.createElement("span");
     tools.className = "rowTools gapTools";
     // No duplicate button here (2026-12-23): the trailing gap is
@@ -1819,12 +1834,8 @@ function buildPins() {
     rm.setAttribute("aria-label", "Remove trailing gap");
     rm.addEventListener("click", () => { setGapEnd(key, null); buildPins(); render(); });
     tools.append(rm);
-    row.append(lbl, rowsInp, rowsLbl, plus, mmInp, mmLbl);
-    if (Math.abs(t.mm || 0) > halfPitchMm) {
-      const w = document.createElement("span"); w.className = "gapWarn";
-      w.textContent = "mm beyond ±½ pitch — convert to rows";
-      row.appendChild(w);
-    }
+    row.append(...gapF.parts);
+    if (gapF.warn) row.appendChild(gapF.warn);
     row.appendChild(tools);
     return row;
   };

@@ -2028,10 +2028,11 @@ await test("bundle: gap row UI (+ sign, right-edge actions, duplicate), trailing
   const js = fs.readFileSync(new URL("../js/app.js", import.meta.url), "utf8");
   const css = fs.readFileSync(new URL("../css/style.css", import.meta.url), "utf8");
   const rend = fs.readFileSync(new URL("../js/render.js", import.meta.url), "utf8");
-  // (1) "+" between rows and mm, in the gap row AND the popup row
+  // (1) "+" between rows and mm — now built once by the shared
+  // gap-field builder (bundle 2) and appended by all three sites.
   assert(js.includes('plus.textContent = "+"') &&
-    js.includes('gapPlus.textContent = "+"') &&
-    js.includes("row.append(lbl, rowsInp, rowsLbl, plus, mmInp, mmLbl)"),
+    js.includes("parts: [lbl, r.inp, rowsLbl, plus, m.inp, mmLbl]") &&
+    js.includes("row.append(...gapF.parts);"),
     "gap displays rows + mm with a visible +");
   // (2) actions at the right edge: [duplicate] [x] in .rowTools language
   assert(js.includes('tools.className = "rowTools gapTools"') &&
@@ -2493,8 +2494,6 @@ await test("bundle: one number-field helper for every numeric input", () => {
       'bindNumField($("hdrPerRow")', 'bindNumField($("hdrPitchMm")',
       'bindNumField($("hdrLead")', 'bindNumField($("imgOpacity")',
       'bindNumField($("imgScalePct")', 'bindNumField($("imgScaleYPct")', "bindNumField(inp, {",
-      'bindNumField(inp, { events: "change", set: v => fn(v) });',
-      'bindNumField(inp, { events: "none" });',
       "const sizeCtl = bindNumField(size, { unit: \"pt\","])
     assert(app.includes(frag), "bound via helper: " + frag);
   // The old per-field listener pairs are gone: numeric ids no longer
@@ -2510,8 +2509,9 @@ await test("bundle: one number-field helper for every numeric input", () => {
     "stepFieldBy uses the bound get() as its fallback");
   assert(app.includes("stepNumText(input.value, parseFloat(input.step) || 1, dir,"),
     "stepFieldBy passes the fallback through");
-  // Gap commit reads go through the helper's commit parse too.
-  assert(app.includes("gapRowsInp.readValue()") && app.includes("clampGapMM(v)"),
+  // Gap commit reads go through the helper's commit parse too
+  // (via the shared gap-field builder, bundle 2).
+  assert(app.includes("readMm: () => clampGapMM(m.ctl.read())") && app.includes("clampGapMM(v)"),
     "gap fields parse through the helper");
   assert(!app.includes("clampGapMM(parseFloat("), "no raw parseFloat gap parse remains");
 });
@@ -2657,6 +2657,43 @@ await test("bundle: overlay 45-degree Fit bbox + Custom stretch ratio + title-ba
     app.includes("offsetX: 0, offsetY: 0, ptX: 0, ptY: 0 }); });"),
     "title-bar buttons wired (Centre = Move 0, scale kept)");
   assert(css.includes(".hdrCircle.on{"), "title-bar toggle has a clear active state");
+});
+
+await test("bundle: gap fields built once — one shared builder for all three sites", () => {
+  const app = fs.readFileSync(new URL("../js/app.js", import.meta.url), "utf8");
+  // One builder, defined once; the three hand-built copies are gone.
+  assert.equal(app.split("function buildGapFields(").length - 1, 1,
+    "buildGapFields is defined exactly once");
+  assert(!app.includes("mkGapNum") && !app.includes("const mkNum"),
+    "the per-site gap field factories (mkGapNum / mkNum) are gone");
+  assert.equal(app.split("const gapF = buildGapFields({").length - 1, 3,
+    "all three sites call the shared builder (popup, gap card, trailing card)");
+  // The popup calls it in manual mode and commits through the
+  // builder's clamped read-backs; the two Pins-list cards use the
+  // change-mode callbacks.
+  assert(app.includes('events: "none",') && app.includes("const rows = gapF.readRows();") &&
+    app.includes("const mm = gapF.readMm();"),
+    "popup: events none + readRows/readMm commit");
+  assert.equal(app.split("row.append(...gapF.parts);").length - 1, 2,
+    "both Pins-list cards append the builder's parts");
+  assert(app.includes("gapRow.append(...gapF.parts);"), "popup appends the builder's parts");
+  // Conversion, clamping and warning live only in the builder.
+  assert.equal(app.split('className = "gapWarn"').length - 1, 1,
+    "the .gapWarn warning is constructed in exactly one place");
+  assert.equal(app.split("clampGapRows(v)").length - 1, 1,
+    "the rows clamp (integer 0..99) is applied in exactly one place");
+  assert(app.includes("readRows: () => clampGapRows(r.ctl.read())") &&
+    app.includes('mk(fmtGapMM(mm || 0), mmLabel, "0.01",'),
+    "mm display (fmtGapMM, step 0.01) and the clamped reads live in the builder");
+  assert(app.includes('warn.textContent = "mm beyond ±½ pitch — convert to rows"') &&
+    app.includes("Math.abs(mm || 0) > pitchMmOf(pkgOf(state)) / 2"),
+    "the half-pitch warning threshold + text live in the builder");
+  // The builder builds on bindNumField, it does not undo it.
+  assert(app.includes("const ctl = bindNumField(inp, { events,"),
+    "gap fields are still wired through bindNumField");
+  // Every site appends the shared warning identically.
+  assert.equal(app.split("if (gapF.warn) ").length - 1, 3,
+    "all three sites append gapF.warn the same way");
 });
 
 console.log(`\n${passed} passed, ${failed} failed`);
