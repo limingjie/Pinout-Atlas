@@ -13,8 +13,66 @@ const DD_SVG = `<svg class="ddSvg" viewBox="0 0 24 24" width="14" height="14" fi
    Stepping rewrites the TEXT with stepNumText (decimal-exact, works
    from intermediate text) instead of native stepUp/stepDown, whose
    result the old parse-on-input handlers then mangled. */
+/* One number-field helper (2026-12-23 bundle, morning suggestion
+   1): bindNumField is the ONLY way a numeric input is wired.
+   Every numeric field in the editor — the static custom-package,
+   header and image fields, the spacing .sp fields, footW, chipW/chipH, the font
+   size fields and all three gap-field builders — goes through it,
+   so the parse/hold/commit pattern lives in exactly one place:
+   - live "input" (events: "input", the default): a COMPLETE
+     number (parseNumText) applies via set(v) at once; intermediate
+     text ("", "-", "2.", ".") HOLDS the model — set is not called,
+     0 is never written, and the field's own text is never
+     rewritten while it is focused (sync functions guard on
+     document.activeElement). That is what makes the old
+     "typing 2.54 lands as 542" bug class impossible: no handler
+     anywhere parses a field with +value / parseFloat on keystrokes
+     any more.
+   - "change" (blur / Enter / stepper): commit() runs when given
+     (resync the field from the model, or a field's special commit
+     such as footW's cleared = Auto); gap fields use
+     events: "change" instead, where set receives the COMMIT
+     parse (readNumField: strict parse, else the trailing-dot
+     float, else 0 — the old change-time +v || 0 / parseFloat
+     semantics, kept for those commit-only fields).
+   - events: "none" (the block popup's gap fields, read back by
+     the popup's own commit): no listeners; the returned read()
+     gives the same commit parse.
+   get() supplies the model value: stepFieldBy steps FROM it when
+   the field text is intermediate (stepNumText's fallback), so a
+   stepper click mid-type can no longer restart from 0.
+   unit/tag wrap the field in the unified [value | +/- | unit]
+   control (makeNumCtl) when given; fields whose unit is a
+   separate label (gap rows) or the layout overlay stack (.sp)
+   omit them. */
+const NUM_GET = new WeakMap();
+const readNumField = (input, fallback = 0) => {
+  const v = parseNumText(input.value);
+  if (v !== null) return v;
+  const f = parseFloat(input.value);
+  return Number.isFinite(f) ? f : fallback;
+};
+function bindNumField(input, { get, set, step, unit, tag,
+    events = "input", commit } = {}) {
+  if (step != null) input.step = step;
+  if (get) NUM_GET.set(input, get);
+  const wrap = unit !== undefined || tag !== undefined
+    ? wrapNum(input, unit, tag) : null;
+  if (events === "input" && set)
+    input.addEventListener("input", () => {
+      const v = parseNumText(input.value);
+      if (v === null) return; // intermediate text: hold
+      set(v);
+    });
+  if (events === "change" && set)
+    input.addEventListener("change", () => set(readNumField(input)));
+  else if (commit && events !== "none")
+    input.addEventListener("change", () => commit());
+  return { input, wrap, read: (fallback = 0) => readNumField(input, fallback) };
+}
 const stepFieldBy = (input, dir) => {
-  input.value = stepNumText(input.value, parseFloat(input.step) || 1, dir);
+  input.value = stepNumText(input.value, parseFloat(input.step) || 1, dir,
+    NUM_GET.get(input)?.());
   input.dispatchEvent(new Event("input", { bubbles: true }));
   input.dispatchEvent(new Event("change", { bubbles: true }));
 };
@@ -36,9 +94,14 @@ function makeNumCtl(input, unit, tag) {
   return wrap;
 }
 function wrapNum(input, unit, tag) {
-  if (!input || input.closest(".numCtl")) return;
+  if (!input) return null;
+  if (input.closest(".numCtl")) return input.closest(".numCtl");
   const parent = input.parentNode, next = input.nextSibling;
-  parent.insertBefore(makeNumCtl(input, unit, tag), next);
+  const wrap = makeNumCtl(input, unit, tag);
+  // A not-yet-attached input (font rows build theirs detached)
+  // has no parent to insert into: the caller places the wrap.
+  if (parent) parent.insertBefore(wrap, next);
+  return wrap;
 }
 function wrapLayoutNums() {
   document.querySelectorAll(".layoutChart input.sp").forEach(input => {
@@ -1127,6 +1190,11 @@ function openBlockPopup(pin, ri, ci, block, anchor, startType, initLabel) {
       const inp = document.createElement("input");
       inp.type = "number"; inp.value = val;
       inp.setAttribute("aria-label", label);
+      // One number-field helper, manual mode: the popup's own
+      // commit reads the fields back through the helper's read()
+      // (commit parse), so no per-field parsing lives here.
+      const ctl = bindNumField(inp, { events: "none" });
+      inp.readValue = ctl.read;
       inp.addEventListener("keydown", e => {
         if (e.key === "Enter") { e.preventDefault(); e.stopPropagation(); commit(false); }
         else if (e.key === "Tab") { e.preventDefault(); e.stopPropagation();
@@ -1179,8 +1247,8 @@ function openBlockPopup(pin, ri, ci, block, anchor, startType, initLabel) {
         // a row, not a block. Zero rows + zero mm removes the gap,
         // same rule as the gap row's own fields.
         if (nextPin) {
-          const rows = Math.max(0, Math.min(99, Math.round(+gapRowsInp.value || 0)));
-          const mm = clampGapMM(parseFloat(gapMmInp.value));
+          const rows = Math.max(0, Math.min(99, Math.round(gapRowsInp.readValue())));
+          const mm = clampGapMM(gapMmInp.readValue());
           // Writes the TOTAL as the pin's single main entry
           // (override when built-in); any duplicated extra entries
           // fold into it — the popup edits the whole gap at once.
@@ -1644,11 +1712,13 @@ function buildPins() {
       const inp = document.createElement("input");
       inp.type = "number"; inp.value = val;
       inp.setAttribute("aria-label", label);
-      inp.addEventListener("change", () => fn(inp.value));
+      // One number-field helper, change mode: fn receives the
+      // commit parse (a number), never the raw field text.
+      bindNumField(inp, { events: "change", set: v => fn(v) });
       return inp; };
     const rowsInp = mkNum(g.rows || 0, v => {
       const seq = gapSeqOf(pin);
-      seq[idx] = { rows: Math.max(0, Math.min(99, Math.round(+v || 0))), mm: g.mm || 0 };
+      seq[idx] = { rows: Math.max(0, Math.min(99, Math.round(v))), mm: g.mm || 0 };
       setGapSeq(pin, seq);
       buildPins(); render(); }, `Gap rows before pin ${pin.n}`);
     const rowsLbl = document.createElement("span"); rowsLbl.textContent = "rows";
@@ -1658,7 +1728,7 @@ function buildPins() {
     const plus = document.createElement("span"); plus.textContent = "+";
     const mmInp = mkNum(fmtGapMM(g.mm || 0), v => {
       const seq = gapSeqOf(pin);
-      seq[idx] = { rows: g.rows || 0, mm: clampGapMM(parseFloat(v)) };
+      seq[idx] = { rows: g.rows || 0, mm: clampGapMM(v) };
       setGapSeq(pin, seq);
       buildPins(); render(); }, `Gap mm before pin ${pin.n}`);
     mmInp.step = "0.01";
@@ -1723,15 +1793,17 @@ function buildPins() {
       const inp = document.createElement("input");
       inp.type = "number"; inp.value = val;
       inp.setAttribute("aria-label", label);
-      inp.addEventListener("change", () => fn(inp.value));
+      // One number-field helper, change mode: fn receives the
+      // commit parse (a number), never the raw field text.
+      bindNumField(inp, { events: "change", set: v => fn(v) });
       return inp; };
     const rowsInp = mkNum(t.rows || 0, v => {
-      setGapEnd(key, { rows: Math.max(0, Math.min(99, Math.round(+v || 0))), mm: t.mm || 0 });
+      setGapEnd(key, { rows: Math.max(0, Math.min(99, Math.round(v))), mm: t.mm || 0 });
       buildPins(); render(); }, `Trailing gap rows, ${key} side`);
     const rowsLbl = document.createElement("span"); rowsLbl.textContent = "rows";
     const plus = document.createElement("span"); plus.textContent = "+";
     const mmInp = mkNum(fmtGapMM(t.mm || 0), v => {
-      setGapEnd(key, { rows: t.rows || 0, mm: clampGapMM(parseFloat(v)) });
+      setGapEnd(key, { rows: t.rows || 0, mm: clampGapMM(v) });
       buildPins(); render(); }, `Trailing gap mm, ${key} side`);
     mmInp.step = "0.01";
     const mmLbl = document.createElement("span"); mmLbl.textContent = "mm";
@@ -2387,9 +2459,15 @@ function buildFontRows() {
     size.value = state.style?.[fsKey] ?? (key === "silk" ? "" : def);
     if (key === "silk") size.placeholder = "auto";
     size.setAttribute("aria-label", label + " size (pt)" + (key==="silk" ? ", blank = auto" : ""));
-    size.addEventListener("input", () => {
-      (state.style = state.style || {})[fsKey] = +size.value || undefined; render(); });
-    const sizeWrap = makeNumCtl(size, "pt");
+    // One number-field helper: complete numbers apply live (0 or
+    // a cleared field = undefined, i.e. the default / silk auto —
+    // the cleared case lands on commit, like every other field).
+    const sizeCtl = bindNumField(size, { unit: "pt",
+      get: () => state.style?.[fsKey],
+      set: v => { (state.style = state.style || {})[fsKey] = v || undefined; render(); },
+      commit: () => { (state.style = state.style || {})[fsKey] =
+        sizeCtl.read() || undefined; render(); } });
+    const sizeWrap = sizeCtl.wrap;
     const fmt = document.createElement("span"); fmt.className = "fmtBtns";
     for (const [prop, glyph, word] of [["bold","B","Bold"],["italic","I","Italic"]]) {
       const b = document.createElement("button"); b.type = "button";
@@ -2826,30 +2904,34 @@ $("pkg").addEventListener("change", e => {
   if (state.pkg !== "Custom") resizePins(pkgById(state.pkg).pins);
   syncCustomPkg(); syncHeaderCfg(); syncEpControls(); buildPins(); render();
 });
-$("cpPins").addEventListener("input", e => { // integer count: unchanged behaviour
-  state.pkgCustom.pins = +e.target.value || 0;
-  state.pkgCustom.pins = snapPins(state.pkgCustom.pins, state.pkgCustom.type);
-  resizePins(state.pkgCustom.pins); buildPins();
-  syncCustomPkg(); render();
-});
-/* Float fields: apply COMPLETE numbers live (chart follows the
-   typing), HOLD the model on intermediate text ("", "-", "2.") —
-   never write 0 into it — and let syncCustomPkg's focus guard keep
-   the typed text intact. Commit (change: blur / Enter / stepper)
-   resyncs the field from the model, so invalid or cleared text
-   reverts cleanly instead of sticking. */
+/* Custom-package fields, all through the one number-field
+   helper: complete numbers apply live (chart follows the typing),
+   intermediate text ("", "-", "2.") HOLDS the model — never 0 —
+   and syncCustomPkg's focus guard keeps the typed text intact.
+   Commit (change: blur / Enter / stepper) resyncs the fields from
+   the model, so invalid or cleared text reverts cleanly instead
+   of sticking. cpPins is the integer count: its set() body is the
+   old handler verbatim, now fed only complete numbers. */
+bindNumField($("cpPins"), { unit: "",
+  get: () => state.pkgCustom?.pins,
+  set: v => {
+    state.pkgCustom.pins = v;
+    state.pkgCustom.pins = snapPins(state.pkgCustom.pins, state.pkgCustom.type);
+    resizePins(state.pkgCustom.pins); buildPins();
+    syncCustomPkg(); render();
+  },
+  commit: () => { syncCustomPkg(); render(); } });
 for (const [id, key] of [["cpBodyW","bodyW"],["cpBodyL","bodyL"],
                          ["cpSpan","span"],["cpPitch","pitch"],["cpLead","lead"]])
-  $(id).addEventListener("input", e => {
-    const v = parseNumText(e.target.value);
-    if (v === null) return; // intermediate text: hold
-    state.pkgCustom[key] = v;
-    if (CP_AUTO_KEYS.includes(key)) // typed = yours, no longer auto
-      state.pkgCustom.auto = (state.pkgCustom.auto || []).filter(k => k !== key);
-    syncCustomPkg(); render();
-  });
-for (const id of ["cpPins","cpBodyW","cpBodyL","cpSpan","cpPitch","cpLead"])
-  $(id).addEventListener("change", () => { syncCustomPkg(); render(); });
+  bindNumField($(id), { unit: "mm",
+    get: () => state.pkgCustom?.[key],
+    set: v => {
+      state.pkgCustom[key] = v;
+      if (CP_AUTO_KEYS.includes(key)) // typed = yours, no longer auto
+        state.pkgCustom.auto = (state.pkgCustom.auto || []).filter(k => k !== key);
+      syncCustomPkg(); render();
+    },
+    commit: () => { syncCustomPkg(); render(); } });
 
 document.querySelectorAll("[data-auto-key]").forEach(b =>
   b.addEventListener("click", () => {
@@ -2870,40 +2952,48 @@ $("query").addEventListener("input", e => { query = e.target.value; render(); })
   q.addEventListener("blur", collapse);
   q.addEventListener("keydown", e => { if (e.key === "Escape") { q.value = ""; query = ""; render(); q.blur(); } });
 }
-$("footW").addEventListener("input", e => {
-  const st = state.style = state.style || {}, v = parseFloat(e.target.value);
-  if (v > 0) { st.footW = v; render(); } // blank handled on change -> Auto
-});
-$("footW").addEventListener("change", e => {
-  if (!(parseFloat(e.target.value) > 0)) { // cleared = Auto (chart width / 6)
-    if (state.style) delete state.style.footW;
-    e.target.blur(); render();
-  }
-});
+bindNumField($("footW"), { unit: "pt",
+  get: () => state.style?.footW,
+  set: v => {
+    const st = state.style = state.style || {};
+    if (v > 0) { st.footW = v; render(); } // blank handled on commit -> Auto
+  },
+  commit: () => {
+    const el = $("footW"), v = readNumField(el);
+    if (!(v > 0)) { // cleared = Auto (chart width / 6)
+      if (state.style) delete state.style.footW;
+      el.blur(); render();
+    } else { // text that held live (e.g. "2.") lands its float here
+      (state.style = state.style || {}).footW = v; render();
+    }
+  } });
 $("footSlider").addEventListener("input", e => {
   (state.style = state.style || {}).footW = +e.target.value; render(); });
 $("footAuto").addEventListener("click", () => {
   if (state.style) delete state.style.footW; render(); });
 document.querySelectorAll("[data-sp]").forEach(inp => {
-  inp.addEventListener("input", () => {
-    const v = parseNumText(inp.value);
-    if (v === null) return; // intermediate text: hold, don't zero the spacing
-    const st = state.style = state.style || {};
-    st.spacing = { ...DEFAULT_SPACING, ...(st.spacing || {}) };
-    st.spacing[inp.dataset.sp] = v;
-    if (inp.dataset.sp === "side") $("spMirror").textContent = v; // side margin mirrored
-    render(); });
-  // Commit: refill from the model so cleared/invalid text reverts.
-  inp.addEventListener("change", () => {
-    if (document.activeElement === inp) return;
-    const sp = { ...DEFAULT_SPACING, ...(state.style?.spacing || {}) };
-    inp.value = fmtNum(sp[inp.dataset.sp]);
-    if (inp.dataset.sp === "side") $("spMirror").textContent = sp.side;
-  });
+  bindNumField(inp, {
+    get: () => ({ ...DEFAULT_SPACING, ...(state.style?.spacing || {}) })[inp.dataset.sp],
+    set: v => {
+      const st = state.style = state.style || {};
+      st.spacing = { ...DEFAULT_SPACING, ...(st.spacing || {}) };
+      st.spacing[inp.dataset.sp] = v;
+      if (inp.dataset.sp === "side") $("spMirror").textContent = v; // side margin mirrored
+      render(); },
+    // Commit: refill from the model so cleared/invalid text reverts.
+    commit: () => {
+      if (document.activeElement === inp) return;
+      const sp = { ...DEFAULT_SPACING, ...(state.style?.spacing || {}) };
+      inp.value = fmtNum(sp[inp.dataset.sp]);
+      if (inp.dataset.sp === "side") $("spMirror").textContent = sp.side;
+    } });
 });
-for (const [id, key] of [["chipW","chipW"],["chipH","chipH"]])
-  $(id).addEventListener("input", e => {
-    (state.style = state.style || {})[key] = +e.target.value || undefined; render(); });
+for (const [id, key, unit, tag] of [["chipW","chipW","×","W"],["chipH","chipH","pt","H"]])
+  bindNumField($(id), { unit, tag,
+    get: () => state.style?.[key],
+    set: v => { (state.style = state.style || {})[key] = v || undefined; render(); },
+    commit: () => { (state.style = state.style || {})[key] =
+      readNumField($(id)) || undefined; render(); } });
 $("epToggle").addEventListener("change", e => {
   state.ep = e.target.checked;
   if (state.ep) ensurePin0(); // checking creates Pin 0 if missing
@@ -3562,22 +3652,27 @@ document.querySelectorAll("[data-hdr-rows]").forEach(b =>
   b.addEventListener("click", () => updateHeader({ rows: +b.dataset.hdrRows })));
 $("hdrKindSel").addEventListener("change", e =>
   updateHeader({ kind: e.target.value }));
-$("hdrPerRow").addEventListener("input", e =>
-  updateHeader({ positions: Math.max(2, Math.min(40, +e.target.value || 2)) }));
-$("hdrPitchMm").addEventListener("input", e => {
+bindNumField($("hdrPerRow"), { unit: "",
+  get: () => state.pkgCustom?.header?.positions,
+  set: v => updateHeader({ positions: Math.max(2, Math.min(40, v)) }),
+  commit: () => syncHeaderCfg() });
+bindNumField($("hdrPitchMm"), { unit: "mm",
+  get: () => state.pkgCustom?.header?.pitch,
   // Pitch is the one driver: editing it re-derives every preset
   // dimension (head/slot/strip/post/socket height), as the old
-  // pitch preset dropdown did. Complete numbers only: intermediate
-  // text ("2.") holds instead of re-deriving from a half-typed 2.
-  const v = parseNumText(e.target.value);
-  if (v !== null && v > 0) updateHeader({ pitch: v }, true); });
-$("hdrLead").addEventListener("input", e => {
-  const v = parseNumText(e.target.value); if (v === null || !(v > 0)) return;
-  updateHeader(state.pkgCustom.header.kind === "socket" ? { slot: v } : { head: v }); });
-// Commit resync: a cleared/invalid field refills from the model
-// (syncHeaderCfg already skips the focused field while typing).
-for (const id of ["hdrPitchMm", "hdrLead"])
-  $(id).addEventListener("change", () => syncHeaderCfg());
+  // pitch preset dropdown did. Complete numbers only (the helper
+  // holds intermediate text like "2." instead of re-deriving
+  // from a half-typed 2).
+  set: v => { if (v > 0) updateHeader({ pitch: v }, true); },
+  // Commit resync: a cleared/invalid field refills from the model
+  // (syncHeaderCfg already skips the focused field while typing).
+  commit: () => syncHeaderCfg() });
+bindNumField($("hdrLead"), { unit: "mm",
+  get: () => state.pkgCustom?.header?.kind === "socket"
+    ? state.pkgCustom?.header?.slot : state.pkgCustom?.header?.head,
+  set: v => { if (v > 0)
+    updateHeader(state.pkgCustom.header.kind === "socket" ? { slot: v } : { head: v }); },
+  commit: () => syncHeaderCfg() });
 document.querySelectorAll("[data-hdr-numbering]").forEach(b =>
   b.addEventListener("click", () => updateHeader({ numbering: b.dataset.hdrNumbering })));
 
@@ -3702,36 +3797,33 @@ for (const [id, key, num] of [["imgMarking","marking"],
     ["imgRotate","rotate",1]])
   $(id).addEventListener("input", e =>
     updateImage({ [key]: num ? +e.target.value : e.target.value }));
-/* Opacity is a typed float: complete numbers only. The old handler
-   wrote +value on every keystroke, so clearing the field silently
-   set opacity 0 (invisible image) and "0." flickered the image off
-   mid-type. Commit resyncs the field from the model. */
-$("imgOpacity").addEventListener("input", e => {
-  const v = parseNumText(e.target.value);
-  if (v !== null) updateImage({ opacity: v });
-});
-$("imgOpacity").addEventListener("change", () => syncImageCfg());
+/* Opacity is a typed float: complete numbers only (the helper
+   holds intermediate text). The old handler wrote +value on every
+   keystroke, so clearing the field silently set opacity 0
+   (invisible image) and "0." flickered the image off mid-type.
+   Commit resyncs the field from the model. */
+bindNumField($("imgOpacity"), { unit: "",
+  get: () => state.image?.opacity,
+  set: v => updateImage({ opacity: v }),
+  commit: () => syncImageCfg() });
 /* Precise image controls: Scale % (slider + field) and Move X/Y in
    pt (chart units, math coordinates: +X right, +Y up). Steppers
    step 1 (the field's step), Shift+arrow steps 10. Drag on the
    photo and wheel-over-photo write back here. */
-$("imgScalePct").addEventListener("input", e => {
-  const v = parseNumText(e.target.value);
-  if (v !== null && v > 0) updateImage({ scale: Math.min(4, Math.max(0.1, v / 100)) });
-});
-$("imgScalePct").addEventListener("change", () => syncImageCfg());
+bindNumField($("imgScalePct"), { unit: "%",
+  get: () => state.image ? Math.round((state.image.scale || 1) * 1000) / 10 : undefined,
+  set: v => { if (v > 0)
+    updateImage({ scale: Math.min(4, Math.max(0.1, v / 100)) }); },
+  commit: () => syncImageCfg() });
 $("imgScaleRange").addEventListener("input", e =>
   updateImage({ scale: Math.min(4, Math.max(0.1, (+e.target.value || 100) / 100)) }));
-for (const [id, key] of [["imgPtX", "ptX"], ["imgPtY", "ptY"]]) {
-  $(id).addEventListener("input", e => {
+for (const [id, key] of [["imgPtX", "ptX"], ["imgPtY", "ptY"]])
+  bindNumField($(id), { unit: "pt",
+    get: () => state.image?.[key],
     // Complete numbers only: a lone "-" used to write 0 to the
     // model (the image jumped) before the digits arrived.
-    const v = parseNumText(e.target.value);
-    if (v === null) return;
-    updateImage({ [key]: Math.max(-4000, Math.min(4000, Math.round(v))) });
-  });
-  $(id).addEventListener("change", () => syncImageCfg());
-}
+    set: v => updateImage({ [key]: Math.max(-4000, Math.min(4000, Math.round(v))) }),
+    commit: () => syncImageCfg() });
 for (const id of ["imgPtX", "imgPtY", "imgScalePct"])
   $(id).addEventListener("keydown", e => {
     if (!e.shiftKey || (e.key !== "ArrowUp" && e.key !== "ArrowDown")) return;
@@ -3778,16 +3870,8 @@ $("chart").addEventListener("wheel", e => {
 // (Anchor-dot dragging removed with the unified gap model: image
 // alignment is gaps + Scale/Offset only, no dots on the chart.)
 
-// Unified number controls for the static fields (font rows build
-// their own in buildFontRows; Layout numbers get the overlay stack).
-wrapNum($("cpPins"), "");
-wrapNum($("cpPitch"), "mm"); wrapNum($("cpLead"), "mm");
-wrapNum($("cpBodyL"), "mm"); wrapNum($("cpBodyW"), "mm");
-wrapNum($("cpSpan"), "mm");
-wrapNum($("chipW"), "×", "W"); wrapNum($("chipH"), "pt", "H");
-wrapNum($("footW"), "pt");
-wrapNum($("imgScalePct"), "%"); wrapNum($("imgPtX"), "pt"); wrapNum($("imgPtY"), "pt");
-wrapNum($("imgOpacity"), "");
-wrapNum($("hdrPerRow"), ""); wrapNum($("hdrPitchMm"), "mm"); wrapNum($("hdrLead"), "mm");
+// Every static numeric field was wrapped by its bindNumField
+// call above (unit/tag); font rows wrap in buildFontRows; Layout
+// numbers get the overlay stack here.
 wrapLayoutNums();
 render();

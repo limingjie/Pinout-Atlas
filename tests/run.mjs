@@ -1136,8 +1136,8 @@ await test("bundle: subtitle, marking color, B/I, segmented controls", async () 
     html.includes('<span class="lbl">EP</span>') &&
     html.includes('data-tip="Show Remapping Functions"'),
     "Pins header B short labels Remap / EP, full names in tooltip");
-  assert(js.includes('wrapNum($("cpPitch"), "mm")') &&
-    js.includes('wrapNum($("chipW"), "×", "W")'),
+  assert(js.includes('bindNumField($(id), { unit: "mm",') &&
+    js.includes('["chipW","chipW","×","W"]'),
     "custom labels on top (no tags) + Block Dimension W x H");
   assert(js.includes('["subtitle","Subtitle","subtitleFs",42]') &&
     !js.includes('"underline","U","Underline"') && css.includes(".fmtBtns{") &&
@@ -2467,11 +2467,52 @@ await test("bundle: float number inputs — tolerant parse, no mid-type rewrite"
   assert(app.includes("stepNumText(input.value"), "numCtl steppers step the text decimal-exactly");
   assert(app.includes("if (document.activeElement !== el) el.value = fmtNum(v);"),
     "syncCustomPkg never rewrites the focused field");
-  assert(app.includes('const v = parseNumText(e.target.value);\n    if (v === null) return; // intermediate text: hold'),
-    "custom-package floats hold on intermediate text");
-  assert(app.includes('$("imgOpacity").addEventListener("input"'), "opacity has its own tolerant handler");
+  assert(app.includes("if (v === null) return; // intermediate text: hold"),
+    "the one number-field helper holds on intermediate text");
+  assert(app.includes('bindNumField($("imgOpacity")'), "opacity is wired through the one helper");
   assert(!app.includes('["imgOpacity","opacity",1]]'),
     "opacity left the write-on-every-keystroke loop");
+});
+
+await test("bundle: one number-field helper for every numeric input", () => {
+  const app = fs.readFileSync(new URL("../js/app.js", import.meta.url), "utf8");
+  // The helper exists once and owns the only parse-on-keystroke site.
+  assert(app.includes("function bindNumField(input, { get, set, step, unit, tag,"),
+    "bindNumField is defined");
+  assert.equal(app.split("parseNumText(input.value)").length - 1, 2,
+    "parseNumText on a field lives only in readNumField + the helper's input listener");
+  assert.equal(app.split("parseNumText(e.target.value)").length - 1, 0,
+    "no per-field parseNumText handlers remain");
+  // Every numeric field family is bound through it.
+  for (const id of ["cpPins", "cpBodyW", "cpBodyL", "cpSpan", "cpPitch", "cpLead",
+      "footW", "chipW", "chipH", "hdrPerRow", "hdrPitchMm", "hdrLead",
+      "imgOpacity", "imgScalePct", "imgPtX", "imgPtY"])
+    assert(app.includes(`"${id}"`), id + " present");
+  for (const frag of ['bindNumField($("cpPins")', 'bindNumField($("footW")',
+      'bindNumField($("hdrPerRow")', 'bindNumField($("hdrPitchMm")',
+      'bindNumField($("hdrLead")', 'bindNumField($("imgOpacity")',
+      'bindNumField($("imgScalePct")', "bindNumField(inp, {",
+      'bindNumField(inp, { events: "change", set: v => fn(v) });',
+      'bindNumField(inp, { events: "none" });',
+      "const sizeCtl = bindNumField(size, { unit: \"pt\","])
+    assert(app.includes(frag), "bound via helper: " + frag);
+  // The old per-field listener pairs are gone: numeric ids no longer
+  // carry their own addEventListener("input"/"change").
+  for (const id of ["cpPins", "cpBodyW", "cpPitch", "footW", "chipW",
+      "hdrPitchMm", "hdrLead", "imgOpacity", "imgScalePct", "imgPtX"])
+    assert(!app.includes(`$("${id}").addEventListener("input"`) &&
+           !app.includes(`$("${id}").addEventListener("change"`),
+      id + " has no hand-rolled numeric listener");
+  // Steppers step from the model value (the helper's get) when the
+  // text is intermediate, never from 0.
+  assert(app.includes("NUM_GET.get(input)?.()"),
+    "stepFieldBy uses the bound get() as its fallback");
+  assert(app.includes("stepNumText(input.value, parseFloat(input.step) || 1, dir,"),
+    "stepFieldBy passes the fallback through");
+  // Gap commit reads go through the helper's commit parse too.
+  assert(app.includes("gapRowsInp.readValue()") && app.includes("clampGapMM(v)"),
+    "gap fields parse through the helper");
+  assert(!app.includes("clampGapMM(parseFloat("), "no raw parseFloat gap parse remains");
 });
 
 await test("bundle: unified pin number styles for all packages", async () => {
