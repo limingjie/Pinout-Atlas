@@ -85,14 +85,35 @@ let view = "full", query = "", linkTimer = null, selectedSet = 0, skipStatusOnce
 let lastUsedSet = null; // sticky: last set committed on a function/badge block
 const layoutPct = 30; // Package column fixed 30% of Layout diagram (never dynamic)
 
-const COLORS = [...new Set([ // predefined colors for bg / text dropdowns
+// Predefined colors for bg / text dropdowns, sorted for scanning:
+// neutrals first (white -> grey -> black), then hue 0->360 (light
+// before dark within a hue). Sorted by HSL at build, so any future
+// palette color sorts itself; DEFAULT_SETS wire order is untouched.
+const COLORS = [...new Set([
   ["#1e9bf0","#ffffff"],["#ff0000","#ffffff"],["#424242","#ffffff"],["#ff7043","#ffffff"],
   ["#bbdefb","#0d2a6b"],["#ffc400","#111111"],["#c04df0","#ffffff"],["#0d2a6b","#ffffff"],
   ["#ec008c","#ffffff"],["#00796b","#ffffff"],["#b6f000","#111111"],["#00bcd4","#ffffff"],
   ["#00bfa5","#ffffff"],["#90a4ae","#ffffff"],["#607d8b","#ffffff"],["#37474f","#ffffff"],
   ["#9e9d24","#111111"],["#5e35b1","#ffffff"],["#00897b","#ffffff"],["#ef6c00","#ffffff"],
   ["#6d4c41","#ffffff"],["#283593","#ffffff"],["#ad1457","#ffffff"],["#2e7d32","#ffffff"],
-].flat())];
+  ["#78909c","#ffffff"], // Default set bg, was missing from the palette
+].flat())].sort((a, b) => {
+  const hsl = hex => {
+    const [r, g, bl] = [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16) / 255);
+    const mx = Math.max(r, g, bl), mn = Math.min(r, g, bl), d = mx - mn;
+    const l = (mx + mn) / 2;
+    const s = d ? d / (1 - Math.abs(2 * l - 1)) : 0;
+    let h = 0;
+    if (d) h = mx === r ? 60 * (((g - bl) / d) % 6)
+      : mx === g ? 60 * ((bl - r) / d + 2) : 60 * ((r - g) / d + 4);
+    return [h < 0 ? h + 360 : h, s, l];
+  };
+  const [ha, sa, la] = hsl(a), [hb, sb, lb] = hsl(b);
+  const na = sa < 0.08, nb = sb < 0.08; // neutral: white/grey/black
+  if (na !== nb) return na ? -1 : 1;
+  if (na) return lb - la; // white -> black
+  return ha - hb || lb - la || sb - sa;
+});
 const setOf = name => (state.sets || []).find(s => s.name === name)
   || { name, bg:"#78909c", fg:"#ffffff" };
 
@@ -246,20 +267,61 @@ function render() {
 
 /* ---------- Function sets: dense chips, popup editor ---------- */
 // Same popup as the function-block editor: preview, name, colours.
+// Hex in the row (prototype color-sort-hex B, labels on top like
+// custom fields): [swatch #00BFA5 | chevron], paste/type to update
+// without opening the menu. Menu keeps sorted swatches + OS picker.
+function parseHex(v) {
+  const m = /^#?([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(v.trim());
+  if (!m) return null;
+  const h = m[1].length === 3 ? [...m[1]].map(c => c + c).join("") : m[1];
+  return "#" + h.toLowerCase();
+}
 function makeColorDropdown(label, get, set) {
   const wrap = document.createElement("span"); wrap.className = "colorWrap";
+  const top = document.createElement("span"); top.className = "colorTopLabel";
+  top.textContent = label;
+  const ctl = document.createElement("span"); ctl.className = "colorCtl";
+  const sw = document.createElement("span"); sw.className = "sw";
+  const hex = document.createElement("input");
+  hex.className = "hexInput"; hex.spellcheck = false;
+  hex.setAttribute("aria-label", `${label} color hex`);
   const btn = document.createElement("button"); btn.type = "button";
+  btn.className = "caret ddHandle";
+  btn.innerHTML = DD_SVG;
+  btn.setAttribute("aria-label", `${label} color palette`);
   const menu = document.createElement("span"); menu.className = "colorMenu";
   menu.hidden = true;
   const paint = () => {
-    btn.innerHTML = `<span class="sw" style="background:${get()}"></span><span class="ddLabel">${label}</span><span class="caret ddHandle" aria-hidden="true">${DD_SVG}</span>`;
+    sw.style.background = get();
+    if (document.activeElement !== hex)
+      hex.value = get().toUpperCase();
+    hex.classList.remove("invalid");
+    hex.removeAttribute("aria-invalid");
     menu.querySelectorAll(".swatch").forEach(el =>
       el.classList.toggle("on", el.dataset.c === get()));
+    const picker = menu.querySelector('input[type="color"]');
+    if (picker) picker.value = get();
   };
+  hex.addEventListener("input", () => {
+    const v = parseHex(hex.value);
+    hex.classList.toggle("invalid", !v);
+    hex.setAttribute("aria-invalid", String(!v));
+    if (v) { set(v); sw.style.background = v;
+      menu.querySelectorAll(".swatch").forEach(el =>
+        el.classList.toggle("on", el.dataset.c === v)); }
+  });
+  hex.addEventListener("blur", paint); // normalize / revert invalid
+  hex.addEventListener("keydown", e => {
+    e.stopPropagation();
+    if (e.key === "Enter") { e.preventDefault(); hex.blur(); }
+    if (e.key === "Escape") { hex.value = get().toUpperCase(); hex.blur(); }
+  });
+  hex.addEventListener("pointerdown", e => e.stopPropagation());
   for (const c of COLORS) {
     const b = document.createElement("button");
     b.type = "button"; b.className = "swatch"; b.dataset.c = c;
-    b.style.background = c; b.dataset.tip = c; b.setAttribute("aria-label", c);
+    b.style.background = c; b.dataset.tip = c.toUpperCase();
+    b.setAttribute("aria-label", c.toUpperCase());
     b.addEventListener("click", () => { set(c); menu.hidden = true; paint(); });
     menu.appendChild(b);
   }
@@ -273,7 +335,8 @@ function makeColorDropdown(label, get, set) {
     document.querySelectorAll(".colorMenu").forEach(m => m.hidden = true);
     menu.hidden = !was;
   });
-  wrap.append(btn, menu); paint();
+  ctl.append(sw, hex, btn);
+  wrap.append(top, ctl, menu); paint();
   return wrap;
 }
 /* Function-set removal (2026-12-22, prototype cleanup-titlebar-
@@ -1006,7 +1069,7 @@ function openBlockPopup(pin, ri, ci, block, anchor, startType, initLabel) {
     input.addEventListener("input", paint);
     input.addEventListener("keydown", e => {
       e.stopPropagation();
-      if (e.key === "Enter") { e.preventDefault(); commit(!block); }
+      if (e.key === "Enter") { e.preventDefault(); commit(false); } // Enter closes; Space = add next
       else if (e.key === " " && type === "function" && !block) {
         e.preventDefault(); commit(true); }
       if ((e.key === "ArrowDown" || e.key === "ArrowUp") &&
@@ -1755,18 +1818,70 @@ $("pkgType").addEventListener("change", e => {
   fillPkgVariants(e.target.value);
   $("pkg").dispatchEvent(new Event("change"));
 });
+let libraryEntries = [];
+const loadLibraryEntry = async c => {
+  try { load(parseJsonV1(await (await fetch(c.url || ("examples/"+c.file))).text())); }
+  catch (e) { $("shareStep").open = true; $("status").textContent = e.message; }
+};
 const addLibraryEntry = c => {
   const b=document.createElement("button"); b.type="button";
   b.textContent=`${c.part} · ${c.pkg}` + (c.layer ? ` · ${c.layer}` : "");
-  b.addEventListener("click", async () => { $("examplesMenu").hidden=true;
-    try { load(parseJsonV1(await (await fetch(c.url || ("examples/"+c.file))).text())); }
-    catch (e) { $("shareStep").open = true; $("status").textContent = e.message; } });
+  b.addEventListener("click", () => { $("examplesMenu").hidden=true; loadLibraryEntry(c); });
   $("examplesMenu").appendChild(b);
 };
 fetch("catalogue.json").then(r=>{ if(!r.ok) throw 0; return r.json(); })
-  .then(idx=>idx.forEach(addLibraryEntry))
+  .then(idx=>{ libraryEntries = idx; idx.forEach(addLibraryEntry); })
   .catch(()=>fetch("examples/index.json").then(r=>r.json())
-    .then(idx=>idx.forEach(addLibraryEntry)).catch(()=>{}));
+    .then(idx=>{ libraryEntries = idx; idx.forEach(addLibraryEntry); }).catch(()=>{}));
+/* Browse Library works in-app over the same entries as Examples:
+   catalogue/ only exists in the Actions dist build, so linking to
+   it 404s on the branch-served Pages site. Search + click loads. */
+$("browseLibrary").addEventListener("click", e => {
+  showPopup(e.currentTarget, pop => {
+    const title = document.createElement("div"); title.className = "muted";
+    title.textContent = "Pinout Library — Examples · Verified · Community";
+    const q = document.createElement("input");
+    q.type = "search"; q.placeholder = "Search part or package…";
+    q.setAttribute("aria-label", "Search library");
+    const list = document.createElement("div"); list.className = "libBrowse";
+    const paint = () => {
+      list.innerHTML = "";
+      const needle = q.value.trim().toLowerCase();
+      const hits = libraryEntries.filter(c =>
+        !needle || `${c.part} ${c.pkg} ${c.layer || ""} ${c.spec || ""}`
+          .toLowerCase().includes(needle));
+      if (!hits.length) {
+        const none = document.createElement("div"); none.className = "muted";
+        none.textContent = libraryEntries.length ? "No matches." : "Library is still loading…";
+        list.appendChild(none); return;
+      }
+      for (const c of hits) {
+        const b = document.createElement("button"); b.type = "button";
+        b.textContent = `${c.part} · ${c.pkg}` + (c.layer ? ` · ${c.layer}` : "");
+        b.addEventListener("click", () => { closePopup(); loadLibraryEntry(c); });
+        list.appendChild(b);
+      }
+    };
+    q.addEventListener("input", paint);
+    q.addEventListener("keydown", ev => {
+      ev.stopPropagation();
+      if (ev.key === "Escape") closePopup();
+      if (ev.key === "Enter") list.querySelector("button")?.click();
+    });
+    pop.append(title, q, list); paint();
+  });
+});
+/* External URLs always open in a new tab (never lose the editor). */
+document.addEventListener("click", e => {
+  const a = e.target.closest?.("a[href]");
+  if (!a) return;
+  try {
+    const u = new URL(a.href, location.href);
+    if (/^https?:$/.test(u.protocol) && u.origin !== location.origin) {
+      a.target = "_blank"; a.rel = "noopener noreferrer";
+    }
+  } catch {}
+}, true);
 $("examplesBtn").addEventListener("click", e => {
   e.stopPropagation(); $("examplesMenu").hidden = !$("examplesMenu").hidden; });
 document.addEventListener("click", () => { $("examplesMenu").hidden = true; });

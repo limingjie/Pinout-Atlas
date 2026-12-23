@@ -45,7 +45,7 @@ ${state.subtitle ? `<p>${esc(state.subtitle)}</p>` : ""}${state.spec ? `<p>${esc
 ${renderSVG(state)}
 <p><a href="../../#${frag}">Open in Editor</a> · <a href="../../${rel}">Download JSON</a></p>
 <h2>Pin Table</h2><table><thead><tr><th>Pin</th><th>Functions</th></tr></thead><tbody>${pins}</tbody></table>
-<p>Library data: ${esc(state.meta?.license || "CC0-1.0")}. Verify against the datasheet before use.</p></body></html>`;
+<p>Library data: ${esc(state.meta?.license || "CC0-1.0")}. Verify against the datasheet before use.</p></body><script>document.addEventListener("click",e=>{const a=e.target.closest("a[href]");if(a&&/^https?:/.test(a.href)&&new URL(a.href).origin!==location.origin){a.target="_blank";a.rel="noopener noreferrer"}},true)</script></html>`;
   fs.mkdirSync(path.join(dist,page),{recursive:true});
   fs.writeFileSync(path.join(dist,page,"index.html"),html);
   fs.writeFileSync(path.join(dist,page,"og.svg"),renderSVG(state));
@@ -66,7 +66,7 @@ fs.writeFileSync(path.join(dist,"catalogue","index.html"),
 <input id="q" type="search" placeholder="Search part, package, function…" aria-label="Search library">
 <ul id="list">${entries.map(e=>`<li data-s="${esc((e.part+" "+e.pkg+" "+e.layer+" "+e.spec).toLowerCase())}"><a href="../${e.page}">${esc(e.part)} · ${esc(e.pkg)}</a> — ${esc(e.layer)}</li>`).join("")}</ul>
 <script>q.oninput=()=>document.querySelectorAll("#list li").forEach(li=>li.hidden=!li.dataset.s.includes(q.value.toLowerCase()))</script>
-</body></html>`);
+</body><script>document.addEventListener("click",e=>{const a=e.target.closest("a[href]");if(a&&/^https?:/.test(a.href)&&new URL(a.href).origin!==location.origin){a.target="_blank";a.rel="noopener noreferrer"}},true)</script></html>`);
 const urls=["", "catalogue/", ...entries.map(e=>e.page)];
 fs.writeFileSync(path.join(dist,"sitemap.xml"),
 `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n`+

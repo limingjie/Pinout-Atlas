@@ -1328,5 +1328,22 @@ await test("bundle: always all sets, popup chips, multi-select, sticky, outside 
   assert(js.includes("_outsideCommit") && js.includes("Keep typed text"), "outside click commits text");
 });
 
+await test("bundle: sorted colors, hex in row labels top, Enter closes popup", () => {
+  const js = fs.readFileSync(new URL("../js/app.js", import.meta.url), "utf8");
+  const css = fs.readFileSync(new URL("../css/style.css", import.meta.url), "utf8");
+  assert(js.includes("neutrals first (white -> grey -> black), then hue") &&
+    js.includes('"#78909c"'), "palette sorted, Default bg included");
+  assert(js.includes("parseHex") && js.includes("colorTopLabel") &&
+    js.includes("hexInput") && css.includes(".colorTopLabel"),
+    "hex field in row, label on top");
+  assert(js.includes('if (e.key === "Enter") { e.preventDefault(); commit(false); }'),
+    "Enter commits and closes, no next popup");
+  const html = fs.readFileSync(new URL("../index.html", import.meta.url), "utf8");
+  assert(html.includes('id="browseLibrary"') && !html.includes('href="catalogue/"'),
+    "Browse Library in-app, no catalogue/ 404 link");
+  assert(js.includes("External URLs always open in a new tab") &&
+    js.includes('a.target = "_blank"'), "external URLs new tab");
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
