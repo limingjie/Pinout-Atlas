@@ -82,6 +82,7 @@ let state = canonicalizeState(structuredClone(GENERIC_EXAMPLE));
 let prevPkg = state.pkg; // editor-only: seeds Custom package, never saved
 let startupResolved = false; // draft writes wait until startup load decides
 let view = "full", query = "", linkTimer = null, selectedSet = 0, skipStatusOnce = false;
+let lastUsedSet = null; // sticky: last set committed on a function/badge block
 const layoutPct = 30; // Package column fixed 30% of Layout diagram (never dynamic)
 
 const COLORS = [...new Set([ // predefined colors for bg / text dropdowns
@@ -180,8 +181,7 @@ function render() {
   $("hdrPkgChip").textContent = `${state.pkg} · ${pkgPinCount(state)} pins`;
   $("hdrPinsChip").textContent = `${pkgPinCount(state)} pins` +
     (state.ep ? " · EP on" : "");
-  { const used = new Set(state.pins.flatMap(pn => pn.rows.flat().map(b => b.cat).filter(Boolean)));
-    const n = state.sets.filter((st, i) => used.has(st.name) || i === selectedSet).length;
+  { const n = state.sets.length; // always show all function sets
     $("hdrSetsChip").textContent = `${n} set${n === 1 ? "" : "s"}`; }
   const specTxt = String(state.spec || "").split("\n").map(x => x.trim()).filter(Boolean).join(" / ");
   $("navSpec").textContent = specTxt; // nav row 2: spec only, no package
@@ -428,24 +428,45 @@ function openSetPopup(i, anchor, isNew) {
 function openLibraryPopup(anchor) {
   showPopup(anchor, pop => {
     const title = document.createElement("div"); title.className = "muted";
-    title.textContent = "Add a predefined set, or create a custom one:";
+    title.textContent = "Add predefined sets, or create a custom one:";
     const grid = document.createElement("div"); grid.className = "libGrid";
     const have = new Set(state.sets.map(s => s.name));
+    const chosen = new Set();
+    const footMulti = document.createElement("div"); footMulti.className = "popFoot";
+    const addMulti = document.createElement("button"); addMulti.type = "button";
+    addMulti.className = "popDone"; addMulti.disabled = true;
+    addMulti.textContent = "Add Sets";
+    const syncMulti = () => {
+      addMulti.disabled = !chosen.size;
+      addMulti.textContent = chosen.size
+        ? `Add ${chosen.size} Set${chosen.size === 1 ? "" : "s"}` : "Add Sets";
+    };
+    addMulti.addEventListener("click", () => {
+      if (!chosen.size) return;
+      for (const s of DEFAULT_SETS) // library order
+        if (chosen.has(s.name)) state.sets.push(structuredClone(s));
+      selectedSet = state.sets.length - 1; // last added; lastUsedSet untouched
+      lastSnapAt = 0; // whole multi-add is one undo step
+      closePopup(); buildSets(); render();
+    });
+    footMulti.appendChild(addMulti);
     for (const s of DEFAULT_SETS) {
-      if (have.has(s.name)) continue;
+      const added = have.has(s.name);
       const b = document.createElement("button"); b.type = "button";
-      b.className = "setChip"; b.textContent = s.name;
+      b.className = "setChip" + (added ? " libAdded" : "");
+      b.appendChild(chipLabel(s.name));
       b.style.background = s.bg; b.style.color = s.fg;
+      b.disabled = added;
+      b.setAttribute("aria-pressed", "false");
+      if (added) b.setAttribute("aria-label", `${s.name} set, already added`);
       b.addEventListener("click", () => {
-        state.sets.push(structuredClone(s));
-        selectedSet = state.sets.length - 1;
-        buildSets(); render();
-        const chip = $("setChips").querySelector(`.setChip[data-i="${selectedSet}"]`);
-        openSetPopup(selectedSet, chip, true);
+        if (chosen.has(s.name)) chosen.delete(s.name); else chosen.add(s.name);
+        b.classList.toggle("libChosen", chosen.has(s.name));
+        b.setAttribute("aria-pressed", String(chosen.has(s.name)));
+        syncMulti();
       });
       grid.appendChild(b);
     }
-    if (!grid.children.length) grid.textContent = "All predefined sets added.";
     // Custom set fields, directly in this popup
     const sep = document.createElement("div"); sep.className = "muted";
     sep.textContent = "…or define a custom set:";
@@ -483,7 +504,7 @@ function openLibraryPopup(anchor) {
     });
     foot.appendChild(addBtn);
     paint();
-    pop.append(title, grid, sep, input, customNote, row, foot);
+    pop.append(title, grid, footMulti, sep, input, customNote, row, foot);
   });
 }
 
@@ -732,9 +753,7 @@ function buildSets() {
   document.querySelectorAll(".blkGhost").forEach(g => g.remove());
   document.body.classList.remove("blockDragging");
   const wrap = $("setChips"); wrap.innerHTML = "";
-  const used = new Set(state.pins.flatMap(p => p.rows.flat().map(b => b.cat).filter(Boolean)));
-  state.sets.forEach((set, i) => {
-    if (!used.has(set.name) && i !== selectedSet) return;
+  state.sets.forEach((set, i) => { // always show all function sets
     const b = document.createElement("button");
     b.type = "button"; b.className = "setChip"; // no selected border: click edits, drag moves
     b.dataset.i = i;
@@ -770,9 +789,8 @@ function buildSets() {
       // Live sortable: a dashed placeholder occupies the exact slot the
       // set will land in and the other chips shift around it, so the
       // ghost never just overlaps a chip with a hidden 3px mark.
-      // Only used+selected sets are visible; on drop the visible order
-      // is written back into the visible slots of state.sets (hidden
-      // sets keep their slots), so legend order = chip order exactly.
+      // All sets are visible; on drop the DOM order becomes
+      // state.sets order directly, so legend order = chip order.
       dragStart: () => {
         const ph = makeDropPlaceholder(set.name, false);
         ph.dataset.forI = i;
@@ -798,17 +816,14 @@ function buildSets() {
         }
         // New visible order = DOM order with the placeholder as the
         // moved set; the source chip itself is excluded.
-        const visibleSlots = [...wrap.querySelectorAll(".setChip[data-i]")]
-          .map(c => +c.dataset.i);
-        const newVisible = [];
+        const newOrder = [];
         for (const node of wrap.children) {
-          if (node === ph) newVisible.push(i);
+          if (node === ph) newOrder.push(i);
           else if (node !== b && node.dataset?.i != null)
-            newVisible.push(+node.dataset.i);
+            newOrder.push(+node.dataset.i);
         }
         const selectedObj = state.sets[selectedSet];
-        const objs = newVisible.map(k => state.sets[k]);
-        visibleSlots.forEach((slot, k) => { state.sets[slot] = objs[k]; });
+        state.sets = newOrder.map(k => state.sets[k]);
         selectedSet = state.sets.indexOf(selectedObj);
         buildSets(); render(); refocus();
       },
@@ -826,7 +841,12 @@ function buildSets() {
 let popupEl = null;
 function closePopup() { popupEl?.remove(); popupEl = null; }
 document.addEventListener("pointerdown", e => {
-  if (popupEl && !popupEl.contains(e.target)) closePopup();
+  if (popupEl && !popupEl.contains(e.target)) {
+    // Keep typed text: a block popup with text commits on outside
+    // click instead of discarding it (Esc still cancels).
+    if (popupEl._outsideCommit?.()) return;
+    closePopup();
+  }
 }, true);
 function showPopup(anchor, build) {
   closePopup();
@@ -855,7 +875,7 @@ addEventListener("resize", positionPopup);
 // are the same popup with different options.
 function openBlockPopup(pin, ri, ci, block, anchor, startType, initLabel) {
   let type = startType || (block?.badge ? "badge" : block?.comment ? "comment" : block?.badgeSpacer ? "badgeSpacer" : block?.spacer ? "spacer" : "function");
-  let cat = block?.cat || state.sets[selectedSet]?.name || "Default";
+  let cat = block?.cat || (state.sets.some(s => s.name === lastUsedSet) ? lastUsedSet : state.sets[selectedSet]?.name) || "Default";
   let dashed = block?.kind === "r";
   showPopup(anchor, pop => {
     const types = document.createElement("div"); types.className = "popTypes";
@@ -878,9 +898,12 @@ function openBlockPopup(pin, ri, ci, block, anchor, startType, initLabel) {
     setBtn.className = "popSetBtn";
     const setMenu = document.createElement("span"); setMenu.className = "popSetMenu";
     setMenu.hidden = true;
+    { const head = document.createElement("div"); head.className = "popSetCount";
+      head.textContent = `${state.sets.length} sets`; setMenu.appendChild(head); }
     for (const s of state.sets) {
       const b = document.createElement("button"); b.type = "button";
-      b.className = "popSet"; b.dataset.name = s.name; b.textContent = s.name;
+      b.className = "setChip popSet"; b.dataset.name = s.name;
+      b.appendChild(chipLabel(s.name));
       b.style.background = s.bg; b.style.color = s.fg;
       b.addEventListener("click", () => {
         cat = s.name; setMenu.hidden = true; paint(); input.focus(); });
@@ -950,6 +973,10 @@ function openBlockPopup(pin, ri, ci, block, anchor, startType, initLabel) {
                       ...row.filter(x => !x.badge && !x.badgeSpacer && !x.comment),
                       ...row.filter(x => x.comment)];
       row.length = 0; row.push(...sorted);
+      if (type === "function" || type === "badge") {
+        lastUsedSet = cat; // sticky for the next new block
+        selectedSet = Math.max(0, state.sets.findIndex(s => s.name === cat));
+      }
       caret = { pin: pin.n, ri, ci: row.indexOf(b) + 1 }; // cursor after last added
       buildPins(); render();
       if (next && type === "function") {
@@ -959,6 +986,10 @@ function openBlockPopup(pin, ri, ci, block, anchor, startType, initLabel) {
         openBlockPopup(pin, ri, row.length, null, live);
       }
       else closePopup();
+    };
+    pop._outsideCommit = () => {
+      if (!input.value.trim()) return false; // nothing typed: plain close
+      commit(false); return true;
     };
     foot.append(note, styleRow);
     if (block) {
@@ -978,10 +1009,11 @@ function openBlockPopup(pin, ri, ci, block, anchor, startType, initLabel) {
       if (e.key === "Enter") { e.preventDefault(); commit(!block); }
       else if (e.key === " " && type === "function" && !block) {
         e.preventDefault(); commit(true); }
-      if (e.key === "Tab" && type !== "comment") { e.preventDefault();
+      if ((e.key === "ArrowDown" || e.key === "ArrowUp") &&
+          (type === "function" || type === "badge")) { e.preventDefault();
         const names = state.sets.map(s => s.name);
-        cat = names[(names.indexOf(cat) + (e.shiftKey ? -1 : 1) + names.length) % names.length];
-        paint(); }
+        cat = names[(names.indexOf(cat) + (e.key === "ArrowDown" ? 1 : -1) + names.length) % names.length];
+        paint(); } // Tab stays normal focus movement
       if (e.key === "Escape") closePopup();
     });
     pop.append(types, editRow, foot);

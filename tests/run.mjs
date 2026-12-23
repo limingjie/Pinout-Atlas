@@ -625,7 +625,7 @@ await test("unified block interaction statics: strips, Mickey ears, drag thresho
     "badge: 16px Mickey ears straddling top corners");
   assert(!/\.blkZone\{[^}]*transition/.test(css), "overlay instant, no animation");
   assert(js.includes("makeDropPlaceholder") && js.includes("movePlaceholder") &&
-    js.includes("visibleSlots"),
+    js.includes("state.sets = newOrder.map"),
     "one live placeholder sortable for sets, pin blocks and badges");
   assert(css.includes(".dropPlaceholder{width:80px") &&
     css.includes(".dropPlaceholder.badgePh{width:26px"),
@@ -1312,6 +1312,20 @@ await test("bundle: valign, rotate/DIP/QFN silk, QFP dims, asymmetric, image, he
   assert.throws(() => canonicalizeState({...structuredClone(lm),
     image:{mode:"overlay",data:"data:image/svg+xml,"+encodeURIComponent("<svg><script>x</script></svg>")}}),
     /sanitized/, "script svg rejected");
+});
+
+await test("bundle: always all sets, popup chips, multi-select, sticky, outside commit", () => {
+  const js = fs.readFileSync(new URL("../js/app.js", import.meta.url), "utf8");
+  const css = fs.readFileSync(new URL("../css/style.css", import.meta.url), "utf8");
+  assert(js.includes("always show all function sets") &&
+    !js.includes("if (!used.has(set.name) && i !== selectedSet) return;"), "all sets shown");
+  assert(js.includes('b.className = "setChip popSet"') &&
+    css.includes(".popSetMenu{width:348px"), "dropdown chips are setChip blocks");
+  assert(js.includes("Add ${chosen.size} Set") && js.includes("libAdded") &&
+    !js.includes("if (have.has(s.name)) continue;"), "multi-select, added dimmed not filtered");
+  assert(js.includes("lastUsedSet = cat") && js.includes('"ArrowDown"') &&
+    !js.includes('e.key === "Tab" && type !== "comment"'), "sticky last-used, up/down switch, Tab freed");
+  assert(js.includes("_outsideCommit") && js.includes("Keep typed text"), "outside click commits text");
 });
 
 console.log(`\n${passed} passed, ${failed} failed`);
