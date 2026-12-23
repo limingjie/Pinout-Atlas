@@ -354,7 +354,7 @@ export function canonicalizeState(input) {
             typeof im.ih === "number" && im.ih > 0
           ? { iw: Math.round(im.iw), ih: Math.round(im.ih) } : {}),
         link,
-        rotate: [0, 90, 180, 270].includes(((im.rotate || 0) % 360 + 360) % 360)
+        rotate: ((im.rotate || 0) % 360 + 360) % 360 % 45 === 0
           ? ((im.rotate || 0) % 360 + 360) % 360 : 0,
         flipX: im.flipX === true || im.flip === true,
         flipY: im.flipY === true,

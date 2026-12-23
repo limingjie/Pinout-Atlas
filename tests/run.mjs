@@ -2253,5 +2253,23 @@ await test("bundle: QFN/LQFP/TQFP fanout — minimized horizontal straights, ang
   checkFanout("CH591F (real example)", byPart("CH591F"), 80, 120);
 });
 
+await test("bundle: overlay Rotate in 45-degree steps", () => {
+  const html = fs.readFileSync(new URL("../index.html", import.meta.url), "utf8");
+  const sel = html.slice(html.indexOf('id="imgRotate"'),
+    html.indexOf("</select>", html.indexOf('id="imgRotate"')));
+  for (const a of [0, 45, 90, 135, 180, 225, 270, 315])
+    assert(sel.includes(`value="${a}"`), "Rotate offers " + a + "°");
+  const mk = rot => canonicalizeState({ part: "T", pkg: "DIP-8",
+    pins: [1, 2].map(n => ({ n, rows: [[{ label: "P" + n, cat: "GPIO" }]] })),
+    sets: [], image: { data: "data:image/webp;base64,AAAA", rotate: rot } });
+  for (const a of [0, 45, 90, 135, 180, 225, 270, 315])
+    assert.equal(mk(a).image.rotate, a, "canonical keeps " + a);
+  assert.equal(mk(-90).image.rotate, 270, "-90 normalizes to 270");
+  assert.equal(mk(405).image.rotate, 45, "405 normalizes to 45");
+  assert.equal(mk(30).image.rotate, 0, "non-45-multiple falls back to 0");
+  assert(renderSVG(mk(45)).includes("rotate(45 "), "SVG carries rotate(45)");
+  assert.equal(unpack(pack(mk(315))).image.rotate, 315, "share link keeps 315");
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
