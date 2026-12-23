@@ -1301,3 +1301,22 @@ button.tog.autoSw{gap:3px;vertical-align:-5px}
    24px shared by Left/Right. */
 .pinSideHdr .rightOrderCtl{margin-left:auto}
 .pinSideHdr .rightOrderCtl>button{text-transform:none;letter-spacing:0}
+/* Unified Pins rows (2026-12-23, unify-move bundle): one row
+   geometry for every package family. (1) Left inset: pin rows get
+   the panel's standard 8px on the left too (the padding was
+   3px 8px 3px 0 — the grip/number sat flush on the builder edge,
+   worst on quad parts whose rows had no grip at all). (2) Pin
+   number alignment by construction: the number pill (22px) and
+   the pin's first function block share one top anchor — rows and
+   function wraps align to flex-start, every function-wrap chip is
+   exactly 22px tall (spacer/comment chips included; they were
+   26px), and the number column loses its 5px top padding — so
+   pill centre and first-block centre coincide at 11px from the
+   row top on every pin, instead of drifting 2-5px with the pin's
+   badge/wrap layout. Badge chips (26px, in their own column) are
+   not function blocks and keep their size. */
+.pinCard{padding-left:8px}
+.pinNum{padding-top:0}
+.fnRow{align-items:flex-start}
+.funcWrap{align-items:flex-start}
+.pinRows .fnRow .funcWrap .fnChip{height:22px;min-height:22px}

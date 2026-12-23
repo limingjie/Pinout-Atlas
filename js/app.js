@@ -1,4 +1,4 @@
-import { PACKAGES, pkgById, epOf, DEFAULT_SETS, GENERIC_EXAMPLE, blankExample, activePins, pkgPinCount, gapMM, pitchMmOf, effectiveRightOrder } from "./data.js";
+import { PACKAGES, pkgById, epOf, DEFAULT_SETS, GENERIC_EXAMPLE, blankExample, activePins, pkgPinCount, gapMM, pitchMmOf, effectiveRightOrder, chartSides } from "./data.js";
 import { renderSVG, renderPackagePreview, editorSides, pkgOf, LEAD_COLORS, PKG_COLORS, MARKING_COLORS } from "./render.js";
 import { encodeState, decodeState } from "./codec.js";
 import { canonicalizeState, jsonV1Text, parseJsonV1, migrateLegacyState, DEFAULT_SPACING, headerPreset, parseNumText, fmtNum, stepNumText } from "./format.js";
@@ -1481,7 +1481,10 @@ function moveBlock(fromPin, fromRi, fromCi, toPin, toRi, toCi) {
 // Pins grouped by side (unified side model): Left group in chart
 // order, then Right group in chart order (perimeter parts run in
 // reverse number order on the right). Pin numbers travel with pins.
-// QFN/QFP (editorSides null) fall back to one ungrouped list.
+// Every package groups this way — quad parts included (their pins
+// fan out to the same left/right bands); only pins the sides do
+// not claim (beyond the package count) fall into an ungrouped
+// trailing group.
 function pinGroups() {
   const numbered = state.pins.filter(p => p.n !== 0);
   const sides = editorSides(state);
@@ -1528,10 +1531,10 @@ function displayGroups() {
     ? g : { ...g, pins: [...g.pins].reverse() });
 }
 // Row drag: EVERY grouped pin row on EVERY package type carries
-// the grip and drags within its own side group — same behaviour
-// for every IC (QFN/QFP have no side groups in the editor, so no
-// grips there). What a commit writes depends on where the side
-// order lives:
+// the grip and drags within its own side group — the same
+// operation for every package, quad parts included (their editor
+// groups are the chart's left/right bands, never top/bottom).
+// What a commit writes depends on where the side order lives:
 // - default-split packages: the order IS state.pins order, so the
 //   pins are rewritten (Left as shown, then Right reversed back,
 //   since the chart shows the right side top->bottom in reverse;
@@ -1543,6 +1546,10 @@ function displayGroups() {
 //   pkgCustom ones like the Arduino): a drag creates a user
 //   override, state.sideOrder = [[left chart order], [right chart
 //   order]]; the package default is unchanged for new parts.
+// - perimeter (quad) packages: the chart order is the perimeter
+//   derivation (quadSides), so a drag that departs from it writes
+//   the same state.sideOrder override; a drag back to the derived
+//   order clears it (the Item B rebalance rule, one level up).
 // Gap rows are items in the same sequence: a gap's settings travel
 // with its card and land on the pin that follows it in the group.
 function pkgDefinedSides() {
@@ -1783,6 +1790,19 @@ function commitRowDrag(wrap) {
   const leftNs = pinSeq(L), rightNs = pinSeq(R);
   if (pkgDefinedSides()) {
     state.sideOrder = [leftNs, rightNs];
+  } else if (pkgOf(state)?.sides === 4) {
+    // Perimeter (quad) packages: the flat state.pins order does
+    // not drive the chart (the perimeter derivation does), so a
+    // drag lives in state.sideOrder, like package-defined sides.
+    // Written only when the drop order actually departs from the
+    // derivation; a drag back to the derived order clears it, so
+    // a no-op drag on a pristine quad part changes nothing.
+    const act = activePins(state).filter(p => p.n !== 0);
+    const dflt = chartSides(pkgOf(state), act);
+    if (leftNs.join() === dflt.left.map(p => p.n).join() &&
+        rightNs.join() === dflt.right.map(p => p.n).join())
+      delete state.sideOrder;
+    else state.sideOrder = [leftNs, rightNs];
   } else {
     const numbered = [...leftNs, ...[...rightNs].reverse()]
       .map(byN).filter(Boolean);
@@ -2124,11 +2144,11 @@ function buildPins() {
     });
     num.appendChild(numInp);
     const rowsWrap = document.createElement("div"); rowsWrap.className = "pinRows";
-    // Grip handle: the ONLY drag source for the row, and only
-    // within its own side group — every grouped row on every
-    // package type gets one (default split, sidePins, headers).
-    // Blocks/caret/keyboard inside the row are untouched (drag is
-    // armed from the grip alone).
+    // Grip handle: the ONLY drag source for the row — every
+    // grouped row on every package type gets one (default split,
+    // sidePins, headers, quad perimeter bands). Blocks/caret/
+    // keyboard inside the row are untouched (drag is armed from
+    // the grip alone).
     // Pin 0 gets the same grip, greyed out and inert (Pin 0 is not
     // draggable), so its number/badges/blocks share the exact column
     // geometry of every other row instead of shifting left.

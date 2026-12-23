@@ -3308,12 +3308,27 @@ await test("item B: cross-side pin drag (unequal split via sideOrder, gaps trave
   // (the pre-Item-B DIP behaviour the older test pins down).
   assert.deepEqual(chartSides(dipPkg, dipNum, [[2, 1], [3]]).left.map(p => p.n),
     [1, 2, 3, 4, 5, 6, 7], "incomplete override ignored, default split applies");
-  // 4-sided packages never take a sideOrder (their sides are the
-  // perimeter derivation, not editor groups).
+  // 4-sided packages: the sides are the perimeter derivation
+  // (quadSides) — left 22..28,1..7 · right 21..15,14..8 on a
+  // 28-pin part. A COMPLETE sideOrder wins there too (the
+  // unify-move bundle: quad editor groups are these left/right
+  // bands, so a quad drag writes the same override as any other
+  // package); an incomplete one falls through to the derivation.
   const qfn = canonicalizeState(blankPart("QFN-28"));
-  const qfnSides = chartSides(pkgById("QFN-28"), qfn.pins.filter(p => p.n !== 0),
+  const qfnNum = qfn.pins.filter(p => p.n !== 0);
+  const qfnDflt = chartSides(pkgById("QFN-28"), qfnNum);
+  assert.deepEqual(qfnDflt.left.map(p => p.n),
+    [22, 23, 24, 25, 26, 27, 28, 1, 2, 3, 4, 5, 6, 7],
+    "QFN-28 default sides are the perimeter derivation (left)");
+  assert.deepEqual(qfnDflt.right.map(p => p.n),
+    [21, 20, 19, 18, 17, 16, 15, 14, 13, 12, 11, 10, 9, 8],
+    "QFN-28 default sides are the perimeter derivation (right)");
+  const qfnMoved = chartSides(pkgById("QFN-28"), qfnNum,
     [[1, 2], [3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28]]);
-  assert.equal(qfnSides.left.length, 14, "QFN ignores sideOrder, default derivation intact");
+  assert.deepEqual(qfnMoved.left.map(p => p.n), [1, 2],
+    "complete sideOrder honoured on a quad package");
+  assert.equal(chartSides(pkgById("QFN-28"), qfnNum, [[1, 2], [3]]).left.length, 14,
+    "incomplete sideOrder on a quad package falls back to the derivation");
   // The override round-trips through canonicalize / JSON / codec on
   // a default-split part, and the chart follows it.
   const withOrder = canonicalizeState({ ...structuredClone(dip), sideOrder: unequal });
@@ -3453,6 +3468,59 @@ await test("item E: overlay control refinements — shared row spacing, Centre i
     app.includes('bindPctSteppers("imgScaleYMinus", "imgScaleYPlus"') &&
     app.includes("Math.min(400, Math.max(10, Math.round((cur + dir) * 10) / 10))"),
     "both sliders use the shared stepper helper, 1-percent step, 10..400 clamp");
+});
+
+await test("bundle: unify-move — one Pins-editor row-move model for every package", () => {
+  const data = fs.readFileSync(new URL("../js/data.js", import.meta.url), "utf8");
+  const render = fs.readFileSync(new URL("../js/render.js", import.meta.url), "utf8");
+  const app = fs.readFileSync(new URL("../js/app.js", import.meta.url), "utf8");
+  const css = fs.readFileSync(new URL("../css/style.css", import.meta.url), "utf8");
+  // One side model: quadSides is the single perimeter derivation,
+  // chartSides routes quad packages to it and honours a complete
+  // sideOrder on them (no sides!==4 carve-out remains anywhere).
+  assert(data.includes("export function quadSides(pkg, numbered)") &&
+    data.includes("if (pkg.sides === 4) return quadSides(pkg, numbered);") &&
+    !data.includes("pkg.sides !== 4"),
+    "chartSides: quad derivation + complete-override, no quad carve-out");
+  // Editor grouping: editorSides never returns null — every
+  // package groups into the chart's Left/Right sides.
+  assert(render.includes("export function editorSides(state)") &&
+    !render.includes("return null;\n  const numbered = activePins(state)"),
+    "editorSides groups every package (no ungrouped fallback)");
+  assert(!render.includes('["QFN", "QFP"].includes(pkg.id)) return null'),
+    "editorSides quad exclusion gone");
+  // The chart's quad branch consumes chartSides' sequences and
+  // only inserts the Pin 0 centre row (no private re-derivation).
+  assert(!render.includes("const seq = (a, b)"),
+    "renderSVG no longer re-derives the quad sequences inline");
+  // Commit: quad drags write sideOrder (and clear it back at the
+  // derived order); the flat-model and pkgDefinedSides branches
+  // are untouched for the families that already used them.
+  assert(app.includes('} else if (pkgOf(state)?.sides === 4) {') &&
+    app.includes("const dflt = chartSides(pkgOf(state), act);"),
+    "commitRowDrag: quad branch writes/clears sideOrder against the derivation");
+  // A quad part with a complete sideOrder renders FOLLOWING it:
+  // swapping two left-band pins changes the chart, and the
+  // override round-trips through canonicalize/JSON/codec.
+  const qfn = canonicalizeState(blankPart("QFN-28"));
+  const swapped = [[23, 22, 24, 25, 26, 27, 28, 1, 2, 3, 4, 5, 6, 7],
+                   [21, 20, 19, 18, 17, 16, 15, 14, 13, 12, 11, 10, 9, 8]];
+  const withOrder = canonicalizeState({ ...structuredClone(qfn), sideOrder: swapped });
+  assert.deepEqual(withOrder.sideOrder, swapped, "canonical keeps a quad override");
+  assert.deepEqual(parseJsonV1(jsonV1Text(withOrder)).sideOrder, swapped, "quad override JSON round-trip");
+  assert.deepEqual(unpack(pack(withOrder)).sideOrder, swapped, "quad override codec round-trip");
+  assert.notEqual(renderSVG(withOrder), renderSVG(qfn),
+    "chart follows a quad sideOrder (drag is visible on the chart)");
+  // Row geometry: one construction for every family — 8px left
+  // inset on pin rows, pill/first-block centres coincident by
+  // construction (flex-start rows, uniform 22px function chips,
+  // no top padding on the number column).
+  assert(css.includes(".pinCard{padding-left:8px}") &&
+    css.includes(".pinNum{padding-top:0}") &&
+    css.includes(".fnRow{align-items:flex-start}") &&
+    css.includes(".funcWrap{align-items:flex-start}") &&
+    css.includes(".pinRows .fnRow .funcWrap .fnChip{height:22px;min-height:22px}"),
+    "pin row geometry: left inset + pill alignment construction");
 });
 
 console.log(`\n${passed} passed, ${failed} failed`);

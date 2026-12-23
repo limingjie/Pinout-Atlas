@@ -382,11 +382,12 @@ export function pkgOf(state) {
 }
 // Header pin columns live in data.js (headerColumns) as part of the
 // unified side model (chartSides) shared by renderer and editor.
-// Editor grouping: the same sides the chart draws, for 2-sided
-// packages; null for QFN/QFP (editor falls back to number order).
+// Editor grouping: the same sides the chart draws, for EVERY
+// package — 2-sided, header, Image and perimeter (quad) parts
+// alike; a quad part's pins group into the chart's left/right
+// bands (quadSides in data.js), never a top/bottom section.
 export function editorSides(state) {
   const pkg = pkgOf(state);
-  if (pkg.sides === 4 || ["QFN", "QFP"].includes(pkg.id)) return null;
   const numbered = activePins(state).filter(p => p.n !== 0);
   return chartSides(pkg, numbered, state.sideOrder);
 }
@@ -655,9 +656,10 @@ export function renderSVG(state, opts = {}) {
   const active = activePins(state);
   const numbered = active.filter(p => p.n !== 0);
   const half = Math.ceil(numbered.length / 2);
-  // Unified side model: chartSides() resolves every 2-sided package
-  // (default split, sidePins SOT, header columns) to pins in chart
-  // order per side. QFN re-derives its diamond below.
+  // Unified side model: chartSides() resolves every package
+  // (default split, sidePins SOT, header columns, quad perimeter)
+  // to pins in chart order per side; the QFN diamond below only
+  // inserts the Pin 0 centre row into those sequences.
   const _sides = chartSides(pkg, numbered, state.sideOrder);
   let left = _sides.left, right = _sides.right;
   // Pin 0 (exposed pad): the single merged EP option (state.ep) decides.
@@ -674,15 +676,20 @@ export function renderSVG(state, opts = {}) {
   // Image Replace mode no longer reorders pins: sides and order come
   // from the package alone; the photo is aligned to the rows with
   // gaps + Scale/Offset only (no anchors, no leader lines).
-  if (isQFN) { // 45° diamond: left 22-28,[0],1-7 · right 21-15,14-8 (28-pin)
-    const byN = n => state.pins.find(p => p.n === n);
-    const N = pkg.pins, side = Math.round(N / 4);
-    const seq = (a, b) => Array.from({length: Math.abs(b-a)+1},
-      (_, i) => byN(a + Math.sign(b-a) * i)).filter(Boolean);
-    const showGnd = showGndPad;
-    left = [...seq(3*side+1, N), ...(showGnd ? [gndPin] : []), ...seq(1, side)];
-    // pin 14 aligns with pin 1; pin 0 (GND pad) is the extra centre row
-    right = [...seq(3*side, 2*side+1), ...(showGnd ? [null] : []), ...seq(2*side, side+1)];
+  if (isQFN) { // 45° diamond: left/right are chartSides' sequences
+    // (the perimeter derivation, or the user's complete sideOrder
+    // from Pins-editor drags — one side model for chart and
+    // editor). Pin 0 (GND pad) is the extra centre row: it slots
+    // into the left sequence after the first quarter (on a 28-pin
+    // part, pin 14 aligns with pin 1), with a matching empty slot
+    // on the right.
+    const side = Math.round(pkg.pins / 4);
+    if (showGndPad) {
+      const li = Math.min(side, left.length);
+      left = [...left.slice(0, li), gndPin, ...left.slice(li)];
+      const ri = Math.min(side, right.length);
+      right = [...right.slice(0, ri), null, ...right.slice(ri)];
+    }
   }
   const rows = Math.max(left.length, right.length);
   const linesOf = p => pinLines(p, view);

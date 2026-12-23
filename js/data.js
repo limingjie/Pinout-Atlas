@@ -208,21 +208,38 @@ export function headerColumns(h, pins) {
   return { left: Array.from({ length: pos }, (_, i) => byN(2 * i + 1)),
            right: Array.from({ length: pos }, (_, i) => byN(2 * i + 2)) };
 }
+// Perimeter (4-sided) packages in the unified side model: the
+// chart's left band carries the top edge then the left edge
+// (pins 3s+1..N, then 1..s), the right band carries the bottom
+// edge then the right edge (pins 3s..2s+1, then 2s..s+1), with
+// s = N/4 — the 45° diamond sequences the renderer has always
+// drawn (28-pin: left 22-28, 1-7 · right 21-15, 14-8). The Pins
+// editor groups quad parts by these same two sides, so a quad
+// part's rows carry grips and drag exactly like a 2-sided part's.
+export function quadSides(pkg, numbered) {
+  const byN = n => numbered.find(p => p.n === n) || null;
+  const N = pkg.pins, side = Math.round(N / 4);
+  const seq = (a, b) => Array.from({ length: Math.abs(b - a) + 1 },
+    (_, i) => byN(a + Math.sign(b - a) * i)).filter(Boolean);
+  return { left: [...seq(3 * side + 1, N), ...seq(1, side)],
+           right: [...seq(3 * side, 2 * side + 1), ...seq(2 * side, side + 1)] };
+}
 export function chartSides(pkg, numbered, sideOrder) {
   // User side-order override (state.sideOrder, created by dragging
   // rows in the Pins editor). For package-defined sides
-  // (sidePins / header columns) it is the only place a drag order
-  // can live. For default-split parts the order normally IS the
-  // state.pins order, but a CROSS-SIDE drag can make the split
-  // unequal (|Left| != ceil(N/2)), which the flat pins order
-  // cannot represent — its re-split would silently move the
-  // boundary pin to the other side (Item B, 2026-12-23). So a
-  // COMPLETE override (every numbered pin listed exactly once)
-  // wins on every 2-sided package; an incomplete one falls
-  // through to the package default below. A pin is placed at
-  // most once: the first side that claims it wins, so corrupt
-  // data renders once, never duplicated across both sides.
-  if (sideOrder && pkg.sides !== 4) {
+  // (sidePins / header columns) and for perimeter packages it is
+  // the only place a drag order can live. For default-split parts
+  // the order normally IS the state.pins order, but a CROSS-SIDE
+  // drag can make the split unequal (|Left| != ceil(N/2)), which
+  // the flat pins order cannot represent — its re-split would
+  // silently move the boundary pin to the other side (Item B,
+  // 2026-12-23). So a COMPLETE override (every numbered pin
+  // listed exactly once) wins on every package, quad included;
+  // an incomplete one falls through to the package default below.
+  // A pin is placed at most once: the first side that claims it
+  // wins, so corrupt data renders once, never duplicated across
+  // both sides.
+  if (sideOrder) {
     const byN = n => numbered.find(p => p.n === n) || null;
     const seen = new Set();
     const take = arr => (arr || []).map(byN).filter(p =>
@@ -230,6 +247,7 @@ export function chartSides(pkg, numbered, sideOrder) {
     const left = take(sideOrder[0]), right = take(sideOrder[1]);
     if (seen.size === numbered.length) return { left, right };
   }
+  if (pkg.sides === 4) return quadSides(pkg, numbered);
   if (pkg.header) return headerColumns(pkg.header, numbered);
   if (pkg.sidePins) {
     const byN = n => numbered.find(p => p.n === n) || null;
