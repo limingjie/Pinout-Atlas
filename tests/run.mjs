@@ -2696,5 +2696,40 @@ await test("bundle: gap fields built once — one shared builder for all three s
     "all three sites append gapF.warn the same way");
 });
 
+await test("bundle: one confirm-dialog builder for both modals", () => {
+  const app = fs.readFileSync(new URL("../js/app.js", import.meta.url), "utf8");
+  // The modal DOM is constructed in exactly one place: showConfirm.
+  assert.equal(app.split("function showConfirm(").length - 1, 1,
+    "showConfirm defined once");
+  for (const frag of ['className = "modalBack"', 'className = "modalCard"',
+    'className = "modalNote"', 'className = "modalBtns"',
+    'setAttribute("aria-modal", "true")', "cancel.focus(); // safe default"]) {
+    assert.equal(app.split(frag).length - 1, 1,
+      frag + " constructed in exactly one place (showConfirm)");
+  }
+  // Backdrop click and Esc live only in the builder.
+  assert.equal(app.split('e.key === "Escape") { e.preventDefault(); e.stopPropagation(); close(); }').length - 1, 1,
+    "Esc-to-close implemented once");
+  assert.equal(app.split('back.addEventListener("pointerdown"').length - 1, 1,
+    "backdrop-click-to-close implemented once");
+  assert(app.includes("btns.append(cancel, ok);") &&
+    app.includes('ok.className = "primary"; ok.textContent = confirmLabel;'),
+    "button order is Cancel then the primary confirm, built once");
+  // Both dialogs are thin callers with their own labels and actions.
+  assert(app.includes("function openCleanupConfirm()") &&
+    app.includes('confirmLabel: "Clean Up"') &&
+    app.includes('returnFocus: $("cleanupSetsBtn")') &&
+    app.includes("close(); buildSets(); render();"),
+    "cleanup confirm goes through showConfirm, keeps its action");
+  assert(app.includes("function openNewConfirm()") &&
+    app.includes('title: "Start a new pinout?"') &&
+    app.includes('confirmLabel: "Start New"') &&
+    app.includes('returnFocus: $("newBtn")') &&
+    app.includes("onConfirm: close => { close(); startNew(); }"),
+    "new confirm goes through showConfirm, keeps its action");
+  assert.equal(app.split("\n  showConfirm({").length - 1, 2,
+    "exactly two showConfirm call sites");
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

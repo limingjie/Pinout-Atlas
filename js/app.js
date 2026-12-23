@@ -481,16 +481,55 @@ function syncCleanupBtn() {
     : "No Unused Sets";
   btn.dataset.tip = label; btn.setAttribute("aria-label", label);
 }
-function openCleanupConfirm() {
-  const unused = unusedSets();
-  if (!unused.length) return;
+/* One confirm-dialog builder (morning suggestion 3): every modal
+   confirm goes through showConfirm, so the backdrop, Esc handling,
+   button order (Cancel, then the primary action) and safe-default
+   focus can never drift apart between dialogs. `body` is a string
+   (rendered as one .modalNote paragraph), a DOM node, or an array
+   mixing both, appended in order between the title and the buttons.
+   onConfirm receives close() so each caller keeps its own
+   close/action ordering; returnFocus is the element refocused on
+   close. */
+function showConfirm({ title, body, confirmLabel, onConfirm, returnFocus }) {
   closePopup();
   const back = document.createElement("div"); back.className = "modalBack";
   const card = document.createElement("div"); card.className = "modalCard";
   card.setAttribute("role", "dialog"); card.setAttribute("aria-modal", "true");
   const h = document.createElement("h3");
-  h.textContent = `Clean up ${unused.length} unused set${unused.length === 1 ? "" : "s"}?`;
+  h.textContent = title;
   card.setAttribute("aria-label", h.textContent);
+  card.appendChild(h);
+  for (const part of Array.isArray(body) ? body : [body]) {
+    if (part == null) continue;
+    if (typeof part !== "string") { card.appendChild(part); continue; }
+    const note = document.createElement("p"); note.className = "modalNote";
+    note.textContent = part;
+    card.appendChild(note);
+  }
+  const btns = document.createElement("div"); btns.className = "modalBtns";
+  const cancel = document.createElement("button"); cancel.type = "button";
+  cancel.textContent = "Cancel";
+  const ok = document.createElement("button"); ok.type = "button";
+  ok.className = "primary"; ok.textContent = confirmLabel;
+  btns.append(cancel, ok);
+  card.appendChild(btns); back.appendChild(card);
+  document.body.appendChild(back);
+  const close = () => {
+    back.remove(); removeEventListener("keydown", onKey, true);
+    returnFocus?.focus({ preventScroll: true });
+  };
+  const onKey = e => {
+    if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); close(); }
+  };
+  addEventListener("keydown", onKey, true);
+  back.addEventListener("pointerdown", e => { if (e.target === back) close(); });
+  cancel.addEventListener("click", close);
+  ok.addEventListener("click", () => { if (onConfirm) onConfirm(close); else close(); });
+  cancel.focus(); // safe default
+}
+function openCleanupConfirm() {
+  const unused = unusedSets();
+  if (!unused.length) return;
   const list = document.createElement("div"); list.className = "modalList";
   for (const s of unused) {
     const row = document.createElement("div"); row.className = "modalRow";
@@ -499,36 +538,21 @@ function openCleanupConfirm() {
     const name = document.createElement("span"); name.textContent = s.name;
     row.append(dot, name); list.appendChild(row);
   }
-  const note = document.createElement("p"); note.className = "modalNote";
-  note.textContent = "Chart and legend will not change. One undo step restores " +
-    (unused.length === 1 ? "it." : `all ${unused.length}.`);
-  const btns = document.createElement("div"); btns.className = "modalBtns";
-  const cancel = document.createElement("button"); cancel.type = "button";
-  cancel.textContent = "Cancel";
-  const ok = document.createElement("button"); ok.type = "button";
-  ok.className = "primary"; ok.textContent = "Clean Up";
-  btns.append(cancel, ok);
-  card.append(h, list, note, btns); back.appendChild(card);
-  document.body.appendChild(back);
-  const close = () => {
-    back.remove(); removeEventListener("keydown", onKey, true);
-    $("cleanupSetsBtn")?.focus({ preventScroll: true });
-  };
-  const onKey = e => {
-    if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); close(); }
-  };
-  addEventListener("keydown", onKey, true);
-  back.addEventListener("pointerdown", e => { if (e.target === back) close(); });
-  cancel.addEventListener("click", close);
-  ok.addEventListener("click", () => {
-    const keep = state.sets[selectedSet];
-    const gone = new Set(unused.map(s => s.name));
-    state.sets = state.sets.filter(s => !gone.has(s.name));
-    selectedSet = Math.max(0, state.sets.indexOf(keep));
-    lastSnapAt = 0; // cleanup is exactly one undo step, never coalesced
-    close(); buildSets(); render();
+  showConfirm({
+    title: `Clean up ${unused.length} unused set${unused.length === 1 ? "" : "s"}?`,
+    body: [list, "Chart and legend will not change. One undo step restores " +
+      (unused.length === 1 ? "it." : `all ${unused.length}.`)],
+    confirmLabel: "Clean Up",
+    returnFocus: $("cleanupSetsBtn"),
+    onConfirm: close => {
+      const keep = state.sets[selectedSet];
+      const gone = new Set(unused.map(s => s.name));
+      state.sets = state.sets.filter(s => !gone.has(s.name));
+      selectedSet = Math.max(0, state.sets.indexOf(keep));
+      lastSnapAt = 0; // cleanup is exactly one undo step, never coalesced
+      close(); buildSets(); render();
+    }
   });
-  cancel.focus(); // safe default
 }
 function openSetPopup(i, anchor, isNew) {
   const cur = state.sets[i];
@@ -2831,37 +2855,15 @@ function startNew() {
   $("part").focus();
 }
 function openNewConfirm() {
-  closePopup();
-  const back = document.createElement("div"); back.className = "modalBack";
-  const card = document.createElement("div"); card.className = "modalCard";
-  card.setAttribute("role", "dialog"); card.setAttribute("aria-modal", "true");
-  const h = document.createElement("h3");
-  h.textContent = "Start a new pinout?";
-  card.setAttribute("aria-label", h.textContent);
-  const note = document.createElement("p"); note.className = "modalNote";
-  note.textContent = "Your current draft will be replaced by a blank design. " +
-    "It can't be brought back with Undo — copy the share link or download " +
-    "the JSON first if you want to keep it.";
-  const btns = document.createElement("div"); btns.className = "modalBtns";
-  const cancel = document.createElement("button"); cancel.type = "button";
-  cancel.textContent = "Cancel";
-  const ok = document.createElement("button"); ok.type = "button";
-  ok.className = "primary"; ok.textContent = "Start New";
-  btns.append(cancel, ok);
-  card.append(h, note, btns); back.appendChild(card);
-  document.body.appendChild(back);
-  const close = () => {
-    back.remove(); removeEventListener("keydown", onKey, true);
-    $("newBtn")?.focus({ preventScroll: true });
-  };
-  const onKey = e => {
-    if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); close(); }
-  };
-  addEventListener("keydown", onKey, true);
-  back.addEventListener("pointerdown", e => { if (e.target === back) close(); });
-  cancel.addEventListener("click", close);
-  ok.addEventListener("click", () => { close(); startNew(); });
-  cancel.focus(); // safe default
+  showConfirm({
+    title: "Start a new pinout?",
+    body: "Your current draft will be replaced by a blank design. " +
+      "It can't be brought back with Undo — copy the share link or download " +
+      "the JSON first if you want to keep it.",
+    confirmLabel: "Start New",
+    returnFocus: $("newBtn"),
+    onConfirm: close => { close(); startNew(); }
+  });
 }
 $("newBtn").addEventListener("click", () => {
   let cur = null;
