@@ -708,6 +708,21 @@ button:disabled,input:disabled{cursor:not-allowed}
    custom rows, image rows, font rows — all .segCtl) takes the one
    inset treatment directly; no per-control overrides. */
 .segCtl>select:focus-visible,.segCtl>button:focus-visible,.segCtl>input:focus-visible{outline:none;box-shadow:inset 0 0 0 2px var(--accent)}
+/* One dropdown species (2026-12-23, morning suggestion 5): every
+   plain-text choice dropdown is a native <select> (see decisions.md),
+   and EVERY dropdown control — a native select wherever it lives
+   (segmented row, font table, standalone .field), plus the documented
+   rich-content exceptions (theme picker button, popup set button) —
+   takes this ONE focus treatment on the element itself: no outline,
+   the same inset accent ring. Because the rule sits on the element,
+   not on a container, no dropdown can fall back to the global
+   :focus-visible outline in any engine — the header-row seam (one
+   control outlined, its neighbours inset) cannot recur. The colour
+   controls' caret is covered through its control: .colorCtl already
+   paints its border accent on :focus-within, so the caret itself
+   only drops the outline here. */
+select:focus-visible,#themeSelectBtn:focus-visible,.popSetBtn:focus-visible{outline:none;box-shadow:inset 0 0 0 2px var(--accent)}
+.colorCtl .caret:focus-visible{outline:none}
 ::selection{background:var(--accent);color:#fff}
 
 /* Chart theme picker (Display): dropdown button + grouped popup menu */

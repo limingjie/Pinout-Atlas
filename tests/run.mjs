@@ -2776,5 +2776,40 @@ await test("bundle: menus on the shared popup shell (colour, Download, theme)", 
     "Download items keep their ids, labels and actions");
 });
 
+await test("bundle: one dropdown species — native selects, one focus treatment", () => {
+  const app = fs.readFileSync(new URL("../js/app.js", import.meta.url), "utf8");
+  const html = fs.readFileSync(new URL("../index.html", import.meta.url), "utf8");
+  const css = fs.readFileSync(new URL("../css/style.css", import.meta.url), "utf8");
+  // The rule: every plain-text choice dropdown in the panel is a
+  // native <select> — Package row, Image row and Share field in
+  // index.html, the font family select built in buildFontRows.
+  for (const id of ["pkgType", "hdrKindSel", "pkg", "imgMarking",
+    "imgRotate", "imgLinkSize"]) {
+    assert(html.includes(`<select id="${id}"`), id + " is a native select");
+  }
+  assert(app.includes('document.createElement("select"); font.className = "fontSel"'),
+    "fontSel is a native select");
+  assert.equal(html.split("<select").length - 1, 6,
+    "index.html carries exactly the six native selects, no hidden extras");
+  assert.equal(app.split('createElement("select")').length - 1, 1,
+    "app.js builds exactly one select element (fontSel)");
+  // The documented rich-content exceptions stay button+menu: theme
+  // (swatch + name), colour zones (dot + name), popup set picker
+  // (real set blocks in its menu).
+  assert(html.includes('id="themeSelectBtn"') && html.includes('class="colorZone"'),
+    "theme + colour-zone exceptions keep their rich buttons");
+  assert(app.includes('setBtn.className = "popSetBtn"') &&
+    app.includes("setBtn.innerHTML = `<span class=\"ddLabel\"></span><span class=\"ddHandle\""),
+    "popup set picker keeps the unified ddHandle button");
+  // One focus treatment on the element itself for every dropdown
+  // control, so no container/engine fallback can reopen the seam.
+  assert(css.includes("select:focus-visible,#themeSelectBtn:focus-visible,.popSetBtn:focus-visible{outline:none;box-shadow:inset 0 0 0 2px var(--accent)}"),
+    "one inset focus rule covers selects + rich dropdown buttons");
+  assert(css.includes(".colorCtl .caret:focus-visible{outline:none}"),
+    "colour caret drops the outline; its control paints the accent (:focus-within)");
+  assert(css.includes(".segCtl>select:focus-visible,.segCtl>button:focus-visible,.segCtl>input:focus-visible{outline:none;box-shadow:inset 0 0 0 2px var(--accent)}"),
+    "segmented children keep the same inset treatment (header seam rule intact)");
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
