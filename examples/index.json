@@ -60,7 +60,7 @@
     "file": "LM358.json"
   },
   {
-    "part": "Raspberry Pi GPIO",
+    "part": "Raspberry Pi GPIO Pinout",
     "pkg": "Custom",
     "file": "Raspberry_Pi_GPIO.json"
   }

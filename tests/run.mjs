@@ -1290,11 +1290,11 @@ await test("bundle: valign, rotate/DIP/QFN silk, QFP dims, asymmetric, image, he
   assert.equal(ard.image.mode, "replace");
   assert.equal(Object.keys(ard.image.anchors).length, 32, "arduino anchors");
   assert(renderSVG(ard,{anchors:true}).includes('data-anchor="32"'), "anchor dots");
-  const pi = byPart("Raspberry Pi GPIO");
-  assert.equal(pi.pkgCustom.header.kind, "socket");
+  const pi = byPart("Raspberry Pi GPIO Pinout");
+  assert.equal(pi.pkgCustom.header.kind, "header");
   assert.equal(pi.pkgCustom.pins, 40);
   const piSvg = renderSVG(pi);
-  assert(piSvg.includes(">GPIO2</text>") && piSvg.includes(">SDA1</text>"), "pi functions");
+  assert(piSvg.includes(">GPIO02</text>") && piSvg.includes(">SDA1</text>"), "pi functions");
   // header 1xN + sequential + codec round-trip
   const h1 = canonicalizeState(structuredClone(pi));
   h1.pkgCustom.header = {rows:1,positions:8,pitch:2,numbering:"sequential",kind:"header"};
