@@ -2911,5 +2911,26 @@ await test("bundle: one button base — the .btn base + two size variants", () =
     !html.includes("btn tog") && !html.includes("tog btn"), ".tog switches stay off the .btn base");
 });
 
+await test("bundle: mobile header wrap + popup viewport cap (phone overflow fix)", () => {
+  const css = fs.readFileSync(new URL("../css/style.css", import.meta.url), "utf8");
+  // Root cause: the compact header is nowrap with flex:none brand +
+  // flex:none .navRight (283px), a 491px minimum row. Below 600px
+  // the header wraps and the nav takes its own row — the document
+  // must never be wider than the phone viewport.
+  assert(css.includes("@media(max-width:600px){\n  header{flex-wrap:wrap;row-gap:2px}\n  .navRight{flex:1 1 100%;flex-wrap:wrap}\n}"),
+    "phone media query wraps the header and gives the nav its own full-width wrapping row");
+  // No global overflow clip was used as a substitute fix.
+  assert(!/body\{[^}]*overflow-x/.test(css) && !/html\{[^}]*overflow-x/.test(css),
+    "no overflow-x clip on html/body");
+  // The fixed-width block popup is capped to the viewport (positionPopup
+  // clamps its left edge to 8px, so width must leave that margin).
+  assert(css.includes(".blockPopup{position:fixed;z-index:50;width:438px;max-width:calc(100vw - 16px);"),
+    "block popup capped at 100vw - 16px");
+  // Desktop rules untouched: the compact header stays nowrap and the
+  // popup keeps its 438px width above the phone breakpoint.
+  assert(css.includes("header{padding:4px 12px;gap:10px;flex-wrap:nowrap}"),
+    "compact desktop header unchanged");
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
