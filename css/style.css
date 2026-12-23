@@ -908,7 +908,16 @@ html[data-theme="dark"] #tip{background:#0d1117;border:1px solid #30363d}
 
 .autoPill{font-size:8.5px;font-weight:700;border:1px solid var(--line);border-radius:99px;padding:0 5px;background:#1565c0;color:#fff;cursor:pointer;vertical-align:1px}
 .autoPill.manual{background:#ef6c00}
-#cpResetAuto{margin-top:4px;width:auto;background:var(--card);color:var(--ink);border:1px solid var(--line)}
+/* "Reset All to Auto" lives in the Package title bar (2026-12-23,
+   user decision: title-bar button, short label "Auto" — it matches
+   the per-field Auto pills; visibility is toggled by syncCustomPkg
+   via inline display since .hdrOpts shows only when open). */
+/* (No display rule for #pkgAutoWrap: it starts hidden via the
+   inline style in index.html and syncCustomPkg toggles the inline
+   display — shown exactly when the Custom fields show.) */
+/* Greyed-out custom fields (Image type: Lead + Span are ignored) */
+#customPkg .dimOff{opacity:.45}
+#customPkg .dimOff input{pointer-events:none}
 .libBrowse{display:flex;flex-direction:column;gap:2px;max-height:46vh;overflow:auto}
 .libBrowse button{text-align:left;background:transparent;color:var(--ink);border:none;
   padding:7px 9px;border-radius:6px;cursor:pointer;font:inherit}

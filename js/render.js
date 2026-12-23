@@ -121,6 +121,20 @@ const dimTextW = s => String(s).length * DIM_FS * 0.60;
 export function footprintBox(pkg, label) {
   const _n = s => parseFloat(String(s).match(/[\d.]+/)?.[0] || 0);
   const bodyW = _n(pkg.body), bodyL = parseFloat(String(pkg.body).match(/[\d.]+/g)?.[1] || bodyW);
+  if (pkg.img) {
+    // Image area drawing: the body rectangle only (no leads, no
+    // lead dimensions), Length/Width in pt. Reserves cover the two
+    // dimension labels that ARE drawn (length on top, width right).
+    const S = 520 / Math.max(bodyL, 1), bw = bodyL * S, bh = bodyW * S;
+    const sideNeed = DIM_ARROW + DIM_TEXT + DIM_FS / 2;
+    const lenLabel = bodyL + " pt";
+    const left = DIM_PAD + Math.max(0, dimTextW(lenLabel) / 2 - bw / 2);
+    const right = DIM_PAD + sideNeed;
+    const top = DIM_PAD + sideNeed, bottom = top;
+    return { S, bw, bh, stub: 0, leadLen: 0, sameSpan: true,
+             left, right, top, bottom,
+             width: left + bw + right, height: top + bh + bottom };
+  }
   const span = _n(pkg.span) || bodyW, pitch = _n(pkg.pitch), leadW = _n(pkg.lead);
   const S = 520 / Math.max(bodyL, 1), bw = bodyL * S, bh = bodyW * S;
   const leadLen = Math.max(0, (span - bodyW) / 2) * S;
@@ -235,6 +249,19 @@ function footprintGroup(pkg, label, per, bx, by, S, colors = {}) {
              (h.kind === "socket" ? h.slot : h.head) + " mm", true, "middle",
              Math.min(lastCx, bx + bw + DIM_ARROW + DIM_TEXT + DIM_FS / 2 - dimTextW("0.64 mm") / 2));
     }
+    if (pkg.img) { // image area: body rectangle + Length/Width (pt)
+      // dimensions only — no leads, no pitch/lead/span dimensions.
+      parts.push(`<rect x="${bx}" y="${by}" width="${bw.toFixed(1)}" height="${bh.toFixed(1)}" fill="${colors.pkg || "#111"}"/>`);
+      const extL = (x1, y1, x2, y2) =>
+        `<line x1="${x1.toFixed(1)}" y1="${y1.toFixed(1)}" x2="${x2.toFixed(1)}" y2="${y2.toFixed(1)}"/>`;
+      parts.push(`<g stroke="${dim}" stroke-width="1.4">` +
+        extL(bx, by, bx, by - DIM_ARROW - 5) + extL(bx + bw, by, bx + bw, by - DIM_ARROW - 5) +
+        extL(bx + bw, by, bx + bw + DIM_ARROW + 5, by) +
+        extL(bx + bw, by + bh, bx + bw + DIM_ARROW + 5, by + bh) + `</g>`);
+      parts.push(hDim(bx, bx + bw, by - DIM_ARROW, bodyL + " pt"));
+      parts.push(vDim(by, by + bh, bx + bw + DIM_ARROW, bodyW + " pt"));
+      return parts.join("\n");
+    }
     const isDIP = /^DIP/i.test(label), isQFN = pkg.sides === 4;
     const shoulderW = isDIP ? Math.min(pitch * .72, 1.55) * S : 0;
     const shoulderLen = isDIP ? stub * .55 : 0;
@@ -327,6 +354,15 @@ function footprintGroup(pkg, label, per, bx, by, S, colors = {}) {
 export function pkgOf(state) {
   if (state.pkg === "Custom" && state.pkgCustom) {
     const c = state.pkgCustom, h = c.header;
+    // Image type: bodyW/bodyL are the image AREA in chart units
+    // (pt), not mm — Length (bodyL) tall x Width (bodyW) wide,
+    // exactly. No leads anywhere (footprint, dimensions, chart).
+    if (c.type === "IMG")
+      return { id: "IMG", img: true,
+        pins: c.pins, header: null, sidePins: c.sidePins || undefined,
+        body: `${c.bodyW} × ${c.bodyL} pt`, span: `${c.bodyW} pt`,
+        pitch: `${c.pitch} mm`, lead: `${c.lead} mm`,
+        sides: 2, ep: undefined };
     return { id: h ? `HDR-${h.rows}x${h.positions}` : c.type || "SOIC",
       pins: c.pins, header: h || null, sidePins: c.sidePins || undefined,
       body: `${c.bodyW} × ${c.bodyL} mm`, span: `${c.span} mm`,
@@ -475,10 +511,9 @@ export function renderSVG(state, opts = {}) {
   const hdr = pkg.header || null;
   const img = state.image || null;
   const replace = img?.mode === "replace";
-  // Image package type (pkgCustom.type "IMG"): a board photo over a
-  // normally drawn Custom package — body width comes from the
-  // Length x Width aspect like the header formula, and the drawn
-  // body stays under the photo (see the replace branch below).
+  // Image package type (pkgCustom.type "IMG"): the chart body is
+  // the defined image area — exactly Width pt x Length pt, no
+  // leads anywhere (see the isImg branch below).
   const isImg = state.pkg === "Custom" && state.pkgCustom?.type === "IMG";
   const isQFN = pkg.sides === 4 || ["QFN","QFP"].includes(pkg.id);
   const active = activePins(state);
@@ -646,8 +681,11 @@ export function renderSVG(state, opts = {}) {
   const box = footprintBox(pkg, pkg.id || state.pkg);
   // package body aligns with the pin-band edges, width even for exact centre
   const pkgTop = bandTop, pkgBot = bandBottom;
-  const pkgW = 2 * Math.round((isQFN ? Math.max(420, qfnSd * 95)
-    : replace ? Math.max(420, Math.min(900, (pkgBot - pkgTop) * (isImg ? (_bw / Math.max(_bl, .1)) : 0.72)))
+  // Image type: the body IS the image area — exactly Width pt wide
+  // (pkgCustom.bodyW), no ratio derivation, no rounding.
+  const pkgW = isImg ? state.pkgCustom.bodyW
+    : 2 * Math.round((isQFN ? Math.max(420, qfnSd * 95)
+    : replace ? Math.max(420, Math.min(900, (pkgBot - pkgTop) * 0.72))
     : hdr ? Math.max(120, Math.min(260, (pkgBot - pkgTop) * (_bw / Math.max(_bl, .1))))
     : Math.max(150, Math.min(300, (pkgBot - pkgTop) * (_bw / Math.max(_bl, .1))))) / 2);
   let pkgX = W/2 - pkgW/2;
@@ -900,6 +938,14 @@ export function renderSVG(state, opts = {}) {
       return { top, lines };
     }
     { const lbl = REDACT() && pin.n % 2 === 0 ? "█" : pinLabel(pin), lfs = labelFs(lbl, 30);
+    if (isImg) {
+      // Image type: NO leads — no stub rect anywhere. The pin
+      // number is plain text (theme ink) centred in the stub slot,
+      // layered over the photo via leaderOut like the stubs were.
+      const nx = side === "L" ? bandEndL + stubW / 2 : pkgX + pkgW + stubW / 2;
+      leaderOut.push(`<text x="${nx.toFixed(0)}" y="${(ly+lfs*.36).toFixed(1)}" text-anchor="middle" font-family="${FONT}" font-size="${lfs}" fill="${THEME.ink}">${esc(lbl)}</text>`);
+      return { top, lines };
+    }
     // Replace mode: stub + number go into leaderOut so they draw ON
     // the photo (after the body), at the same stub position — the
     // normal stub look, just layered over the picture.
@@ -959,12 +1005,24 @@ export function renderSVG(state, opts = {}) {
     out.push(bodyShape + cells + marker +
       (img?.mode === "overlay" ? imageEl(img, pkgX, pkgTop, pkgW, pkgBot - pkgTop) : "") +
       (img?.marking === "hidden" ? "" : silkText));
+  } else if (isImg) {
+    // Image area: exactly Width pt wide x Length pt tall, top at
+    // the first band top. The area rect IS the body for this type
+    // (drawn with or without a photo); the photo renders inside
+    // it with the current image controls (the overlay rework —
+    // implicit mode, fit modes, math offsets — is the next piece);
+    // silkscreen centres on the area.
+    const areaH = state.pkgCustom.bodyL, areaCy = pkgTop + areaH / 2;
+    const areaRect = `<rect x="${pkgX}" y="${pkgTop}" width="${pkgW}" height="${areaH}" fill="${THEME.body || pkgFill(state)}"${state.style?.pkgColor === "White" && !THEME.body ? ` stroke="${THEME.muted}" stroke-width="2.5"` : ""}/>`;
+    const silkArea = img?.marking === "hidden" ? "" :
+      `<g transform="rotate(${silkRot} ${W/2} ${areaCy})">` +
+      silk.map((m,i) => `<text x="${W/2}" y="${(areaCy + (i-(silk.length-1)/2)*silkFs*1.25 + silkFs*.36).toFixed(0)}" text-anchor="middle" font-family="${fontOf(state,'silk','Mono')}" ${textAttrs(state,'silk')} font-size="${silkFs.toFixed(0)}" fill="${THEME.body ? "#ffffff" : silkFill(state)}">${esc(m)}</text>`).join("") +
+      `</g>`;
+    out.push(areaRect +
+      (img ? imageEl(img, pkgX, pkgTop, pkgW, areaH) : "") + silkArea);
   } else if (replace) {
-    // Image package type keeps the drawn body under the photo (pins
-    // come from the Custom dimensions like any Custom package);
-    // other Replace states keep the photo-only look.
-    out.push((isImg ? bodyShape : "") +
-      imageEl(img, pkgX - stubW, pkgTop, pkgW + stubW * 2, pkgBot - pkgTop) +
+    // Replace on a normal package keeps the photo-only look.
+    out.push(imageEl(img, pkgX - stubW, pkgTop, pkgW + stubW * 2, pkgBot - pkgTop) +
       (img.marking === "hidden" ? "" : silkText));
   } else if (img?.mode === "overlay") {
     // Transparent artwork ON the drawn body (own silkscreen /

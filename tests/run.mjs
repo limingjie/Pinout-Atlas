@@ -1719,10 +1719,11 @@ await test("bundle: Image package type + built-in gaps surface in the editor", (
   // (A) Image is a package TYPE whose only variant is Custom
   assert(js.includes('"Header", "Image"') && js.includes('type === "Image"') &&
     js.includes('IMG:"Image"') && js.includes('Image:"IMG"') &&
-    js.includes("IMG:{bodyW:50,span:50"), "Image type plumbing (list, variants, maps, auto family)");
-  assert(rend.includes('state.pkgCustom?.type === "IMG"') &&
-    rend.includes("(isImg ? bodyShape : \"\")"),
-    "IMG render: aspect from Length x Width, body drawn under photo");
+    js.includes("IMG:{bodyW:300,bodyL:450,span:300"), "Image type plumbing (list, variants, maps, auto family)");
+  assert(rend.includes('const isImg = state.pkg === "Custom" && state.pkgCustom?.type === "IMG"') &&
+    rend.includes("const pkgW = isImg ? state.pkgCustom.bodyW") &&
+    rend.includes("pkg.img"),
+    "IMG render: body area exactly Width pt x Length pt, leads hidden (pkg.img)");
   assert(html.includes("Centre &amp; Fit") &&
     js.includes('fit: "contain", scale: 1, offsetX: 0, offsetY: 0, ptX: 0, ptY: 0'),
     "Centre & Fit restores the centred contain default");
@@ -1734,26 +1735,19 @@ await test("bundle: Image package type + built-in gaps surface in the editor", (
   assert.equal(imgState.pkgCustom.type, "IMG", "IMG is a valid custom type");
   assert.deepEqual(unpack(pack(imgState)).pkgCustom, imgState.pkgCustom,
     "IMG pkgCustom codec round-trip");
-  // Arduino example migrated to Image/Custom, alignment re-solved
+  // Arduino example on the pt image area (piece 1 of the image
+  // bundle): pkgCustom carries the exact area; the image fit /
+  // offsets are re-solved in piece 2 (overlay rework), so this
+  // piece asserts the AREA geometry only, not socket alignment.
   const ard = byPart("Arduino Uno");
   assert.equal(ard.pkgCustom.type, "IMG");
+  assert.deepEqual([ard.pkgCustom.bodyW, ard.pkgCustom.bodyL], [900, 1564],
+    "arduino image area = 900 pt wide x 1564 pt tall (the old band height)");
   assert.equal(ard.image.fit, "contain");
   assert.deepEqual([ard.image.scale, ard.image.ptX, ard.image.ptY], [1.732, 73, -378],
-    "arduino re-solved for contain fit (ptY -378 after phantom-row height fix)");
-  { // socket Ys land on lead Ys (fractions from the photo, measured
-    // against the previous verified solve); X is centred-symmetric
-    const svg = renderSVG(ard);
-    const leadYs = Object.fromEntries(svg.match(/data-lead-y="([^"]+)"/)[1]
-      .split(",").map(e => e.split(":").map(Number)).map(([n, y]) => [n, y]));
-    const m = svg.match(/<image data-ic-image="replace"[^>]* x="([\d.-]+)" y="([\d.-]+)" width="([\d.-]+)" height="([\d.-]+)"/);
-    const [ex, ey, ew, eh] = m.slice(1).map(Number);
-    const k = Math.min(ew / 576, eh / 812), bh = 812 * k, by = ey + (eh - bh) / 2;
-    const fy = { 15: 0.35602, 24: 0.65014, 25: 0.70930, 32: 0.93834,
-                 1: 0.46217, 8: 0.69102, 9: 0.76302, 14: 0.92645 };
-    for (const [n, f] of Object.entries(fy))
-      assert(Math.abs(by + f * bh - leadYs[n]) <= 2,
-        `arduino pin ${n} socket Y within 2 units of its lead Y`);
-  }
+    "arduino image values unchanged in piece 1 (re-solved in piece 2)");
+  assert(renderSVG(ard).includes('width="900" height="1564"'),
+    "arduino chart area rect is exactly 900 x 1564 pt");
   // (B) gap totals: gapSet overrides, zero suppresses a built-in
   const sot = pkgById("SOT-23-3");
   assert.deepEqual(effGap(sot, { n: 3 }), { rows: 1, pt: 0 }, "built-in surfaces as total");
@@ -1837,8 +1831,8 @@ await test("bundle: header fields show ONLY for Header packages", () => {
     "headerCfg gated on Custom/HDR only");
   // Image custom uses the standard grouped fields (not header fields):
   // syncCustomPkg hides customPkg only for HDR, and IMG has a CP_FAMILY
-  assert(js.includes("IMG:{bodyW:50,span:50,margin:2.5,pitch:2.54,lead:0.64}"),
-    "IMG has standard custom-package geometry like IC packages");
+  assert(js.includes("IMG:{bodyW:300,bodyL:450,span:300,margin:2.5,pitch:2.54,lead:0.64}"),
+    "IMG has standard custom-package fields (Length/Width in pt, Lead/Span greyed)");
 });
 
 await test("bundle: gap row UI (+ sign, right-edge actions, duplicate), trailing gap, Shift+Enter, cross-side drag", () => {
@@ -1903,6 +1897,64 @@ await test("bundle: gap row UI (+ sign, right-edge actions, duplicate), trailing
   const noTrail = canonicalizeState({ ...structuredClone(sot),
     gapEnd: [{ rows: 0, pt: 0 }, null] });
   assert.equal(noTrail.gapEnd, undefined, "all-zero gapEnd is omitted");
+});
+
+await test("bundle piece 1: Image type pt area + no leads + title-bar Auto", async () => {
+  const js = fs.readFileSync(new URL("../js/app.js", import.meta.url), "utf8");
+  const html = fs.readFileSync(new URL("../index.html", import.meta.url), "utf8");
+  const { pkgOf, renderPackagePreview, footprintBox } =
+    await import("../js/render.js");
+  // (A) Image type: Lead/Span greyed, Length/Width in pt, Auto in
+  // the Package title bar (label "Auto", Mingjie's pick over "Reset")
+  assert(js.includes("function syncImgFields") && js.includes('inp.disabled = isImg') &&
+    js.includes('unit.textContent = isImg ? "pt" : "mm"'),
+    "Lead/Span disabled + pt units for IMG in the editor");
+  const pkgSummary = html.slice(html.indexOf('stepTitle">Package'),
+    html.indexOf('stepTitle">Image Overlay'));
+  assert(pkgSummary.includes('id="pkgAutoWrap"') &&
+    pkgSummary.includes('id="cpResetAuto"') &&
+    pkgSummary.includes('>Auto</button>') &&
+    !html.slice(html.indexOf('id="customPkg"'),
+      html.indexOf('stepTitle">Image Overlay')).includes("cpResetAuto") &&
+    js.includes('$("pkgAutoWrap").style.display'),
+    "Reset All to Auto = title-bar 'Auto' button, gone from the fields body");
+  const css = fs.readFileSync(new URL("../css/style.css", import.meta.url), "utf8");
+  assert(!css.includes("#pkgAutoWrap{display:none}") &&
+    pkgSummary.includes('id="pkgAutoWrap" style="display:none"'),
+    "Auto wrap hides via INLINE display only (a stylesheet display:none " +
+    "would override the JS '' show value — Playwright-caught regression)");
+  // render: exact area, no leads anywhere
+  const imgState = canonicalizeState({ part: "Board", pkg: "Custom",
+    pkgCustom: { pins: 4, bodyW: 300, bodyL: 450, span: 300, pitch: 2.54,
+      lead: 0.64, type: "IMG" },
+    pins: [1, 2, 3, 4].map(n => ({ n, rows: [[{ label: "P" + n, cat: "GPIO" }]] })),
+    sets: [], image: { data: "data:image/webp;base64,AAAA", mode: "replace" } });
+  assert.equal(pkgOf(imgState).img, true, "pkgOf flags IMG");
+  assert.equal(pkgOf(imgState).body, "300 × 450 pt", "IMG body is pt");
+  const svg = renderSVG(imgState);
+  assert(svg.includes('width="300" height="450"'), "chart area exactly 300 x 450 pt");
+  assert(!svg.includes('width="76" height="40"'), "no lead stubs in the pinout chart");
+  assert(!renderPackagePreview(imgState).includes('fill="url(#leadGrad)"'),
+    "no leads in the footprint preview");
+  assert.equal(footprintBox(pkgOf(imgState), "IMG").stub, 0, "no lead stub reserve");
+  const soic = canonicalizeState({ part: "IC", pkg: "Custom",
+    pkgCustom: { pins: 4, bodyW: 3.9, bodyL: 5, span: 6, pitch: 1.27,
+      lead: 0.45, type: "SOIC" },
+    pins: [1, 2, 3, 4].map(n => ({ n, rows: [[{ label: "P" + n, cat: "GPIO" }]] })),
+    sets: [] });
+  assert(renderSVG(soic).includes('width="76" height="40"'),
+    "control: SOIC custom still draws stubs (test is not vacuous)");
+  // overlay body aspect: width derives from the Length x Width
+  // ratio (band height x bodyW/bodyL, even-rounded) — SOIC-8 dims
+  const asp = canonicalizeState({ part: "IC", pkg: "Custom",
+    pkgCustom: { pins: 8, bodyW: 3.9, bodyL: 4.9, span: 6, pitch: 1.27,
+      lead: 0.45, type: "SOIC", auto: [] },
+    pins: [1,2,3,4,5,6,7,8].map(n => ({ n, rows: [[{ label: "P" + n, cat: "GPIO" }]] })),
+    sets: [], image: { data: "data:image/png;base64,AAAA", mode: "overlay" } });
+  const clip = renderSVG(asp).match(/<clipPath id="icClip"><rect x="([\d.-]+)" y="([\d.-]+)" width="([\d.-]+)" height="([\d.-]+)"/);
+  const ratio = +clip[4] / +clip[3];
+  assert(Math.abs(ratio - 4.9 / 3.9) / (4.9 / 3.9) < 0.01,
+    `body ratio from Length x Width (got ${ratio.toFixed(4)}, true ${(4.9 / 3.9).toFixed(4)})`);
 });
 
 console.log(`\n${passed} passed, ${failed} failed`);
