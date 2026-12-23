@@ -1483,8 +1483,8 @@ await test("bundle: pin gaps, custom numbers, precise image, link copy, popup fi
   // statics: editor + popup fixes
   assert(js.includes("pinNumInput") && js.includes("Duplicate pin number(s)"),
     "custom number input + duplicate flag");
-  assert(js.includes("gapCard") && js.includes("gapHover") && js.includes("pinSideHdr")
-    && js.includes("pinGroups()") && js.includes("commitRowDrag"), "gap rows + grouped pins editor");
+  assert(js.includes("gapCard") && !js.includes("gapHover") && js.includes("pinSideHdr")
+    && js.includes("pinGroups()") && js.includes("commitRowDrag"), "gap rows + grouped pins editor; hover Gap action removed (popup type instead)");
   assert(js.includes("imgScalePct") && !js.includes("alignImageToRows") &&
     !js.includes("syncAlignReadout") && !js.includes("data-anchor"),
     "precise image controls; anchors/readout removed");
@@ -1539,6 +1539,36 @@ await test("bundle: final func popup — plain dropdown, live demo, even highlig
   assert(css.includes(".blockPopup.setPopup{width:288px") &&
     css.includes(".popDone{background:var(--btn)"),
     "set popup shares the language: plain input class + primary Done");
+});
+
+await test("bundle: gap is a type in the block popup (after Newline)", () => {
+  const js = fs.readFileSync(new URL("../js/app.js", import.meta.url), "utf8");
+  const css = fs.readFileSync(new URL("../css/style.css", import.meta.url), "utf8");
+  // type order: Gap last, after Newline, in both the type row and
+  // the hidden-gem Tab cycle
+  assert(js.includes('"comment", "newline", "gap"]'),
+    "type row order ends ... comment, newline, gap");
+  assert(js.includes('if (nextPin) order.push("gap")'),
+    "Tab cycle includes gap only when a following pin exists");
+  // gap target = following pin in the side group (existing model)
+  assert(js.includes("grp.pins[grp.pins.indexOf(pin) + 1]"),
+    "gap lands on the following pin in its group");
+  assert(js.includes('if (type === "gap") {') &&
+    js.includes("nextPin.gap = { rows, pt }") &&
+    js.includes('if (type === "gap") return false'),
+    "commit writes the gap on Done; outside click never commits a gap");
+  // settings row reuses the gap row's controls; sample is a row miniature
+  assert(js.includes("popGapRow") && js.includes("gapMiniLbl"),
+    "popup gap settings row + row-miniature sample");
+  assert(css.includes(".popSample.tGap{width:52px;height:22px") &&
+    css.includes(".popGapRow input{width:44px"),
+    "gap sample 52x22 row miniature; popup fields match gap row fields");
+  // one entry point: the hover Gap action is gone from source + CSS
+  assert(!js.includes("gapHover") && !css.includes(".gapHover"),
+    "hover Gap action removed from app.js and style.css");
+  // popup widened exactly to the 7-type row (measured in Playwright)
+  assert(css.includes(".blockPopup{width:438px"),
+    "block popup width fits all 7 types with no slack");
 });
 
 console.log(`\n${passed} passed, ${failed} failed`);

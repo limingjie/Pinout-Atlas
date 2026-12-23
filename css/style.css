@@ -538,7 +538,7 @@ select:hover{background-color:var(--hover)}
 .blockPopup{width:430px;max-width:94vw}
 .popType.tComment{flex:0 0 84px}
 .fnRow .fnChip.newlineChip:not(.badgeChip){flex:0 0 26px;width:26px;min-width:26px;max-width:26px;height:26px}
-.blockPopup{width:390px}
+.blockPopup{width:438px} /* content width: 7 type samples incl. Gap (2026-12-22) */
 .popTypes{align-items:center}
 .popType.tBadge,.popType.tBadgeSpacer{flex:0 0 26px;width:26px;height:26px;border-radius:50%}
 .popType.tFunction,.popType.tSpacer,.popType.tComment{flex:0 0 80px;width:80px;height:22px;border-radius:5px;font-size:12px}
@@ -957,12 +957,8 @@ html[data-theme="dark"] #tip{background:#0d1117;border:1px solid #30363d}
 /* Side group headers in the Pins list: quiet, no box */
 .pinSideHdr{font-size:11px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;
   color:var(--muted);padding:6px 8px 2px;background:var(--card)}
-/* Hover-only "Gap" insert action at a pin row's right edge */
-.gapHover{margin-left:auto;align-self:flex-start;border:none;background:none;color:var(--muted);
-  cursor:pointer;font-size:12px;padding:4px 6px;opacity:0;transition:opacity .08s}
-.pinCard:hover .gapHover,.pinCard:focus-within .gapHover{opacity:1}
-@media(hover:none){.gapHover{opacity:1}}
-.gapHover:hover{color:var(--ink);text-decoration:underline}
+/* (No hover "Gap" insert action: gaps are added from the row's
+   Add (+) block popup, Gap type — one entry point, 2026-12-22.) */
 /* Grip handle: the only row-drag source */
 .pinGrip{cursor:grab;color:var(--muted);font-size:13px;line-height:1;padding:6px 2px 0 6px;
   user-select:none;align-self:stretch}
@@ -1041,6 +1037,24 @@ html[data-theme="dark"] #tip{background:#0d1117;border:1px solid #30363d}
 .popSample.tComment{width:68px;height:22px;background:#f6f8fa;border:1.5px solid #b9c2cc;
   color:#39434e;font-size:11px;font-weight:400}
 .popSample.tNewline{width:22px;height:22px}
+/* Gap type sample: a gap ROW miniature (normal row style — card
+   surface, hairline border — not a block): "Gap" label + two tiny
+   settings boxes standing in for the Rows / pt fields. */
+.popSample.tGap{width:52px;height:22px;border-radius:5px;background:var(--card);
+  border:1px solid var(--line);color:var(--muted);justify-content:flex-start;
+  gap:4px;padding:0 5px;font-size:9px;font-weight:600}
+.popSample.tGap .gapMiniBox{width:9px;height:11px;border:1px solid var(--line);
+  border-radius:2px;background:var(--card);flex:none}
+.popSample.tGap .gapMiniLbl{flex:none}
+/* Unavailable type (Gap with no pin below in the side): greyed, inert */
+.blockPopup .popType.popTypeOff{opacity:.35;cursor:default}
+/* Gap settings inside the block popup: the same controls as the
+   Pins-list gap row (label, 44px number fields, unit words). */
+.popGapRow{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--muted)}
+.popGapRow .gapLbl{font-weight:600;color:var(--ink)}
+.popGapRow input{width:44px;height:20px;border:1px solid var(--line);border-radius:4px;
+  text-align:center;font:12px ui-monospace,Menlo,monospace;padding:0;
+  background:var(--card);color:var(--ink)}
 .popField{display:flex;flex-direction:column;gap:4px}
 .popField.grow{flex:1;min-width:0}
 .popField>label{font-size:10px;letter-spacing:.05em;text-transform:uppercase;

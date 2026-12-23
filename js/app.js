@@ -964,13 +964,21 @@ function openBlockPopup(pin, ri, ci, block, anchor, startType, initLabel) {
   let type = startType || (block?.badge ? "badge" : block?.comment ? "comment" : block?.badgeSpacer ? "badgeSpacer" : block?.spacer ? "spacer" : "function");
   let cat = block?.cat || (state.sets.some(s => s.name === lastUsedSet) ? lastUsedSet : state.sets[selectedSet]?.name) || "Default";
   let dashed = block?.kind === "r";
+  // Gap type target: a gap lands on the pin that FOLLOWS this pin in
+  // its side group (the existing gap data model — the gap row renders
+  // directly above its owner pin). No following pin (Pin 0, or the
+  // last pin of a group) -> the Gap type is unavailable in the popup.
+  const grp = pinGroups().find(g => g.pins.includes(pin));
+  const nextPin = grp ? grp.pins[grp.pins.indexOf(pin) + 1] : undefined;
   showPopup(anchor, pop => {
     const types = document.createElement("div"); types.className = "popTypes";
     const SAMPLES = { badge:["IO","tBadge"], badgeSpacer:["","tBadgeSpacer"],
-      function:["FUNC","tFunction"], spacer:["","tSpacer"], comment:["Comment","tComment"], newline:["↵","tNewline"] };
+      function:["FUNC","tFunction"], spacer:["","tSpacer"], comment:["Comment","tComment"], newline:["↵","tNewline"], gap:["","tGap"] };
     const samples = {}; // live demo: samples update from text + set
     const typeBtns = {};
-    for (const t of ["badge", "badgeSpacer", "function", "spacer", "comment", "newline"]) {
+    // Type order: Gap comes last, after Newline — one Add entry point
+    // for every row item, gaps included (consistency over brevity).
+    for (const t of ["badge", "badgeSpacer", "function", "spacer", "comment", "newline", "gap"]) {
       // Even highlight: the sample sits in a box with a uniform 4px
       // pad on every side; the selected type's box turns card-white
       // with a soft shadow. Samples keep the blocks' true styles.
@@ -980,11 +988,24 @@ function openBlockPopup(pin, ri, ci, block, anchor, startType, initLabel) {
       const sample = document.createElement("span");
       sample.className = "popSample " + SAMPLES[t][1];
       sample.textContent = SAMPLES[t][0];
+      if (t === "gap") {
+        // Gap sample = a gap ROW miniature (normal row style, not a
+        // block): "Gap" label + two tiny settings boxes, like the
+        // Rows / pt fields of the real gap row.
+        sample.innerHTML = `<span class="gapMiniLbl">Gap</span>` +
+          `<span class="gapMiniBox"></span><span class="gapMiniBox"></span>`;
+      }
       hl.appendChild(sample); b.appendChild(hl);
       samples[t] = sample; typeBtns[t] = b;
       b.dataset.tip = t === "badgeSpacer" ? "Badge Spacer" : t[0].toUpperCase() + t.slice(1);
       b.setAttribute("aria-label", b.dataset.tip);
-      b.addEventListener("click", () => { type = t; paint(); input.focus(); });
+      if (t === "gap" && !nextPin) {
+        b.disabled = true; b.classList.add("popTypeOff");
+        b.dataset.tip = "Gap — no pin below in this side";
+        b.setAttribute("aria-label", b.dataset.tip);
+      }
+      b.addEventListener("click", () => { type = t; paint();
+        if (t === "gap") gapRowsInp.focus(); else input.focus(); });
       types.appendChild(b);
     }
     const input = document.createElement("input");
@@ -1028,6 +1049,28 @@ function openBlockPopup(pin, ri, ci, block, anchor, startType, initLabel) {
       <span>Remapping (dashed)</span>`;
     styleRow.querySelector("input").addEventListener("change", e => {
       dashed = e.target.checked; paint(); });
+    // Gap settings row: the SAME controls as the gap row in the Pins
+    // list (Gap label, Rows number input, pt number input — native
+    // steppers, same clamps), prefilled from the following pin's
+    // existing gap when there is one (so the popup also edits it).
+    const gapRow = document.createElement("div"); gapRow.className = "popGapRow";
+    const gapInit = nextPin?.gap || { rows: 1, pt: 0 };
+    const gapLbl = document.createElement("span"); gapLbl.className = "gapLbl";
+    gapLbl.textContent = "Gap";
+    const mkGapNum = (val, label) => {
+      const inp = document.createElement("input");
+      inp.type = "number"; inp.value = val;
+      inp.setAttribute("aria-label", label);
+      inp.addEventListener("keydown", e => {
+        if (e.key === "Enter") { e.preventDefault(); e.stopPropagation(); commit(false); }
+        else if (e.key === "Escape") { e.stopPropagation(); closePopup(); }
+      });
+      return inp; };
+    const gapRowsInp = mkGapNum(gapInit.rows || 0, "Gap rows");
+    const gapRowsLbl = document.createElement("span"); gapRowsLbl.textContent = "rows";
+    const gapPtInp = mkGapNum(gapInit.pt || 0, "Gap pt");
+    const gapPtLbl = document.createElement("span"); gapPtLbl.textContent = "pt";
+    gapRow.append(gapLbl, gapRowsInp, gapRowsLbl, gapPtInp, gapPtLbl);
     const paint = () => {
       pop.querySelectorAll(".popType").forEach(el =>
         el.classList.toggle("on", el.dataset.type === type));
@@ -1046,9 +1089,10 @@ function openBlockPopup(pin, ri, ci, block, anchor, startType, initLabel) {
       samples.badge.style.background = s.bg;
       samples.badge.style.color = s.fg;
       samples.comment.textContent = txt || "Comment";
-      setField.style.display = (type === "comment" || type === "spacer" || type === "badgeSpacer" || type === "newline") ? "none" : "";
+      setField.style.display = (type === "comment" || type === "spacer" || type === "badgeSpacer" || type === "newline" || type === "gap") ? "none" : "";
       styleRow.style.display = type === "function" ? "" : "none";
-      editRow.style.display = (type === "spacer" || type === "badgeSpacer" || type === "newline") ? "none" : "";
+      editRow.style.display = (type === "spacer" || type === "badgeSpacer" || type === "newline" || type === "gap") ? "none" : "";
+      gapRow.style.display = type === "gap" ? "" : "none";
       input.placeholder = type === "badge" ? "IO, A, 5V, P, G…"
         : type === "comment" ? "2.7-5.5V" : "label, e.g. T2CH3_";
       input.className = "plainInput";
@@ -1057,6 +1101,22 @@ function openBlockPopup(pin, ri, ci, block, anchor, startType, initLabel) {
     const foot = document.createElement("div"); foot.className = "popFoot";
     const commit = next => {
       const label = input.value.trim();
+      if (type === "gap") {
+        // Insert (or update) the gap on the FOLLOWING pin: its gap
+        // row renders immediately below this pin's row in the group.
+        // Converting an existing block removes the block — a gap is
+        // a row, not a block. Zero rows + zero pt removes the gap,
+        // same rule as the gap row's own fields.
+        if (nextPin) {
+          const rows = Math.max(0, Math.min(99, Math.round(+gapRowsInp.value || 0)));
+          const pt = Math.max(-400, Math.min(400, Math.round(+gapPtInp.value || 0)));
+          if (!rows && !pt) delete nextPin.gap;
+          else nextPin.gap = { rows, pt };
+          if (block) pin.rows[ri].splice(ci, 1);
+          caret = { pin: nextPin.n, ri: 0, ci: 0, side: "func" };
+        }
+        buildPins(); render(); closePopup(); return;
+      }
       if (type === "newline") { const row = pin.rows[ri]; pin.rows.splice(ri + 1, 0, row.splice(ci)); caret = { pin: pin.n, ri: ri + 1, ci: 0, side: "func" }; buildPins(); render(); closePopup(); return; }
       if (!label && type !== "spacer" && type !== "badgeSpacer") { closePopup(); return; }
       const b = type === "badgeSpacer" ? { badgeSpacer: true }
@@ -1095,6 +1155,7 @@ function openBlockPopup(pin, ri, ci, block, anchor, startType, initLabel) {
       else closePopup();
     };
     pop._outsideCommit = () => {
+      if (type === "gap") return false; // a gap commits via Done only
       if (!input.value.trim()) return false; // nothing typed: plain close
       commit(false); return true;
     };
@@ -1118,10 +1179,12 @@ function openBlockPopup(pin, ri, ci, block, anchor, startType, initLabel) {
     // cycling hands focus to whichever control stays visible.
     const cycleType = dir => {
       const order = ["badge", "badgeSpacer", "function", "spacer", "comment", "newline"];
+      if (nextPin) order.push("gap"); // unavailable gap is skipped, never landed on
       const i = order.indexOf(type);
       type = order[(i + dir + order.length) % order.length];
       paint();
-      if (editRow.style.display === "none") typeBtns[type].focus();
+      if (type === "gap") gapRowsInp.focus();
+      else if (editRow.style.display === "none") typeBtns[type].focus();
       else input.focus();
     };
     const cycleSet = dir => {
@@ -1149,7 +1212,7 @@ function openBlockPopup(pin, ri, ci, block, anchor, startType, initLabel) {
           e.stopPropagation(); cycleSet(e.key === "ArrowDown" ? 1 : -1); }
         else if (e.key === "Escape") { e.stopPropagation(); closePopup(); }
       });
-    pop.append(types, editRow, foot);
+    pop.append(types, editRow, gapRow, foot);
     paint();
   });
 }
@@ -1431,17 +1494,9 @@ function buildPins() {
       armCardDrag(wrap, card, grip);
     }
     card.append(num, rowsWrap);
-    // Insert a gap: a quiet "Gap" text action at the row's right
-    // edge, visible on hover/focus only — nothing is drawn between
-    // rows at rest (no seam widget).
-    if (pin.n !== 0 && !pin.gap) {
-      const gb = document.createElement("button"); gb.type = "button";
-      gb.className = "gapHover"; gb.textContent = "Gap";
-      gb.setAttribute("aria-label", `Add gap before pin ${pin.n}`);
-      gb.addEventListener("click", () => {
-        pin.gap = { rows: 1, pt: 0 }; buildPins(); render(); });
-      card.appendChild(gb);
-    }
+    // No hover "Gap" action here: gaps are inserted from the row's
+    // Add (+) block popup, Gap type — one entry point for every row
+    // item (2026-12-22, merged for consistency).
 
     pin.rows.forEach((row, ri) => {
       const rowEl = document.createElement("div");
@@ -2651,7 +2706,7 @@ $("copyReadOnly").addEventListener("click", copyReadOnlyLink);
     Part: "<b>Part</b> — name is the chart title, subtitle sits under it (empty = no space). Marking is silkscreen on the body, one line each; ↻ rotates it. Spec is the strip under the pinout.",
     Package: "<b>Package</b> — type + package, preview, then Lead / Package / Marking colors (Marking Auto = white, black on White). Custom = your own Pins / Body sizes in mm. Exposed pad is toggled in Pins (EP). IC Image: Overlay = transparent artwork on the body, Replace = photo instead of body + leads; Scale % and Offset X/Y in pt position it precisely (steppers ±1, Shift+arrow ±10, drag/wheel on the chart for coarse moves); pin gaps in the Pins section line the rows up with the board's contacts.",
     "Function Sets": "<b>Function Sets</b> — colour groups you define; legend is built from sets actually used. Click centre to edit, drag to reorder legend, left ⧉ duplicate, right × remove. A set in use shows a plain lock and cannot be removed until its blocks are gone; the broom in the title bar cleans up all unused sets at once (asks first).",
-    Pins: "<b>Pins</b> — one row per pin, blocks in definition order.<br>Centre click edit · drag move · left ⧉ duplicate · right × remove.<br>Click empty row for cursor · Space = spacer · type = new function.<br>+ add block · ↵ new row (× joins next row) · double-click empty space to add.<br>Badge ears duplicate/remove. Greyed pins exceed the package or have EP off; data is kept.<br>The number cell is the pin's display number — type any text (≤3 chars, empty = unnumbered); duplicates are flagged, not blocked. Pins are grouped Left / Right in chart order. Hover a row and click Gap to add a gap before that pin (a normal row holding Rows + pt settings; cumulative down its side) to line blocks up with a photo's contacts. Drag a row by its ⠿ grip to reorder within its side.",
+    Pins: "<b>Pins</b> — one row per pin, blocks in definition order.<br>Centre click edit · drag move · left ⧉ duplicate · right × remove.<br>Click empty row for cursor · Space = spacer · type = new function.<br>+ add block · ↵ new row (× joins next row) · double-click empty space to add.<br>Badge ears duplicate/remove. Greyed pins exceed the package or have EP off; data is kept.<br>The number cell is the pin's display number — type any text (≤3 chars, empty = unnumbered); duplicates are flagged, not blocked. Pins are grouped Left / Right in chart order. In the + add-block popup, the Gap type (after Newline) adds a gap below that pin's row — it lands on the next pin in the side (a normal row holding Rows + pt settings; cumulative down its side) to line blocks up with a photo's contacts. Drag a row by its ⠿ grip to reorder within its side.",
     Display: "<b>Display</b> — chart theme, Package Width, fonts (B/I/U), Block Dimension. Layout diagram = chart areas in pt: margins and gaps are the small number boxes, switches show/hide Package, Legend, Spec and Pin Bands, ⇤/⇥ move Package and Legend/Spec. Brand sits in the title row.",
     Share: "<b>Share</b> — the link is the file; nothing is stored on a server. Editor link opens editable, read-only link opens distraction-free. JSON reopens with Open JSON or drag-drop. With an IC image, a downscaled copy rides in the link while the whole link stays under 16,000 characters (Auto picks the largest that fits); when it cannot fit, a warning shows and the link goes out without the image — the JSON always keeps the full image. Verify against the datasheet.",
   };
