@@ -1107,5 +1107,97 @@ await test("bundle: subtitle, marking color, B/I, segmented controls", async () 
     "read-only link via ?view=readonly");
 });
 
+await test("bundle: descender gap B, set lock/cleanup, JSON array order", () => {
+  const base = canonicalizeState(structuredClone(GENERIC_EXAMPLE));
+  const extra = s => +renderSVG(s).match(/data-subtitle-extra="([\d.]+)"/)[1];
+  const mk = (part, theme, titleFont) => {
+    const s = structuredClone(base);
+    s.part = part; s.subtitle = "32-bit RISC-V4C 20MHz / BLE 5.4";
+    s.style.chartTheme = theme; s.style.spacing.subtitleGap = 12;
+    if (titleFont) s.style.fonts.title = titleFont;
+    return canonicalizeState(s);
+  };
+  // Datasheet Georgia old-style digits 5/9 descend: +0.22*100 allowance,
+  // so gap 12 = 12 clear below the ink (was ~6 units of overlap).
+  assert(Math.abs(extra(mk("CH592F", 1)) - (22 + 12 + 42 * .72)) < .2,
+    "Datasheet CH592F descender allowance");
+  assert(Math.abs(extra(mk("CH592F", 16)) - (22 + 12 + 42 * .72)) < .2,
+    "Retro serif descender allowance");
+  // Sans digits sit on the baseline; caps-only serif title unchanged.
+  assert(Math.abs(extra(mk("CH592F", 0)) - (12 + 42 * .72)) < .2,
+    "Signature Sans digits do not descend");
+  assert(Math.abs(extra(mk("EXAMPLE", 1)) - (12 + 42 * .72)) < .2,
+    "Datasheet caps-only title unchanged");
+  // Slash descends in any font; user Serif/Georgia title counts;
+  // a mono theme font overrides the user title font.
+  assert(Math.abs(extra(mk("CH552/4T", 0)) - (22 + 12 + 42 * .72)) < .2,
+    "slash descender allowance");
+  assert(Math.abs(extra(mk("CH592F", 0, "Serif")) - (22 + 12 + 42 * .72)) < .2,
+    "user Serif title descender allowance");
+  assert(Math.abs(extra(mk("CH592F", 5, "Serif")) - (12 + 42 * .72)) < .2,
+    "mono theme font overrides user Serif");
+
+  // JSON array order is the sequence (format B, no order fields):
+  // sets = legend priority, rows top-first, blocks outward,
+  // pins by n (array order preserved, never sorted by the writer).
+  const shuffled = fromJsonV1({
+    format: "pinout-atlas", version: 1, part: "ORDER", pkg: "SOP-8",
+    sets: [
+      { name: "Zeta", bg: "#1565c0", fg: "#ffffff" },
+      { name: "Alpha", bg: "#c62828", fg: "#ffffff" },
+      { name: "Mid", bg: "#2e7d32", fg: "#ffffff" },
+      { name: "Unused", bg: "#616161", fg: "#ffffff" }],
+    pins: [
+      { n: 2, rows: [[{ label: "B2", cat: "Alpha" }],
+        [{ badge: "IO", cat: "Zeta" }, { badge: "A", cat: "Mid" },
+         { label: "B1", cat: "Zeta" }]] },
+      { n: 1, rows: [[{ label: "A1", cat: "Mid" }]] },
+      ...[8, 7, 6, 5, 4, 3].map(n => ({ n, rows: [[]] }))],
+  });
+  const text1 = jsonV1Text(shuffled);
+  assert.equal(jsonV1Text(parseJsonV1(text1)), text1,
+    "shuffled sets/pins/rows/blocks round-trip byte-identical");
+  const back = parseJsonV1(text1);
+  assert.deepEqual(back.sets.map(s => s.name),
+    ["Zeta", "Alpha", "Mid", "Unused"], "sets order preserved");
+  assert.deepEqual(back.pins.map(p => p.n), [2, 1, 8, 7, 6, 5, 4, 3],
+    "pins array order preserved (n is identity)");
+  assert.deepEqual(back.pins[0].rows.map(row =>
+    row.map(b => b.badge || b.label)), [["B2"], ["IO", "A", "B1"]],
+    "rows top-first, blocks outward, badges unsorted");
+  const svg = renderSVG(back);
+  assert(svg.indexOf(">Zeta<") < svg.indexOf(">Alpha<") &&
+    svg.indexOf(">Alpha<") < svg.indexOf(">Mid<") &&
+    !svg.includes(">Unused<"), "legend follows sets array order");
+
+  // Set lock + broom cleanup statics (behaviour Playwright-verified).
+  const html = fs.readFileSync(new URL("../index.html", import.meta.url), "utf8");
+  const css = fs.readFileSync(new URL("../css/style.css", import.meta.url), "utf8");
+  const js = fs.readFileSync(new URL("../js/app.js", import.meta.url), "utf8");
+  assert(html.indexOf('id="cleanupSetsBtn"') > 0 &&
+    html.indexOf('id="cleanupSetsBtn"') < html.indexOf('id="addSetBtn"') &&
+    html.includes('id="cleanupSetsBadge"'),
+    "broom cleanup circle left of Add Set, with count badge");
+  assert(js.includes("function setUsage(name)") &&
+    js.includes("function unusedSets()") &&
+    js.includes("unused.filter(s => s !== state.sets[selectedSet])") &&
+    js.includes("function openCleanupConfirm()") &&
+    js.includes("cancel.focus(); // safe default") &&
+    js.includes("lastSnapAt = 0; // cleanup is exactly one undo step"),
+    "usage count, keep-one cleanup, confirm modal, one undo step");
+  assert(js.includes("const LOCK_SVG") && js.includes('stroke="#fff"') &&
+    !js.includes("🔒") && js.includes("locked: !!use.total") &&
+    js.includes("del.disabled = !!use.total") &&
+    js.includes('else if (was.zone === "lock")') &&
+    js.includes('e.key === "Delete" && (canRemove || locked)'),
+    "plain lock zone, popup Delete disabled, Delete key blocked");
+  assert(!js.includes("cat = state.sets[0].name") &&
+    !js.includes("move to the first remaining"),
+    "no silent reassignment when a set is removed");
+  assert(css.includes(".modalBack{") && css.includes(".hdrBadge{") &&
+    css.includes(".blkInteract.locked .blkZone.del{cursor:default}"),
+    "modal, badge and locked-zone styles");
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

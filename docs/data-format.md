@@ -134,6 +134,25 @@ Read-Only, editor theme, accordion step, caret, undo history.
 }
 ```
 
+Sequence: **array order is the sequence at every layer** (accepted
+2026-12-22; there are no explicit `order`/`priority` fields — one
+source of truth, hand-editing priority means moving the element).
+The writer and canonicalizer never sort `sets`, `pins`, `rows` or
+blocks, and a shuffled file round-trips byte-identical
+(regression-tested):
+
+| Layer | Sequence means | Direction |
+|---|---|---|
+| `sets[]` | Legend priority | first = legend first |
+| `pins[]` | Physical pin; `n` is identity (0 = EP) | array order irrelevant, preserved as written |
+| `pins[].rows[]` | Stacking within the pin | first = top row |
+| blocks in a row | Outward from the IC body | first = nearest the body |
+| badges | Badge column, outward (A before IO) | first = nearest the body; badges are blocks, no separate layer |
+
+Call it **rows** (`pins[].rows`); "funcs" would blur row vs function
+block. The same order rule holds inside share links (sets, rows and
+blocks are packed in array order).
+
 Rules:
 
 - `version` pins the defaults table above. Changing a default bumps

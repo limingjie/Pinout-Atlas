@@ -465,13 +465,26 @@ export function renderSVG(state, opts = {}) {
   BADGE_R = Math.min(27, CHIP_H / 2);          // badges never exceed block height
   const titleFs = Math.round(Math.min(state.style?.titleFs || 100, 1500 / Math.max(1, String(state.part).length) / .52) * TS);
   // Chart subtitle (e.g. CH552 / Advanced 8051 MCU): Sans 42 regular
-  // muted by default, title->subtitle gap 12, subtitle->pinout is
-  // titleGap (50). Empty (or Redacted: withheld like spec, stripped
-  // from export) takes exactly zero extra height.
+  // muted by default, subtitle->pinout is titleGap (50). Empty (or
+  // Redacted: withheld like spec, stripped from export) takes exactly
+  // zero extra height. subtitleGap is title INK BOTTOM -> subtitle
+  // cap (0 = touching the lowest ink): when the title has descender
+  // glyphs, a 0.22em allowance is added before the gap. Georgia
+  // (Datasheet/Retro theme font, Serif preset) uses old-style
+  // figures, so digits 3 4 5 7 9 descend ~18 units at 100pt and
+  // overlapped the subtitle at gap 12 (user screenshot 2026-12-22,
+  // prototype subtitle-descender-gap B). No descender -> unchanged.
   const subtitle = REDACT() ? "" : String(state.subtitle || "").trim();
   const subtitleFs = subtitle ? Math.round(Math.min(state.style?.subtitleFs || 42,
     1500 / Math.max(1, subtitle.length) / .52) * TS) : 0;
-  const subtitleExtra = subtitle ? SP.subtitleGap + subtitleFs * 0.72 : 0;
+  const serifTitle = THEME.title.font
+    ? THEME.title.font === "serif"
+    : /serif|georgia|times|palatino/i.test(state.style?.fonts?.title || "");
+  const titleDescends = /[gjpqy\/()[\]{}]/.test(String(state.part || "")) ||
+    (serifTitle && /[QJ34579]/.test(String(state.part || "")));
+  const subtitleExtra = subtitle
+    ? (titleDescends ? titleFs * 0.22 : 0) + SP.subtitleGap + subtitleFs * 0.72
+    : 0;
   const specLines = state.style?.showSpec === false ? [] : REDACT() ? ["SPECIFICATION WITHHELD PENDING CLEARANCE"] : String(state.spec || "").split("\n").filter(s => s.trim());
   const specFs = Math.round(Math.min(state.style?.specFs || 36, 1500 / Math.max(1, ...specLines.map(s=>s.length), 1) / .30) * TS);
   const specLineH = Math.max(52, Math.ceil(specFs * 1.35));

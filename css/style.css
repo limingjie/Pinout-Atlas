@@ -160,6 +160,8 @@ details.step{margin-bottom:8px}
 .dashIcon{width:26px;height:18px;border:2px dashed var(--muted);border-radius:4px;flex:none}
 .popFoot{display:flex;gap:8px;justify-content:flex-end}
 .popDel{background:var(--card);color:var(--danger);border-color:var(--dangerLine);margin-right:auto}
+.popDel:disabled{opacity:.45;cursor:default}
+.popDelNote{color:var(--muted);font-size:12px;margin-right:auto}
 
 .popTypes{display:flex;gap:6px}
 .popType{flex:1;background:var(--hover);color:var(--ink);border-color:var(--line)}
@@ -379,6 +381,27 @@ details.step[open] .hdrOpts,details.step:not([open]) .hdrSummary{display:flex}
 .hdrOpts .hdrCircle{padding:0} /* specificity: .hdrOpts button padding shifted + 3px right */
 .hdrCircle svg,.hdrOpts #undoBtn svg,.hdrOpts #redoBtn svg{display:block}
 .hdrOpts #undoBtn:disabled,.hdrOpts #redoBtn:disabled{opacity:.4;cursor:default}
+/* Cleanup (broom) title-bar circle: count badge, greyed at 0 unused. */
+#cleanupSetsBtn{position:relative}
+#cleanupSetsBtn:disabled{opacity:.35;cursor:default}
+#cleanupSetsBtn:disabled:hover{color:var(--ink);border-color:var(--line)}
+.hdrBadge{position:absolute;top:-6px;left:-7px; /* free corner: broom handle runs to top-right */background:var(--btn);color:var(--btnInk);
+  border-radius:9px;font-size:10px;font-weight:700;line-height:1.5;padding:0 5px;pointer-events:none}
+/* Cleanup confirmation modal (only modal in the editor). */
+.modalBack{position:fixed;inset:0;z-index:9998;background:rgba(10,16,22,.45);
+  display:grid;place-items:center;padding:16px}
+.modalCard{background:var(--card);color:var(--ink);border:1px solid var(--line);
+  border-radius:12px;box-shadow:0 18px 48px var(--shadow);padding:18px;
+  width:340px;max-width:100%;max-height:calc(100vh - 32px);overflow:auto}
+.modalCard h3{margin:0 0 10px;font-size:15px}
+.modalList{display:grid;gap:6px;margin:0 0 10px}
+.modalRow{display:flex;align-items:center;gap:8px;font-size:13px}
+.modalDot{width:14px;height:14px;border-radius:3px;flex:none;border:1px solid var(--line)}
+.modalNote{color:var(--muted);font-size:12.5px;line-height:1.5;margin:0}
+.modalBtns{display:flex;justify-content:flex-end;gap:8px;margin-top:14px}
+.modalBtns button{height:32px;padding:0 14px;border-radius:6px;border:1px solid var(--line);
+  background:var(--card);color:var(--ink);cursor:pointer;font:600 13px system-ui}
+.modalBtns button.primary{background:var(--btn);color:var(--btnInk);border-color:var(--btn)}
 .hdrChip{font-size:11.5px;color:var(--muted);background:var(--hover);border:1px solid var(--line);
   height:24px;display:inline-flex;align-items:center;padding:0 8px;border-radius:99px;white-space:nowrap;font-weight:400;overflow:hidden;text-overflow:ellipsis;box-sizing:border-box}
 .infoBtn{width:24px;height:24px;min-width:24px;border-radius:50%;border:1px solid var(--line);background:var(--card);
@@ -541,6 +564,10 @@ input.badgeInput{border-radius:5px!important;width:auto!important;height:auto!im
 .badgeEars:hover .blkZone,.badgeEars:focus-visible .blkZone{display:flex}
 .badgeEars .blkZone.del:hover{background:#c62828}
 .blkInteract.noRemove .blkZone.del{display:none!important}
+/* In-use function set: right zone is a plain lock, not a remove. */
+.blkInteract.locked .blkZone.del{cursor:default}
+.blkInteract.locked .blkZone.del:hover{background:rgba(0,0,0,.42)}
+.blkZone svg{display:block}
 .newlineChip{overflow:visible!important}
 .newlineChip .blkZone.earOnly{top:-8px;right:-8px;width:16px;height:16px;border-radius:50%;
   background:#263238;font-size:10px;box-shadow:0 0 0 2px var(--card),0 2px 5px rgba(0,0,0,.3);

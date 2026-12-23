@@ -290,7 +290,14 @@ export function canonicalizeState(input) {
 // pkgCustom, marking, logo, spec, view, ep, display, style, sets,
 // pins}. Sparse files are accepted (omitted = v1 default); the writer
 // always emits the full canonical form with stable key order, so
-// download -> open -> download is byte-identical.
+// download -> open -> download is byte-identical. Array order IS
+// the sequence at every layer (2026-12-22, user accepted format B,
+// no explicit order fields): sets[] first = legend first, pins[]
+// n is identity (array order irrelevant), pins[].rows[] first =
+// top row, blocks in a row first = nearest the IC body (badges are
+// blocks, same outward rule). The writer/canonicalizer must never
+// sort sets, pins, rows or blocks; hand-editing priority = moving
+// the element. Round-trip order is regression-tested.
 export function toJsonV1(input) {
   const s = canonicalizeState(input);
   return {

@@ -219,7 +219,7 @@ function render() {
       ...(p.aliases?.length ? [["Also known", p.aliases.join(", ")]] : [])];
     $("pkgSizes").innerHTML = rows.map(([k, v]) =>
       `<div><dt>${k}</dt><dd>${v}</dd></div>`).join(""); }
-  syncEpControls(); syncRemapControl();
+  syncEpControls(); syncRemapControl(); syncCleanupBtn();
   const saveDraft = frag => {
     if (!startupResolved) return;
     try { localStorage.setItem("draftV3", JSON.stringify({ version: 3, frag, state, view })); } catch {}
@@ -269,6 +269,87 @@ function makeColorDropdown(label, get, set) {
   wrap.append(btn, menu); paint();
   return wrap;
 }
+/* Function-set removal (2026-12-22, prototype cleanup-titlebar-
+   sequence, user: broom in title bar, plain lock, confirm): a set
+   in use by any block (functions + badges, greyed beyond-count
+   pins and hidden Pin 0 data included; synthesized EP GND counts
+   as Ground in use) cannot be removed at all — no silent
+   reassignment to another set. Unused sets are removed singly
+   (x zone / popup Delete) or all at once via the broom cleanup
+   in the Function Sets title bar, after confirmation. */
+function setUsage(name) {
+  let fn = 0, badge = 0;
+  for (const pin of state.pins || []) for (const b of pin.rows.flat())
+    if (b.cat === name) { if (b.badge) badge++; else if (b.label) fn++; }
+  if (name === "Ground" && state.ep && !state.pins.some(p => p.n === 0)) fn++;
+  return { fn, badge, total: fn + badge };
+}
+function unusedSets() {
+  if (!state.sets?.length) return [];
+  const unused = state.sets.filter(s => !setUsage(s.name).total);
+  // Always keep at least one set: if none is used, keep the selected.
+  return unused.length === state.sets.length
+    ? unused.filter(s => s !== state.sets[selectedSet]) : unused;
+}
+function syncCleanupBtn() {
+  const btn = $("cleanupSetsBtn"); if (!btn || !state.sets) return;
+  const n = unusedSets().length;
+  btn.disabled = !n;
+  const badge = $("cleanupSetsBadge");
+  badge.hidden = !n; badge.textContent = n;
+  const label = n ? `Clean Up ${n} Unused Set${n === 1 ? "" : "s"}`
+    : "No Unused Sets";
+  btn.dataset.tip = label; btn.setAttribute("aria-label", label);
+}
+function openCleanupConfirm() {
+  const unused = unusedSets();
+  if (!unused.length) return;
+  closePopup();
+  const back = document.createElement("div"); back.className = "modalBack";
+  const card = document.createElement("div"); card.className = "modalCard";
+  card.setAttribute("role", "dialog"); card.setAttribute("aria-modal", "true");
+  const h = document.createElement("h3");
+  h.textContent = `Clean up ${unused.length} unused set${unused.length === 1 ? "" : "s"}?`;
+  card.setAttribute("aria-label", h.textContent);
+  const list = document.createElement("div"); list.className = "modalList";
+  for (const s of unused) {
+    const row = document.createElement("div"); row.className = "modalRow";
+    const dot = document.createElement("span"); dot.className = "modalDot";
+    dot.style.background = s.bg;
+    const name = document.createElement("span"); name.textContent = s.name;
+    row.append(dot, name); list.appendChild(row);
+  }
+  const note = document.createElement("p"); note.className = "modalNote";
+  note.textContent = "Chart and legend will not change. One undo step restores " +
+    (unused.length === 1 ? "it." : `all ${unused.length}.`);
+  const btns = document.createElement("div"); btns.className = "modalBtns";
+  const cancel = document.createElement("button"); cancel.type = "button";
+  cancel.textContent = "Cancel";
+  const ok = document.createElement("button"); ok.type = "button";
+  ok.className = "primary"; ok.textContent = "Clean Up";
+  btns.append(cancel, ok);
+  card.append(h, list, note, btns); back.appendChild(card);
+  document.body.appendChild(back);
+  const close = () => {
+    back.remove(); removeEventListener("keydown", onKey, true);
+    $("cleanupSetsBtn")?.focus({ preventScroll: true });
+  };
+  const onKey = e => {
+    if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); close(); }
+  };
+  addEventListener("keydown", onKey, true);
+  back.addEventListener("pointerdown", e => { if (e.target === back) close(); });
+  cancel.addEventListener("click", close);
+  ok.addEventListener("click", () => {
+    const keep = state.sets[selectedSet];
+    const gone = new Set(unused.map(s => s.name));
+    state.sets = state.sets.filter(s => !gone.has(s.name));
+    selectedSet = Math.max(0, state.sets.indexOf(keep));
+    lastSnapAt = 0; // cleanup is exactly one undo step, never coalesced
+    close(); buildSets(); render();
+  });
+  cancel.focus(); // safe default
+}
 function openSetPopup(i, anchor, isNew) {
   const cur = state.sets[i];
   let prevName = cur.name;
@@ -307,18 +388,25 @@ function openSetPopup(i, anchor, isNew) {
       if (e.key === "Escape") closePopup();
     });
     const foot = document.createElement("div"); foot.className = "popFoot";
-    if (!isNew && state.sets.length > 1) {
+    if (!isNew) {
+      const use = setUsage(cur.name);
       const del = document.createElement("button"); del.type = "button";
       del.className = "popDel"; del.textContent = "Delete set";
+      del.disabled = !!use.total || state.sets.length <= 1;
       del.addEventListener("click", () => {
-        const [gone] = state.sets.splice(i, 1);
-        // Blocks using the deleted set move to the first remaining set
-        // instead of becoming an unknown category.
-        for (const pin of state.pins) for (const b of pin.rows.flat())
-          if (b.cat === gone.name) b.cat = state.sets[0].name;
-        selectedSet = 0;
+        if (setUsage(cur.name).total || state.sets.length <= 1) return;
+        state.sets.splice(i, 1);
+        selectedSet = Math.min(i, state.sets.length - 1);
         closePopup(); buildSets(); buildPins(); render(); });
       foot.appendChild(del);
+      if (use.total) {
+        const note = document.createElement("span");
+        note.className = "popDelNote";
+        note.textContent = `In use by ${use.total} block${use.total === 1 ? "" : "s"}` +
+          (use.badge && use.fn ? ` (${use.fn} function${use.fn === 1 ? "" : "s"}, ${use.badge} badge${use.badge === 1 ? "" : "s"})` : "") +
+          " — remove those first.";
+        foot.appendChild(note);
+      }
     }
     const done = document.createElement("button"); done.type = "button";
     done.className = "popDone"; done.textContent = "Done";
@@ -485,13 +573,20 @@ function placeholderCovered(ph, ghostRect) {
   // peek out behind the chip and look like a stray dashed box.
   ph.classList.toggle("covered", overlap > 0.2 * r.width * r.height);
 }
+const LOCK_SVG = `<svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="1.5"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>`;
 function attachBlockInteraction(el, { badge = false, canRemove = true,
+    locked = false, lockTip = "",
     edit, duplicate, remove, drop, dragOver, dragStart, dragCancel } = {}) {
   el.classList.add("blkInteract", badge ? "badgeEars" : "stripBlock");
-  if (!canRemove) el.classList.add("noRemove");
+  if (!canRemove && !locked) el.classList.add("noRemove");
+  if (locked) el.classList.add("locked");
   for (const [cls, glyph] of [["dup", "⧉"], ["del", "×"]]) {
     const z = document.createElement("span");
-    z.className = "blkZone " + cls; z.textContent = glyph;
+    z.className = "blkZone " + cls;
+    // In-use set: plain white lock outline (no emoji, no colour)
+    // instead of x; the zone explains itself via the custom tooltip.
+    if (cls === "del" && locked) { z.innerHTML = LOCK_SVG; z.dataset.tip = lockTip; }
+    else z.textContent = glyph;
     z.setAttribute("aria-hidden", "true");
     el.appendChild(z);
   }
@@ -500,7 +595,7 @@ function attachBlockInteraction(el, { badge = false, canRemove = true,
     if (badge) return zoneEl ? (zoneEl.classList.contains("dup") ? "dup" : "del") : "center";
     const r = el.getBoundingClientRect(), x = e.clientX - r.left;
     if (x < 18) return "dup";
-    if (canRemove && x > r.width - 18) return "del";
+    if (x > r.width - 18) return locked ? "lock" : canRemove ? "del" : "center";
     return "center";
   };
   let press = null;
@@ -589,7 +684,8 @@ function attachBlockInteraction(el, { badge = false, canRemove = true,
     if (cancelled || was.cancelled) { if (was.active) dragCancel?.(); return; }
     if (!was.active) {
       if (was.zone === "dup") duplicate?.();
-      else if (was.zone === "del") remove?.();
+      else if (was.zone === "del" && !locked) remove?.();
+      else if (was.zone === "lock") { /* in use: plain lock, no remove */ }
       else edit?.();
     } else drop?.(was.gx ?? e.clientX, was.gy ?? e.clientY);
   };
@@ -606,8 +702,9 @@ function attachBlockInteraction(el, { badge = false, canRemove = true,
       e.preventDefault(); e.stopPropagation(); edit?.();
     } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "d") {
       e.preventDefault(); e.stopPropagation(); duplicate?.();
-    } else if (e.key === "Delete" && canRemove) {
-      e.preventDefault(); e.stopPropagation(); remove?.();
+    } else if (e.key === "Delete" && (canRemove || locked)) {
+      e.preventDefault(); e.stopPropagation();
+      if (!locked) remove?.();
     }
   });
   // Pointer clicks are handled on pointerup above; only keyboard
@@ -636,11 +733,16 @@ function buildSets() {
     b.dataset.i = i;
     b.style.background = set.bg; b.style.color = set.fg;
     b.appendChild(chipLabel(set.name));
-    b.setAttribute("aria-label", `${set.name} set`);
+    const use = setUsage(set.name);
+    b.setAttribute("aria-label", use.total
+      ? `${set.name} set, in use by ${use.total} block${use.total === 1 ? "" : "s"}`
+      : `${set.name} set`);
     const refocus = () => requestAnimationFrame(() =>
       wrap.querySelector(`.setChip[data-i="${selectedSet}"]`)?.focus({ preventScroll: true }));
     attachBlockInteraction(b, {
-      canRemove: state.sets.length > 1,
+      canRemove: state.sets.length > 1 && !use.total,
+      locked: !!use.total,
+      lockTip: `${set.name} is in use by ${use.total} block${use.total === 1 ? "" : "s"} — remove those first`,
       edit: () => { selectedSet = i; buildSets();
         openSetPopup(i, wrap.querySelector(`.setChip[data-i="${i}"]`)); },
       duplicate: () => {
@@ -651,10 +753,10 @@ function buildSets() {
         buildSets(); buildPins(); render(); refocus();
       },
       remove: () => {
-        if (state.sets.length <= 1) return;
-        const [gone] = state.sets.splice(i, 1);
-        for (const pin of state.pins) for (const blk of pin.rows.flat())
-          if (blk.cat === gone.name) blk.cat = state.sets[0].name;
+        // In-use sets are locked (plain lock zone): never remove,
+        // never silently reassign their blocks to another set.
+        if (state.sets.length <= 1 || setUsage(set.name).total) return;
+        state.sets.splice(i, 1);
         selectedSet = Math.min(i, state.sets.length - 1);
         closePopup(); buildSets(); buildPins(); render(); refocus();
       },
@@ -706,6 +808,7 @@ function buildSets() {
     });
     wrap.appendChild(b);
   });
+  syncCleanupBtn();
   // No inner "+ set": + Add Set lives in the expanded section header.
 }
 
@@ -1895,7 +1998,7 @@ $("copyReadOnly").addEventListener("click", copyReadOnlyLink);
   const HELP = {
     Part: "<b>Part</b> — name is the chart title, subtitle sits under it (empty = no space). Marking is silkscreen on the body, one line each; ↻ rotates it. Spec is the strip under the pinout.",
     Package: "<b>Package</b> — type + package, preview, then Lead / Package / Marking colors (Marking Auto = white, black on White). Custom = your own Pins / Body sizes in mm. Exposed pad is toggled in Pins (EP).",
-    "Function Sets": "<b>Function Sets</b> — colour groups you define; legend is built from sets actually used. Click centre to edit, drag to reorder legend, left ⧉ duplicate, right × remove.",
+    "Function Sets": "<b>Function Sets</b> — colour groups you define; legend is built from sets actually used. Click centre to edit, drag to reorder legend, left ⧉ duplicate, right × remove. A set in use shows a plain lock and cannot be removed until its blocks are gone; the broom in the title bar cleans up all unused sets at once (asks first).",
     Pins: "<b>Pins</b> — one row per pin, blocks in definition order.<br>Centre click edit · drag move · left ⧉ duplicate · right × remove.<br>Click empty row for cursor · Space = spacer · type = new function.<br>+ add block · ↵ new row (× joins next row) · double-click empty space to add.<br>Badge ears duplicate/remove. Greyed pins exceed the package or have EP off; data is kept.",
     Display: "<b>Display</b> — chart theme, Package Width, fonts (B/I/U), Block Dimension. Layout diagram = chart areas in pt: margins and gaps are the small number boxes, switches show/hide Package, Legend, Spec and Pin Bands, ⇤/⇥ move Package and Legend/Spec. Brand sits in the title row.",
     Share: "<b>Share</b> — the link is the file; nothing is stored on a server. Editor link opens editable, read-only link opens distraction-free. JSON reopens with Open JSON or drag-drop. Verify against the datasheet.",
@@ -1940,6 +2043,7 @@ $("copyReadOnly").addEventListener("click", copyReadOnlyLink);
   document.querySelectorAll("details.step").forEach(step =>
     step.addEventListener("toggle", closeInfo));
   $("addSetBtn").addEventListener("click", () => openLibraryPopup($("addSetBtn")));
+  $("cleanupSetsBtn").addEventListener("click", openCleanupConfirm);
 }
 
 // Accordion: opening a step auto-collapses the others. The opened
