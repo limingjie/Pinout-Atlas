@@ -622,7 +622,7 @@ await test("unified section headers statics: collapsed summary, expanded control
   assert(!js.includes('className = "setChip addSet"'),
     "inner dashed + set dropped (header + Add Set only)");
   assert(css.includes("#infoPop{position:fixed"), "info help is a floating popup, not inline");
-  assert(css.includes("#examplesMenu button{text-align:left;background:none;color:var(--ink)") &&
+  assert(css.includes(".examplesPopup button{text-align:left;background:none;color:var(--ink)") &&
     css.includes(".rowTools button{width:28px;height:28px;min-width:28px;padding:0;border:none;background:transparent;color:var(--ink)"),
     "transparent-background buttons use ink, not white btnInk (invisible text)");
   assert(html.includes('id="tip"') && css.includes("#tip{position:fixed") &&
@@ -2761,12 +2761,17 @@ await test("bundle: menus on the shared popup shell (colour, Download, theme)", 
     "menu styling hangs off the popup shell classes");
   // The shell gained the menu support exactly once.
   for (const frag of ["opts.isAnchorTarget", "opts.globalEsc", "opts.liveAnchor",
-    "popupEl._menuKey", "popupEl._prep = opts.prep", "popupEl._onClose = opts.onClose"]) {
+    "popupEl._prep = opts.prep", "popupEl._onClose = opts.onClose"]) {
     assert.equal(app.split(frag).length - 1, 1,
       frag + " implemented once in the shell");
   }
   assert.equal(app.split("function showPopup(").length - 1, 1,
     "showPopup defined once");
+  // popupEl._menuKey is assigned once in showPopup and read once in
+  // positionPopup (the menu viewport cap added by the Examples
+  // phone fix) — still shell-only, never per-menu.
+  assert.equal(app.split("popupEl._menuKey").length - 1, 2,
+    "popupEl._menuKey assigned in showPopup, read in positionPopup");
   // Menu behaviours are wired through the shell options.
   assert(app.includes('scroll: "close"'), "colour menu closes on scroll (as before)");
   assert(app.includes('scroll: "move"'), "theme + Download menus reposition on scroll");
@@ -3130,6 +3135,39 @@ await test("item A: right-side order control (defaults, persistence, chart untou
     "buildPins flips the right item sequence whole (gap cards travel with their pins)");
   assert(css.includes(".pinSideHdr .rightOrderCtl{margin-left:auto}"),
     "order control sits at the right edge of the group header");
+});
+
+await test("bundle: Examples menu on the shared popup shell, viewport-clamped (phone fix)", () => {
+  const html = fs.readFileSync(new URL("../index.html", import.meta.url), "utf8");
+  const css = fs.readFileSync(new URL("../css/style.css", import.meta.url), "utf8");
+  const js = fs.readFileSync(new URL("../js/app.js", import.meta.url), "utf8");
+  // Root cause: the old menu was a static element absolutely
+  // positioned at right:0 of the #examples span; on a phone the
+  // wrapped nav puts that span's right edge at ~161px, so the 270px
+  // menu landed at left:-109px. No static menu element remains.
+  assert(!html.includes('id="examplesMenu"') && !js.includes('$(\"examplesMenu\")') &&
+    !css.includes("#examplesMenu{"), "static #examplesMenu element and rules gone");
+  // Built through the one shell, like Download/theme/colour.
+  assert(js.includes("function openExamplesMenu()") &&
+    js.includes('menuKey: "examples", align: "right", liveAnchor: true, gap: 6') &&
+    js.includes("popupEl._gap = opts.gap ?? null") &&
+    js.includes('pop.classList.add("examplesPopup")') &&
+    js.includes('if (popupEl?._menuKey === "examples") closePopup();'),
+    "Examples opens via showPopup with menuKey examples, toggles on its anchor");
+  assert(js.includes('b.textContent = `${c.part} \\u00b7 ${c.pkg}`'),
+    "menu entries keep the part \u00b7 pkg (\u00b7 layer) labels");
+  // Shell clamp, once, for every menu popup: width/height capped to
+  // the viewport minus the 8px margins, internal scroll when capped,
+  // and positionPopup's final top clamp.
+  assert(js.includes('if (popupEl._menuKey) {') &&
+    js.includes('popupEl.style.maxWidth = (innerWidth - 16) + "px";') &&
+    js.includes('popupEl.style.overflowY = "auto";') &&
+    js.includes("Math.min(\n    chosenTop, innerHeight - h - 8)"),
+    "positionPopup caps every menu to the viewport and clamps its top");
+  assert(css.includes(".blockPopup.examplesPopup{font-size:12px;width:auto;min-width:210px;max-width:calc(100vw - 16px);max-height:calc(100vh - 16px);overflow-y:auto;"),
+    "examples popup viewport-capped with internal scroll");
+  assert(css.includes(".examplesPopup button{text-align:left;background:none;color:var(--ink)") &&
+    css.includes("white-space:nowrap}"), "entries ink-coloured, never wrapped or cut");
 });
 
 console.log(`\n${passed} passed, ${failed} failed`);

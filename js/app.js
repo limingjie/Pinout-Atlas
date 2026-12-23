@@ -1077,6 +1077,8 @@ document.addEventListener("pointerdown", e => {
 /* showPopup(anchor, build, opts): the one popup shell. opts (menus,
    bundle 4): cls extra class(es); menuKey identifies an open menu
    for toggle checks; align "left"/"right" instead of centred;
+   gap overrides the shell's 8px anchor gap (a menu whose old
+   hand-rolled geometry used a different gap keeps it exactly);
    liveAnchor keeps the real element as anchor (menus reposition /
    close on scroll, opts.scroll "move"|"close"); prep(pop) runs at
    every positionPopup (menu width / max-height); focus(pop)
@@ -1091,6 +1093,7 @@ function showPopup(anchor, build, opts = {}) {
   popupEl._isAnchorTarget = opts.isAnchorTarget || null;
   popupEl._prep = opts.prep || null;
   popupEl._align = opts.align || null;
+  popupEl._gap = opts.gap ?? null;
   popupEl._onClose = opts.onClose || null;
   popupEl._cleanups = [];
   if (opts.globalEsc) {
@@ -1122,6 +1125,19 @@ function showPopup(anchor, build, opts = {}) {
 function positionPopup() {
   if (!popupEl?._anchor || popupEl._anchor.isConnected === false) return;
   popupEl._prep?.(popupEl);
+  // Menus (any popup with a menuKey) never exceed the viewport: cap
+  // width/height to the viewport minus the shell's 8px margins and
+  // scroll internally when capped. A prep-set max-height (theme)
+  // smaller than the cap is kept. Non-menu popups are untouched, and
+  // on a desktop viewport the caps are larger than every menu, so
+  // desktop geometry is unchanged.
+  if (popupEl._menuKey) {
+    const capH = innerHeight - 16, curH = parseFloat(popupEl.style.maxHeight);
+    popupEl.style.maxHeight =
+      (Number.isFinite(curH) ? Math.min(curH, capH) : capH) + "px";
+    popupEl.style.maxWidth = (innerWidth - 16) + "px";
+    popupEl.style.overflowY = "auto";
+  }
   const r = popupEl._anchor.getBoundingClientRect();
   const w = popupEl.offsetWidth, h = popupEl.offsetHeight;
   // centred on the clicked block (menus align an edge instead),
@@ -1131,9 +1147,15 @@ function positionPopup() {
     : r.left + r.width / 2 - w / 2;
   popupEl.style.left = Math.max(8, Math.min(
     rawLeft, innerWidth - w - 8)) + "px";
-  const below = r.bottom + 8;
-  popupEl.style.top = (below + h <= innerHeight - 8 ? below
-    : Math.max(8, r.top - h - 8)) + "px";
+  const gap = popupEl._gap ?? 8;
+  const below = r.bottom + gap;
+  const chosenTop = below + h <= innerHeight - 8 ? below
+    : Math.max(8, r.top - h - gap);
+  // Final clamp: top stays inside [8, innerHeight - h - 8] whenever
+  // the popup fits the viewport height at all (identical to the old
+  // below/above results in that case); a taller popup pins to 8.
+  popupEl.style.top = Math.max(8, Math.min(
+    chosenTop, innerHeight - h - 8)) + "px";
 }
 addEventListener("resize", positionPopup);
 // One popup for every block type. Default: function. Badge and comment
@@ -2903,16 +2925,45 @@ const loadLibraryEntry = async c => {
   try { load(parseJsonV1(await (await fetch(c.url || ("examples/"+c.file))).text())); }
   catch (e) { $("shareStep").open = true; $("status").textContent = e.message; }
 };
-const addLibraryEntry = c => {
-  const b=document.createElement("button"); b.type="button";
-  b.textContent=`${c.part} · ${c.pkg}` + (c.layer ? ` · ${c.layer}` : "");
-  b.addEventListener("click", () => { $("examplesMenu").hidden=true; loadLibraryEntry(c); });
-  $("examplesMenu").appendChild(b);
-};
 fetch("catalogue.json").then(r=>{ if(!r.ok) throw 0; return r.json(); })
-  .then(idx=>{ libraryEntries = idx; idx.forEach(addLibraryEntry); })
+  .then(idx=>{ libraryEntries = idx; })
   .catch(()=>fetch("examples/index.json").then(r=>r.json())
-    .then(idx=>{ libraryEntries = idx; idx.forEach(addLibraryEntry); }).catch(()=>{}));
+    .then(idx=>{ libraryEntries = idx; }).catch(()=>{}));
+/* Examples menu: built fresh from libraryEntries on every open,
+   through the shared popup shell like Download/theme/colour
+   (menuKey "examples", right-aligned to the button, live anchor,
+   repositions on scroll, Esc closes). It was the last hand-rolled
+   menu: a static #examplesMenu absolutely positioned at right:0 of
+   the #examples span, which on a phone anchored it off the left
+   edge of the viewport and cut its entries off mid-word. */
+const examplesBtn = $("examplesBtn");
+function openExamplesMenu() {
+  // Anchor is the #examples span, not the button: the old menu was
+  // positioned from the span, whose right edge is fractional
+  // (1293.8px at 1440 wide) — anchoring to the button would shift
+  // the menu 0.2px and re-rasterise every entry's text.
+  showPopup($("examples"), pop => {
+    pop.classList.add("examplesPopup");
+    pop.setAttribute("role", "menu");
+    if (!libraryEntries.length) {
+      const d = document.createElement("div"); d.className = "muted";
+      d.textContent = "Examples are still loading\u2026"; pop.appendChild(d);
+    }
+    for (const c of libraryEntries) {
+      const b = document.createElement("button"); b.type = "button";
+      b.setAttribute("role", "menuitem");
+      b.textContent = `${c.part} \u00b7 ${c.pkg}` + (c.layer ? ` \u00b7 ${c.layer}` : "");
+      b.addEventListener("click", () => { closePopup(); loadLibraryEntry(c); });
+      pop.appendChild(b);
+    }
+  }, {
+    menuKey: "examples", align: "right", liveAnchor: true, gap: 6,
+    scroll: "move", globalEsc: true,
+    isAnchorTarget: t => examplesBtn.contains(t),
+    onClose: () => examplesBtn.setAttribute("aria-expanded", "false"),
+  });
+  examplesBtn.setAttribute("aria-expanded", "true");
+}
 /* Browse Library works in-app over the same entries as Examples:
    catalogue/ only exists in the Actions dist build, so linking to
    it 404s on the branch-served Pages site. Search + click loads. */
@@ -2996,9 +3047,11 @@ $("newBtn").addEventListener("click", () => {
     startNew();
   else openNewConfirm();
 });
-$("examplesBtn").addEventListener("click", e => {
-  e.stopPropagation(); $("examplesMenu").hidden = !$("examplesMenu").hidden; });
-document.addEventListener("click", () => { $("examplesMenu").hidden = true; });
+examplesBtn.addEventListener("click", e => {
+  e.stopPropagation();
+  if (popupEl?._menuKey === "examples") closePopup();
+  else openExamplesMenu();
+});
 $("part").addEventListener("input", e => { state.part = e.target.value; render(); });
 $("subtitle").addEventListener("input", e => {
   state.subtitle = e.target.value; syncLayoutChart(); render(); });
