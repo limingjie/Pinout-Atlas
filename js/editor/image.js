@@ -1,6 +1,6 @@
 // Image section: overlay controls, upload + SVG sanitize
 // (repo-structure Phase 2, split from app.js).
-import { stepNumText, svgViewBoxSize } from "../format.js";
+import { FONT_NAME_RE, stepNumText, svgViewBoxSize } from "../format.js";
 import { $, bindNumField, render, showError, state, syncCtl } from "../app.js";
 
 export function syncImgFields(isImg) {
@@ -62,8 +62,9 @@ export function syncImageCfg() {
   for (const [id, on] of [["imgFlipXBtn", im.flipX], ["imgFlipYBtn", im.flipY]])
     syncCtl($(id), { on: !!on, aria: "pressed", disabled: false });
   syncCtl($("imgCentreBtn"), { disabled: false });
-  syncCtl($("imgNote"), { text: im.data
-    ? `Image loaded (${Math.round(im.data.length / 1024)} KB in JSON).` : "" });
+  syncCtl($("imgNote"), { text: !im?.data ? ""
+    : [svgUploadWarn, `Image loaded (${Math.round(im.data.length / 1024)} KB in JSON).`]
+        .filter(Boolean).join(" ") });
 }
 function updateImage(patch) {
   if (!state.image) return;
@@ -123,7 +124,7 @@ document.querySelectorAll("[data-img-fit]").forEach(b =>
     else updateImage({ fit: target });
   }));
 $("imgRemoveBtn").addEventListener("click", () => {
-  state.image = null; syncImageCfg(); render(); });
+  svgUploadWarn = ""; state.image = null; syncImageCfg(); render(); });
 $("imgBrowseBtn").addEventListener("click", () => $("imgFile").click());
 // Natural size of an SVG from its viewBox (or width/height attrs):
 // the aspect is all the renderer needs (Image-area height-driven
@@ -141,18 +142,318 @@ export function svgNaturalDims(text) {
   return {};
 }
 // SVG whitelist sanitize: strip metadata/scripts/handlers/href/url()
+/* Audit B4 (2026-12-24): the whitelist stays absolute — nothing
+   raw ever passes: no <style> element, no style attribute, no
+   external url()/href and no script is copied into the output.
+   What changed is that constructs which can be REBUILT from
+   validated pieces are now preserved instead of silently
+   dropped, and anything still dropped is reported to the user
+   (svgUploadWarn, shown in this section's note line):
+   - linear/radial gradients whose stops are plain colours,
+     referenced by internal fill="url(#id)" paints; gradient
+     href inheritance is resolved at sanitize time, so the
+     output itself carries no href at all;
+   - <style> rules with simple class selectors, and style
+     attributes, when every declaration converts to a
+     whitelisted presentation attribute with a validated value
+     (the CSS text is parsed, never copied).
+   Still dropped, and warned about: clips, masks, filters,
+   patterns, markers, <use>/<image>/foreignObject, animations,
+   and any declaration or reference that does not validate. */
+let svgUploadWarn = "";
+const SVG_DROP_LABELS = { styles: "CSS styles", gradients: "some gradients",
+  effects: "clips, masks, filters, patterns or reused artwork" };
+const svgWarnText = cats => {
+  const list = ["styles", "gradients", "effects"]
+    .filter(c => cats.includes(c)).map(c => SVG_DROP_LABELS[c]);
+  const joined = list.length > 1
+    ? list.slice(0, -1).join(", ") + " and " + list[list.length - 1] : list[0];
+  return `Some parts of this SVG could not be kept (${joined}) and were removed, so it may look different from the original file.`;
+};
+const SVG_TAGS = new Set(["svg","g","path","circle","rect","line","polyline","polygon","ellipse","text","tspan"]);
+const SVG_ATTRS = /^(d|x|y|x1|y1|x2|y2|cx|cy|r|rx|ry|width|height|viewBox|fill|stroke|stroke-width|stroke-linecap|stroke-linejoin|stroke-dasharray|stroke-dashoffset|stroke-miterlimit|fill-opacity|stroke-opacity|fill-rule|clip-rule|opacity|transform|font-family|font-size|font-weight|font-style|text-anchor|letter-spacing|color|display|visibility|points)$/;
+const SVG_DROPPED_TAGS = new Set(["clipPath","mask","pattern","filter","image","use","marker","symbol","foreignObject","textPath","tref","animate","animateTransform","animateColor","set","switch","a"]);
+const svgNum = v => /^-?(?:\d+\.?\d*|\.\d+)$/.test(v);
+const svgLen = v => svgNum(v)
+  || /^-?(?:\d+\.?\d*|\.\d+)(?:px|pt|pc|mm|cm|in|em|ex|%)$/.test(v);
+const svgColor = v => /^(?:none|currentColor)$/i.test(v)
+  || /^#(?:[0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})$/i.test(v)
+  || /^rgba?\(\s*\d{1,3}\s*,\s*\d{1,3}\s*,\s*\d{1,3}\s*(?:,\s*(?:0|1|0?\.\d+)\s*)?\)$/i.test(v)
+  || /^[a-z]+$/i.test(v);
+const svgOpacity = v => svgNum(v) && +v >= 0 && +v <= 1 ? v
+  : /^\d+\.?\d*%$/.test(v) ? String(+v.slice(0, -1) / 100) : null;
+const svgPaint = v => (svgColor(v) || /^url\(#[-\w.]+\)$/i.test(v)) ? v : null;
+/* One declaration block -> validated [attribute, value] pairs,
+   or null when any declaration cannot be converted (the caller
+   then keeps the element's plain attributes and marks CSS
+   styles dropped). Boilerplate properties with no visual
+   effect in this renderer are ignored silently. */
+const SVG_DECLS = {
+  "fill": ["fill", svgPaint], "stroke": ["stroke", svgPaint],
+  "fill-opacity": ["fill-opacity", svgOpacity],
+  "stroke-opacity": ["stroke-opacity", svgOpacity],
+  "opacity": ["opacity", svgOpacity],
+  "stroke-width": ["stroke-width", v => svgLen(v) ? v : null],
+  "stroke-dasharray": ["stroke-dasharray",
+    v => v === "none" || /^[\d\s.,]+$/.test(v) ? v : null],
+  "stroke-dashoffset": ["stroke-dashoffset", v => svgLen(v) ? v : null],
+  "stroke-linecap": ["stroke-linecap",
+    v => /^(butt|round|square)$/.test(v) ? v : null],
+  "stroke-linejoin": ["stroke-linejoin",
+    v => /^(miter|round|bevel)$/.test(v) ? v : null],
+  "stroke-miterlimit": ["stroke-miterlimit", v => svgNum(v) ? v : null],
+  "font-size": ["font-size", v => svgLen(v) ? v : null],
+  "font-weight": ["font-weight",
+    v => /^(normal|bold|bolder|lighter|[1-9]00)$/.test(v) ? v : null],
+  "font-style": ["font-style",
+    v => /^(normal|italic|oblique)$/.test(v) ? v : null],
+  "font-family": ["font-family", v => {
+    const fs = v.split(",").map(s => s.trim().replace(/^["']|["']$/g, ""));
+    return fs.length && fs.every(f => FONT_NAME_RE.test(f))
+      ? fs.join(", ") : null; }],
+  "text-anchor": ["text-anchor",
+    v => /^(start|middle|end)$/.test(v) ? v : null],
+  "letter-spacing": ["letter-spacing",
+    v => svgLen(v) || v === "normal" ? v : null],
+  "fill-rule": ["fill-rule", v => /^(nonzero|evenodd)$/.test(v) ? v : null],
+  "clip-rule": ["clip-rule", v => /^(nonzero|evenodd)$/.test(v) ? v : null],
+  "stop-color": ["stop-color", v => svgColor(v) ? v : null],
+  "stop-opacity": ["stop-opacity", svgOpacity],
+  "color": ["color", v => svgColor(v) ? v : null],
+  "display": ["display",
+    v => /^(none|inline|block|inline-block)$/.test(v) ? v : null],
+  "visibility": ["visibility",
+    v => /^(visible|hidden|collapse)$/.test(v) ? v : null],
+};
+const SVG_DECLS_IGNORE = new Set(["font-variant","font-stretch","font-kerning","line-height","text-align","text-indent","white-space","-inkscape-font-specification","font-variation-settings","font-feature-settings","color-rendering","shape-rendering","text-rendering","image-rendering","enable-background","overflow","writing-mode","direction","unicode-bidi"]);
+function svgDecls(text) {
+  const out = [];
+  for (const part of String(text).split(";")) {
+    const i = part.indexOf(":");
+    if (i < 0) { if (part.trim()) return null; continue; }
+    const prop = part.slice(0, i).trim().toLowerCase(),
+          val = part.slice(i + 1).trim().replace(/\s*!important$/, "");
+    if (!prop) continue;
+    const conv = SVG_DECLS[prop];
+    if (conv) {
+      const v = conv[1](val);
+      if (v === null) return null;
+      out.push([conv[0], v]);
+    } else if (!SVG_DECLS_IGNORE.has(prop)) return null;
+  }
+  return out;
+}
+/* <style> contents -> Map of class name -> validated pairs.
+   Only simple class selectors convert; anything else (element,
+   id or descendant selectors, at-rules, a bad declaration)
+   marks styles dropped. The CSS text itself is never copied. */
+function svgClassRules(css, dropped) {
+  const rules = new Map();
+  const rest = String(css).replace(/\/\*[\s\S]*?\*\//g, "");
+  const re = /([^{}]+)\{([^{}]*)\}/g;
+  let m;
+  while ((m = re.exec(rest))) {
+    const names = m[1].split(",")
+      .map(s => /^\.([-\w]+)$/.exec(s.trim())?.[1]);
+    const decls = names.every(Boolean) ? svgDecls(m[2]) : null;
+    if (!decls) { dropped.add("styles"); continue; }
+    for (const n of names) rules.set(n, decls);
+  }
+  if (rest.replace(/([^{}]+)\{([^{}]*)\}/g, "").trim())
+    dropped.add("styles");
+  return rules;
+}
+const SVG_GRAD_ATTRS = {
+  x1: v => svgLen(v) ? v : null, y1: v => svgLen(v) ? v : null,
+  x2: v => svgLen(v) ? v : null, y2: v => svgLen(v) ? v : null,
+  cx: v => svgLen(v) ? v : null, cy: v => svgLen(v) ? v : null,
+  r: v => svgLen(v) ? v : null, fx: v => svgLen(v) ? v : null,
+  fy: v => svgLen(v) ? v : null,
+  gradientUnits: v => /^(userSpaceOnUse|objectBoundingBox)$/.test(v) ? v : null,
+  spreadMethod: v => /^(pad|reflect|repeat)$/.test(v) ? v : null,
+  gradientTransform: v => !/url\s*\(|javascript:/i.test(v) ? v : null,
+};
+/* One gradient's own stops, cleaned in place and read back as
+   plain records (offset / stop-color / stop-opacity, the last
+   two also read from validated style declarations). */
+function svgGradientStops(el, dropped) {
+  const stops = [];
+  for (const child of [...el.children]) {
+    if (child.tagName !== "stop") {
+      child.remove(); dropped.add("gradients"); continue; }
+    const rec = { offset: "0", color: null, op: null };
+    for (const a of [...child.attributes]) {
+      if (a.name === "offset") {
+        if (svgNum(a.value) || /^\d+\.?\d*%$/.test(a.value))
+          rec.offset = a.value;
+        else dropped.add("gradients");
+      } else if (a.name === "stop-color") {
+        if (svgColor(a.value)) rec.color = a.value;
+        else dropped.add("gradients");
+      } else if (a.name === "stop-opacity") {
+        const v = svgOpacity(a.value);
+        if (v !== null) rec.op = v; else dropped.add("gradients");
+      } else if (a.name === "style") {
+        const decls = svgDecls(a.value);
+        if (!decls) dropped.add("gradients");
+        else for (const [k, v] of decls) {
+          if (k === "stop-color") rec.color = v;
+          else if (k === "stop-opacity") rec.op = v;
+          else dropped.add("gradients");
+        }
+      } else if (a.name !== "id" && a.name !== "class")
+        dropped.add("gradients");
+    }
+    stops.push(rec);
+  }
+  return stops;
+}
+/* Clean every gradient in the document and return the ids that
+   survive. href inheritance (stops and attributes) is resolved
+   here, so no href reaches the output. A gradient that ends
+   with no stops is removed and its references fall with it. */
+function svgGradients(doc, dropped) {
+  const byId = new Map();
+  for (const tag of ["linearGradient", "radialGradient"])
+    for (const el of [...doc.getElementsByTagName(tag)]) {
+      const id = el.getAttribute("id");
+      if (!id || !/^[A-Za-z][-\w.]*$/.test(id) || byId.has(id)) {
+        el.remove(); dropped.add("gradients"); continue; }
+      byId.set(id, el);
+    }
+  const resolve = (el, seen) => {
+    const stops = svgGradientStops(el, dropped), attrs = {};
+    for (const a of [...el.attributes])
+      if (Object.hasOwn(SVG_GRAD_ATTRS, a.name)) attrs[a.name] = a.value;
+    const href = el.getAttribute("href") || el.getAttribute("xlink:href"),
+          target = href && /^#([-\w.]+)$/.exec(href.trim())?.[1];
+    if (!target) {
+      if (href) dropped.add("gradients");
+      return stops.length ? { stops, attrs } : null;
+    }
+    if (!byId.has(target) || seen.has(target)) {
+      dropped.add("gradients");
+      return stops.length ? { stops, attrs } : null;
+    }
+    seen.add(target);
+    const base = resolve(byId.get(target), seen);
+    if (!base) {
+      dropped.add("gradients");
+      return stops.length ? { stops, attrs } : null;
+    }
+    return { stops: stops.length ? stops : base.stops,
+      attrs: { ...base.attrs, ...attrs } };
+  };
+  const kept = new Set();
+  for (const [id, el] of byId) {
+    const eff = resolve(el, new Set([id]));
+    if (!eff) { el.remove(); continue; }
+    for (const a of [...el.attributes]) el.removeAttribute(a.name);
+    el.setAttribute("id", id);
+    for (const [k, v] of Object.entries(eff.attrs)) {
+      const ok = SVG_GRAD_ATTRS[k](v);
+      if (ok !== null) el.setAttribute(k, ok);
+      else dropped.add("gradients");
+    }
+    for (const child of [...el.children]) child.remove();
+    for (const s of eff.stops) {
+      const st = doc.createElementNS("http://www.w3.org/2000/svg", "stop");
+      st.setAttribute("offset", s.offset);
+      if (s.color) st.setAttribute("stop-color", s.color);
+      if (s.op !== null) st.setAttribute("stop-opacity", s.op);
+      el.appendChild(st);
+    }
+    kept.add(id);
+  }
+  return kept;
+}
 function sanitizeSvg(text) {
   const doc = new DOMParser().parseFromString(text, "image/svg+xml");
   const root = doc.documentElement;
   if (root.tagName !== "svg") throw new Error("Not an SVG file.");
-  const okTags = new Set(["svg","g","path","circle","rect","line","polyline","polygon","ellipse","text","tspan"]);
-  const okAttrs = /^(d|x|y|x1|y1|x2|y2|cx|cy|r|rx|ry|width|height|viewBox|fill|stroke|stroke-width|stroke-linecap|stroke-linejoin|stroke-dasharray|opacity|transform|font-family|font-size|font-weight|text-anchor|points)$/;
+  const dropped = new Set();
+  // <style> elements: parse the class rules, remove the element.
+  const classRules = new Map();
+  for (const st of [...doc.getElementsByTagName("style")]) {
+    for (const [k, v] of svgClassRules(st.textContent, dropped))
+      classRules.set(k, v);
+    st.remove();
+  }
+  const keptGradients = svgGradients(doc, dropped);
+  const paintRef = (el, name, value) => {
+    // fill/stroke: keep a url(#id) paint only when the id is a
+    // gradient that survived; any other url() goes, with a mark.
+    const ref = /^url\(\s*#([-\w.]+)\s*\)$/i.exec(String(value).trim());
+    if (ref) {
+      if (keptGradients.has(ref[1])) return true;
+      el.removeAttribute(name); dropped.add("gradients"); return false;
+    }
+    if (/url\s*\(|javascript:/i.test(value)) {
+      el.removeAttribute(name); dropped.add("gradients"); return false;
+    }
+    return true;
+  };
+  const cleanAttrs = el => {
+    // Cascade: class rules first (stylesheet order), the
+    // element's own style attribute wins over them.
+    const classes = new Set(
+      (el.getAttribute("class") || "").split(/\s+/).filter(Boolean));
+    let styleDecls = null;
+    if (el.hasAttribute("style")) {
+      styleDecls = svgDecls(el.getAttribute("style"));
+      if (!styleDecls) dropped.add("styles");
+    }
+    for (const a of [...el.attributes]) {
+      if (a.name === "class" || a.name === "id" || a.name === "style") {
+        el.removeAttribute(a.name); continue; }
+      if (a.name === "fill" || a.name === "stroke") {
+        paintRef(el, a.name, a.value); continue; }
+      if (!SVG_ATTRS.test(a.name) || /url\s*\(|javascript:/i.test(a.value)) {
+        el.removeAttribute(a.name);
+        if (a.name === "clip-path" || a.name === "mask" ||
+            a.name === "filter" || a.name.startsWith("marker"))
+          dropped.add("effects");
+        continue;
+      }
+      if ((a.name === "opacity" || a.name === "fill-opacity" ||
+           a.name === "stroke-opacity") && svgOpacity(a.value) === null)
+        el.removeAttribute(a.name);
+    }
+    const apply = decls => {
+      if (!decls) return;
+      for (const [k, v] of decls) {
+        if ((k === "fill" || k === "stroke") && /^url\(/i.test(v)) {
+          const ref = /^url\(\s*#([-\w.]+)\s*\)$/i.exec(v);
+          if (!ref || !keptGradients.has(ref[1])) {
+            dropped.add("gradients"); continue; }
+        }
+        el.setAttribute(k, v);
+      }
+    };
+    for (const [name, decls] of classRules)
+      if (classes.has(name)) apply(decls);
+    apply(styleDecls);
+  };
   const walk = el => {
     for (const child of [...el.children]) {
-      if (!okTags.has(child.tagName)) { child.remove(); continue; }
-      for (const a of [...child.attributes])
-        if (!okAttrs.test(a.name) || /url\s*\(|javascript:/i.test(a.value))
-          child.removeAttribute(a.name);
+      const tag = child.tagName;
+      if (tag === "linearGradient" || tag === "radialGradient")
+        continue; // already cleaned by svgGradients
+      if (tag === "defs") {
+        walk(child);
+        if (!child.children.length) child.remove();
+        continue;
+      }
+      if (!SVG_TAGS.has(tag)) {
+        if (SVG_DROPPED_TAGS.has(tag)) {
+          dropped.add("effects");
+          for (const g of child.querySelectorAll(
+              "linearGradient, radialGradient"))
+            keptGradients.delete(g.id);
+        }
+        child.remove(); continue;
+      }
+      cleanAttrs(child);
       walk(child);
     }
   };
@@ -160,7 +461,8 @@ function sanitizeSvg(text) {
     if (!["viewBox","xmlns"].includes(a.name)) root.removeAttribute(a.name);
   root.setAttribute("xmlns", "http://www.w3.org/2000/svg");
   walk(root);
-  return new XMLSerializer().serializeToString(root);
+  return { clean: new XMLSerializer().serializeToString(root),
+    dropped: [...dropped] };
 }
 $("imgFile").addEventListener("change", async e => {
   const file = e.target.files[0]; e.target.value = "";
@@ -172,10 +474,12 @@ $("imgFile").addEventListener("change", async e => {
   try {
     let data, dims = {};
     if (/svg/.test(file.type) || /\.svg$/i.test(file.name)) {
-      const clean = sanitizeSvg(await file.text());
+      const { clean, dropped } = sanitizeSvg(await file.text());
+      svgUploadWarn = dropped.length ? svgWarnText(dropped) : "";
       data = "data:image/svg+xml," + encodeURIComponent(clean);
       dims = svgNaturalDims(clean);
     } else {
+      svgUploadWarn = "";
       // downscale to <=1000px, WebP (PNG when transparency matters)
       const bmp = await createImageBitmap(file);
       const k = Math.min(1, 1000 / Math.max(bmp.width, bmp.height));

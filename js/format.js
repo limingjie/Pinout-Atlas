@@ -518,7 +518,13 @@ export function canonicalizeState(input) {
       if (data.startsWith("data:image/svg+xml")) {
         let svg = "";
         try { svg = decodeURIComponent(data.slice(data.indexOf(",") + 1)); } catch { errs.push('"image.data" SVG is not valid URI encoding.'); }
-        if (/<script|<metadata|\son\w+\s*=|href\s*=|url\s*\(|javascript:/i.test(svg))
+        // Internal paint references url(#id) are allowed (audit
+        // B4: the upload sanitizer preserves gradients referenced
+        // that way; a fragment reference is same-document only
+        // and cannot load or run anything). Every other url(),
+        // any href, handlers and scripts stay rejected.
+        const svgRefs = svg.replace(/url\(\s*#[-\w.]+\s*\)/gi, "");
+        if (/<script|<metadata|\son\w+\s*=|href\s*=|url\s*\(|javascript:/i.test(svgRefs))
           errs.push('"image.data" SVG must be sanitized (no script/metadata/handlers/href).');
       }
       const inum = (v, def, lo, hi) => typeof v === "number" && Number.isFinite(v)

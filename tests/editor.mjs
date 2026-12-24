@@ -2985,3 +2985,64 @@ await test("audit B3: errors surface — every error report opens the Share sect
   assert(files.includes('$("status").textContent = `Share link ready (${frag.length} chars)'),
     "the routine success message still writes #status directly, unchanged");
 });
+
+await test("audit B4: SVG upload preserves validated gradients + CSS, warns about the rest (2026-12-24)", () => {
+  // Pre-fix, sanitizeSvg silently stripped <style>, <defs> and
+  // gradients: an Inkscape/Figma file rendered flat or wrong and
+  // the user was told nothing. The whitelist itself is unchanged
+  // (nothing raw passes); what is new is (1) preservation of the
+  // constructs that can be rebuilt from validated pieces —
+  // gradients with plain-colour stops referenced by internal
+  // url(#id) paints, class rules and style attributes converted
+  // declaration by declaration — and (2) a visible warning in
+  // the Image section naming whatever still had to be removed.
+  const image = fs.readFileSync(new URL("../js/editor/image.js", import.meta.url), "utf8");
+  const format = fs.readFileSync(new URL("../js/format.js", import.meta.url), "utf8");
+  assert(image.includes("function svgDecls(text)") &&
+    image.includes("function svgClassRules(css, dropped)") &&
+    image.includes("function svgGradients(doc, dropped)"),
+    "the sanitizer parses CSS declarations, class rules and gradients into validated pieces");
+  assert(image.includes("const dropped = new Set();") &&
+    image.includes('dropped.add("styles")') &&
+    image.includes('dropped.add("gradients")') &&
+    image.includes('dropped.add("effects")'),
+    "every dropped construct is recorded in a category");
+  assert(image.includes("return { clean: new XMLSerializer().serializeToString(root),") &&
+    image.includes("const { clean, dropped } = sanitizeSvg(await file.text());"),
+    "sanitizeSvg returns the dropped list beside the cleaned SVG");
+  assert(image.includes("svgUploadWarn = dropped.length ? svgWarnText(dropped) : \"\";") &&
+    image.includes("could not be kept") &&
+    image.includes("[svgUploadWarn, `Image loaded ("),
+    "an upload with drops sets the warning, shown in the Image section's own note line");
+  assert(image.includes('svgUploadWarn = ""; state.image = null;') &&
+    image.includes('svgUploadWarn = "";'),
+    "removing the image and raster uploads clear the warning");
+  // The security posture is untouched: no raw style, no external
+  // reference and no href is ever copied into the output.
+  assert(!image.includes('setAttribute("style"') &&
+    image.includes('a.name === "class" || a.name === "id" || a.name === "style"'),
+    "class/id/style attributes are always removed, never copied");
+  assert(format.includes("const svgRefs = svg.replace(/url") &&
+    format.includes("javascript:/i.test(svgRefs)"),
+    "canonicalizeState allows only same-document url(#id) paint references; href/external url()/script stay rejected");
+  // Behaviour at the format gate: a preserved-gradient SVG
+  // round-trips; hostile references still throw.
+  const lm = byPart("LM358");
+  const gradData = "data:image/svg+xml," + encodeURIComponent(
+    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><defs>' +
+    '<linearGradient id="g1"><stop offset="0" stop-color="#ff0000"/>' +
+    '<stop offset="1" stop-color="#0000ff"/></linearGradient></defs>' +
+    '<rect width="10" height="10" fill="url(#g1)"/></svg>');
+  const okState = canonicalizeState({ ...structuredClone(lm),
+    image: { mode: "overlay", data: gradData } });
+  assert.equal(okState.image.data, gradData,
+    "a sanitized gradient SVG survives canonicalizeState unchanged");
+  assert.throws(() => canonicalizeState({ ...structuredClone(lm),
+    image: { mode: "overlay", data: "data:image/svg+xml," + encodeURIComponent(
+      '<svg><rect width="9" height="9" fill="url(https://evil.example/x.svg)"/></svg>') } }),
+    /sanitized/, "an external url() reference is still rejected");
+  assert.throws(() => canonicalizeState({ ...structuredClone(lm),
+    image: { mode: "overlay", data: "data:image/svg+xml," + encodeURIComponent(
+      '<svg><rect width="9" height="9" fill="url(#g1)" href="#g1"/></svg>') } }),
+    /sanitized/, "an href in a stored SVG is still rejected");
+});

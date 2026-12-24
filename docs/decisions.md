@@ -1816,52 +1816,61 @@ give reasonable defaults."
   already surfaced pre-fix via its hand-rolled pair, which
   is why the helper follows that existing idiom.
 
-## Library Tier 1: logic, drivers, interface, power, memory/sensing — 32 new parts (2026-12-24, Mingjie 15:54)
+## Audit Batch B #4: SVG upload preserves what validates, warns about the rest (2026-12-24)
 
-- The Library gains 32 curated parts (61 -> 93), all built through
-  the state -> JSON canonical pipeline: Logic x14 (CD4511, CD4021,
-  CD4094, CD4046, CD4060, CD4070 in logic/cd4000; 74HC85, 74HC157,
-  74HC161, 74HC373, 74HC374, 74HC125, 74HC02, 74HC27 in
-  logic/74xx), Drivers x4 (ULN2003A, L293D, MAX7219, PC817),
-  Interface x6 (CH340G, CH340C, MAX232, MAX485, PCF8574, CP2102),
-  Power x4 (7805, LM317, AMS1117, TL431), Memory/sensing x4
-  (AT24C256, DS3231, ADS1115, INA219).
-- Four new library categories (the category-freeze exception
-  library/README.md requires): `driver` (darlington / motor /
-  display / optocoupler families), `interface` (usb-uart / rs232 /
-  rs485 / i2c), `power` (regulator / reference) and `memory`
-  (eeprom). DS3231 / ADS1115 / INA219 stay in the existing `analog`
-  category (rtc / adc / sense families). tests/packages.mjs frozen
-  category list and library/README.md follow.
-- Five pure catalogue additions in js/data.js, following the
-  existing package patterns (no renderer/editor logic changes):
-  DIP-4 (PC817), SOP-16W (DS3231's 300-mil SOIC-16), SOT-23-8
-  (INA219 DDF), TO-220-3 and TO-92-3 (SOT-style two-band forms
-  mirroring SOT-23-3: pins 1-2 on one band, pin 3 on the other, so
-  the datasheet front view reads pin 1 at the left of the pin
-  row). Package count 70 -> 75.
-- Package forms follow the manufacturer datasheets where they
-  differ from the original brief: MAX7219 ships as DIP-24N (ADI:
-  24-lead narrow plastic DIP), DS3231 as SOP-16W (ADI: 16-lead SO,
-  300-mil), and PCF8574 as DIP-16 (TI SCPS068K DW-or-N pin table:
-  pins 1-16 with no NC pins; the 20-pin forms are TSSOP/SSOP/QFN
-  variants with NC pins).
-- Pin data comes from the manufacturers' datasheets only: TI for
-  the CD4000 / 74HC logic (74HC85 from the Nexperia datasheet),
-  ULN2003A, L293D, PCF8574, MAX232, TL431, LM317, ADS1115, INA219
-  and the ua7805; ADI for MAX7219, DS3231 and MAX485; WCH CH340DS1
-  for CH340G/C; Silicon Labs for CP2102 (QFN-28, exposed pad =
-  GND Pin 0); Sharp for PC817; Microchip doc0670 for AT24C256
-  (pin 3 is NC — the 256K part has only A0/A1); Advanced
-  Monolithic Systems for AMS1117 (SOT-223 tab = VOUT, pin 4).
-- Marking direction: DIP parts verified by rendered-SVG check
-  (notch arc on the body top edge, pin 1 top-left, pin N
-  top-right) 18/18; the other two-band forms (SOP-16, SOP-16W,
-  MSOP-10, SOT-223, SOT-23-8, TO-220-3, TO-92-3) verified by the
-  same pin-position check on the rendered chart (pin 1 top of the
-  left band, pin N top of the right band — the renderer's
-  construction from the datasheet top/front view, where pin 1
-  sits at the left of the pin row); CP2102's QFN pin 1 follows
-  the catalogue QFN construction with the GND exposed pad as
-  Pin 0. Power/ground pins spot-checked against every datasheet
-  (all 32 parts, see the ship report).
+- The upload sanitizer (js/editor/image.js) used to strip
+  `style`, `<defs>` and gradients silently, so many Inkscape or
+  Figma files rendered flat or wrong with no message. The
+  whitelist posture is unchanged — nothing raw ever passes: no
+  `<style>` element, no style attribute, no external
+  url()/href, no script reaches the stored SVG. What changed
+  is that constructs which can be rebuilt from validated
+  pieces are preserved, and the rest is reported.
+- Preserved: linear/radial gradients whose stops are plain
+  colours (hex / rgb() / colour keyword, stop-opacity 0–1),
+  referenced by internal `fill="url(#id)"` paints. Gradient
+  `href` inheritance is resolved at sanitize time (stops and
+  attributes are copied from the referenced gradient), so the
+  output carries no href at all. `<style>` rules with simple
+  class selectors and style attributes are preserved when
+  every declaration converts to a whitelisted presentation
+  attribute with a validated value (colours, lengths,
+  opacities, dash lists, font names through the audit #1 font
+  whitelist); the CSS text is parsed, never copied, and one
+  unconvertible declaration drops the whole block's styles.
+  fill-opacity / stroke-opacity / fill-rule / clip-rule and a
+  few more plain-value attributes join the attribute whitelist.
+- Dropped, with a warning: clips, masks, filters, patterns,
+  markers, `<use>`/`<image>`/foreignObject, animations, paint
+  references to anything but a surviving gradient, and any
+  declaration or gradient part that does not validate. The
+  warning is one sentence in the Image section's own note line
+  (the section the user is in when they upload; it rides with
+  the "Image loaded" note until the image is replaced or
+  removed): "Some parts of this SVG could not be kept (…)
+  and were removed, so it may look different from the
+  original file." Uploads with nothing dropped show no
+  warning, and a plain-shape SVG stores byte-identically to
+  the old sanitizer's output. Raster uploads are untouched.
+- canonicalizeState's stored-SVG check (js/format.js) now
+  exempts same-document `url(#id)` paint references so a
+  preserved gradient round-trips through drafts and JSON;
+  every other url(), any href, handlers and scripts stay
+  rejected there exactly as before. A fragment reference is
+  same-document only and cannot load or run anything.
+- Verified: check.sh 163/163 on the staged tree (new
+  editor-suite regression test: sanitizer/warning source pins
+  plus format-gate behaviour — gradient SVG round-trips,
+  external url() and href still throw; it fails on the
+  pre-fix tree). Playwright on the real page 26/26, zero page
+  errors: an Inkscape-style file (class-styled rect, gradient
+  circle, style-attribute path) renders with the exact
+  colours — pixel-sampled green rect, gradient circle,
+  #ffcc00 path — with no warning, and the gradient survives a
+  draft save + reload; a clip+filter file warns visibly in
+  the Image section and keeps its plain fills; a hostile file
+  (script, onclick, javascript: fill, external image,
+  foreignObject) is fully sanitized and never executes; a
+  PNG upload is unchanged. The same harness on the pre-fix
+  tree shows the silent strip: gradient gone, rect rendering
+  default black, no message anywhere.
