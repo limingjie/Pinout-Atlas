@@ -1,4 +1,5 @@
 // Render suite — the side/gap model (js/model.js) and the chart renderer (js/render.js, themes, brand).
+import { brandWidth } from "../js/brand.js";
 // One of the per-area suites imported by tests/run.mjs
 // (repo-structure Phase 3: tests moved verbatim from the
 // single-file suite, in their original relative order).
@@ -2690,6 +2691,133 @@ await test("side capability: one model, per-family matrix (2026-12-24)", () => {
     cap: { top: "off", left: "locked", right: "locked", bottom: "off" } },
     "Custom DIP follows its style's nature: exactly two capable sides");
   agree(cdip);
+});
+
+await test("canvas composition: composed rows fit the crop in every combination class (Mingjie 2026-12-24)", () => {
+  // The composition invariant, asserted from the emitted SVG the
+  // way the page composes it: the crop (viewBox) contains the
+  // title, the footprint and the legend/spec area; the brand
+  // keeps its 48 gap beside the title at its emitted size; the
+  // spec sits inside its beside area; L/R pin chips and T/B band
+  // number circles stay inside the crop. Text widths use the
+  // renderer's own model (0.60 x fs per char; the brand is
+  // brandWidth(fs)). The state matrix covers every failure class
+  // the 2026-12-24 combination sweep found: fanned T/B bands on
+  // image parts, one-sided collapse states, the flush header /
+  // footer rows of the 1x8-header 74HC00 screenshots, and the
+  // long-name brand floor (CH32V003F4P6 No Remapping).
+  const TOL = 1.5;
+  const attrsOf = tag => Object.fromEntries(
+    [...tag.matchAll(/([\w-]+)="([^"]*)"/g)].map(m => [m[1], m[2]]));
+  const check = (st, label) => {
+    const svg = renderSVG(st, { view: "full" });
+    const [, , cw] = svg.match(/viewBox="([-\d.]+) ([-\d.]+) ([-\d.]+) ([-\d.]+)"/)
+      .slice(1).map(Number);
+    const cx0 = +svg.match(/viewBox="([-\d.]+)/)[1], cx1 = cx0 + cw;
+    const at = attrsOf(svg.match(/<svg[^>]*>/)[0]);
+    const num = k => +at["data-" + k];
+    // title box from the largest text element carrying the name
+    let title = null, titleFs = -1;
+    const specLines = st.style?.showSpec === false ? [] :
+      String(st.spec || "").split("\n").map(s => s.trim()).filter(Boolean);
+    const specBoxes = [];
+    for (const m of svg.matchAll(/<text ([^>]*)>([^<]*)<\/text>/g)) {
+      const a = attrsOf(m[1]), fs = +a["font-size"] || 0, x = +a.x;
+      const w = m[2].length * fs * 0.60;
+      const box = a["text-anchor"] === "start" ? { l: x, r: x + w }
+        : a["text-anchor"] === "end" ? { l: x - w, r: x }
+        : { l: x - w / 2, r: x + w / 2 };
+      if (m[2] === st.part && fs > titleFs) { titleFs = fs; title = box; }
+      if (specLines.includes(m[2].trim())) specBoxes.push(box);
+    }
+    assert(title, label + ": title element found");
+    assert(title.l >= cx0 - TOL && title.r <= cx1 + TOL,
+      label + ": title inside crop");
+    // brand vs title: the 48 gap at the emitted brand size
+    const bW = brandWidth(num("brand-fs")), bX = num("brand-x");
+    if (svg.includes('data-brand-side="left"'))
+      assert(bX + bW + 48 <= title.l + TOL,
+        label + `: brand clears title (brand ends ${(bX + bW).toFixed(0)}, title starts ${title.l.toFixed(0)})`);
+    else
+      assert(title.r + 48 <= bX + TOL,
+        label + ": brand clears title (right side)");
+    // footprint + beside area inside the crop; spec inside area
+    if (st.showFootprint !== false) {
+      assert(num("foot-x") >= cx0 - TOL &&
+        num("foot-x") + num("foot-w") <= cx1 + TOL,
+        label + ": footprint inside crop");
+    }
+    assert(num("area-l") >= cx0 - TOL && num("area-r") <= cx1 + TOL,
+      label + ": legend/spec area inside crop");
+    for (const b of specBoxes)
+      assert(b.l >= num("area-l") - TOL && b.r <= num("area-r") + TOL,
+        label + ": spec inside its beside area");
+    // L/R pin chips: plain chart-coordinate rects before the
+    // footprint group, with the rotated T/B band groups stripped
+    // (their chips are local-coordinate; the circle check below
+    // covers them in chart coordinates)
+    const stripBand4 = s => {
+      let out = "", i = 0;
+      while (true) {
+        const j = s.indexOf("<g data-band4", i);
+        if (j < 0) return out + s.slice(i);
+        out += s.slice(i, j);
+        let depth = 0, k = j;
+        while (k < s.length) {
+          const open = s.indexOf("<g", k), close = s.indexOf("</g>", k);
+          if (close < 0) { k = s.length; break; }
+          if (open >= 0 && open < close) { depth++; k = open + 2; }
+          else { depth--; k = close + 4; if (depth === 0) break; }
+        }
+        i = k;
+      }
+    };
+    const chartFlow = stripBand4(svg)
+      .split(/<g transform="translate\([-\d.]+ [-\d.]+\) scale\(/)[0];
+    for (const m of chartFlow.matchAll(/<rect x="([-\d.]+)" y="([-\d.]+)" width="150" height="50"/g))
+      assert(+m[1] >= cx0 - TOL && +m[1] + 150 <= cx1 + TOL,
+        label + ": pin chip inside crop");
+    // T/B band number circles: local (cx, cy) in the band group
+    // maps to chart x = ox + cy
+    for (const m of svg.matchAll(/<g data-band4="([TB])" transform="translate\(([-\d.]+) ([-\d.]+)\) rotate\(-90\)">((?:(?!<g ).)*?)<\/g>/gs))
+      for (const c of m[4].matchAll(/<circle cx="([-\d.]+)" cy="([-\d.]+)" r="([\d.]+)"/g)) {
+        const x = +m[2] + (+c[2]);
+        assert(x - +c[3] >= cx0 - TOL && x + +c[3] <= cx1 + TOL,
+          label + ": T/B band number circle inside crop");
+      }
+  };
+  const lib = name => canonicalizeState(structuredClone(byPart(name)));
+  // wide quad control + turned DIP (T/B bands)
+  check(lib("STM32F103C8T6"), "STM32 default");
+  const lm = lib("LM358"); lm.orient = 0; check(lm, "LM358 at 0 deg");
+  // long-name brand floor
+  check(lib("CH32V003F4P6 No Remapping"), "F4P6 No Remapping default");
+  const f4 = lib("CH32V003F4P6 No Remapping"); f4.orient = 0;
+  check(f4, "F4P6 No Remapping at 0 deg");
+  // image parts: fanned T/B selections + one-sided L/R selections
+  for (const name of ["Arduino Uno", "ESP32-WROOM-32", "Raspberry Pi Pico"])
+    for (const sel of [["top"], ["bottom"], ["top", "bottom"], ["left"], ["right"]]) {
+      const s = lib(name); s.sides = sel;
+      check(s, name + " sides=" + sel.join("+"));
+    }
+  // the two screenshot states (74HC00 as a 1x8 header) + variants
+  const shot = (spec, legend, nums) => {
+    const s = structuredClone(byPart("74HC00"));
+    s.pkg = "Custom";
+    s.pkgCustom = { pins: 8, bodyW: 2.54, bodyL: 20.32, span: 2.54,
+      pitch: 2.54, lead: 0.64, type: "HDR", auto: [],
+      header: { rows: 1, positions: 8, pitch: 2.54, kind: "header",
+        numbering: "sequential", head: 0.64, slot: 0.7, stripW: 2.54,
+        stripH: 2.5, post: 6, socketH: 8.5, rowSpacing: 2.54, pin1: true } };
+    const st = canonicalizeState(s);
+    st.showFootprint = true; st.showLegend = legend;
+    st.style.showSpec = spec; st.pinNums = nums;
+    return st;
+  };
+  check(shot(true, false, "shown"), "74HC00 HDR1x8 footprint+spec");
+  check(shot(false, true, "shown"), "74HC00 HDR1x8 footprint+legend");
+  check(shot(true, true, "hidden"), "74HC00 HDR1x8 all-on numbers hidden");
+  check(shot(false, false, "hidden"), "74HC00 HDR1x8 footprint only");
 });
 
 await test("bug fix: image packages rotate through the one body-bottom anchor — no crossed bands, one Pin 0 (2026-12-24)", () => {
