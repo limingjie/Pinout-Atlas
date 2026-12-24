@@ -1816,6 +1816,56 @@ give reasonable defaults."
   already surfaced pre-fix via its hand-rolled pair, which
   is why the helper follows that existing idiom.
 
+## Library Tier 1: logic, drivers, interface, power, memory/sensing — 32 new parts (2026-12-24, Mingjie 15:54)
+
+- The Library gains 32 curated parts (61 -> 93), all built through
+  the state -> JSON canonical pipeline: Logic x14 (CD4511, CD4021,
+  CD4094, CD4046, CD4060, CD4070 in logic/cd4000; 74HC85, 74HC157,
+  74HC161, 74HC373, 74HC374, 74HC125, 74HC02, 74HC27 in
+  logic/74xx), Drivers x4 (ULN2003A, L293D, MAX7219, PC817),
+  Interface x6 (CH340G, CH340C, MAX232, MAX485, PCF8574, CP2102),
+  Power x4 (7805, LM317, AMS1117, TL431), Memory/sensing x4
+  (AT24C256, DS3231, ADS1115, INA219).
+- Four new library categories (the category-freeze exception
+  library/README.md requires): `driver` (darlington / motor /
+  display / optocoupler families), `interface` (usb-uart / rs232 /
+  rs485 / i2c), `power` (regulator / reference) and `memory`
+  (eeprom). DS3231 / ADS1115 / INA219 stay in the existing `analog`
+  category (rtc / adc / sense families). tests/packages.mjs frozen
+  category list and library/README.md follow.
+- Five pure catalogue additions in js/data.js, following the
+  existing package patterns (no renderer/editor logic changes):
+  DIP-4 (PC817), SOP-16W (DS3231's 300-mil SOIC-16), SOT-23-8
+  (INA219 DDF), TO-220-3 and TO-92-3 (SOT-style two-band forms
+  mirroring SOT-23-3: pins 1-2 on one band, pin 3 on the other, so
+  the datasheet front view reads pin 1 at the left of the pin
+  row). Package count 70 -> 75.
+- Package forms follow the manufacturer datasheets where they
+  differ from the original brief: MAX7219 ships as DIP-24N (ADI:
+  24-lead narrow plastic DIP), DS3231 as SOP-16W (ADI: 16-lead SO,
+  300-mil), and PCF8574 as DIP-16 (TI SCPS068K DW-or-N pin table:
+  pins 1-16 with no NC pins; the 20-pin forms are TSSOP/SSOP/QFN
+  variants with NC pins).
+- Pin data comes from the manufacturers' datasheets only: TI for
+  the CD4000 / 74HC logic (74HC85 from the Nexperia datasheet),
+  ULN2003A, L293D, PCF8574, MAX232, TL431, LM317, ADS1115, INA219
+  and the ua7805; ADI for MAX7219, DS3231 and MAX485; WCH CH340DS1
+  for CH340G/C; Silicon Labs for CP2102 (QFN-28, exposed pad =
+  GND Pin 0); Sharp for PC817; Microchip doc0670 for AT24C256
+  (pin 3 is NC — the 256K part has only A0/A1); Advanced
+  Monolithic Systems for AMS1117 (SOT-223 tab = VOUT, pin 4).
+- Marking direction: DIP parts verified by rendered-SVG check
+  (notch arc on the body top edge, pin 1 top-left, pin N
+  top-right) 18/18; the other two-band forms (SOP-16, SOP-16W,
+  MSOP-10, SOT-223, SOT-23-8, TO-220-3, TO-92-3) verified by the
+  same pin-position check on the rendered chart (pin 1 top of the
+  left band, pin N top of the right band — the renderer's
+  construction from the datasheet top/front view, where pin 1
+  sits at the left of the pin row); CP2102's QFN pin 1 follows
+  the catalogue QFN construction with the GND exposed pad as
+  Pin 0. Power/ground pins spot-checked against every datasheet
+  (all 32 parts, see the ship report).
+
 ## Audit Batch B #4: SVG upload preserves what validates, warns about the rest (2026-12-24)
 
 - The upload sanitizer (js/editor/image.js) used to strip
