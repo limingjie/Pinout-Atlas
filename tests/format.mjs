@@ -842,8 +842,11 @@ await test("side capability correction: impossible stored sides load corrected (
   assert.equal(renderSVG(dipTop), renderSVG(dip),
     "DIP-14: the corrected state renders byte-identical to the default state");
   const dipTB = canonicalizeState({ ...structuredClone(dip), orient: 2, sides: ["top", "bottom"] });
-  assert.deepEqual(dipTB.sides, ["top", "bottom"],
-    "DIP-14 at 180°: Top/Bottom is the offered pair there and is kept");
+  assert.equal(dipTB.sides, undefined,
+    "DIP-14 at 180°: a stored Top/Bottom list names chart sides — under the part-frame selection (2026-12-24 unification) a DIP's only edges are Left/Right, so it corrects to the default");
+  assert.equal(renderSVG(dipTB),
+    renderSVG(canonicalizeState({ ...structuredClone(dip), orient: 2 })),
+    "DIP-14 at 180°: the corrected state renders byte-identical to the default state (the pair is locked on either way)");
   const dipLT = canonicalizeState({ ...structuredClone(dip), sides: ["left", "top"] });
   assert.deepEqual(dipLT.sides, ["left"],
     "DIP-14 at 90°: a mixed list keeps only the offered side");
@@ -864,8 +867,8 @@ await test("side capability correction: impossible stored sides load corrected (
   switched.pkg = "DIP-14"; delete switched.pkgCustom;
   switched.orient = 0; switched.sides = ["top", "left", "right", "bottom"];
   rederiveSides(switched);
-  assert.deepEqual(switched.sides, ["top", "bottom"],
-    "rederive: quad -> DIP at 0° keeps only the DIP's offered pair (Top/Bottom)");
+  assert.equal(switched.sides, undefined,
+    "rederive: quad -> DIP keeps the DIP's part-frame pair (Left/Right), which is the default — stored as absence (the chart pair Top/Bottom at 0° is those same edges turned, via selSidesOf)");
 });
 
 await test("bundle: Keep Ratio — default on, coercion, JSON + codec slot 27, ratioCapable verdicts", () => {

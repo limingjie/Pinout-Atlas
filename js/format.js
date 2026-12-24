@@ -77,21 +77,27 @@ export const quadBodyLW = (pkg, pkgCustom) => {
 // pick, and anything else corrects to the default (right) pick —
 // which is exactly what the pre-correction code rendered for
 // such a list anyway (pkgOf's flip1 honours only the exact
-// ["left"] form). A two-side package offers its inline pair —
-// { left, right } at the 90°/270° steps, { top, bottom } at
-// 0°/180° (orientOf's flat parity) — and a stored list is
+// ["left"] form). A stored selection names the PART's edges
+// (the frame note at selSidesOf in model.js), so a two-side
+// package offers its part-frame pair { left, right } at EVERY
+// step — rotation maps the pair onto the chart's { top, bottom }
+// at 0°/180° inside selSidesOf — and a stored list is
 // intersected with that pair; an empty intersection corrects to
-// the class default (absence). selSidesOf's clamp, pair fallback
-// and locked-on union already rendered every such state exactly
-// as the corrected one renders, so the correction changes the
-// stored field, never the chart.
+// the class default (absence). Lists written before the frame
+// unification named chart sides at turned steps: for a two-side
+// part they intersect away to the same absence the locked-on
+// pair renders, and selSidesOf's clamp, pair fallback and
+// locked-on union render every remaining state exactly as the
+// corrected one renders, so the correction changes the stored
+// field, never the chart. (The step argument is retained for
+// the callers' storage convention in sidesToStore; the pair no
+// longer depends on it.)
 export function correctSidesSelection(pkg, pkgCustom, step, keep) {
   if (pkg === "Custom" && pkgCustom?.type === "IMG") return keep;
   if (isQuadPkg(pkg, pkgCustom)) return keep;
   if (pkg === "Custom" && pkgCustom?.header?.rows === 1)
     return keep.length === 1 && keep[0] === "left" ? ["left"] : [];
-  const pair = step % 2 === 1 ? ["left", "right"] : ["top", "bottom"];
-  return keep.filter(k => pair.includes(k));
+  return keep.filter(k => k === "left" || k === "right");
 }
 // The canonical storage convention for a (corrected) selection:
 // the class default is stored as ABSENCE — all four sides for a

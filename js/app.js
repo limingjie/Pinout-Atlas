@@ -1,5 +1,5 @@
 import { DEFAULT_SETS, LEAD_COLORS, MARKING_COLORS, PKG_COLORS, blankPart, epOf, fallbackSet, pkgById, pkgPinCount } from "./data.js";
-import { SIDE_KEYS, bodyDimsOf, defaultSidesOf, orientDefault, orientOf, selSidesOf, sideCapability } from "./model.js";
+import { SIDE_KEYS, bodyDimsOf, defaultSidesOf, orientDefault, orientOf, rotateSideKeys, selSidesOf, sideCapability } from "./model.js";
 import { DEFAULT_SPACING, canonicalizeState, migrateLegacyState, parseNumText, stepNumText } from "./format.js";
 import { decodeState } from "./codec.js";
 import { pkgOf, renderPackagePreview, renderSVG } from "./render.js";
@@ -487,9 +487,11 @@ function syncRemapControl() {
 //   of Left/Right; T/B disabled) — the pick names the strip edge
 //   the row sits on IN THE PART'S OWN FRAME, and the degree list
 //   turns the part, pick included, like any two-side part.
-// Toggling an edge writes state.sides (canonical order; the
-// class default — { left, right }, or all four for a
-// square-family quad — stored as the field's absence) and clears the
+// Toggling an edge writes state.sides (PART frame — the stored
+// selection names the part's edges and turns with it, see
+// selSidesOf in model.js; canonical order; the class default —
+// { left, right }, or all four for a square-family quad — stored
+// as the field's absence) and clears the
 // sideOrder4 drag overrides made under the old selection. The
 // last selected side cannot be switched off. Orientation writes
 // state.orient (class default stored as absence) and clears BOTH
@@ -613,10 +615,16 @@ $("sideSel").addEventListener("click", e => {
     return;
   }
   const pkg = pkgOf(state);
-  const sel = new Set(selSidesOf(state, pkg));
+  const sel = new Set(selSidesOf(state, pkg)); // chart frame
   if (sel.has(key)) { if (sel.size === 1) return; sel.delete(key); }
   else sel.add(key);
-  const ordered = SIDE_KEYS.filter(k => sel.has(k));
+  // state.sides is stored in the PART frame (the frame note at
+  // selSidesOf in model.js): the cross names chart edges, so the
+  // pick is turned back by the orientation's k before storing —
+  // the side the user picked is an edge of the part and turns
+  // with it.
+  const partSel = rotateSideKeys(sel, -orientOf(pkg, state).k);
+  const ordered = SIDE_KEYS.filter(k => partSel.has(k));
   if (ordered.join() === defaultSidesOf(pkg, state).join()) delete state.sides;
   else state.sides = ordered;
   delete state.sideOrder4;

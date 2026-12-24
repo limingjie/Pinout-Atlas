@@ -3,7 +3,7 @@ import { brandWidth } from "../js/brand.js";
 // One of the per-area suites imported by tests/run.mjs
 // (repo-structure Phase 3: tests moved verbatim from the
 // single-file suite, in their original relative order).
-import { assert, fs, PACKAGES, DEFAULT_SETS, blankPart, pkgById, activePins, chartSides, chartBands, physicalBands, SIDE_KEYS, effGap, gapMM, lineHeightPt, pairPitchPt, gapKFor, orientOf, orientDefault, selSidesOf, sideCapability, canonicalizeState, toJsonV1, jsonV1Text, parseJsonV1, fromJsonV1, renderSVG, renderPackagePreview, footprintBox, pkgOf, editorSides, editorBands, esc, slug, pack, unpack, encodeState, decodeState, THEMES, themeSetColor, contrast, GENERIC_EXAMPLE, LIBRARY_INDEX, CATALOGUE, byPart, EDITOR_FILES, editorSource, test, blocks } from "./harness.mjs";
+import { assert, fs, PACKAGES, DEFAULT_SETS, blankPart, pkgById, activePins, chartSides, chartBands, physicalBands, rotateSides, twoBandSides, SIDE_KEYS, effGap, gapMM, lineHeightPt, pairPitchPt, gapKFor, orientOf, orientDefault, selSidesOf, sideCapability, canonicalizeState, toJsonV1, jsonV1Text, parseJsonV1, fromJsonV1, renderSVG, renderPackagePreview, footprintBox, pkgOf, editorSides, editorBands, esc, slug, pack, unpack, encodeState, decodeState, THEMES, themeSetColor, contrast, GENERIC_EXAMPLE, LIBRARY_INDEX, CATALOGUE, byPart, EDITOR_FILES, editorSource, test, blocks } from "./harness.mjs";
 
 await test("library parts + generic example canonicalize and render both views", () => {
   for (const part of [...CATALOGUE, GENERIC_EXAMPLE]) {
@@ -3087,6 +3087,105 @@ await test("bug fix: image packages rotate through the one body-bottom anchor �
       }
     }
   }
+});
+
+await test("unification: the side selection is part-frame — every side rotates with the package (2026-12-24)", () => {
+  // Mingjie 2026-12-24 09:46 (ESP32 + Pico screenshots): "Every
+  // side should rotate with the package, the sides control
+  // should also reflect it. It works well in the 4 sides
+  // packages, at least the pins. Unify the logic and fix it."
+  // Root cause: the assignment turned (rotateSides in
+  // chartBands) but selSidesOf returned the stored selection
+  // unturned, so the fanout ran under the CLASSIC frame's
+  // selection at every step — an image part's turned edge, when
+  // the stored list did not name the chart side it landed on,
+  // fanned its pins into a neighbouring band (Pico at 0°: its
+  // right edge [40..21] rode to the chart top, then fanned into
+  // the left band; the control lit the unrotated L/B/R). The
+  // fix: state.sides is a PART-frame selection and selSidesOf —
+  // the one frame change, shared by every package kind — turns
+  // it by the orientation's k (rotateSideKeys, the side-key
+  // cycle of rotateSides); the editor's toggle handler turns a
+  // chart-frame pick back before storing.
+  const modelSrc = fs.readFileSync(new URL("../js/model.js", import.meta.url), "utf8");
+  const selBody = modelSrc.slice(modelSrc.indexOf("export function selSidesOf"),
+    modelSrc.indexOf("export function sideCapability"));
+  assert(selBody.includes("rotateSideKeys(sel, o.k)"),
+    "selSidesOf turns the stored selection by the orientation's k — the one frame change");
+  assert(editorSource().includes("rotateSideKeys(sel, -orientOf(pkg, state).k)"),
+    "the sides toggle handler turns the chart-frame pick back to the part frame before storing");
+  // The invariant, independent of the implementation: for every
+  // library part, the numbered bands at any (non-diamond) step
+  // are the classic pose's bands turned by that step's k — the
+  // classic chart turned, nothing fanned, nothing left behind.
+  // Pin 0 is stripped from the comparison: it is a centre pad,
+  // seated by the bottom-band rule in the chart frame (pinned
+  // by the EP tests), not an edge pin.
+  const nums = bands => Object.fromEntries(SIDE_KEYS.map(k =>
+    [k, (bands?.[k] || []).map(p => p.n).filter(n => n !== 0)]));
+  const checkTurns = (st0, label) => {
+    const pkg = pkgOf(st0);
+    const numbered = activePins(st0).filter(p => p.n !== 0);
+    const quad = pkg.sides === 4;
+    const classicStep = quad ? 2 : 1; // k = 0 for both classes
+    const defStep = quad ? 0 : 1;
+    const cst = structuredClone(st0);
+    if (classicStep === defStep) delete cst.orient; else cst.orient = classicStep;
+    const bandsAt = st => {
+      const cb = chartBands(pkg, numbered, st);
+      if (cb) return cb;
+      const tb = twoBandSides(pkg, numbered, st); // the classic two-band path
+      return { top: [], left: tb.left, right: tb.right, bottom: [] };
+    };
+    const ref = nums(bandsAt(cst));
+    for (let s = 0; s < (quad ? 8 : 4); s++) {
+      const st = structuredClone(st0);
+      if (s === defStep) delete st.orient; else st.orient = s;
+      const o = orientOf(pkg, st);
+      if (o.family === "diamond") continue; // the forced two-band world
+      const bands = bandsAt(st);
+      assert.deepEqual(nums(bands), rotateSides(ref, o.k),
+        `${label} step ${s}: bands are the classic bands turned by k=${o.k}`);
+      // Control agreement: every side carrying pins is in the
+      // effective (chart-frame) selection the control reads.
+      const sel = selSidesOf(st, pkg);
+      for (const k of SIDE_KEYS)
+        if (bands[k].some(p => p.n !== 0))
+          assert(sel.has(k), `${label} step ${s}: control selects the pinned ${k} side`);
+    }
+  };
+  for (const raw of CATALOGUE) checkTurns(canonicalizeState(structuredClone(raw)), raw.part);
+  // A DESELECTED part edge follows the part too: the fanout it
+  // causes at the classic pose turns with everything else.
+  const picoNoBottom = canonicalizeState(structuredClone(byPart("Raspberry Pi Pico")));
+  picoNoBottom.sides = ["left", "right", "top"]; // the debug edge deselected
+  checkTurns(picoNoBottom, "Pico (bottom deselected)");
+  const espNoRight = canonicalizeState(structuredClone(byPart("ESP32-WROOM-32")));
+  espNoRight.sides = ["left", "bottom"]; // the right edge deselected
+  checkTurns(espNoRight, "ESP32 (right deselected)");
+  // The screenshot states, concretely (Pico at 0°, k=3): the
+  // part's right edge [40..21] sits on the chart top, its bottom
+  // edge (debug 43,42,41) on the chart right, its left edge on
+  // the chart bottom — and the control says so.
+  const pico = canonicalizeState(structuredClone(byPart("Raspberry Pi Pico")));
+  const picoNum = activePins(pico).filter(p => p.n !== 0);
+  const p0 = chartBands(pkgOf(pico), picoNum, { ...pico, orient: 0 });
+  assert.deepEqual(p0.top.map(p => p.n), Array.from({ length: 20 }, (_, i) => 40 - i),
+    "Pico 0°: top band is the part's right edge, turned");
+  assert.deepEqual(p0.right.map(p => p.n), [43, 42, 41],
+    "Pico 0°: the debug pins sit on the chart right, turned from the bottom edge");
+  assert.deepEqual(p0.bottom.map(p => p.n), Array.from({ length: 20 }, (_, i) => i + 1),
+    "Pico 0°: bottom band is the part's left edge, turned");
+  assert.deepEqual(p0.left, [], "Pico 0°: no band is fanned into the left");
+  assert.deepEqual([...selSidesOf({ ...pico, orient: 0 }, pkgOf(pico))], ["top", "right", "bottom"],
+    "Pico 0°: the effective selection the control reads is the turned { top, right, bottom }");
+  const esp = canonicalizeState(structuredClone(byPart("ESP32-WROOM-32")));
+  const espNum = activePins(esp).filter(p => p.n !== 0);
+  const e0 = chartBands(pkgOf(esp), espNum, { ...esp, orient: 0 });
+  assert.deepEqual(e0.top.map(p => p.n), Array.from({ length: 14 }, (_, i) => 38 - i),
+    "ESP32 0°: top band is the part's right edge, turned");
+  assert.deepEqual(e0.bottom.map(p => p.n), [0, ...Array.from({ length: 14 }, (_, i) => i + 1)],
+    "ESP32 0°: bottom band is the part's left edge, with Pin 0 seated by the bottom-band rule");
 });
 
 await test("bundle: Keep Ratio — true body geometry; OFF is the stack body; incapable parts identical", () => {

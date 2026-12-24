@@ -115,6 +115,27 @@ export function chartSides(pkg, numbered, sideOrder) {
 // because the renderer and editor only leave the two-band path
 // when the selection differs from { left, right }.
 //
+// THE SELECTION'S FRAME (2026-12-24 unification, Mingjie: "Every
+// side should rotate with the package, the sides control should
+// also reflect it"): state.sides names the PART's edges — the
+// same edges the stored sidePins4 assignment names — never chart
+// edges. selSidesOf is the ONE place the frame changes: it turns
+// the stored selection by the orientation's k (rotateSideKeys,
+// the side-key cycle rotateSides applies to the band lists), so
+// every consumer downstream — the fanout in chartBands, the
+// sides control, the Pins editor's group logic — works in the
+// chart frame, in agreement with the turned chart. Before this,
+// selSidesOf returned the stored list unturned: the assignment
+// rotated but the selection stayed behind, so at a turned step
+// an image part's pins fanned off the edges the turn had carried
+// them to (the ESP32/Pico screenshots of 2026-12-24 09:46) and
+// the control lit the unrotated sides. Known packages masked it
+// (their pinned sides are locked on, so the union below rebuilt
+// the chart-frame selection either way); image parts, whose
+// deselection is real, showed it in full. The 1-row header's
+// stored ["left"] is not a selection but the part-frame PICK —
+// returned unturned, as before.
+//
 // Every pin has a PHYSICAL side: for perimeter (quad) packages the
 // edge its number falls on; for Custom parts the pkgCustom
 // .sidePins4 lists; for sidePins parts the left/right lists; for
@@ -127,7 +148,9 @@ export function chartSides(pkg, numbered, sideOrder) {
 export const SIDE_KEYS = ["top", "left", "right", "bottom"];
 export const SIDE_BITS = { top: 1, left: 2, right: 4, bottom: 8 };
 // The DEFAULT selection — what an absent state.sides means for a
-// package, in canonical SIDE_KEYS order. Mingjie's ruling
+// package, in canonical SIDE_KEYS order, in the PART frame like
+// every stored selection (selSidesOf turns it with the rest).
+// Mingjie's ruling
 // (2026-12-23, on the rollout STM32 screenshot): a four-side part
 // presented on two sides "is not 4 sides" — its deselected pins
 // fan out through 45° diagonal leaders that cross (240 crossings
@@ -147,22 +170,28 @@ export function defaultSidesOf(pkg, state) {
   return ["left", "right"];
 }
 export function selSidesOf(state, pkg) {
+  const o = orientOf(pkg, state);
   const s = new Set(Array.isArray(state?.sides)
     ? state.sides.filter(k => SIDE_KEYS.includes(k)) : []);
   let sel = s.size ? s : new Set(defaultSidesOf(pkg, state));
+  // Part frame -> chart frame (the frame note above): the
+  // stored selection turns by the same k as the assignment.
+  // The 1-row header's pick is exempt — it is not a selection.
+  if (pkg?.header?.rows !== 1) sel = rotateSideKeys(sel, o.k);
   // A two-side style's selection can only ever name its own
-  // sides (2026-12-24 framing): sides live in the part's frame
-  // and rotation maps them to chart sides, so the selectable
-  // pair is { left, right } at 90°/270° and { top, bottom } at
-  // 0°/180° — a stored selection naming any other chart side is
-  // clamped to the pair (never a phantom side). Quad packages
-  // and image parts (user-defined sides) are not clamped; a
-  // 2-row header's columns are a two-side pair like any other
-  // and clamp the same way, while a 1-row header is not clamped
-  // (its stored selection is the part-frame single-side pick,
-  // not a chart-side selection).
+  // sides: turned into the chart frame, its part-frame pair
+  // { left, right } lands on the chart pair — { left, right }
+  // at 90°/270°, { top, bottom } at 0°/180° — and the turned
+  // selection is clamped to that pair (never a phantom side).
+  // After the turn a well-formed selection already sits inside
+  // the pair; the clamp + fallback remain the net for stored
+  // lists written before the frame unification, which named
+  // chart sides directly. Quad packages and image parts
+  // (user-defined sides) are not clamped; a 2-row header's
+  // columns are a two-side pair like any other and clamp the
+  // same way.
   if (pkg && !(pkg.sides === 4) && !pkg.img && pkg.header?.rows !== 1) {
-    const pair = orientOf(pkg, state).k % 2 ? ["top", "bottom"] : ["left", "right"];
+    const pair = o.k % 2 ? ["top", "bottom"] : ["left", "right"];
     const clamped = new Set([...sel].filter(k => pair.includes(k)));
     sel = clamped.size ? clamped : new Set(pair);
   }
@@ -173,16 +202,37 @@ export function selSidesOf(state, pkg) {
   // deselection of a pinned side migrates in effect to that
   // side selected — the part never enters the deselected-side
   // diagonal-fanout state. Side DESELECTION is an image-package
-  // freedom only: an image part's selection is returned as
-  // stored, pinned sides included or not.
+  // freedom only: an image part's (turned) selection is returned
+  // as stored, pinned sides included or not.
   if (pkg && !pkg.img) {
     const numbered = (state?.pins || []).filter(p => p.n !== 0);
     if (numbered.length) {
-      const o = orientOf(pkg, state);
       const chart = o.k ? rotateSides(physicalBands(pkg, numbered), o.k)
         : physicalBands(pkg, numbered);
       for (const k of SIDE_KEYS) if (chart[k].length) sel.add(k);
     }
+  }
+  return sel;
+}
+// The effective selection in the PART frame: the stored (or
+// default) selection with the same locked-on union selSidesOf
+// applies, read on the unturned assignment — every part edge
+// carrying pins is selected, for known packages. chartBands
+// runs its fanout under THIS set, in the part frame, and turns
+// the finished bands by k: assignment, selection and fanout
+// all live in the part's frame and the rotation is applied
+// once, to the result — so a turned chart is the classic chart
+// turned, fanout included. (selSidesOf above is the same
+// effective selection turned into the chart frame, with the
+// two-side clamp; the two are kept in step by this shared
+// rule, each stated in its own frame.)
+export function partSelOf(state, pkg, numbered) {
+  const s = new Set(Array.isArray(state?.sides)
+    ? state.sides.filter(k => SIDE_KEYS.includes(k)) : []);
+  const sel = s.size ? s : new Set(defaultSidesOf(pkg, state));
+  if (pkg && !pkg.img && numbered?.length) {
+    const phys = physicalBands(pkg, numbered);
+    for (const k of SIDE_KEYS) if (phys[k].length) sel.add(k);
   }
   return sel;
 }
@@ -467,6 +517,25 @@ export function orientDefault(pkg) {
 // lands on the top-right corner) and the right edge [8,7,6,5]
 // becomes the bottom band [5,6,7,8].
 const revList = a => [...a].reverse();
+// The side-key companion of rotateSides: a side key turned by k
+// quarter turns CLOCKWISE names the chart side that edge sits on
+// — the same cycle rotateSides applies to the band lists (one
+// turn: the top edge's pins land on the right, so top -> right
+// -> bottom -> left -> top). selSidesOf turns the stored
+// part-frame selection through this; the editor's toggle handler
+// turns a chart-frame pick back through it (negative k).
+const SIDE_CYCLE = ["top", "right", "bottom", "left"];
+export function rotateSideKeys(sel, k) {
+  const t = ((k % 4) + 4) % 4;
+  const turned = new Set();
+  for (const key of sel) {
+    const i = SIDE_CYCLE.indexOf(key);
+    turned.add(i < 0 ? key : SIDE_CYCLE[(i + t) % 4]);
+  }
+  // Canonical SIDE_KEYS order, like every other selection set
+  // in the model — consumers compare and store by iteration.
+  return new Set(SIDE_KEYS.filter(key => turned.has(key)));
+}
 export function rotateSides(P, k) {
   let out = P;
   for (let i = 0; i < (((k % 4) + 4) % 4); i++)
@@ -540,6 +609,10 @@ export function chartBands(pkg, numbered, state) {
     physical = { top: [], left: cs.left.filter(Boolean),
                  right: cs.right.filter(Boolean), bottom: [] };
   }
+  // The part-frame assignment, kept unturned for the fanout
+  // below (the chart-frame copy drives the sideOrder4 guard
+  // and the 1-row header branch, which name chart edges).
+  const physicalPart = physical;
   if (o.k) physical = rotateSides(physical, o.k);
   // Bottom-band rule (Mingjie 2026-12-24): "The EP pad is always
   // placed on bottom, if the IC has bottom pins, place it on the
@@ -589,10 +662,21 @@ export function chartBands(pkg, numbered, state) {
   const sel = selSidesOf(state, pkg);
   const stored = Array.isArray(state?.sides) && state.sides.length > 0;
   const capable = pkg.sides === 4 || !!pkg.sidePins4;
-  const fanSel = stored || capable ? sel : new Set(SIDE_KEYS);
+  // The fanout runs in the PART frame, under the part-frame
+  // effective selection (partSelOf — selSidesOf's union rule in
+  // its own frame), and the finished bands are turned by k:
+  // one rotation, applied once, to the result. Running the
+  // fanout on the turned assignment instead put a fanned block
+  // at the head of its band in the turned pose where the
+  // classic chart turned carries it to the band's tail (the
+  // block rule reads band order, and a quarter turn reverses
+  // some bands' reading direction) — the same class of
+  // incoherence as the unturned selection, one level down.
+  const fanSel = stored || capable ? partSelOf(state, pkg, numbered)
+    : new Set(SIDE_KEYS);
   const forced = o.family === "square" || o.k > 0;
   if (!forced && isLRSelection(sel)) return null;
-  return withEP(fanoutBands(physical, fanSel));
+  return withEP(rotateSides(fanoutBands(physicalPart, fanSel), o.k));
 }
 // Effective gap before a pin: package built-in rows + user gap.
 // Effective gap before a pin: the editor shows ONE total per pin.
