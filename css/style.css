@@ -483,7 +483,7 @@ details.step>*:last-child{margin-bottom:0!important}
    summary chip, expanded = controls (never both: chips duplicate the
    expanded content). Share Copy Editor Link lives inside the section; collapsed Share shows a summary chip.
    Info icon (floating popup, never inline) + chevron always, same spot. */
-details.step summary .stepTitle{flex:none}
+details.step summary .stepTitle{flex:none;margin-right:auto}
 .hdrOpts,.hdrSummary{margin-left:auto;display:none;align-items:center;gap:7px;font-weight:400;min-width:0}
 details.step[open] .hdrOpts,details.step:not([open]) .hdrSummary{display:flex}
 .hdrOpts .togWrap{margin:0;font-size:12px;white-space:nowrap;gap:5px;height:24px;display:inline-flex;align-items:center}
@@ -530,7 +530,6 @@ details.step[open] .hdrOpts,details.step:not([open]) .hdrSummary{display:flex}
 .infoBtn{width:24px;height:24px;min-width:24px;border-radius:50%;
   color:var(--muted);display:grid;place-items:center;font:italic 12px Georgia,serif;padding:0;flex:none}
 .infoBtn:hover,.infoBtn[aria-expanded="true"]{color:var(--accent);border-color:var(--accent);background:var(--card)}
-details.step[open] summary:not(:has(.hdrOpts)) .infoBtn{margin-left:auto}
 details.step summary{min-height:24px}
 .chev{color:var(--muted);font-size:11px;flex:none;height:24px;display:grid;place-items:center}
 details.step:not([open]) .chev{transform:rotate(-90deg)}
@@ -841,9 +840,9 @@ button.tog:disabled{opacity:.45;cursor:not-allowed}
 .layoutChart.narrow #pinoutSec .capTxt{display:none}
 /* Pinout block (2026-12-24, Mingjie 09:18): the "Pinout" label is a
    left rail, vertically centred; the block's own switches sit in
-   TWO columns on the right with full, clear labels — Show Pin
-   Numbers / Show Pin Bands today; Keep Body Ratio joins the same
-   grid as its third cell. The switches leave the absolute bar placement of the
+   TWO columns on the right with full, clear labels — Show Numbers /
+   Show Pin Bands today; Keep Body Ratio joins the same grid as its
+   third cell. The switches leave the absolute bar placement of the
    other Layout blocks: static flex items inside their grid cell,
    label on the left, switch at the cell's right edge, so the two
    switch columns align. Same button.tog construction and wiring;
