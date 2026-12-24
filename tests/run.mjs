@@ -2451,11 +2451,19 @@ await test("bundle: unified popups — one shell, labels everywhere, one selecti
 await test("bundle: unified dropdown handle — one spec in all popups", () => {
   const js = fs.readFileSync(new URL("../js/app.js", import.meta.url), "utf8");
   const css = fs.readFileSync(new URL("../css/style.css", import.meta.url), "utf8");
-  // one chevron source: 14x14, path M5 9l7 7 7-7, stroke currentColor
-  // (the handle paints it var(--muted)); no hard-coded grey left in js
-  assert(js.includes('stroke="currentColor"') && js.includes('d="M5 9l7 7 7-7"') &&
-    !js.includes('stroke="#7a8a99"'),
-    "DD_SVG: 14x14 chevron, stroke currentColor");
+  // one chevron source (audit #15): the shape is defined exactly
+  // once, as #ddChevPath in index.html; DD_SVG and all nine static
+  // .ddSvg instances draw it via <use>. DD_SVG keeps stroke
+  // currentColor (the handle paints it var(--muted)); the path data
+  // itself appears nowhere in js and only at the definition in html
+  const html = fs.readFileSync(new URL("../index.html", import.meta.url), "utf8");
+  assert(js.includes('stroke="currentColor"') && js.includes('<use href="#ddChevPath"/>') &&
+    !js.includes('d="M5 9l7 7 7-7"') && !js.includes('stroke="#7a8a99"') &&
+    html.includes('<path id="ddChevPath" d="M5 9l7 7 7-7"/>') &&
+    html.split('d="M5 9l7 7 7-7"').length - 1 === 1 &&
+    html.split('<use href="#ddChevPath"/>').length - 1 === 9 &&
+    js.split('<use href="#ddChevPath"/>').length - 1 === 1,
+    "DD_SVG: 14x14 chevron via the one #ddChevPath definition, stroke currentColor");
   // one handle: 24px zone (--ctlZone), full height (stretch),
   // 1px var(--line) divider, muted chevron
   assert(css.includes("--ctlZone:24px") &&

@@ -6,7 +6,7 @@ import { THEMES } from "./themes.js";
 import { brandGroup, brandStackedGroup, brandStackW, brandStackH, brandWidth } from "./brand.js";
 
 const $ = id => document.getElementById(id);
-const DD_SVG = `<svg class="ddSvg" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 9l7 7 7-7"/></svg>`;
+const DD_SVG = `<svg class="ddSvg" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#ddChevPath"/></svg>`;
 /* Unified controls v9: [value | stacked +/- | unit]. Stack hidden
    idle, instant on hover/focus; buttons step the input itself and
    fire input/change so existing listeners update the chart live.
