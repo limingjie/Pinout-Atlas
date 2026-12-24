@@ -1820,10 +1820,12 @@ await test("bundle: Image package type + built-in gaps surface in the editor", (
   const js = fs.readFileSync(new URL("../js/app.js", import.meta.url), "utf8");
   const html = fs.readFileSync(new URL("../index.html", import.meta.url), "utf8");
   const rend = fs.readFileSync(new URL("../js/render.js", import.meta.url), "utf8");
-  // (A) Image is a package TYPE whose only variant is Custom
-  assert(js.includes('"Header", "Image"') && js.includes('type === "Image"') &&
-    js.includes('IMG:"Image"') && js.includes('Image:"IMG"') &&
-    js.includes("IMG:{bodyW:50,bodyL:70,span:50"), "Image type plumbing (list, variants, maps, auto family)");
+  // (A) Image is a package branch whose only variant is Custom
+  // (taxonomy layer 2026-12-23: engineType() reports "Image" for
+  // the branch; the shape/seed maps translate it to the IMG shape)
+  assert(js.includes('["Image", "image"]') && js.includes('pkgBranch === "image"') &&
+    js.includes('engineType()') && js.includes('Image:"IMG"') &&
+    js.includes("IMG:{bodyW:50,bodyL:70,span:50"), "Image type plumbing (branch, variants, maps, auto family)");
   assert(rend.includes('const isImg = state.pkg === "Custom" && state.pkgCustom?.type === "IMG"') &&
     rend.includes("const imgK = isImg ? (LINE_H + 16) / Math.max(state.pkgCustom.pitch") &&
     rend.includes("const pkgW = isImg ? state.pkgCustom.bodyW * imgK") &&
@@ -2031,8 +2033,10 @@ await test("bundle: header fields show ONLY for Header packages", () => {
   assert(sync.indexOf("state.pkgCustom.type !== shape") > -1 &&
     sync.indexOf("state.pkgCustom.type !== shape") < sync.indexOf("const isHdr"),
     "shape conversion runs before the isHdr decision in syncCustomPkg");
-  // headerCfg visibility itself stays gated on Custom + HDR + header data
-  assert(js.includes('$("headerCfg").hidden = !(state.pkg === "Custom" && state.pkgCustom?.type === "HDR" && h);'),
+  // headerCfg visibility itself stays gated on Custom + HDR + header
+  // data (plus the USB placeholder override: USB hides the groups)
+  assert(js.includes('$("headerCfg").hidden = usbActive() ||') &&
+    js.includes('!(state.pkg === "Custom" && state.pkgCustom?.type === "HDR" && h);'),
     "headerCfg gated on Custom/HDR only");
   // Image custom uses the standard grouped fields (not header fields):
   // syncCustomPkg hides customPkg only for HDR, and IMG has a CP_FAMILY
@@ -2044,11 +2048,17 @@ await test("bundle: simplified header config (squeezed row, one Pins group, deri
   const html = fs.readFileSync(new URL("../index.html", import.meta.url), "utf8");
   const js = fs.readFileSync(new URL("../js/app.js", import.meta.url), "utf8");
   const css = fs.readFileSync(new URL("../css/style.css", import.meta.url), "utf8");
-  // Squeezed top row (layout D): Kind select + labels live in the
-  // Package row; 88 / 92 / rest columns so nothing truncates.
-  assert(html.includes('id="hdrKindSel"') && html.includes('id="hdrTopLabels"') &&
-    css.includes("#pkgRow.hdrMode .pkgSeg{grid-template-columns:88px 92px minmax(0,1fr)}"),
-    "squeezed Type/Kind/Package row with labels on top");
+  // Unified Package row (2026-12-23 taxonomy bundle): the row is a
+  // .customRow in the panel's one labelled-row grammar — the middle
+  // label span is #pkgKindLabel, the old #hdrTopLabels strip and
+  // the hdrMode rules are gone, and the Connector template is
+  // 106 / 110 / rest so "Connector" / "Pin Header" never truncate.
+  assert(html.includes('id="hdrKindSel"') && html.includes('id="pkgKindLabel"') &&
+    !html.includes('id="hdrTopLabels"') &&
+    html.includes('class="segRow customRow" id="pkgRow"') &&
+    css.includes("#pkgRow.connMode .pkgSeg{grid-template-columns:106px 110px minmax(0,1fr)}") &&
+    !css.includes(".hdrTopLabels") && !css.includes("#pkgRow.hdrMode"),
+    "unified Type/Family/Package row with labels on top");
   // One Pins group: [1|2] x [N] count cell, Pitch, Lead Size,
   // Numbering segmented under Pins, derived read-only line.
   assert(html.includes('id="hdrCountCell"') && html.includes('id="hdrPerRow"') &&
@@ -2088,6 +2098,56 @@ await test("bundle: simplified header config (squeezed row, one Pins group, deri
   // buildPins died on pin.n — the [1|2] switch needs the null guard.
   assert(js.includes("const once = pins => pins.filter(p => p && !seen.has(p) && seen.add(p));"),
     "pinGroups filters null side slots (1-row header left column)");
+});
+
+await test("bundle: package taxonomy — unified row, type/family layers, DFN family", () => {
+  const js = fs.readFileSync(new URL("../js/app.js", import.meta.url), "utf8");
+  const html = fs.readFileSync(new URL("../index.html", import.meta.url), "utf8");
+  const css = fs.readFileSync(new URL("../css/style.css", import.meta.url), "utf8");
+  // DFN split (2026-12-23): DFN/WSON presets form their own family;
+  // the family list is exactly the ten preset types.
+  for (const id of ["DFN-6", "DFN-8", "DFN-10", "WSON-8"])
+    assert.equal(pkgById(id).type, "DFN", id + " reclassified DFN");
+  assert.deepEqual([...new Set(PACKAGES.map(p => p.type))].sort(),
+    ["DFN", "DIP", "LQFP", "MSOP", "QFN", "SOIC", "SOT", "SSOP", "TQFP", "TSSOP"],
+    "ten package families");
+  assert.deepEqual(PACKAGES.filter(p => p.type === "DFN").map(p => p.id),
+    ["DFN-6", "DFN-8", "DFN-10", "WSON-8"], "DFN family membership");
+  // The split is a family label only: DFN/WSON geometry (2-sided,
+  // inherent EP) is untouched, and a custom seeded from a DFN keeps
+  // the QFN shape it always took (CUSTOM_PKG_TYPES has no DFN).
+  assert.equal(pkgById("DFN-8").sides, 2, "DFN stays 2-sided");
+  assert.equal(pkgById("DFN-8").ep, "inherent", "DFN EP stays inherent");
+  assert.equal((js.match(/DFN:"QFN"/g) || []).length, 2,
+    "shape + seed maps preserve DFN -> QFN custom shape");
+  // Taxonomy layer: three branches over the untouched engine, all
+  // engine reads through engineType(); classification on load.
+  assert(js.includes("const engineType = ()") &&
+    js.includes('pkgBranch === "image" ? "Image"') &&
+    js.includes('pkgBranch === "connector" ? "Header" : pkgFamily') &&
+    js.includes('if (state.pkg === "Custom" && state.pkgCustom?.type === "IMG") pkgBranch = "image"') &&
+    js.includes('connKind = state.pkgCustom.header?.kind === "socket" ? "socket" : "header"'),
+    "branch classification on load + engineType translator");
+  // Middle select: Families for ICs (filtered Package list), Kinds
+  // for Connector (USB placeholder is row-only and disabled).
+  assert(js.includes("function fillMidSel()") &&
+    js.includes('new Option("Pin Header", "header")') &&
+    js.includes('new Option("Pin Socket", "socket")') &&
+    js.includes('new Option("USB", "usb")') &&
+    js.includes('lab.textContent = "Family"') && js.includes('lab.textContent = "Kind"'),
+    "middle select carries Family (ICs) / Kind (Connector)");
+  assert(js.includes("PACKAGES.filter(p => p.type === pkgFamily)"),
+    "Package list filtered to the chosen family");
+  assert(js.includes('new Option("Not designed yet", "")') &&
+    js.includes("sel.disabled = true"),
+    "USB package slot is a disabled placeholder");
+  // One labelled-row grammar: labels above each select, 48px row in
+  // every branch (Playwright-verified), hdrTopLabels gone.
+  assert(html.includes('class="customLabels pkgLabels" id="pkgLabels"') &&
+    html.includes('id="pkgKindLabel"') && !html.includes("hdrTopLabels") &&
+    css.includes(".pkgLabels{grid-template-columns:1fr 1fr 2fr}") &&
+    css.includes("#pkgRow.midOff .pkgSeg{grid-template-columns:1fr 2fr}"),
+    "unified labelled row, per-branch grid templates");
 });
 
 await test("bundle: gap row UI (+ sign, right-edge actions, duplicate), trailing gap, Shift+Enter, cross-side drag", () => {

@@ -2481,11 +2481,24 @@ document.addEventListener("keydown", e => {
 function buildEditor() {
   $("part").value = state.part;
   $("subtitle").value = state.subtitle || "";
-  const curType = state.pkg === "Custom"
-    ? ({SOIC:"SOIC",DIP:"DIP",QFN:"QFN",SOT:"SOT",QFP:"QFP",LQFP:"LQFP",TQFP:"TQFP",HDR:"Header",IMG:"Image"}[state.pkgCustom?.type] || "SOIC")
-    : pkgById(state.pkg).type;
-  $("pkgType").value = curType;
-  fillPkgVariants(curType, state.pkgCustom?.header
+  // Package taxonomy (2026-12-23): classify the loaded state into
+  // a branch — IMG custom -> Image; HDR custom -> Connector (Kind
+  // from the saved header kind); anything else -> ICs with the
+  // preset's family (a Custom keeps the family its shape came
+  // from: the QFP shape serves both QFP families, filed under
+  // LQFP — the shape, not the family, drives its geometry).
+  if (state.pkg === "Custom" && state.pkgCustom?.type === "IMG") pkgBranch = "image";
+  else if (state.pkg === "Custom" && state.pkgCustom?.type === "HDR") {
+    pkgBranch = "connector";
+    connKind = state.pkgCustom.header?.kind === "socket" ? "socket" : "header";
+  } else {
+    pkgBranch = "ics";
+    pkgFamily = state.pkg !== "Custom" ? pkgById(state.pkg).type
+      : ({ SOIC: "SOIC", DIP: "DIP", QFN: "QFN", SOT: "SOT", QFP: "LQFP" })[state.pkgCustom?.type] || "SOIC";
+  }
+  $("pkgType").value = pkgBranch;
+  fillMidSel();
+  fillPkgVariants(state.pkgCustom?.header
     ? `HDR-${state.pkgCustom.header.rows}x${state.pkgCustom.header.positions}` : state.pkg);
   if (state.pkgCustom?.header)
     hdrCustomMode = !HDR_VARIANT_KEYS.includes(
@@ -2614,7 +2627,11 @@ function syncCustomPkg() {
   // and computing isHdr from it hid the standard fields forever and
   // skipped this conversion (the early return below).
   if (custom && state.pkgCustom) {
-    const shape = ({DIP:"DIP",QFN:"QFN",SOT:"SOT",LQFP:"QFP",TQFP:"QFP",Header:"HDR",Image:"IMG"})[$("pkgType").value] || "SOIC";
+    // DFN -> QFN shape, deliberately: DFN/WSON presets were typed
+    // "QFN" until the 2026-12-23 family split, so a custom seeded
+    // from one always took the QFN shape; CUSTOM_PKG_TYPES (the
+    // codec vocabulary) has no DFN, so the shape stays QFN.
+    const shape = ({DIP:"DIP",QFN:"QFN",DFN:"QFN",SOT:"SOT",LQFP:"QFP",TQFP:"QFP",Header:"HDR",Image:"IMG"})[engineType()] || "SOIC";
     if (state.pkgCustom.type !== shape) {
       state.pkgCustom.type = shape;
       const f = CP_FAMILY[shape];
@@ -2638,7 +2655,9 @@ function syncCustomPkg() {
     }
   }
   const isHdr = custom && state.pkgCustom?.type === "HDR";
-  $("customPkg").hidden = !custom || isHdr;
+  // USB selected (Connector branch): no geometry designed yet, so
+  // the field groups hide — the row is the only thing that changed.
+  $("customPkg").hidden = !custom || isHdr || usbActive();
   // "Auto" (Reset All to Auto) title-bar button: shown exactly
   // when the grouped Custom fields are (never for catalogue
   // packages or headers).
@@ -2648,7 +2667,7 @@ function syncCustomPkg() {
     if (!state.pkgCustom) { // seed from the package being customized, pin 0 excluded
       const p = pkgById(prevPkg || "SOP-8"), _n = s => parseFloat(String(s).match(/[\d.]+/)?.[0] || 0);
       const nums = String(p.body).match(/[\d.]+/g).map(Number);
-      const seedType = ({DIP:"DIP",QFN:"QFN",SOT:"SOT",LQFP:"QFP",TQFP:"QFP",Header:"HDR",Image:"IMG"})[$("pkgType").value] || "SOIC";
+      const seedType = ({DIP:"DIP",QFN:"QFN",DFN:"QFN",SOT:"SOT",LQFP:"QFP",TQFP:"QFP",Header:"HDR",Image:"IMG"})[engineType()] || "SOIC";
       if (seedType === "IMG" &&
           (!state.style?.pkgColor || state.style.pkgColor === "Black")) {
         // Image seed: body Transparent by default (photo = body).
@@ -2986,33 +3005,97 @@ $("themeSelectBtn").addEventListener("keydown", e => {
     e.preventDefault(); openThemeMenu(); } });
 
 /* ---------- Controls ---------- */
-const PKG_TYPES = [...new Set([...PACKAGES.map(p => p.type), "Header", "Image"])].sort((x,y)=>x.localeCompare(y,undefined,{numeric:true}));
-for (const t of PKG_TYPES) $("pkgType").add(new Option(t, t));
+/* Package taxonomy layer (2026-12-23, prototypes pkg-row-unified
+   v1–v3): the Package row speaks Type -> Family/Kind -> Package in
+   the panel's one labelled-row grammar. Three branches — ICs,
+   Image, Connector — over the untouched engine: engineType()
+   reports the family string the pre-taxonomy code expected from
+   the Type select, and every engine read goes through it. The
+   middle select (#hdrKindSel) carries package Families for ICs
+   (the presets' `type` field) and connector Kinds for Connector
+   (USB / Pin Header / Pin Socket over the engine kind values
+   header/socket). USB has no package geometry designed yet:
+   choosing it changes only the row. */
+let pkgBranch = "ics";   // "ics" | "image" | "connector"
+let connKind = "header"; // "usb" | "header" | "socket"
+let pkgFamily = "SOIC";  // a PACKAGES preset type
+const PKG_FAMILIES = [...new Set(PACKAGES.map(p => p.type))]
+  .sort((x, y) => x.localeCompare(y, undefined, { numeric: true }));
+const engineType = () => pkgBranch === "image" ? "Image"
+  : pkgBranch === "connector" ? "Header" : pkgFamily;
+const usbActive = () => pkgBranch === "connector" && connKind === "usb";
+for (const [label, value] of [["ICs", "ics"], ["Image", "image"], ["Connector", "connector"]])
+  $("pkgType").add(new Option(label, value));
+function fillMidSel() {
+  const sel = $("hdrKindSel"), lab = $("pkgKindLabel");
+  sel.innerHTML = "";
+  if (pkgBranch === "image") { sel.hidden = true; lab.hidden = true; }
+  else if (pkgBranch === "connector") {
+    lab.textContent = "Kind"; lab.hidden = false;
+    sel.setAttribute("aria-label", "Kind"); sel.dataset.tip = "Kind";
+    sel.hidden = false;
+    sel.add(new Option("USB", "usb"));
+    sel.add(new Option("Pin Header", "header"));
+    sel.add(new Option("Pin Socket", "socket"));
+    sel.value = connKind;
+  } else {
+    lab.textContent = "Family"; lab.hidden = false;
+    sel.setAttribute("aria-label", "Family"); sel.dataset.tip = "Family";
+    sel.hidden = false;
+    for (const f of PKG_FAMILIES) sel.add(new Option(f, f));
+    sel.value = pkgFamily;
+  }
+  $("pkgRow").classList.toggle("connMode", pkgBranch === "connector");
+  $("pkgRow").classList.toggle("midOff", pkgBranch === "image");
+}
 const HDR_VARIANTS = [[2,8],[1,8],[2,20],[1,6],[2,40]];
 const HDR_VARIANT_KEYS = HDR_VARIANTS.map(([r, n]) => `${r}x${n}`);
-function fillPkgVariants(type, keep) {
-  $("pkg").innerHTML = "";
-  if (type === "Image") {
-    // Image type: geometry is always user-defined — Custom only.
-    $("pkg").add(new Option("Custom…", "Custom"));
+function fillPkgVariants(keep) {
+  const sel = $("pkg");
+  sel.innerHTML = "";
+  if (pkgBranch === "image") {
+    // Image branch: geometry is always user-defined — Custom only.
+    sel.disabled = false;
+    sel.add(new Option("Custom…", "Custom"));
     return;
   }
-  if (type === "Header") {
+  if (pkgBranch === "connector") {
+    if (connKind === "usb") {
+      // USB: no package geometry designed yet — a disabled
+      // placeholder; the state, chart and preview stay untouched.
+      sel.add(new Option("Not designed yet", ""));
+      sel.disabled = true;
+      return;
+    }
+    sel.disabled = false;
     for (const [r, n] of HDR_VARIANTS)
-      $("pkg").add(new Option(`HDR-${r}x${n} (${r*n} pins)`, `HDR-${r}x${n}`));
-    $("pkg").add(new Option("Custom…", "Custom"));
-    if (keep && [...$("pkg").options].some(o => o.value === keep)) $("pkg").value = keep;
-    else if (keep) $("pkg").value = "Custom"; // non-variant size = Custom
+      sel.add(new Option(`HDR-${r}x${n} (${r*n} pins)`, `HDR-${r}x${n}`));
+    sel.add(new Option("Custom…", "Custom"));
+    if (keep && [...sel.options].some(o => o.value === keep)) sel.value = keep;
+    else if (keep) sel.value = "Custom"; // non-variant size = Custom
     return;
   }
-  for (const p of PACKAGES.filter(p => p.type === type).sort((x,y)=>x.id.localeCompare(y.id,undefined,{numeric:true})))
-    $("pkg").add(new Option(`${p.id} (${p.pins} pins)`, p.id));
-  $("pkg").add(new Option("Custom…", "Custom"));
-  if (keep && [...$("pkg").options].some(o => o.value === keep)) $("pkg").value = keep;
+  sel.disabled = false;
+  for (const p of PACKAGES.filter(p => p.type === pkgFamily).sort((x,y)=>x.id.localeCompare(y.id,undefined,{numeric:true})))
+    sel.add(new Option(`${p.id} (${p.pins} pins)`, p.id));
+  sel.add(new Option("Custom…", "Custom"));
+  if (keep && [...sel.options].some(o => o.value === keep)) sel.value = keep;
 }
 $("pkgType").addEventListener("change", e => {
-  fillPkgVariants(e.target.value);
-  $("pkg").dispatchEvent(new Event("change"));
+  pkgBranch = e.target.value;
+  fillMidSel();
+  fillPkgVariants();
+  // Landing on USB changes only the row (no package dispatch);
+  // the syncs just apply its field-group hiding.
+  if (usbActive()) { syncCustomPkg(); syncHeaderCfg(); }
+  else {
+    $("pkg").dispatchEvent(new Event("change"));
+    // A header seeded by the dispatch defaults to kind "header";
+    // apply the remembered connector Kind (Pin Socket) to it.
+    if (pkgBranch === "connector" && state.pkgCustom?.header &&
+        state.pkgCustom.header.kind !== connKind)
+      updateHeader({ kind: connKind });
+  }
 });
 let libraryEntries = [];
 const loadLibraryEntry = async c => {
@@ -3239,7 +3322,7 @@ $("spec").addEventListener("input", e => { growSpec(); state.spec = e.target.val
 $("pkg").addEventListener("change", e => {
   prevPkg = state.pkg;
   const hdrMatch = /^HDR-([12])x(\d+)$/.exec(e.target.value);
-  if (hdrMatch || ($("pkgType").value === "Header" && e.target.value === "Custom")) {
+  if (hdrMatch || (engineType() === "Header" && e.target.value === "Custom")) {
     hdrCustomMode = !hdrMatch; // named variant = fixed fields, Custom = count fields
     const rows = hdrMatch ? +hdrMatch[1] : state.pkgCustom?.header?.rows || 2;
     const positions = hdrMatch ? +hdrMatch[2] : state.pkgCustom?.header?.positions || 8;
@@ -3983,12 +4066,17 @@ syncColorZones();
    The pin 1 marker is always shown (no option). */
 function syncHeaderCfg() {
   const h = state.pkgCustom?.header;
-  $("headerCfg").hidden = !(state.pkg === "Custom" && state.pkgCustom?.type === "HDR" && h);
-  const hdrFamily = $("pkgType").value === "Header";
-  $("pkgRow").classList.toggle("hdrMode", hdrFamily);
-  $("hdrTopLabels").hidden = !hdrFamily;
-  $("hdrKindSel").hidden = !hdrFamily;
-  if (hdrFamily && h) $("hdrKindSel").value = h.kind;
+  // USB selected: the header field group hides with the rest —
+  // choosing USB changed only the row, never the state.
+  $("headerCfg").hidden = usbActive() ||
+    !(state.pkg === "Custom" && state.pkgCustom?.type === "HDR" && h);
+  const hdrFamily = pkgBranch === "connector";
+  // The live header's kind is authoritative for the Kind select —
+  // except in USB placeholder mode, where the select keeps USB.
+  if (hdrFamily && h && connKind !== "usb") {
+    connKind = h.kind;
+    $("hdrKindSel").value = connKind;
+  }
   const mk = $("markingColor");
   mk.disabled = hdrFamily; mk.classList.toggle("off", hdrFamily);
   $("marking").disabled = hdrFamily;
@@ -4023,8 +4111,31 @@ function updateHeader(patch, refillDims = false) {
 }
 document.querySelectorAll("[data-hdr-rows]").forEach(b =>
   b.addEventListener("click", () => updateHeader({ rows: +b.dataset.hdrRows })));
-$("hdrKindSel").addEventListener("change", e =>
-  updateHeader({ kind: e.target.value }));
+$("hdrKindSel").addEventListener("change", e => {
+  if (pkgBranch === "ics") {
+    // Family: the Package list narrows to the family's presets.
+    pkgFamily = e.target.value;
+    fillPkgVariants();
+    $("pkg").dispatchEvent(new Event("change"));
+    return;
+  }
+  // Connector Kind.
+  connKind = e.target.value;
+  if (connKind === "usb") { // row only: swap in the disabled slot
+    fillPkgVariants(); syncCustomPkg(); syncHeaderCfg(); return;
+  }
+  if (state.pkg === "Custom" && state.pkgCustom?.header) {
+    const h = state.pkgCustom.header;
+    fillPkgVariants(`HDR-${h.rows}x${h.positions}`);
+    updateHeader({ kind: connKind }); // re-kind the live header in place
+    syncCustomPkg();
+  } else {
+    fillPkgVariants();
+    $("pkg").dispatchEvent(new Event("change"));
+    if (state.pkgCustom?.header && state.pkgCustom.header.kind !== connKind)
+      updateHeader({ kind: connKind });
+  }
+});
 bindNumField($("hdrPerRow"), { unit: "",
   get: () => state.pkgCustom?.header?.positions,
   set: v => updateHeader({ positions: Math.max(2, Math.min(40, v)) }),

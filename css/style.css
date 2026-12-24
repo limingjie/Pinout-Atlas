@@ -845,7 +845,7 @@ select:focus-visible,#themeSelectBtn:focus-visible,.popSetBtn:focus-visible{outl
 .segRow{display:grid;grid-template-columns:60px minmax(0,1fr);gap:8px;align-items:center}
 .segLabel{color:var(--muted);font-size:12.5px;white-space:nowrap}
 .segCtl{display:grid;height:32px;box-sizing:border-box;border:1px solid var(--line);border-radius:6px;overflow:hidden;background:var(--card);min-width:0}
-.pkgSeg{grid-template-columns:1fr 2fr}
+.pkgSeg{grid-template-columns:1fr 1fr 2fr}
 .colorsSeg,.customSeg{grid-template-columns:1fr 1fr 1fr}
 .segCtl>select{border:none;border-radius:0;height:30px;min-height:30px;min-width:0;width:100%;padding-left:8px;text-overflow:ellipsis}
 .segCtl>select+select{border-left:1px solid var(--line)}
@@ -934,6 +934,17 @@ details.step summary{font-weight:700}
 .customLabels{display:grid;grid-template-columns:1fr 1fr 1fr;margin-bottom:3px}
 .customLabels span{font-size:9.5px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;
   color:var(--muted);padding-left:8px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* Package row: same labelled-row grammar — Type / Family-or-Kind /
+   Package, label grid and select grid share one template per branch
+   (ICs 1fr 1fr 2fr; Image collapses the middle slot; Connector uses
+   fixed 106 / 110 columns so "Connector" / "Pin Header" never
+   ellipsize). Row height is 48px in every branch. */
+.pkgLabels{grid-template-columns:1fr 1fr 2fr}
+#pkgKindLabel[hidden]{display:none}
+#pkgRow.midOff .pkgLabels{grid-template-columns:1fr 2fr}
+#pkgRow.midOff .pkgSeg{grid-template-columns:1fr 2fr}
+#pkgRow.connMode .pkgLabels{grid-template-columns:106px 110px minmax(0,1fr)}
+#pkgRow.connMode .pkgSeg{grid-template-columns:106px 110px minmax(0,1fr)}
 .customSeg .numCtl input{padding-left:8px;font-size:13.5px;font-variant-numeric:tabular-nums}
 .customSeg .numCtl .unit{width:22px;font-size:11px}
 /* Package Width C: label left (104, shared with Block Dimension),
@@ -1046,23 +1057,12 @@ button.tog.autoSw{gap:3px;vertical-align:-5px}
 
 #imgFitSeg{grid-template-columns:repeat(3,1fr)}
 /* Simplified header config (2026-12-23, prototype header-simplified
-   v3 / layout D): the top row squeezes Type / Kind / Package into
-   one row with labels on top (88 / 92 / rest — the Package values
-   are the long ones, nothing truncates; Type is 88 not the mock's
-   84 because the real browser's native select ellipsizes "Header"
-   at 84, verified on the page); the config itself is one
-   Pins group (Count as [1|2] x [N] in Custom only, Pitch, Lead
-   Size, Numbering under Pins) plus a read-only derived line —
-   strip/post/socket sizes derive from the pitch, and the pin 1
-   marker is always shown (no option). */
-.hdrTopLabels{display:grid;grid-template-columns:88px 92px minmax(0,1fr);margin-bottom:3px}
-.hdrTopLabels[hidden]{display:none}
-.hdrTopLabels span{font-size:9.5px;font-weight:600;letter-spacing:.04em;
-  text-transform:uppercase;color:var(--muted);padding-left:8px;
-  overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-#pkgRow.hdrMode{grid-template-columns:minmax(0,1fr)}
-#pkgRow.hdrMode .segLabel{display:none}
-#pkgRow.hdrMode .pkgSeg{grid-template-columns:88px 92px minmax(0,1fr)}
+   v3 / layout D): the config itself is one Pins group (Count as
+   [1|2] x [N] in Custom only, Pitch, Lead Size, Numbering under
+   Pins) plus a read-only derived line — strip/post/socket sizes
+   derive from the pitch, and the pin 1 marker is always shown
+   (no option). The Type / Kind / Package row above it speaks the
+   panel's one labelled-row grammar (see .pkgLabels). */
 #hdrPinsSeg.fixed{grid-template-columns:1fr 1fr}
 #hdrPinsLabels.fixed{grid-template-columns:1fr 1fr}
 #hdrPinsSeg>.numCell{display:flex;align-items:center;gap:5px;min-width:0;padding:0 4px 0 8px}
