@@ -330,7 +330,7 @@ await test("bundle: pin gaps, legacy pin numbers dropped, precise image, link co
   const leadOf = svg => Object.fromEntries(
     (svg.match(/data-lead-y="([^"]*)"/)?.[1] || "").split(",")
       .filter(Boolean).map(s => s.split(":").map(Number)).map(([n, y]) => [n, y]));
-  const noGap = canonicalizeState({ ...base, image: null,
+  const noGap = canonicalizeState({ ...base, image: null, keepRatio: false,
     pins: base.pins.map(p => ({ n: p.n, rows: p.rows })) });
   const y0 = leadOf(renderSVG(noGap)), y1 = leadOf(renderSVG({ ...noGap, image: null,
     pins: noGap.pins.map(p => p.n === 2 ? { ...p, gap: { rows: 1, mm: 10 / (84 / 1.27) } } : p) }));
@@ -931,7 +931,7 @@ await test("bundle: gap row UI (+ sign, right-edge actions, duplicate), trailing
       .map(m => m.slice(1).map(Number))
       .find(r => r[2] < 400 && r[3] >= 100 && (r[3] + 16) % 84 === 0);
     return (r[3] + 16) / 84; };
-  const sot = canonicalizeState({ part: "X", pkg: "SOT-23-3", marking: ["X"],
+  const sot = canonicalizeState({ part: "X", pkg: "SOT-23-3", marking: ["X"], keepRatio: false,
     pins: [1, 2, 3].map(n => ({ n, rows: [[{ label: "P" + n, cat: "GPIO" }]] })) });
   assert.equal(bandRows(renderSVG(sot)), 3, "SOT-23-3 base 3 rows");
   const trailR = structuredClone(sot); trailR.gapEnd = [null, { rows: 2, mm: 0 }];
@@ -1299,7 +1299,7 @@ await test("bundle: one on/off control — the .tog switch everywhere", () => {
     "popup Remapping (dashed) is a switch");
   // The Layout show/hide switches are untouched canonical uses —
   // five since Pin Numbers joined them (2026-12-24).
-  assert.equal(html.split('class="tog" data-show=').length - 1, 5, "five layout switches kept");
+  assert.equal(html.split('class="tog" data-show=').length - 1, 6, "six layout switches kept");
   // Documented exception: the Package header Auto is a one-shot reset
   // ACTION (no on/off state), so it stays a plain button.
   assert(html.includes('id="cpResetAuto" data-tip="Reset All Custom Fields to Auto">Auto</button>'),

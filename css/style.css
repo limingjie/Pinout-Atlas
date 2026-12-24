@@ -822,6 +822,7 @@ button.tog:disabled{opacity:.45;cursor:not-allowed}
 #pinoutSec button.tog{position:static;transform:none;width:auto!important;
   height:auto!important;justify-content:space-between;z-index:auto;padding:1px 0}
 #pinoutSec .capTxt{font-size:11px;color:#245}
+
 button:disabled,input:disabled{cursor:not-allowed}
 .sharedRow button:disabled{opacity:.35}
 
