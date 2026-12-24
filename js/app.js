@@ -1,5 +1,5 @@
-import { DEFAULT_SETS, LEAD_COLORS, MARKING_COLORS, PKG_COLORS, activePins, blankPart, epOf, fallbackSet, pkgById, pkgPinCount } from "./data.js";
-import { SIDE_KEYS, bodyDimsOf, defaultSidesOf, orientDefault, orientOf, physicalBands, rotateSides, selSidesOf } from "./model.js";
+import { DEFAULT_SETS, LEAD_COLORS, MARKING_COLORS, PKG_COLORS, blankPart, epOf, fallbackSet, pkgById, pkgPinCount } from "./data.js";
+import { SIDE_KEYS, bodyDimsOf, defaultSidesOf, orientDefault, orientOf, selSidesOf, sideCapability } from "./model.js";
 import { DEFAULT_SPACING, canonicalizeState, migrateLegacyState, parseNumText, stepNumText } from "./format.js";
 import { decodeState } from "./codec.js";
 import { pkgOf, renderPackagePreview, renderSVG } from "./render.js";
@@ -480,7 +480,6 @@ function syncSidesRow() {
   const row = $("sidesRow");
   const pkg = pkgOf(state);
   const o = orientOf(pkg, state);
-  const hdr1 = pkg?.header?.rows === 1;
   row.hidden = false;
   const degSel = $("orientSel");
   degSel.hidden = false;
@@ -502,44 +501,40 @@ function syncSidesRow() {
   const cap = k => k[0].toUpperCase() + k.slice(1);
   const eff = o.family === "diamond"
     ? new Set(["left", "right"]) : selSidesOf(state, pkg);
-  // Offered sides (2026-12-24 framing): sides live in the part's
-  // own frame and rotation maps them to chart sides, so a
-  // two-side style offers exactly its inline pair, wherever the
-  // current orientation puts it — 90°/270°: Left + Right;
-  // 0°/180°: Top + Bottom — never a phantom side. Quad styles
-  // and image parts offer all four (an image part's sides are
-  // the user's to define). selSidesOf applies the same clamp,
-  // so the toggles' on/off state never names a phantom either.
-  const offered = pkg && pkg.sides !== 4 && !pkg.img
-    ? new Set(o.k % 2 ? ["top", "bottom"] : ["left", "right"]) : null;
-  // Locked-on sides (Mingjie's ruling, 2026-12-24 00:51): on a
-  // non-image package, a side carrying pins at the current
-  // orientation cannot be deselected — its toggle is disabled
-  // ON (selSidesOf applies the same rule to the selection
-  // itself, so no stored state enters the deselected-side
-  // fanout either). Image parts keep every toggle live.
-  const pinned = (() => {
-    if (!pkg || pkg.img) return null;
-    const phys = physicalBands(pkg, activePins(state));
-    const chart = o.k ? rotateSides(phys, o.k) : phys;
-    return new Set(SIDE_KEYS.filter(k => chart[k].length));
-  })();
+  // The toggles read the ONE capability model (sideCapability in
+  // model.js, derived from the package's nature): a "locked"
+  // side is disabled ON, an "off" side — one the package's
+  // nature never gives pins (a two-side style's cross pair, a
+  // 1-row header's top/bottom) — is disabled OFF, and a "free"
+  // side is live and reads the selection. A 1-row header is the
+  // pick: its two long sides are the free alternatives, exactly
+  // one of them on (the pick itself, from the resolved package),
+  // at every orientation — the chart-frame selection selSidesOf
+  // computes for multi-side parts is NOT the pick and must not
+  // drive these toggles (it defaults to { left, right } and
+  // unions in the rotated column's chart side, which lit up two
+  // or three "on" sides for a one-sided part and disabled the
+  // pick itself at 0°/180° — Mingjie's 2026-12-24 08:46 report).
+  const cm = sideCapability(pkg, state);
   row.querySelectorAll(".sideEdge").forEach(b => {
-    const key = b.dataset.side, on = eff.has(key);
+    const key = b.dataset.side, c = cm.cap[key];
+    const on = o.family === "diamond"
+      ? key === "left" || key === "right"
+      : cm.kind === "hdr1" ? key === cm.pick
+      : c === "locked" || (c === "free" && eff.has(key));
     b.classList.toggle("on", on);
     b.setAttribute("aria-pressed", String(on));
-    b.disabled = o.family === "diamond" ||
-      (hdr1 && key !== "left" && key !== "right") ||
-      (offered && !offered.has(key)) ||
-      (pinned && pinned.has(key));
+    b.disabled = o.family === "diamond" || c === "off" ||
+      (cm.kind !== "hdr1" && c === "locked");
   });
   // The readout lists the selected sides in the FIXED sequence
   // Left -> Bottom -> Right -> Top (2026-12-24 side-order
   // bundle, Mingjie's ruling) — the same order the Pins editor's
-  // groups appear in (sortGroupsFixed).
+  // groups appear in (sortGroupsFixed). A 1-row header names its
+  // pick (the part-frame side the row sits on).
   $("sideSelText").textContent = o.family === "diamond"
     ? "Left + Right"
-    : hdr1 ? `${eff.has("left") ? "Left" : "Right"} only`
+    : cm.kind === "hdr1" ? `${cap(cm.pick)} only`
     : ["left", "bottom", "right", "top"].filter(k => eff.has(k)).map(cap).join(" + ");
 }
 // Rotation fix (L=W rule): a live body edit that makes a quad

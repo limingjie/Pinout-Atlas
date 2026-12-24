@@ -2,7 +2,7 @@
 // One of the per-area suites imported by tests/run.mjs
 // (repo-structure Phase 3: tests moved verbatim from the
 // single-file suite, in their original relative order).
-import { assert, orientOf, orientDefault, canonicalizeState, jsonV1Text, parseJsonV1, pkgOf, pack, unpack, encodeState, decodeState, GENERIC_EXAMPLE, CATALOGUE, byPart, test, blocks } from "./harness.mjs";
+import { assert, orientOf, orientDefault, canonicalizeState, jsonV1Text, parseJsonV1, pkgOf, pack, unpack, encodeState, decodeState, renderSVG, GENERIC_EXAMPLE, CATALOGUE, byPart, test, blocks } from "./harness.mjs";
 
 await test("codec round-trip preserves blocks, flags, sets", async () => {
   for (const part of [...CATALOGUE, GENERIC_EXAMPLE]) {
@@ -123,8 +123,12 @@ await test("rollout: orientation zero point + sides/orient codec round-trips", a
   // when it differs from ALL FOUR sides — an explicit
   // { left, right } survives canonicalize and every round-trip
   // above, and explicit all-four collapses back to the absence.
-  // Non-quads keep the historic rule exactly: { left, right }
-  // is the absence, any other stored selection is kept.
+  // Non-quads: { left, right } is the absence — and since the
+  // 2026-12-24 capability correction, a stored selection is
+  // first intersected with the pair the package's nature offers
+  // at the stored orientation, so an impossible side loads
+  // corrected instead of kept (the chart never changes:
+  // selSidesOf's clamp already rendered it as corrected).
   assert.deepEqual(cases[5].sides, ["left", "right"],
     "quad explicit {L,R} is a stored selection, not the default (c6)");
   assert.equal(cases[6].sides, undefined,
@@ -138,6 +142,8 @@ await test("rollout: orientation zero point + sides/orient codec round-trips", a
   assert.equal(canonicalizeState(lmSides).sides, undefined,
     "non-quad {L,R} still decodes to the absence");
   const lmAll = structuredClone(lm); lmAll.sides = ["top", "left", "right", "bottom"];
-  assert.deepEqual(canonicalizeState(lmAll).sides, ["top", "left", "right", "bottom"],
-    "non-quad stored selection kept as stored");
+  assert.equal(canonicalizeState(lmAll).sides, undefined,
+    "non-quad stored selection corrected to the offered pair (here the default: absence)");
+  assert.equal(renderSVG(canonicalizeState(lmAll)), renderSVG(lm),
+    "the capability correction never changes the chart");
 });

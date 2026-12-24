@@ -67,6 +67,56 @@ export const quadBodyLW = (pkg, pkgCustom) => {
   const m = typeof b === "string" && b.match(/([\d.]+)\s*×\s*([\d.]+)/);
   return m ? [+m[1], +m[2]] : null;
 };
+// Side capability correction (2026-12-24, Mingjie: "disable the
+// sides where package does not have pins"): a stored selection
+// may only name sides the package's NATURE offers — the same
+// capability the editor's sides control applies (sideCapability
+// in model.js). Image packages define their own sides and quad
+// packages offer all four: untouched. A 1-row header's selection
+// is the single-side PICK: only an exact ["left"] names the left
+// pick, and anything else corrects to the default (right) pick —
+// which is exactly what the pre-correction code rendered for
+// such a list anyway (pkgOf's flip1 honours only the exact
+// ["left"] form). A two-side package offers its inline pair —
+// { left, right } at the 90°/270° steps, { top, bottom } at
+// 0°/180° (orientOf's flat parity) — and a stored list is
+// intersected with that pair; an empty intersection corrects to
+// the class default (absence). selSidesOf's clamp, pair fallback
+// and locked-on union already rendered every such state exactly
+// as the corrected one renders, so the correction changes the
+// stored field, never the chart.
+export function correctSidesSelection(pkg, pkgCustom, step, keep) {
+  if (pkg === "Custom" && pkgCustom?.type === "IMG") return keep;
+  if (isQuadPkg(pkg, pkgCustom)) return keep;
+  if (pkg === "Custom" && pkgCustom?.header?.rows === 1)
+    return keep.length === 1 && keep[0] === "left" ? ["left"] : [];
+  const pair = step % 2 === 1 ? ["left", "right"] : ["top", "bottom"];
+  return keep.filter(k => pair.includes(k));
+}
+// The canonical storage convention for a (corrected) selection:
+// the class default is stored as ABSENCE — all four sides for a
+// square-family quad (even step), { left, right } otherwise.
+const sidesToStore = (keep, quad, step) => {
+  const defSel = quad && step % 2 === 0
+    ? ["top", "left", "right", "bottom"] : ["left", "right"];
+  return keep.length && keep.join() !== defSel.join() ? keep : undefined;
+};
+// Re-derive a live editor state's stored selection for the
+// package it NOW names (the editor calls this on a package
+// switch, after the new package's shape is settled): the same
+// correction canonicalizeState applies on load, so no side the
+// new package does not offer survives the switch.
+export function rederiveSides(state) {
+  if (!Array.isArray(state?.sides)) return;
+  const quad = isQuadPkg(state.pkg, state.pkgCustom);
+  const step = Number.isInteger(state.orient) ? state.orient
+    : (quad ? 0 : 1);
+  const keep = correctSidesSelection(state.pkg, state.pkgCustom, step,
+    ["top", "left", "right", "bottom"]
+      .filter(k => state.sides.includes(k)));
+  const stored = sidesToStore(keep, quad, step);
+  if (stored) state.sides = stored; else delete state.sides;
+}
 // Pin numbers (Layout diagram toggle, one option for every package
 // type): shown or hidden — the user never picks a style. Shown: the
 // number sits on the lead where the package draws leads, in a circle
@@ -748,19 +798,24 @@ export function canonicalizeState(input) {
   // still decodes to the absence, exactly as before. The family
   // comes from the raw orient step (absent = the class default:
   // step 0 for quads — square; odd quad steps are the diamond).
+  // On top of the storage convention, the capability correction
+  // (correctSidesSelection above) intersects the list with the
+  // sides the package's nature offers, so an impossible side in
+  // a stored state loads corrected, never honoured.
   let sides;
   if (input.sides != null) {
     if (!Array.isArray(input.sides) || !input.sides.length ||
         input.sides.some(k => !["top", "left", "right", "bottom"].includes(k)))
       errs.push('"sides" must be a non-empty array drawn from "top", "left", "right", "bottom".');
     else {
-      const keep = ["top", "left", "right", "bottom"]
-        .filter(k => input.sides.includes(k));
-      const quad = quadPkg;
-      const step = effStep;
-      const defSel = quad && step % 2 === 0
-        ? ["top", "left", "right", "bottom"] : ["left", "right"];
-      if (keep.join() !== defSel.join()) sides = keep;
+      // Capability correction (2026-12-24): the validated list
+      // is intersected with the sides the package's nature
+      // offers before the storage convention applies — a stored
+      // selection naming an impossible side loads corrected.
+      const keep = correctSidesSelection(input.pkg, pkgCustom, effStep,
+        ["top", "left", "right", "bottom"]
+          .filter(k => input.sides.includes(k)));
+      sides = sidesToStore(keep, quadPkg, effStep);
     }
   }
 

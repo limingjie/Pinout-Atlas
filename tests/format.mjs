@@ -2,7 +2,7 @@
 // One of the per-area suites imported by tests/run.mjs
 // (repo-structure Phase 3: tests moved verbatim from the
 // single-file suite, in their original relative order).
-import { assert, fs, DEFAULT_SETS, LEAD_COLORS, PKG_COLORS, MARKING_COLORS, activePins, pinHasContent, defaultRightOrder, effectiveRightOrder, canonicalizeState, toJsonV1, jsonV1Text, parseJsonV1, fromJsonV1, migrateLegacyState, CUSTOM_AUTO_KEYS, CUSTOM_PKG_TYPES, SPACING_KEYS, DEFAULT_SPACING, STYLE_DEFAULTS, LINK_SPACING_KEYS, legacyDefaultOrder, svgViewBoxSize, FONT_KEYS, VIEW_VALUES, META_KEYS, PIN_NUM_STYLES, RIGHT_ORDERS, SIDE_DIR_KEYS, JSON_TOP_KEYS, JSON_DISPLAY_KEYS, JSON_STYLE_KEYS, JSON_PKG_CUSTOM_KEYS, JSON_HEADER_KEYS, JSON_IMAGE_KEYS, JSON_SET_KEYS, JSON_PIN_KEYS, JSON_GAP_KEYS, JSON_BLOCK_KEYS, renderSVG, pack, unpack, encodeState, decodeState, THEMES, GENERIC_EXAMPLE, CATALOGUE, byPart, editorSource, test, blocks, canonEq } from "./harness.mjs";
+import { assert, fs, DEFAULT_SETS, LEAD_COLORS, PKG_COLORS, MARKING_COLORS, activePins, pinHasContent, defaultRightOrder, effectiveRightOrder, canonicalizeState, toJsonV1, jsonV1Text, parseJsonV1, fromJsonV1, migrateLegacyState, rederiveSides, CUSTOM_AUTO_KEYS, CUSTOM_PKG_TYPES, SPACING_KEYS, DEFAULT_SPACING, STYLE_DEFAULTS, LINK_SPACING_KEYS, legacyDefaultOrder, svgViewBoxSize, FONT_KEYS, VIEW_VALUES, META_KEYS, PIN_NUM_STYLES, RIGHT_ORDERS, SIDE_DIR_KEYS, JSON_TOP_KEYS, JSON_DISPLAY_KEYS, JSON_STYLE_KEYS, JSON_PKG_CUSTOM_KEYS, JSON_HEADER_KEYS, JSON_IMAGE_KEYS, JSON_SET_KEYS, JSON_PIN_KEYS, JSON_GAP_KEYS, JSON_BLOCK_KEYS, renderSVG, pack, unpack, encodeState, decodeState, THEMES, GENERIC_EXAMPLE, CATALOGUE, byPart, editorSource, test, blocks, canonEq } from "./harness.mjs";
 
 await test("badges lead rows, comments end rows, after canonicalize", () => {
   for (const part of CATALOGUE) {
@@ -809,4 +809,54 @@ await test("bundle: empty-pin cleanup — beyond-count pins dropped only when em
   const rz = app.slice(app.indexOf("function resizePins"), app.indexOf("const snapPins"));
   assert(rz.includes("pinHasContent(p)") && rz.includes("p.n <= count"),
     "resizePins drops beyond-count empty pins on a switch");
+});
+
+await test("side capability correction: impossible stored sides load corrected (2026-12-24)", () => {
+  const hdr = sides => ({ part: "HDR-1x8", pkg: "Custom",
+    pkgCustom: { bodyL: 20.32, bodyW: 2.54, header: { kind: "header", pitch: 2.54, positions: 8, rows: 1 },
+      lead: 0.64, pins: 8, pitch: 2.54, span: 2.54, type: "HDR" },
+    pins: Array.from({ length: 8 }, (_, i) => ({ n: i + 1, rows: [[{ label: "P" + (i + 1), cat: "GPIO" }]] })),
+    sets: [], sides });
+  const hdrBad = canonicalizeState(hdr(["top", "bottom"]));
+  assert.equal(hdrBad.sides, undefined,
+    "1-row header: a stored Top/Bottom selection corrects to the default (Right) pick");
+  assert.equal(renderSVG(hdrBad), renderSVG(canonicalizeState(hdr())),
+    "1-row header: the correction renders exactly the default pick");
+  assert.deepEqual(canonicalizeState(hdr(["left"])).sides, ["left"],
+    "1-row header: the exact [\"left\"] pick is kept");
+  assert.equal(canonicalizeState(hdr(["right"])).sides, undefined,
+    "1-row header: [\"right\"] is the default pick, stored as absence");
+  assert.equal(canonicalizeState(hdr(["top", "left"])).sides, undefined,
+    "1-row header: a mixed impossible list corrects to the default pick, not a phantom Left pick");
+  const dip = canonicalizeState(structuredClone(byPart("74HC00")));
+  const dipTop = canonicalizeState({ ...structuredClone(dip), sides: ["top"] });
+  assert.equal(dipTop.sides, undefined,
+    "DIP-14 at 90°: a stored Top side corrects away (the offered pair is Left/Right)");
+  assert.equal(renderSVG(dipTop), renderSVG(dip),
+    "DIP-14: the corrected state renders byte-identical to the default state");
+  const dipTB = canonicalizeState({ ...structuredClone(dip), orient: 2, sides: ["top", "bottom"] });
+  assert.deepEqual(dipTB.sides, ["top", "bottom"],
+    "DIP-14 at 180°: Top/Bottom is the offered pair there and is kept");
+  const dipLT = canonicalizeState({ ...structuredClone(dip), sides: ["left", "top"] });
+  assert.deepEqual(dipLT.sides, ["left"],
+    "DIP-14 at 90°: a mixed list keeps only the offered side");
+  const stm = canonicalizeState(structuredClone(byPart("STM32F103C8T6")));
+  assert.deepEqual(canonicalizeState({ ...structuredClone(stm), sides: ["top"] }).sides, ["top"],
+    "quad package: all four sides are capable, a stored selection is kept");
+  const esp = canonicalizeState(structuredClone(byPart("ESP32-WROOM-32")));
+  assert.deepEqual(canonicalizeState({ ...structuredClone(esp), sides: ["top"] }).sides, ["top"],
+    "image package: the user defines the sides, a stored selection is kept");
+  // rederiveSides: the same correction applied live on a package
+  // switch / header shape change in the editor.
+  const flipped = canonicalizeState(hdr());
+  flipped.sides = ["left", "right"];
+  rederiveSides(flipped);
+  assert.equal(flipped.sides, undefined,
+    "rederive: a multi-side selection does not survive the header becoming 1-row");
+  const switched = canonicalizeState(structuredClone(stm));
+  switched.pkg = "DIP-14"; delete switched.pkgCustom;
+  switched.orient = 0; switched.sides = ["top", "left", "right", "bottom"];
+  rederiveSides(switched);
+  assert.deepEqual(switched.sides, ["top", "bottom"],
+    "rederive: quad -> DIP at 0° keeps only the DIP's offered pair (Top/Bottom)");
 });

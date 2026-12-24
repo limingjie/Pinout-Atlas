@@ -749,7 +749,7 @@ await test("bundle: header fields show ONLY for Header packages", () => {
   // Exact repro (Mingjie): Custom Header -> DIP left the header options
   // on screen. The pkg change handler must re-sync the header section on
   // EVERY branch, not just the header one.
-  assert(js.includes('syncCustomPkg(); syncHeaderCfg(); syncEpControls(); buildPins(); render();\n});'),
+  assert(js.includes('rederiveSides(state);\n  syncHeaderCfg(); syncEpControls(); buildPins(); render();'),
     "pkg change handler syncs headerCfg on the non-header branch too");
   // syncCustomPkg must convert a stale pkgCustom shape before computing
   // isHdr: a leftover type "HDR" hid the standard grouped fields forever
@@ -2232,4 +2232,19 @@ await test("bundle: duplication audit #14 — one state→DOM sync mechanism (sy
     !app.includes('$("headerCfg").hidden =') &&
     !app.includes('$("imgControls").hidden ='),
     "no hand-written hidden/disabled writes left from the eleven syncs");
+});
+
+await test("side capability wiring: control and package switch use the one model (2026-12-24)", () => {
+  const js = editorSource();
+  assert(js.includes("const cm = sideCapability(pkg, state);"),
+    "syncSidesRow reads the one capability model");
+  assert(js.includes('cm.kind === "hdr1" ? key === cm.pick'),
+    "a 1-row header's toggle lights from the pick, not the chart-frame selection");
+  assert(js.includes('b.disabled = o.family === "diamond" || c === "off" ||') &&
+    js.includes('(cm.kind !== "hdr1" && c === "locked");'),
+    "capability off = disabled off; capability locked = disabled on");
+  assert(js.includes("${cap(cm.pick)} only"),
+    "the 1-row readout names the capability pick");
+  assert(js.includes("rederiveSides(state);"),
+    "the package-switch handler re-derives the selection for the new package");
 });
