@@ -1204,9 +1204,12 @@ button.tog.autoSw{gap:3px;vertical-align:-5px}
   height:24px;line-height:1;padding:0 8px;display:flex;align-items:center}
 /* (No hover "Gap" insert action: gaps are added from the row's
    Add (+) block popup, Gap type — one entry point, 2026-12-22.) */
-/* Grip handle: the only row-drag source */
-.pinGrip{cursor:grab;color:var(--muted);font-size:13px;line-height:1;padding:6px 2px 0 6px;
-  user-select:none;align-self:stretch}
+/* Grip handle: the only row-drag source. A centred flex item
+   (the vertical-centring construction above): the glyph sits on
+   the row's centre axis by alignment, not by a top padding —
+   the old padding:6px 2px 0 6px top-anchored it ~1.5px high. */
+.pinGrip{cursor:grab;color:var(--muted);font-size:13px;line-height:1;padding:0 2px 0 6px;
+  user-select:none;align-self:stretch;display:flex;align-items:center}
 .pinGrip:active{cursor:grabbing}
 /* Pin 0's grip: present for column alignment, greyed + inert */
 .pinGripOff{cursor:default;opacity:.35}
@@ -1250,6 +1253,20 @@ button.tog.autoSw{gap:3px;vertical-align:-5px}
 .gapSeg .numCtl .arrows button{width:34px}
 /* In the 35px gap rows the cluster runs at the row's own scale */
 .gapCard .gapSeg{height:28px}
+/* Gap cluster width + left space (2026-12-23, Mingjie: the
+   control "should not stretch as wide as the column" and sits
+   "too close to the vertical line"): in a gap card the cluster
+   sizes to its contents instead of flex-stretching — fixed
+   content columns (rows takes 2 digits, mm a signed 2-decimal
+   value, each plus its 34px unit cell) — and it starts where
+   the pin rows' function blocks start (divider + badge column
+   65px + row gap 4px + rows inset 1px = 70px), so the row's
+   content shares one left edge. flex:0 1 auto lets the columns
+   compress rather than collide with the right-edge tools in a
+   narrow panel. The other buildGapFields sites (popups) keep
+   the stretching base rule above. */
+.gapCard .gapSeg{flex:0 1 auto;margin-left:70px;
+  grid-template-columns:minmax(0,76px) 22px minmax(0,100px)}
 .gapCard .gapSeg .numCtl{height:26px}
 .dupHint{color:#b26a00;font-size:12px;padding:4px 2px}
 .imgScaleWrap{display:flex;align-items:center;gap:8px;max-width:calc(var(--ctlMax) + 68px)}
@@ -1395,20 +1412,30 @@ button.tog.autoSw{gap:3px;vertical-align:-5px}
    geometry for every package family. (1) Left inset: pin rows get
    the panel's standard 8px on the left too (the padding was
    3px 8px 3px 0 — the grip/number sat flush on the builder edge,
-   worst on quad parts whose rows had no grip at all). (2) Pin
-   number alignment by construction: the number pill (22px) and
-   the pin's first function block share one top anchor — rows and
-   function wraps align to flex-start, every function-wrap chip is
-   exactly 22px tall (spacer/comment chips included; they were
-   26px), and the number column loses its 5px top padding — so
-   pill centre and first-block centre coincide at 11px from the
-   row top on every pin, instead of drifting 2-5px with the pin's
-   badge/wrap layout. Badge chips (26px, in their own column) are
-   not function blocks and keep their size. */
+   worst on quad parts whose rows had no grip at all). (2) Every
+   function-wrap chip is exactly 22px tall (spacer/comment chips
+   included; they were 26px), and the number column loses its 5px
+   top padding. Badge chips (26px, in their own column) are not
+   function blocks and keep their size.
+   Vertical centring (2026-12-23, Mingjie: "the func block and
+   pin field are not vertically centered"): the row's content
+   unit is 28px tall (the fnRow minimum, set by the 28px row
+   tools) but the pill and chips are 22px and the badge column
+   26px — under the old top anchor (align-items:flex-start on
+   the row and the wrap, the number column stacking from its
+   top) every one of them sat high by half the slack (pill and
+   blocks −3.5px, badges −1.5px, measured on the real page).
+   The construction now centres instead of top-anchoring: the
+   fnRow centres the badge column against the wrap, the wrap
+   centres its chips line by line, and the number column
+   centres its pill — so on a single-line row (35px) every
+   element shares the row's centre axis; on a wrapped pin the
+   chips still centre per line and the pill centres in the
+   card. The grip centres the same way (flex, below). */
 .pinCard{padding-left:8px}
-.pinNum{padding-top:0}
-.fnRow{align-items:flex-start}
-.funcWrap{align-items:flex-start}
+.pinNum{padding-top:0;justify-content:center}
+.fnRow{align-items:center}
+.funcWrap{align-items:center}
 .pinRows .fnRow .funcWrap .fnChip{height:22px;min-height:22px}
 /* Text centring inside the Pins-editor chips (2026-12-23): the
    box construction above centres the chip BOXES, but the TEXT

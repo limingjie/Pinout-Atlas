@@ -4155,15 +4155,51 @@ await test("bundle: unify-move — one Pins-editor row-move model for every pack
   assert.notEqual(renderSVG(withOrder), renderSVG(qfn),
     "chart follows a quad sideOrder (drag is visible on the chart)");
   // Row geometry: one construction for every family — 8px left
-  // inset on pin rows, pill/first-block centres coincident by
-  // construction (flex-start rows, uniform 22px function chips,
-  // no top padding on the number column).
+  // inset on pin rows, uniform 22px function chips, no top
+  // padding on the number column. Vertical alignment: the
+  // unify-move top anchor (flex-start rows/wrap) was replaced
+  // 2026-12-23 by the centring construction — the 28px row unit
+  // top-anchored the 22px pill/blocks 3.5px high (Mingjie:
+  // "the func block and pin field are not vertically
+  // centered"); the fnRow and the wrap now centre their
+  // children and the number column centres its pill.
   assert(css.includes(".pinCard{padding-left:8px}") &&
-    css.includes(".pinNum{padding-top:0}") &&
-    css.includes(".fnRow{align-items:flex-start}") &&
-    css.includes(".funcWrap{align-items:flex-start}") &&
+    css.includes(".pinNum{padding-top:0;justify-content:center}") &&
+    css.includes(".fnRow{align-items:center}") &&
+    css.includes(".funcWrap{align-items:center}") &&
     css.includes(".pinRows .fnRow .funcWrap .fnChip{height:22px;min-height:22px}"),
     "pin row geometry: left inset + pill alignment construction");
+});
+
+await test("bundle: Pins rows vertical centring + gap cluster width (Mingjie 2026-12-23)", async () => {
+  // Mingjie (screenshot of the Pins editor): "the func block
+  // and pin field are not vertically centered, fix it" and the
+  // Gap control "should not stretch as wide as the column, make
+  // it shorter, and add some space on left". Measured root
+  // cause (real page, ESP32): the row unit is 28px (fnRow
+  // minimum / row tools) while the pill and function chips are
+  // 22px and the badge column 26px — the top-anchor
+  // construction (flex-start rows and wrap, number column
+  // stacking from its top, grip glyph on a 6px top padding)
+  // parked them high by half the slack: pill/blocks/comments
+  // −3.5px, badges −1.5px, grip glyph ≈−2px vs the row centre.
+  // The fix centres by construction (asserted in the
+  // unify-move test above); here: the grip joins the same
+  // construction and the gap cluster sizes to its content.
+  const css = fs.readFileSync(new URL("../css/style.css", import.meta.url), "utf8");
+  assert(css.includes("display:flex;align-items:center") &&
+    !css.includes(".pinGrip{cursor:grab;color:var(--muted);font-size:13px;line-height:1;padding:6px"),
+    "grip glyph centred by flex alignment, no top-padding anchor");
+  // Gap cluster in a gap card: content-sized fixed columns
+  // (rows 2 digits / mm signed 2-decimal, each + its 34px unit
+  // cell, the 22px + divider between) instead of flex:1
+  // stretch, starting at the pin rows' function-block edge
+  // (70px from the number column's divider). The popup sites
+  // keep the stretching base .gapSeg rule.
+  assert(css.includes(".gapCard .gapSeg{flex:0 1 auto;margin-left:70px;") &&
+    css.includes("grid-template-columns:minmax(0,76px) 22px minmax(0,100px)}") &&
+    css.includes(".gapSeg{grid-template-columns:minmax(0,1fr) 22px minmax(0,1.2fr);"),
+    "gap cluster: content width + block-edge left space in cards, stretch kept in popups");
 });
 
 await test("bundle: empty-pin cleanup — beyond-count pins dropped only when empty (Mingjie 2026-12-23)", async () => {
