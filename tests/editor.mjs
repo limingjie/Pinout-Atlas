@@ -3,6 +3,8 @@
 // (repo-structure Phase 3: tests moved verbatim from the
 // single-file suite, in their original relative order).
 import { assert, fs, PACKAGES, DEFAULT_SETS, blankPart, pkgById, CP_FAMILY, activePins, chartSides, effGap, gapMM, canonicalizeState, jsonV1Text, parseJsonV1, parseNumText, fmtNum, stepNumText, CUSTOM_PKG_TYPES, renderSVG, pkgOf, editorSides, pack, unpack, encodeState, decodeState, brandGroup, brandStackedGroup, brandStackW, brandStackH, BRAND_PINOUT_EM, BRAND_ATLAS_EM, GENERIC_EXAMPLE, byPart, EDITOR_FILES, editorSource, sideCapability, test, blocks } from "./harness.mjs";
+import { fileURLToPath } from "node:url";
+import { computeStamp, moduleFiles, verifyIndex } from "../scripts/stamp.mjs";
 
 await test("first load lands on LM358; the retired EXAMPLE fixture still renders", () => {
   // User 2026-12-22 wanted the EXAMPLE as the website default; the
@@ -2364,4 +2366,25 @@ await test("P0 guard: boot face is a loading state; capability exports pinned (2
     "the boot state hides the blank panel/chart behind the loading note");
   assert(js.includes('document.body.classList.remove("booting")'),
     "load() clears the boot state");
+});
+
+await test("build stamp: index.html loads one content-stamped module graph (2026-12-24)", () => {
+  // The 2026-12-24 outage: a client holding modules from two deploys
+  // died at link time (blank fields, dead menu). index.html now names
+  // ONE build — a content hash over every js module + the stylesheet —
+  // and every module URL carries it, so a torn cache can only ever
+  // assemble a consistent graph. scripts/stamp.mjs is the generator;
+  // this test is the drift tripwire inside the suite (check.sh also
+  // runs the generator's own --check).
+  const root = fileURLToPath(new URL("../", import.meta.url));
+  const html = fs.readFileSync(new URL("../index.html", import.meta.url), "utf8");
+  const stamp = computeStamp(root);
+  assert.deepEqual(verifyIndex(root), [], "index.html stamp is current and covers every import");
+  assert(html.includes(`<script type="module" src="js/app.js?v=${stamp}">`), "entry script carries the stamp");
+  assert(html.includes(`href="css/style.css?v=${stamp}"`), "stylesheet carries the stamp");
+  const map = JSON.parse(html.match(/<script type="importmap">\n([\s\S]*?)\n<\/script>/)[1]);
+  assert.deepEqual(Object.keys(map.imports), moduleFiles(root).map(f => "./" + f),
+    "import map keys are exactly the module files");
+  assert(Object.values(map.imports).every(v => v.endsWith("?v=" + stamp)),
+    "every mapped module carries the stamp");
 });
