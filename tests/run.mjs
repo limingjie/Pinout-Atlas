@@ -3445,6 +3445,67 @@ await test("bundle: package preview 50/50, raised height cap, photo in Image pre
     "non-IMG preview unchanged (no <image>)");
 });
 
+await test("bundle: shared image transform — footprint photo rotated, chart footer gains the photo", async () => {
+  const { footprintBox, pkgOf } = await import("../js/render.js");
+  // Mingjie 2026-12-23 (live Arduino): the panel preview fitted the
+  // photo by native aspect into the footprint frame (Length
+  // horizontal) instead of using the chart's transform, so the
+  // board faced 90° from the chart; the chart's own footprint had
+  // no photo at all. Decision: ROTATE THE IMAGE, never re-measure —
+  // one footprintPhoto placement (chart imageEl area call into the
+  // transposed box + rotate(-90) about the body centre) serves the
+  // panel preview AND the chart footer.
+  const ard = canonicalizeState(structuredClone(byPart("Arduino Uno")));
+  const box = footprintBox(pkgOf(ard), "IMG");
+  const cx = box.left + box.bw / 2, cy = box.top + box.bh / 2;
+  const prev = renderPackagePreview(ard);
+  assert(prev.includes(`<g transform="rotate(-90 ${cx.toFixed(1)} ${cy.toFixed(1)})">`),
+    "panel preview photo group rotates -90 about the body centre");
+  // the placed <image> is the chart's area placement into the
+  // transposed box: height-driven Fit -> height = box.bw (the
+  // Length side), width follows the photo aspect (530x757)
+  const pm = prev.match(/<image[^>]* x="([\d.-]+)" y="([\d.-]+)" width="([\d.-]+)" height="([\d.-]+)"/);
+  assert(pm, "preview carries the photo <image>");
+  const [, px, py, pw, ph] = pm.map(Number);
+  assert(Math.abs(ph - box.bw) < 0.2 && Math.abs(pw - box.bw * 530 / 757) < 0.6,
+    "preview photo placed by the chart's height-driven area fit (transposed box)");
+  assert(Math.abs(py - (cy - box.bw / 2)) < 0.2 &&
+         Math.abs(px - (cx - box.bh / 2 + (box.bh - pw) / 2)) < 0.6,
+    "preview photo box is the transposed footprint box, same centre");
+  // chart: the photo now appears TWICE (area + footer footprint),
+  // the footer one under the same rotate(-90) group + its own clip
+  const chart = renderSVG(ard);
+  assert.equal((chart.match(/<image /g) || []).length, 2,
+    "chart draws the photo in the area AND the footer footprint");
+  assert(chart.includes('id="footImgClip"') &&
+         chart.includes(`<g transform="rotate(-90 ${cx.toFixed(1)} ${cy.toFixed(1)})">`),
+    "footer photo uses the shared footprintPhoto transform");
+  // footprint hidden -> no footer photo (toggleable with the dims)
+  const noFoot = renderSVG({ ...ard, showFootprint: false });
+  assert.equal((noFoot.match(/<image /g) || []).length, 1,
+    "footer photo follows the footprint toggle");
+  // a flipped overlay stays consistent: the flip rides inside
+  // imageEl on every surface (chart area, footer, panel preview)
+  const flipped = canonicalizeState({ ...structuredClone(byPart("Arduino Uno")),
+    image: { ...ard.image, flipX: true } });
+  assert(renderPackagePreview(flipped).includes("scale(-1 1)"),
+    "preview photo carries the Flip X transform");
+  assert.equal((renderSVG(flipped).match(/scale\(-1 1\)/g) || []).length, 2,
+    "chart area + footer photos both carry the Flip X transform");
+  // IMG without a photo: no footer photo, no clip, previews as before
+  const bare = canonicalizeState({ part: "Board", pkg: "Custom",
+    pkgCustom: { pins: 4, bodyW: 53.4, bodyL: 68.6, span: 53.4, pitch: 2.54,
+      lead: 0.64, type: "IMG" },
+    pins: [1, 2, 3, 4].map(n => ({ n, rows: [[{ label: "P" + n, cat: "GPIO" }]] })),
+    sets: [], image: null });
+  assert(!renderSVG(bare).includes("footImgClip") &&
+         !renderSVG(bare).includes("<image"),
+    "IMG without a photo gains no footer <image>");
+  // non-IMG parts never gain a footer photo
+  assert(!renderSVG(canonicalizeState(structuredClone(byPart("LM358"))))
+    .includes("footImgClip"), "non-IMG chart has no footprint photo");
+});
+
 await test("item 9: block popup shrunk to its content minimum (330px)", () => {
   const css = fs.readFileSync(new URL("../css/style.css", import.meta.url), "utf8");
   // Mingjie 2026-12-23: "Shrink the width of the dialog." The base

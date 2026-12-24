@@ -512,18 +512,42 @@ function imageEl(im, x, y, w, h, area = false, fill = null) {
                (im.flipY ? ` translate(0 ${(2 * cy).toFixed(1)}) scale(1 -1)` : "");
   return `<image data-ic-image="${im.mode}" href="${esc(im.data)}" x="${ex.toFixed(1)}" y="${ey.toFixed(1)}" width="${ew.toFixed(1)}" height="${eh.toFixed(1)}" preserveAspectRatio="${par}" opacity="${im.opacity ?? 1}" transform="rotate(${im.rotate || 0} ${cx.toFixed(1)} ${cy.toFixed(1)})${flip}"/>`;
 }
+// The part's photo inside a footprint box (panel preview + chart
+// footer) — ONE SHARED IMAGE TRANSFORM (2026-12-23, Mingjie's
+// Arduino report). The footprint frame is the chart area turned on
+// its side: Length runs HORIZONTALLY in the footprint (the box is
+// bodyL x S wide, bodyW x S tall) while the chart area is bodyW
+// wide x bodyL tall. Feeding the footprint box straight into
+// imageEl's area semantics — as the panel preview originally did —
+// fitted the photo by its native aspect into the transposed frame,
+// so the preview showed the board rotated 90° from the chart.
+// The fix ROTATES THE IMAGE, never re-measures: Length/Width stay
+// the board's physical truth (every pin position derives from
+// them); the photo is presentation. The photo is placed by the
+// very same imageEl area call the chart makes, into the transposed
+// box (bh wide x bw tall about the same centre), and the group is
+// rotated -90° about the body centre — the footprint's own
+// convention (DIP notch: chart top -> footprint left; pin-1 dot:
+// chart top-left -> footprint bottom-left). Fit/Stretch/Custom,
+// offsets, flips and overlay rotation all ride inside imageEl, so
+// the three surfaces (chart, panel preview, chart footer) can
+// never disagree again. Clipped to the body rectangle so the
+// dimension lines outside it stay visible.
+function footprintPhoto(state, box, clipId) {
+  if (!state.image?.data) return "";
+  const cx = box.left + box.bw / 2, cy = box.top + box.bh / 2;
+  return `<clipPath id="${clipId}"><rect x="${box.left.toFixed(1)}" y="${box.top.toFixed(1)}" width="${box.bw.toFixed(1)}" height="${box.bh.toFixed(1)}"/></clipPath>` +
+    `<g clip-path="url(#${clipId})"><g transform="rotate(-90 ${cx.toFixed(1)} ${cy.toFixed(1)})">` +
+    imageEl(state.image, cx - box.bh / 2, cy - box.bw / 2, box.bh, box.bw, true) +
+    `</g></g>`;
+}
 export function renderPackagePreview(state) {
   const pkg = pkgOf(state);
   const per = Math.max(1, Math.ceil((pkg.pins || state.pins.length) / 2));
   const box = footprintBox(pkg, pkg.id || state.pkg);
-  // Image type: the preview shows the part's photo inside the area
-  // (same imageEl area semantics as the chart), clipped to the body
-  // rectangle so the dimension lines outside it stay visible. The
-  // chart footer footprint is unchanged (no photo there).
-  const photo = pkg.img && state.image?.data
-    ? `<clipPath id="pkgPrevClip"><rect x="${box.left.toFixed(1)}" y="${box.top.toFixed(1)}" width="${box.bw.toFixed(1)}" height="${box.bh.toFixed(1)}"/></clipPath>` +
-      `<g clip-path="url(#pkgPrevClip)">${imageEl(state.image, box.left, box.top, box.bw, box.bh, true)}</g>`
-    : "";
+  // Image type: the preview shows the part's photo inside the
+  // footprint box via footprintPhoto (the shared transform above).
+  const photo = pkg.img ? footprintPhoto(state, box, "pkgPrevClip") : "";
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${box.width.toFixed(1)} ${box.height.toFixed(1)}" width="100%">` + GRAD +
     footprintGroup(pkg, pkg.id || state.pkg, per, box.left, box.top, box.S,
       { lead:leadFill(state), pkg:pkg.img ? imgFill(state) : pkgFill(state), silk:silkFill(state) }) + photo + "</svg>";
@@ -1349,7 +1373,12 @@ export function renderSVG(state, opts = {}) {
     out.push(`<g transform="translate(${footX} ${footY.toFixed(1)}) scale(${footK})">` +
       footprintGroup(pkg, pkg.id || state.pkg, Math.max(1, Math.ceil((pkg.pins || half * 2) / 2)),
         box.left, box.top, box.S,
-        { lead:THEME.lead || leadFill(state), pkg:THEME.body || (pkg.img ? imgFill(state) : pkgFill(state)), silk:THEME.body ? "#ffffff" : silkFill(state), dim:THEME.dim || undefined }) + "</g>");
+        { lead:THEME.lead || leadFill(state), pkg:THEME.body || (pkg.img ? imgFill(state) : pkgFill(state)), silk:THEME.body ? "#ffffff" : silkFill(state), dim:THEME.dim || undefined }) +
+      // Image type: the chart's own footprint gains the photo
+      // inside its dimensioned outline, via the same shared
+      // footprintPhoto transform as the panel preview (toggleable
+      // with the footprint, as the dimensions are).
+      (pkg.img ? footprintPhoto(state, box, "footImgClip") : "") + "</g>");
   // Legend/spec: beside the package, vertically centred in the footer;
   // left origin and right edge are the exact content edges, centre is the
   // beside-area centre.
