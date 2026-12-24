@@ -1,7 +1,7 @@
 // Package section: taxonomy, library browser, custom-package
 // and header field sync (repo-structure Phase 2, split from app.js).
 import { CP_FAMILY, PACKAGES, blankPart, pinHasContent, pkgById } from "../data.js";
-import { CUSTOM_AUTO_KEYS, CUSTOM_PKG_TYPES, canonicalizeState, fmtNum, headerPreset, parseJsonV1 } from "../format.js";
+import { CUSTOM_AUTO_KEYS, CUSTOM_PKG_TYPES, canonicalizeState, fmtNum, headerPreset, parseJsonV1, rederiveSides } from "../format.js";
 import { $, bindNumField, currentEp, history, load, migrateOrientLW, prevPkg, render, restoring, setPrevPkg, setState, state, syncColorZones, syncCtl, syncEpControls, view } from "../app.js";
 import { closePopup, popupEl, showConfirm, showPopup } from "./popups.js";
 import { buildPins, caret } from "./pins.js";
@@ -567,7 +567,18 @@ $("pkg").addEventListener("change", e => {
   // flag; canonicalizeState enforces the same on save/share.
   if (state.ep && !currentEp() && !state.pins.some(p => p.n === 0)) state.ep = false;
   if (state.pkg !== "Custom") resizePins(pkgById(state.pkg).pins);
-  syncCustomPkg(); syncHeaderCfg(); syncEpControls(); buildPins(); render();
+  syncCustomPkg();
+  // The side selection is re-derived for the NEW package's
+  // nature in the same edit (2026-12-24 capability rule): a
+  // selection stored under the old package — a quad's four
+  // sides, a rotated pair — must not survive into a package
+  // that does not offer those sides. syncCustomPkg runs first
+  // because it settles the new package's shape (seed/convert),
+  // which is the nature the correction reads. (The header
+  // branch above gets the same correction from its
+  // canonicalizeState call.)
+  rederiveSides(state);
+  syncHeaderCfg(); syncEpControls(); buildPins(); render();
 });
 export function classifyPkg() {
   // Package taxonomy (2026-12-23): classify the loaded state into
