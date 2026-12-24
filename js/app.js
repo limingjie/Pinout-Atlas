@@ -889,6 +889,36 @@ $("epToggle").addEventListener("click", () => {
   });
 }
 
+/* Same-tab link navigation (audit #2): the app's own share-link
+   refresh writes the URL with history.replaceState, which never
+   fires hashchange — so a hashchange here means the user navigated
+   (pasted a link into the address bar, or went back/forward). Load
+   the new hash whenever it differs from the frag the current draft
+   was saved under; an equal frag is the draft itself (startup or a
+   refresh already restored it) and an emptied hash leaves the work
+   alone. A damaged link reports its error and keeps the current
+   chart — unlike at startup there is work on screen worth keeping.
+   Known interaction: load() still persists the loaded link over the
+   draft (render saves on load) — that is audit #3, a separate bundle. */
+let hashNavSeq = 0;
+window.addEventListener("hashchange", async () => {
+  if (!startupResolved) return; // startup itself decides the first hash
+  const frag = location.hash.replace(/^#/, "");
+  if (!frag || location.hash.length <= 4) return;
+  let cur = "";
+  try { cur = JSON.parse(localStorage.getItem("draftV3"))?.frag || ""; } catch {}
+  if (frag === cur) return;
+  const seq = ++hashNavSeq;
+  try {
+    const next = await decodeState(location.hash);
+    if (seq !== hashNavSeq || location.hash.replace(/^#/, "") !== frag) return;
+    load(next);
+  } catch (e) {
+    $("shareStep").open = true; skipStatusOnce = true;
+    $("status").textContent = e.message + " Keeping your current chart.";
+  }
+});
+
 (async () => {
   // Draft rescue: current drafts live under draftV3 {version:3,...}.
   // A pre-cleanup draft under "draft" is migrated once through
@@ -913,11 +943,14 @@ $("epToggle").addEventListener("click", () => {
     catch (e) { draftError = e; draft = null; }
   }
   const hashFrag = location.hash.replace(/^#/, "");
-  const sameTab = sessionStorage.getItem("pinoutTab") === "1";
-  sessionStorage.setItem("pinoutTab", "1");
-  // Refresh in the same tab always restores the draft, whatever the hash
-  // says; a shared link opened fresh (new tab) still loads the link.
-  if (draft?.state && (sameTab || !hashFrag || hashFrag === draft.frag)) {
+  // The draft wins only when the URL names the draft itself (no hash,
+  // or the hash the draft was saved under): a refresh then restores
+  // the current work. A hash that DIFFERS from draft.frag is a link
+  // opened in this tab, and it loads — in a used tab exactly as in a
+  // fresh one (audit #2; the old sameTab rule let the draft beat any
+  // differing hash on a same-tab load, so the link was ignored and
+  // the URL then overwritten with the draft's own frag).
+  if (draft?.state && (!hashFrag || hashFrag === draft.frag)) {
     load({ ...draft.state, view: draft.view || draft.state.view }); return;
   }
   if (location.hash.length > 4) {

@@ -1413,3 +1413,46 @@ give reasonable defaults."
   same harness on the pre-fix tree fails 3 checks — the evil JSON
   is accepted, a script element lands in the chart DOM, and the
   chart is replaced.
+
+## Audit Batch A #2: a differing share link wins in a used tab; hashchange loads it (2026-12-24)
+
+- The startup draft rule dated from 2026-12-21 (refresh must keep
+  the current design): a sessionStorage `pinoutTab` flag marked the
+  tab as used, and on a same-tab load the saved draft beat ANY hash
+  (`sameTab || !hashFrag || hashFrag === draft.frag`). Side effect
+  the audit caught: a genuinely different share link opened in that
+  tab was silently ignored — the draft loaded instead, and render's
+  link refresh then overwrote the URL with the draft's own frag.
+  Pasting a new link into the address bar also did nothing: nothing
+  listened for `hashchange`.
+- The rule now: the draft wins only when the URL names the draft
+  itself — no hash, or `hashFrag === draft.frag`. That is exactly
+  the refresh case (the app's own link refresh keeps the hash and
+  draft.frag in step via replaceState), so a refresh still restores
+  the current work, while any differing hash falls through to the
+  link decode and loads, in a used tab exactly as in a fresh one.
+  The `sameTab`/`pinoutTab` mechanism is deleted.
+- A `hashchange` listener covers in-tab navigation (paste into the
+  address bar, back/forward): the app's own refresh uses
+  replaceState, which never fires `hashchange`, so a firing means
+  the user navigated. The listener defers to startup until the
+  first load resolves, ignores an empty/short hash and the frag the
+  current draft was saved under, decodes and loads a differing
+  frag (sequence + still-current guards against rapid successive
+  navigations), and on a damaged link reports the error and keeps
+  the current chart instead of replacing it.
+- Known interaction, deliberately out of scope: load() still
+  persists the loaded link over the saved draft (render saves on
+  load), so following a link still costs the old draft — that is
+  audit #3, the next bundle.
+- Verified: check.sh 154/154 on the staged tree (new editor-suite
+  regression test pins the startup condition, the removal of the
+  sameTab rule, and the listener's guards; the same test fails on
+  the pre-fix tree, 153/1). Playwright on the real page: seed a
+  draft by editing (DRAFTAAA), build a different valid link in a
+  clean tab (LINKBBB) — same-tab hash navigation loads LINKBBB,
+  a same-tab full load of the link beats the draft and the URL is
+  not overwritten, a refresh after another edit (REFRESHCC)
+  restores that work, a no-hash visit restores the draft, a fresh
+  visit lands on LM358, zero page errors. The same harness on the
+  pre-fix tree fails the two link checks (the part stays DRAFTAAA).

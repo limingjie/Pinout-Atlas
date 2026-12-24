@@ -2681,3 +2681,34 @@ await test("bundle: Auto/Manual removed everywhere; frozen defaults; lead colour
     app.includes('...(key === "leadColor" ? { disabled: leadOff } : {})'),
     "lead colour zone disabled whenever pkgOf(state).img");
 });
+
+await test("audit #2: a differing share link wins in a used tab; hashchange loads it (2026-12-24)", () => {
+  // The old startup rule (2026-12-21, for refresh-keeps-draft) let a
+  // saved draft beat ANY hash on a same-tab load: sessionStorage
+  // "pinoutTab" marked the tab as used, and the draft won whenever
+  // sameTab was set — so a different share link opened in that tab
+  // was silently ignored, then render's link refresh overwrote the
+  // URL with the draft's own frag. And with no hashchange listener,
+  // pasting a new link into the address bar did nothing at all.
+  // The audit's rule: the draft wins only when the URL names the
+  // draft itself (no hash, or hash === draft.frag — the refresh
+  // case); a differing hash is a link and loads, at startup and on
+  // hashchange alike.
+  const app = fs.readFileSync(new URL("../js/app.js", import.meta.url), "utf8");
+  assert(app.includes("draft?.state && (!hashFrag || hashFrag === draft.frag)"),
+    "startup: draft wins only for no hash or hash === draft.frag");
+  assert(!app.includes('sessionStorage.getItem("pinoutTab")') && !app.includes("sameTab ||"),
+    "the sameTab rule is gone (no pinoutTab session flag, no sameTab condition)");
+  assert(app.includes('window.addEventListener("hashchange"'),
+    "a hashchange listener loads links navigated to in the same tab");
+  assert(app.includes("if (!startupResolved) return;"),
+    "the listener defers to startup for the first hash");
+  assert(app.includes('JSON.parse(localStorage.getItem("draftV3"))?.frag') &&
+    app.includes("if (frag === cur) return;"),
+    "the listener ignores the frag the current draft was saved under");
+  assert(app.includes("const next = await decodeState(location.hash);") &&
+    app.includes("load(next);"),
+    "a differing frag is decoded and loaded");
+  assert(app.includes("Keeping your current chart."),
+    "a damaged link on hashchange reports and keeps the current chart");
+});
