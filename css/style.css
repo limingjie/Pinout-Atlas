@@ -918,8 +918,8 @@ details.step summary{font-weight:700}
 .fontRow .muted{font-size:12px}
 /* Preview sizes A: label/value list right of the drawing */
 .pkgPreviewRow{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px;align-items:center;margin-left:68px}
-.pkgPreviewRow #pkgPreview{margin:0!important;width:auto;max-width:none}
-.pkgPreviewRow #pkgPreview svg{width:100%;height:auto;max-height:260px}
+.pkgPreviewRow #pkgPreview{margin:0!important;width:auto;max-width:none;display:flex;justify-content:center;align-items:center}
+.pkgPreviewRow #pkgPreview svg{width:auto;max-width:100%;height:auto;max-height:260px;margin:0 auto}
 #pkgSizes{margin:0;font-size:12px;min-width:0}
 #pkgSizes>div{display:flex;justify-content:space-between;gap:10px;padding:2.5px 0;border-bottom:1px solid var(--line2)}
 #pkgSizes>div:last-child{border-bottom:none}

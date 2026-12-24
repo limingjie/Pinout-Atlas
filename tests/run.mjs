@@ -3411,16 +3411,16 @@ await test("bundle: package preview 50/50, raised height cap, photo in Image pre
   // rule explicitly un-caps the preview width
   assert(css.includes(".pkgPreviewRow{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr)"),
     "preview row is 50/50");
-  assert(css.includes(".pkgPreviewRow #pkgPreview{margin:0!important;width:auto;max-width:none}"),
-    "row rule sets max-width:none");
+  assert(css.includes(".pkgPreviewRow #pkgPreview{margin:0!important;width:auto;max-width:none;display:flex;justify-content:center;align-items:center}"),
+    "row rule sets max-width:none and centres the preview in its column");
   const mq = css.slice(css.indexOf("@media(max-width:520px)"));
   assert(mq.includes(".pkgPreviewRow{margin-left:0;grid-template-columns:minmax(0,1fr) minmax(0,1fr)}"),
     "phone preview row is 50/50 too");
   // height cap raised 190 -> 260 so a square QFN-28 is not capped at
   // the widest half column (194px -> ~223px natural), while tall
   // narrow packages stay bounded
-  assert(css.includes(".pkgPreviewRow #pkgPreview svg{width:100%;height:auto;max-height:260px}"),
-    "preview svg height cap is 260px");
+  assert(css.includes(".pkgPreviewRow #pkgPreview svg{width:auto;max-width:100%;height:auto;max-height:260px;margin:0 auto}"),
+    "preview svg height cap is 260px, aspect-sized and centred by the row rule");
   assert(!css.includes("max-height:190px"), "old 190px cap gone");
   // legacy bare #pkgPreview rules no longer carry the 170px cap
   assert(!/#pkgPreview\{[^}]*max-width:170px/.test(css),
