@@ -377,16 +377,16 @@ function syncEpControls() {
   const ep = currentEp(), hasPin0 = state.pins.some(p => p.n === 0);
   // Single merged option; hidden only when there is nothing to show
   // (no EP on the package and no Pin 0 data, e.g. 74HC00 DIP-14).
-  $("epCheck").hidden = !(ep || hasPin0);
-  $("epToggle").setAttribute("aria-checked", String(!!state.ep));
+  $("epToggle").hidden = !(ep || hasPin0);
+  $("epToggle").setAttribute("aria-pressed", String(!!state.ep));
+  $("epToggle").classList.toggle("on", !!state.ep);
 }
 /* Show Remapping Functions greyed out when no remapping function is
    defined anywhere (kind "r" block); toggling would change nothing. */
 function syncRemapControl() {
   const has = state.pins.some(p => p.rows?.flat().some(b => b.kind === "r"));
   $("noRemapView").disabled = !has;
-  $("remapCheck").classList.toggle("checkDisabled", !has);
-  $("remapCheck").dataset.tip = has ? "Show Remapping Functions" : "No remapping functions";
+  $("noRemapView").dataset.tip = has ? "Show Remapping Functions" : "No remapping functions";
 }
 function render() {
   snapshot();
@@ -1615,7 +1615,26 @@ function rightDisplayFlipped(chartRightPins) {
   const ascTrend = chartRightPins[0].n < chartRightPins[chartRightPins.length - 1].n;
   return ascTrend !== (rightOrderEff() === "natural");
 }
+// Pin list order (2026-12-23, Mingjie's 2-mode ruling): ONE toggle
+// button in the Pins header switches between TWO orders. "lr"
+// (default) is the grouped band view exactly as drawn today — each
+// side's band sequence read top to down (a quad part's Left reads
+// 22–28 then 1–7; a DIP's right side stays mirrored), with the
+// rightOrder Natural/Reverse preference applying in this mode only.
+// "number" is ONE ungrouped list, pins ascending 1→N top to down.
+// The mode is a viewer preference (localStorage pinSort, the same
+// pattern as openSection / panelW): never part of the part's state,
+// the JSON or a share link, and the chart never changes. In Number
+// mode every grip renders inert — a sort is not a sequence, so
+// dragging cannot rewrite the band order from the numeric view.
+let pinSort = "lr";
+try { if (localStorage.getItem("pinSort") === "number") pinSort = "number"; } catch {}
+const pinSortSorted = () => pinSort === "number";
 function displayGroups() {
+  if (pinSortSorted()) {
+    const all = pinGroups().flatMap(g => g.pins);
+    return [{ name: null, key: "N", pins: all.sort((a, b) => a.n - b.n) }];
+  }
   return pinGroups().map(g => g.key !== "R" || !rightDisplayFlipped(g.pins)
     ? g : { ...g, pins: [...g.pins].reverse() });
 }
@@ -2023,7 +2042,7 @@ function buildPins() {
     const g = val, row = document.createElement("div");
     row.className = "pinCard gapCard"; row.dataset.n = pin.n;
     row.dataset.gapFor = pin.n; row.dataset.gapIdx = idx;
-    if (key === "L" || key === "R") {
+    if ((key === "L" || key === "R") && !pinSortSorted()) {
       row.dataset.group = key;
       const grip = document.createElement("span");
       grip.className = "pinGrip"; grip.textContent = "⠿";
@@ -2101,11 +2120,18 @@ function buildPins() {
     row.className = "pinCard gapCard"; row.dataset.gapTrail = key;
     row.dataset.group = key;
     const grip = document.createElement("span");
-    grip.className = "pinGrip"; grip.textContent = "⠿";
-    grip.setAttribute("aria-label", `Drag the trailing gap of the ${key === "L" ? "left" : "right"} side within its side`);
-    grip.dataset.tip = "Drag to move this gap within its side";
+    if (pinSortSorted()) {
+      // Number order: inert greyed grip, like Pin 0's — a sort is
+      // not a sequence, so nothing in this view drags.
+      grip.className = "pinGrip pinGripOff"; grip.textContent = "⠿";
+      grip.setAttribute("aria-label", "Trailing gap cannot be dragged in numeric order");
+    } else {
+      grip.className = "pinGrip"; grip.textContent = "⠿";
+      grip.setAttribute("aria-label", `Drag the trailing gap of the ${key === "L" ? "left" : "right"} side within its side`);
+      grip.dataset.tip = "Drag to move this gap within its side";
+      armCardDrag(wrap, row, grip);
+    }
     row.appendChild(grip);
-    armCardDrag(wrap, row, grip);
     // Shared gap-field builder, change mode (same clamped
     // callbacks as the Pins-list gap card).
     const gapF = buildGapFields({
@@ -2152,7 +2178,15 @@ function buildPins() {
   // of it in displayed sequence) and the trailing gap lands at the
   // displayed start of a flipped right group, which is its chart
   // end. One unified row/gap path for both orders.
-  for (const g of pinGroups()) {
+  // Number order (pinSort): the groups merge into ONE list sorted
+  // ascending by pin number — no side headers; per-side trailing
+  // gaps trail the merged list (Left's, then Right's), still
+  // editable. L/R order iterates pinGroups() exactly as before.
+  const viewGroups = pinSortSorted()
+    ? [{ name: null, key: "N",
+         pins: pinGroups().flatMap(g => g.pins).sort((a, b) => a.n - b.n) }]
+    : pinGroups();
+  for (const g of viewGroups) {
     if (g.name) orderedItems.push({ hdr: g.name, key: g.key });
     const items = [];
     for (const pin of g.pins) {
@@ -2162,7 +2196,10 @@ function buildPins() {
         });
       items.push({ pin, key: g.key });
     }
-    if ((g.key === "L" || g.key === "R") && gapEndOf(g.key))
+    if (g.key === "N") {
+      if (gapEndOf("L")) items.push({ trail: "L" });
+      if (gapEndOf("R")) items.push({ trail: "R" });
+    } else if ((g.key === "L" || g.key === "R") && gapEndOf(g.key))
       items.push({ trail: g.key });
     if (g.key === "R" && rightDisplayFlipped(g.pins)) items.reverse();
     orderedItems.push(...items);
@@ -2248,7 +2285,7 @@ function buildPins() {
         grip0.setAttribute("aria-label", "Pin 0 cannot be dragged");
         card.appendChild(grip0);
       }
-    } else if (item.key === "L" || item.key === "R") {
+    } else if ((item.key === "L" || item.key === "R") && !pinSortSorted()) {
       const grip = document.createElement("span");
       grip.className = "pinGrip"; grip.textContent = "⠿";
       grip.setAttribute("aria-label", `Drag pin ${pin.n} to reorder, or move to the other side`);
@@ -2583,7 +2620,8 @@ function buildEditor() {
   $("silkRotate").querySelector("svg").style.transform = `rotate(${state.style?.silkRot ?? 90}deg)`;
   $("spec").value = state.spec || "";
   syncEpControls();
-  $("noRemapView").setAttribute("aria-checked", String(view === "full"));
+  $("noRemapView").setAttribute("aria-pressed", String(view === "full"));
+  $("noRemapView").classList.toggle("on", view === "full");
   syncColorZones();
   syncLayoutChart();
   document.querySelectorAll("[data-lpos]").forEach(b =>
@@ -2605,7 +2643,8 @@ function load(newState) {
   view = state.view || "full";
   selectedSet = 0; caret = null;
   query = ""; $("query").value = "";
-  $("noRemapView").setAttribute("aria-checked", String(view === "full"));
+  $("noRemapView").setAttribute("aria-pressed", String(view === "full"));
+  $("noRemapView").classList.toggle("on", view === "full");
   startupResolved = true;
   buildEditor();
   backfillImageDims();
@@ -3520,7 +3559,7 @@ for (const [id, key, unit, tag] of [["chipW","chipW","×","W"],["chipH","chipH",
     commit: () => { (state.style = state.style || {})[key] =
       readNumField($(id)) || undefined; render(); } });
 $("epToggle").addEventListener("click", () => {
-  state.ep = $("epToggle").getAttribute("aria-checked") !== "true";
+  state.ep = $("epToggle").getAttribute("aria-pressed") !== "true";
   if (state.ep) ensurePin0(); // checking creates Pin 0 if missing
   // off: chart hides Pin 0; row greys if it has a function, an
   // empty row is pruned by buildPins (no grey ghost)
@@ -4038,6 +4077,35 @@ if (typeof ResizeObserver !== "undefined")
 }
 
 $("undoBtn").addEventListener("click", undo);
+// Pin-sort toggle face: an inline-SVG glyph for the CURRENT order
+// plus the order's mark in words beside it ("123" in Number mode,
+// "L/R" in grouped mode) — never icon-only, so the current order
+// is always named on the button itself. One tap toggles between
+// the two orders. Glyphs follow the header icons' style (24
+// viewBox, stroke, round caps): Number = three rows labelled
+// 1/2/3; L/R = two side columns with down arrows (each side read
+// top to down).
+const PIN_SORT_GLYPH = {
+  number: `<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><text x="2" y="8.8" fill="currentColor" stroke="none" font-size="8" font-weight="700">1</text><text x="2" y="14.8" fill="currentColor" stroke="none" font-size="8" font-weight="700">2</text><text x="2" y="20.8" fill="currentColor" stroke="none" font-size="8" font-weight="700">3</text><path d="M10 6h11M10 12h11M10 18h11"/></svg>`,
+  lr: `<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 3v12M4.6 12.4 7 14.8l2.4-2.4M17 3v12M14.6 12.4 17 14.8l2.4-2.4"/><path d="M4 20h6M14 20h6"/></svg>`
+};
+function syncPinSortBtn() {
+  const btn = $("pinSortBtn"), num = pinSortSorted();
+  btn.innerHTML = PIN_SORT_GLYPH[num ? "number" : "lr"] +
+    `<span>${num ? "123" : "L/R"}</span>`;
+  const label = `Order: ${num ? "by pin number" : "left / right, top to down"} — tap to change`;
+  btn.setAttribute("aria-label", label);
+  btn.dataset.tip = label;
+  btn.setAttribute("aria-pressed", String(num));
+}
+$("pinSortBtn").addEventListener("click", e => {
+  e.preventDefault(); // a header control, not the section toggle
+  pinSort = pinSortSorted() ? "lr" : "number";
+  try { localStorage.setItem("pinSort", pinSort); } catch {}
+  syncPinSortBtn();
+  buildPins();
+});
+syncPinSortBtn();
 $("redoBtn").addEventListener("click", redo);
 document.addEventListener("keydown", e => {
   if (!(e.ctrlKey || e.metaKey)) return;

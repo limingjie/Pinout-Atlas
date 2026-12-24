@@ -462,6 +462,14 @@ details.step[open] .hdrOpts,details.step:not([open]) .hdrSummary{display:flex}
 .hdrOpts .togWrap{margin:0;font-size:12px;white-space:nowrap;gap:5px;height:24px;display:inline-flex;align-items:center}
 .hdrOpts .togWrap[hidden]{display:none}
 .hdrOpts button{padding:2px 7px;white-space:nowrap}
+/* Pin-sort toggle: one pill button (glyph + current order's mark)
+   in the Pins header — half the segmented control's width, so the
+   phone header no longer needs to wrap. */
+.hdrOpts .pinSortBtn{display:inline-flex;align-items:center;gap:5px;height:24px;
+  padding:0 9px;border:1px solid var(--line);background:var(--card);color:var(--ink);
+  border-radius:12px;font-size:12px;font-weight:600;cursor:pointer;flex:none}
+.hdrOpts .pinSortBtn:hover{color:var(--accent);border-color:var(--accent)}
+.hdrOpts .pinSortBtn svg{display:block;flex:none}
 .hdrCircle,.hdrOpts #undoBtn,.hdrOpts #redoBtn{width:24px;height:24px;min-width:24px;padding:0;border-radius:50%;border:1px solid var(--line);background:var(--card);color:var(--ink);display:grid;place-items:center;font-size:16px;line-height:1;cursor:pointer;flex:none}
 .hdrCircle:hover,.hdrOpts #undoBtn:hover,.hdrOpts #redoBtn:hover{color:var(--accent);border-color:var(--accent);background:var(--card)}
 .hdrCircle.on{background:var(--accent);border-color:var(--accent);color:#fff}

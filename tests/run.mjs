@@ -10,7 +10,7 @@ const LIBRARY_INDEX = JSON.parse(fs.readFileSync(new URL("../library/index.json"
 const CATALOGUE = LIBRARY_INDEX.map(c =>
   parseJsonV1(fs.readFileSync(new URL("../" + c.url, import.meta.url), "utf8")));
 const byPart = part => CATALOGUE.find(p => p.part === part);
-import { renderSVG, renderPackagePreview, footprintBox, pkgOf } from "../js/render.js";
+import { renderSVG, renderPackagePreview, footprintBox, pkgOf, editorSides } from "../js/render.js";
 import { collectEntries } from "../scripts/library-index.mjs";
 import { pack, unpack, encodeState, decodeState } from "../js/codec.js";
 import { THEMES, themeSetColor, contrast } from "../js/themes.js";
@@ -599,11 +599,13 @@ await test("unified section headers statics: collapsed summary, expanded control
       "header = number + title + summary/controls + info + chevron: " + sum);
   }
   // real controls moved into the Pins / Share title bars, not copied
-  for (const id of ["remapCheck","epCheck","undoBtn","redoBtn","copyLink","addSetBtn",
+  for (const id of ["pinSortBtn","noRemapView","epToggle","undoBtn","redoBtn","copyLink","addSetBtn",
                     "hdrPartChip","hdrPkgChip","hdrSetsChip","hdrPinsChip","hdrThemeChip","infoPop"])
     assert.equal(html.split(`id="${id}"`).length - 1, 1, id + " exactly once");
-  assert(summaries[4].includes('id="remapCheck"') && summaries[4].includes('id="epCheck"') &&
-    summaries[4].includes('id="undoBtn"'), "Pins options in title bar");
+  assert(summaries[4].includes('id="pinSortBtn"') && summaries[4].includes('id="noRemapView"') &&
+    summaries[4].includes('id="epToggle"') && summaries[4].includes('id="undoBtn"') &&
+    summaries[4].indexOf('id="pinSortBtn"') < summaries[4].indexOf('id="noRemapView"'),
+    "Pins options in title bar, sort toggle first in the cluster");
   assert(!summaries[6].includes('id="copyLink"') &&
     summaries[6].includes("Link · SVG · PNG · JSON"),
     "Copy Editor Link inside Share, collapsed summary chip");
@@ -1159,10 +1161,10 @@ await test("bundle: subtitle, marking color, B/I, segmented controls", async () 
   assert(html.includes('id="subtitle"') && html.includes('id="navSubtitle"') &&
     html.includes('data-sp="subtitleGap"') && html.includes('id="subtitleSec"'),
     "subtitle field, nav row, Layout bar + gap");
-  assert(html.includes('<span class="lbl">Remap</span>') &&
-    html.includes('<span class="lbl">EP</span>') &&
-    html.includes('data-tip="Show Remapping Functions"'),
-    "Pins header B short labels Remap / EP, full names in tooltip");
+  assert(html.includes('class="hdrCircle" id="noRemapView" data-tip="Show Remapping Functions" aria-label="Remap"') &&
+    html.includes('class="hdrCircle" id="epToggle" data-tip="Show Exposed Pad (EP / Pin 0)" aria-label="Exposed Pad (EP)"') &&
+    !html.includes('<span class="lbl">Remap</span>') && !html.includes('<span class="lbl">EP</span>'),
+    "Pins header: Remap / EP are icon buttons, full names in tooltip + aria-label");
   assert(js.includes('bindNumField($(id), { unit: "mm",') &&
     js.includes('["chipW","chipW","×","W"]'),
     "custom labels on top (no tags) + Block Dimension W x H");
@@ -3046,17 +3048,20 @@ await test("bundle: one on/off control — the .tog switch everywhere", () => {
     "one switch base style");
   assert(css.includes('.tog[aria-checked="false"] .sw{background:#b9c2ca}'),
     "off state presentation lives in the one .sw rule");
-  // Pins header: Remap + EP are switches inside .togWrap label spans.
+  // Pins header: Remap + EP are the ONE deliberate exception to the
+  // .tog species — .hdrCircle icon buttons whose state is
+  // aria-pressed + .on (pins-header-icons bundle; see decisions.md).
+  // Every other on/off control remains a .tog switch (below).
   for (const id of ["noRemapView", "epToggle"])
-    assert(html.includes(`class="tog" id="${id}" role="switch"`), id + " is a switch");
-  assert(html.includes('class="togWrap" id="remapCheck"') &&
-    html.includes('class="togWrap" id="epCheck"'), "header wraps kept (ids + hidden behaviour)");
-  assert(app.includes('$(\"noRemapView\").setAttribute("aria-checked", String(view === "full"))') &&
-    app.includes('$(\"epToggle\").setAttribute("aria-checked", String(!!state.ep))'),
-    "header switches sync via aria-checked, never .checked");
+    assert(html.includes(`class="hdrCircle" id="${id}"`), id + " is an icon button");
+  assert(!html.includes('id="remapCheck"') && !html.includes('id="epCheck"'),
+    "old .togWrap header wraps gone");
+  assert(app.includes('$(\"noRemapView\").setAttribute("aria-pressed", String(view === "full"))') &&
+    app.includes('$(\"epToggle\").setAttribute("aria-pressed", String(!!state.ep))'),
+    "header icons sync via aria-pressed, never .checked");
   assert(!app.includes('noRemapView").checked') && !app.includes('epToggle").checked') &&
     !app.includes('addEventListener("change", e => {\n  state.ep'),
-    "no .checked sync or change listener remains for the header switches");
+    "no .checked sync or change listener remains for the header icons");
   // Custom-package Auto: five switches, state text + aria-checked.
   assert.equal(html.split('class="tog autoSw"').length - 1, 5, "five Auto switches");
   for (const k of ["pitch", "lead", "bodyL", "bodyW", "span"])
@@ -3759,6 +3764,89 @@ await test("bundle: empty-pin cleanup — beyond-count pins dropped only when em
   const rz = app.slice(app.indexOf("function resizePins"), app.indexOf("const CP_FAMILY"));
   assert(rz.includes("pinHasContent(p)") && rz.includes("p.n <= count"),
     "resizePins drops beyond-count empty pins on a switch");
+});
+
+await test("bundle: pins header icons — sort toggle (123 / L/R) + Remap/EP icon toggles", () => {
+  const app = fs.readFileSync(new URL("../js/app.js", import.meta.url), "utf8");
+  const html = fs.readFileSync(new URL("../index.html", import.meta.url), "utf8");
+  const css = fs.readFileSync(new URL("../css/style.css", import.meta.url), "utf8");
+  // --- the sort toggle: one pill, glyph + the current order's mark.
+  assert(html.includes('id="pinSortBtn" class="pinSortBtn"'),
+    "sort toggle sits in the Pins header");
+  assert(app.includes("const PIN_SORT_GLYPH = {") &&
+    app.includes('`<span>${num ? "123" : "L/R"}</span>`'),
+    "face = glyph + the order's mark (123 / L/R), never icon-only");
+  assert(app.includes('btn.setAttribute("aria-pressed", String(num))') &&
+    app.includes('num ? "by pin number" : "left / right, top to down"'),
+    "aria-pressed marks Number; tooltip names the current order + the tap");
+  assert(css.includes(".hdrOpts .pinSortBtn{"), "pill styling in the header species");
+  // Viewer preference only: localStorage pinSort in try/catch (the
+  // openSection / panelW pattern); the word pinSort exists nowhere
+  // in the state pipeline or the renderer, so it can never leak
+  // into state, the JSON or a share link.
+  assert(app.includes('localStorage.getItem("pinSort")') &&
+    app.includes('localStorage.setItem("pinSort", pinSort)'),
+    "pinSort persists as a viewer preference");
+  for (const f of ["data", "format", "codec", "render"]) {
+    const src = fs.readFileSync(new URL(`../js/${f}.js`, import.meta.url), "utf8");
+    assert(!src.includes("pinSort"), `pinSort never enters js/${f}.js (state/codec/render)`);
+  }
+  // --- the two orders, on the real side model the editor consumes
+  // (editorSides -> pinGroups). L/R IS this grouped band view.
+  const seq = st => { const s = editorSides(st);
+    return { L: s.left.map(p => p.n), R: s.right.map(p => p.n) }; };
+  const ch592 = canonicalizeState(structuredClone(byPart("CH592F")));
+  assert.deepEqual(seq(ch592), { L: [22,23,24,25,26,27,28,1,2,3,4,5,6,7],
+    R: [21,20,19,18,17,16,15,14,13,12,11,10,9,8] },
+    "L/R (CH592F): band order — Left 22-28 then 1-7, Right mirrored");
+  const lm358 = canonicalizeState(structuredClone(byPart("LM358")));
+  assert.deepEqual(seq(lm358), { L: [1,2,3,4], R: [8,7,6,5] },
+    "L/R (LM358): Left 1-4, Right mirrored 8-5");
+  const pi = canonicalizeState(structuredClone(byPart("Raspberry Pi GPIO Pinout")));
+  const piSeq = seq(pi);
+  assert.deepEqual(piSeq.L, Array.from({ length: 20 }, (_, i) => 2 * i + 1),
+    "L/R (Pi): odd column ascending");
+  assert.deepEqual(piSeq.R, Array.from({ length: 20 }, (_, i) => 2 * i + 2),
+    "L/R (Pi): even column ascending");
+  // Number order = the app's transform over the same groups: merge
+  // copies (flatMap) and sort ascending by n. Pin 0 is rendered
+  // ahead of the list by buildPins and never joins the sequence.
+  assert(app.includes("pinGroups().flatMap(g => g.pins)") &&
+    app.includes(".sort((a, b) => a.n - b.n)"),
+    "Number view merges copies of the groups and sorts by n");
+  for (const [st, n] of [[ch592, 28], [lm358, 8], [pi, 40]]) {
+    const before = seq(st);
+    const merged = [...before.L, ...before.R].sort((a, b) => a - b);
+    assert.deepEqual(merged, Array.from({ length: n }, (_, i) => i + 1),
+      `Number view: one ungrouped list 1-${n}`);
+    assert.deepEqual(seq(st), before,
+      "non-mutation: the band order survives the merge+sort");
+  }
+  // rightOrder applies only in L/R: the flip lives in the grouped
+  // branch of displayGroups; the Number branch never consults it.
+  assert(app.includes("function displayGroups()") &&
+    app.includes('return pinGroups().map(g => g.key !== "R" || !rightDisplayFlipped(g.pins)'),
+    "right-side flip is L/R-only");
+  // Grips: pin rows and gap cards arm only for L/R rows outside
+  // Number mode; the trailing gap renders its inert grip when sorted.
+  assert(app.includes('(item.key === "L" || item.key === "R") && !pinSortSorted()'),
+    "pin-row grips inert in Number mode");
+  assert(app.includes('(key === "L" || key === "R") && !pinSortSorted()'),
+    "gap-card grips inert in Number mode");
+  assert(app.includes("Trailing gap cannot be dragged in numeric order"),
+    "trailing-gap grip inert in Number mode");
+  // --- Remap / EP icon faces (glyphs per the prototype NOTE).
+  assert(html.includes('<path d="M4 7h12.5"/><path d="M13.8 4.3 16.5 7l-2.7 2.7"/>'),
+    "Remap glyph: two opposing swap arrows");
+  assert(html.includes('<rect x="4" y="4" width="16" height="16" rx="2"/><rect x="8.75" y="8.75" width="6.5" height="6.5" fill="currentColor" stroke="none"/>'),
+    "EP glyph: package outline + filled centre square");
+  assert(app.includes('$("noRemapView").classList.toggle("on", view === "full")') &&
+    app.includes('$("epToggle").classList.toggle("on", !!state.ep)'),
+    "icon state = .on + aria-pressed (the hdrCircle treatment)");
+  assert(app.includes('$("epToggle").hidden = !(ep || hasPin0);'),
+    "EP icon hides itself (no wrap span) when there is nothing to show");
+  assert(app.includes('state.ep = $("epToggle").getAttribute("aria-pressed") !== "true";'),
+    "EP click handler reads aria-pressed");
 });
 
 console.log(`\n${passed} passed, ${failed} failed`);
