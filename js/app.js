@@ -494,6 +494,21 @@ function syncRemapControl() {
 // last selected side cannot be switched off. Orientation writes
 // state.orient (class default stored as absence) and clears BOTH
 // drag overrides — they name chart edges of the old orientation.
+// The ONE pressable decision for a side toggle (2026-12-24,
+// completing the side-capability fix): a side is pressable
+// exactly when the capability model calls it "free" — an image
+// package's sides, a capable side that carries no pins, a
+// 1-row header's pick alternatives. "off" (the package's nature
+// gives the side no pins, ever) and "locked" (pinned on a known
+// package) are never pressable, and the diamond family forces
+// its pair with the selector disabled outright. syncSidesRow
+// paints the toggles' disabled state from this decision and
+// the click handler refuses by it, so the decision is enforced
+// where the click lands, not only where the toggle is painted.
+export function sideToggleEnabled(pkg, state, key) {
+  if (orientOf(pkg, state).family === "diamond") return false;
+  return sideCapability(pkg, state).cap[key] === "free";
+}
 function syncSidesRow() {
   const row = $("sidesRow");
   const pkg = pkgOf(state);
@@ -542,8 +557,7 @@ function syncSidesRow() {
       : c === "locked" || (c === "free" && eff.has(key));
     b.classList.toggle("on", on);
     b.setAttribute("aria-pressed", String(on));
-    b.disabled = o.family === "diamond" || c === "off" ||
-      (cm.kind !== "hdr1" && c === "locked");
+    b.disabled = !sideToggleEnabled(pkg, state, key);
   });
   // The readout lists the selected sides in the FIXED sequence
   // Left -> Bottom -> Right -> Top (2026-12-24 side-order
@@ -587,6 +601,10 @@ $("sideSel").addEventListener("click", e => {
   const b = e.target.closest(".sideEdge");
   if (!b || b.disabled) return;
   const key = b.dataset.side;
+  // Enforced at the handler too, not only painted on the toggle:
+  // a side the capability model calls "off" or "locked" can
+  // never be toggled, however the click reached the handler.
+  if (!sideToggleEnabled(pkgOf(state), state, key)) return;
   if (pkgOf(state)?.header?.rows === 1) { // exactly one fixed side
     if (key !== "left" && key !== "right") return;
     state.sides = [key];

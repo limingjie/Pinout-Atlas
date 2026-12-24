@@ -35,13 +35,6 @@ vanilla JS, no build step. Run locally with any static server, e.g.
 node scripts/build-library.mjs  # dist/: SEO part pages + catalogue
 ```
 
-After changing anything under `js/` or `css/style.css`, regenerate
-the build stamp before checking — `check.sh` fails on a stale stamp:
-
-```sh
-node scripts/stamp.mjs   # re-stamps index.html (mechanism: see its header)
-```
-
 Docs: [data format](docs/data-format.md) ·
 [JSON v1 schema](docs/pinout-atlas-v1.schema.json)
 

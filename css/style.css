@@ -920,8 +920,9 @@ select:focus-visible,#themeSelectBtn:focus-visible,.popSetBtn:focus-visible{outl
 .sideSelWrap{display:flex;align-items:center;gap:10px}
 .sideSel{display:grid;grid-template-columns:repeat(3,20px);grid-template-rows:repeat(3,20px);gap:2px}
 .sideEdge{padding:0;border:1px solid var(--line);border-radius:4px;background:var(--card);color:var(--muted);font-size:11px;line-height:1;display:grid;place-items:center;cursor:pointer}
-.sideEdge:hover{color:var(--accent);border-color:var(--accent)}
+.sideEdge:hover:not(:disabled){color:var(--accent);border-color:var(--accent)}
 .sideEdge.on{background:var(--accent);border-color:var(--accent);color:#fff}
+.sideEdge:disabled{opacity:.4;cursor:not-allowed}
 .sideCore{border:1.5px solid var(--line);border-radius:3px;background:var(--zebra)}
 .sideSelText{font-size:13px;color:var(--muted)}
 .segLabel{color:var(--muted);font-size:12.5px;white-space:nowrap}

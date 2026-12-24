@@ -2613,7 +2613,7 @@ await test("bundle: unified side model — one four-side assignment for every pa
   assert.deepEqual([...selSidesOf(picoDesel, pkgOf(picoDesel))].sort(), ["left", "right"],
     "Pico (image): bottom stays deselected — the image-only freedom");
   assert(app.includes("const cm = sideCapability(pkg, state);") &&
-    app.includes('(cm.kind !== "hdr1" && c === "locked");'),
+    app.includes("b.disabled = !sideToggleEnabled(pkg, state, key);"),
     "Orientation disables the toggle of a pinned (capability-locked) side on known packages");
   // (7) Editor wiring (source guards): the Orientation
   // row shows for every part; editability is the IMG / own-Custom
@@ -2650,7 +2650,7 @@ await test("bundle: unified side model — one four-side assignment for every pa
   const modelSrc = fs.readFileSync(new URL("../js/model.js", import.meta.url), "utf8");
   assert(modelSrc.includes('const pair = o.k % 2 ? ["top", "bottom"] : ["left", "right"];') &&
     modelSrc.includes('cap[k] = !pair.includes(k) ? "off"') &&
-    app.includes('b.disabled = o.family === "diamond" || c === "off" ||'),
+    app.includes("b.disabled = !sideToggleEnabled(pkg, state, key);"),
     "Orientation offers exactly the part's own sides, rotated into chart position (capability model)");
 });
 
@@ -2755,6 +2755,78 @@ await test("side capability: one model, per-family matrix (2026-12-24)", () => {
     cap: { top: "off", left: "locked", right: "locked", bottom: "off" } },
     "Custom DIP follows its style's nature: exactly two capable sides");
   agree(cdip);
+});
+
+await test("side toggles: the click path refuses off/locked, and disabled reads disabled (2026-12-24)", () => {
+  // Mingjie 09:32: "Sides-control capability fix - I can still
+  // click T and B for a DIP." Verification on the shipped tree:
+  // the toggles were already functionally inert — a real
+  // `disabled` property, and Playwright mouse clicks + touch
+  // taps on a DIP's T/B dispatch no click event and change no
+  // state — but the disable was INVISIBLE: .sideEdge had no
+  // :disabled styling (every other disabled control in the
+  // stylesheet dims) and its :hover rule painted even disabled
+  // buttons accent, so a disabled-off side was pixel-identical
+  // to an enabled-off one. Two completions ship here: the
+  // stylesheet dims disabled toggles and never hover-paints
+  // them, and the pressable decision becomes one exported
+  // helper — sideToggleEnabled — that syncSidesRow paints
+  // `disabled` from AND the click handler refuses by, so the
+  // capability decision is enforced where the click lands.
+  // This test extracts the helper verbatim from app.js (the
+  // syncCtl extraction pattern) and drives it over the matrix:
+  // the values below are the decisions the CLICK PATH makes.
+  const appSrc = fs.readFileSync(new URL("../js/app.js", import.meta.url), "utf8");
+  const start = appSrc.indexOf("export function sideToggleEnabled");
+  assert(start >= 0, "sideToggleEnabled exists in app.js");
+  let depth = 0, end = -1;
+  for (let i = appSrc.indexOf("{", start); i < appSrc.length; i++) {
+    if (appSrc[i] === "{") depth++;
+    else if (appSrc[i] === "}" && --depth === 0) { end = i + 1; break; }
+  }
+  assert(end > start, "sideToggleEnabled extraction is brace-balanced");
+  const enabled = new Function("orientOf", "sideCapability",
+    appSrc.slice(start, end).replace("export function", "function") +
+    "\nreturn sideToggleEnabled;")(orientOf, sideCapability);
+  const en = s => Object.fromEntries(SIDE_KEYS.map(k => [k, enabled(pkgOf(s), s, k)]));
+  const NONE = { top: false, left: false, right: false, bottom: false };
+  const dip = canonicalizeState(structuredClone(byPart("74HC00")));
+  assert.deepEqual(en(dip), NONE,
+    "DIP-14: no side pressable — T/B are capability-off, L/R locked on");
+  const dip180 = structuredClone(dip); dip180.orient = 2;
+  assert.deepEqual(en(dip180), NONE, "DIP-14 at 180°: still nothing pressable");
+  assert.deepEqual(en(canonicalizeState(structuredClone(byPart("LM358")))), NONE,
+    "DIP-8 (LM358): nothing pressable");
+  const cut = canonicalizeState({ ...structuredClone(byPart("STM32F103C8T6")),
+    pins: structuredClone(byPart("STM32F103C8T6")).pins.filter(p => p.n < 37) });
+  assert.deepEqual(en(cut), { top: false, left: true, right: false, bottom: false },
+    "STM32 with pins 37-48 removed: only the emptied side is pressable " +
+    "(the part's default orientation turns that edge to the chart's Left)");
+  assert.deepEqual(en(canonicalizeState(structuredClone(byPart("ESP32-WROOM-32")))),
+    { top: true, left: true, right: true, bottom: true },
+    "ESP32 image package: every side pressable");
+  assert.deepEqual(en(canonicalizeState(structuredClone(byPart("Raspberry Pi Pico")))),
+    { top: true, left: true, right: true, bottom: true },
+    "Pico image package: every side pressable");
+  const hdr = canonicalizeState({ part: "HDR-1x8", pkg: "Custom",
+    pkgCustom: { bodyL: 20.32, bodyW: 2.54, header: { kind: "header", pitch: 2.54, positions: 8, rows: 1 },
+      lead: 0.64, pins: 8, pitch: 2.54, span: 2.54, type: "HDR" },
+    pins: Array.from({ length: 8 }, (_, i) => ({ n: i + 1, rows: [[{ label: "P" + (i + 1), cat: "GPIO" }]] })),
+    sets: [] });
+  assert.deepEqual(en(hdr), { top: false, left: true, right: true, bottom: false },
+    "HDR-1x8: T/B refused at the click path, the two pick sides pressable");
+  const stm = canonicalizeState(structuredClone(byPart("STM32F103C8T6")));
+  assert.deepEqual(en(stm), NONE, "STM32 quad: all four sides locked, none pressable");
+  const stm45 = structuredClone(stm); stm45.orient = 1;
+  assert.deepEqual(en(stm45), NONE,
+    "STM32 at 45° (diamond family): the selector is disabled outright");
+  assert(appSrc.includes("b.disabled = !sideToggleEnabled(pkg, state, key);") &&
+    appSrc.includes("if (!sideToggleEnabled(pkgOf(state), state, key)) return;"),
+    "syncSidesRow paints disabled from the helper; the click handler refuses by it");
+  const css = fs.readFileSync(new URL("../css/style.css", import.meta.url), "utf8");
+  assert(css.includes(".sideEdge:disabled{opacity:.4") &&
+    css.includes(".sideEdge:hover:not(:disabled)"),
+    "disabled side toggles are visibly dimmed and never hover-painted");
 });
 
 await test("canvas composition: composed rows fit the crop in every combination class (Mingjie 2026-12-24)", () => {
