@@ -29,7 +29,11 @@ await test("custom sets and custom package round-trip", async () => {
   s.pkg = "Custom";
   s.pkgCustom = { pins: 8, bodyW: 3.9, bodyL: 5, span: 6, pitch: 1.27, lead: 0.45, type: "DIP", auto: ["bodyL"] };
   const back = await decodeState(await encodeState(s));
-  assert.deepEqual(back.sets, s.sets); assert.deepEqual(back.pkgCustom, s.pkgCustom);
+  assert.deepEqual(back.sets, s.sets);
+  // The retired auto list does not survive the round-trip: slot 7
+  // is written 0 and decode drops the field (2026-12-24).
+  const want = { ...s.pkgCustom }; delete want.auto;
+  assert.deepEqual(back.pkgCustom, want, "pkgCustom round-trips with auto dropped");
 });
 
 await test("old p0/p1/p2 links get an explicit old-format error", async () => {

@@ -202,7 +202,7 @@ await test("Custom Auto geometry: derived from the catalogue, once (audit #11)",
     QFN: { bodyW: 4, span: 4, margin: 0.6, pitch: 0.4, lead: 0.2 },
     SOT: { bodyW: 1.6, span: 2.8, margin: 0.5, pitch: 0.95, lead: 0.4 },
     QFP: { bodyW: 10, span: 12, margin: 0.3, pitch: 0.5, lead: 0.22 },
-    IMG: { bodyW: 50, bodyL: 70, span: 50, margin: 2.5, pitch: 2.54, lead: 0.64 },
+    IMG: { bodyW: 12.7, bodyL: 20.32, span: 12.7, margin: 2.5, pitch: 2.54, lead: 0 },
   }, "CP_FAMILY equals the historic constants, derived not restated");
   // Each catalogue-backed entry IS its reference part's parsed
   // geometry (first-number parse, the codebase's pattern): bodyW is
@@ -230,7 +230,7 @@ await test("Custom Auto geometry: derived from the catalogue, once (audit #11)",
   assert(data.includes("export const CP_FAMILY"), "CP_FAMILY is exported from data.js");
 });
 
-await test("bundle: LQFP/TQFP, per-field Auto, SEO library layers", () => {
+await test("bundle: LQFP/TQFP, custom defaults (Auto removed), SEO library layers", () => {
   const qfp = PACKAGES.filter(p => ["LQFP","TQFP"].includes(p.type));
   assert.equal(qfp.length, 19, "19 LQFP/TQFP entries");
   for (const p of qfp) {
@@ -245,13 +245,14 @@ await test("bundle: LQFP/TQFP, per-field Auto, SEO library layers", () => {
     pkgCustom:{ pins:64, bodyW:10, bodyL:10, span:12, pitch:.5, lead:.22,
       type:"QFP", auto:["pitch","lead","bodyW","bodyL","span"] },
     pins:Array.from({length:64},(_,i)=>({n:i+1,rows:[[]]})), sets:[] });
-  assert.deepEqual(custom.pkgCustom.auto, ["bodyW","bodyL","span","pitch","lead"]);
-  assert.deepEqual(unpack(pack(custom)).pkgCustom, custom.pkgCustom, "QFP + auto mask round-trip");
+  assert(!("auto" in custom.pkgCustom),
+    "canonical pkgCustom drops the retired auto field (accept-and-drop)");
+  assert.deepEqual(unpack(pack(custom)).pkgCustom, custom.pkgCustom, "QFP custom round-trip");
   const html = fs.readFileSync(new URL("../index.html", import.meta.url), "utf8");
   const js = editorSource();
-  assert(html.includes('id="prepareSubmission"') && html.includes('id="cpResetAuto"') &&
-    js.includes("cpAutoValues") && js.includes("Auto would be") &&
-    js.includes('fetch("catalogue.json")'), "per-field pills + submission + catalogue menu");
+  assert(html.includes('id="prepareSubmission"') && !html.includes('id="cpResetAuto"') &&
+    !html.includes("autoSw") && !js.includes("cpAutoValues") && !js.includes("Auto would be") &&
+    js.includes('fetch("catalogue.json")'), "no Auto controls remain + submission + catalogue menu");
   const build = fs.readFileSync(new URL("../scripts/build-library.mjs", import.meta.url), "utf8");
   assert(build.includes("sitemap.xml") && build.includes("catalogue.json") &&
     build.includes("Pin Table"), "SEO static build");

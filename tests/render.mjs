@@ -688,8 +688,8 @@ await test("bundle: subtitle, marking color, B/I, segmented controls", async () 
     html.includes('class="colorZone" id="markingColor"') &&
     js.includes("colorDot") && js.includes("openColorMenu") &&
     css.includes(".colorPopup{"), "colour dots: custom popup zones for the 3 colours");
-  assert(html.includes("<span>Count</span>") && html.includes('data-auto-key="pitch"') &&
-    html.includes('data-auto-key="bodyL"') &&
+  assert(html.includes("<span>Count</span>") && html.includes("<span>Pitch</span>") &&
+    !html.includes("data-auto-key") &&
     !js.includes('"COUNT"') && css.includes(".customLabels{"),
     "custom fields A: small label above each field, no tag inside");
   assert(css.includes(".hdrOpts .hdrCircle{padding:0}") &&
@@ -1283,25 +1283,20 @@ await test("bundle: Image type mm area + no leads, implicit mode, fit/flip rewor
     await import("../js/render.js");
   // (A) Image type: Lead/Span greyed, Length/Width stay in mm (the
   // board's real dimensions — the pt experiment was replaced the
-  // same day by the one-mm-scale model), Auto in the Package title
-  // bar (label "Auto", Mingjie's pick over "Reset")
+  // same day by the one-mm-scale model); the Package header carries
+  // no Auto button (Auto/Manual removed 2026-12-24)
   assert(js.includes("function syncImgFields") && js.includes('syncCtl(inp, { disabled: isImg })') &&
     !js.includes('isImg ? "pt" : "mm"'),
     "Lead/Span disabled for IMG; Length/Width stay mm (no pt unit switch)");
   const pkgSummary = html.slice(html.indexOf('stepTitle">Package'),
     html.indexOf('stepTitle">Image Overlay'));
-  assert(pkgSummary.includes('id="pkgAutoWrap"') &&
-    pkgSummary.includes('id="cpResetAuto"') &&
-    pkgSummary.includes('>Auto</button>') &&
-    !html.slice(html.indexOf('id="customPkg"'),
-      html.indexOf('stepTitle">Image Overlay')).includes("cpResetAuto") &&
-    js.includes('$("pkgAutoWrap").style.display'),
-    "Reset All to Auto = title-bar 'Auto' button, gone from the fields body");
+  assert(!pkgSummary.includes('id="pkgAutoWrap"') &&
+    !html.includes('id="cpResetAuto"') && !html.includes("autoSw") &&
+    !js.includes('$("pkgAutoWrap")') && !js.includes("cpResetAuto"),
+    "Auto/Manual removed (2026-12-24): no title-bar Auto button, no per-field switches");
   const css = fs.readFileSync(new URL("../css/style.css", import.meta.url), "utf8");
-  assert(!css.includes("#pkgAutoWrap{display:none}") &&
-    pkgSummary.includes('id="pkgAutoWrap" style="display:none"'),
-    "Auto wrap hides via INLINE display only (a stylesheet display:none " +
-    "would override the JS '' show value — Playwright-caught regression)");
+  assert(!css.includes(".autoSw") && !css.includes("#pkgAutoWrap"),
+    "no Auto-switch or Auto-wrap styles remain");
   // (A2) render: area = mm dims x k (k = pair pitch / pitch), no
   // leads anywhere, numbers not on leads
   const imgState = canonicalizeState({ part: "Board", pkg: "Custom",

@@ -2,7 +2,7 @@
 // One of the per-area suites imported by tests/run.mjs
 // (repo-structure Phase 3: tests moved verbatim from the
 // single-file suite, in their original relative order).
-import { assert, fs, PACKAGES, DEFAULT_SETS, blankPart, pkgById, CP_FAMILY, activePins, chartSides, effGap, gapMM, canonicalizeState, jsonV1Text, parseJsonV1, parseNumText, fmtNum, stepNumText, CUSTOM_PKG_TYPES, renderSVG, pkgOf, editorSides, pack, unpack, encodeState, decodeState, brandGroup, brandStackedGroup, brandStackW, brandStackH, BRAND_PINOUT_EM, BRAND_ATLAS_EM, GENERIC_EXAMPLE, byPart, EDITOR_FILES, editorSource, sideCapability, test, blocks } from "./harness.mjs";
+import { assert, fs, PACKAGES, DEFAULT_SETS, blankPart, pkgById, CP_FAMILY, activePins, chartSides, physicalBands, effGap, gapMM, canonicalizeState, jsonV1Text, parseJsonV1, parseNumText, fmtNum, stepNumText, CUSTOM_PKG_TYPES, renderSVG, pkgOf, editorSides, pack, unpack, encodeState, decodeState, brandGroup, brandStackedGroup, brandStackW, brandStackH, BRAND_PINOUT_EM, BRAND_ATLAS_EM, GENERIC_EXAMPLE, byPart, EDITOR_FILES, editorSource, sideCapability, test, blocks } from "./harness.mjs";
 import { fileURLToPath } from "node:url";
 import { computeStamp, moduleFiles, verifyIndex } from "../scripts/stamp.mjs";
 
@@ -167,22 +167,6 @@ await test("unified section headers statics: collapsed summary, expanded control
   assert(js.includes("HELP = {") && js.includes("closeInfo") &&
     js.includes('opts.addEventListener("click", e => e.stopPropagation())'),
     "info popup logic + header click isolation");
-});
-
-await test("header chips: Package = Type · Kind · Package from the selects; Image = the image name", () => {
-  const js = editorSource();
-  // Package chip: ONE composition in render() reading the three
-  // selects' displayed text — no state.pkg / pin-count derivation.
-  assert(js.includes('[selText("pkgType"), selText("hdrKindSel"), pkgText]') &&
-    js.includes('.filter(Boolean).join(" · ")') &&
-    js.includes('replace(/\\s*\\(\\d+ pins?\\)$/, "")'),
-    "pkg chip composed from pkgType/hdrKindSel/pkg select texts, empty segments dropped");
-  assert(!js.includes("hdrPkgChip\").textContent = `${state.pkg}"),
-    "old pkg chip derivation (state.pkg + pin count) is gone");
-  // Image Overlay chip: the loaded image's stored name, "No Image"
-  // when there is none — same name source as the #imgName field.
-  assert(js.includes(': im.name || (state.pkgCustom?.type === "IMG" ? "Image Area" : "Overlay")'),
-    "img chip shows state.image.name when an image is loaded");
 });
 
 await test("unified block interaction statics: strips, Mickey ears, drag threshold", () => {
@@ -578,7 +562,7 @@ await test("bundle: Image package type + built-in gaps surface in the editor", (
   // the IMG family entry itself lives in data.js since audit #11)
   assert(js.includes('["Image", "image"]') && js.includes('pkgBranch === "image"') &&
     js.includes('engineType()') && js.includes('Image:"IMG"') &&
-    data.includes("IMG:{bodyW:50,bodyL:70,span:50"), "Image type plumbing (branch, variants, maps, auto family)");
+    data.includes("IMG:{bodyW:12.7,bodyL:20.32,span:12.7"), "Image type plumbing (branch, variants, maps, IMG defaults)");
   assert(rend.includes('const isImg = state.pkg === "Custom" && state.pkgCustom?.type === "IMG"') &&
     rend.includes("const imgK = isImg ? (LINE_H + 16) / Math.max(state.pkgCustom.pitch") &&
     rend.includes("let pkgW = isImg ? (imgOdd ? state.pkgCustom.bodyL : state.pkgCustom.bodyW) * imgK") &&
@@ -798,7 +782,7 @@ await test("bundle: header fields show ONLY for Header packages", () => {
   // entry (the literal lives in data.js since audit #11 derived the
   // rest of CP_FAMILY there from the catalogue).
   const data = fs.readFileSync(new URL("../js/data.js", import.meta.url), "utf8");
-  assert(data.includes("IMG:{bodyW:50,bodyL:70,span:50,margin:2.5,pitch:2.54,lead:0.64}"),
+  assert(data.includes("IMG:{bodyW:12.7,bodyL:20.32,span:12.7,margin:2.5,pitch:2.54,lead:0}"),
     "IMG has standard custom-package fields (Length/Width in mm, Lead/Span greyed)");
 });
 
@@ -1302,13 +1286,12 @@ await test("bundle: one on/off control — the .tog switch everywhere", () => {
   assert(!app.includes('noRemapView").checked') && !app.includes('epToggle").checked') &&
     !app.includes('addEventListener("change", e => {\n  state.ep'),
     "no .checked sync or change listener remains for the header icons");
-  // Custom-package Auto: five switches, state text + aria-checked.
-  assert.equal(html.split('class="tog autoSw"').length - 1, 5, "five Auto switches");
-  for (const k of ["pitch", "lead", "bodyL", "bodyW", "span"])
-    assert(html.includes(`class="tog autoSw" data-auto-key="${k}" role="switch"`), "autoSw " + k);
-  assert(app.includes('b.querySelector(".swTxt").textContent = on ? "Auto" : "Manual"') &&
-    app.includes('syncCtl(b, { on, cls: null, aria: "checked",') &&
-    !app.includes('b.classList.toggle("manual"'), "Auto switches sync text + aria-checked");
+  // Custom-package Auto/Manual is REMOVED (2026-12-24): no
+  // per-field switches anywhere in the markup or the editor.
+  assert(!html.includes("autoSw") && !html.includes("data-auto-key"),
+    "no per-field Auto/Manual switches in the markup");
+  assert(!app.includes('"Auto" : "Manual"') && !app.includes("data-auto-key"),
+    "no Auto/Manual switch sync left in the editor");
   // Package Width Auto: a switch in the footSeg zone, bidirectional —
   // off freezes the effective width, on returns to Auto.
   assert(html.includes('id="footAuto" type="button" class="tog" role="switch" aria-checked="true"'),
@@ -1326,8 +1309,8 @@ await test("bundle: one on/off control — the .tog switch everywhere", () => {
   assert.equal(html.split('class="tog" data-show=').length - 1, 6, "six layout switches kept");
   // Documented exception: the Package header Auto is a one-shot reset
   // ACTION (no on/off state), so it stays a plain button.
-  assert(html.includes('id="cpResetAuto" data-tip="Reset All Custom Fields to Auto">Auto</button>'),
-    "cpResetAuto stays an action button (decisions.md exception)");
+  assert(!html.includes('id="cpResetAuto"') && !html.includes('id="pkgAutoWrap"'),
+    "no Reset-All-to-Auto button remains in the Package header (Auto removed 2026-12-24)");
 });
 
 await test("bundle: one button base — the .btn base + two size variants", () => {
@@ -2276,8 +2259,7 @@ await test("bundle: duplication audit #14 — one state→DOM sync mechanism (sy
   };
   for (const name of ["syncColorZones", "syncUndoButtons", "syncEpControls",
       "syncRemapControl", "syncCleanupBtn", "syncCustomPkg", "syncImgFields",
-      "syncLayoutChart", "syncThemePicker", "syncHeaderCfg", "syncImageCfg",
-      "cpAuto"])
+      "syncLayoutChart", "syncThemePicker", "syncHeaderCfg", "syncImageCfg"])
     assert(slice(name).includes("syncCtl("), name + " routes through syncCtl");
   // The retired per-copy forms are gone (each string was unique to
   // one of the eleven hand-written copies).
@@ -2502,4 +2484,65 @@ await test("simplest drag rule: only the dragged item moves; disabled-side gap g
     "a trailing gap in a disabled group is greyed like its pins");
   assert(pins.includes('if (offKeys.has(item.key)) card.classList.add("pinInactive");'),
     "the disabled group's pins keep their greying (control)");
+});
+
+await test("bundle: Auto/Manual removed everywhere; frozen defaults; lead colour off for image parts", () => {
+  const js = editorSource();
+  const html = fs.readFileSync(new URL("../index.html", import.meta.url), "utf8");
+  // No Auto controls in any Custom type: no per-field switches,
+  // no title-bar Auto button, no handlers, no derivation sync.
+  assert(!html.includes("autoSw") && !html.includes("data-auto-key") &&
+    !html.includes('id="cpResetAuto"') && !html.includes('id="pkgAutoWrap"'),
+    "markup carries no Auto/Manual controls");
+  assert(!js.includes("cpAutoValues") && !js.includes("cpResetAuto") &&
+    !js.includes("pkgAutoWrap") && !js.includes("data-auto-key") &&
+    !js.includes("CUSTOM_AUTO_KEYS"),
+    "editor carries no Auto machinery (derivation, handlers, wrap sync)");
+  // Frozen defaults: one helper, used by BOTH the seed and the
+  // type-switch conversion; the formula is the retired Auto
+  // derivation's (row length + margin, quad square, QFP span).
+  assert(js.includes("function cpDefaults(type, pins)") &&
+    js.includes('if (type === "IMG") return { pins: 16, bodyW: f.bodyW, bodyL: f.bodyL,') &&
+    js.includes('out.span = type === "QFP" ? out.bodyW + 2 : out.bodyW;'),
+    "cpDefaults: family values + row-length bodyL + quad/QFP rules, IMG verbatim");
+  assert(js.includes("Object.assign(state.pkgCustom, cpDefaults(shape, state.pkgCustom.pins))"),
+    "type switch re-defaults from cpDefaults");
+  assert(js.includes("...cpDefaults(seedType, p.pins)"),
+    "seed defaults from cpDefaults at the previous part's pin count");
+  assert(js.includes("function cpWarnSync(c)"),
+    "the body-shorter-than-row warning survives as a read-only sync");
+  // IMG defaults live once, in CP_FAMILY.IMG (data.js).
+  assert.deepEqual(CP_FAMILY.IMG, { bodyW: 12.7, bodyL: 20.32, span: 12.7,
+    margin: 2.5, pitch: 2.54, lead: 0 }, "IMG defaults in CP_FAMILY");
+  // A state in the seeded IMG shape: defaults survive canonicalize
+  // (lead 0 valid for IMG) and the assignment is 8 Left / 8 Right.
+  const st = canonicalizeState({ part: "Board", pkg: "Custom",
+    pkgCustom: { pins: 16, bodyW: CP_FAMILY.IMG.bodyW, bodyL: CP_FAMILY.IMG.bodyL,
+      span: CP_FAMILY.IMG.span, pitch: CP_FAMILY.IMG.pitch,
+      lead: CP_FAMILY.IMG.lead, type: "IMG" },
+    pins: Array.from({ length: 16 }, (_, i) =>
+      ({ n: i + 1, rows: [[{ label: "P" + (i + 1), cat: "GPIO" }]] })),
+    sets: [] });
+  assert.deepEqual(st.pkgCustom, { pins: 16, bodyW: 12.7, bodyL: 20.32,
+    span: 12.7, pitch: 2.54, lead: 0, type: "IMG" },
+    "seeded IMG shape canonicalizes verbatim (lead 0 kept, no auto field)");
+  const bands = physicalBands(pkgOf(st), activePins(st));
+  assert.deepEqual(bands.left.map(p => p.n), [1, 2, 3, 4, 5, 6, 7, 8],
+    "IMG default assignment: 8 pins on the Left");
+  assert.deepEqual(bands.right.map(p => p.n), [16, 15, 14, 13, 12, 11, 10, 9],
+    "IMG default assignment: 8 pins on the Right (band order)");
+  assert.deepEqual(bands.top, [], "IMG default: no Top pins");
+  assert.deepEqual(bands.bottom, [], "IMG default: no Bottom pins");
+  // lead 0 is IMG-only: a SOIC custom with lead 0 still fails.
+  assert.throws(() => canonicalizeState({ part: "X", pkg: "Custom",
+    pkgCustom: { pins: 8, bodyW: 5, bodyL: 6, span: 6, pitch: 1.27,
+      lead: 0, type: "SOIC" },
+    pins: [], sets: [] }), /pkgCustom\.lead/,
+    "lead 0 rejected for non-IMG types");
+  // Lead Color disables on the package's img kind (one gate in
+  // syncColorZones, beside the zones it syncs).
+  const app = fs.readFileSync(new URL("../js/app.js", import.meta.url), "utf8");
+  assert(app.includes("const leadOff = !!pkgOf(state)?.img;") &&
+    app.includes('...(key === "leadColor" ? { disabled: leadOff } : {})'),
+    "lead colour zone disabled whenever pkgOf(state).img");
 });

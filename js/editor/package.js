@@ -1,7 +1,7 @@
 // Package section: taxonomy, library browser, custom-package
 // and header field sync (repo-structure Phase 2, split from app.js).
 import { CP_FAMILY, PACKAGES, blankPart, pinHasContent, pkgById } from "../data.js";
-import { CUSTOM_AUTO_KEYS, CUSTOM_PKG_TYPES, canonicalizeState, fmtNum, headerPreset, parseJsonV1, rederiveSides } from "../format.js";
+import { CUSTOM_PKG_TYPES, canonicalizeState, fmtNum, headerPreset, parseJsonV1, rederiveSides } from "../format.js";
 import { $, bindNumField, currentEp, history, load, migrateOrientLW, prevPkg, render, restoring, setPrevPkg, setState, state, syncColorZones, syncCtl, syncEpControls, view } from "../app.js";
 import { closePopup, popupEl, showConfirm, showPopup } from "./popups.js";
 import { buildPins, caret } from "./pins.js";
@@ -30,39 +30,40 @@ function resizePins(count) {
 // part per type (duplication audit #11) — never restate it here.
 const snapPins = (n, type) => ["QFN","QFP"].includes(type)
   ? Math.max(8, Math.round(n / 4) * 4) : Math.max(4, Math.round(n / 2) * 2);
-function cpAutoValues() { // one-direction derivation, no reverse-solving
-  const c = state.pkgCustom, f = CP_FAMILY[c.type || "SOIC"];
-  const quad = ["QFN","QFP"].includes(c.type);
-  const per = quad ? Math.ceil(c.pins / 4) : Math.ceil(c.pins / 2);
-  const pitch = (c.auto || []).includes("pitch") ? f.pitch : c.pitch;
-  const lead = (c.auto || []).includes("lead") ? f.lead : c.lead;
-  const rowLen = (per - 1) * pitch + lead;
-  const auto = { pitch: f.pitch, lead: f.lead, bodyW: f.bodyW, span: f.span,
-    bodyL: Math.round((rowLen + 2 * f.margin) * 10) / 10 };
-  if (quad) { auto.bodyL = auto.bodyW = Math.max(f.bodyW, auto.bodyL);
-    auto.span = c.type === "QFP" ? auto.bodyW + 2 : auto.bodyW; }
-  return { auto, rowLen };
+// Frozen defaults (2026-12-24, Mingjie: "remove auto and manual
+// toggles everywhere, give reasonable defaults"): the values the
+// retired Auto derivation would have produced for a type at a pin
+// count — CP_FAMILY pitch/lead/bodyW/span, bodyL from the row
+// length (per-side pins at pitch + lead, plus the family margin),
+// the quad square rule and the QFP span rule — computed ONCE, at
+// seed time and at type-switch time, and stored as plain values.
+// Nothing derives after that: editing a field or the pin count
+// never rewrites another field. IMG has its own defaults (16
+// pins, 20.32 x 12.7, lead 0 — CP_FAMILY.IMG verbatim).
+function cpDefaults(type, pins) {
+  const f = CP_FAMILY[type || "SOIC"];
+  if (!f) return { pins }; // HDR: no family entry, sizes are its own
+  if (type === "IMG") return { pins: 16, bodyW: f.bodyW, bodyL: f.bodyL,
+    span: f.span, pitch: f.pitch, lead: f.lead };
+  const quad = ["QFN", "QFP"].includes(type);
+  const per = quad ? Math.ceil(pins / 4) : Math.ceil(pins / 2);
+  const rowLen = (per - 1) * f.pitch + f.lead;
+  const out = { pins, pitch: f.pitch, lead: f.lead, bodyW: f.bodyW,
+    span: f.span, bodyL: Math.round((rowLen + 2 * f.margin) * 10) / 10 };
+  if (quad) { out.bodyL = out.bodyW = Math.max(f.bodyW, out.bodyL);
+    out.span = type === "QFP" ? out.bodyW + 2 : out.bodyW; }
+  return out;
 }
-export function cpAuto() {
-  const c = state.pkgCustom, { auto, rowLen } = cpAutoValues();
-  c.auto = c.auto || ["bodyW","bodyL","span"];
-  const isImg = c.type === "IMG";
-  // Image type: only Pitch DERIVES. The other Auto keys fall back
-  // to the family defaults (Length = the 70 mm board default, not
-  // the row-length formula) — that is what Reset All to Auto
-  // restores; typing in a field removes its key, as everywhere else.
-  for (const k of c.auto) if (k in auto)
-    c[k] = isImg && k === "bodyL" ? CP_FAMILY.IMG.bodyL : auto[k];
-  $("cpWarn").textContent = !isImg && c.bodyL < rowLen
+// The one warning the Auto sync used to paint: a body shorter
+// than its lead row. Kept — it derives nothing, it only reads
+// the frozen values.
+function cpWarnSync(c) {
+  if (!c || c.type === "IMG") { $("cpWarn").textContent = ""; return; }
+  const quad = ["QFN", "QFP"].includes(c.type);
+  const per = quad ? Math.ceil(c.pins / 4) : Math.ceil(c.pins / 2);
+  const rowLen = (per - 1) * c.pitch + c.lead;
+  $("cpWarn").textContent = c.bodyL < rowLen
     ? `⚠ Body shorter than lead row (needs ≥ ${rowLen.toFixed(2)} mm)` : "";
-  document.querySelectorAll("[data-auto-key]").forEach(b => {
-    const k = b.dataset.autoKey, on = c.auto.includes(k);
-    b.querySelector(".swTxt").textContent = on ? "Auto" : "Manual";
-    syncCtl(b, { on, cls: null, aria: "checked",
-      disabled: isImg && k !== "pitch",
-      tip: on ? `${k} derived automatically — click for Manual`
-        : `Auto would be ${auto[k]} mm — click to use Auto` });
-  });
 }
 export function syncCustomPkg() {
   const custom = state.pkg === "Custom";
@@ -78,23 +79,20 @@ export function syncCustomPkg() {
     const shape = ({DIP:"DIP",QFN:"QFN",DFN:"QFN",SOT:"SOT",LQFP:"QFP",TQFP:"QFP",Header:"HDR",Image:"IMG"})[engineType()] || "SOIC";
     if (state.pkgCustom.type !== shape) {
       state.pkgCustom.type = shape;
-      const f = CP_FAMILY[shape];
-      state.pkgCustom.pitch = f.pitch; state.pkgCustom.lead = f.lead;
-      state.pkgCustom.auto = [...CUSTOM_AUTO_KEYS];
-      if (shape === "IMG") {
-        // Switching TO Image: Length/Width become the board's real
-        // size in mm (fresh defaults), only Pitch stays derivable.
-        // The body defaults to Transparent (the photo is the body)
-        // when no package colour was explicitly picked.
-        state.pkgCustom.bodyW = f.bodyW; state.pkgCustom.bodyL = f.bodyL;
-        state.pkgCustom.span = f.span;
-        state.pkgCustom.auto = ["pitch"];
-        if (!state.style?.pkgColor || state.style.pkgColor === "Black") {
-          state.style = state.style || {};
-          state.style.pkgColor = "Transparent";
-        }
-      }
+      // Type switch = re-default (2026-12-24): the new type's
+      // frozen defaults at the snapped pin count (IMG: its own
+      // 16-pin defaults), stored as plain values — nothing
+      // derives from here on.
       state.pkgCustom.pins = snapPins(state.pkgCustom.pins, shape);
+      Object.assign(state.pkgCustom, cpDefaults(shape, state.pkgCustom.pins));
+      if (shape === "IMG" &&
+          (!state.style?.pkgColor || state.style.pkgColor === "Black")) {
+        // Switching TO Image: the body defaults to Transparent
+        // (the photo is the body) when no package colour was
+        // explicitly picked.
+        state.style = state.style || {};
+        state.style.pkgColor = "Transparent";
+      }
       resizePins(state.pkgCustom.pins);
     }
   }
@@ -102,15 +100,10 @@ export function syncCustomPkg() {
   // USB selected (Connector branch): no geometry designed yet, so
   // the field groups hide — the row is the only thing that changed.
   syncCtl($("customPkg"), { hidden: !custom || isHdr || usbActive() });
-  // "Auto" (Reset All to Auto) title-bar button: shown exactly
-  // when the grouped Custom fields are (never for catalogue
-  // packages or headers).
-  $("pkgAutoWrap").style.display = custom && !isHdr ? "" : "none";
   if (isHdr) return;
   if (custom) {
-    if (!state.pkgCustom) { // seed from the package being customized, pin 0 excluded
-      const p = pkgById(prevPkg || "SOP-8"), _n = s => parseFloat(String(s).match(/[\d.]+/)?.[0] || 0);
-      const nums = String(p.body).match(/[\d.]+/g).map(Number);
+    if (!state.pkgCustom) { // seed at the previous package's pin count, pin 0 excluded
+      const p = pkgById(prevPkg || "SOP-8");
       const seedType = ({DIP:"DIP",QFN:"QFN",DFN:"QFN",SOT:"SOT",LQFP:"QFP",TQFP:"QFP",Header:"HDR",Image:"IMG"})[engineType()] || "SOIC";
       if (seedType === "IMG" &&
           (!state.style?.pkgColor || state.style.pkgColor === "Black")) {
@@ -118,18 +111,20 @@ export function syncCustomPkg() {
         state.style = state.style || {};
         state.style.pkgColor = "Transparent";
       }
-      state.pkgCustom = seedType === "IMG"
-        ? { pins: p.pins, type: "IMG",
-            bodyW: CP_FAMILY.IMG.bodyW, bodyL: CP_FAMILY.IMG.bodyL,
-            span: CP_FAMILY.IMG.span, pitch: CP_FAMILY.IMG.pitch,
-            lead: CP_FAMILY.IMG.lead, auto: ["pitch"] }
-        : { pins: p.pins, type: seedType,
-            bodyW: nums[0], bodyL: nums[1] || nums[0], span: _n(p.span) || nums[0],
-            pitch: _n(p.pitch), lead: _n(p.lead), auto: [] };
+      // Seed = the type's frozen defaults at that pin count
+      // (IMG: its own 16-pin defaults). HDR has no family entry:
+      // it keeps the seeded part's own dimensions, as before.
+      if (seedType === "HDR") {
+        const _n = s => parseFloat(String(s).match(/[\d.]+/)?.[0] || 0);
+        const nums = String(p.body).match(/[\d.]+/g).map(Number);
+        state.pkgCustom = { pins: p.pins, type: seedType,
+          bodyW: nums[0], bodyL: nums[1] || nums[0],
+          span: _n(p.span) || nums[0], pitch: _n(p.pitch), lead: _n(p.lead) };
+      } else state.pkgCustom = { type: seedType, ...cpDefaults(seedType, p.pins) };
     }
     if (state.pins.filter(x => x.n !== 0).length < state.pkgCustom.pins)
       resizePins(state.pkgCustom.pins);
-    cpAuto();
+    cpWarnSync(state.pkgCustom);
     // Never rewrite the field the user is typing in: putting the
     // model value back mid-type ate the decimal point ("2." -> "2")
     // and jumped the caret, mangling 2.54 into 254. The focused
@@ -696,22 +691,10 @@ for (const [id, key] of [["cpBodyW","bodyW"],["cpBodyL","bodyL"],
     get: () => state.pkgCustom?.[key],
     set: v => {
       state.pkgCustom[key] = v;
-      if (CUSTOM_AUTO_KEYS.includes(key)) // typed = yours, no longer auto
-        state.pkgCustom.auto = (state.pkgCustom.auto || []).filter(k => k !== key);
       syncCustomPkg(); migrateOrientLW(); render();
     },
     commit: () => { syncCustomPkg(); migrateOrientLW(); render(); } });
 
-document.querySelectorAll("[data-auto-key]").forEach(b =>
-  b.addEventListener("click", () => {
-    const k = b.dataset.autoKey, c = state.pkgCustom; if (!c) return;
-    c.auto = c.auto.includes(k) ? c.auto.filter(x => x !== k) : [...c.auto, k];
-    syncCustomPkg(); render();
-  }));
-$("cpResetAuto").addEventListener("click", () => {
-  if (!state.pkgCustom) return;
-  state.pkgCustom.auto = [...CUSTOM_AUTO_KEYS]; syncCustomPkg(); render();
-});
 bindNumField($("hdrPerRow"), { unit: "",
   get: () => state.pkgCustom?.header?.positions,
   set: v => updateHeader({ positions: Math.max(2, Math.min(40, v)) }),

@@ -145,21 +145,18 @@ await test("pkgCustom all types x auto subsets; unknown type/auto rejected", asy
   assert.throws(() => canonicalizeState(badType), /pkgCustom\.auto/);
 });
 
-await test("auto keys: one canonical list (format.js), frozen codec order", async () => {
-  // Duplication audit #1: the editor kept its own copy (CP_AUTO_KEYS) in a
-  // DIFFERENT order. The codec encodes pkgCustom.auto as a bitmask indexed
-  // by CUSTOM_AUTO_KEYS, so the list's order is part of the link format.
+await test("auto keys: retired field — validated, dropped, legacy links load", async () => {
+  // The Auto/Manual mechanism was removed 2026-12-24. CUSTOM_AUTO_KEYS
+  // survives in format.js as the legacy vocabulary: old states' auto
+  // lists still validate against it, and the codec's slot 7 (the old
+  // bitmask) keeps its frozen positions on decode — but the field is
+  // accept-and-drop, like pin "num": canonical states never carry it.
   assert.deepEqual(CUSTOM_AUTO_KEYS, ["bodyW", "bodyL", "span", "pitch", "lead"],
-    "CUSTOM_AUTO_KEYS order is codec-visible (bitmask positions) and frozen");
+    "CUSTOM_AUTO_KEYS order is frozen (legacy bitmask positions)");
   const app = editorSource();
   assert(!app.includes("CP_AUTO_KEYS"), "editor's private auto-key list is gone");
-  const pkgSrc = fs.readFileSync(new URL("../js/editor/package.js", import.meta.url), "utf8");
-  assert(app.includes("CUSTOM_AUTO_KEYS") &&
-    /import \{[^}]*CUSTOM_AUTO_KEYS[^}]*\} from "\.\.\/format\.js"/.test(pkgSrc),
-    "editor/package.js imports the canonical list from format.js");
-  assert(!/\[\s*"pitch"\s*,\s*"lead"\s*,\s*"bodyL"\s*,\s*"bodyW"\s*,\s*"span"\s*\]/.test(app),
-    "no second auto-key list literal survives in the editor");
-  // Bit positions in the packed tuple are the frozen order, bit for bit.
+  assert(!app.includes("CUSTOM_AUTO_KEYS"),
+    "the editor no longer references the retired auto list at all");
   const mkAuto = auto => {
     const s = canonicalizeState(structuredClone(GENERIC_EXAMPLE));
     s.pkg = "Custom";
@@ -169,11 +166,21 @@ await test("auto keys: one canonical list (format.js), frozen codec order", asyn
   };
   const maskOf = c => pack(c).find(a => Array.isArray(a) && a.length >= 8 &&
     a[0] === 8 && a[6] === 0)[7];
-  CUSTOM_AUTO_KEYS.forEach((k, i) =>
-    assert.equal(maskOf(mkAuto([k])), 1 << i, `auto bit for ${k} is ${i}`));
-  assert.equal(maskOf(mkAuto([...CUSTOM_AUTO_KEYS])), 31, "full auto set = mask 31");
-  // The old editor order and the canonical order are the same SET: a state
-  // written either way canonicalizes, links and saves byte-identically.
+  for (const auto of [[], ["pitch"], [...CUSTOM_AUTO_KEYS], ["lead", "span"]]) {
+    const c = mkAuto(auto);
+    assert(!("auto" in c.pkgCustom), `auto [${auto}] dropped at canonicalize`);
+    assert.equal(maskOf(c), 0, "codec slot 7 is written 0 (retired bitmask)");
+  }
+  // A legacy tuple carrying a real bitmask (31 = every key) still
+  // unpacks, and the mask is dropped, not applied.
+  const legacy = mkAuto([]);
+  const tuple = pack(legacy);
+  const pc = tuple.find(a => Array.isArray(a) && a.length >= 8 && a[0] === 8 && a[6] === 0);
+  pc[7] = 31;
+  const back = canonicalizeState(unpack(tuple));
+  assert(!("auto" in back.pkgCustom), "legacy auto bitmask dropped on decode");
+  assert.deepEqual(back.pkgCustom, legacy.pkgCustom, "legacy link geometry untouched");
+  // States written with either historical key order save identically.
   const OLD_EDITOR_ORDER = ["pitch", "lead", "bodyL", "bodyW", "span"];
   for (const type of CUSTOM_PKG_TYPES)
     for (const subset of [OLD_EDITOR_ORDER, ["lead", "span"], ["bodyW", "pitch"]]) {

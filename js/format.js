@@ -388,18 +388,24 @@ export function canonicalizeState(input) {
     if (!isObj(c)) errs.push('Package "Custom" needs "pkgCustom" dimensions.');
     else {
       if (!Number.isInteger(c.pins) || c.pins < 2) errs.push('"pkgCustom.pins" must be an integer >= 2.');
-      for (const k of ["bodyW", "bodyL", "span", "pitch", "lead"])
-        if (typeof c[k] !== "number" || !Number.isFinite(c[k]) || c[k] <= 0)
-          errs.push(`"pkgCustom.${k}" must be a number > 0 (mm).`);
       const type = c.type ?? "SOIC";
+      for (const k of ["bodyW", "bodyL", "span", "pitch", "lead"])
+        // IMG lead may be exactly 0 (2026-12-24): an image area
+        // has no leads, and 0 is its default; every other field
+        // and type still needs a positive dimension.
+        if (typeof c[k] !== "number" || !Number.isFinite(c[k]) ||
+            (k === "lead" && type === "IMG" ? c[k] < 0 : c[k] <= 0))
+          errs.push(`"pkgCustom.${k}" must be a number > 0 (mm).`);
       if (!CUSTOM_PKG_TYPES.includes(type))
         errs.push(`Unknown custom package type "${c.type}". Use one of: ${CUSTOM_PKG_TYPES.join(", ")}.`);
       const auto = c.auto ?? [];
       if (!Array.isArray(auto) || auto.some(k => !CUSTOM_AUTO_KEYS.includes(k)))
         errs.push(`"pkgCustom.auto" may only contain: ${CUSTOM_AUTO_KEYS.join(", ")}.`);
+      // "auto" is a retired field (2026-12-24, Auto/Manual
+      // removed): validated above, then DROPPED — canonical
+      // states and new files never carry it, like pin "num".
       pkgCustom = { pins: c.pins, bodyW: c.bodyW, bodyL: c.bodyL, span: c.span,
-        pitch: c.pitch, lead: c.lead, type,
-        auto: CUSTOM_AUTO_KEYS.filter(k => Array.isArray(auto) && auto.includes(k)) };
+        pitch: c.pitch, lead: c.lead, type };
       // The ONE side assignment for custom parts (2026-12-24
       // unification): pkgCustom.sidePins4 below. The legacy
       // two-side form sidePins = [[left pins in chart order],

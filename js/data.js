@@ -179,8 +179,10 @@ export const CP_FAMILY = { SOIC: cpEntry("SOIC"), DIP: cpEntry("DIP"),
   // scales them by one factor k = pair pitch / pitch, so pitch
   // defines the pin row height and the area follows the same
   // scale. Span mirrors bodyW (unused — no leads), lead unused.
-  // Defaults: a 50 x 70 mm board at the standard 2.54 pitch.
-  IMG:{bodyW:50,bodyL:70,span:50,margin:2.5,pitch:2.54,lead:0.64} };
+  // Defaults (2026-12-24, Mingjie): a 16-pin board, 8 pins a side
+  // at the standard 2.54 pitch — Length 20.32 = 8 x 2.54 fits the
+  // 8-pin rows exactly, Width 12.7 = 5 x 2.54, lead 0 (no leads).
+  IMG:{bodyW:12.7,bodyL:20.32,span:12.7,margin:2.5,pitch:2.54,lead:0} };
 // Pins beyond the package count WITH user content are kept greyed
 // out in the editor in case the user reverts to a bigger package;
 // they must not affect the chart. Beyond-count pins with NO content

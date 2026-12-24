@@ -7,7 +7,7 @@ import { brandGroup, brandStackH, brandStackW, brandStackedGroup, brandWidth } f
 import { closePopup, openColorMenu, popupEl, positionPopup, showPopup } from "./editor/popups.js";
 import { buildPins, caret, setCaret, sortGroupsFixed, syncPinSortBtn } from "./editor/pins.js";
 import { buildSets, openCleanupConfirm, openLibraryPopup, selectedSet, setSelectedSet, syncCleanupBtn } from "./editor/sets.js";
-import { classifyPkg, cpAuto, designJson, examplesBtn, fetchLibraryPart, fillMidSel, fillPkgVariants, growMarking, initPackageFields, libraryJsons, libraryReady, pkgBranch, syncCustomPkg, syncHeaderCfg } from "./editor/package.js";
+import { classifyPkg, designJson, examplesBtn, fetchLibraryPart, fillMidSel, fillPkgVariants, growMarking, initPackageFields, libraryJsons, libraryReady, pkgBranch, syncCustomPkg, syncHeaderCfg } from "./editor/package.js";
 import { initImageFields, svgNaturalDims, syncImageCfg, syncImgFields } from "./editor/image.js";
 import { buildFontRows, growPartText, growSpec, initLayoutFields, syncLayoutChart } from "./editor/layout.js";
 import { syncThemePicker } from "./editor/theme-picker.js";
@@ -87,7 +87,7 @@ const stepFieldBy = (input, dir) => {
 /* ---------- state→DOM sync: ONE mechanism (duplication audit
    #14) ---------- The editor's sync functions (syncColorZones,
    syncUndoButtons, syncEpControls, syncRemapControl,
-   syncCleanupBtn, syncCustomPkg with its cpAuto switches,
+   syncCleanupBtn, syncCustomPkg,
    syncImgFields, syncLayoutChart, syncThemePicker, syncHeaderCfg,
    syncImageCfg) each hand-wrote the same pattern — write state
    into a control, never fight the focused field, toggle
@@ -112,10 +112,8 @@ const stepFieldBy = (input, dir) => {
    syncs cannot disagree about write order. What a spec cannot
    express stays a direct write inside its sync function, by
    design: content rebuilds (a colour zone's innerHTML, the
-   theme swatch's outerHTML), style geometry (the Layout
-   diagram's grid / flex writes), and #pkgAutoWrap's inline
-   display (a stylesheet display:none would override the ""
-   show value — see the pinning test). */
+   theme swatch's outerHTML) and style geometry (the Layout
+   diagram's grid / flex writes). */
 export function syncCtl(el, spec) {
   if ("value" in spec &&
       !(spec.guardFocus && document.activeElement === el))
@@ -302,6 +300,14 @@ export const dotBg = (colors, name) => name === "Auto"
     ? "linear-gradient(180deg,#f6e27a,#d4af37 45%,#aa771c 55%,#f6e27a)"
     : colors[name];
 export function syncColorZones() {
+  // Lead Color is disabled for image packages (2026-12-24,
+  // Mingjie): an image part has no leads to colour (the renderer
+  // draws none), so the zone greys out like every other disabled
+  // control; the stored value is kept and returns with the next
+  // non-image part. The gate is the package's img kind, so
+  // catalogue boards (ESP32/Pico/Arduino) disable it too, not
+  // just Custom IMG.
+  const leadOff = !!pkgOf(state)?.img;
   for (const [id, colors, key, def, label] of COLOR_ZONES) {
     const btn = $(id); if (!btn) continue;
     // Image type with no explicit package colour: the body is
@@ -309,7 +315,8 @@ export function syncColorZones() {
     const name = key === "pkgColor" && !state.style?.[key] &&
         state.pkgCustom?.type === "IMG" ? "Transparent"
       : state.style?.[key] || def;
-    syncCtl(btn, { data: { value: name }, tip: `${label}: ${name}` });
+    syncCtl(btn, { data: { value: name }, tip: `${label}: ${name}`,
+      ...(key === "leadColor" ? { disabled: leadOff } : {}) });
     btn.innerHTML = `<span class="colorDot" style="background:${dotBg(colors, name)}"></span>` +
       `<span class="colorName">${name}</span><span class="colorCaret ddHandle" aria-hidden="true">${DD_SVG}</span>`;
   }
@@ -658,23 +665,7 @@ export function render() {
   $("navSubtitle").textContent = state.subtitle?.trim()
     ? `· ${state.subtitle.trim()}` : "";
   $("hdrPartChip").textContent = state.part || "Untitled";
-  { // Package chip = the Package row's three selects as displayed,
-    // joined with " · " (Type · Kind · Package): one composition at
-    // this one site, read from the selects themselves — no taxonomy
-    // derivation, no pin count (the Pins chip carries the count).
-    // A hidden select (Kind on the Image branch) drops its segment;
-    // the Package text loses its "(N pins)" suffix and the Custom
-    // entry's "…" so it reads as the plain package name.
-    const selText = id => { const s = $(id);
-      if (!s || s.hidden) return "";
-      const o = s.options[s.selectedIndex];
-      return o ? o.textContent.trim() : ""; };
-    const pkgText = selText("pkg")
-      .replace(/\s*\(\d+ pins?\)$/, "").replace(/…$/, "");
-    $("hdrPkgChip").textContent =
-      [selText("pkgType"), selText("hdrKindSel"), pkgText]
-        .filter(Boolean).join(" · ");
-  }
+  $("hdrPkgChip").textContent = `${state.pkg} · ${pkgPinCount(state)} pins`;
   $("hdrPinsChip").textContent = `${pkgPinCount(state)} pins` +
     (state.ep ? " · EP on" : "");
   { const n = state.sets.length; // always show all function sets
@@ -953,7 +944,7 @@ $("epToggle").addEventListener("click", () => {
 {
   const HELP = {
     Part: "<b>Part</b> — name is the chart title, subtitle sits under it (empty = no space). Marking is the text printed on the body, one line each; ↻ rotates it. Spec is the strip under the pinout.",
-    Package: "<b>Package</b> — type + package, preview, then Lead / Package / Marking colors (Marking Auto = white, black on White). The Orientation row shows for every package: the LRTB selector chooses which chart sides carry bands and the degree list turns the part — headers and connectors included (a 1-row header's Left/Right choice picks the strip edge its row sits on, in the part's own frame, and the degree list turns that with the part). On a defined IC package or connector, which pin sits on which side is the package's own and fixed; on an Image package — library boards included — and on your own Custom parts, the assignment starts from the package data and is yours to change in Pins. Custom = your own Pins / Body sizes in mm; the title-bar Auto button resets every custom field to its derived value. The Image type: Length / Width are the board's real size in mm and Pitch (mm) defines the pin row height — one scale for the rows and the image area — while Lead / Span are greyed out (an image area has no leads) and the body is Transparent unless you pick a colour (the photo is the body). Pin Header / Socket: the top row squeezes Type / Kind / Package into one row; the only size fields are Pitch and Lead Size (a named variant) or [1 | 2] × [N], Pitch and Lead Size (Custom), with Numbering under Pins — strip, post and socket sizes derive from the pitch, the pin 1 marker is always shown, and headers have no marking. Exposed pad is toggled in Pins (EP).",
+    Package: "<b>Package</b> — type + package, preview, then Lead / Package / Marking colors (Marking Auto = white, black on White). The Orientation row shows for every package: the LRTB selector chooses which chart sides carry bands and the degree list turns the part — headers and connectors included (a 1-row header's Left/Right choice picks the strip edge its row sits on, in the part's own frame, and the degree list turns that with the part). On a defined IC package or connector, which pin sits on which side is the package's own and fixed; on an Image package — library boards included — and on your own Custom parts, the assignment starts from the package data and is yours to change in Pins. Custom = your own Pins / Body sizes in mm, seeded with the type's defaults (family pitch / lead / width, Length from the pin rows) and plain values from there — there is no Auto/Manual; edit any field directly. The Image type starts at 16 pins (8 a side), 2.54 mm pitch, 20.32 x 12.7 mm, lead 0; Length / Width are the board's real size in mm and Pitch (mm) defines the pin row height — one scale for the rows and the image area — while Lead / Span are greyed out and Lead Color is disabled (an image area has no leads) and the body is Transparent unless you pick a colour (the photo is the body). Pin Header / Socket: the top row squeezes Type / Kind / Package into one row; the only size fields are Pitch and Lead Size (a named variant) or [1 | 2] × [N], Pitch and Lead Size (Custom), with Numbering under Pins — strip, post and socket sizes derive from the pitch, the pin 1 marker is always shown, and headers have no marking. Exposed pad is toggled in Pins (EP).",
     "Image Overlay": "<b>Image Overlay</b> — an image on the part; there is no mode to pick: on an IC package it is an overlay clipped inside the body (transparent artwork — own marking / internal structure); on the Image package type it fills the area defined by Length × Width (mm, scaled by the pitch) in the Package section. Fit = on an IC package, largest size inside the body keeping the ratio; on the Image type, the image height fills the area height exactly (width follows the ratio), so a board photo cropped to the board outline aligns at the entered Length × Width and Pitch. Stretch = fill both axes, Custom = your Scale % (X), Stretch Y % and Move X/Y in pt (math coordinates: +X right, +Y up; steppers ±1, Shift+arrow ±10, drag/wheel on the chart for coarse moves — dragging switches to Custom, which starts from the current Fit/Stretch geometry with Move at 0). At a diagonal Rotate angle, Fit shrinks the image by the exact factor that keeps its rotated outline inside the body/area. Opacity is a percent slider with the same control set as Scale and Stretch Y. The title-bar buttons mirror the image (Flip X / Flip Y, highlighted when on); the Centre button in the Move row centres it (Move back to 0, keeping Scale/Stretch). The − / + buttons at the ends of the Scale, Stretch Y and Opacity sliders step by 1%. Pin gaps in the Pins section line the rows up with a board photo's contacts.",
     "Function Sets": "<b>Function Sets</b> — colour groups you define; legend is built from sets actually used. Click centre to edit, drag to reorder legend, left ⧉ duplicate, right × remove. A set in use shows a plain lock and cannot be removed until its blocks are gone; the broom in the title bar cleans up all unused sets at once (asks first).",
     Pins: "<b>Pins</b> — one row per pin, blocks in definition order.<br>Centre click edit · drag move · left ⧉ duplicate · right × remove.<br>Click empty row for cursor · Space = spacer · type = new function.<br>+ add block · ↵ new row (× joins next row) · double-click empty space to add.<br>Badge ears duplicate/remove. Greyed pins exceed the package or have EP off; data is kept.<br>The number cell shows the pin's true number — every pin prints it, even one a package leaves unnumbered; for custom text by a pin, add a badge block. Pins are grouped by side in chart order, mirroring Orientation in Package — groups appear in a fixed order (Left, Bottom, Right, Top) and are exactly the sides the part has; on an Image package or your own Custom part, a selected side with no pins yet also shows, as a drop zone. In the + add-block popup, the Gap type (after Newline) adds a gap below that pin's row — it lands on the next pin in the side (a normal row holding Rows + mm settings; cumulative down its side) to line blocks up with a photo's contacts. Shift+Enter on a pin row adds a gap below it too — on the last row of a side it adds a trailing gap at that side's end. Drag a row by its ⠿ grip to reorder within its side. On an Image package or your own Custom part you can also drag a pin row into another side group to move the pin to that side, add a pin with the + in a side header, and remove one with the × at a row's right edge; on a defined IC package or connector the assignment is fixed, so rows stay in their side. Every group header carries a direction toggle beside the side name: the arrow shows the way the list's numbers run along that side on the chart, and the text beside it gives the side's first → last pin numbers — tap it to reverse that side only. Every side reads ascending until you flip it, and your flips are saved with the part. It changes only the editor list order — the chart and the pin data never move.",

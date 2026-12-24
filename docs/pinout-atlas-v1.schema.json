@@ -224,6 +224,7 @@
       "description": "Required when pkg is Custom, otherwise null.",
       "properties": {
         "auto": {
+          "description": "Legacy field, accepted on input and dropped: the per-field Auto/Manual mechanism was removed 2026-12-24; custom values are plain from seeding on.",
           "items": {
             "enum": [
               "bodyW",
@@ -245,7 +246,8 @@
           "type": "number"
         },
         "lead": {
-          "exclusiveMinimum": 0,
+          "description": "Lead length in mm. Must be > 0 for IC types; for type IMG it may be 0 (an image area has no leads, and 0 is the Image default).",
+          "minimum": 0,
           "type": "number"
         },
         "pins": {

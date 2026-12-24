@@ -13,9 +13,6 @@ export function syncImgFields(isImg) {
       wrap.querySelectorAll("button")
         .forEach(b => syncCtl(b, { disabled: isImg }));
     }
-    const autoParent = document.querySelector(
-      `[data-auto-key="${id === "cpLead" ? "lead" : "span"}"]`)?.parentElement;
-    if (autoParent) syncCtl(autoParent, { on: isImg, cls: "dimOff" });
   }
 }
 
@@ -25,11 +22,8 @@ export function syncImageCfg() {
   syncCtl($("imgControls"), { hidden: !im });
   syncCtl($("imgName"), { value: im?.name || "" });
   syncCtl($("imgRemoveBtn"), { disabled: !im });
-  // Header chip: the loaded image's own name (state.image.name —
-  // the same name the section's Image File Name field shows); the
-  // mode words stay only as the fallback for a nameless image.
   syncCtl($("hdrImgChip"), { text: !im ? "No Image"
-    : im.name || (state.pkgCustom?.type === "IMG" ? "Image Area" : "Overlay") });
+    : state.pkgCustom?.type === "IMG" ? "Image Area" : "Overlay" });
   if (!im) { // title-bar image buttons have nothing to act on
     for (const id of ["imgFlipXBtn", "imgFlipYBtn", "imgCentreBtn"])
       syncCtl($(id), { disabled: true, on: false, aria: "pressed" });

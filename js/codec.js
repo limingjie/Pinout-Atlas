@@ -226,8 +226,10 @@ export function pack(input) {
     state.pkgCustom ? [state.pkgCustom.pins, state.pkgCustom.bodyW, state.pkgCustom.bodyL,
                        state.pkgCustom.span, state.pkgCustom.pitch, state.pkgCustom.lead,
                        CUSTOM_PKG_TYPES.indexOf(state.pkgCustom.type),
-                       state.pkgCustom.auto.reduce((m, k) =>
-                         m | (1 << CUSTOM_AUTO_KEYS.indexOf(k)), 0),
+                       // Slot 7 was the Auto bitmask — retired
+                       // 2026-12-24 (Auto/Manual removed); written
+                       // as 0 to keep the tuple shape, decode-only.
+                       0,
                        ...(state.pkgCustom.header || state.pkgCustom.sidePins ||
                            state.pkgCustom.sidePins4
                          ? [state.pkgCustom.header ? headerTuple(state.pkgCustom.header) : 0,
@@ -460,15 +462,18 @@ export function unpack(a) {
   let pkgCustom;
   if (pkgCustomRaw !== 0) {
     if (!Array.isArray(pkgCustomRaw) || ![8, 9, 10, 11].includes(pkgCustomRaw.length) ||
-        pkgCustomRaw.slice(0, 6).some(v => !isNum(v) || v <= 0) ||
+        pkgCustomRaw.slice(0, 6).some((v, i) => !isNum(v) ||
+          // Slot 5 (lead) may be 0 for IMG only — no leads there.
+          (i === 5 && CUSTOM_PKG_TYPES[pkgCustomRaw[6]] === "IMG" ? v < 0 : v <= 0)) ||
         !Number.isInteger(pkgCustomRaw[6]) || pkgCustomRaw[6] < 0 ||
         pkgCustomRaw[6] >= CUSTOM_PKG_TYPES.length ||
         !Number.isInteger(pkgCustomRaw[7]) || pkgCustomRaw[7] < 0 || pkgCustomRaw[7] > 31)
       bad("custom package");
+    // Slot 7 (the old Auto bitmask) is validated above and then
+    // dropped — the field is retired, links carrying it still load.
     pkgCustom = { pins: pkgCustomRaw[0], bodyW: pkgCustomRaw[1], bodyL: pkgCustomRaw[2],
       span: pkgCustomRaw[3], pitch: pkgCustomRaw[4], lead: pkgCustomRaw[5],
-      type: CUSTOM_PKG_TYPES[pkgCustomRaw[6]],
-      auto: CUSTOM_AUTO_KEYS.filter((_, i) => pkgCustomRaw[7] & (1 << i)) };
+      type: CUSTOM_PKG_TYPES[pkgCustomRaw[6]] };
     if (pkgCustomRaw[9] != null && pkgCustomRaw[9] !== 0) {
       // Legacy two-side form (links written before the unified
       // side model): canonicalizeState converts it to sidePins4

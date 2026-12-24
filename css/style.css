@@ -31,8 +31,8 @@ button:hover,.fileBtn:hover{background:var(--btnHover)}
    <button> element) shares the base through this selector, and
    .boldBtn (CSS-only today, the font-row B/I style) shares it
    through its own rule below. The .tog switch is NOT a .btn: it
-   is the one on/off control (bundle 6), so .tog.autoSw and the
-   other switches keep their own base. */
+   is the one on/off control (bundle 6), so the .tog switches
+   keep their own base. */
 .btn,.fileBtn{cursor:pointer;border:1px solid var(--line);border-radius:5px;
   background:var(--card);color:var(--ink);text-align:center;
   align-items:center;justify-content:center}
@@ -1131,16 +1131,6 @@ html[data-theme="dark"] #tip{background:#0d1117;border:1px solid #30363d}
 .colorsSeg .colorZone{gap:4px;padding-left:6px}
 .colorsSeg .colorDot{width:10px;height:10px}
 
-.autoSw .swTxt{font-size:8px;color:var(--muted)}
-button.tog.autoSw{gap:3px;vertical-align:-5px}
-.customLabels span:has(>.autoSw){padding-left:5px;letter-spacing:0}
-/* "Reset All to Auto" lives in the Package title bar (2026-12-23,
-   user decision: title-bar button, short label "Auto" — it matches
-   the per-field Auto switches; visibility is toggled by syncCustomPkg
-   via inline display since .hdrOpts shows only when open). */
-/* (No display rule for #pkgAutoWrap: it starts hidden via the
-   inline style in index.html and syncCustomPkg toggles the inline
-   display — shown exactly when the Custom fields show.) */
 .libHead{display:flex;gap:6px;align-items:center;padding:2px 2px 6px}
 .libHead input[type="search"]{flex:1;min-width:0;padding:6px 9px;border:1px solid var(--line);border-radius:7px;background:var(--card);color:var(--ink);font:inherit}
 .libModes{display:flex;gap:4px}

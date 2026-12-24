@@ -979,8 +979,74 @@ Recorded 2026-12-21, summary updated 2026-12-22. Check this file before changing
 - MEASURED (Playwright, icon's right edge measured from the summary's right edge; constant = 21 in every healthy state): the ONLY broken state is Package OPEN with a catalogue (non-Custom) part — icon 321.4 from the right on desktop (241.4 on phone), sitting 7px after the title. Package open with the Auto button shown (Custom), every other section open, and every section collapsed all read 21. Root cause: the rightward push lives on .hdrOpts/.hdrSummary (margin-left:auto), Package's .hdrOpts IS #pkgAutoWrap and package.js hides it (display:none) for non-Custom parts, and the icon's own fallback (open summary:not(:has(.hdrOpts))) cannot fire because the element exists in the DOM even while hidden — so in that one state nothing in the header carries an auto margin and the icon stays in flow after the title.
 - FIX (one shared CSS rule, all sections): .stepTitle gains margin-right:auto, so the header's free space always lands between the title and the trailing cluster (chip/controls + info icon + chevron) no matter which cluster elements are rendered; the now-redundant :has fallback for .infoBtn is deleted. Chip and header-controls geometry is unchanged — the free space already lived in that same gap in every healthy state (verified: every previously healthy state's measurements are identical before/after, desktop + phone).
 - VERIFIED: check.sh 144/144 including a new static pin in the header test (the stepTitle auto margin present, the :has fallback gone). Playwright on the real page: all 7 sections x open/collapsed x Package Auto shown/hidden x desktop/phone — icon 21 from the right in all 32 measured states, zero page errors.
-## Header chips composed simply: Package = Type · Kind · Package; Image Overlay = the image name (2026-12-24, Mingjie 13:00 + 13:02)
-- REPORT (verbatim): "When the package header collapse, show type dot kind dot package, there seems to be complex logic there now." Follow-up: "Show image dot custom" for the Image branch, and "On image overlay section, show image name if loaded."
-- PACKAGE CHIP: the old text was a derivation (`${state.pkg} · ${pkgPinCount(state)} pins` — a package id plus a pin count, while the header's own selects said something else). It is now ONE composition at the one existing sync site (render() in js/app.js): the Package row's three selects' displayed texts joined with " · " — Type (#pkgType) · Kind (#hdrKindSel) · Package (#pkg). A hidden select drops its segment (Kind is hidden on the Image branch → two segments); the Package text loses its "(N pins)" suffix (the Pins chip already carries the count) and the trailing "…" so the Custom entry reads "Custom". No classifyPkg/taxonomy output feeds the chip, and no other site writes it. Measured on the real page: LM358 "ICs · DIP · DIP-8", STM32F103C8T6 "ICs · LQFP · LQFP-48", Raspberry Pi GPIO "Connector · Pin Header · HDR-2x20", ESP32/Pico/Arduino (Image branch) "Image · Custom", a user Custom from LM358 "ICs · DIP · Custom", a user Custom Image "Image · Custom". NOTE on the library Image boards: their Package select itself reads "Custom…" (the Image branch offers only Custom), so their chip reads "Image · Custom" — the board name (e.g. ESP32-WROOM-32) lives in the Part field, not in any select, and no select-derived composition can show it. USB branch: the pkg select is the disabled "Not designed yet" placeholder, so after the next render the chip reads "Connector · USB · Not designed yet"; the USB select path itself triggers no render by design ("row only, never the state"), so the chip keeps its previous reading until any later render resyncs it.
-- IMAGE OVERLAY CHIP: #hdrImgChip now shows the loaded image's name — state.image.name, the same stored name the section's own Image File Name field (#imgName) displays — at the chip's existing sync site in syncImageCfg (js/editor/image.js). No image → "No Image" (unchanged). A loaded image with an empty stored name (the LM358 overlay) keeps the previous mode words ("Image Area" / "Overlay") as the fallback so the chip never goes blank. The chip's existing truncation styling applies to long names; no new truncation logic. Measured: ESP32 "ESP32-WROOM-32E.webp", Pico "Raspberry Pi Pico.webp", Arduino Uno "Arduino Uno Rev3.webp"; removing the image returns "No Image".
-- VERIFIED: check.sh 146/146 (new editor-suite test pins both compositions and the removal of the old derivation). Playwright on the real page 16/17 scripted checks (the one "failure" was the script's own wrong expectation: a Custom made from LM358 keeps its DIP family, so the chip correctly reads "ICs · DIP · Custom", not SOIC) + the USB resync check; zero page errors.
+
+## 2026-12-24 — Auto/Manual removed everywhere; frozen defaults; lead colour off for image parts
+
+Mingjie: "The per-field Auto/Manual toggles — I feel this is useless.
+Give image better defaults than auto/manual" (12:51), then (12:57):
+"In package section, remove auto and manual toggles everywhere,
+give reasonable defaults."
+
+- **The mechanism is gone.** The five per-field `.autoSw`
+  [data-auto-key] switches, the Package header's "Auto" (Reset All
+  to Auto, #pkgAutoWrap/#cpResetAuto) button, their handlers, the
+  CSS, and the `cpAuto` derivation are all removed. A custom
+  package's fields are plain manual values at all times.
+- **Defaults are applied once** — at seed and at type switch —
+  by `cpDefaults(type, pins)` (js/editor/package.js), which
+  freezes exactly what the retired Auto derivation would have
+  produced at that moment: the CP_FAMILY pitch/lead/bodyW/span,
+  bodyL from the row-length formula ((per−1)·pitch + lead +
+  2·margin, 0.1-rounded), the quad square rule (bodyL = bodyW =
+  max), and the QFP span rule (span = bodyW + 2). Type-switch
+  conversion assigns the same defaults for the new shape.
+  HDR keeps its own literal seed (unchanged).
+- **Consequence (intended):** changing the pin count still
+  resizes the pin rows but no longer resizes any body field —
+  there is no derivation left to do it. To change the body,
+  edit the fields.
+- **The retired `pkgCustom.auto` field is accept-and-drop**
+  (the pin-`num` precedent): format.js still validates a stored
+  list against CUSTOM_AUTO_KEYS, then drops it from the
+  canonical state; the codec's slot 7 (the old bitmask) is
+  written 0 and decode-validated then dropped, so old links and
+  JSON files load unchanged apart from losing the dead field.
+  CUSTOM_AUTO_KEYS stays in format.js as the legacy vocabulary
+  (its order is the frozen bitmask order). Four library files
+  (Arduino Uno, ESP32-WROOM-32, Raspberry Pi Pico, Raspberry Pi
+  GPIO HDR) were re-canonicalized through the app pipeline —
+  the only change in each is the removal of its stored
+  `"auto": [],` line; no geometry moved.
+- **Image defaults** (CP_FAMILY.IMG, the single source both the
+  seed and the switch read): 16 pins (the default assignment
+  splits them 8 Left / 8 Right), pitch 2.54, bodyL 20.32
+  (= 8 × 2.54, fitting the 8 pins on each side), bodyW 12.7
+  (= 5 × 2.54), span 12.7 (= bodyW, as pkgOf already forces for
+  IMG), lead 0. Three validators that required lead > 0 now
+  allow lead == 0 for IMG only: format.js, the JSON schema
+  (minimum 0, documented), and the codec's decode check.
+- **Lead Color is disabled for image packages** (Custom IMG and
+  catalogue image parts alike): syncColorZones gates the
+  leadColor zone on `pkgOf(state)?.img` — the same signal as the
+  image-editability gate — following the zones' disabled idiom.
+  The stored colour is kept; image packages draw no leads, so
+  rendering is unchanged.
+- Tests: re-pinned — packages.mjs (CP_FAMILY deepEqual; the
+  LQFP bundle's auto deepEqual/round-trip and markup pins),
+  editor.mjs (IMG literals ×2; the five-switches test and the
+  cpResetAuto exception now pin ABSENCE), render.mjs (custom
+  fields A; the Image bundle's Auto-button block), format.mjs
+  ("auto keys" rewritten: legacy vocabulary, accept-and-drop,
+  slot 7 written 0, legacy bitmask 31 dropped on decode),
+  codec.mjs (round-trip drops auto), library canonical-bytes
+  (the four re-canonicalized files). Added: editor.mjs bundle
+  test — cpDefaults source pins (seed + switch + formula), the
+  seeded IMG shape canonicalizes verbatim with lead 0, the
+  8 Left / 8 Right assignment via physicalBands, lead 0
+  rejected for SOIC, and the leadOff source pins. Playwright
+  18/18 on the real page: no Auto controls in the DOM; DIP seed
+  @8 (from LM358) 2.54/0.5/6.35/7.62/10.5; SOIC seed @8
+  1.27/0.45/3.9/6/4.9; pin count 8→16 leaves every body field
+  untouched; ICs→Image switch yields 16/2.54/0/12.7/12.7/20.32;
+  QFN seed @16 quad 4×4 span 4; Lead Color disabled on ESP32
+  and Custom IMG, enabled on LM358 and QFN.
