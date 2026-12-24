@@ -28,7 +28,7 @@
     "legend": true,
     "spec": true,
     "pinBands": true,
-    "pinNums": "circled"
+    "pinNums": "shown"
   },
   "style": {
     "chipW": 150,

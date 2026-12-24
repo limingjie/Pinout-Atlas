@@ -807,6 +807,14 @@ button.tog:disabled{opacity:.45;cursor:not-allowed}
 .layoutChart.narrow button.tog{right:4px}
 .layoutChart.narrow .pkgSec button.tog{right:auto}
 .layoutChart.narrow .tog .cap{display:none}
+/* Pin Numbers switch (2026-12-24): the Pinout block's second
+   switch, mirrored to the block's left edge — Pin Bands keeps the
+   right — with its cap on the switch's outer side, like the
+   Bands cap on its side. Same button.tog construction as every
+   other Layout switch; only the placement mirrors. */
+#pinoutSec button.tog[data-show="pinNums"]{right:auto;left:8px}
+#pinoutSec button.tog[data-show="pinNums"] .cap{right:auto;left:34px}
+.layoutChart.narrow #pinoutSec button.tog[data-show="pinNums"]{left:4px}
 button:disabled,input:disabled{cursor:not-allowed}
 .sharedRow button:disabled{opacity:.35}
 
@@ -885,7 +893,6 @@ select:focus-visible,#themeSelectBtn:focus-visible,.popSetBtn:focus-visible{outl
 .segCtl{display:grid;height:32px;box-sizing:border-box;border:1px solid var(--line);border-radius:6px;overflow:hidden;background:var(--card);min-width:0}
 .pkgSeg{grid-template-columns:1fr 1fr 2fr}
 .colorsSeg,.customSeg{grid-template-columns:1fr 1fr 1fr}
-.pinNumsSeg{grid-template-columns:repeat(4,1fr)}
 .segCtl>select{border:none;border-radius:0;height:30px;min-height:30px;min-width:0;width:100%;padding-left:8px;text-overflow:ellipsis}
 .segCtl>select+select{border-left:1px solid var(--line)}
 .segCtl .numCtl{border:none;border-radius:0;height:30px;width:100%;min-width:0}

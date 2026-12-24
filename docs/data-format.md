@@ -166,18 +166,23 @@ Rules:
 - `meta` is optional, renderer-ignored and preserved on round-trip;
   extra keys are allowed inside `meta` only. Unknown fields anywhere
   else are rejected as likely typos.
-- `display.pinNums` is the pin number style, one option for every
-  package type: `"circled"` (default — number on the lead where a
-  lead exists; circle + leader line where there is none: perimeter
-  fanout, headers, Image parts), `"none"` (no numbers or leaders),
-  `"dots"` (a small dot at each pin's contact point instead) or
-  `"plain"` (the bare number, no circle or leader). Styles other
-  than Circled reclaim the number slot in the layout: the QFN/QFP
-  fanout zone and the header/Image number column collapse instead
-  of standing empty (on-lead numbers never took extra space, so
-  2-sided layouts do not change). Pin 0 follows the same style;
-  unnumbered pins (`num: ""`) stay unnumbered in every style.
-  Share links carry it in codec slot 21 (omitted when `"circled"`).
+- `display.pinNums` is the pin-number switch, one option for
+  every package type: `"shown"` (default) or `"hidden"`. The user
+  never picks a style — placement follows the edge's lead: the
+  number sits on the lead where the package draws leads, and in
+  a circle + leader line where it does not (perimeter fanout,
+  headers, Image parts). `"hidden"` draws no numbers or leaders
+  and reclaims the number slot in the layout: the QFN/QFP fanout
+  zone, the header/Image number column and the top/bottom band
+  slot collapse instead of standing empty (on-lead numbers on
+  the left/right bands never took extra space, so 2-sided L/R
+  layouts do not change). Pin 0 follows the same switch;
+  unnumbered pins (`num: ""`) stay unnumbered. Legacy values
+  from the retired four-style control migrate on load:
+  `"circled"` / `"dots"` / `"plain"` read as `"shown"`, `"none"`
+  as `"hidden"`. Share links carry it in codec slot 21 (omitted
+  when `"shown"`; the slot's legacy indices 0/2/3 decode as
+  `"shown"`, 1 as `"hidden"`).
 - `pkgCustom` is an object only when `pkg` is `"Custom"`, else `null`.
   Custom types: SOIC/DIP/QFN/SOT/QFP/HDR (pin header/socket: `pkgCustom.header` rows 1/2, positions, pitch, kind header|socket, numbering odd-even|sequential, head/slot/strip dimensions; female = Pin Socket, slot = opening only; 3+ rows not supported) and IMG (image area: `bodyW`/`bodyL`/`pitch` are the board's real dimensions in mm; the chart scales them by ONE factor k (pt per mm) = pair pitch ÷ pitch, so the pitch defines the pin row height and the body area is `bodyL` × k pt tall × `bodyW` × k pt wide with the same k as the rows — `lead`/`span` are ignored and no leads are drawn anywhere; only `pitch` derives via Auto; the body is transparent by default — an IMG part whose input never picked a package colour canonicalizes to `pkgColor: "Transparent"`, an explicit colour is respected); `auto` may list pitch/lead/bodyW/bodyL/span (per-field Auto, custom only). Board-style custom parts may set `pkgCustom.sidePins` = [[left pin numbers in chart order], [right pin numbers in chart order]] — the same unified side model as catalogue packages (catalogue asymmetric packages carry `sidePins` + built-in `pkgGap` rows in js/data.js instead of slot arrays); offsets always come from pin gaps. Four-side custom parts (modules, Image boards) may instead set `pkgCustom.sidePins4` = `{top, left, right, bottom}` pin-number arrays in band reading order — the physical perimeter assignment the four-band chart rotates and fans out from; in the share-link pkgCustom tuple it rides after `sidePins`. Library files add `meta.layer` (Verified/Community), vendor, family; data CC0-1.0.
   `footW: null` and `fontSizes.silk: null` mean auto.

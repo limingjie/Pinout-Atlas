@@ -21,8 +21,13 @@
 // rows before a pin (duplicated gap cards; the chart sums them
 // with the pin's main gap, see effGap in data.js).
 // Slot 21 (appended 2026-12-23 pin number styles, omitted when
-// "circled" so default links stay byte-identical): pinNums index
-// into PIN_NUM_STYLES — 1 none, 2 dots, 3 plain.
+// shown so default links stay byte-identical): pin numbers
+// shown/hidden. Originally an index into the four-style list
+// (0 circled, 1 none, 2 dots, 3 plain); since the one-toggle
+// model (2026-12-24) decode maps the index through
+// PIN_NUMS_FROM_SLOT — 0/2/3 -> "shown", 1 -> "hidden" — so old
+// links keep the visual result they had, and new links only ever
+// write 1 (hidden).
 // Slot 22 (appended 2026-12-23 right-side order control, omitted
 // when absent so default links stay byte-identical): rightOrder
 // index — 1 natural, 2 reverse. This is the editor-only display
@@ -95,7 +100,7 @@
 // DEFAULT_SETS order, package ids, color names and custom-package
 // type order are frozen wire vocabulary — append only (see data.js).
 import { DEFAULT_SETS } from "./data.js";
-import { canonicalizeState, DEFAULT_SPACING, STYLE_DEFAULTS, LINK_SPACING_KEYS, CUSTOM_PKG_TYPES, CUSTOM_AUTO_KEYS, PIN_NUM_STYLES, isQuadPkg } from "./format.js";
+import { canonicalizeState, DEFAULT_SPACING, STYLE_DEFAULTS, LINK_SPACING_KEYS, CUSTOM_PKG_TYPES, CUSTOM_AUTO_KEYS, PIN_NUM_STYLES, PIN_NUMS_FROM_SLOT, isQuadPkg } from "./format.js";
 import { THEMES } from "./themes.js";
 
 const b64url = buf => {
@@ -256,8 +261,10 @@ export function pack(input) {
                 gapEndMm,
                 gapListMmExtras.length ? gapListMmExtras : 0]);
   }
-  // Slot 21: pin number style (omitted when "circled", the default).
-  if (state.pinNums && state.pinNums !== "circled") {
+  // Slot 21: pin numbers hidden (omitted when shown, the default —
+  // index 1 is "hidden" in PIN_NUM_STYLES, the same slot the old
+  // four-style list used for "none").
+  if (state.pinNums && state.pinNums !== "shown") {
     while (tuple.length < 21) tuple.push(tuple.length === 12 ? "" : 0);
     tuple.push(PIN_NUM_STYLES.indexOf(state.pinNums));
   }
@@ -642,7 +649,7 @@ export function unpack(a) {
     // legacy bit 4 (hideGndPad) merges into ep via canonicalizeState
     showGndPad: !(flags & 4), showPinBands: !(flags & 8),
     ep: !!(flags & 16), // bit 32 (old hideBrand) ignored: brand always on
-    pinNums: PIN_NUM_STYLES[pinNumsRaw || 0],
+    pinNums: PIN_NUMS_FROM_SLOT[pinNumsRaw || 0],
     rightOrder: rightOrderRaw ? ["natural", "reverse"][rightOrderRaw - 1] : undefined,
     sets, pkgCustom, pins, image, sideOrder, sideOrder4, sides,
     orient: orientRaw ?? undefined, gapEnd,

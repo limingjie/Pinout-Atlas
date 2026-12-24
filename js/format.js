@@ -66,10 +66,19 @@ export const quadBodyLW = (pkg, pkgCustom) => {
   const m = typeof b === "string" && b.match(/([\d.]+)\s*×\s*([\d.]+)/);
   return m ? [+m[1], +m[2]] : null;
 };
-// Pin number styles (Display > Pin Numbers, one option for every
-// package type): "circled" is the original rendering (number on the
-// lead where a lead exists, circle + leader where there is none).
-export const PIN_NUM_STYLES = ["circled", "none", "dots", "plain"];
+// Pin numbers (Layout diagram toggle, one option for every package
+// type): shown or hidden — the user never picks a style. Shown: the
+// number sits on the lead where the package draws leads, in a circle
+// + leader where it does not (the renderer's edge rule). Hidden: no
+// numbers, and the number slot is reclaimed for the function blocks.
+// Legacy values from the retired four-style control migrate on load:
+// "circled" / "dots" / "plain" -> "shown", "none" -> "hidden" (the
+// codec's slot-21 index table below keeps the same mapping for
+// share links: old indices 0/2/3 -> shown, 1 -> hidden).
+export const PIN_NUM_STYLES = ["shown", "hidden"];
+export const PIN_NUMS_FROM_SLOT = ["shown", "hidden", "shown", "shown"];
+export const pinNumsOf = v =>
+  (v === "hidden" || v === "none" || v === false) ? "hidden" : "shown";
 // Right-side editor order preference (state.rightOrder): see
 // defaultRightOrder/effectiveRightOrder in data.js. Absent = the
 // package default; present only when the user picked an order.
@@ -751,7 +760,7 @@ export function canonicalizeState(input) {
     showFootprint: bool(input.showFootprint, "showFootprint", true),
     showLegend: bool(input.showLegend, "showLegend", true),
     showPinBands: bool(input.showPinBands, "showPinBands", true),
-    pinNums: PIN_NUM_STYLES.includes(input.pinNums) ? input.pinNums : "circled",
+    pinNums: pinNumsOf(input.pinNums),
     ...(RIGHT_ORDERS.includes(input.rightOrder) ? { rightOrder: input.rightOrder } : {}),
     ...(sides ? { sides } : {}),
     style, sets, pins, meta, image,

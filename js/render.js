@@ -727,20 +727,19 @@ export function renderSVG(state, opts = {}) {
   // inside the IC body.
   const isImg = state.pkg === "Custom" && state.pkgCustom?.type === "IMG";
   const isQFN = pkg.sides === 4 || ["QFN","QFP"].includes(pkg.id);
-  // Pin number style (Display > Pin Numbers): ONE switch for every
-  // package type. "circled" is the original rendering — the number
-  // sits ON the lead where a lead exists (2-sided stubs, no extra
-  // space), and only where there is no lead (perimeter fanout,
-  // headers, Image parts) does it take the circle + leader in its
-  // own slot. The other styles drop the glyphs AND reclaim that
-  // slot: layout below is computed from the style, so None/Dots
-  // shrink the fanout zone / number column instead of leaving it
-  // empty. Plain keeps a standard 76 slot for the bare number where
-  // the number stood off the body; on a lead it is the number as-is.
-  const pinNums = ["none", "dots", "plain"].includes(state.pinNums)
-    ? state.pinNums : "circled";
-  const numDot = (x, y, fill = THEME.muted) =>
-    `<circle cx="${x}" cy="${y}" r="7" fill="${fill}"/>`;
+  // Pin numbers (Layout toggle): ONE switch for every package
+  // type — shown or hidden, never a style choice. Shown: the
+  // number's construction follows the EDGE's lead, via the same
+  // branch signal drawPin already uses to draw stubs vs pads —
+  // an edge with leads (the chart draws lead stubs there) gets
+  // the number ON the lead; an edge without leads (QFN/DFN
+  // perimeter fanout, headers, Image parts) gets the circle +
+  // leader in the standard 76 slot (circle centre 38 from the
+  // body edge, visible leader 14 — the slot the retired Plain
+  // style used). Hidden: no glyphs anywhere, and the slot is
+  // reclaimed for the function blocks (layout below is computed
+  // from this switch, on the L/R path and the T/B path alike).
+  const pinShown = state.pinNums !== "hidden";
   const active = activePins(state);
   const numbered = active.filter(p => p.n !== 0);
   const half = Math.ceil(numbered.length / 2);
@@ -1035,89 +1034,21 @@ export function renderSVG(state, opts = {}) {
   const badgeReserve = Math.max(0, ...active.filter(p => p.n !== 0).flatMap(p =>
     p.rows.map(row => row.filter(b => b.badge || b.badgeSpacer).length)));
   const GAP = PITCH() - CHIP_W, BP = BADGE_R * 2 + GAP;
-  // QFN/QFP fanout zone (the stub slot the number circles sit in):
-  // DERIVED from the fanout geometry, not sized by pin count
-  // (2026-12-23, user: minimize the parallel horizontal straights in
-  // the QFN/LQFP/TQFP fanout — do not change the line angle, no line
-  // goes back). With the pad point and the row fixed, the 45°
-  // diagonal fixes the bend, so a line's horizontal straight is
-  // exactly (bend − circle): the old zone width max(180, sd*22) left
-  // straights of 300–500 units on big parts. stubW is now the
-  // smallest width (never more than the old formula) for which every
-  // fanout line keeps:
-  // (a) a horizontal straight of at least the circle radius (24) —
-  //     the bend never hides under its own disc, so the line always
-  //     leaves the disc horizontally before it bends;
-  // (b) its disc clear of the diamond edges (centre-to-edge ≥ 28);
-  // (c) its disc clear of every other line's segments (≥ 27).
-  // Angles, pad-centre landings and bend order are untouched, so no
-  // line crosses or reverses. Clearances grow monotonically with
-  // stubW (discs only move away from the body and each other), so a
-  // binary search finds the minimum.
-  let stubW = !isQFN ? 76 : (() => {
-    const cap = Math.max(180, qfnSd * 22);
-    // Square family: the fanout lands on straight edges, not the
-    // diamond — the clearance search below is diamond-specific, so
-    // the square keeps the historic cap width (prototype scope).
-    if (quadSquare) return cap;
-    const midY0 = (gridTop + bodyBottom) / 2;
-    const V = diaCorners(W / 2, midY0);
-    const pad = pin => { // drawPin's fanout endpoint on the diamond edge
-      if (pin.n === 0) return V[0];
-      return padPoint(pin, V);
-    };
-    const segs = []; // one fanout line: {side, ly, bend, ex, ey}
-    [["L", left], ["R", right]].forEach(([side, arr]) => arr.forEach((p, i) => {
-      if (!p) return;
-      const [ex, ey] = pad(p), ly = sideLead[side][i];
-      segs.push({ side, ly, ex, ey,
-        bend: side === "L" ? ex - Math.abs(ly - ey) : ex + Math.abs(ly - ey) });
-    }));
-    if (!segs.length) return cap;
-    const nxOf = (l, s) => l.side === "L" ? pkgX - s + 38 : pkgX + pkgW + s - 38;
-    const minRel = Math.min(
-      ...segs.filter(l => l.side === "L").map(l => l.bend - pkgX),
-      ...segs.filter(l => l.side === "R").map(l => pkgX + pkgW - l.bend));
-    const lo0 = Math.max(38, Math.ceil(38 + 24 - minRel)); // (a)
-    if (lo0 >= cap) return cap;
-    const dSeg = (px, py, x1, y1, x2, y2) => {
-      const dx = x2 - x1, dy = y2 - y1, L2 = dx * dx + dy * dy;
-      let t = L2 ? ((px - x1) * dx + (py - y1) * dy) / L2 : 0;
-      t = Math.max(0, Math.min(1, t));
-      return Math.hypot(px - (x1 + t * dx), py - (y1 + t * dy));
-    };
-    const edges = [[V[3], V[0]], [V[0], V[1]], [V[1], V[2]], [V[2], V[3]]];
-    const clear = s => {
-      for (const l of segs) {
-        const nx = nxOf(l, s);
-        for (const [a, b] of edges)
-          if (dSeg(nx, l.ly, a[0], a[1], b[0], b[1]) < 28) return false;
-        for (const o of segs) {
-          if (o === l) continue;
-          const onx = nxOf(o, s);
-          if (dSeg(nx, l.ly, onx, o.ly, o.bend, o.ly) < 27) return false;
-          if (dSeg(nx, l.ly, o.bend, o.ly, o.ex, o.ey) < 27) return false;
-        }
-      }
-      return true;
-    };
-    if (!clear(cap)) return cap;
-    let lo = lo0, hi = cap;
-    while (lo < hi) { const mid = (lo + hi) >> 1;
-      if (clear(mid)) hi = mid; else lo = mid + 1; }
-    return lo;
-  })();
-  // Pin number styles reclaim the number slot (see pinNums above):
-  // off the body, the slot exists only to hold the circle + leader
-  // (Circled) or the bare number (Plain, standard 76). None/Dots
-  // need no slot — the dot sits on the pin's own contact point — so
-  // the slot collapses to one gap (14) and bands/body close up.
-  // On-lead 2-sided packages keep 76 in every style: the stub IS
+  // The stub / number slot: ONE standard width (76) for every
+  // family — the lead stub's length on leaded edges, and the
+  // circle + leader slot on leadless edges (circle centre at
+  // stubW − 38 = 38 from the body edge, visible leader 14 — the
+  // slot the retired Plain style used; Mingjie 2026-12-24: "as
+  // close as the plain mode now"). The circled fanout used to
+  // GROW this slot with a clearance solver (discs landed 142–226
+  // from the body edge on dense parts — the long leader lines he
+  // objected to); the solver is gone, the slot is 76 everywhere.
+  // Hidden numbers reclaim the slot on the leadless families:
+  // it collapses to one gap (14) and bands/body close up.
+  // On-lead 2-sided packages keep 76 either way: the stub IS
   // the lead, and the number never took extra space there.
-  if (isQFN || hdr || isImg) {
-    if (pinNums === "none" || pinNums === "dots") stubW = 14;
-    else if (pinNums === "plain" && isQFN) stubW = 76;
-  }
+  let stubW = 76;
+  if (!pinShown && (isQFN || hdr || isImg)) stubW = 14;
   let bandEndL = pkgX - stubW;
   let badge0 = bandEndL - BADGE_R - GAP; // badge-to-stub gap = every other gap
   let fn0 = badgeReserve
@@ -1139,6 +1070,19 @@ export function renderSVG(state, opts = {}) {
   // squeeze is skipped for bands4 parts further down).
   let tbLayout = null;
   let diaGrow = 0; // set by the diamond containment in the block below
+  // The T/B bands' own number-slot geometry (the DIP fix): the
+  // slot rule follows the EDGE's lead, exactly as drawPin's branch
+  // signal decides for the L/R bands — tbLeaded is that signal
+  // (no header, no QFN-style fanout, no Image area). A leaded
+  // part's T/B slot holds its lead (drawBandTB draws the stub +
+  // on-lead number there); hidden numbers reclaim the slot to
+  // one gap (14) so the T/B function blocks close up to the body,
+  // the same reclaim the leadless families get through stubW.
+  // Leadless bands share the L/R geometry untouched (tbFn0 = fn0).
+  const tbLeaded = !isQFN && !isImg && !hdr;
+  const tbStubW = tbLeaded && !pinShown ? 14 : stubW;
+  const tbFn0 = fn0 + (stubW - tbStubW);
+  const tbBadge0 = badge0 + (stubW - tbStubW);
   if (bands4) {
     const layoutBand = band => {
       const entries = [];
@@ -1157,7 +1101,7 @@ export function renderSVG(state, opts = {}) {
         const cc = ln.comment ? Math.max(1, Math.ceil((CHIP_W + GAP) / PITCH())) : 0;
         m = Math.max(m, cols + cc);
       }
-      return { entries, len: a, ext: (pkgX - fn0) + (m - 1) * PITCH() + 7 };
+      return { entries, len: a, ext: (pkgX - tbFn0) + (m - 1) * PITCH() + 7 };
     };
     tbLayout = { top: bands4.top.length ? layoutBand(bands4.top) : null,
                  bottom: bands4.bottom.length ? layoutBand(bands4.bottom) : null };
@@ -1553,25 +1497,13 @@ export function renderSVG(state, opts = {}) {
       // no anchor dots or leader lines anywhere.)
       const ax = hdr.rows === 1 ? W / 2
         : pkgX + pkgW * (side === "L" ? 0.25 : 0.75), ay = ly;
-      if (pinNums !== "circled") {
-        // No circle, no leader: Plain = the bare number where the
-        // circle stood; Dots = a dot on the cell itself; None =
-        // nothing (the number slot is already reclaimed above).
-        const lbl = pinLabel(pin);
-        if (lbl && pinNums === "dots") leaderOut.push(numDot(ax, ay));
-        else if (lbl && pinNums === "plain") {
-          const nx = side === "L" ? bandEndL + 38 : W - bandEndL - 38;
-          const pl = REDACT() && pin.n % 2 === 0 ? "█" : lbl;
-          leaderOut.push(`<text x="${nx}" y="${(ly + labelFs(pl, 28) * .36).toFixed(1)}" text-anchor="middle" font-family="${FONT}" font-size="${labelFs(pl, 28)}" fill="${THEME.ink}">${esc(pl)}</text>`);
-        }
-        return { top, lines };
-      }
+      if (!pinShown) return { top, lines }; // slot already reclaimed above
       const nx = side === "L" ? bandEndL + 38 : W - bandEndL - 38;
       const bendX = side === "L" ? Math.min(ax, nx + Math.abs(ly - ay))
                                  : Math.max(ax, nx - Math.abs(ly - ay));
-      leaderOut.push(`<polyline points="${nx},${ly} ${bendX.toFixed(0)},${ly} ${ax.toFixed(0)},${ay.toFixed(0)}" fill="none" stroke="${THEME.muted}" stroke-width="2.5"/>`);
+      leaderLines.push(`<polyline points="${nx},${ly} ${bendX.toFixed(0)},${ly} ${ax.toFixed(0)},${ay.toFixed(0)}" fill="none" stroke="${THEME.muted}" stroke-width="2.5"/>`);
       { const lbl = REDACT() && pin.n % 2 === 0 ? "█" : pinLabel(pin);
-        leaderOut.push(`<circle cx="${nx}" cy="${ly}" r="24" fill="${THEME.bg}" stroke="${THEME.muted}" stroke-width="2"/>` +
+        numGlyphs.push(`<circle cx="${nx}" cy="${ly}" r="24" fill="${THEME.bg}" stroke="${THEME.muted}" stroke-width="2"/>` +
           `<text x="${nx}" y="${(ly + labelFs(lbl, 28) * .36).toFixed(1)}" text-anchor="middle" font-family="${FONT}" font-size="${labelFs(lbl, 28)}" fill="${THEME.ink}">${esc(lbl)}</text>`); }
       return { top, lines };
     }
@@ -1614,17 +1546,9 @@ export function renderSVG(state, opts = {}) {
       const bendX = side === "L" ? ex - Math.abs(ly - ey) : ex + Math.abs(ly - ey);
       const pts = `${nx},${ly} ${bendX.toFixed(0)},${ly} ${ex.toFixed(0)},${ey.toFixed(0)}`;
       const pLabel = REDACT() && pin.n % 2 === 0 ? "█" : pinLabel(pin);
-      if (pinNums !== "circled") {
-        // No fanout: Plain = the bare number in the (standard 76)
-        // number column; Dots = a dot on the pad point itself;
-        // None = nothing, and the fanout zone is already reclaimed.
-        if (pinLabel(pin) && pinNums === "dots") leaderOut.push(numDot(ex, ey));
-        else if (pinLabel(pin) && pinNums === "plain")
-          leaderOut.push(`<text x="${nx}" y="${(ly+labelFs(pLabel, 28)*.36).toFixed(1)}" text-anchor="middle" font-family="${FONT}" font-size="${labelFs(pLabel, 28)}" fill="${REDACT() && pin.n % 2 === 0 ? "#fff" : THEME.ink}">${esc(pLabel)}</text>`);
-        return { top, lines };
-      }
-      out.push(`<polyline points="${pts}" fill="none" stroke="${THEME.muted}" stroke-width="2.5"/>` +
-        `<circle cx="${nx}" cy="${ly}" r="24" fill="${REDACT() && pin.n % 2 === 0 ? "#111" : THEME.bg}" stroke="${THEME.muted}" stroke-width="2"/>` +
+      if (!pinShown) return { top, lines }; // fanout zone already reclaimed
+      leaderLines.push(`<polyline points="${pts}" fill="none" stroke="${THEME.muted}" stroke-width="2.5"/>`);
+      numGlyphs.push(`<circle cx="${nx}" cy="${ly}" r="24" fill="${REDACT() && pin.n % 2 === 0 ? "#111" : THEME.bg}" stroke="${THEME.muted}" stroke-width="2"/>` +
         `<text x="${nx}" y="${(ly+labelFs(pLabel, 28)*.36).toFixed(1)}" text-anchor="middle" font-family="${FONT}" font-size="${labelFs(pLabel, 28)}" fill="${REDACT() && pin.n % 2 === 0 ? "#fff" : THEME.ink}">${esc(pLabel)}</text>`);
       return { top, lines };
     }
@@ -1637,34 +1561,24 @@ export function renderSVG(state, opts = {}) {
       // to the pin's row position on the area edge. The area-edge
       // point is (pkgX, ly) / (pkgX + pkgW, ly), so the QFP 45°
       // bend degenerates to a straight horizontal line. Drawn via
-      // leaderOut so circles + lines layer OVER the photo.
+      // the leader/glyph collectors so circles + lines layer OVER
+      // the photo, circles above their lines.
       const nx = side === "L" ? bandEndL + 38 : pkgX + pkgW + 38;
       const ex = side === "L" ? pkgX : pkgX + pkgW, ey = ly;
       const bendX = side === "L" ? ex - Math.abs(ly - ey) : ex + Math.abs(ly - ey);
       const pts = `${nx},${ly} ${bendX.toFixed(0)},${ly} ${ex.toFixed(0)},${ey.toFixed(0)}`;
-      if (pinNums !== "circled") {
-        // No leader: Plain = the bare number where the circle
-        // stood; Dots = a dot on the pin's row position at the
-        // area edge (the point the leader used to land on); None =
-        // nothing, and the number column is already reclaimed.
-        if (lbl && pinNums === "dots") leaderOut.push(numDot(ex, ey));
-        else if (lbl && pinNums === "plain")
-          leaderOut.push(`<text x="${nx}" y="${(ly+labelFs(lbl, 28)*.36).toFixed(1)}" text-anchor="middle" font-family="${FONT}" font-size="${labelFs(lbl, 28)}" fill="${REDACT() && pin.n % 2 === 0 ? "#fff" : THEME.ink}">${esc(lbl)}</text>`);
-        return { top, lines };
-      }
-      leaderOut.push(`<polyline points="${pts}" fill="none" stroke="${THEME.muted}" stroke-width="2.5"/>` +
-        `<circle cx="${nx}" cy="${ly}" r="24" fill="${REDACT() && pin.n % 2 === 0 ? "#111" : THEME.bg}" stroke="${THEME.muted}" stroke-width="2"/>` +
+      if (!pinShown) return { top, lines }; // number column already reclaimed
+      leaderLines.push(`<polyline points="${pts}" fill="none" stroke="${THEME.muted}" stroke-width="2.5"/>`);
+      numGlyphs.push(`<circle cx="${nx}" cy="${ly}" r="24" fill="${REDACT() && pin.n % 2 === 0 ? "#111" : THEME.bg}" stroke="${THEME.muted}" stroke-width="2"/>` +
         `<text x="${nx}" y="${(ly+labelFs(lbl, 28)*.36).toFixed(1)}" text-anchor="middle" font-family="${FONT}" font-size="${labelFs(lbl, 28)}" fill="${REDACT() && pin.n % 2 === 0 ? "#fff" : THEME.ink}">${esc(lbl)}</text>`);
       return { top, lines };
     }
     // Normal packages: stub + number drawn with the pin (the
     // Image-type branch above already returned). The number sits
-    // ON the lead in every style that shows one — Circled and
-    // Plain are the same here (a lead has no circle); Dots puts a
-    // dot on the stub instead; None leaves the bare lead.
+    // ON the lead (a lead has no circle); hidden leaves the bare
+    // lead, same layout — the number never took extra space here.
     const sink = out;
-    const stubGlyph = pinNums === "none" ? ""
-      : pinNums === "dots" ? (lbl ? numDot(side === "L" ? bandEndL + stubW / 2 : pkgX + pkgW + stubW / 2, ly, "#111") : "")
+    const stubGlyph = !pinShown ? ""
       : `<text x="${(side === "L" ? bandEndL + stubW / 2 : pkgX + pkgW + stubW / 2).toFixed(0)}" y="${(ly+lfs*.36).toFixed(1)}" text-anchor="middle" font-family="${FONT}" font-size="${lfs}" fill="#111">${esc(lbl)}</text>`;
     if (side === "L")
       sink.push(`<rect x="${bandEndL.toFixed(0)}" y="${ly-stubH/2}" width="${stubW}" height="${stubH}" fill="${THEME.lead || leadFill(state)}"/>` + stubGlyph);
@@ -1672,7 +1586,17 @@ export function renderSVG(state, opts = {}) {
       sink.push(`<rect x="${(pkgX+pkgW).toFixed(0)}" y="${ly-stubH/2}" width="${stubW}" height="${stubH}" fill="${THEME.lead || leadFill(state)}"/>` + stubGlyph); }
     return { top, lines };
   };
-  const leaderOut = [];
+  // Paint order for the circle + leader construction (Mingjie
+  // 2026-12-24, the layering fix): leader LINES collect in
+  // leaderLines, number CIRCLES + their texts in numGlyphs, and
+  // the two flush in that order near the end of the chart — so a
+  // circle always paints ABOVE its leader and the line visually
+  // terminates exactly at the circle's edge. (Before this, T/B
+  // leaders flushed after the band groups and painted through
+  // their circles, which read as inconsistent line lengths.)
+  // One shared rule for every call site: drawPin's header / QFN /
+  // Image branches, drawBandTB, and the Pin 0 glyph.
+  const leaderLines = [], numGlyphs = [];
   const drawn = {};
   left.forEach((p,i) => { if (p) drawn[p.n] = drawPin(p,i,"L"); });
   right.forEach((p,i) => { if (p) drawn[p.n] = drawPin(p,i,"R"); });
@@ -1804,9 +1728,11 @@ export function renderSVG(state, opts = {}) {
     // of the vertical band it rotates from — the bottom band in
     // LEFT-band form (body edge at local x = 0, outward = -x, axis
     // = +y from the band start), the top band in RIGHT-band form
-    // (outward = +x) — using the same fn0 / badge0 / stubW geometry
-    // as the vertical bands, then the whole group is rotated -90
-    // (90° CCW) into place: local (x, y) -> (ox + y, edgeY - x).
+    // (outward = +x) — using the T/B slot geometry (tbFn0 /
+    // tbBadge0 / tbStubW, the fn0 / badge0 / stubW of the vertical
+    // bands with the T/B number slot applied), then the whole
+    // group is rotated -90 (90° CCW) into place: local
+    // (x, y) -> (ox + y, edgeY - x).
     // Blocks come out vertical, text reads bottom-to-top, exactly
     // the rigid rotation of the L/R assembly. Leaders are the one
     // exception: their far endpoint is the pin's physical point in
@@ -1816,7 +1742,6 @@ export function renderSVG(state, opts = {}) {
     // chart space with the rotated leader construction — a
     // perpendicular run out of the number circle, then a 45°
     // diagonal onto the point.
-    const tbLeaderOut = [];
     const drawBandTB = (lay, side) => {
       const band = side === "B" ? bands4.bottom : bands4.top;
       const edgeY = side === "B"
@@ -1824,18 +1749,18 @@ export function renderSVG(state, opts = {}) {
       const ox = isQFN ? Math.round(W / 2 - lay.len / 2) : pkgX;
       const sgn = side === "B" ? -1 : 1; // local outward sign
       const chipX = col => sgn < 0
-        ? (fn0 - pkgX) - col * PITCH()
-        : -(fn0 - pkgX) - CHIP_W + col * PITCH();
+        ? (tbFn0 - pkgX) - col * PITCH()
+        : -(tbFn0 - pkgX) - CHIP_W + col * PITCH();
       const badgeCx = j => sgn < 0
-        ? (badge0 - pkgX) - j * BP : (pkgX - badge0) + j * BP;
-      const circCx = sgn < 0 ? 38 - stubW : stubW - 38;
-      const parts = [];
+        ? (tbBadge0 - pkgX) - j * BP : (pkgX - tbBadge0) + j * BP;
+      const circCx = sgn < 0 ? 38 - tbStubW : tbStubW - 38;
+      const parts = [], glyphs = [];
       for (const e of lay.entries) {
         const pin = e.pin, lines = e.lines;
         lines.forEach((ln, li) => {
           const fill = lines.length > 1 && li % 2 === 0 ? THEME.bandAlt : THEME.band;
           if (state.showPinBands !== false)
-            parts.push(`<rect x="${(sgn < 0 ? -lay.ext : stubW).toFixed(0)}" y="${(e.top + 8 + li * LINE_H).toFixed(0)}" width="${(lay.ext - stubW).toFixed(0)}" height="${LINE_H}" fill="${fill}"${THEME.bandStroke ? ` stroke="${THEME.bandStroke}" stroke-width="2"` : ""}/>`);
+            parts.push(`<rect x="${(sgn < 0 ? -lay.ext : tbStubW).toFixed(0)}" y="${(e.top + 8 + li * LINE_H).toFixed(0)}" width="${(lay.ext - tbStubW).toFixed(0)}" height="${LINE_H}" fill="${fill}"${THEME.bandStroke ? ` stroke="${THEME.bandStroke}" stroke-width="2"` : ""}/>`);
           const cy = e.top + 8 + li * LINE_H + LINE_H / 2;
           ln.badges.forEach((b, j) => { if (b.badgeSpacer) return;
             parts.push(badge(badgeCx(j), cy, b)); });
@@ -1857,10 +1782,10 @@ export function renderSVG(state, opts = {}) {
               `<text x="${x + w / 2}" y="${(cy + cFs * .36).toFixed(1)}" text-anchor="middle" font-family="${BFONT}" ${textAttrs(state, 'block')} font-size="${cFs}" fill="${cRedact ? "#fff" : THEME.muted}">${esc(cLabel)}</text>`);
           }
         });
-        // number + leader for the pin's lead line
+        // number (+ leader, leadless only) for the pin's lead line
         const lbl = REDACT() && pin.n % 2 === 0 ? "█" : pinLabel(pin);
         const ccx = ox + e.lead;
-        const ccy = side === "B" ? edgeY + stubW - 38 : pkgTop - stubW + 38;
+        const ccy = side === "B" ? edgeY + tbStubW - 38 : pkgTop - tbStubW + 38;
         let px, py;
         if (isQFN) {
           // Square family (design v3): the pad sits on the
@@ -1882,22 +1807,39 @@ export function renderSVG(state, opts = {}) {
         // Rotation fix: pin numbers read UPRIGHT on every side —
         // the band group's -90° rotation would otherwise turn the
         // number text sideways, so the text counter-rotates +90°
-        // about its own circle centre (the glyph centre lands
-        // exactly on the circle centre, verified geometrically).
-        const numRot = ` transform="rotate(90 ${circCx} ${e.lead})"`;
-        if (pinNums === "circled") {
-          parts.push(`<circle cx="${circCx}" cy="${e.lead}" r="24" fill="${REDACT() && pin.n % 2 === 0 ? "#111" : THEME.bg}" stroke="${THEME.muted}" stroke-width="2"/>` +
+        // about its own centre (the glyph centre lands exactly on
+        // the number centre, verified geometrically).
+        if (tbLeaded) {
+          // The DIP fix: this edge HAS leads, so the T/B band
+          // draws the same construction as the L/R bands — the
+          // lead stub in the slot (local x from the body edge to
+          // tbStubW, 40 tall on the pin's lead axis, the L/R
+          // stub's exact dimensions) with the number ON it, in
+          // #111 like every on-lead number. No circle, no leader.
+          // Hidden: the slot is already reclaimed (tbStubW = 14)
+          // and the glyph drops, the stub stays.
+          const lx = sgn < 0 ? -tbStubW : 0;
+          parts.push(`<rect x="${lx}" y="${(e.lead - 20).toFixed(1)}" width="${tbStubW}" height="40" fill="${THEME.lead || leadFill(state)}"/>`);
+          if (pinShown && lbl) {
+            const ncx = sgn < 0 ? -tbStubW / 2 : tbStubW / 2;
+            parts.push(`<text x="${ncx}" y="${(e.lead + labelFs(lbl, 30) * .36).toFixed(1)}" text-anchor="middle" font-family="${FONT}" font-size="${labelFs(lbl, 30)}" fill="#111" transform="rotate(90 ${ncx} ${e.lead})">${esc(lbl)}</text>`);
+          }
+        } else if (pinShown) {
+          // Leadless edge: circle + leader, the circle in the
+          // standard slot (centre 38 from the body edge). Circle +
+          // text go to the glyph collector (paint above every
+          // leader line); the leader goes to the line collector.
+          const numRot = ` transform="rotate(90 ${circCx} ${e.lead})"`;
+          glyphs.push(`<circle cx="${circCx}" cy="${e.lead}" r="24" fill="${REDACT() && pin.n % 2 === 0 ? "#111" : THEME.bg}" stroke="${THEME.muted}" stroke-width="2"/>` +
             `<text x="${circCx}" y="${(e.lead + labelFs(lbl, 28) * .36).toFixed(1)}" text-anchor="middle" font-family="${FONT}" font-size="${labelFs(lbl, 28)}" fill="${REDACT() && pin.n % 2 === 0 ? "#fff" : THEME.ink}"${numRot}>${esc(lbl)}</text>`);
           const bendY = side === "B"
             ? Math.min(ccy, py + Math.abs(px - ccx))
             : Math.max(ccy, py - Math.abs(px - ccx));
-          tbLeaderOut.push(`<polyline points="${ccx.toFixed(0)},${ccy.toFixed(0)} ${ccx.toFixed(0)},${bendY.toFixed(0)} ${px.toFixed(0)},${py.toFixed(0)}" fill="none" stroke="${THEME.muted}" stroke-width="2.5"/>`);
-        } else if (pinNums === "plain") {
-          if (lbl) parts.push(`<text x="${circCx}" y="${(e.lead + labelFs(lbl, 28) * .36).toFixed(1)}" text-anchor="middle" font-family="${FONT}" font-size="${labelFs(lbl, 28)}" fill="${REDACT() && pin.n % 2 === 0 ? "#fff" : THEME.ink}"${numRot}>${esc(lbl)}</text>`);
-        } else if (pinNums === "dots") {
-          if (lbl) tbLeaderOut.push(numDot(px, py));
+          leaderLines.push(`<polyline points="${ccx.toFixed(0)},${ccy.toFixed(0)} ${ccx.toFixed(0)},${bendY.toFixed(0)} ${px.toFixed(0)},${py.toFixed(0)}" fill="none" stroke="${THEME.muted}" stroke-width="2.5"/>`);
         }
       }
+      if (glyphs.length)
+        numGlyphs.push(`<g data-band4="${side}" transform="translate(${ox} ${edgeY}) rotate(-90)">${glyphs.join("")}</g>`);
       return `<g data-band4="${side}" transform="translate(${ox} ${edgeY}) rotate(-90)">${parts.join("")}</g>`;
     };
     // Pin 0 connector first (under the bottom band): from the body
@@ -1909,7 +1851,6 @@ export function renderSVG(state, opts = {}) {
     }
     if (tbLayout.bottom) out.push(drawBandTB(tbLayout.bottom, "B"));
     if (tbLayout.top) out.push(drawBandTB(tbLayout.top, "T"));
-    out.push(...tbLeaderOut);
     if (gndBottom) { // GND band chips, below the bottom band
       const chips = gndChips;
       if (epVert) {
@@ -1936,22 +1877,24 @@ export function renderSVG(state, opts = {}) {
       }
     }
   }
-  out.push(...leaderOut);
+  // Leader lines flush BEFORE the number glyphs (the shared
+  // paint-order rule): every leader line in the chart is now in
+  // the document, and every circle + number text follows it.
+  out.push(...leaderLines);
   if (gndBottom) {
     const midY0 = bands4 ? gndBandTop - LINE_H / 2 : pkgBot + LINE_H / 2; // centre of the connector row
     const lbl0 = pinLabel(gndBottom), lfs0 = labelFs(lbl0, 30);
-    // Pin 0 follows the same pin-number style as every other pin:
-    // Circled = circle + number on the connector line; Plain = the
-    // bare number; Dots = a dot on the line; None = the line only.
-    const glyph0 = pinNums === "circled"
-      ? `<circle data-pin0-circle="1" cx="${epX}" cy="${midY0.toFixed(1)}" r="24" fill="${THEME.bg}" stroke="${THEME.muted}" stroke-width="2"/>` +
-        `<text x="${epX}" y="${(midY0 + lfs0*.36).toFixed(1)}" text-anchor="middle" font-family="${FONT}" font-size="${lfs0}" fill="${THEME.ink}">${esc(lbl0)}</text>`
-      : pinNums === "dots" ? (lbl0 ? numDot(epX, midY0) : "")
-      : pinNums === "plain" ? `<text x="${epX}" y="${(midY0 + lfs0*.36).toFixed(1)}" text-anchor="middle" font-family="${FONT}" font-size="${lfs0}" fill="${THEME.ink}">${esc(lbl0)}</text>`
-      : "";
-    out.push((bands4 ? "" : // four-side: the line was pushed under the bottom band
-      `<line data-pin0-line="1" x1="${W/2}" y1="${pkgBot}" x2="${W/2}" y2="${gndBandTop.toFixed(0)}" stroke="${THEME.muted}" stroke-width="2.5"/>`) + glyph0);
+    // Pin 0 follows the same rule as every other pin: shown =
+    // circle + number on its connector line (a leadless point);
+    // hidden = the line only. Its circle joins the glyph
+    // collector, so it too paints above its line.
+    if (pinShown)
+      numGlyphs.push(`<circle data-pin0-circle="1" cx="${epX}" cy="${midY0.toFixed(1)}" r="24" fill="${THEME.bg}" stroke="${THEME.muted}" stroke-width="2"/>` +
+        `<text x="${epX}" y="${(midY0 + lfs0*.36).toFixed(1)}" text-anchor="middle" font-family="${FONT}" font-size="${lfs0}" fill="${THEME.ink}">${esc(lbl0)}</text>`);
+    if (!bands4) // four-side: the line was pushed under the bottom band
+      out.push(`<line data-pin0-line="1" x1="${W/2}" y1="${pkgBot}" x2="${W/2}" y2="${gndBandTop.toFixed(0)}" stroke="${THEME.muted}" stroke-width="2.5"/>`);
   }
+  out.push(...numGlyphs);
   if (showFoot)
     out.push((footRot
       ? `<g transform="translate(${(footX + footW / 2).toFixed(1)} ${(footY + footH / 2).toFixed(1)}) rotate(${90 * ORIENT.k}) scale(${footK}) translate(${(-box.width / 2).toFixed(1)} ${(-box.height / 2).toFixed(1)})">`

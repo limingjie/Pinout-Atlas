@@ -2850,13 +2850,19 @@ await test("bundle: QFN/LQFP/TQFP fanout — minimized horizontal straights, ang
   // Fanout lines: 3-point polylines (circle -> bend -> pad). The
   // horizontal straight is (bend - circle); the diagonal must stay
   // exactly 45°, landings stay on pad centres, no line goes back and
-  // no two lines cross.
+  // no two lines cross. Extraction pairs each polyline with the
+  // circle at its first point: since the paint-order fix
+  // (2026-12-24) every leader line precedes every circle in the
+  // document, so the two are no longer adjacent.
   const fanout = svg => {
-    const re = /<polyline points="([\d.,\s-]+)" fill="none" stroke="[^"]*" stroke-width="2\.5"\/>\s*<circle cx="([\d.]+)" cy="([\d.]+)" r="24"[^/]*\/>\s*<text[^>]*>([^<]*)<\/text>/g;
-    const rows = []; let m;
-    while ((m = re.exec(svg))) {
+    const circ = new Map();
+    for (const m of svg.matchAll(/<circle cx="([\d.]+)" cy="([\d.]+)" r="24"[^/]*\/>\s*<text[^>]*>([^<]*)<\/text>/g))
+      circ.set(m[1] + "," + m[2], m[3]);
+    const rows = [];
+    for (const m of svg.matchAll(/<polyline points="([\d.,\s-]+)" fill="none" stroke="[^"]*" stroke-width="2\.5"\/>/g)) {
       const pts = m[1].trim().split(/\s+/).map(p => p.split(",").map(Number));
-      if (pts.length === 3) rows.push({ pin: m[4], a: pts[0], b: pts[1], c: pts[2] });
+      if (pts.length === 3 && circ.has(pts[0][0] + "," + pts[0][1]))
+        rows.push({ pin: circ.get(pts[0][0] + "," + pts[0][1]), a: pts[0], b: pts[1], c: pts[2] });
     }
     return rows;
   };
@@ -2872,7 +2878,13 @@ await test("bundle: QFN/LQFP/TQFP fanout — minimized horizontal straights, ang
     assert(rows.length >= 16, label + ": fanout lines present");
     const hs = rows.map(r => Math.abs(r.b[0] - r.a[0]));
     const avg = hs.reduce((s, x) => s + x, 0) / hs.length;
-    assert(Math.min(...hs) >= 24 - 1.5, label + ": every straight >= circle radius (min " + Math.min(...hs).toFixed(0) + ")");
+    // The retired clearance solver guaranteed every straight >=
+    // the circle radius (24); the 76-slot rule (2026-12-24) lets a
+    // bend sit UNDER its disc (CH592F min straight 2) — the disc
+    // paints above its line (paint-order rule), so the line still
+    // terminates at the disc edge. What must never happen is a
+    // straight going BACK (bend behind the circle centre, away
+    // from the pad): the signed check in the loop below pins it.
     assert(avg <= maxAvg, label + ": avg straight " + avg.toFixed(0) + " <= " + maxAvg);
     assert(Math.max(...hs) <= maxMax, label + ": max straight " + Math.max(...hs).toFixed(0) + " <= " + maxMax);
     for (const r of rows) {
@@ -3041,59 +3053,115 @@ await test("bundle: one number-field helper for every numeric input", () => {
   assert(!app.includes("clampGapMM(parseFloat("), "no raw parseFloat gap parse remains");
 });
 
-await test("bundle: unified pin number styles for all packages", async () => {
+await test("bundle: pin numbers — one toggle, placement follows the edge's lead", async () => {
   // Storage: canonical default, JSON v1 round-trip, codec slot 21.
   const dip = canonicalizeState(structuredClone(byPart("74HC00")));
-  assert.equal(dip.pinNums, "circled", "default is circled");
-  assert.equal(toJsonV1(dip).display.pinNums, "circled");
-  for (const style of ["none", "dots", "plain"]) {
-    const s = canonicalizeState(structuredClone(byPart("74HC00")));
-    s.pinNums = style;
-    assert.equal(parseJsonV1(jsonV1Text(s)).pinNums, style, "JSON round-trip " + style);
+  assert.equal(dip.pinNums, "shown", "default is shown");
+  assert.equal(toJsonV1(dip).display.pinNums, "shown");
+  { const s = canonicalizeState(structuredClone(byPart("74HC00")));
+    s.pinNums = "hidden";
+    assert.equal(parseJsonV1(jsonV1Text(s)).pinNums, "hidden", "JSON round-trip hidden");
     const back = await decodeState(await encodeState(s));
-    assert.equal(back.pinNums, style, "link round-trip " + style);
-    assert.equal(pack(s).length, 22, "slot 21 appended for " + style);
-  }
-  assert.equal(pack(dip).length <= 21, true, "circled writes no slot 21");
-  assert.equal(canonicalizeState({ ...dip, pinNums: "bogus" }).pinNums, "circled",
-    "unknown style falls back to circled");
-  // On-lead (DIP): the number sits on the stub — Plain renders
-  // exactly like Circled, None keeps the stub and drops the text,
-  // and no style changes the layout width.
+    assert.equal(back.pinNums, "hidden", "link round-trip hidden");
+    assert.equal(pack(s).length, 22, "slot 21 appended for hidden");
+    assert.equal(pack(s)[21], 1, "slot 21 writes index 1 (hidden)"); }
+  assert.equal(pack(dip).length <= 21, true, "shown writes no slot 21");
+  assert.equal(canonicalizeState({ ...dip, pinNums: "bogus" }).pinNums, "shown",
+    "unknown value falls back to shown");
+  // Migration: the retired four-style values decode to the same
+  // visual result — circled/dots/plain -> shown, none -> hidden —
+  // in JSON v1 and in slot 21 alike.
+  for (const [legacy, want] of [["circled", "shown"], ["dots", "shown"],
+      ["plain", "shown"], ["none", "hidden"]]) {
+    const j = JSON.parse(jsonV1Text(dip)); j.display.pinNums = legacy;
+    assert.equal(parseJsonV1(JSON.stringify(j)).pinNums, want, "JSON migrates " + legacy); }
+  { const base = (() => { const s = canonicalizeState(structuredClone(byPart("74HC00")));
+      s.pinNums = "hidden"; return pack(s); })();
+    for (const [raw, want] of [[0, "shown"], [1, "hidden"], [2, "shown"], [3, "shown"]]) {
+      const t = structuredClone(base); t[21] = raw;
+      assert.equal(unpack(t).pinNums, want, "slot 21 legacy index " + raw + " -> " + want); } }
+  // On-lead (DIP, L/R bands): the number sits on the stub; hidden
+  // drops the glyph and changes NOTHING else (the number never
+  // took extra space on a lead).
   const cropW = svg => +svg.match(/<rect x="-?[\d.]+" y="0" width="([\d.]+)"/)[1];
+  const stubTexts = svg => (svg.match(/<text[^>]*fill="#111"[^>]*>\d+<\/text>/g) || []).length;
   const dipSvg = st => { const s = canonicalizeState(structuredClone(byPart("74HC00")));
     s.pinNums = st; return renderSVG(s); };
-  assert.equal(dipSvg("plain"), dipSvg("circled"), "DIP plain == circled (number on the lead)");
-  assert.equal(cropW(dipSvg("none")), cropW(dipSvg("circled")), "DIP none: no width change");
-  assert.equal(cropW(dipSvg("dots")), cropW(dipSvg("circled")), "DIP dots: no width change");
-  // Off-lead families reclaim the number slot in None/Dots:
-  // QFN fanout zone, header number column, Image number column.
+  assert.equal(stubTexts(dipSvg("shown")), 14, "DIP shown: one number per lead");
+  assert.equal(stubTexts(dipSvg("hidden")), 0, "DIP hidden: no numbers");
+  assert.equal(cropW(dipSvg("hidden")), cropW(dipSvg("shown")), "DIP hidden: L/R layout unchanged");
+  // The DIP fix: rotated to top/bottom bands (orient 2 = k 1), a
+  // leaded part keeps on-lead numbers — lead stubs inside the band
+  // groups, ZERO circles, ZERO leader polylines — in every
+  // direction (steps 0/2 put the pins on T/B, 1/3 on L/R).
+  const leaders = svg => (svg.match(/<polyline[^>]*stroke-width="2\.5"/g) || []).length;
+  const circles = svg => (svg.match(/r="24"/g) || []).length;
+  for (const step of [0, 1, 2, 3]) {
+    const s = canonicalizeState(structuredClone(byPart("74HC00")));
+    s.orient = step;
+    const svg = renderSVG(s);
+    assert.equal(circles(svg), 0, "DIP step " + step + ": no number circles");
+    assert.equal(leaders(svg), 0, "DIP step " + step + ": no leader lines");
+    assert.equal(stubTexts(svg), 14, "DIP step " + step + ": numbers on leads");
+  }
+  // Hidden on the rotated DIP reclaims the T/B number slot: the
+  // band's function chips sit exactly 62 (76 - 14) closer to the
+  // body edge and the canvas closes up by the same per band.
+  const bandChipMaxX = (svg, side) => {
+    const g = svg.match(new RegExp(`<g data-band4="${side}"[^>]*>([\\s\\S]*?)</g>`))[1];
+    const xs = [...g.matchAll(/<rect x="(-?[\d.]+)" y="[\d.-]+" width="150"/g)].map(m => +m[1]);
+    return Math.max(...xs); };
+  const viewH = svg => +svg.match(/viewBox="[\d.]+ 0 [\d.]+ ([\d.]+)"/)[1];
+  { const s = canonicalizeState(structuredClone(byPart("74HC00"))); s.orient = 2;
+    const on = renderSVG(s);
+    const sOff = structuredClone(s); sOff.pinNums = "hidden";
+    const offSvg = renderSVG(sOff);
+    assert.equal(stubTexts(offSvg), 0, "rotated DIP hidden: no numbers");
+    assert.equal(bandChipMaxX(offSvg, "B") - bandChipMaxX(on, "B"), 62,
+      "rotated DIP hidden: bottom-band chips 62 closer to the body");
+    assert(viewH(offSvg) < viewH(on), "rotated DIP hidden: canvas height shrinks"); }
+  // Leadless families reclaim the slot in hidden (L/R fanout zone
+  // and number column alike), and show circle + leader when on.
   const fam = (part, st) => { const s = canonicalizeState(structuredClone(byPart(part)));
     s.pinNums = st; return renderSVG(s); };
   for (const part of ["CH592F", "Raspberry Pi GPIO Pinout", "Arduino Uno"]) {
-    assert(cropW(fam(part, "none")) < cropW(fam(part, "circled")), part + " none reclaims width");
-    assert.equal(cropW(fam(part, "dots")), cropW(fam(part, "none")), part + " dots reclaims like none");
-    assert(!(fam(part, "none").match(/r="24"/g) || []).length, part + " none: no number circles");
-    assert((fam(part, "none").match(/<polyline/g) || []).length <= 1, part + " none: leaders gone");
+    assert(cropW(fam(part, "hidden")) < cropW(fam(part, "shown")), part + " hidden reclaims width");
+    assert.equal(circles(fam(part, "hidden")), 0, part + " hidden: no number circles");
+    assert.equal(leaders(fam(part, "hidden")), 0, part + " hidden: no leaders");
+    assert(circles(fam(part, "shown")) > 0, part + " shown: circles present");
   }
-  // QFN Plain keeps a standard slot but no circles/leaders.
-  assert(cropW(fam("CH592F", "plain")) < cropW(fam("CH592F", "circled")), "QFN plain shrinks the fanout zone");
-  assert(!(fam("CH592F", "plain").match(/r="24"/g) || []).length, "QFN plain: no circles");
-  // Pin 0 follows the style (74HC00 has no EP; use the generic
-  // example with EP on): circled 0 exists only in Circled/Plain.
+  // Paint order (the layering fix): every leader polyline precedes
+  // every number circle in the document, so circles paint above
+  // their lines and each line terminates at its circle's edge.
+  { const svg = fam("CH592F", "shown");
+    const lastLine = Math.max(...[...svg.matchAll(/<polyline[^>]*stroke-width="2\.5"/g)].map(m => m.index));
+    const firstCirc = Math.min(...[...svg.matchAll(/<circle[^>]*r="24"/g)].map(m => m.index));
+    assert(lastLine < firstCirc, "CH592F: all leaders precede all number circles"); }
+  // The 76 slot: at a square step every leader's first segment is
+  // exactly 38 (circle centre to bend), so the visible leader —
+  // centre minus the 24 radius — is 14 on all four sides.
+  { const s = canonicalizeState(structuredClone(byPart("STM32F103C8T6")));
+    const svg = renderSVG(s);
+    const firsts = [...svg.matchAll(/<polyline points="([\d.,\s-]+)"[^>]*stroke-width="2\.5"/g)]
+      .map(m => { const p = m[1].trim().split(/\s+/).map(q => q.split(",").map(Number));
+        return Math.hypot(p[1][0] - p[0][0], p[1][1] - p[0][1]); })
+      .filter(v => v > 0);
+    assert(firsts.length >= 48, "STM32: leaders present on all four sides");
+    assert(firsts.every(v => Math.abs(v - 38) < 0.6),
+      "STM32: every first segment is 38 (visible leader 14)"); }
+  // Pin 0 follows the toggle: shown = circled 0 on the connector
+  // line; hidden = the line only.
   const ep = canonicalizeState(structuredClone(GENERIC_EXAMPLE));
   ep.ep = true;
   const epSvg = st => { const s = structuredClone(ep); s.pinNums = st; return renderSVG(canonicalizeState(s)); };
-  assert(epSvg("circled").includes('data-pin0-circle="1"'), "pin 0 circled");
-  assert(!epSvg("none").includes('data-pin0-circle="1"'), "pin 0 none: no circle");
-  assert(epSvg("none").includes('data-pin0-line="1"'), "pin 0 none: connector line stays");
-  assert(!epSvg("plain").includes('data-pin0-circle="1"'), "pin 0 plain: bare number");
-  // Unnumbered pins (num "") stay unnumbered in every style.
+  assert(epSvg("shown").includes('data-pin0-circle="1"'), "pin 0 shown: circled");
+  assert(!epSvg("hidden").includes('data-pin0-circle="1"'), "pin 0 hidden: no circle");
+  assert(epSvg("hidden").includes('data-pin0-line="1"'), "pin 0 hidden: connector line stays");
+  // Unnumbered pins (num "") stay unnumbered.
   const un = canonicalizeState(structuredClone(byPart("74HC00")));
   un.pins[0].num = "";
-  const unDots = structuredClone(un); unDots.pinNums = "dots";
-  const dotCount = s => (renderSVG(canonicalizeState(s)).match(/r="7"/g) || []).length;
-  assert.equal(dotCount(unDots), 13, "dots: one per numbered pin, none for the unnumbered pin");
+  assert.equal(stubTexts(renderSVG(canonicalizeState(un))), 13,
+    "unnumbered pin carries no number");
 });
 
 await test("bundle: overlay 45-degree Fit bbox + Custom stretch ratio + title-bar image buttons", async () => {
@@ -3434,8 +3502,9 @@ await test("bundle: one on/off control — the .tog switch everywhere", () => {
   assert(app.includes('styleSw.className = "tog"') &&
     app.includes('styleSw.setAttribute("aria-checked", String(dashed))'),
     "popup Remapping (dashed) is a switch");
-  // The four Layout show/hide switches are untouched canonical uses.
-  assert.equal(html.split('class="tog" data-show=').length - 1, 4, "four layout switches kept");
+  // The Layout show/hide switches are untouched canonical uses —
+  // five since Pin Numbers joined them (2026-12-24).
+  assert.equal(html.split('class="tog" data-show=').length - 1, 5, "five layout switches kept");
   // Documented exception: the Package header Auto is a one-shot reset
   // ACTION (no on/off state), so it stays a plain button.
   assert(html.includes('id="cpResetAuto" data-tip="Reset All Custom Fields to Auto">Auto</button>'),
@@ -4906,22 +4975,28 @@ await test("bundle: pinBuilder top padding removed, first-row badge ears flip do
     "first-child row: badge ears flip to the bottom corners (not clipped by the builder's top border)");
 });
 
-await test("pin numbers segmented control: variant class gives it four columns (Mingjie 2026-12-23)", () => {
+await test("pin numbers: one Layout toggle, the segmented control is gone (Mingjie 2026-12-24)", () => {
   const html = fs.readFileSync(new URL("../index.html", import.meta.url), "utf8");
   const css = fs.readFileSync(new URL("../css/style.css", import.meta.url), "utf8");
-  // The Display "Pin Numbers" control NEVER worked: #pinNumsSeg was
-  // the one button .segCtl with no variant class, so it had no
-  // grid-template-columns — the base .segCtl grid stacked its four
-  // buttons in a single column inside the 32px overflow:hidden box
-  // and None/Dots/Plain were clipped below the visible area. The JS
-  // and renderer were always wired (state.pinNums round-trips); only
-  // the columns rule was missing. Pin it so it cannot silently drop.
-  assert(html.includes('class="segCtl pinNumsSeg" id="pinNumsSeg"'),
-    "pinNumsSeg carries its variant class");
-  for (const v of ["circled", "none", "dots", "plain"])
-    assert(html.includes(`data-pin-nums="${v}"`), "pin numbers button: " + v);
-  assert(css.includes(".pinNumsSeg{grid-template-columns:repeat(4,1fr)}"),
-    "pinNumsSeg: four equal columns, one row of buttons");
+  const app = fs.readFileSync(new URL("../js/app.js", import.meta.url), "utf8");
+  // The four-style segmented control (shipped 2026-12-23 as
+  // bb75c13) is replaced by ONE show/hide switch in the Layout
+  // diagram, in the same .tog construction as Package / Legend /
+  // Spec / Pin Bands: the Pinout block's second switch, cap
+  // "Numbers", mirrored to the block's left edge.
+  assert(!html.includes("pinNumsSeg") && !html.includes("data-pin-nums"),
+    "segmented pin-numbers control removed from the Display section");
+  assert(!css.includes(".pinNumsSeg"), "pinNumsSeg CSS rule removed");
+  assert(html.includes('<button type="button" class="tog" data-show="pinNums" role="switch" aria-checked="true" aria-label="Show/Hide Pin Numbers"><span class="cap">Numbers</span><span class="sw"></span></button>'),
+    "Layout Pinout block carries the Pin Numbers switch");
+  assert(css.includes('#pinoutSec button.tog[data-show="pinNums"]{right:auto;left:8px}'),
+    "Pin Numbers switch mirrors to the Pinout block's left edge");
+  assert(app.includes('pinNums: [() => state.pinNums !== "hidden",'),
+    "SHOW_TOGGLES wires pinNums shown/hidden");
+  assert(app.includes('pinNums: state.pinNums !== "hidden" };'),
+    "syncLayoutChart syncs the Pin Numbers switch");
+  assert(!app.includes("syncPinNumsSeg") && !app.includes("data-pin-nums"),
+    "segmented-control wiring removed from app.js");
 });
 
 console.log(`\n${passed} passed, ${failed} failed`);
