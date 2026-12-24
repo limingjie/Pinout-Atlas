@@ -2740,3 +2740,32 @@ await test("audit #3: opening a link does not replace the draft; save only after
   assert(app.includes("draftArmSuspend++; render(); draftArmSuspend--;"),
     "the image-dims backfill render cannot arm the draft");
 });
+
+await test("audit #4: a read-only link applies for one visit; only toggles persist it (2026-12-24)", () => {
+  // Pre-fix, the Read-Only apply() wrote localStorage on EVERY
+  // call — including the startup call that applies the URL
+  // parameter — so opening one ?view=readonly link stored
+  // readOnly=1 and every later plain visit opened read-only too.
+  // The rule now: apply(ro, persist) writes only when persist is
+  // set, and only the deliberate toggles (Read-Only button, Edit
+  // button, Ctrl/⌘+\ and Escape) pass it. Startup passes neither:
+  // the URL parameter and the stored preference both apply for
+  // this visit only.
+  const app = fs.readFileSync(new URL("../js/app.js", import.meta.url), "utf8");
+  assert(app.includes("const apply = (ro, persist = false) => {"),
+    "apply() takes a persist flag, defaulting to not persisting");
+  assert(app.includes('if (persist) { try { localStorage.setItem("readOnly", ro ? "1" : "0");'),
+    "the stored preference is written only when persist is set");
+  assert.equal(app.split('localStorage.setItem("readOnly"').length - 1, 1,
+    "exactly one readOnly write site in app.js (inside the persist gate)");
+  assert(app.includes('apply(new URLSearchParams(location.search).get("view") === "readonly" ||'),
+    "startup still applies the URL parameter for the visit");
+  assert(app.includes('btn.addEventListener("click", () => apply(true, true));'),
+    "the Read-Only button toggle persists");
+  assert(app.includes('edit.addEventListener("click", () => apply(false, true));'),
+    "the Edit button toggle persists (including exiting a URL read-only visit)");
+  assert(app.includes('apply(!document.body.classList.contains("readOnly"), true);'),
+    "the Ctrl/⌘+\\ keyboard toggle persists");
+  assert(app.includes("apply(false, true);"),
+    "the Escape exit persists");
+});

@@ -1551,3 +1551,39 @@ give reasonable defaults."
   each re-save the draft with the restored state, and the Remap
   view toggle on a part with remapping (CH32V003J4M6) persists
   its view into the draft and across a no-hash revisit.
+
+## Audit Batch A #4: a read-only link applies for one visit; only toggles persist it (2026-12-24)
+
+- The Read-Only apply() wrote localStorage on every call —
+  including the startup call that applies the URL parameter — so
+  opening one ?view=readonly link stored readOnly=1 and every
+  later plain visit opened read-only too, until the visitor
+  happened to leave via the Edit button.
+- The rule now (the audit's): apply(ro, persist) writes the
+  stored preference only when persist is set, and only the
+  deliberate toggles pass it — the Read-Only button, the Edit
+  button, Ctrl/⌘+\ and Escape. Startup calls apply() without
+  persist: the URL parameter and the stored preference both take
+  effect for that visit only, and neither (re)writes storage.
+  The pre-paint script in index.html only ever read storage, so
+  it needed no change.
+- Exiting a URL read-only visit via Edit is a button toggle, so
+  it persists edit mode ("0") and strips ?view as before; a
+  stored read-only preference set by an earlier button toggle
+  still wins on plain visits until toggled off. The legacy
+  panelHidden preference is still read as a startup fallback and
+  is now cleared at the moment a toggle persists the readOnly
+  value that replaces it, instead of at startup.
+- Verified: check.sh 156/156 on the staged tree (new editor-suite
+  regression test pins the persist flag, the single gated write
+  site, the non-persisting startup call and all four persisting
+  toggles; it fails on the pre-fix tree, 155 passed / 1 failed).
+  Playwright on the real page 25/25, zero page errors: a fresh
+  visit stores nothing; a read-only link opens read-only with
+  its nav (Edit / copy-link / download) intact, stores nothing,
+  and the next plain visit is edit mode; the Read-Only button
+  and Ctrl+\ each persist (plain revisit stays read-only) and
+  the Edit button and Escape each persist the exit; Edit from a
+  URL read-only visit persists edit mode and strips ?view. The
+  same harness on the pre-fix tree passes 23/25 — the URL visit
+  writes "1" and the following plain visit stays read-only.

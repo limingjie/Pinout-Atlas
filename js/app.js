@@ -883,12 +883,20 @@ $("epToggle").addEventListener("click", () => {
    panelHidden preference migrates to readOnly.) */
 {
   const btn = $("panelBtn"), edit = $("editBtn");
-  const apply = ro => {
+  /* Audit #4: apply() takes a persist flag — only a deliberate
+     button/keyboard toggle writes the stored preference. Startup
+     applies the URL parameter (or the stored preference) for this
+     visit only: before the fix, apply() wrote unconditionally, so
+     one read-only link visit stored readOnly=1 and every later
+     plain visit opened read-only too. The legacy panelHidden pref
+     is read as a fallback at startup and is cleared only when a
+     toggle persists (the write that replaces it). */
+  const apply = (ro, persist = false) => {
     document.body.classList.toggle("readOnly", ro);
     document.documentElement.dataset.readOnly = ro ? "1" : "0";
     btn.setAttribute("aria-pressed", String(ro));
-    try { localStorage.setItem("readOnly", ro ? "1" : "0");
-          localStorage.removeItem("panelHidden"); } catch {}
+    if (persist) { try { localStorage.setItem("readOnly", ro ? "1" : "0");
+          localStorage.removeItem("panelHidden"); } catch {} }
     if (!ro && new URLSearchParams(location.search).get("view") === "readonly") {
       const url = new URL(location.href); url.searchParams.delete("view");
       window.history.replaceState(null, "", url.pathname + url.search + url.hash);
@@ -897,15 +905,15 @@ $("epToggle").addEventListener("click", () => {
   apply(new URLSearchParams(location.search).get("view") === "readonly" ||
         (localStorage.getItem("readOnly") ??
          localStorage.getItem("panelHidden")) === "1");
-  btn.addEventListener("click", () => apply(true));
-  edit.addEventListener("click", () => apply(false));
+  btn.addEventListener("click", () => apply(true, true));
+  edit.addEventListener("click", () => apply(false, true));
   document.addEventListener("keydown", e => {
     if ((e.ctrlKey || e.metaKey) && e.code === "Backslash") {
       e.preventDefault();
-      apply(!document.body.classList.contains("readOnly"));
+      apply(!document.body.classList.contains("readOnly"), true);
     } else if (e.key === "Escape" && document.body.classList.contains("readOnly")
                && !document.querySelector(".blockPopup")) {
-      apply(false);
+      apply(false, true);
     }
   });
 }
