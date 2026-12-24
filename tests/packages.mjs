@@ -1,0 +1,274 @@
+// Packages suite — the package catalogue (js/data.js) and the committed library parts.
+// One of the per-area suites imported by tests/run.mjs
+// (repo-structure Phase 3: tests moved verbatim from the
+// single-file suite, in their original relative order).
+import { assert, fs, PACKAGES, DEFAULT_SETS, DEFAULT_SET_COLORS, fallbackSet, blankPart, epOf, pkgById, CP_FAMILY, CP_REFERENCE, takeByNumber, canonicalizeState, jsonV1Text, parseJsonV1, renderSVG, renderPackagePreview, footprintBox, collectEntries, pack, unpack, encodeState, decodeState, GENERIC_EXAMPLE, LIBRARY_INDEX, CATALOGUE, editorSource, test } from "./harness.mjs";
+
+await test("library index matches files, sorted, part/pkg/meta agree", () => {
+  const files = [];
+  (function walk(d, rel) { for (const e of fs.readdirSync(d, { withFileTypes: true })) {
+    const r = rel ? rel + "/" + e.name : e.name;
+    e.isDirectory() ? walk(new URL(e.name + "/", d), r)
+      : e.name.endsWith(".json") && e.name !== "index.json" && files.push("library/" + r);
+  } })(new URL("../library/", import.meta.url), "");
+  assert.deepEqual(LIBRARY_INDEX.map(c => c.url).sort(), files.sort(),
+    "every library part file indexed, no orphans");
+  const parts = LIBRARY_INDEX.map(c => c.part);
+  assert.deepEqual(parts, [...parts].sort((a, b) => a.localeCompare(b, undefined, { numeric: true })), "index sorted by part (no pinned EXAMPLE — the Examples category is retired)");
+  // The committed index must be exactly what the generator produces
+  // (run scripts/gen-library-index.mjs after adding/moving a part).
+  assert.deepEqual(LIBRARY_INDEX, collectEntries(new URL("..", import.meta.url).pathname),
+    "committed library/index.json is fresh");
+  LIBRARY_INDEX.forEach((c, i) => {
+    assert.equal(CATALOGUE[i].part, c.part, c.url + " part");
+    assert.equal(CATALOGUE[i].pkg, c.pkg, c.url + " pkg");
+    assert.equal(CATALOGUE[i].meta.vendor, c.vendor, c.url + " vendor");
+    assert.equal(CATALOGUE[i].meta.family, c.family, c.url + " family");
+    assert.equal(CATALOGUE[i].meta.layer, c.layer, c.url + " layer");
+    assert.equal(c.url.split("/")[1], c.category, c.url + " category is first folder");
+    assert(["mcu", "logic", "analog", "board"].includes(c.category),
+      c.url + " category on the frozen list");
+  });
+});
+
+await test("library parts are canonical JSON v1; generic + blank are clean rows", () => {
+  for (const c of LIBRARY_INDEX) {
+    const text = fs.readFileSync(new URL("../" + c.url, import.meta.url), "utf8");
+    assert.equal(jsonV1Text(parseJsonV1(text)), text, c.url + " canonical byte-identical");
+    assert(!/"kind": null|"col":|"badges":|"setsOrder"|"showNoRemapBadge"|"blockFont"|"showPkgName"/.test(text),
+      c.url + " no dead fields");
+  }
+  for (const s of [canonicalizeState(structuredClone(GENERIC_EXAMPLE)), canonicalizeState(blankPart("SOP-8"))])
+    for (const pin of s.pins) assert(Array.isArray(pin.rows), "rows model");
+});
+
+await test("blankPart SOP-16: + New blank start (no sample content)", () => {
+  const s = canonicalizeState(blankPart("SOP-16"));
+  assert.equal(s.part, "", "part name cleared");
+  assert.equal(s.pkg, "SOP-16", "blank package");
+  assert.deepEqual(s.marking, [], "no silkscreen sample");
+  assert.equal(s.spec, "", "no spec sample line");
+  assert.equal(s.pins.length, 16, "SOP-16 pin count");
+  for (const p of s.pins) assert.deepEqual(p.rows, [[]], "every pin row empty");
+  assert.deepEqual(s.sets.map(x => x.name), ["GPIO", "Power", "Ground", "Default"],
+    "default function sets");
+  for (const view of ["full", "no-remap"]) {
+    const svg = renderSVG(s, { view });
+    assert(svg.startsWith("<svg"), "svg root");
+    assert(!svg.includes("PA0") && !svg.includes("SWIO"), "no sample pin content");
+    assert(!svg.replace(/data:image\/[^"]+/g, "").includes("NaN") && !svg.includes("undefined"), "no NaN/undefined");
+  }
+  const html = fs.readFileSync(new URL("../index.html", import.meta.url), "utf8");
+  assert(html.indexOf('id="newBtn"') > -1, "nav New button exists");
+  assert(html.indexOf('id="newBtn"') < html.indexOf('id="examplesBtn"'),
+    "New button sits before Library in the nav");
+  const app = editorSource();
+  assert(app.includes('load(blankPart("SOP-16"))'), "New loads the blank state");
+  assert(app.includes("Start a new pinout?"), "New confirm modal present");
+  assert(app.includes("can't be brought back with Undo"), "modal states Undo cannot restore");
+});
+
+await test("packages have sane metadata", () => {
+  assert.equal(PACKAGES.length, 70, "70 packages (LQFP/TQFP added 2026-12-22)");
+  const ssop36 = pkgById("SSOP-36");
+  assert.equal(ssop36.pins, 36); assert.equal(ssop36.body, "7.6 × 10.3 mm");
+  assert.equal(ssop36.pitch, "0.5 mm"); assert.equal(ssop36.span, "10.4 mm");
+  for (const p of PACKAGES) {
+    assert(p.pins >= 3, p.id + " pin count");
+    assert(parseFloat(p.pitch) > 0 && parseFloat(p.lead) > 0, p.id + " pitch/lead");
+  }
+});
+
+await test("EP: property on existing packages, codec flag, Pin 0 synthesis, footprint clean", async () => {
+  const optional = ["SOP-8","SOP-14","SOP-16","SOP-20W","SOP-24W","SOP-28W","SSOP-36",
+    "TSSOP-8","TSSOP-14","TSSOP-16",
+    "TSSOP-20","TSSOP-24","TSSOP-28","TSSOP-38","MSOP-8","MSOP-10","VSSOP-8","VSSOP-10"];
+  for (const id of optional) {
+    const ep = epOf(pkgById(id));
+    assert(ep && !ep.inherent, id + " EP optional");
+  }
+  assert.equal(epOf(pkgById("SOP-8")).size, "2.3 × 2.3 mm");
+  assert.equal(epOf(pkgById("TSSOP-16")).size, "3.0 × 3.0 mm");
+  for (const id of ["DFN-6","DFN-8","DFN-10","WSON-8","QFN-16","QFN-28","QFN-64"])
+    assert(epOf(pkgById(id))?.inherent, id + " EP inherent");
+  for (const id of ["SSOP-16","SSOP-20","SSOP-24","SSOP-28","DIP-8","SOT-223"])
+    assert.equal(epOf(pkgById(id)), null, id + " no EP checkbox");
+  // EP on, no Pin 0 data: synthesized bottom GND; codec bit 16 round-trips
+  const s = canonicalizeState(structuredClone(GENERIC_EXAMPLE));
+  assert(!renderSVG(s).includes("data-pin0-band"), "EP default off: no Pin 0");
+  s.ep = true;
+  const svg = renderSVG(s);
+  assert(svg.includes("data-pin0-band") && svg.includes(">GND</text>"), "EP on synthesizes Pin 0");
+  assert(pack(s)[7] & 16, "codec EP bit 16 in p3");
+  const back = await decodeState(await encodeState(s));
+  assert.equal(back.ep, true, "EP survives link");
+  const off = await decodeState(await encodeState(canonicalizeState(structuredClone(GENERIC_EXAMPLE))));
+  assert.equal(off.ep, false, "EP off survives link");
+  // SSOP with imported Pin 0 data: merged option shown (data exists),
+  // renders bottom style when on
+  const ssop = canonicalizeState(structuredClone(GENERIC_EXAMPLE));
+  ssop.pkg = "SSOP-16"; ssop.ep = true;
+  for (let n = 9; n <= 16; n++) ssop.pins.push({ n, rows: [[{ label: "P" + n, cat: "GPIO" }]] });
+  ssop.pins.push({ n: 0, rows: [[{ label: "GND", cat: "Ground" }]] });
+  assert(renderSVG(ssop).includes("data-pin0-band"), "SSOP imported Pin 0 bottom style");
+  // DFN inherent with Pin 0 data: bottom style; without data: no row
+  const dfn = canonicalizeState(structuredClone(GENERIC_EXAMPLE)); dfn.pkg = "DFN-8";
+  assert(!renderSVG(dfn).includes("data-pin0-band"), "DFN no Pin 0 data: no row");
+  dfn.ep = true;
+  dfn.pins.push({ n: 0, rows: [[{ label: "GND", cat: "Ground" }]] });
+  assert(renderSVG(dfn).includes("data-pin0-band"), "DFN EP on: bottom Pin 0");
+  assert(renderSVG(dfn).includes("data-pin0-band"), "DFN Pin 0 bottom style");
+  // EP never drawn in footprint preview
+  const prev = renderPackagePreview(s);
+  assert(!/EP|GND/.test(prev), "footprint preview has no EP/GND");
+  // multi-function EP widens narrow band
+  const multi = structuredClone(s);
+  multi.pins.push({ n: 0, rows: [[{ label: "GND", cat: "Ground" }, { label: "AGND", cat: "Ground" }]] });
+  const mb = renderSVG(multi).match(/data-pin0-band="1" x="[\d.]+" y="[\d.]+" width="([\d.]+)"/);
+  assert.equal(+mb[1], 2 * 150 + 14 + 28, "multi-chip band widens");
+});
+
+await test("take pins by number, once: one shared helper (audit #6)", () => {
+  const numbered = [1, 2, 3, 4, 5, 6].map(n => ({ n, rows: [[]] }));
+  // first claim wins across lists; unknown numbers drop out;
+  // a missing list is empty; the claim set reports coverage.
+  const { taken, seen } = takeByNumber(numbered, [[1, 2, 3], [3, 4, 99], null, [5, 6]]);
+  assert.deepEqual(taken.map(l => l.map(p => p.n)), [[1, 2, 3], [4], [], [5, 6]]);
+  assert.equal(seen.size, 6);
+  assert.equal(takeByNumber(numbered, [[1], [2]]).seen.size, 2,
+    "partial coverage stays visible to the completeness check");
+  // the pattern lives in exactly one place in model.js, and
+  // pinGroups' object-level guard is written once in app.js.
+  const data = fs.readFileSync(new URL("../js/model.js", import.meta.url), "utf8");
+  assert.equal(data.split("seen.add(p)").length - 1, 1,
+    "the byN + seen + take block exists only inside takeByNumber");
+  assert(data.includes("export function takeByNumber"), "helper exported from model.js");
+  const app = editorSource();
+  assert.equal(app.split("const once = pins =>").length - 1, 1,
+    "pinGroups' dedupe guard is hoisted to one definition");
+});
+
+await test("unknown-set fallback: one factory in data.js (audit #9)", () => {
+  // Factory semantics: same shape, a FRESH object per call. The
+  // auto-added copy lands in state.sets, whose entries the editor
+  // recolours in place — a shared singleton would recolour every
+  // other unknown set along with the edited one.
+  const a = fallbackSet("Nope"), b = fallbackSet("Nope");
+  assert.deepEqual(a, { name: "Nope", bg: "#78909c", fg: "#ffffff" });
+  assert.notEqual(a, b, "each call returns a fresh object");
+  a.bg = "#000000";
+  assert.equal(fallbackSet("Nope").bg, "#78909c",
+    "mutating one fallback leaves the next untouched");
+  assert.deepEqual(DEFAULT_SET_COLORS, { bg: "#78909c", fg: "#ffffff" });
+  assert.deepEqual(DEFAULT_SETS.find(s => s.name === "Default"),
+    { name: "Default", ...DEFAULT_SET_COLORS },
+    "the DEFAULT_SETS Default entry is the fallback colours");
+  // canonicalize auto-adds a fallback set per unknown category, and
+  // each auto-added set is independently editable.
+  const raw = blankPart("SOP-8"); raw.sets = [];
+  raw.pins[0].rows = [[{ label: "A", cat: "Ghost" }]];
+  raw.pins[1].rows = [[{ label: "B", cat: "Phantom" }]];
+  const s = canonicalizeState(raw);
+  const ghost = s.sets.find(x => x.name === "Ghost");
+  const phantom = s.sets.find(x => x.name === "Phantom");
+  assert.deepEqual(ghost, fallbackSet("Ghost"));
+  assert.deepEqual(phantom, fallbackSet("Phantom"));
+  assert.notEqual(ghost, phantom, "auto-added sets are distinct objects");
+  ghost.bg = "#111111";
+  assert.equal(phantom.bg, "#78909c", "recolouring one leaves the other");
+  // The colour literal lives in data.js only; every former copy site
+  // routes through the factory / the colours constant. (app.js keeps
+  // one palette swatch pair — a colour-picker entry, not a fallback.)
+  const render = fs.readFileSync(new URL("../js/render.js", import.meta.url), "utf8");
+  const app = editorSource();
+  const format = fs.readFileSync(new URL("../js/format.js", import.meta.url), "utf8");
+  assert(!render.includes("#78909c"), "render.js holds no fallback-colour literal");
+  assert(!format.includes("#78909c"), "format.js holds no fallback-colour literal");
+  assert(!/bg:\s*"#78909c"/.test(app), "app.js holds no fallback object literal");
+  assert(render.includes("|| fallbackSet(name)") && app.includes("|| fallbackSet(name)"),
+    "both setOf copies fall back through the factory");
+  assert(format.includes("fallbackSet(b.cat)") && format.includes("DEFAULT_SET_COLORS.bg"),
+    "format.js auto-add + per-field fallback route through data.js");
+});
+
+await test("Custom Auto geometry: derived from the catalogue, once (audit #11)", () => {
+  // The values the derivation must reproduce — the constants the
+  // editor carried as literals before the consolidation. Any drift
+  // between the catalogue's reference parts and these numbers fails
+  // here, loudly, instead of silently changing Custom Auto values.
+  assert.deepEqual(CP_FAMILY, {
+    SOIC: { bodyW: 3.9, span: 6, margin: 0.3, pitch: 1.27, lead: 0.45 },
+    DIP: { bodyW: 6.35, span: 7.62, margin: 1.2, pitch: 2.54, lead: 0.5 },
+    QFN: { bodyW: 4, span: 4, margin: 0.6, pitch: 0.4, lead: 0.2 },
+    SOT: { bodyW: 1.6, span: 2.8, margin: 0.5, pitch: 0.95, lead: 0.4 },
+    QFP: { bodyW: 10, span: 12, margin: 0.3, pitch: 0.5, lead: 0.22 },
+    IMG: { bodyW: 50, bodyL: 70, span: 50, margin: 2.5, pitch: 2.54, lead: 0.64 },
+  }, "CP_FAMILY equals the historic constants, derived not restated");
+  // Each catalogue-backed entry IS its reference part's parsed
+  // geometry (first-number parse, the codebase's pattern): bodyW is
+  // the body string's first number, the rest are the plain fields.
+  const n1 = s => parseFloat(String(s).match(/[\d.]+/)?.[0] || 0);
+  for (const [type, id] of Object.entries(CP_REFERENCE)) {
+    const p = pkgById(id), f = CP_FAMILY[type];
+    assert.equal(p.id, id, `${type}: reference part ${id} exists in the catalogue`);
+    assert.deepEqual({ bodyW: f.bodyW, span: f.span, pitch: f.pitch, lead: f.lead },
+      { bodyW: n1(p.body), span: n1(p.span), pitch: n1(p.pitch), lead: n1(p.lead) },
+      `${type}: family geometry is ${id}'s catalogue geometry`);
+  }
+  assert.deepEqual(CP_REFERENCE, { SOIC: "SOP-8", DIP: "DIP-8", QFN: "QFN-28",
+    SOT: "SOT-23-6", QFP: "LQFP-64-10x10" }, "the reference part per type is pinned");
+  // One source: the editor imports the family; no literal copy of
+  // the geometry survives in app.js.
+  const app = editorSource();
+  const data = fs.readFileSync(new URL("../js/data.js", import.meta.url), "utf8");
+  assert(app.includes("CP_FAMILY,") || app.includes("CP_FAMILY }") ||
+    app.includes("CP_FAMILY,"), "app.js imports CP_FAMILY from data.js");
+  assert(!app.includes("const CP_FAMILY"), "app.js holds no CP_FAMILY definition");
+  for (const lit of ["bodyW:3.9,span:6.0", "bodyW:6.35,span:7.62", "bodyW:4,span:4",
+      "bodyW:1.6,span:2.8", "bodyW:10,span:12"])
+    assert(!app.includes(lit), `app.js no longer restates the geometry (${lit})`);
+  assert(data.includes("export const CP_FAMILY"), "CP_FAMILY is exported from data.js");
+});
+
+await test("bundle: LQFP/TQFP, per-field Auto, SEO library layers", () => {
+  const qfp = PACKAGES.filter(p => ["LQFP","TQFP"].includes(p.type));
+  assert.equal(qfp.length, 19, "19 LQFP/TQFP entries");
+  for (const p of qfp) {
+    assert.equal(p.sides, 4, p.id + " 4-sided");
+    assert.equal(parseFloat(p.span), parseFloat(p.body) + 2, p.id + " span body+2");
+    const box = footprintBox(p, p.id);
+    assert(box.stub > 6, p.id + " true lead stub, not QFN 6");
+    assert(renderPackagePreview({ pkg:p.id, pins:[], sets:[] }).includes("<svg"), p.id + " preview");
+  }
+  assert.equal(footprintBox(pkgById("QFN-28"), "QFN-28").stub, 6, "QFN stub stays 6");
+  const custom = canonicalizeState({ part:"X", pkg:"Custom",
+    pkgCustom:{ pins:64, bodyW:10, bodyL:10, span:12, pitch:.5, lead:.22,
+      type:"QFP", auto:["pitch","lead","bodyW","bodyL","span"] },
+    pins:Array.from({length:64},(_,i)=>({n:i+1,rows:[[]]})), sets:[] });
+  assert.deepEqual(custom.pkgCustom.auto, ["bodyW","bodyL","span","pitch","lead"]);
+  assert.deepEqual(unpack(pack(custom)).pkgCustom, custom.pkgCustom, "QFP + auto mask round-trip");
+  const html = fs.readFileSync(new URL("../index.html", import.meta.url), "utf8");
+  const js = editorSource();
+  assert(html.includes('id="prepareSubmission"') && html.includes('id="cpResetAuto"') &&
+    js.includes("cpAutoValues") && js.includes("Auto would be") &&
+    js.includes('fetch("catalogue.json")'), "per-field pills + submission + catalogue menu");
+  const build = fs.readFileSync(new URL("../scripts/build-library.mjs", import.meta.url), "utf8");
+  assert(build.includes("sitemap.xml") && build.includes("catalogue.json") &&
+    build.includes("Pin Table"), "SEO static build");
+  const pagesUrl = new URL("../.github/workflows/pages.yml", import.meta.url);
+  if (fs.existsSync(pagesUrl)) { const pages = fs.readFileSync(pagesUrl, "utf8");
+    assert(pages.includes("upload-pages-artifact") && pages.includes("deploy-pages"),
+      "Pages Actions workflow"); }
+  const lib = [];
+  (function walk(d){ for (const e of fs.readdirSync(d,{withFileTypes:true}))
+    e.isDirectory() ? walk(new URL(e.name+"/",d)) :
+      e.name.endsWith(".json") && e.name !== "index.json" && lib.push(new URL(e.name,d)); })(new URL("../library/",import.meta.url));
+  assert.equal(lib.length, 18, "18 curated library files");
+  assert(build.includes("collectEntries") && build.includes('"library"') &&
+    !build.includes('"examples"'), "build copies library only, entries carry category");
+  assert(js.includes('fetch("library/index.json")') && !js.includes("examples/index.json"),
+    "editor falls back to the committed library index");
+  for (const u of lib) { const s = parseJsonV1(fs.readFileSync(u,"utf8"));
+    assert(["Verified","Community"].includes(s.meta.layer), "layer");
+    assert(["CC0-1.0","CC BY-SA 4.0 (photo)"].includes(s.meta.license), "CC0 data / CC photo"); }
+});

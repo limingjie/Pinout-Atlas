@@ -1,0 +1,143 @@
+// Codec suite — the #p3. share-link codec (js/codec.js).
+// One of the per-area suites imported by tests/run.mjs
+// (repo-structure Phase 3: tests moved verbatim from the
+// single-file suite, in their original relative order).
+import { assert, orientOf, orientDefault, canonicalizeState, jsonV1Text, parseJsonV1, pkgOf, pack, unpack, encodeState, decodeState, GENERIC_EXAMPLE, CATALOGUE, byPart, test, blocks } from "./harness.mjs";
+
+await test("codec round-trip preserves blocks, flags, sets", async () => {
+  for (const part of [...CATALOGUE, GENERIC_EXAMPLE]) {
+    const s = canonicalizeState(structuredClone(part));
+    s.showLegend = false;
+    const back = await decodeState(await encodeState(s));
+    assert.equal(blocks(back).length, blocks(s).length, "block count");
+    assert.equal(back.showLegend, false); assert(!("showBrand" in back), "brand always on, no flag");
+    assert.equal(back.part, s.part);
+  }
+});
+
+await test("badge set (unified color) round-trips", async () => {
+  const s = canonicalizeState(structuredClone(byPart("CH32V003J4M6")));
+  const badge = blocks(s).find(b => b.badge); badge.cat = "Timer";
+  const back = await decodeState(await encodeState(s));
+  assert.equal(blocks(back).find(b => b.badge).cat, "Timer");
+});
+
+await test("custom sets and custom package round-trip", async () => {
+  const s = canonicalizeState(structuredClone(GENERIC_EXAMPLE));
+  s.sets = [{ name: "Mine", bg: "#123456", fg: "#abcdef" }];
+  for (const b of blocks(s)) if (b.cat) b.cat = "Mine";
+  s.pkg = "Custom";
+  s.pkgCustom = { pins: 8, bodyW: 3.9, bodyL: 5, span: 6, pitch: 1.27, lead: 0.45, type: "DIP", auto: ["bodyL"] };
+  const back = await decodeState(await encodeState(s));
+  assert.deepEqual(back.sets, s.sets); assert.deepEqual(back.pkgCustom, s.pkgCustom);
+});
+
+await test("old p0/p1/p2 links get an explicit old-format error", async () => {
+  for (const old of ["p0.abc", "p1.abc", "p2.abc", "#p2.xyz"])
+    await assert.rejects(decodeState(old), /old p[012] format.*can't be opened/);
+  await assert.rejects(decodeState("hello"), /not a Pinout Atlas share link/);
+  await assert.rejects(decodeState("p3.!!!"), /not a Pinout Atlas share link/);
+  await assert.rejects(decodeState("p3.aGVsbG8"), /damaged or uses unsupported/);
+});
+
+await test("pack/unpack is lossless for pins", () => {
+  const s = canonicalizeState(structuredClone(byPart("CH32V003J4M6")));
+  const back = canonicalizeState(unpack(pack(s)));
+  assert.equal(blocks(back).length, blocks(s).length);
+});
+
+await test("link length stays reasonable", async () => {
+  const frag = await encodeState(canonicalizeState(structuredClone(byPart("CH32V003J4M6"))));
+  assert(frag.length < 900, `J4M6 link ${frag.length} chars`);
+  console.log("     J4M6 link:", frag.length, "chars");
+});
+
+await test("malformed p3 payloads rejected with damaged-link errors", async () => {
+  const s = canonicalizeState(structuredClone(GENERIC_EXAMPLE));
+  const mutations = [
+    a => { a[6] = a[6].slice(0, 5); },                 // short style
+    a => { a[6][14] = 99; },                           // chartTheme unsupported
+    a => { a[7] = 64; },                               // flags out of range
+    a => { a[8] = [999]; },                            // set index
+    a => { a[8] = -1 << 25; },                         // set mask bits
+    a => { a[9] = [8, 1, 2, 3, 1, 1, 9, 0]; },         // pkgCustom type
+    a => { a[10][0][0][1][1] = 999; },                 // block set index
+    a => { a[11] = [1, 2]; },                          // pin numbers length
+    a => { a[5] = 7; },                                // view
+    a => { a[1] = "NOPE-1"; },                         // unknown package
+  ];
+  for (const mutate of mutations) {
+    const a = pack(structuredClone(s)); mutate(a);
+    assert.throws(() => unpack(a), /damaged|Unknown package/, JSON.stringify(a).slice(0, 80));
+  }
+});
+
+await test("rollout: orientation zero point + sides/orient codec round-trips", async () => {
+  // The rollout zero point: a quad's absence pose is the SQUARE
+  // with pin 1 on the bottom (step 0, k = 3); a 2-side IC's
+  // absence pose is its classic render, labelled 90° (step 1).
+  const stm = canonicalizeState(structuredClone(byPart("STM32F103C8T6")));
+  const stmPkg = pkgOf(stm);
+  assert.deepEqual(orientOf(stmPkg, {}), { steps: 0, deg: 0, quad: true, family: "square", k: 3 },
+    "quad absence = step 0, square, k=3");
+  assert.deepEqual(orientOf(stmPkg, { orient: 1 }), { steps: 1, deg: 45, quad: true, family: "diamond", k: 0 },
+    "quad step 1 = the classic diamond, labelled 45° (rotation fix: one CW anchor)");
+  assert.deepEqual(orientOf(stmPkg, { orient: 3 }), { steps: 3, deg: 135, quad: true, family: "diamond", k: 1 },
+    "quad step 3 = the 135° diamond, k = 1 (was k = 0 before the fix)");
+  const lm = canonicalizeState(structuredClone(byPart("LM358")));
+  assert.deepEqual(orientOf(pkgOf(lm), {}), { steps: 1, deg: 90, quad: false, family: "flat", k: 0 },
+    "2-side absence = step 1, labelled 90°, classic pose");
+  assert.equal(orientDefault(stmPkg), 0, "quad default step 0");
+  assert.equal(orientDefault(pkgOf(lm)), 1, "2-side default step 1");
+  // Round-trips: link codec + JSON keep sides / orient /
+  // sideOrder4 / sidePins4 exactly.
+  const fields = s => ({ sides: s.sides ?? null, orient: s.orient ?? null,
+    sideOrder4: s.sideOrder4 ?? null, sidePins4: s.pkgCustom?.sidePins4 ?? null });
+  const cases = [];
+  const c1 = structuredClone(stm); c1.sides = ["left", "right", "bottom"]; c1.orient = 6; cases.push(canonicalizeState(c1));
+  const c2 = structuredClone(stm); c2.orient = 3; cases.push(canonicalizeState(c2));
+  cases.push(canonicalizeState(structuredClone(byPart("ESP32-WROOM-32"))));
+  const c4 = structuredClone(lm); c4.orient = 2; cases.push(canonicalizeState(c4));
+  const c5 = structuredClone(stm); c5.sides = ["bottom"]; cases.push(canonicalizeState(c5));
+  const c6 = structuredClone(stm); c6.sides = ["left", "right"]; cases.push(canonicalizeState(c6));
+  const c7 = structuredClone(stm); c7.orient = 2; cases.push(canonicalizeState(c7));
+  const c8 = structuredClone(stm); c8.sides = ["left", "right"]; c8.orient = 2; cases.push(canonicalizeState(c8));
+  for (const [i, s] of cases.entries()) {
+    assert.deepEqual(fields(unpack(pack(s))), fields(s), "case " + i + ": codec round-trip");
+    assert.deepEqual(fields(parseJsonV1(jsonV1Text(s))), fields(s), "case " + i + ": JSON round-trip");
+    const back = await decodeState(await encodeState(s));
+    assert.deepEqual(fields(back), fields(s), "case " + i + ": share-link round-trip");
+  }
+  // ESP32 migration shape (design v3): sidePins4 with the bottom
+  // band populated, pin 39 present as Pin 0, 39 pins total.
+  const esp = byPart("ESP32-WROOM-32");
+  assert.deepEqual(esp.pkgCustom.sidePins4.bottom, [15, 16, 17, 18, 19, 20, 21, 22, 23, 24],
+    "ESP32 bottom band = pins 15-24");
+  assert.deepEqual(esp.pkgCustom.sidePins4.left, Array.from({ length: 14 }, (_, i) => i + 1), "ESP32 left band");
+  assert.deepEqual(esp.pkgCustom.sidePins4.right, Array.from({ length: 14 }, (_, i) => 38 - i), "ESP32 right band");
+  assert.equal(esp.pins.length, 39, "ESP32 has 39 pins (38 + Pin 0)");
+  assert(esp.pins.some(p => p.n === 0), "ESP32 carries Pin 0");
+  assert.deepEqual(esp.sides, ["left", "right", "bottom"], "ESP32 stored sides L+R+B");
+  // The class-default storage rule (Mingjie's quad ruling,
+  // 2026-12-23): a square-family quad stores a selection only
+  // when it differs from ALL FOUR sides — an explicit
+  // { left, right } survives canonicalize and every round-trip
+  // above, and explicit all-four collapses back to the absence.
+  // Non-quads keep the historic rule exactly: { left, right }
+  // is the absence, any other stored selection is kept.
+  assert.deepEqual(cases[5].sides, ["left", "right"],
+    "quad explicit {L,R} is a stored selection, not the default (c6)");
+  assert.equal(cases[6].sides, undefined,
+    "rotated quad, no selection: stays absent — its link filler is the all-four mask (c7)");
+  assert.deepEqual(cases[7].sides, ["left", "right"],
+    "rotated quad's explicit {L,R} (a real slot-24 mask 6) is not the filler (c8)");
+  const stmAll4 = structuredClone(stm); stmAll4.sides = ["top", "left", "right", "bottom"];
+  assert.equal(canonicalizeState(stmAll4).sides, undefined,
+    "quad explicit all-four = the default, stored as absence");
+  const lmSides = structuredClone(lm); lmSides.sides = ["left", "right"];
+  assert.equal(canonicalizeState(lmSides).sides, undefined,
+    "non-quad {L,R} still decodes to the absence");
+  const lmAll = structuredClone(lm); lmAll.sides = ["top", "left", "right", "bottom"];
+  assert.deepEqual(canonicalizeState(lmAll).sides, ["top", "left", "right", "bottom"],
+    "non-quad stored selection kept as stored");
+});

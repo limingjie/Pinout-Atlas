@@ -1,0 +1,75 @@
+// Shared test harness + fixtures for the Pinout Atlas suites.
+// tests/run.mjs (the entry point scripts/check.sh runs) imports the
+// per-area suites — packages, format, codec, render, editor — and
+// each suite registers its tests through the `test` defined here;
+// report() prints the summary and sets the exit code. Every helper
+// or fixture the suites share lives in this one file.
+// (Repo-structure Phase 3: split from the single-file tests/run.mjs;
+// the code below moved verbatim.)
+import assert from "node:assert";
+import fs from "node:fs";
+import { PACKAGES, DEFAULT_SETS, DEFAULT_SET_COLORS, fallbackSet, blankPart, epOf, pkgById, CP_FAMILY, CP_REFERENCE, LEAD_COLORS, PKG_COLORS, MARKING_COLORS, activePins, pinHasContent } from "../js/data.js";
+import { chartSides, chartBands, physicalBands, takeByNumber, SIDE_KEYS, effGap, gapMM, defaultRightOrder, effectiveRightOrder, lineHeightPt, pairPitchPt, gapKFor, orientOf, orientDefault, selSidesOf } from "../js/model.js";
+import { canonicalizeState, toJsonV1, jsonV1Text, parseJsonV1, fromJsonV1, migrateLegacyState, parseNumText, fmtNum, stepNumText, CUSTOM_AUTO_KEYS, CUSTOM_PKG_TYPES, SPACING_KEYS, DEFAULT_SPACING, STYLE_DEFAULTS, LINK_SPACING_KEYS, legacyDefaultOrder, svgViewBoxSize, FONT_KEYS, VIEW_VALUES, META_KEYS, PIN_NUM_STYLES, RIGHT_ORDERS, SIDE_DIR_KEYS, JSON_TOP_KEYS, JSON_DISPLAY_KEYS, JSON_STYLE_KEYS, JSON_PKG_CUSTOM_KEYS, JSON_HEADER_KEYS, JSON_IMAGE_KEYS, JSON_SET_KEYS, JSON_PIN_KEYS, JSON_GAP_KEYS, JSON_BLOCK_KEYS } from "../js/format.js";
+
+/* The retired built-in EXAMPLE state, kept as a local fixture (the
+   editor no longer ships it — first load lands on the LM358 library
+   part, + New is blankPart("SOP-16")). Same content the old
+   data.js GENERIC_EXAMPLE carried. */
+const _setsNamed = names => structuredClone(names.map(n => DEFAULT_SETS.find(s => s.name === n)));
+const _fn = (label, cat, kind) => kind ? { label, cat, kind } : { label, cat };
+const _badge = (text, cat) => ({ badge: text, cat });
+const GENERIC_EXAMPLE = {
+  part: "EXAMPLE", subtitle: "", pkg: "SOP-8", marking: ["EXAMPLE", "SOP-8"], logo: "",
+  spec: "Generic example — edit anything, or open an example above",
+  sets: _setsNamed(["GPIO","Power","XTAL","Debug","I2C","PWM","USART","ADC","Ground"]),
+  pins: [
+    { n: 1, rows: [[_badge("IO","GPIO"), _fn("PA0","GPIO"), _fn("ADC0","ADC"), _fn("TX","USART")]] },
+    { n: 2, rows: [[_badge("IO","GPIO"), _fn("PA1","GPIO"), _fn("OSCI","XTAL")]] },
+    { n: 3, rows: [[_badge("IO","GPIO"), _fn("PA2","GPIO"), _fn("OSCO","XTAL")]] },
+    { n: 4, rows: [[_badge("P","Power"), _fn("VDD","Power"), { comment: "3.3V" }]] },
+    { n: 5, rows: [[_badge("G","Ground"), _fn("GND","Ground")]] },
+    { n: 6, rows: [[_badge("IO","GPIO"), _fn("PB0","GPIO"), _fn("SDA","I2C"), _fn("PWM0","PWM")]] },
+    { n: 7, rows: [[_badge("IO","GPIO"), _fn("PB1","GPIO"), _fn("SCL","I2C"), _fn("RX_","USART","r")]] },
+    { n: 8, rows: [[_badge("IO","GPIO"), _fn("PB2","GPIO"), _fn("SWIO","Debug")]] },
+  ],
+};
+// Library parts are standalone JSON (the submission format); tests
+// load the same committed index + files the site loads, so a broken
+// submission fails here.
+const LIBRARY_INDEX = JSON.parse(fs.readFileSync(new URL("../library/index.json", import.meta.url), "utf8"));
+const CATALOGUE = LIBRARY_INDEX.map(c =>
+  parseJsonV1(fs.readFileSync(new URL("../" + c.url, import.meta.url), "utf8")));
+const byPart = part => CATALOGUE.find(p => p.part === part);
+// The editor source: js/app.js (entry + shared editor state) plus the
+// js/editor/*.js modules it was split into (repo-structure Phase 2).
+// Source assertions that used to read app.js alone read the whole
+// editor here — the same code and the same counts, at the new file
+// boundaries. (File-specific import assertions read their file
+// directly instead.)
+const EDITOR_FILES = ["app.js", "editor/blockint.js", "editor/files.js",
+  "editor/image.js", "editor/layout.js", "editor/package.js",
+  "editor/pins.js", "editor/popups.js", "editor/sets.js",
+  "editor/theme-picker.js"];
+const editorSource = () => EDITOR_FILES
+  .map(f => fs.readFileSync(new URL("../js/" + f, import.meta.url), "utf8")).join("\n");
+import { renderSVG, renderPackagePreview, footprintBox, pkgOf, editorSides, editorBands, esc } from "../js/render.js";
+import { collectEntries, slug } from "../scripts/library-index.mjs";
+import { pack, unpack, encodeState, decodeState } from "../js/codec.js";
+import { THEMES, themeSetColor, contrast } from "../js/themes.js";
+import { brandGroup, brandStackedGroup, brandStackW, brandStackH, BRAND_PINOUT_EM, BRAND_ATLAS_EM } from "../js/brand.js";
+
+let passed = 0, failed = 0;
+const test = (name, fn) => Promise.resolve()
+  .then(fn).then(() => { passed++; console.log("ok  ", name); })
+  .catch(e => { failed++; console.log("FAIL", name, "-", e.message); });
+const blocks = s => s.pins.flatMap(p => p.rows.flat());
+
+const canonEq = (a, b, msg) =>
+  assert.equal(JSON.stringify(canonicalizeState(a)), JSON.stringify(canonicalizeState(b)), msg);
+
+export { assert, fs, PACKAGES, DEFAULT_SETS, DEFAULT_SET_COLORS, fallbackSet, blankPart, epOf, pkgById, CP_FAMILY, CP_REFERENCE, LEAD_COLORS, PKG_COLORS, MARKING_COLORS, activePins, pinHasContent, chartSides, chartBands, physicalBands, takeByNumber, SIDE_KEYS, effGap, gapMM, defaultRightOrder, effectiveRightOrder, lineHeightPt, pairPitchPt, gapKFor, orientOf, orientDefault, selSidesOf, canonicalizeState, toJsonV1, jsonV1Text, parseJsonV1, fromJsonV1, migrateLegacyState, parseNumText, fmtNum, stepNumText, CUSTOM_AUTO_KEYS, CUSTOM_PKG_TYPES, SPACING_KEYS, DEFAULT_SPACING, STYLE_DEFAULTS, LINK_SPACING_KEYS, legacyDefaultOrder, svgViewBoxSize, FONT_KEYS, VIEW_VALUES, META_KEYS, PIN_NUM_STYLES, RIGHT_ORDERS, SIDE_DIR_KEYS, JSON_TOP_KEYS, JSON_DISPLAY_KEYS, JSON_STYLE_KEYS, JSON_PKG_CUSTOM_KEYS, JSON_HEADER_KEYS, JSON_IMAGE_KEYS, JSON_SET_KEYS, JSON_PIN_KEYS, JSON_GAP_KEYS, JSON_BLOCK_KEYS, renderSVG, renderPackagePreview, footprintBox, pkgOf, editorSides, editorBands, esc, collectEntries, slug, pack, unpack, encodeState, decodeState, THEMES, themeSetColor, contrast, brandGroup, brandStackedGroup, brandStackW, brandStackH, BRAND_PINOUT_EM, BRAND_ATLAS_EM, GENERIC_EXAMPLE, LIBRARY_INDEX, CATALOGUE, byPart, EDITOR_FILES, editorSource, test, blocks, canonEq };
+export function report() {
+  console.log(`\n${passed} passed, ${failed} failed`);
+  process.exit(failed ? 1 : 0);
+}

@@ -1,0 +1,2235 @@
+// Editor suite — the editor sources (js/app.js + js/editor/*.js), index.html and css/style.css.
+// One of the per-area suites imported by tests/run.mjs
+// (repo-structure Phase 3: tests moved verbatim from the
+// single-file suite, in their original relative order).
+import { assert, fs, PACKAGES, DEFAULT_SETS, blankPart, pkgById, CP_FAMILY, activePins, chartSides, effGap, gapMM, canonicalizeState, jsonV1Text, parseJsonV1, parseNumText, fmtNum, stepNumText, CUSTOM_PKG_TYPES, renderSVG, pkgOf, editorSides, pack, unpack, encodeState, decodeState, brandGroup, brandStackedGroup, brandStackW, brandStackH, BRAND_PINOUT_EM, BRAND_ATLAS_EM, GENERIC_EXAMPLE, byPart, EDITOR_FILES, editorSource, test, blocks } from "./harness.mjs";
+
+await test("first load lands on LM358; the retired EXAMPLE fixture still renders", () => {
+  // User 2026-12-22 wanted the EXAMPLE as the website default; the
+  // library plan (2026-12-23) replaced it with the real LM358 part.
+  const def = canonicalizeState(structuredClone(GENERIC_EXAMPLE));
+  assert.equal(def.part, "EXAMPLE"); assert.equal(def.pkg, "SOP-8");
+  assert.deepEqual(def.marking, ["EXAMPLE", "SOP-8"]);
+  assert.deepEqual(blocks(def).filter(b => b.label).map(b => b.label),
+    ["PA0", "ADC0", "TX", "PA1", "OSCI", "PA2", "OSCO", "VDD", "GND",
+     "PB0", "SDA", "PWM0", "PB1", "SCL", "RX_", "PB2", "SWIO"]);
+  // The retired EXAMPLE lives only as this fixture now: the editor
+  // itself no longer ships an embedded example state.
+  const app = editorSource();
+  assert(app.includes('const lm358 = (await libraryReady).find(c => c.part === "LM358")'),
+    "fresh load looks up the LM358 library entry");
+  assert(app.includes("load(await fetchLibraryPart(lm358))"), "fresh load loads the LM358 part file");
+  assert(app.includes('if (!landed) load(blankPart("SOP-16"))'), "fetch failure falls back to the blank");
+  assert(!app.includes("GENERIC_EXAMPLE") && !app.includes("blankExample"), "embedded EXAMPLE state gone from app");
+  const data = fs.readFileSync(new URL("../js/data.js", import.meta.url), "utf8");
+  assert(!data.includes("GENERIC_EXAMPLE") && !data.includes("blankExample"), "embedded EXAMPLE state gone from data");
+});
+
+await test("nav, favicon, unified controls statics", () => {
+  const html = fs.readFileSync(new URL("../index.html", import.meta.url), "utf8");
+  const css = fs.readFileSync(new URL("../css/style.css", import.meta.url), "utf8");
+  for (const id of ["navTitle","navSpec","editBtn","panelBtn","themeBtn","query","examplesBtn"])
+    assert(html.includes(`id="${id}"`), "nav control " + id);
+  assert(html.includes('aria-label="Read-Only"') && html.includes('aria-label="Edit"'), "pen-slash Read-Only / pen Edit");
+  assert(!html.includes("👁"), "no scary eye");
+  const order = ["examplesBtn","queryBtn","themeBtn","panelBtn","editBtn"]
+    .map(id => html.indexOf(`id="${id}"`));
+  assert(order.every((v,i) => v >= 0 && (i === 0 || v > order[i-1])), "nav order Examples Highlight Theme ReadOnly");
+  assert(html.includes('id="brandMark"'), "B2 brand mark in nav");
+  assert(html.includes('rel="icon" href="images/favicon.svg"'), "favicon svg link");
+  assert(html.includes('rel="apple-touch-icon" href="images/touch-icon.png"'), "apple touch icon");
+  const fav = fs.readFileSync(new URL("../images/favicon.svg", import.meta.url), "utf8");
+  assert(fav.includes("<circle") && !fav.includes('width="64" height="64" rx'), "favicon round O chip, no square bg");
+  assert(!html.includes('data-show="brand"') && !html.includes("Chart Brand"),
+    "no Chart Brand option: brand is IP, always on");
+  assert(html.includes("Block Dimension") && html.includes("Package Width") &&
+    !html.includes("Package Size") && !html.includes("<h3>Block Size</h3>"),
+    "Package Width / Block Dimension names");
+  assert(html.includes('id="openJson"') && html.includes('id="openJsonFile"') &&
+    html.indexOf('id="newBtn"') < html.indexOf('id="openJson"') &&
+    html.indexOf('id="openJson"') < html.indexOf('id="examplesBtn"') &&
+    html.includes(">Import</button>"),
+    "Import (Open JSON) in nav, between + New and Library");
+  const sp = [...html.matchAll(/<input class="sp[^"]*"[^>]*>/g)].map(m => m[0]);
+  assert(sp.length >= 7 && sp.every(t => t.includes('type="number"')) &&
+    sp.filter(t => t.includes('step="5"')).length >= 6 &&
+    sp.some(t => t.includes('data-sp="subtitleGap"') && t.includes('step="5"')),
+    "Layout spacing inputs number fields (all gaps step 5)");
+  // unified controls v9: stacked +/- hover, 24px line zones, 32px height
+  const js = editorSource();
+  assert(css.includes("--ctlH:32px") && css.includes("--ctlZone:24px") &&
+    css.includes(".numCtl:hover .arrows,.numCtl:focus-within .arrows{display:flex}") &&
+    css.includes(".numCtl .arrows{position:absolute;right:0;top:0;display:none"),
+    "+/- overlays the unit on hover/focus, value width never changes");
+  assert(css.includes(".numCtl .unit{display:grid;place-items:center;width:22px") &&
+    css.includes("background-position:right 5px center,right var(--ctlZone) center"),
+    "dropdown chevron + unit: same 24px line-divider zone, no background");
+  assert(js.includes("makeNumCtl") && js.includes("wrapLayoutNums") &&
+    css.includes(".layCtl:hover .layStack,.layCtl:focus-within .layStack{width:16px"),
+    "Layout numbers: stacked +/- inside field on hover, idle 42x22");
+  assert(css.includes(".footSeg{grid-template-columns:58px 88px") &&
+    css.includes(".fontSeg{grid-template-columns:minmax(0,1fr) 58px 56px") &&
+    css.includes("border:none;cursor:pointer}") &&
+    css.includes(".tog .sw{width:28px;height:16px") &&
+    js.includes("const layoutPct = 30"),
+    "Package Width C + Fonts size 58, borderless slider, mini switch, Layout Package fixed 30%");
+  assert(css.includes("calc(100% - 18px) 4px") && js.includes("d.baseContentW"),
+    "slider track inset by thumb; max from base width, thumb reaches both ends");
+  assert(!css.includes(".setChip.sel"), "no selected border on set blocks");
+  assert(js.includes('localStorage.getItem("openSection")') &&
+    js.includes('localStorage.setItem("openSection"'),
+    "refresh keeps the opened section");
+  assert(!html.includes("densityBtn") && !css.includes("comfortable"),
+    "Compact only, no Comfortable mode or density button");
+  assert(!html.includes("navGlyph"), "theme icon is fixed-size SVG, not a text glyph");
+  for (const f of ["images/favicon.svg","images/favicon-32.png","images/touch-icon.png"])
+    assert(fs.existsSync(new URL("../" + f, import.meta.url)), f + " exists");
+});
+
+await test("unified section headers statics: collapsed summary, expanded controls, info popup", () => {
+  const html = fs.readFileSync(new URL("../index.html", import.meta.url), "utf8");
+  const js = editorSource();
+  const css = fs.readFileSync(new URL("../css/style.css", import.meta.url), "utf8");
+  const summaries = [...html.matchAll(/<summary>(.*?)<\/summary>/g)].map(m => m[1]);
+  assert.equal(summaries.length, 7, "seven section headers");
+  for (const sum of summaries) {
+    assert(sum.includes('class="stepNum"') &&
+      (sum.includes("hdrOpts") || sum.includes("hdrSummary")) &&
+      sum.includes('class="btn btn--sm infoBtn"') && sum.includes('class="chev"'),
+      "header = number + title + summary/controls + info + chevron: " + sum);
+  }
+  // real controls moved into the Pins / Share title bars, not copied
+  for (const id of ["pinSortBtn","noRemapView","epToggle","undoBtn","redoBtn","copyLink","addSetBtn",
+                    "hdrPartChip","hdrPkgChip","hdrSetsChip","hdrPinsChip","hdrThemeChip","infoPop"])
+    assert.equal(html.split(`id="${id}"`).length - 1, 1, id + " exactly once");
+  assert(summaries[4].includes('id="pinSortBtn"') && summaries[4].includes('id="noRemapView"') &&
+    summaries[4].includes('id="epToggle"') && summaries[4].includes('id="undoBtn"') &&
+    summaries[4].indexOf('id="pinSortBtn"') < summaries[4].indexOf('id="noRemapView"'),
+    "Pins options in title bar, sort toggle first in the cluster");
+  assert(!summaries[6].includes('id="copyLink"') &&
+    summaries[6].includes("Link · SVG · PNG · JSON"),
+    "Copy Editor Link inside Share, collapsed summary chip");
+  assert(html.indexOf('id="copyLink"') < html.indexOf('id="dlSvg"') &&
+    html.indexOf('id="dlSvg"') < html.indexOf('id="copyReadOnly"') &&
+    html.indexOf('id="copyReadOnly"') < html.indexOf('id="dlPng"') &&
+    html.indexOf('id="dlPng"') < html.indexOf('id="prepareSubmission"') &&
+    html.indexOf('id="prepareSubmission"') < html.indexOf('id="dlJson"') &&
+    html.indexOf('id="openJson"') < html.indexOf('id="copyLink"') &&
+    !html.includes('id="copyMd"') && !html.includes("Copy Markdown"),
+    "Share grid: left column links + submission, right column downloads; Open JSON left for nav Import");
+  assert(summaries[3].includes('id="addSetBtn"') &&
+    summaries[3].includes('aria-label="Add Set"><svg') &&
+    summaries[3].includes('d="M12 5v14M5 12h14"'),
+    "Add Set plain circle, SVG plus geometrically centred");
+  assert(css.includes("details.step summary .stepNum{width:24px;height:24px") &&
+    css.includes(".infoBtn{width:24px;height:24px") &&
+    css.includes("height:24px;display:inline-flex") &&
+    css.includes(".hdrCircle,.hdrOpts #undoBtn,.hdrOpts #redoBtn{width:24px;height:24px"),
+    "section row one height: number/chip/buttons/info all 24px");
+  assert(html.includes('id="copyNavBtn"') && html.includes('id="downloadBtn"') &&
+    js.includes('mk("dlSvgNav", "Download SVG", downloadSvg)') &&
+    js.includes('mk("dlPngNav", "Download PNG", downloadPng)') &&
+    css.includes("body.readOnly .navRight>#copyNavBtn"),
+    "read-only copy-link icon + download SVG/PNG select");
+  assert(!html.includes("pinToolbar") && !html.includes("Click a set to edit it") &&
+    !html.includes("Coming later: upload a package image") &&
+    !html.includes("The link encodes the whole pinout"),
+    "inline help lines removed, refined behind info popup");
+  assert(css.includes("details.step[open] .hdrOpts,details.step:not([open]) .hdrSummary") &&
+    css.includes(".hdrOpts,.hdrSummary{margin-left:auto;display:none") &&
+    !css.includes("hdrAlways"),
+    "collapsed = summary, expanded = controls (Share included)");
+  assert(summaries[0].includes("hdrSummary") && !summaries[0].includes("hdrOpts") &&
+    summaries[3].includes("hdrSummary") && summaries[3].includes("hdrOpts") &&
+    summaries[5].includes("hdrSummary") && !summaries[5].includes("hdrOpts"),
+    "Part/Share summary-only, Pins summary+controls");
+  assert(!js.includes('className = "setChip addSet"'),
+    "inner dashed + set dropped (header + Add Set only)");
+  assert(css.includes("#infoPop{position:fixed"), "info help is a floating popup, not inline");
+  assert(css.includes(".libBrowse button{text-align:left;background:transparent;color:var(--ink)") &&
+    css.includes(".rowTools button{width:28px;height:28px;min-width:28px;padding:0;border:none;background:transparent;color:var(--ink)"),
+    "transparent-background buttons use ink, not white btnInk (invisible text)");
+  assert(html.includes('id="tip"') && css.includes("#tip{position:fixed") &&
+    js.includes("data-tip") && js.includes("innerWidth - w - 8"),
+    "custom tooltip clamped inside viewport, native title does not clip");
+  assert(!html.includes(' title="') &&
+    js.split(".title =").length - 1 === 2 && js.includes("document.title =") &&
+    js.includes("b.title = label;"),
+    "native title killed everywhere except document.title and the Library mode switch (plan requires title on each)");
+  assert(js.includes("setTimeout(() => show(el,") && js.includes("), 400)") &&
+    js.includes("truncatedText") && js.includes("label.scrollWidth > label.clientWidth"),
+    "custom tips: 400ms delay, truncated labels show full text only when clipped");
+  assert(js.includes("HELP = {") && js.includes("closeInfo") &&
+    js.includes('opts.addEventListener("click", e => e.stopPropagation())'),
+    "info popup logic + header click isolation");
+});
+
+await test("unified block interaction statics: strips, Mickey ears, drag threshold", () => {
+  const js = editorSource();
+  const css = fs.readFileSync(new URL("../css/style.css", import.meta.url), "utf8");
+  assert(js.includes("attachBlockInteraction"), "one interaction helper for pin + set blocks");
+  assert(js.includes("Math.hypot(e.clientX - press.x, e.clientY - press.y) < 4"),
+    "drag threshold 4px: press anywhere + move = move, release in place = click zone");
+  assert(!js.includes("dupBtn") && !js.includes("chip.draggable"),
+    "old corner buttons / native HTML5 drag removed");
+  assert(css.includes(".stripBlock .blkZone{top:0;width:18px;height:100%"),
+    "80x22 blocks: 18px overlay strips");
+  assert(css.includes(".badgeEars .blkZone{top:-8px;width:16px;height:16px;border-radius:50%"),
+    "badge: 16px Mickey ears straddling top corners");
+  assert(!/\.blkZone\{[^}]*transition/.test(css), "overlay instant, no animation");
+  assert(js.includes("makeDropPlaceholder") && js.includes("movePlaceholder") &&
+    js.includes("state.sets = newOrder.map"),
+    "one live placeholder sortable for sets, pin blocks and badges");
+  assert(css.includes(".dropPlaceholder{width:80px") &&
+    css.includes(".dropPlaceholder.badgePh{width:26px"),
+    "drop placeholder is exactly the dragged slot (80x22 / badge 26x26)");
+  assert(js.includes('chip.classList.add("dragHidden")') &&
+    js.includes('b.classList.add("dragHidden")') &&
+    !js.includes("document.elementFromPoint"),
+    "source hides during drag (ghost only, no duplicate); insertion never from elementFromPoint");
+  assert(css.includes(".dropPlaceholder.covered{border-color:transparent") &&
+    js.includes('ph.classList.toggle("covered"'),
+    "placeholder outline hides when ghost covers its slot (no dashed peek behind chip)");
+  assert(js.includes("lostpointercapture") && js.includes('addEventListener("blur", press.onBlur)') &&
+    js.includes("if (!ph) { buildSets(); return; }"),
+    "drag cleanup on blur/capture-loss/missing placeholder: no stranded ghost or hidden chip");
+  assert(!js.includes("center click edit") && !js.includes("left ear duplicate") &&
+    !js.includes("rowEl.title") && !js.includes("chip.title") &&
+    !js.includes("card.title") && !js.includes("Empty badge slot — click"),
+    "no block/set/badge/row/cursor tooltips (overlapping, distracting)");
+  assert(js.includes("press.gx = e.clientX - press.dx + press.w / 2") &&
+    js.includes("dragOver?.(press.gx, press.gy"),
+    "insertion follows ghost centre, not pointer (grab-edge drags land)");
+  assert(js.includes("ph._dragSource") && js.includes("ph._grid") &&
+    js.includes("const half = q.w / 2 + 2") &&
+    js.includes("panel.scrollTop -= 14") && js.includes("- 96"),
+    "drag native math: pre-drag slot grid, half-pitch threshold, auto-scroll, wider bounds");
+  assert(js.includes("Click empty row for cursor") &&
+    js.includes("drag to reorder legend"),
+    "block guidance lives in the section info-icon help only");
+});
+
+await test("Caret ArrowUp/Down walks display order (Pin 0 first)", () => {
+  const app = editorSource();
+  assert(app.includes("function displayPins()"), "displayPins helper exists");
+  assert(app.includes("orderedItems.push({ pin, key: \"0\" })") &&
+    app.includes("pinGroups()"),
+    "buildPins renders Pin 0 first, then side groups");
+  assert(app.includes("const flat = displayPins().flatMap"),
+    "caret ArrowUp/Down flat list is display order, not state order");
+  assert(!app.includes("const flat = state.pins.flatMap"),
+    "caret must not walk state.pins (Pin 0 last: Down stuck, Up jumps to last pin)");
+  assert(app.includes("if (caret) return;"),
+    "pinBuilder focus-jump yields ArrowUp/Down to the caret handler");
+});
+
+await test("Pin 0 row carries a greyed-out grip for column alignment", () => {
+  const app = editorSource();
+  const css = fs.readFileSync(new URL("../css/style.css", import.meta.url), "utf8");
+  assert(app.includes('grip0.className = "pinGrip pinGripOff"'),
+    "Pin 0 row renders the same grip element, disabled variant");
+  assert(css.includes(".pinGripOff{cursor:default;opacity:.35}"),
+    "Pin 0 grip is greyed out in CSS");
+});
+
+await test("bundle: always all sets, popup chips, multi-select, sticky, outside commit", () => {
+  const js = editorSource();
+  const css = fs.readFileSync(new URL("../css/style.css", import.meta.url), "utf8");
+  assert(js.includes("always show all function sets") &&
+    !js.includes("if (!used.has(set.name) && i !== selectedSet) return;"), "all sets shown");
+  assert(js.includes('item.className = "popSetItem"') &&
+    js.includes('chip.className = "setChip"') &&
+    css.includes(".blockPopup .popSetMenu{width:118px"),
+    "dropdown items are real setChip blocks (plain list since the final popup bundle)");
+  assert(js.includes("Add ${chosen.size} Set") && js.includes("libAdded") &&
+    !js.includes("if (have.has(s.name)) continue;"), "multi-select, added dimmed not filtered");
+  assert(js.includes("lastUsedSet = cat") && js.includes('"ArrowDown"') &&
+    !js.includes('e.key === "Tab" && type !== "comment"'), "sticky last-used, up/down switch, Tab freed");
+  assert(js.includes("_outsideCommit") && js.includes("Keep typed text"), "outside click commits text");
+});
+
+await test("bundle: sorted colors, hex in row labels top, Enter closes popup", () => {
+  const js = editorSource();
+  const css = fs.readFileSync(new URL("../css/style.css", import.meta.url), "utf8");
+  assert(js.includes("neutrals first (white -> grey -> black), then hue") &&
+    js.includes('"#78909c"'), "palette sorted, Default bg included");
+  assert(js.includes("parseHex") && js.includes("colorTopLabel") &&
+    js.includes("hexInput") && css.includes(".colorTopLabel"),
+    "hex field in row, label on top");
+  assert(js.includes('if (e.key === "Enter") { e.preventDefault(); commit(false); }'),
+    "Enter commits and closes, no next popup");
+  const html = fs.readFileSync(new URL("../index.html", import.meta.url), "utf8");
+  assert(!html.includes('id="browseLibrary"') && html.includes('>Library <svg') && !html.includes('href="catalogue/"'),
+    "Library opens from the nav only; no Share-step Browse Library button, no catalogue/ 404 link");
+  assert(js.includes("LIB_CAT_LABELS") && js.includes("libOpen") &&
+    js.includes('localStorage.getItem("libGroupBy")') && js.includes("Multi-vendor"),
+    "Library panel: collapsible two-view tree, persisted grouping, Multi-vendor rule");
+  assert(js.includes("External URLs always open in a new tab") &&
+    js.includes('a.target = "_blank"'), "external URLs new tab");
+});
+
+await test("bundle: pin gaps, custom numbers, precise image, link copy, popup fixes", async () => {
+  const js = editorSource();
+  const css = fs.readFileSync(new URL("../css/style.css", import.meta.url), "utf8");
+  const html = fs.readFileSync(new URL("../index.html", import.meta.url), "utf8");
+  const base = canonicalizeState({
+    part: "GAPTEST", pkg: "SOP-8",
+    sets: structuredClone(DEFAULT_SETS.filter(s =>
+      ["GPIO", "Power", "Ground", "Default"].includes(s.name))),
+    pins: [
+      { n: 1, rows: [[{ label: "PA0", cat: "GPIO" }]] },
+      { n: 2, rows: [[{ label: "PA1", cat: "GPIO" }]], gap: { rows: 1, pt: 10 }, num: "A5" },
+      { n: 3, rows: [[{ label: "VDD", cat: "Power" }]] },
+      { n: 4, rows: [[{ label: "GND", cat: "Ground" }]], num: "" },
+      { n: 5, rows: [[]] }, { n: 6, rows: [[]] },
+      { n: 7, rows: [[]] }, { n: 8, rows: [[]] },
+    ],
+    image: { data: "data:image/webp;base64,AAAA", fit: "custom",
+      anchors: { 1: [0.04, 0.1, "L"], 2: [0.04, 0.3, "L"] }, ptX: 5, ptY: -12 },
+  });
+  // canonical: gap/num survive, num == n dropped, zero gap dropped.
+  // The gap input above is LEGACY pt: canonicalize converts it to
+  // mm at the part's pitch scale (SOP-8 pitch 1.27, pair pitch 84).
+  assert.deepEqual(base.pins[1].gap, { rows: 1, mm: 10 / (84 / 1.27) });
+  assert.equal(base.pins[1].num, "A5");
+  assert.equal(base.pins[3].num, "", "empty num = unnumbered, kept");
+  assert.equal(base.image.ptX, 5); assert.equal(base.image.ptY, -12);
+  assert.equal(base.image.link, null);
+  assert(!("anchors" in base.image) && !("showNumbers" in base.image) && !("leaders" in base.image),
+    "vestigial image fields in the input are dropped by canonicalize (audit #12)");
+  assert.throws(() => canonicalizeState({ ...base, pins: base.pins.map((p, i) =>
+    i === 0 ? { ...p, num: "TOOLONG" } : p) }), /num.*at most 3/);
+  assert.throws(() => canonicalizeState({ ...base, pins: base.pins.map((p, i) =>
+    i === 0 ? { ...p, gap: { rows: -1 } } : p) }), /gap\.rows/);
+  // JSON round-trip keeps gap (mm)/num/link
+  const withLink = { ...base, image: { ...base.image, link: "data:image/webp;base64,BBBB" } };
+  const back = parseJsonV1(jsonV1Text(withLink));
+  assert.deepEqual(back.pins[1].gap, { rows: 1, mm: 10 / (84 / 1.27) });
+  assert.equal(back.pins[1].num, "A5");
+  assert.equal(back.image.link, "data:image/webp;base64,BBBB");
+  assert.equal(back.image.data, base.image.data, "link copy never replaces full image in JSON");
+  // codec round-trip: slot 20 carries the gap in mm, slot 14 the
+  // num, slot 15 the image pt offsets + link copy as data
+  const dec = await decodeState(await encodeState(withLink));
+  assert.deepEqual(dec.pins[1].gap, { rows: 1, mm: 10 / (84 / 1.27) });
+  assert.equal(dec.pins[1].num, "A5");
+  assert.equal(dec.image.ptX, 5); assert.equal(dec.image.ptY, -12);
+  assert.equal(dec.image.data, "data:image/webp;base64,BBBB", "link copy restores the image");
+  const decNoLink = await decodeState(await encodeState(base));
+  assert.equal(decNoLink.image.data, "", "no copy in link -> no image data");
+  assert.equal(decNoLink.image.ptY, -12, "pt offsets travel without a copy");
+  // render: gap shifts pin 2's lead down by rows x pair pitch +
+  // mm x k (k = pair pitch / pitch mm — the same 10 pt as before,
+  // expressed in mm at the SOP-8 pitch)
+  const leadOf = svg => Object.fromEntries(
+    (svg.match(/data-lead-y="([^"]*)"/)?.[1] || "").split(",")
+      .filter(Boolean).map(s => s.split(":").map(Number)).map(([n, y]) => [n, y]));
+  const noGap = canonicalizeState({ ...base, image: null,
+    pins: base.pins.map(p => ({ n: p.n, rows: p.rows })) });
+  const y0 = leadOf(renderSVG(noGap)), y1 = leadOf(renderSVG({ ...noGap, image: null,
+    pins: noGap.pins.map(p => p.n === 2 ? { ...p, gap: { rows: 1, mm: 10 / (84 / 1.27) } } : p) }));
+  const pairPitch = (68 + 16); // LINE_H + 16 at default block height
+  assert.equal(y1[2] - y0[2], pairPitch + 10, "gap = 1 row + 10 pt worth of mm on its pin");
+  assert.equal(y1[3] - y0[3], pairPitch + 10, "gap is cumulative down the side");
+  assert.equal(y1[1] - y0[1], 0, "pins above the gap unmoved");
+  // render: custom numbers in stubs, font shrinks, empty = blank
+  const svgNum = renderSVG(base);
+  assert(svgNum.includes(">A5</text>"), "custom num A5 rendered");
+  assert(!svgNum.includes(">4</text>"), "unnumbered pin 4 shows no digit");
+  // render: pt offsets move the drawn image exactly
+  const imgXY = svg => { const m = svg.match(/<image[^>]*? x="([\d.-]+)" y="([\d.-]+)"/); return [+m[1], +m[2]]; };
+  const [ax, ay] = imgXY(renderSVG(base));
+  const [bx, by] = imgXY(renderSVG({ ...base, image: { ...base.image, ptX: 0, ptY: 0 } }));
+  assert.equal(ax - bx, 5);
+  // Move uses MATH coordinates (2026-12-23): ptY -12 = 12 pt DOWN
+  // on paper, so the SVG y grows by 12 (render converts y-up).
+  assert.equal(ay - by, 12, "ptY is math (+Y up): -12 moves the image down 12");
+  // statics: editor + popup fixes
+  assert(js.includes("pinNumInput") && js.includes("Duplicate pin number(s)"),
+    "custom number input + duplicate flag");
+  assert(js.includes("gapCard") && !js.includes("gapHover") && js.includes("pinSideHdr")
+    && js.includes("pinGroups()") && js.includes("commitRowDrag"), "gap rows + grouped pins editor; hover Gap action removed (popup type instead)");
+  assert(css.includes("height:24px;line-height:1;padding:0 8px;display:flex;align-items:center"),
+    "side group headers: one fixed 24px flex box — Left/Right exactly the same height");
+  assert(js.includes("imgScalePct") && !js.includes("alignImageToRows") &&
+    !js.includes("syncAlignReadout") && !js.includes("data-anchor"),
+    "precise image controls; anchors/readout removed");
+  assert(html.includes('id="imgLinkSize"') && js.includes("LINK_LIMIT = 16000") &&
+    js.includes("Image too large for a share link") && js.includes("This link contains NO image"),
+    "share-link image rule + clear warnings");
+  assert(!js.includes("popDelNote") && js.includes("popDelRight"),
+    "set popup: no verbose in-use text, Delete beside Done");
+  assert(css.includes(".blockPopup .popSetWrap{flex:none;width:118px"),
+    "set dropdown fixed width (flex:none — a basis in the column field set its height)");
+  assert(js.includes("popSample") && css.includes(".popSample.tNewline{width:22px;height:22px") &&
+    css.includes(".popType.on .popHl{background:var(--card)") &&
+    css.includes("box-shadow:0 1px 4px rgba(20,30,45,.25)"),
+    "type row even highlight via popHl, newline sample square 22x22 (single rule)");
+  assert(js.includes("colorFamily") && js.includes("groupedColors") &&
+    js.includes('"Yellow-Greens"') && js.includes('"#f48fb1"') &&
+    js.includes("The whole control opens the palette"),
+    "palette grouped by hue families + expansion, whole control opens it");
+  assert(!js.includes("colorGroupLbl") &&
+    css.includes("grid-template-columns:repeat(7,24px)") &&
+    js.includes("just colors"),
+    "palette: flat 7-wide grid, first row the 7 neutrals, no label rows");
+  assert(css.includes(".blockPopup.setPopup{width:288px") &&
+    css.includes(".popSetBtn .ddHandle{border-left-color:var(--line)}") &&
+    !css.includes(".colorCaret{width:22px"),
+    "set popup 288px, unified handle, dead rule gone");
+});
+
+await test("bundle: final func popup — plain dropdown, live demo, even highlight", () => {
+  const js = editorSource();
+  const css = fs.readFileSync(new URL("../css/style.css", import.meta.url), "utf8");
+  assert(js.includes('item.className = "popSetItem"') &&
+    js.includes("Plain dropdown shell") &&
+    !js.includes("setBtn.style.background"),
+    "set dropdown is a plain shell; menu items are the real set blocks");
+  assert(js.includes('samples.function.textContent = txt || "FUNC"') &&
+    js.includes('samples.badge.textContent = (txt || "IO").slice(0, 2).toUpperCase()') &&
+    js.includes("2px dashed ${s.bg}"),
+    "samples are a live demo of text + set (+ remap outline)");
+  assert(!js.includes("input.style.background = s.bg") &&
+    js.includes('input.className = "plainInput"'),
+    "text input stays plain, never painted with set colours");
+  assert(js.includes('e.key === "Tab"') && js.includes("Hidden-gem keyboard"),
+    "Tab/Shift+Tab cycles type, no hint text");
+  assert(css.includes(".popHl{display:flex") && css.includes("padding:4px") &&
+    css.includes(".popType.on .popHl{background:var(--card)") &&
+    css.includes("0 0 0 1px rgba(20,30,45,.06)"),
+    "even highlight: uniform 4px box, card-white + soft shadow");
+  assert(css.includes(".popSample.tNewline{width:22px;height:22px") &&
+    css.includes(".popSample.tSpacer{width:80px;height:22px") &&
+    css.includes(".blockPopup .popSetWrap{flex:none;width:118px"),
+    "newline square at function height, function spacer 80 wide (function size), dropdown fixed 118px");
+  assert(css.includes(".blockPopup.setPopup{width:288px") &&
+    css.includes(".popDone{background:var(--btn)"),
+    "set popup shares the language: plain input class + primary Done");
+});
+
+await test("bundle: gap is a type in the block popup (row 2, inserts on click)", () => {
+  const js = editorSource();
+  const css = fs.readFileSync(new URL("../css/style.css", import.meta.url), "utf8");
+  // two type rows (prototype block-popup-2row v3): row 1 content
+  // types, row 2 no-content types with Gap last; the hidden-gem
+  // Tab cycle follows the rows and only ever selects
+  assert(js.includes('const ROW1 = ["badge", "function", "comment", "newline"]') &&
+    js.includes('const ROW2 = ["badgeSpacer", "spacer", "gap"]'),
+    "type rows: row 1 badge/function/comment/newline, row 2 badgeSpacer/spacer/gap");
+  assert(js.includes('"badge", "function", "comment", "newline", "badgeSpacer", "spacer"') &&
+    js.includes('if (nextPin) order.push("gap")'),
+    "Tab cycle follows the rows (gap last, only when a following pin exists)");
+  assert(css.includes(".popTypeRow{display:grid") &&
+    css.includes("grid-template-columns:34px 88px 88px 30px"),
+    "both rows share one column grid (sample + 4px highlight each side)");
+  // row 2 click inserts at once and closes; row 1 selects for Done
+  assert(js.includes("if (ROW2.includes(t)) { commit(false); return; }"),
+    "row 2 click commits immediately (insert + close)");
+  // gap target = following pin in the side group (existing model)
+  assert(js.includes("grp.pins[grp.pins.indexOf(pin) + 1]"),
+    "gap lands on the following pin in its group");
+  assert(js.includes('if (type === "gap") {') &&
+    js.includes("setGapSeq(nextPin, [{ rows, mm }])") &&
+    js.includes('if (type === "gap") return false'),
+    "commit writes the gap total as the main entry; outside click never commits a gap");
+  // settings row reuses the gap row's controls; sample is the
+  // dashed ↕ block at full function-block size (no row miniature)
+  assert(js.includes("popGapRow") && js.includes('gap:["↕","tGap"]') &&
+    !js.includes("gapMini"),
+    "popup gap settings row + dashed ↕ gap sample, miniature gone");
+  assert(css.includes(".popSample.tGap{width:80px;height:22px") &&
+    css.includes(".gapSeg{grid-template-columns:minmax(0,1fr) 22px minmax(0,1.2fr)"),
+    "gap sample 80x22 dashed block; popup + list share the one combined gap cluster (Design 2 supersedes the 44px loose fields)");
+  // one entry point: the hover Gap action is gone from source + CSS
+  assert(!js.includes("gapHover") && !css.includes(".gapHover"),
+    "hover Gap action removed from app.js and style.css");
+  // popup width lives in ONE rule (the base shell), fitted to the
+  // 7-type row (measured in Playwright)
+  assert(css.includes("z-index:50;width:330px") &&
+    !css.includes(".blockPopup{width:430px") && !css.includes(".blockPopup{width:320px"),
+    "block popup width fits all 7 types, single width rule in the base shell");
+});
+
+await test("bundle: unified popups — one shell, labels everywhere, one selection", () => {
+  const js = editorSource();
+  const css = fs.readFileSync(new URL("../css/style.css", import.meta.url), "utf8");
+  // one shell: padding 12 / radius 12 in the base rule only
+  assert(css.includes("border-radius:12px;box-shadow:0 12px 40px var(--shadow);padding:12px"),
+    "one popup shell (padding 12, radius 12)");
+  // a label on EVERY field, in all three popups
+  assert(js.includes('mkField("Preview", preview)') && js.includes('mkField("Set Name", input)') &&
+    js.includes('mkField("Predefined Sets", grid)') &&
+    js.includes('mkField("Define a Custom Set", customRow)') &&
+    js.includes('typeLbl.textContent = "Type"') &&
+    js.includes('setLbl.textContent = "Function Set"') && js.includes('textLbl.textContent = "Text"'),
+    "labels on every field (Set / Library / Block popups)");
+  // library: chips in even-highlight boxes on the grey track; the
+  // chosen state is the raised white box — no ink ring anywhere
+  assert(js.includes('b.className = "libCell"') && js.includes("pop.classList.add(\"libPopup\")") &&
+    css.includes(".libCell.libChosen .popHl{background:var(--card)") &&
+    !css.includes(".libGrid .setChip.libChosen"),
+    "library selection = even highlight box, ink ring gone");
+  assert(css.includes(".libCell.libAdded .setChip{opacity:.45") &&
+    css.includes(".libCell.libAdded .setChip::after"),
+    "already-added = chip at 45% + corner check (already yours)");
+  // custom set name is a plain input with a preview chip, never painted
+  assert(js.includes('input.className = "plainInput"') && !js.includes("customSetInput") &&
+    js.includes("popCustomRow") && !js.includes("…or define a custom set") &&
+    !js.includes("Add predefined sets, or create a custom one:"),
+    "custom set: plain input + preview chip, no painted field, no '…or' line");
+  // the preview chip must actually be VISIBLE: the row's input rule
+  // outranks .blockPopup .plainInput (flex:none;width:100%), else the
+  // chip is pushed outside the popup (the lost-preview bug)
+  assert(css.includes(".blockPopup .popCustomRow .plainInput{flex:1 1 auto") &&
+    js.includes('chipPrev.querySelector(".chipLabel")'),
+    "custom set preview chip visible in the popup, label text paints live");
+  // dropdown items carry the same highlight box; selected = track + white box
+  assert(css.includes(".popSetItem.on .popHl{background:var(--card)") &&
+    !css.includes(".popSetItem.on{background:#e3ecfa"),
+    "set dropdown selected item uses the even highlight, not the blue fill");
+  // single newline size rule (the 26px twin is gone)
+  assert(css.split(".popSample.tNewline{").length - 1 === 1 &&
+    css.includes(".popSample.tNewline{width:22px;height:22px"),
+    "exactly one .popSample.tNewline rule, 22x22");
+});
+
+await test("bundle: unified dropdown handle — one spec in all popups", () => {
+  const js = editorSource();
+  const css = fs.readFileSync(new URL("../css/style.css", import.meta.url), "utf8");
+  // one chevron source (audit #15): the shape is defined exactly
+  // once, as #ddChevPath in index.html; DD_SVG and all nine static
+  // .ddSvg instances draw it via <use>. DD_SVG keeps stroke
+  // currentColor (the handle paints it var(--muted)); the path data
+  // itself appears nowhere in js and only at the definition in html
+  const html = fs.readFileSync(new URL("../index.html", import.meta.url), "utf8");
+  assert(js.includes('stroke="currentColor"') && js.includes('<use href="#ddChevPath"/>') &&
+    !js.includes('d="M5 9l7 7 7-7"') && !js.includes('stroke="#7a8a99"') &&
+    html.includes('<path id="ddChevPath" d="M5 9l7 7 7-7"/>') &&
+    html.split('d="M5 9l7 7 7-7"').length - 1 === 1 &&
+    html.split('<use href="#ddChevPath"/>').length - 1 === 9 &&
+    js.split('<use href="#ddChevPath"/>').length - 1 === 1,
+    "DD_SVG: 14x14 chevron via the one #ddChevPath definition, stroke currentColor");
+  // one handle: 24px zone (--ctlZone), full height (stretch),
+  // 1px var(--line) divider, muted chevron
+  assert(css.includes("--ctlZone:24px") &&
+    css.includes(".ddHandle{width:var(--ctlZone);flex:none;align-self:stretch") &&
+    css.includes("border-left:1px solid var(--line);box-sizing:border-box;color:var(--muted)"),
+    "handle: 24px zone, stretch height, 1px line divider, var(--muted)");
+  // open state rotates the chevron 180, driven by .menuOpen on the
+  // wrap — wired for BOTH the set dropdown and the colour controls
+  assert(css.includes(".popSetWrap.menuOpen .ddHandle .ddSvg") &&
+    css.includes(".colorWrap.menuOpen .ddHandle .ddSvg") &&
+    css.includes("transform:rotate(180deg)") &&
+    js.includes('setWrap.classList.toggle("menuOpen", !setMenu.hidden)') &&
+    js.includes('wrap.classList.toggle("menuOpen", !menu.hidden)'),
+    "chevron rotates 180 when open (set dropdown + colour controls)");
+  // the handle is a zone of the control, never a chip: the global
+  // button rule hands every <button> border-radius:5px, which rounded
+  // the colour caret's divider ends into a floating mini-button —
+  // .ddHandle resets radius + background outright.
+  assert(css.includes("color:var(--muted);\n  border-radius:0;background:transparent}"),
+    "handle: no own radius/background (never a floating chip)");
+  // the set dropdown's label flexes (prototype .ddName{flex:1}) so
+  // the handle zone sits flush at the control's right edge instead
+  // of floating after the label text with dead space behind it.
+  assert(css.includes(".popSetBtn .ddLabel{flex:1;min-width:0"),
+    "set dropdown: label flexes, handle flush at the right edge");
+});
+
+await test("bundle: Image package type + built-in gaps surface in the editor", () => {
+  const js = editorSource();
+  const html = fs.readFileSync(new URL("../index.html", import.meta.url), "utf8");
+  const rend = fs.readFileSync(new URL("../js/render.js", import.meta.url), "utf8");
+  const data = fs.readFileSync(new URL("../js/data.js", import.meta.url), "utf8");
+  // (A) Image is a package branch whose only variant is Custom
+  // (taxonomy layer 2026-12-23: engineType() reports "Image" for
+  // the branch; the shape/seed maps translate it to the IMG shape;
+  // the IMG family entry itself lives in data.js since audit #11)
+  assert(js.includes('["Image", "image"]') && js.includes('pkgBranch === "image"') &&
+    js.includes('engineType()') && js.includes('Image:"IMG"') &&
+    data.includes("IMG:{bodyW:50,bodyL:70,span:50"), "Image type plumbing (branch, variants, maps, auto family)");
+  assert(rend.includes('const isImg = state.pkg === "Custom" && state.pkgCustom?.type === "IMG"') &&
+    rend.includes("const imgK = isImg ? (LINE_H + 16) / Math.max(state.pkgCustom.pitch") &&
+    rend.includes("let pkgW = isImg ? (imgOdd ? state.pkgCustom.bodyL : state.pkgCustom.bodyW) * imgK") &&
+    rend.includes("const imgAreaH = isImg") &&
+    rend.includes("imageEl(img, pkgX, pkgTop, pkgW, areaH, true)") &&
+    rend.includes("rotate(${90 * ORIENT.k}") &&
+    rend.includes("pkg.img") && !rend.includes("data-image-missing"),
+    "IMG render: one mm scale (k = pair pitch / pitch), area = Width x k by Length x k, image inside it, leads hidden (pkg.img), no missing placeholder");
+  assert(html.includes('id="imgCentreBtn"') &&
+    js.includes('fit: "fit",') && js.includes("scale: 1, scaleY: 1, offsetX: 0, offsetY: 0, ptX: 0, ptY: 0"),
+    "a fresh upload starts centred + fitted (Fit, identity transform); the title-bar Centre button re-centres");
+  // IMG survives JSON + codec round-trips
+  const imgState = canonicalizeState({ part: "Board", pkg: "Custom",
+    pkgCustom: { pins: 4, bodyW: 53.4, bodyL: 68.6, span: 53.4, pitch: 2.54,
+      lead: 0.64, type: "IMG" },
+    pins: [1,2,3,4].map(n => ({ n, rows: [[]] })), sets: [] });
+  assert.equal(imgState.pkgCustom.type, "IMG", "IMG is a valid custom type");
+  assert.deepEqual(unpack(pack(imgState)).pkgCustom, imgState.pkgCustom,
+    "IMG pkgCustom codec round-trip");
+  // one mm scale, measured on the small IMG state: k = pair pitch
+  // (84 pt at the default block height) / 2.54 mm; the area rect is
+  // Width x k by Length x k and TRANSPARENT by default (no explicit
+  // package colour — the photo is the body); an explicit colour wins.
+  { const k = 84 / 2.54;
+    const svg = renderSVG(imgState);
+    const area = [...svg.matchAll(/<rect x="([\d.-]+)" y="([\d.-]+)" width="([\d.-]+)" height="([\d.-]+)" fill="([^"]*)"/g)]
+      .map(r => r.slice(1).map((v, i) => i < 4 ? +v : v))
+      .find(r => Math.abs(r[2] - 53.4 * k) < 0.01);
+    assert(area, "IMG area rect present at Width x k");
+    assert(Math.abs(area[3] - 68.6 * k) < 0.01, "IMG area height = Length x k (same k as the rows)");
+    assert.equal(area[4], "none", "IMG body transparent by default");
+    const vbH = +svg.match(/viewBox="[\d.-]+ [\d.-]+ [\d.-]+ ([\d.-]+)"/)[1];
+    assert(area[1] + area[3] < vbH, "chart height includes the whole area (footer below the board)");
+    const black = canonicalizeState({ ...imgState, style: { pkgColor: "Black" } });
+    assert(renderSVG(black).includes('fill="#111111"'), "explicit package colour fills the IMG body");
+    const tp = canonicalizeState({ ...imgState, style: { pkgColor: "Transparent" } });
+    assert(renderSVG(tp).includes('fill="none"'), "Transparent is a pickable package colour");
+  }
+  // Arduino example on the mm image area: Mingjie's instruction
+  // (2026-12-23) — do NOT crop the photo; keep the USB port. The
+  // photo is his UNCROPPED frame (530 x 757, USB/power overhang at
+  // the top included), so the package dims are the FRAME at socket
+  // scale, measured in the accuracy audit: 52.2 x 74.6 mm (not the
+  // board's 68 x 53, not his hand-entered 53 x 75.7). Fit
+  // (height-driven) with an identity transform — no Custom solve.
+  // Gaps least-squares fitted over all 32 socket centres measured
+  // in the uncropped photo (dark-core centroids, 2026-12-23):
+  // RMS 1.8 / max 3.8 units, no systematic drift.
+  const ard = byPart("Arduino Uno");
+  assert.equal(ard.pkgCustom.type, "IMG");
+  assert.deepEqual([ard.pkgCustom.bodyW, ard.pkgCustom.bodyL], [52.2, 74.6],
+    "arduino frame size at socket scale = 52.2 x 74.6 mm (USB kept, uncropped)");
+  assert.equal(ard.image.fit, "fit");
+  assert.deepEqual([ard.image.scale, ard.image.ptX, ard.image.ptY], [1, 0, 0],
+    "arduino needs no transform under height-driven Fit");
+  assert.deepEqual([ard.image.iw, ard.image.ih], [530, 757],
+    "arduino photo uncropped (530 x 757, USB port in frame)");
+  assert.equal(ard.style.pkgColor, "Transparent", "arduino body transparent (photo is the body)");
+  { // EVERY socket lands on its lead Y: fractions are the socket
+    // centres measured on the uncropped photo (dark-core centroids,
+    // 2026-12-23); the displayed image height is the area height
+    // exactly (height-driven), so socket Y = imageY + f x imageH.
+    // Residuals after the least-squares gap fit: RMS 1.8, worst
+    // 3.8 units (plus lead-Y rounding), inside the socket radius.
+    const svg = renderSVG(ard);
+    const leadYs = Object.fromEntries(svg.match(/data-lead-y="([^"]+)"/)[1]
+      .split(",").map(e => e.split(":").map(Number)).map(([n, y]) => [n, y]));
+    const m = svg.match(/<image data-ic-image="replace"[^>]* x="([\d.-]+)" y="([\d.-]+)" width="([\d.-]+)" height="([\d.-]+)"/);
+    const [ex, ey, ew, eh] = m.slice(1).map(Number);
+    assert(Math.abs(eh - 74.6 * 84 / 2.54) < 0.06, "displayed image height = Length x k exactly");
+    assert(Math.abs(ew - eh * 530 / 757) < 0.6, "displayed image width follows the photo aspect");
+    const fy = { 1: 0.46650, 2: 0.49905, 3: 0.53413, 4: 0.56885,
+      5: 0.60232, 6: 0.63600, 7: 0.67063, 8: 0.70450,
+      9: 0.77291, 10: 0.80576, 11: 0.84062, 12: 0.87618, 13: 0.91063, 14: 0.94416,
+      15: 0.34305, 16: 0.37820, 17: 0.41161, 18: 0.44394, 19: 0.47864,
+      20: 0.51382, 21: 0.54708, 22: 0.58197, 23: 0.61547, 24: 0.64925,
+      25: 0.70350, 26: 0.73910, 27: 0.77229, 28: 0.80727, 29: 0.84202,
+      30: 0.87448, 31: 0.90901, 32: 0.94446 };
+    for (const [n, f] of Object.entries(fy))
+      assert(Math.abs(ey + f * eh - leadYs[n]) <= 5,
+        `arduino pin ${n} socket Y within 5 units of its lead Y`);
+  }
+  // image iw/ih survive JSON + codec (imageExt elements 5/6)
+  { const st = canonicalizeState({ part: "Board2", pkg: "Custom",
+      pkgCustom: { pins: 4, bodyW: 53, bodyL: 68, span: 53, pitch: 2.54,
+        lead: 0.64, type: "IMG" },
+      pins: [1,2,3,4].map(n => ({ n, rows: [[]] })), sets: [],
+      image: { data: "data:image/webp;base64,AAAA", fit: "fit", iw: 555, ih: 717 } });
+    assert.deepEqual([st.image.iw, st.image.ih], [555, 717], "iw/ih canonical");
+    const back = unpack(pack({ ...st, image: { ...st.image, link: "data:image/webp;base64,BBBB" } }));
+    assert.deepEqual([back.image.iw, back.image.ih], [555, 717],
+      "iw/ih codec round-trip (imageExt 5/6)");
+    // height-driven geometry on the synthetic state: displayed
+    // height = area height; width = areaH x iw/ih, centred
+    const svg = renderSVG({ ...st, image: { ...st.image, data: "data:image/webp;base64,AAAA" } });
+    const m = svg.match(/<image[^>]* x="([\d.-]+)" y="([\d.-]+)" width="([\d.-]+)" height="([\d.-]+)"/);
+    const [, , ew, eh] = m.slice(1).map(Number);
+    assert(Math.abs(eh - 68 * 84 / 2.54) < 0.06, "synthetic IMG Fit is height-driven");
+    assert(Math.abs(ew - eh * 555 / 717) < 0.6, "synthetic IMG Fit width from aspect");
+  }
+  // (B) gap totals: gapSet overrides, zero suppresses a built-in.
+  // Totals are in stored units {rows, mm} (gapMM); effGap converts
+  // to chart pt at a given k (pt per mm).
+  const sot = pkgById("SOT-23-3");
+  assert.deepEqual(gapMM(sot, { n: 3 }), { rows: 1, mm: 0 }, "built-in surfaces as total");
+  assert.deepEqual(gapMM(sot, { n: 3, gapSet: { rows: 0, mm: 0 } }), { rows: 0, mm: 0 },
+    "gapSet 0/0 suppresses the built-in gap");
+  assert.deepEqual(gapMM(sot, { n: 2, gapSet: { rows: 2, mm: 7 } }), { rows: 2, mm: 7 },
+    "gapSet replaces built-in + user for that pin");
+  assert.deepEqual(gapMM(sot, { n: 3, gap: { rows: 1, mm: 5 } }), { rows: 2, mm: 5 },
+    "addition model still applies without an override");
+  assert.deepEqual(effGap(sot, { n: 2, gapSet: { rows: 2, mm: 7 } }, 84 / 0.95),
+    { rows: 2, pt: 7 * (84 / 0.95) }, "effGap converts mm to pt at k = pair pitch / pitch");
+  // gapSet survives JSON (kept at 0/0) + codec slot 20
+  const gs = canonicalizeState({ part: "Q", pkg: "SOT-23-3",
+    pins: [{ n: 1, rows: [[]] }, { n: 2, rows: [[]] },
+           { n: 3, rows: [[]], gapSet: { rows: 0, pt: 0 } }], sets: [] });
+  assert.deepEqual(gs.pins[2].gapSet, { rows: 0, mm: 0 }, "gapSet 0/0 kept by canonicalize (legacy pt input)");
+  assert.deepEqual(unpack(pack(gs)).pins[2].gapSet, { rows: 0, mm: 0 },
+    "gapSet codec round-trip (slot 20)");
+  const gs2 = canonicalizeState({ part: "Q", pkg: "SOT-23-3",
+    pins: [{ n: 1, rows: [[]] }, { n: 2, rows: [[]], gapSet: { rows: 3, pt: -12 } },
+           { n: 3, rows: [[]] }], sets: [] });
+  assert.deepEqual(unpack(pack(gs2)).pins[1].gapSet, { rows: 3, mm: -12 / (84 / 0.95) },
+    "gapSet values codec round-trip (legacy pt migrated at the SOT pitch)");
+  // deleting SOT-23-3's right built-in gap moves pin 3 to the top row
+  const sotState = blankPart("SOT-23-3");
+  const leadY = s => Object.fromEntries(renderSVG(s).match(/data-lead-y="([^"]+)"/)[1]
+    .split(",").map(e => e.split(":").map(Number)).map(([n, y]) => [n, y]));
+  const before = leadY(sotState);
+  sotState.pins.find(p => p.n === 3).gapSet = { rows: 0, mm: 0 };
+  const after = leadY(sotState);
+  assert(after[3] < before[3] && after[3] === after[1],
+    "pin 3 joins the top row once its built-in gap is overridden to 0");
+  // editor presents totals everywhere (rows, drag, popup); since
+  // the 2026-12-23 duplicate simplification the rows are per-entry
+  // sequence cards (gapSeqOf/setGapSeq) whose sum is the total
+  assert(js.includes("const gapTotalOf") && js.includes("const gapSeqOf") &&
+    js.includes("gapRowEl(item.gap, item.key, item.idx, item.val)") &&
+    js.includes("seq.splice(idx, 1)"),
+    "Pins editor gap rows show + write effective totals (per-entry cards)");
+  // greyed beyond-count rows carry the inert grip too (Pin 0 rule),
+  // on pin rows and gap rows alike — identical column geometry
+  assert(js.includes("is beyond the package pin count") &&
+    js.includes("cannot be dragged here"),
+    "beyond-count rows render the greyed inert grip");
+});
+
+await test("bundle: Image Overlay is its own section (out of Package)", () => {
+  const html = fs.readFileSync(new URL("../index.html", import.meta.url), "utf8");
+  const js = editorSource();
+  const titles = [...html.matchAll(/stepNum">(\d)<\/span><span class="stepTitle">([^<]+)/g)]
+    .map(m => [m[1], m[2]]);
+  assert.deepEqual(titles, [["1", "Part"], ["2", "Package"], ["3", "Image Overlay"],
+    ["4", "Function Sets"], ["5", "Pins"], ["6", "Display"], ["7", "Share"]],
+    "numbered sections in order, Image Overlay third");
+  const pkgSec = html.slice(html.indexOf('stepTitle">Package'),
+    html.indexOf('stepTitle">Image Overlay'));
+  assert(!pkgSec.includes("imgModeSeg") && pkgSec.includes("customPkg"),
+    "Package keeps package fields only — no IC Image mode choice");
+  const imgSec = html.slice(html.indexOf('stepTitle">Image Overlay'),
+    html.indexOf('stepTitle">Function Sets'));
+  assert(imgSec.includes('id="imageCfg"') && imgSec.includes('id="imgName"') &&
+    imgSec.includes('id="imgBrowseBtn"') && imgSec.includes('id="imgRemoveBtn"') &&
+    imgSec.includes('id="imgFitSeg"') && imgSec.includes('id="imgFlipXBtn"') &&
+    imgSec.includes('id="imgFlipYBtn"') && imgSec.includes('id="imgCentreBtn"') &&
+    imgSec.includes('id="hdrImgChip"'),
+    "Overlay section: filename + Browse + x, Fit seg, title-bar Flip X/Y, summary chip");
+  assert(!html.includes("imgModeSeg") && !js.includes("data-img-mode"),
+    "Mode control removed — image mode is implicit (IC = overlay, Image type = area)");
+  assert(js.includes('"Image Overlay": "<b>Image Overlay</b>') &&
+    js.includes('syncCtl($("hdrImgChip"), { text:'),
+    "help text + chip sync for the new section");
+});
+
+await test("bundle: overlay Scale/Move rows only in Custom fit; move hint removed", () => {
+  const html = fs.readFileSync(new URL("../index.html", import.meta.url), "utf8");
+  const js = editorSource();
+  const imgSec = html.slice(html.indexOf('stepTitle">Image Overlay'),
+    html.indexOf('stepTitle">Function Sets'));
+  assert(imgSec.includes('id="imgScaleRow"') && imgSec.includes('id="imgStretchRow"') &&
+    imgSec.includes('id="imgMoveRow"'),
+    "Scale row, Stretch Y row and Move row carry ids for mode toggling");
+  assert(js.includes('syncCtl($("imgScaleRow"), { hidden: !custom })') &&
+    js.includes('syncCtl($("imgStretchRow"), { hidden: !custom })') &&
+    js.includes('syncCtl($("imgMoveRow"), { hidden: !custom })') &&
+    js.includes('const custom = im.fit === "custom"'),
+    "syncImageCfg shows Scale/Move only when fit is Custom (values stay in state)");
+  assert(!imgSec.includes("No mode to pick"),
+    "the long explanatory paragraph is gone from the section (help popup keeps it)");
+  assert(!imgSec.includes("imgMoveHint") && !js.includes("imgMoveHint") &&
+    !imgSec.includes("+X right, +Y up"),
+    "the move hint is deleted outright (Mingjie: remove the comment, let user find out)");
+});
+
+await test("bundle: header fields show ONLY for Header packages", () => {
+  const js = editorSource();
+  // Exact repro (Mingjie): Custom Header -> DIP left the header options
+  // on screen. The pkg change handler must re-sync the header section on
+  // EVERY branch, not just the header one.
+  assert(js.includes('syncCustomPkg(); syncHeaderCfg(); syncEpControls(); buildPins(); render();\n});'),
+    "pkg change handler syncs headerCfg on the non-header branch too");
+  // syncCustomPkg must convert a stale pkgCustom shape before computing
+  // isHdr: a leftover type "HDR" hid the standard grouped fields forever
+  const sync = js.slice(js.indexOf("function syncCustomPkg()"),
+    js.indexOf("function syncCustomPkg()") + 2600);
+  assert(sync.indexOf("state.pkgCustom.type !== shape") > -1 &&
+    sync.indexOf("state.pkgCustom.type !== shape") < sync.indexOf("const isHdr"),
+    "shape conversion runs before the isHdr decision in syncCustomPkg");
+  // headerCfg visibility itself stays gated on Custom + HDR + header
+  // data (plus the USB placeholder override: USB hides the groups)
+  assert(js.includes('syncCtl($("headerCfg"), { hidden: usbActive() ||') &&
+    js.includes('!(state.pkg === "Custom" && state.pkgCustom?.type === "HDR" && h) });'),
+    "headerCfg gated on Custom/HDR only");
+  // Image custom uses the standard grouped fields (not header fields):
+  // syncCustomPkg hides customPkg only for HDR, and IMG has a CP_FAMILY
+  // entry (the literal lives in data.js since audit #11 derived the
+  // rest of CP_FAMILY there from the catalogue).
+  const data = fs.readFileSync(new URL("../js/data.js", import.meta.url), "utf8");
+  assert(data.includes("IMG:{bodyW:50,bodyL:70,span:50,margin:2.5,pitch:2.54,lead:0.64}"),
+    "IMG has standard custom-package fields (Length/Width in mm, Lead/Span greyed)");
+});
+
+await test("bundle: simplified header config (squeezed row, one Pins group, derived dims)", () => {
+  const html = fs.readFileSync(new URL("../index.html", import.meta.url), "utf8");
+  const js = editorSource();
+  const css = fs.readFileSync(new URL("../css/style.css", import.meta.url), "utf8");
+  // Unified Package row (2026-12-23 taxonomy bundle): the row is a
+  // .customRow in the panel's one labelled-row grammar — the middle
+  // label span is #pkgKindLabel, the old #hdrTopLabels strip and
+  // the hdrMode rules are gone, and the Connector template is
+  // 106 / 110 / rest so "Connector" / "Pin Header" never truncate.
+  assert(html.includes('id="hdrKindSel"') && html.includes('id="pkgKindLabel"') &&
+    !html.includes('id="hdrTopLabels"') &&
+    html.includes('class="segRow customRow" id="pkgRow"') &&
+    css.includes("#pkgRow.connMode .pkgSeg{grid-template-columns:106px 110px minmax(0,1fr)}") &&
+    !css.includes(".hdrTopLabels") && !css.includes("#pkgRow.hdrMode"),
+    "unified Type/Family/Package row with labels on top");
+  // One Pins group: [1|2] x [N] count cell, Pitch, Lead Size,
+  // Numbering segmented under Pins, derived read-only line.
+  assert(html.includes('id="hdrCountCell"') && html.includes('id="hdrPerRow"') &&
+    html.includes('id="hdrLead"') && html.includes('data-hdr-numbering="odd-even"') &&
+    html.includes('id="hdrDerived"') &&
+    js.includes('"Derived from pitch — "'),
+    "Pins group = count / pitch / lead size + numbering + derived line");
+  // Removed fields: Positions, pitch preset dropdown, numbering
+  // select, Head/Slot/Strip/Post inputs, Pin 1 Marker toggle.
+  for (const id of ["hdrPositions", "hdrPin1", "hdrHead", "hdrSlot",
+                    "hdrStripW", "hdrStripH", "hdrPost"])
+    assert(!html.includes(`id="${id}"`), `removed header field ${id}`);
+  assert(!html.includes('id="hdrPitch"') && !html.includes('id="hdrNumbering"'),
+    "pitch preset dropdown + numbering select removed");
+  // Fixed vs Custom is editor state driven by the dropdown choice,
+  // derived on load from the named-variant list.
+  assert(js.includes("hdrCustomMode = !hdrMatch") &&
+    js.includes("HDR_VARIANT_KEYS.includes("),
+    "fixed/custom header mode tracking");
+  // Headers have no body: marking colour greyed, silkscreen disabled.
+  assert(js.includes('syncCtl($("marking"), { disabled: hdrFamily })') &&
+    js.includes('syncCtl(mk, { disabled: hdrFamily, on: hdrFamily, cls: "off" })') &&
+    css.includes(".colorZone.off{"),
+    "marking greyed + silkscreen disabled for headers");
+  // Pin 1 marker always on: a stored pin1:false upgrades in canon.
+  const pi = canonicalizeState(structuredClone(byPart("Raspberry Pi GPIO Pinout")));
+  pi.pkgCustom.header.pin1 = false;
+  assert.equal(canonicalizeState(pi).pkgCustom.header.pin1, true,
+    "pin1 forced true (marker always shown)");
+  // Old header keys still canonicalize (preset dims fill, pins derive).
+  const h = canonicalizeState(structuredClone(byPart("Raspberry Pi GPIO Pinout")));
+  assert.equal(h.pkgCustom.pins, 40);
+  assert.equal(h.pkgCustom.header.rows, 2);
+  assert.equal(h.pkgCustom.header.positions, 20);
+  // Pre-existing crash fixed with this bundle: pinGroups passed the
+  // 1-row header's null left-column slots through as pins and
+  // buildPins died on pin.n — the [1|2] switch needs the null guard.
+  assert(js.includes("const once = pins => pins.filter(p => p && !seen.has(p) && seen.add(p));"),
+    "pinGroups filters null side slots (1-row header left column)");
+});
+
+await test("bundle: package taxonomy — unified row, type/family layers, DFN family", () => {
+  const js = editorSource();
+  const html = fs.readFileSync(new URL("../index.html", import.meta.url), "utf8");
+  const css = fs.readFileSync(new URL("../css/style.css", import.meta.url), "utf8");
+  // DFN split (2026-12-23): DFN/WSON presets form their own family;
+  // the family list is exactly the ten preset types.
+  for (const id of ["DFN-6", "DFN-8", "DFN-10", "WSON-8"])
+    assert.equal(pkgById(id).type, "DFN", id + " reclassified DFN");
+  assert.deepEqual([...new Set(PACKAGES.map(p => p.type))].sort(),
+    ["DFN", "DIP", "LQFP", "MSOP", "QFN", "SOIC", "SOT", "SSOP", "TQFP", "TSSOP"],
+    "ten package families");
+  assert.deepEqual(PACKAGES.filter(p => p.type === "DFN").map(p => p.id),
+    ["DFN-6", "DFN-8", "DFN-10", "WSON-8"], "DFN family membership");
+  // The split is a family label only: DFN/WSON geometry (2-sided,
+  // inherent EP) is untouched, and a custom seeded from a DFN keeps
+  // the QFN shape it always took (CUSTOM_PKG_TYPES has no DFN).
+  assert.equal(pkgById("DFN-8").sides, 2, "DFN stays 2-sided");
+  assert.equal(pkgById("DFN-8").ep, "inherent", "DFN EP stays inherent");
+  assert.equal((js.match(/DFN:"QFN"/g) || []).length, 2,
+    "shape + seed maps preserve DFN -> QFN custom shape");
+  // Taxonomy layer: three branches over the untouched engine, all
+  // engine reads through engineType(); classification on load.
+  assert(js.includes("const engineType = ()") &&
+    js.includes('pkgBranch === "image" ? "Image"') &&
+    js.includes('pkgBranch === "connector" ? "Header" : pkgFamily') &&
+    js.includes('if (state.pkg === "Custom" && state.pkgCustom?.type === "IMG") pkgBranch = "image"') &&
+    js.includes('connKind = state.pkgCustom.header?.kind === "socket" ? "socket" : "header"'),
+    "branch classification on load + engineType translator");
+  // Middle select: Families for ICs (filtered Package list), Kinds
+  // for Connector (USB placeholder is row-only and disabled).
+  assert(js.includes("function fillMidSel()") &&
+    js.includes('new Option("Pin Header", "header")') &&
+    js.includes('new Option("Pin Socket", "socket")') &&
+    js.includes('new Option("USB", "usb")') &&
+    js.includes('lab.textContent = "Family"') && js.includes('lab.textContent = "Kind"'),
+    "middle select carries Family (ICs) / Kind (Connector)");
+  assert(js.includes("PACKAGES.filter(p => p.type === pkgFamily)"),
+    "Package list filtered to the chosen family");
+  assert(js.includes('new Option("Not designed yet", "")') &&
+    js.includes("sel.disabled = true"),
+    "USB package slot is a disabled placeholder");
+  // One labelled-row grammar: labels above each select, 48px row in
+  // every branch (Playwright-verified), hdrTopLabels gone.
+  assert(html.includes('class="customLabels pkgLabels" id="pkgLabels"') &&
+    html.includes('id="pkgKindLabel"') && !html.includes("hdrTopLabels") &&
+    css.includes(".pkgLabels{grid-template-columns:1fr 1fr 2fr}") &&
+    css.includes("#pkgRow.midOff .pkgSeg{grid-template-columns:1fr 2fr}"),
+    "unified labelled row, per-branch grid templates");
+});
+
+await test("bundle: gap row UI (+ sign, right-edge actions, duplicate), trailing gap, Shift+Enter, cross-side drag", () => {
+  const js = editorSource();
+  const css = fs.readFileSync(new URL("../css/style.css", import.meta.url), "utf8");
+  const rend = fs.readFileSync(new URL("../js/render.js", import.meta.url), "utf8");
+  // (1) "+" between rows and mm — built once by the shared
+  // gap-field builder as ONE combined cluster (Design 2) and
+  // placed by all three sites; the list cards put the label in
+  // the pin-number column first.
+  assert(js.includes('plus.textContent = "+"') &&
+    js.includes("parts: [lbl, seg]") &&
+    js.includes("seg.append(r.wrap, plus, m.wrap)") &&
+    js.includes("row.append(numCol, gapF.seg);"),
+    "gap displays rows + mm as one combined cluster with a visible +");
+  // (2) actions at the right edge: [duplicate] [x] in .rowTools language
+  assert(js.includes('tools.className = "rowTools gapTools"') &&
+    js.includes("tools.append(dup, rm)") &&
+    css.includes(".gapCard .gapTools{margin-left:auto") &&
+    css.includes(".gapCard .gapTools button{width:28px;height:28px"),
+    "gap actions [duplicate][x] at right edge, pin-row action style");
+  // (3) duplicate is an independent entry in the pin's OWN gap
+  // sequence (2026-12-23 simplification supersedes the original
+  // "lands on the following pin / trailing" behaviour asserted
+  // here): never the next pin's total, never the trailing gap.
+  assert(js.includes("Duplicate gap before pin") &&
+    js.includes("seq.splice(idx + 1, 0, { rows: g.rows || 0, mm: g.mm || 0 })") &&
+    js.includes("setGapSeq(pin, seq)") &&
+    !js.includes("Duplicate trailing gap below itself"),
+    "duplicate inserts an independent copy below itself in the same pin's sequence");
+  // (4) Shift+Enter in both keyboard contexts + info text
+  assert(js.includes("function addGapBelow(pinN)") &&
+    js.includes('e.key === "Enter" && e.shiftKey') &&
+    js.includes("Shift+Enter on a pin row adds a gap below it"),
+    "Shift+Enter creates a gap below (trailing on the last row), documented in Pins info");
+  // (5) cross-side drag: pin cards adopt the drop group; gap cards stay
+  assert(js.includes('if (drag.classList.contains("gapCard") && dragGrp !== cardGrp) return;') &&
+    js.includes("for (const el of bundle) el.dataset.group = destGrp;") &&
+    js.includes("function moveDragBundle(drag, bundle, destGrp, refEl)"),
+    "pin rows drag across sides (group adoption, gap bundle included — Item B); gap cards stay in-side");
+  // trailing gap model: render extends ONLY its own side's bottom
+  const bandRows = out => { const r = [...out.matchAll(
+      /<rect x="([\d.-]+)" y="([\d.-]+)" width="([\d.-]+)" height="([\d.-]+)"/g)]
+      .map(m => m.slice(1).map(Number))
+      .find(r => r[2] < 400 && r[3] >= 100 && (r[3] + 16) % 84 === 0);
+    return (r[3] + 16) / 84; };
+  const sot = canonicalizeState({ part: "X", pkg: "SOT-23-3", marking: ["X"],
+    pins: [1, 2, 3].map(n => ({ n, rows: [[{ label: "P" + n, cat: "GPIO" }]] })) });
+  assert.equal(bandRows(renderSVG(sot)), 3, "SOT-23-3 base 3 rows");
+  const trailR = structuredClone(sot); trailR.gapEnd = [null, { rows: 2, mm: 0 }];
+  assert.equal(bandRows(renderSVG(trailR)), 4,
+    "right trailing gap past the taller side = 4 rows");
+  const trailL = structuredClone(sot); trailL.gapEnd = [{ rows: 1, mm: 0 }, null];
+  assert.equal(bandRows(renderSVG(trailL)), 4, "left trailing gap = 4 rows");
+  const trailR1 = structuredClone(sot); trailR1.gapEnd = [null, { rows: 1, mm: 0 }];
+  assert.equal(bandRows(renderSVG(trailR1)), 3,
+    "right trailing gap that only levels the sides = still 3 rows");
+  const trailMm = structuredClone(sot);
+  trailMm.gapEnd = [{ rows: 0, mm: 40 / (84 / 0.95) }, null]; // = 40 pt at the SOT pitch
+  const H = out => +out.match(/<svg[^>]*height="([\d.]+)"/)[1];
+  assert(H(renderSVG(trailMm)) > H(renderSVG(sot)),
+    "mm-only trailing gap still extends the chart");
+  assert(rend.includes('state.gapEnd?.[side === "L" ? 0 : 1]'), "renderer reads gapEnd per side");
+  // gapEnd round-trips: JSON v1 + codec slot 20 (legacy pt input
+  // migrates at the SOT-23-3 pitch scale)
+  const withTrail = canonicalizeState({ ...structuredClone(sot),
+    gapEnd: [null, { rows: 2, pt: -10 }] });
+  assert.deepEqual(withTrail.gapEnd, [null, { rows: 2, mm: -10 / (84 / 0.95) }], "gapEnd canonical");
+  assert.deepEqual(parseJsonV1(jsonV1Text(withTrail)).gapEnd,
+    [null, { rows: 2, mm: -10 / (84 / 0.95) }], "gapEnd JSON round-trip");
+  assert.deepEqual(unpack(pack(withTrail)).gapEnd,
+    [null, { rows: 2, mm: -10 / (84 / 0.95) }], "gapEnd codec round-trip (slot 20)");
+  const noTrail = canonicalizeState({ ...structuredClone(sot),
+    gapEnd: [{ rows: 0, pt: 0 }, null] });
+  assert.equal(noTrail.gapEnd, undefined, "all-zero gapEnd is omitted");
+});
+
+await test("bundle: float number inputs — tolerant parse, no mid-type rewrite", () => {
+  // The parser: complete numbers parse, intermediate typing states hold.
+  for (const [t, v] of [["2.54", 2.54], ["75.7", 75.7], ["0.64", 0.64],
+      ["-40", -40], [".5", 0.5], ["+3", 3], ["0", 0], [" 2.54 ", 2.54],
+      ["1e3", 1000]])
+    assert.equal(parseNumText(t), v, "parses " + JSON.stringify(t));
+  for (const t of ["", "-", "+", ".", "2.", "-.", "abc", "1.2.3", "NaN", "Infinity"])
+    assert.equal(parseNumText(t), null, "holds " + JSON.stringify(t));
+  // The exact keystroke trails that used to mangle: every prefix of a
+  // decimal either parses to itself or holds (null) — never to a
+  // different number (2.54 -> 254, 75.7 -> 775, 0.64 -> 640).
+  const trail = s => [...s].map((_, i) => parseNumText(s.slice(0, i + 1)));
+  assert.deepEqual(trail("2.54"), [2, null, 2.5, 2.54], "pitch trail");
+  assert.deepEqual(trail("75.7"), [7, 75, null, 75.7], "body length trail");
+  assert.deepEqual(trail("0.64"), [0, null, 0.6, 0.64], "lead trail");
+  assert.deepEqual(trail("-40"), [null, -4, -40], "negative trail holds on '-'");
+  // Formatting: no FP tails in field text.
+  assert.equal(fmtNum(2.54), "2.54");
+  assert.equal(fmtNum(0.1 + 0.2), "0.3", "FP tail rounded away");
+  assert.equal(fmtNum(-40), "-40");
+  assert.equal(fmtNum(75.7), "75.7");
+  // Steppers: decimal-exact, and they start from the fallback when
+  // the text is intermediate instead of mangling it.
+  assert.equal(stepNumText("2.54", 0.05, 1), "2.59");
+  assert.equal(stepNumText("2.59", 0.05, 1), "2.64");
+  assert.equal(stepNumText("0.64", 0.01, 1), "0.65");
+  assert.equal(stepNumText("0.1", 0.1, 1), "0.2");
+  assert.equal(stepNumText("0.2", 0.1, 1), "0.3", "no 0.30000000000000004");
+  assert.equal(stepNumText("2.", 0.05, -1, 2.54), "2.49", "intermediate text steps from the model value");
+  assert.equal(stepNumText("", 5, 1, 0), "5");
+  assert.equal(stepNumText("150", 1, 1), "151");
+  // Wiring (source asserts): the shared pattern is what the fields use.
+  const app = editorSource();
+  assert(!app.includes("input.stepUp()") && !app.includes("input.stepDown()"),
+    "steppers no longer use native stepUp/stepDown");
+  assert(app.includes("stepNumText(input.value"), "numCtl steppers step the text decimal-exactly");
+  assert(app.includes("!(spec.guardFocus && document.activeElement === el)") &&
+    app.includes("{ value: v, format: fmtNum, guardFocus: true }"),
+    "the shared sync (syncCtl guardFocus) never rewrites the focused field");
+  assert(app.includes("if (v === null) return; // intermediate text: hold"),
+    "the one number-field helper holds on intermediate text");
+  assert(app.includes('bindNumField($("imgOpacity")'), "opacity is wired through the one helper");
+  assert(!app.includes('["imgOpacity","opacity",1]]'),
+    "opacity left the write-on-every-keystroke loop");
+});
+
+await test("bundle: one number-field helper for every numeric input", () => {
+  const app = editorSource();
+  // The helper exists once and owns the only parse-on-keystroke site.
+  assert(app.includes("function bindNumField(input, { get, set, step, unit, tag,"),
+    "bindNumField is defined");
+  assert.equal(app.split("parseNumText(input.value)").length - 1, 2,
+    "parseNumText on a field lives only in readNumField + the helper's input listener");
+  assert.equal(app.split("parseNumText(e.target.value)").length - 1, 0,
+    "no per-field parseNumText handlers remain");
+  // Every numeric field family is bound through it.
+  for (const id of ["cpPins", "cpBodyW", "cpBodyL", "cpSpan", "cpPitch", "cpLead",
+      "footW", "chipW", "chipH", "hdrPerRow", "hdrPitchMm", "hdrLead",
+      "imgOpacity", "imgScalePct", "imgScaleYPct", "imgPtX", "imgPtY"])
+    assert(app.includes(`"${id}"`), id + " present");
+  for (const frag of ['bindNumField($("cpPins")', 'bindNumField($("footW")',
+      'bindNumField($("hdrPerRow")', 'bindNumField($("hdrPitchMm")',
+      'bindNumField($("hdrLead")', 'bindNumField($("imgOpacity")',
+      'bindNumField($("imgScalePct")', 'bindNumField($("imgScaleYPct")', "bindNumField(inp, {",
+      "const sizeCtl = bindNumField(size, { unit: \"pt\","])
+    assert(app.includes(frag), "bound via helper: " + frag);
+  // The old per-field listener pairs are gone: numeric ids no longer
+  // carry their own addEventListener("input"/"change").
+  for (const id of ["cpPins", "cpBodyW", "cpPitch", "footW", "chipW",
+      "hdrPitchMm", "hdrLead", "imgOpacity", "imgScalePct", "imgPtX"])
+    assert(!app.includes(`$("${id}").addEventListener("input"`) &&
+           !app.includes(`$("${id}").addEventListener("change"`),
+      id + " has no hand-rolled numeric listener");
+  // Steppers step from the model value (the helper's get) when the
+  // text is intermediate, never from 0.
+  assert(app.includes("NUM_GET.get(input)?.()"),
+    "stepFieldBy uses the bound get() as its fallback");
+  assert(app.includes("stepNumText(input.value, parseFloat(input.step) || 1, dir,"),
+    "stepFieldBy passes the fallback through");
+  // Gap commit reads go through the helper's commit parse too
+  // (via the shared gap-field builder, bundle 2).
+  assert(app.includes("readMm: () => clampGapMM(m.ctl.read())") && app.includes("clampGapMM(v)"),
+    "gap fields parse through the helper");
+  assert(!app.includes("clampGapMM(parseFloat("), "no raw parseFloat gap parse remains");
+});
+
+await test("bundle: gap fields built once — one shared builder for all three sites", () => {
+  const app = editorSource();
+  // One builder, defined once; the three hand-built copies are gone.
+  assert.equal(app.split("function buildGapFields(").length - 1, 1,
+    "buildGapFields is defined exactly once");
+  assert(!app.includes("mkGapNum") && !app.includes("const mkNum"),
+    "the per-site gap field factories (mkGapNum / mkNum) are gone");
+  assert.equal(app.split("const gapF = buildGapFields({").length - 1, 3,
+    "all three sites call the shared builder (popup, gap card, trailing card)");
+  // The popup calls it in manual mode and commits through the
+  // builder's clamped read-backs; the two Pins-list cards use the
+  // change-mode callbacks.
+  assert(app.includes('events: "none",') && app.includes("const rows = gapF.readRows();") &&
+    app.includes("const mm = gapF.readMm();"),
+    "popup: events none + readRows/readMm commit");
+  assert.equal(app.split("row.append(numCol, gapF.seg);").length - 1, 2,
+    "both Pins-list cards place the number column + cluster");
+  assert.equal(app.split('numCol.className = "gapNumCol";').length - 1, 2,
+    "both Pins-list cards build the pin-number label column");
+  assert(app.includes("gapRow.append(...gapF.parts);"), "popup appends the builder's parts");
+  // Conversion, clamping and warning live only in the builder.
+  assert.equal(app.split('className = "gapWarn"').length - 1, 1,
+    "the .gapWarn warning is constructed in exactly one place");
+  assert.equal(app.split("clampGapRows(v)").length - 1, 1,
+    "the rows clamp (integer 0..99) is applied in exactly one place");
+  assert(app.includes("readRows: () => clampGapRows(r.ctl.read())") &&
+    app.includes('mk(fmtGapMM(mm || 0), mmLabel, "0.01",'),
+    "mm display (fmtGapMM, step 0.01) and the clamped reads live in the builder");
+  assert(app.includes('warn.textContent = "mm beyond ±½ pitch — convert to rows"') &&
+    app.includes("Math.abs(mm || 0) > pitchMmOf(pkgOf(state)) / 2"),
+    "the half-pitch warning threshold + text live in the builder");
+  // The builder builds on bindNumField, it does not undo it.
+  assert(app.includes("const ctl = bindNumField(inp, { events,"),
+    "gap fields are still wired through bindNumField");
+  // Every site appends the shared warning identically.
+  assert.equal(app.split("if (gapF.warn) ").length - 1, 3,
+    "all three sites append gapF.warn the same way");
+});
+
+await test("bundle: gap control — combined cluster, steppers on the unit, label in the number column", () => {
+  const app = editorSource();
+  const css = fs.readFileSync(new URL("../css/style.css", import.meta.url), "utf8");
+  // ONE combined .segCtl cluster from the single builder:
+  // [rows numCtl | "+" divider cell | mm numCtl].
+  assert(app.includes('seg.className = "segCtl gapSeg"') &&
+    app.includes("seg.append(r.wrap, plus, m.wrap)") &&
+    app.includes('plus.className = "gapPlus"'),
+    "buildGapFields assembles one .segCtl.gapSeg cluster with a + divider cell");
+  // Each half is the STANDARD unit-wrapped numCtl (bindNumField's
+  // unit option), so its steppers come from makeNumCtl — overlaid
+  // on the unit cell, never a gap-specific docked arrangement
+  // (the prototype's docked-left steppers were rejected by
+  // Mingjie: "the +/- should lay on top of unit").
+  assert(app.includes("bindNumField(inp, { events, unit,") &&
+    app.includes('"rows");') && app.includes('"mm");'),
+    "gap halves are unit-wrapped numCtls (rows / mm)");
+  assert(!css.includes(".gapSeg .arrows{left") && !css.includes("dock"),
+    "no docked-left stepper variant exists in the gap CSS");
+  // The unit cell is widened to 34px so "rows" fits beneath the
+  // steppers, and the steppers widen by the same amount — they
+  // still cover the unit exactly (the standard overlay at gap
+  // scale).
+  assert(css.includes(".gapSeg .numCtl .unit{width:34px}") &&
+    css.includes(".gapSeg .numCtl .arrows{width:34px}") &&
+    css.includes(".gapSeg .numCtl .arrows button{width:34px}"),
+    "gap unit cell 34px, steppers overlaid on it at the same 34px");
+  // The "Gap" label lives in the pin-number column at both list
+  // sites: a .gapNumCol box with .pinNum's metrics (43px column
+  // = 34px pill + 8px padding + 1px divider).
+  assert(css.includes(".gapNumCol{flex:none;width:43px"),
+    "label column box = the pin-number column's 43px");
+  assert(!css.includes("padding-left:44px"),
+    "the old past-the-column label offset is gone");
+  // The loose-field styling is gone with the loose fields.
+  assert(!css.includes(".gapCard input{") && !css.includes(".popGapRow input{"),
+    "loose gap-field CSS removed (the fields live in numCtls now)");
+  // Cluster scale per site: the standard 32px .segCtl in the
+  // popup; 28px inside the 35px gap rows.
+  assert(css.includes(".gapCard .gapSeg{height:28px}") &&
+    css.includes(".gapCard .gapSeg .numCtl{height:26px}"),
+    "gap-row cluster runs at 28px; the popup keeps the standard 32px");
+});
+
+await test("bundle: one confirm-dialog builder for both modals", () => {
+  const app = editorSource();
+  // The modal DOM is constructed in exactly one place: showConfirm.
+  assert.equal(app.split("function showConfirm(").length - 1, 1,
+    "showConfirm defined once");
+  for (const frag of ['className = "modalBack"', 'className = "modalCard"',
+    'className = "modalNote"', 'className = "modalBtns"',
+    'setAttribute("aria-modal", "true")', "cancel.focus(); // safe default"]) {
+    assert.equal(app.split(frag).length - 1, 1,
+      frag + " constructed in exactly one place (showConfirm)");
+  }
+  // Backdrop click and Esc live only in the builder.
+  assert.equal(app.split('e.key === "Escape") { e.preventDefault(); e.stopPropagation(); close(); }').length - 1, 1,
+    "Esc-to-close implemented once");
+  assert.equal(app.split('back.addEventListener("pointerdown"').length - 1, 1,
+    "backdrop-click-to-close implemented once");
+  assert(app.includes("btns.append(cancel, ok);") &&
+    app.includes('ok.className = "primary"; ok.textContent = confirmLabel;'),
+    "button order is Cancel then the primary confirm, built once");
+  // Both dialogs are thin callers with their own labels and actions.
+  assert(app.includes("function openCleanupConfirm()") &&
+    app.includes('confirmLabel: "Clean Up"') &&
+    app.includes('returnFocus: $("cleanupSetsBtn")') &&
+    app.includes("close(); buildSets(); render();"),
+    "cleanup confirm goes through showConfirm, keeps its action");
+  assert(app.includes("function openNewConfirm()") &&
+    app.includes('title: "Start a new pinout?"') &&
+    app.includes('confirmLabel: "Start New"') &&
+    app.includes('returnFocus: $("newBtn")') &&
+    app.includes("onConfirm: close => { close(); startNew(); }"),
+    "new confirm goes through showConfirm, keeps its action");
+  assert.equal(app.split("\n  showConfirm({").length - 1, 2,
+    "exactly two showConfirm call sites");
+});
+
+await test("bundle: menus on the shared popup shell (colour, Download, theme)", () => {
+  const app = editorSource();
+  const html = fs.readFileSync(new URL("../index.html", import.meta.url), "utf8");
+  const css = fs.readFileSync(new URL("../css/style.css", import.meta.url), "utf8");
+  // All three menus open through showPopup with a menuKey.
+  for (const frag of ['menuKey: "theme"', 'menuKey: "download"',
+    'menuKey: "color:" + id', 'pop.classList.add("themePopup")',
+    'pop.classList.add("downloadPopup")', 'pop.classList.add("colorPopup")']) {
+    assert(app.includes(frag), frag + " — menu built on showPopup");
+  }
+  // The hand-rolled implementations are gone.
+  for (const frag of ["positionThemeMenu", "closeThemeMenu", "colorAnchor",
+    "let colorMenu", "closeColorMenu", "closeDl", "dlMenu",
+    '$("themeMenu")', "openThemeMenu(focusCur = true) {\n  const menu"]) {
+    assert(!app.includes(frag), frag + " — hand-rolled menu code removed");
+  }
+  assert(!html.includes('id="themeMenu"') && !html.includes('id="downloadMenu"'),
+    "no static menu elements left in index.html");
+  assert(!css.includes("#themeMenu") && !css.includes("#downloadMenu"),
+    "no static menu CSS left");
+  assert(css.includes(".blockPopup.themePopup{") &&
+    css.includes(".blockPopup.downloadPopup{") &&
+    css.includes(".blockPopup.colorPopup{"),
+    "menu styling hangs off the popup shell classes");
+  // The shell gained the menu support exactly once.
+  for (const frag of ["opts.isAnchorTarget", "opts.globalEsc", "opts.liveAnchor",
+    "popupEl._prep = opts.prep", "popupEl._onClose = opts.onClose"]) {
+    assert.equal(app.split(frag).length - 1, 1,
+      frag + " implemented once in the shell");
+  }
+  assert.equal(app.split("function showPopup(").length - 1, 1,
+    "showPopup defined once");
+  // popupEl._menuKey is assigned once in showPopup and read once in
+  // positionPopup (the menu viewport cap added by the Examples
+  // phone fix) — still shell-only, never per-menu.
+  assert.equal(app.split("popupEl._menuKey").length - 1, 2,
+    "popupEl._menuKey assigned in showPopup, read in positionPopup");
+  // Menu behaviours are wired through the shell options.
+  assert(app.includes('scroll: "close"'), "colour menu closes on scroll (as before)");
+  assert(app.includes('scroll: "move"'), "theme + Download menus reposition on scroll");
+  assert(app.includes("globalEsc: true"), "Download menu keeps its global Esc close");
+  assert(app.includes('mk("dlSvgNav", "Download SVG", downloadSvg)') &&
+    app.includes('mk("dlPngNav", "Download PNG", downloadPng)'),
+    "Download items keep their ids, labels and actions");
+});
+
+await test("bundle: one dropdown species — native selects, one focus treatment", () => {
+  const app = editorSource();
+  const html = fs.readFileSync(new URL("../index.html", import.meta.url), "utf8");
+  const css = fs.readFileSync(new URL("../css/style.css", import.meta.url), "utf8");
+  // The rule: every plain-text choice dropdown in the panel is a
+  // native <select> — Package row, Image row and Share field in
+  // index.html, the font family select built in buildFontRows.
+  // orientSel (four-side rollout) is the same native species: the
+  // degree list that replaced the Rotate button.
+  for (const id of ["pkgType", "hdrKindSel", "pkg", "imgMarking",
+    "imgRotate", "imgLinkSize", "orientSel"]) {
+    assert(html.includes(`<select id="${id}"`), id + " is a native select");
+  }
+  assert(app.includes('document.createElement("select"); font.className = "fontSel"'),
+    "fontSel is a native select");
+  assert.equal(html.split("<select").length - 1, 7,
+    "index.html carries exactly the seven native selects, no hidden extras");
+  assert.equal(app.split('createElement("select")').length - 1, 1,
+    "app.js builds exactly one select element (fontSel)");
+  // The documented rich-content exceptions stay button+menu: theme
+  // (swatch + name), colour zones (dot + name), popup set picker
+  // (real set blocks in its menu).
+  assert(html.includes('id="themeSelectBtn"') && html.includes('class="colorZone"'),
+    "theme + colour-zone exceptions keep their rich buttons");
+  assert(app.includes('setBtn.className = "popSetBtn btn btn--md"') &&
+    app.includes("setBtn.innerHTML = `<span class=\"ddLabel\"></span><span class=\"ddHandle\""),
+    "popup set picker keeps the unified ddHandle button");
+  // One focus treatment on the element itself for every dropdown
+  // control, so no container/engine fallback can reopen the seam.
+  assert(css.includes("select:focus-visible,#themeSelectBtn:focus-visible,.popSetBtn:focus-visible{outline:none;box-shadow:inset 0 0 0 2px var(--accent)}"),
+    "one inset focus rule covers selects + rich dropdown buttons");
+  assert(css.includes(".colorCtl .caret:focus-visible{outline:none}"),
+    "colour caret drops the outline; its control paints the accent (:focus-within)");
+  assert(css.includes(".segCtl>select:focus-visible,.segCtl>button:focus-visible,.segCtl>input:focus-visible{outline:none;box-shadow:inset 0 0 0 2px var(--accent)}"),
+    "segmented children keep the same inset treatment (header seam rule intact)");
+});
+
+await test("bundle: one on/off control — the .tog switch everywhere", () => {
+  const app = editorSource();
+  const html = fs.readFileSync(new URL("../index.html", import.meta.url), "utf8");
+  const css = fs.readFileSync(new URL("../css/style.css", import.meta.url), "utf8");
+  // No native checkbox remains as an on/off control anywhere.
+  assert(!html.includes('type="checkbox"') && !app.includes('type="checkbox"') &&
+    !app.includes('type=\"checkbox\"'), "no checkbox inputs in html or app.js");
+  assert(!css.includes("label.check") && !css.includes(".autoPill") &&
+    !html.includes("autoPill"), "the .check and .autoPill patterns are gone");
+  // The one pattern: button.tog, role="switch", state in aria-checked,
+  // track+knob from the single .tog .sw rule keyed off aria-checked.
+  assert(css.includes("button.tog{border:none;background:transparent;cursor:pointer;padding:0;display:inline-flex;align-items:center;gap:5px"),
+    "one switch base style");
+  assert(css.includes('.tog[aria-checked="false"] .sw{background:#b9c2ca}'),
+    "off state presentation lives in the one .sw rule");
+  // Pins header: Remap + EP are the ONE deliberate exception to the
+  // .tog species — .hdrCircle icon buttons whose state is
+  // aria-pressed + .on (pins-header-icons bundle; see decisions.md).
+  // Every other on/off control remains a .tog switch (below).
+  for (const id of ["noRemapView", "epToggle"])
+    assert(html.includes(`class="hdrCircle" id="${id}"`), id + " is an icon button");
+  assert(!html.includes('id="remapCheck"') && !html.includes('id="epCheck"'),
+    "old .togWrap header wraps gone");
+  assert(app.includes('$(\"noRemapView\").setAttribute("aria-pressed", String(view === "full"))') &&
+    app.includes('{ hidden: !(ep || hasPin0), on: !!state.ep, aria: "pressed" }'),
+    "header icons sync via aria-pressed, never .checked");
+  assert(!app.includes('noRemapView").checked') && !app.includes('epToggle").checked') &&
+    !app.includes('addEventListener("change", e => {\n  state.ep'),
+    "no .checked sync or change listener remains for the header icons");
+  // Custom-package Auto: five switches, state text + aria-checked.
+  assert.equal(html.split('class="tog autoSw"').length - 1, 5, "five Auto switches");
+  for (const k of ["pitch", "lead", "bodyL", "bodyW", "span"])
+    assert(html.includes(`class="tog autoSw" data-auto-key="${k}" role="switch"`), "autoSw " + k);
+  assert(app.includes('b.querySelector(".swTxt").textContent = on ? "Auto" : "Manual"') &&
+    app.includes('syncCtl(b, { on, cls: null, aria: "checked",') &&
+    !app.includes('b.classList.toggle("manual"'), "Auto switches sync text + aria-checked");
+  // Package Width Auto: a switch in the footSeg zone, bidirectional —
+  // off freezes the effective width, on returns to Auto.
+  assert(html.includes('id="footAuto" type="button" class="tog" role="switch" aria-checked="true"'),
+    "footAuto is a switch");
+  assert(app.includes('$(\"footAuto\").setAttribute("aria-checked", String(auto))') &&
+    !css.includes("#footAuto.on{"), "footAuto state is aria-checked only");
+  assert(app.includes("const fw = +document.querySelector(\"#chart svg\")?.dataset.footW"),
+    "footAuto off freezes the effective width as Manual");
+  // Block popup dashed: built as a switch, no checkbox.
+  assert(app.includes('styleSw.className = "tog"') &&
+    app.includes('styleSw.setAttribute("aria-checked", String(dashed))'),
+    "popup Remapping (dashed) is a switch");
+  // The Layout show/hide switches are untouched canonical uses —
+  // five since Pin Numbers joined them (2026-12-24).
+  assert.equal(html.split('class="tog" data-show=').length - 1, 5, "five layout switches kept");
+  // Documented exception: the Package header Auto is a one-shot reset
+  // ACTION (no on/off state), so it stays a plain button.
+  assert(html.includes('id="cpResetAuto" data-tip="Reset All Custom Fields to Auto">Auto</button>'),
+    "cpResetAuto stays an action button (decisions.md exception)");
+});
+
+await test("bundle: one button base — the .btn base + two size variants", () => {
+  const app = editorSource();
+  const html = fs.readFileSync(new URL("../index.html", import.meta.url), "utf8");
+  const css = fs.readFileSync(new URL("../css/style.css", import.meta.url), "utf8");
+  // The one base + exactly two size variants, defined once.
+  assert(css.includes(".btn,.fileBtn{cursor:pointer;border:1px solid var(--line);border-radius:5px;"),
+    "one .btn base (shared with the .fileBtn label) carries the shared chrome");
+  assert(css.includes(".btn--sm{padding:2px 8px;font-size:12px}") &&
+    css.includes(".btn--md{height:32px;padding:0 10px;font-size:12.5px}"),
+    "two size variants: .btn--sm and .btn--md");
+  assert.equal(css.split(".btn,.fileBtn{").length - 1, 1, ".btn base defined once");
+  // Every listed small-button style rides the base.
+  assert.equal(html.split("btn btn--md navBtn").length - 1, 10,
+    "ten nav buttons on the base (Import joined the set from the Share grid)");
+  assert.equal(html.split("btn btn--sm infoBtn").length - 1, 7, "seven info buttons on the base");
+  assert.equal(html.split("btn btn--sm miniBtn").length - 1, 2, "two mini buttons on the base");
+  assert.equal(html.split('class="btn btn--sm" type="button" data-hdr-rows').length - 1, 2,
+    "both rowPick buttons on the base");
+  assert(html.includes('class="btn btn--sm" data-lpos="left"') &&
+    html.includes('class="btn btn--sm" data-lpos="right"'), "legend/spec arrow buttons on the base");
+  assert(html.includes('class="btn btn--md" id="imgBrowseBtn"') &&
+    html.includes('class="btn btn--md" id="imgRemoveBtn"'), "image file-row buttons on the base");
+  assert(app.includes('setBtn.className = "popSetBtn btn btn--md"'), "popup set button on the base");
+  // The restated chrome is gone from the class rules; only the unique
+  // geometry / shape / colour of each button remains there.
+  assert(!css.includes(".infoBtn{width:24px;height:24px;min-width:24px;border-radius:50%;border:1px solid var(--line);background:var(--card);"),
+    "infoBtn no longer restates border/background");
+  assert(!css.includes(".boldBtn{background:var(--card);color:var(--ink);border:1px solid var(--line);margin-left:2px}"),
+    "boldBtn no longer restates the surface");
+  assert(!css.includes(".rowPick>button{border:none;background:var(--card);color:var(--muted);cursor:pointer;"),
+    "rowPick buttons no longer restate background/cursor");
+  assert(!css.includes(".blockPopup .popSetBtn{background:var(--card);color:var(--ink);height:30px;"),
+    "popup set button no longer restates the surface");
+  assert(!css.includes(".imgFileRow button{height:32px;"), "file-row height comes from .btn--md");
+  assert(css.includes(".miniBtn{background:var(--btn);color:var(--btnInk);border-color:var(--btn);"),
+    "miniBtn keeps ONLY its primary fill as a class-level override");
+  // Hover shields: removing a class surface must not let the global
+  // button:hover (dark) leak onto card buttons.
+  assert(css.includes(".rowPick>button:not(.on):hover{background:var(--card)}") &&
+    css.includes(".blockPopup .popSetBtn:hover{background:var(--card)}"),
+    "card buttons keep their card hover");
+  // Documented exception: the .tog switch is the one on/off control
+  // (bundle 6), not a .btn — its base is untouched.
+  assert(css.includes("button.tog{border:none;background:transparent;cursor:pointer;padding:0;") &&
+    !html.includes("btn tog") && !html.includes("tog btn"), ".tog switches stay off the .btn base");
+});
+
+await test("bundle: mobile header wrap + popup viewport cap (phone overflow fix)", () => {
+  const css = fs.readFileSync(new URL("../css/style.css", import.meta.url), "utf8");
+  // Root cause: the compact header is nowrap with flex:none brand +
+  // flex:none .navRight (283px), a 491px minimum row. Below 600px
+  // the header wraps and the nav takes its own row — the document
+  // must never be wider than the phone viewport.
+  assert(css.includes("@media(max-width:600px){\n  header{flex-wrap:wrap;row-gap:2px}\n  .navRight{flex:1 1 100%;flex-wrap:wrap}\n}"),
+    "phone media query wraps the header and gives the nav its own full-width wrapping row");
+  // No global overflow clip was used as a substitute fix.
+  assert(!/body\{[^}]*overflow-x/.test(css) && !/html\{[^}]*overflow-x/.test(css),
+    "no overflow-x clip on html/body");
+  // The fixed-width block popup is capped to the viewport (positionPopup
+  // clamps its left edge to 8px, so width must leave that margin).
+  assert(css.includes(".blockPopup{position:fixed;z-index:50;width:330px;max-width:calc(100vw - 16px);"),
+    "block popup capped at 100vw - 16px");
+  // Desktop rules untouched: the compact header stays nowrap and the
+  // popup keeps its 330px width above the phone breakpoint.
+  assert(css.includes("header{padding:4px 12px;gap:10px;flex-wrap:nowrap}"),
+    "compact desktop header unchanged");
+});
+
+await test("item 9: block popup shrunk to its content minimum (330px)", () => {
+  const css = fs.readFileSync(new URL("../css/style.css", import.meta.url), "utf8");
+  // Mingjie 2026-12-23: "Shrink the width of the dialog." The base
+  // shell width IS the block popup's width (the one shell rule).
+  // Minimum from the widest row, measured in Playwright on the real
+  // page at 438px: the function-edit footer (Remapping 168.2 +
+  // Delete 60 + Done 54.2 + 2x8 gaps = 298.4 content) + shell
+  // padding 24 + border 2 = 324.4 -> 330 with breathing slack.
+  assert(css.includes(".blockPopup{position:fixed;z-index:50;width:330px;max-width:calc(100vw - 16px);"),
+    "block popup base width 330px, phone viewport cap kept");
+  assert(!css.includes("width:438px"), "old 438px popup width gone");
+  // Type samples keep their real sizes and the 2-row shared column
+  // grid (34 / 88 / 88 / 30 = 254 content, fits the 304 content box).
+  assert(css.includes("grid-template-columns:34px 88px 88px 30px"),
+    "type row column grid unchanged");
+  assert(css.includes(".popSample.tFunction{width:80px;height:22px"),
+    "function sample keeps its real 80x22 block size");
+  // Function Set dropdown keeps its fixed 118px; the Text field
+  // flexes into what remains (178px at 330).
+  assert(css.includes(".blockPopup .popSetWrap{flex:none;width:118px"),
+    "function set dropdown width unchanged");
+  // Sibling popups keep their OWN widths (per-popup, not the shell
+  // width): Set 288, Library/Add-Set 408, Download auto.
+  assert(css.includes(".blockPopup.setPopup{width:288px"),
+    "set popup keeps its own 288px width");
+  assert(css.includes(".blockPopup.libPopup{width:408px"),
+    "library popup keeps its own 408px width");
+  assert(css.includes(".blockPopup.downloadPopup{width:auto"),
+    "download menu keeps its auto width");
+});
+
+await test("side-group folding: viewer-preference state, chevron header, codec/chart exclusion", () => {
+  const js = editorSource();
+  const css = fs.readFileSync(new URL("../css/style.css", import.meta.url), "utf8");
+  const codec = fs.readFileSync(new URL("../js/codec.js", import.meta.url), "utf8");
+  const format = fs.readFileSync(new URL("../js/format.js", import.meta.url), "utf8");
+  // The folded set follows the pinSort viewer-preference pattern:
+  // localStorage, keyed by side key, default all expanded.
+  assert(js.includes('localStorage.getItem("pinFoldedSides")') &&
+    js.includes('localStorage.setItem("pinFoldedSides", JSON.stringify([...foldedSides]))') &&
+    js.includes("const sideFolded = key => foldedSides.has(key);") &&
+    js.includes("function setSideFolded(key, folded)"),
+    "folded sides persist as a localStorage viewer preference keyed by side");
+  // Exclusion: the fold vocabulary appears in NO serialized
+  // format — not the codec, not the JSON writer, never as part
+  // state — so a link/JSON built with groups folded is
+  // byte-identical to one built expanded, and folding never
+  // reaches the renderer (render.js untouched by the concept).
+  const render = fs.readFileSync(new URL("../js/render.js", import.meta.url), "utf8");
+  assert(!codec.includes("Folded") && !format.includes("Folded") &&
+    !render.includes("Folded") && !js.includes("state.foldedSides") &&
+    !js.includes("state.pinFolded"),
+    "fold state never enters the codec, the JSON, the part state or the renderer");
+  // Header wiring: a chevron on every named header ahead of the
+  // fixed name cell; folded rows hidden by class but kept in the
+  // DOM (the drag commits read the DOM); a drag bundle's fold
+  // class follows its destination group; adding to a folded
+  // group unfolds it; the folded header itself is a drop target.
+  assert(js.includes('foldBtn.className = "pinSideFold"') &&
+    js.includes('h.className = "pinSideHdr" + (item.folded ? " folded" : "")') &&
+    js.includes('el.classList.toggle("pinFoldedRow", sideFolded(destGrp))') &&
+    js.includes("setSideFolded(item.key, false);") &&
+    js.includes('card.classList.add("pinFoldedRow")') &&
+    css.includes(".pinFoldedRow{display:none}") &&
+    css.includes(".pinSideHdr .pinSideFold{") &&
+    css.includes(".pinSideHdr.folded .pinSideFold svg{transform:rotate(-90deg)}"),
+    "chevron header, DOM-kept hidden rows, add unfolds, bundle follows the destination fold");
+});
+
+await test("item B: cross-side pin drag (unequal split via sideOrder, gaps travel with the pin)", () => {
+  const js = editorSource();
+  // Model: a COMPLETE sideOrder override now wins on a default-split
+  // package too — that is what lets a cross-side drag keep an
+  // unequal split. DIP-14 with pin 14 moved into the Left side:
+  const dip = canonicalizeState(blankPart("DIP-14"));
+  const dipPkg = pkgById("DIP-14");
+  const dipNum = dip.pins.filter(p => p.n !== 0);
+  const unequal = [[1, 2, 14, 3], [4, 5, 6, 7, 8, 9, 10, 11, 12, 13]];
+  const sides = chartSides(dipPkg, dipNum, unequal);
+  assert.deepEqual(sides.left.map(p => p.n), unequal[0],
+    "complete override honoured on a default-split part (unequal split survives)");
+  assert.deepEqual(sides.right.map(p => p.n), unequal[1]);
+  // An INCOMPLETE override still falls through to the default split
+  // (the pre-Item-B DIP behaviour the older test pins down).
+  assert.deepEqual(chartSides(dipPkg, dipNum, [[2, 1], [3]]).left.map(p => p.n),
+    [1, 2, 3, 4, 5, 6, 7], "incomplete override ignored, default split applies");
+  // 4-sided packages: the sides are the perimeter derivation
+  // (quadSides) — left 22..28,1..7 · right 21..15,14..8 on a
+  // 28-pin part. A COMPLETE sideOrder wins there too (the
+  // unify-move bundle: quad editor groups are these left/right
+  // bands, so a quad drag writes the same override as any other
+  // package); an incomplete one falls through to the derivation.
+  const qfn = canonicalizeState(blankPart("QFN-28"));
+  const qfnNum = qfn.pins.filter(p => p.n !== 0);
+  const qfnDflt = chartSides(pkgById("QFN-28"), qfnNum);
+  assert.deepEqual(qfnDflt.left.map(p => p.n),
+    [22, 23, 24, 25, 26, 27, 28, 1, 2, 3, 4, 5, 6, 7],
+    "QFN-28 default sides are the perimeter derivation (left)");
+  assert.deepEqual(qfnDflt.right.map(p => p.n),
+    [21, 20, 19, 18, 17, 16, 15, 14, 13, 12, 11, 10, 9, 8],
+    "QFN-28 default sides are the perimeter derivation (right)");
+  const qfnMoved = chartSides(pkgById("QFN-28"), qfnNum,
+    [[1, 2], [3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28]]);
+  assert.deepEqual(qfnMoved.left.map(p => p.n), [1, 2],
+    "complete sideOrder honoured on a quad package");
+  assert.equal(chartSides(pkgById("QFN-28"), qfnNum, [[1, 2], [3]]).left.length, 14,
+    "incomplete sideOrder on a quad package falls back to the derivation");
+  // The override round-trips through canonicalize / JSON / codec on
+  // a default-split part, and the chart follows it.
+  const withOrder = canonicalizeState({ ...structuredClone(dip), sideOrder: unequal });
+  assert.deepEqual(withOrder.sideOrder, unequal, "canonical keeps the unequal override");
+  assert.deepEqual(parseJsonV1(jsonV1Text(withOrder)).sideOrder, unequal, "JSON round-trip");
+  assert.deepEqual(unpack(pack(withOrder)).sideOrder, unequal, "codec slot 16 round-trip");
+  const svg = renderSVG(withOrder);
+  assert(svg.startsWith("<svg") && !svg.includes("NaN"), "chart renders with the override");
+  assert.notEqual(svg, renderSVG(dip), "chart actually follows the cross-side partition");
+  // Commit wiring (source guards; behaviour Playwright-verified):
+  // the flat-model branch writes the override exactly when the
+  // split is unequal and clears it when a drag rebalances.
+  assert(js.includes("if (leftNs.length !== Math.ceil(draggedTotal / 2))") &&
+    js.includes("state.sideOrder = [leftNs, rightNs];") &&
+    js.includes("else delete state.sideOrder;"),
+    "commitRowDrag keeps an unequal split as sideOrder, clears it when balanced");
+  // The dragged pin's gap cards move as one bundle with it and
+  // adopt the drop group, so its gap lands on it in the new side.
+  assert(js.includes("let bundle = [drag];") &&
+    js.includes("s.dataset.gapFor === drag.dataset.n") &&
+    js.includes("const destFlipped = sideDisplayFlipped(") &&
+    js.includes("bundle = destFlipped ? [drag, ...gaps.reverse()] : [...gaps, drag];") &&
+    js.includes("for (const el of bundle) el.dataset.group = destGrp;") &&
+    js.includes("if (bundle.includes(card)) return;"),
+    "dragover moves the pin's gap cards with it, ordered for the destination display, group adoption for the whole bundle");
+});
+
+await test("bundle: Library panel on the shared popup shell, viewport-clamped (Phase 2)", () => {
+  const html = fs.readFileSync(new URL("../index.html", import.meta.url), "utf8");
+  const css = fs.readFileSync(new URL("../css/style.css", import.meta.url), "utf8");
+  const js = editorSource();
+  // Root cause (carried from the old Examples menu): a static element
+  // positioned at right:0 of the #examples span landed off-screen on
+  // a phone. The Library panel is built through the shell instead.
+  assert(!html.includes('id="examplesMenu"') && !js.includes('$(\"examplesMenu\")') &&
+    !css.includes("#examplesMenu{"), "static #examplesMenu element and rules gone");
+  // Built through the one shell, like Download/theme/colour.
+  assert(js.includes("function openLibraryPanel()") &&
+    js.includes('menuKey: "library", align: "right", liveAnchor: true, gap: 6') &&
+    js.includes("popupEl._gap = opts.gap ?? null") &&
+    js.includes('pop.classList.add("libraryPopup")') &&
+    js.includes('if (popupEl?._menuKey === "library") closePopup();'),
+    "Library opens via showPopup with menuKey library, toggles on its anchor");
+  assert(js.includes('b.textContent = `${c.part} \\u00b7 ${c.pkg}`') &&
+    js.includes('c.layer === "Verified" ? " \\u00b7 Verified" : ""'),
+    "part rows read part \u00b7 pkg, Verified tag iff layer is Verified");
+  assert(js.includes('board: "Dev Boards"') && js.includes('"Multi-vendor"') &&
+    js.includes('"Generic"') && js.includes("sortLast: (c.vendor"),
+    "plan labels: Dev Boards; generic reads Generic in category view, Multi-vendor (last) in vendor view");
+  assert(js.includes('localStorage.getItem("libGroupBy")') &&
+    js.includes('localStorage.setItem("libGroupBy", mode)') &&
+    js.includes("const libOpen = new Set()"),
+    "grouping persists in localStorage; tree collapsed by default");
+  assert(!html.includes('id="browseLibrary"') && !js.includes('$("browseLibrary")'),
+    "Share-step Browse Library button and popup gone — one library surface");
+  // Shell clamp, once, for every menu popup: width/height capped to
+  // the viewport minus the 8px margins, internal scroll when capped,
+  // and positionPopup's final top clamp.
+  assert(js.includes('if (popupEl._menuKey) {') &&
+    js.includes('popupEl.style.maxWidth = (innerWidth - 16) + "px";') &&
+    js.includes('popupEl.style.overflowY = "auto";') &&
+    js.includes("Math.min(\n    chosenTop, innerHeight - h - 8)"),
+    "positionPopup caps every menu to the viewport and clamps its top");
+  assert(css.includes(".blockPopup.libraryPopup{font-size:12px;width:320px;max-width:calc(100vw - 16px);max-height:calc(100vh - 16px);overflow-y:auto;"),
+    "library popup viewport-capped with internal scroll");
+  assert(css.includes(".libModeBtn{width:28px;height:28px;"), "two-icon grouping switch is 28x28");
+  assert(css.includes(".libBrowse button{text-align:left;background:transparent;color:var(--ink)"),
+    "tree buttons ink-coloured");
+});
+
+await test("bundle: unified nav — U3 centred stacked brand + U4 overlay menu on phone", () => {
+  const css = fs.readFileSync(new URL("../css/style.css", import.meta.url), "utf8");
+  const html = fs.readFileSync(new URL("../index.html", import.meta.url), "utf8");
+  const app = editorSource();
+  // Approved prototypes (Mingjie 2026-12-23): ONE element order at
+  // every width and mode (brand -> titleSpec -> actions, the DOM
+  // order); narrow shows the U3 stacked brand (PINOUT over Atlas,
+  // centred) and hides the actions behind the U4 menu button,
+  // which opens them as a popup-shell overlay (the in-flow row
+  // shipped first was replaced the same day: it shifted the chart).
+  const block = `@media(max-width:600px){
+  header{padding:4px 8px;gap:6px;row-gap:4px;position:relative}
+  .brand{order:1}
+  #brandMark{display:none}
+  #brandMarkStacked{display:flex}
+  .navDiv{display:none}
+  .titleSpec{order:2;flex:1 1 0;min-width:0}
+  #navMenuBtn{order:3;display:inline-flex;align-items:center;justify-content:center;width:38px;height:38px;min-width:38px;padding:0}
+  header .navRight{display:none}
+  button.navBtn{min-width:30px;padding:0 5px}
+  button.navLabel{padding:0 7px}
+  .navSep{display:none}
+  .navSpec{display:block}
+  #query{position:absolute;top:calc(100% + 6px);left:8px;right:8px;width:auto;`;
+  assert(css.includes(block), "unified phone header block present verbatim after the existing 600px header block");
+  assert(css.indexOf(block) > css.indexOf(".navRight{flex:1 1 100%;flex-wrap:wrap}"),
+    "unified phone block comes after (and so overrides) the earlier wrap block");
+  // Wide: the stacked mark and the menu button never appear; the
+  // one-line brand is the only mark.
+  assert(css.includes("#brandMarkStacked{display:none}") && css.includes("#navMenuBtn{display:none}"),
+    "stacked brand + menu button hidden outside the <=600px query");
+  // Spec line on phone: the <=820px hide stays for tablets, the
+  // later <=600px display:block wins on phones.
+  assert(css.includes("@media(max-width:820px){\n  .navSpec{display:none}") &&
+    css.indexOf(".navSpec{display:block}") > css.indexOf(".navSpec{display:none}"),
+    "navSpec hidden <=820px but restored on phone by the later rule");
+  // Search opened drops below the header as a full-width overlay.
+  assert(css.includes("border-radius:8px;box-shadow:0 10px 30px var(--shadow)}"),
+    "search overlay styling present");
+  // Desktop header untouched: base rules byte-identical.
+  assert(css.includes("header{padding:4px 12px;gap:10px;flex-wrap:nowrap}") &&
+    css.includes("button.navBtn{height:34px;min-width:34px;padding:0 7px;") &&
+    css.includes("button.navLabel{font-weight:600;padding:0 9px}"),
+    "desktop header rules unchanged (all narrow rules are inside the <=600px query)");
+  // HTML: stacked-mark span beside the one-line mark, menu button
+  // between titleSpec and the nav it controls, collapsed by default.
+  assert(html.includes('<span id="brandMark" aria-hidden="true"></span><span id="brandMarkStacked" aria-hidden="true"></span>'),
+    "stacked brand span sits inside .brand next to the one-line mark");
+  assert(html.includes('id="navMenuBtn"') && html.includes('aria-expanded="false"') &&
+    html.includes('aria-controls="navRight"') && html.includes('<nav class="navRight" id="navRight"'),
+    "menu button present, collapsed, wired to #navRight");
+  assert(html.indexOf('id="navMenuBtn"') > html.indexOf('class="titleSpec"') &&
+    html.indexOf('id="navMenuBtn"') < html.indexOf('id="navRight"'),
+    "DOM order is brand -> titleSpec -> menu -> actions at every width");
+  // JS: both marks rendered from brand.js; the menu is a view-only
+  // popup-shell overlay — the real #navRight moves into the popup
+  // and returns to the header on close.
+  assert(app.includes('brandStackedGroup(1, 0, fs, { ink: "currentColor", hole: "var(--card)" })') &&
+    app.includes('$("brandMarkStacked").innerHTML'), "stacked lockup rendered into the narrow span");
+  assert(app.includes('menuKey: "navMenu", align: "right", liveAnchor: true, gap: 6,') &&
+    app.includes('pop.classList.add("navMenuPopup")') &&
+    app.includes("pop.appendChild(navRight)") &&
+    app.includes("header.appendChild(navRight)"),
+    "menu button opens #navRight in the popup shell and restores it on close");
+  assert(app.includes('popupEl?._menuKey === "navMenu" ? closePopup() : openNavMenu()'),
+    "menu button toggles the overlay through the shell");
+  assert(app.includes("e.composedPath().find(n => n instanceof HTMLButtonElement)"),
+    "delegated close finds the clicked button via composedPath (innerHTML-replacing buttons)");
+  assert(app.includes("header.appendChild(q); searchParked = true;") &&
+    app.includes("highlightWrap.appendChild(q)") && app.includes("const unparkSearch"),
+    "Highlight parks the search field as a header child and re-fires (in-popup open cannot survive the close)");
+  assert(app.includes('popupEl?.contains($("examples")) ? $("navMenuBtn") : $("examples")') &&
+    app.includes('popupEl?.contains(dlBtn) ? $("navMenuBtn") : dlBtn'),
+    "Examples / Download fall back to the menu-button anchor from inside the overlay");
+  assert(app.includes('matchMedia("(max-width:600px)")') &&
+    !app.includes("navOpen") && !css.includes("navOpen"),
+    "breakpoint cross closes the menu; the in-flow navOpen mechanism is gone");
+  // Popup chrome: the download menu's species, plus the row rule
+  // that keeps the moved nav a single flex row inside the panel.
+  assert(css.includes(".blockPopup.navMenuPopup{width:auto;border-radius:10px;") &&
+    css.includes(".navMenuPopup .navRight{display:flex;align-items:center;gap:2px;flex:none;flex-wrap:nowrap}"),
+    "nav menu popup chrome + in-panel row rule present");
+  // The menu is view behaviour only: no codec/format/data trace.
+  for (const f of ["../js/codec.js", "../js/format.js", "../js/data.js"]) {
+    const src = fs.readFileSync(new URL(f, import.meta.url), "utf8");
+    assert(!src.includes("navMenu") && !src.includes("navMenuBtn"), f + " carries no menu state");
+  }
+  // Stacked geometry: Atlas centred under PINOUT — the Atlas run's
+  // first letter x = (PINOUT em - Atlas em) / 2 * fs from the PINOUT
+  // run's start, and the stack is 2fs + 1.6 tall.
+  const g = brandStackedGroup(0, 0, 10, {});
+  const xs = [...g.matchAll(/<text x="([\d.-]+)"/g)].map(m => +m[1]);
+  assert.equal(xs.length, 9, "stacked mark has 4 PINOUT + 5 Atlas letters");
+  assert.equal(xs[0], 0, "PINOUT starts at the block's left edge");
+  assert(Math.abs(xs[4] - (BRAND_PINOUT_EM - BRAND_ATLAS_EM) * 10 / 2) < 0.06,
+    "Atlas centred: first Atlas letter at half the width difference");
+  assert(Math.abs(brandStackW(13.7) - 59.4) < 0.1 && Math.abs(brandStackH(13.7) - 29) < 0.001,
+    "at the shipped fs the block is the prototype's 59.4 x 29");
+  // The one-line brandGroup output is unchanged by the refactor.
+  assert(brandGroup(0, 0, 10, {}).includes('data-brand-mark="1"'), "one-line group keeps its marker");
+});
+
+await test("item E: overlay control refinements — shared row spacing, Centre in Move row, slider steppers", () => {
+  const html = fs.readFileSync(new URL("../index.html", import.meta.url), "utf8");
+  const css = fs.readFileSync(new URL("../css/style.css", import.meta.url), "utf8");
+  const app = editorSource();
+  const imgSec = html.slice(html.indexOf('stepTitle">Image Overlay'),
+    html.indexOf('stepTitle">Function Sets'));
+  const summary = imgSec.slice(0, imgSec.indexOf("</summary>"));
+  // 1. ONE shared spacing value: --rowGap 10px drives the section
+  // direct-child margin AND the nested row stacks (overlay, header
+  // config, custom package) — no overlay-only spacing rule.
+  assert(css.includes(":root{--ctlMax:448px;--rowGap:10px}") &&
+    css.includes("details.step>*:not(summary){margin:0 0 var(--rowGap)!important}") &&
+    css.includes("#imageCfg,#imgControls,#headerCfg{display:flex;flex-direction:column;gap:var(--rowGap)}") &&
+    css.includes("#customPkg{display:flex;flex-direction:column;gap:var(--rowGap)}"),
+    "shared --rowGap:10px for section children + every nested control-row stack");
+  // 2. Centre is part of the Move control: inside the Move row,
+  // gone from the title bar; Flip X / Flip Y stay in the title bar.
+  assert(!summary.includes("imgCentreBtn") &&
+    summary.includes('id="imgFlipXBtn"') && summary.includes('id="imgFlipYBtn"'),
+    "title bar keeps Flip X / Flip Y only — Centre is gone from it");
+  const moveRow = imgSec.slice(imgSec.indexOf('id="imgMoveRow"'),
+    imgSec.indexOf('id="imgScaleRow"'));
+  assert(moveRow.includes('id="imgCentreBtn"') && moveRow.includes('id="imgPtX"') &&
+    moveRow.includes('id="imgPtY"') && moveRow.includes("imgMoveWrap"),
+    "Centre button sits in the Move row beside the X/Y fields");
+  assert(app.includes('$("imgCentreBtn").addEventListener("click"') &&
+    app.includes("offsetX: 0, offsetY: 0, ptX: 0, ptY: 0 }); });"),
+    "Centre still resets Move to 0 (scale / stretch kept)");
+  // 3. Fine steppers: one reusable pattern, − / + at both ends of
+  // the Scale AND Stretch Y sliders, stepping exactly 1 percent.
+  for (const id of ["imgScaleMinus", "imgScalePlus", "imgScaleYMinus", "imgScaleYPlus"])
+    assert(imgSec.includes(`id="${id}"`) && imgSec.includes('class="sliderStep"'),
+      `stepper ${id} present with the shared .sliderStep pattern`);
+  const scaleRow = imgSec.slice(imgSec.indexOf('id="imgScaleRow"'), imgSec.indexOf('id="imgStretchRow"'));
+  assert(scaleRow.indexOf("imgScaleMinus") < scaleRow.indexOf("imgScaleRange") &&
+    scaleRow.indexOf("imgScaleRange") < scaleRow.indexOf("imgScalePlus"),
+    "Scale steppers flank the slider (left −, right +)");
+  assert.equal(app.split("function bindPctSteppers(").length - 1, 1,
+    "bindPctSteppers is defined exactly once (one reusable pattern)");
+  assert(app.includes('bindPctSteppers("imgScaleMinus", "imgScalePlus"') &&
+    app.includes('bindPctSteppers("imgScaleYMinus", "imgScaleYPlus"') &&
+    app.includes("function bindPctSteppers(minusId, plusId, get, set, min = 10, max = 400)") &&
+    app.includes("Math.min(max, Math.max(min, Math.round((cur + dir) * 10) / 10))"),
+    "both sliders use the shared stepper helper, 1-percent step, 10..400 default clamp");
+});
+
+await test("bundle: overlay opacity control set + Move-row cleanup (Mingjie 2026-12-23)", () => {
+  const html = fs.readFileSync(new URL("../index.html", import.meta.url), "utf8");
+  const css = fs.readFileSync(new URL("../css/style.css", import.meta.url), "utf8");
+  const app = editorSource();
+  const imgSec = html.slice(html.indexOf('stepTitle">Image Overlay'),
+    html.indexOf('stepTitle">Function Sets'));
+  // 1. Opacity has the SAME control set as Scale / Stretch Y:
+  // − / slider / + / % field, in that order, in an .imgScaleWrap.
+  const opRow = imgSec.slice(imgSec.indexOf('id="imgOpacityRow"'));
+  assert(opRow.includes("imgScaleWrap") &&
+    opRow.indexOf("imgOpacityMinus") < opRow.indexOf("imgOpacityRange") &&
+    opRow.indexOf("imgOpacityRange") < opRow.indexOf("imgOpacityPlus") &&
+    opRow.indexOf("imgOpacityPlus") < opRow.indexOf('id="imgOpacity"'),
+    "Opacity row: steppers flank the slider, % field last (the Scale pattern)");
+  assert(opRow.includes('id="imgOpacityRange" type="range" min="0" max="100" step="1"') &&
+    opRow.includes('id="imgOpacity" type="number" min="0" max="100" step="1"'),
+    "Opacity slider and field are integer percent, 0..100");
+  assert(app.includes('bindNumField($("imgOpacity"), { unit: "%"') &&
+    app.includes('$("imgOpacityRange").addEventListener("input"') &&
+    app.includes('bindPctSteppers("imgOpacityMinus", "imgOpacityPlus"') &&
+    app.includes('updateImage({ opacity: v / 100 }), 0, 100);') &&
+    app.includes('syncCtl($("imgOpacityRange"), { value: Math.round((im.opacity ?? 1) * 100) }'),
+    "opacity field / slider / steppers all wired on the shared patterns, model stays 0..1, steppers clamp 0..100");
+  // 2. Move unit appears exactly once: in the fields (the helper's
+  // pt suffix); the column headers are plain X / Y.
+  assert(imgSec.includes("<span>X</span><span>Y</span>") &&
+    !imgSec.includes("<span>X (pt)</span>") && !imgSec.includes("<span>Y (pt)</span>") &&
+    app.includes('bindNumField($(id), { unit: "pt"'),
+    "Move headers read X / Y; the pt unit lives in the fields only");
+  // 3. The hint under Move is gone from markup, script and style.
+  assert(!html.includes("imgMoveHint") && !app.includes("imgMoveHint") &&
+    !css.includes("imgMoveHint") && !html.includes("+X right, +Y up"),
+    "no move hint anywhere (Mingjie: let user find out)");
+  // 4. Cluster order: Marking, Move, Scale, Stretch Y, Opacity.
+  const order = ['id="imgMarking"', 'id="imgMoveRow"', 'id="imgScaleRow"',
+    'id="imgStretchRow"', 'id="imgOpacityRow"'].map(s => imgSec.indexOf(s));
+  assert(order.every(i => i > -1) &&
+    order.every((v, i) => i === 0 || v > order[i - 1]),
+    "section order: Marking < Move < Scale < Stretch Y < Opacity");
+});
+
+await test("bundle: unify-move — one Pins-editor row-move model for every package", () => {
+  const data = fs.readFileSync(new URL("../js/model.js", import.meta.url), "utf8");
+  const render = fs.readFileSync(new URL("../js/render.js", import.meta.url), "utf8");
+  const app = editorSource();
+  const css = fs.readFileSync(new URL("../css/style.css", import.meta.url), "utf8");
+  // One side model: quadSides is the single perimeter derivation,
+  // chartSides routes quad packages to it and honours a complete
+  // sideOrder on them (no sides!==4 carve-out remains anywhere).
+  assert(data.includes("export function quadSides(pkg, numbered)") &&
+    data.includes("if (pkg.sides === 4) return quadSides(pkg, numbered);") &&
+    !data.includes("pkg.sides !== 4"),
+    "chartSides: quad derivation + complete-override, no quad carve-out");
+  // Editor grouping: editorSides never returns null — every
+  // package groups into the chart's Left/Right sides.
+  assert(render.includes("export function editorSides(state)") &&
+    !render.includes("return null;\n  const numbered = activePins(state)"),
+    "editorSides groups every package (no ungrouped fallback)");
+  assert(!render.includes('["QFN", "QFP"].includes(pkg.id)) return null'),
+    "editorSides quad exclusion gone");
+  // The chart's quad branch consumes chartSides' sequences and
+  // only inserts the Pin 0 centre row (no private re-derivation).
+  assert(!render.includes("const seq = (a, b)"),
+    "renderSVG no longer re-derives the quad sequences inline");
+  // Commit: quad drags write sideOrder (and clear it back at the
+  // derived order); the flat-model and pkgDefinedSides branches
+  // are untouched for the families that already used them.
+  assert(app.includes('} else if (pkgOf(state)?.sides === 4) {') &&
+    app.includes("const dflt = chartSides(pkgOf(state), act);"),
+    "commitRowDrag: quad branch writes/clears sideOrder against the derivation");
+  // A quad part with a complete sideOrder renders FOLLOWING it:
+  // swapping two left-band pins changes the chart, and the
+  // override round-trips through canonicalize/JSON/codec.
+  // sideOrder is the two-band (diamond) override — at the square
+  // steps the editor writes sideOrder4 instead — so this block
+  // pins the classic diamond step (orient 1 since the rotation
+  // fix; the override applies at k = 0, as it did at the old
+  // orient 3).
+  const qfn = canonicalizeState(blankPart("QFN-28"));
+  qfn.orient = 1;
+  const swapped = [[23, 22, 24, 25, 26, 27, 28, 1, 2, 3, 4, 5, 6, 7],
+                   [21, 20, 19, 18, 17, 16, 15, 14, 13, 12, 11, 10, 9, 8]];
+  const withOrder = canonicalizeState({ ...structuredClone(qfn), sideOrder: swapped });
+  withOrder.orient = 1;
+  assert.deepEqual(withOrder.sideOrder, swapped, "canonical keeps a quad override");
+  assert.deepEqual(parseJsonV1(jsonV1Text(withOrder)).sideOrder, swapped, "quad override JSON round-trip");
+  assert.deepEqual(unpack(pack(withOrder)).sideOrder, swapped, "quad override codec round-trip");
+  assert.notEqual(renderSVG(withOrder), renderSVG(qfn),
+    "chart follows a quad sideOrder (drag is visible on the chart)");
+  // Row geometry: one construction for every family — 8px left
+  // inset on pin rows, uniform 22px function chips, no top
+  // padding on the number column. Vertical alignment: the
+  // unify-move top anchor (flex-start rows/wrap) was replaced
+  // 2026-12-23 by the centring construction — the 28px row unit
+  // top-anchored the 22px pill/blocks 3.5px high (Mingjie:
+  // "the func block and pin field are not vertically
+  // centered"); the fnRow and the wrap now centre their
+  // children and the number column centres its pill.
+  assert(css.includes(".pinCard{padding-left:8px}") &&
+    css.includes(".pinNum{padding-top:0;justify-content:center}") &&
+    css.includes(".fnRow{align-items:center}") &&
+    css.includes(".funcWrap{align-items:center}") &&
+    css.includes(".pinRows .fnRow .funcWrap .fnChip{height:22px;min-height:22px}"),
+    "pin row geometry: left inset + pill alignment construction");
+});
+
+await test("bundle: Pins rows vertical centring + gap cluster width (Mingjie 2026-12-23)", async () => {
+  // Mingjie (screenshot of the Pins editor): "the func block
+  // and pin field are not vertically centered, fix it" and the
+  // Gap control "should not stretch as wide as the column, make
+  // it shorter, and add some space on left". Measured root
+  // cause (real page, ESP32): the row unit is 28px (fnRow
+  // minimum / row tools) while the pill and function chips are
+  // 22px and the badge column 26px — the top-anchor
+  // construction (flex-start rows and wrap, number column
+  // stacking from its top, grip glyph on a 6px top padding)
+  // parked them high by half the slack: pill/blocks/comments
+  // −3.5px, badges −1.5px, grip glyph ≈−2px vs the row centre.
+  // The fix centres by construction (asserted in the
+  // unify-move test above); here: the grip joins the same
+  // construction and the gap cluster sizes to its content.
+  const css = fs.readFileSync(new URL("../css/style.css", import.meta.url), "utf8");
+  assert(css.includes("display:flex;align-items:center") &&
+    !css.includes(".pinGrip{cursor:grab;color:var(--muted);font-size:13px;line-height:1;padding:6px"),
+    "grip glyph centred by flex alignment, no top-padding anchor");
+  // Gap cluster in a gap card: content-sized fixed columns
+  // (rows 2 digits / mm signed 2-decimal, each + its 34px unit
+  // cell, the 22px + divider between) instead of flex:1
+  // stretch, starting at the pin rows' function-block edge
+  // (70px from the number column's divider). The popup sites
+  // keep the stretching base .gapSeg rule.
+  assert(css.includes(".gapCard .gapSeg{flex:0 1 auto;margin-left:70px;") &&
+    css.includes("grid-template-columns:minmax(0,76px) 22px minmax(0,100px)}") &&
+    css.includes(".gapSeg{grid-template-columns:minmax(0,1fr) 22px minmax(0,1.2fr);"),
+    "gap cluster: content width + block-edge left space in cards, stretch kept in popups");
+});
+
+await test("bundle: pins header icons — sort toggle (123 / Sides) + Remap/EP icon toggles", () => {
+  const app = editorSource();
+  const html = fs.readFileSync(new URL("../index.html", import.meta.url), "utf8");
+  const css = fs.readFileSync(new URL("../css/style.css", import.meta.url), "utf8");
+  // --- the sort toggle: one pill, glyph + the current order's mark.
+  assert(html.includes('id="pinSortBtn" class="pinSortBtn"'),
+    "sort toggle sits in the Pins header");
+  assert(app.includes("const PIN_SORT_GLYPH = {") &&
+    app.includes('`<span>${num ? "123" : "Sides"}</span>`'),
+    "face = glyph + the order's mark (123 / Sides), never icon-only");
+  assert(app.includes('btn.setAttribute("aria-pressed", String(num))') &&
+    app.includes('num ? "by pin number" : "grouped by side, top to down"'),
+    "aria-pressed marks Number; tooltip names the current order + the tap");
+  assert(css.includes(".hdrOpts .pinSortBtn{"), "pill styling in the header species");
+  // Viewer preference only: localStorage pinSort in try/catch (the
+  // openSection / panelW pattern); the word pinSort exists nowhere
+  // in the state pipeline or the renderer, so it can never leak
+  // into state, the JSON or a share link.
+  assert(app.includes('localStorage.getItem("pinSort")') &&
+    app.includes('localStorage.setItem("pinSort", pinSort)'),
+    "pinSort persists as a viewer preference");
+  for (const f of ["data", "format", "codec", "render"]) {
+    const src = fs.readFileSync(new URL(`../js/${f}.js`, import.meta.url), "utf8");
+    assert(!src.includes("pinSort"), `pinSort never enters js/${f}.js (state/codec/render)`);
+  }
+  // --- the two orders, on the real side model the editor consumes
+  // (editorSides -> pinGroups). L/R IS this grouped band view.
+  const seq = st => { const s = editorSides(st);
+    return { L: s.left.map(p => p.n), R: s.right.map(p => p.n) }; };
+  const ch592 = canonicalizeState(structuredClone(byPart("CH592F")));
+  assert.deepEqual(seq(ch592), { L: [22,23,24,25,26,27,28,1,2,3,4,5,6,7],
+    R: [21,20,19,18,17,16,15,14,13,12,11,10,9,8] },
+    "Sides (CH592F): band order — Left 22-28 then 1-7, Right mirrored");
+  const lm358 = canonicalizeState(structuredClone(byPart("LM358")));
+  assert.deepEqual(seq(lm358), { L: [1,2,3,4], R: [8,7,6,5] },
+    "Sides (LM358): Left 1-4, Right mirrored 8-5");
+  const pi = canonicalizeState(structuredClone(byPart("Raspberry Pi GPIO Pinout")));
+  const piSeq = seq(pi);
+  assert.deepEqual(piSeq.L, Array.from({ length: 20 }, (_, i) => 2 * i + 1),
+    "Sides (Pi): odd column ascending");
+  assert.deepEqual(piSeq.R, Array.from({ length: 20 }, (_, i) => 2 * i + 2),
+    "Sides (Pi): even column ascending");
+  // Number order = the app's transform over the same groups: merge
+  // copies (flatMap) and sort ascending by n. Pin 0 is rendered
+  // ahead of the list by buildPins and never joins the sequence.
+  assert(app.includes("pinGroups().flatMap(g => g.pins)") &&
+    app.includes(".sort((a, b) => a.n - b.n)"),
+    "Number view merges copies of the groups and sorts by n");
+  for (const [st, n] of [[ch592, 28], [lm358, 8], [pi, 40]]) {
+    const before = seq(st);
+    const merged = [...before.L, ...before.R].sort((a, b) => a - b);
+    assert.deepEqual(merged, Array.from({ length: n }, (_, i) => i + 1),
+      `Number view: one ungrouped list 1-${n}`);
+    assert.deepEqual(seq(st), before,
+      "non-mutation: the band order survives the merge+sort");
+  }
+  // rightOrder applies only in Sides order: the flip lives in the grouped
+  // branch of displayGroups; the Number branch never consults it.
+  assert(app.includes("function displayGroups()") &&
+    app.includes('return pinGroups().map(g => !sideDisplayFlipped(g.pins, g.key)'),
+    "right-side flip is L/R-only");
+  // Grips: pin rows and gap cards arm only for L/R rows outside
+  // Number mode; the trailing gap renders its inert grip when sorted.
+  assert(app.includes('(item.key === "L" || item.key === "R") && !pinSortSorted()'),
+    "pin-row grips inert in Number mode");
+  assert(app.includes('(key === "L" || key === "R") && !pinSortSorted()'),
+    "gap-card grips inert in Number mode");
+  assert(app.includes("Trailing gap cannot be dragged in numeric order"),
+    "trailing-gap grip inert in Number mode");
+  // Number mode hides the grips outright (Mingjie 2026-12-23):
+  // one mode class on the wrap, one CSS rule — no per-card
+  // conditionals, and L/R grip geometry untouched.
+  assert(app.includes('wrap.classList.toggle("pinsNumber", pinSortSorted())'),
+    "Number mode: one mode class on the pinBuilder wrap");
+  assert(css.includes("#pinBuilder.pinsNumber .pinGrip{display:none}"),
+    "Number mode: grips hidden by one CSS rule");
+  // --- Remap / EP icon faces (glyphs per the prototype NOTE).
+  assert(html.includes('<path d="M4 7h12.5"/><path d="M13.8 4.3 16.5 7l-2.7 2.7"/>'),
+    "Remap glyph: two opposing swap arrows");
+  assert(html.includes('<path d="M9.25 3.9v2.6M14.75 3.9v2.6M9.25 17.5v2.6M14.75 17.5v2.6M3.9 9.25h2.6M3.9 14.75h2.6M17.5 9.25h2.6M17.5 14.75h2.6"/><rect x="6.5" y="6.5" width="11" height="11" rx="1.5"/><rect x="9.7" y="9.7" width="4.6" height="4.6" fill="currentColor" stroke="none"/>'),
+    "EP glyph: 2 lead ticks per side + package outline + filled centre pad");
+  assert(app.includes('$("noRemapView").classList.toggle("on", view === "full")') &&
+    app.includes('syncCtl($("epToggle"),'),
+    "icon state = .on + aria-pressed (the hdrCircle treatment; EP via the one sync mechanism)");
+  assert(app.includes('{ hidden: !(ep || hasPin0), on: !!state.ep, aria: "pressed" }'),
+    "EP icon hides itself (no wrap span) when there is nothing to show");
+  assert(app.includes('state.ep = $("epToggle").getAttribute("aria-pressed") !== "true";'),
+    "EP click handler reads aria-pressed");
+});
+
+await test("bundle: mobile popups — ears pointer-only, actions in the one popup, strict centring, 350 floor", () => {
+  const app = editorSource();
+  const css = fs.readFileSync(new URL("../css/style.css", import.meta.url), "utf8");
+  // A. Root cause: the hover:none rule forced EVERY badge's ears
+  // to display:flex permanently on any phone (present since before
+  // the 2026-12-23 queue run — not a regression). Badge ears are
+  // now a hover-capable-pointer affordance only; function-block
+  // touch zones (.stripBlock) keep their always-shown design.
+  assert(css.includes("@media(hover:none){.stripBlock .blkZone{display:flex}}"),
+    "hover:none shows function-block zones only — badge ears removed from it");
+  assert(!css.includes(",.badgeEars .blkZone{display:flex}"),
+    "badge ears are never forced on by the hover:none rule");
+  assert(css.includes("@media(hover:hover){.badgeEars:hover{z-index:6}\n.badgeEars:hover .blkZone,.badgeEars:focus-visible .blkZone{display:flex}}"),
+    "badge ear reveal gated to hover-capable pointers");
+  // No new popup (Mingjie 2026-12-23): the prototype's badge
+  // actions menu is NOT shipped — no menu function, no menu CSS,
+  // no touch routing hook.
+  assert(!app.includes("openBadgeMenu") && !app.includes("touchActions") &&
+    !app.includes("badgeMenuPopup") && !css.includes("badgeMenuPopup"),
+    "no badge actions menu — the existing block popup does all actions");
+  // Duplicate joins Delete inside the existing block popup foot
+  // (badges and function blocks share that popup), cloning the
+  // saved block exactly like the desktop ear.
+  assert(app.includes('dup.className = "popDup"; dup.textContent = "Duplicate";') &&
+    app.includes("pin.rows[ri].splice(ci + 1, 0, structuredClone(block))"),
+    "block popup foot gains Duplicate beside Delete");
+  assert(css.includes(".popDup{background:var(--card);color:var(--ink);border-color:var(--line)}"),
+    "Duplicate is the neutral card button in the popup foot");
+  // B. Strict centring at <=600px: positionPopup centres on BOTH
+  // axes of the visual viewport; the box is capped to the visual
+  // viewport minus the 8px margins (taller -> top-anchored at the
+  // margin by the centring math, internal scroll).
+  assert(app.includes("const vw = vv?.width ?? innerWidth, vh = vv?.height ?? innerHeight;") &&
+    app.includes("if (vw <= 600) {") &&
+    app.includes('popupEl.style.maxWidth = (vw - 16) + "px";') &&
+    app.includes('popupEl.style.left = (vx + Math.max(8, (vw - w) / 2)) + "px";') &&
+    app.includes('popupEl.style.top = (vy + Math.max(8, (vh - h) / 2)) + "px";'),
+    "positionPopup centres strictly on both axes of the visual viewport at <=600px");
+  // C. Section floor 350 (Mingjie: not the prototype's 344):
+  // panel min-width, splitter clamp, saved-width re-clamp; phone
+  // main side padding 5px so a 360px phone shows 350 whole.
+  assert(css.includes("#panel{overflow:visible;min-width:350px}"),
+    "panel floor is 350px in the single-column layout");
+  assert(css.includes("@media(max-width:600px){main{padding-left:5px;padding-right:5px}}"),
+    "phone main side padding compresses to 5px per side");
+  assert(app.includes("Math.max(350, Math.min(1000, +saved || 460))") &&
+    app.includes("Math.max(350, innerWidth - e.clientX - 18)"),
+    "splitter clamp and saved-width re-clamp use the 350 floor");
+  assert(!app.includes("Math.max(320, innerWidth - e.clientX - 18)") &&
+    !css.includes("min-width:344px"),
+    "the old 320 clamp and the prototype's 344 floor are gone");
+});
+
+await test("rollout: degree control is the native select; marking terminology sweep", () => {
+  const app = editorSource();
+  const html = fs.readFileSync(new URL("../index.html", import.meta.url), "utf8");
+  // The degree list: one native select, options built per class
+  // (8 x 45° for quads, 4 x 90° otherwise); no Rotate button and
+  // no family toggle remain in the sides row.
+  assert(html.includes('<select id="orientSel"'), "degree list is the native select");
+  assert(app.includes("? (dims && dims[0] !== dims[1] ? [0, 2, 4, 6] : [0, 1, 2, 3, 4, 5, 6, 7])") &&
+    app.includes("degSel.innerHTML = steps.map(i =>"),
+    "options listed per package class (square quads 0-315 by 45, rectangular quads even steps only — the L=W rule, others 0-270 by 90)");
+  assert(app.includes('$("orientSel").addEventListener("change", () => setOrient(+$("orientSel").value));'),
+    "degree list writes state.orient via setOrient");
+  assert(!html.includes('id="rotateBtn"') && !app.includes('$("rotateBtn")'),
+    "no Rotate button remains");
+  assert(app.includes('["silk","Marking","silkFs",0]'), "Fonts row label is Marking");
+  // Terminology (amendment 4): the word is "marking" in every
+  // shipped string and doc — the format identifiers (silkRot,
+  // silkFs, silkRotate id) keep their frozen names by design.
+  const files = ["js/app.js", ...EDITOR_FILES.slice(1).map(f => "js/" + f), "js/data.js", "js/model.js", "js/format.js", "js/render.js", "js/codec.js",
+    "css/style.css", "index.html", "README.md", "docs/data-format.md", "docs/pinout-atlas-v1.schema.json"];
+  for (const f of files) {
+    const src = fs.readFileSync(new URL("../" + f, import.meta.url), "utf8");
+    assert(!/silkscreen/i.test(src), f + ": no 'silkscreen' — the word is marking");
+  }
+});
+
+await test("bundle: share redesign — nav Import, 3+3 grid, submission guide link, capped message bar, ctlMax 448, full-res link choice", async () => {
+  const html = fs.readFileSync(new URL("../index.html", import.meta.url), "utf8");
+  const js = editorSource();
+  const css = fs.readFileSync(new URL("../css/style.css", import.meta.url), "utf8");
+  // Import: the Open JSON button + file input live in the nav,
+  // between + New and Library (a direct .navRight child, so it
+  // rides the narrow menu and read-only hiding like + New).
+  const nav = html.slice(html.indexOf('id="navRight"'), html.indexOf('id="shareStep"'));
+  assert(nav.indexOf('id="newBtn"') < nav.indexOf('id="openJson"') &&
+    nav.indexOf('id="openJson"') < nav.indexOf('id="examplesBtn"'),
+    "Import sits between + New and Library in the nav");
+  assert(html.includes('id="openJson" class="btn btn--md navBtn navLabel"') &&
+    html.includes(">Import</button>") && js.includes('$("openJson").addEventListener("click"'),
+    "Import is the same openJson button, nav-styled, still wired");
+  // Share grid: two columns — left Copy Editor Link / Copy
+  // Read-Only Link / Library Submission, right the 3 downloads.
+  // (DOM order fills the 2-col grid row-wise.)
+  const grid = html.slice(html.indexOf('class="shareGrid"'), html.indexOf('id="shareImg"'));
+  const gridOrder = ["copyLink", "dlSvg", "copyReadOnly", "dlPng", "prepareSubmission", "dlJson"]
+    .map(id => grid.indexOf(`id="${id}"`));
+  assert(gridOrder.every((v, i) => v >= 0 && (i === 0 || v > gridOrder[i - 1])),
+    "share grid source order yields the 3-left / 3-right columns");
+  assert(!grid.includes('id="openJson"'), "Open JSON no longer in the Share grid");
+  // Library Submission: a link to the in-repo guide, not a download.
+  assert(grid.includes('<a id="prepareSubmission" href="https://github.com/limingjie/Pinout-Atlas/blob/main/docs/library-submission.md" target="_blank" rel="noopener">Library Submission</a>'),
+    "Library Submission is an anchor to docs/library-submission.md");
+  assert(!html.includes("Prepare Library Submission") &&
+    !js.includes('$("prepareSubmission").addEventListener'),
+    "the old Prepare download behaviour is gone");
+  assert(css.includes(".shareGrid a{display:flex;align-items:center;justify-content:center"),
+    "the submission anchor carries the grid button styling");
+  const guide = fs.readFileSync(new URL("../docs/library-submission.md", import.meta.url), "utf8");
+  assert(guide.includes("# Submitting a Part to the Library") &&
+    guide.includes("gen-library-index.mjs") && guide.includes("CC0-1.0"),
+    "the submission guide ships in docs/");
+  const contrib = fs.readFileSync(new URL("../CONTRIBUTING.md", import.meta.url), "utf8");
+  assert(contrib.includes("docs/library-submission.md") &&
+    !contrib.includes("Prepare Library Submission"),
+    "CONTRIBUTING points at the guide, not the removed button");
+  // Message bar + status follow the shared max control size.
+  assert(css.includes("#shareImgMsg{max-width:calc(var(--ctlMax) + 68px)}") &&
+    css.includes("#shareStep #status{max-width:calc(var(--ctlMax) + 68px)}"),
+    "share message bar capped at --ctlMax + 68px");
+  assert(css.includes(":root{--ctlMax:448px;--rowGap:10px}"), "max control size lifted 400 -> 448");
+  // Full-resolution choice: offered exactly when the original fits
+  // the format's 60,000-char image.link cap; Auto untouched.
+  assert(html.includes('<option value="orig">Original — full resolution</option>'),
+    "the select offers Original — full resolution");
+  assert(js.includes("const LINK_IMAGE_CAP = 60000") && js.includes("const LINK_LIMIT = 16000") &&
+    js.includes("origFits") && js.includes("fullRes: true") && js.includes('warn = "orig" + origWhy') &&
+    js.includes("origWhy === \"cap\"") && js.includes("origWhy === \"svg\"") &&
+    js.includes("can't ride in a link") &&
+    js.includes('totals.find(t => t.total <= LINK_LIMIT)') &&
+    js.includes("linkImgSeq") && js.includes("if (mySeq !== linkImgSeq) return;"),
+    "app.js: cap constant, fit test, budget bypass branch, cap + SVG no-offer reasons; Auto still budget-bound; refresh sequenced (newest run writes)");
+  // Behavioural branches at the format layer (encodeState is the
+  // ground truth app.js consults): the ESP32's real 29,779-char
+  // original fits and round-trips at full resolution...
+  const esp = canonicalizeState(structuredClone(byPart("ESP32-WROOM-32")));
+  assert.equal(esp.image.data.length, 29779, "ESP32 original is the measured 29,779 chars");
+  const fitState = { ...esp, image: { ...esp.image, link: esp.image.data } };
+  const fitBack = await decodeState(await encodeState(fitState));
+  assert.equal(fitBack.image.data, esp.image.data,
+    "fit branch: a link can carry the ESP32 original at full resolution");
+  // ...the cap boundary is exactly 60,000 chars...
+  const atCap = { ...esp, image: { ...esp.image,
+    link: "data:image/webp;base64," + "A".repeat(60000 - 23) } };
+  await encodeState(atCap);
+  const overCap = { ...esp, image: { ...esp.image,
+    link: "data:image/webp;base64," + "A".repeat(60001 - 23) } };
+  await assert.rejects(() => encodeState(overCap), /too large/,
+    "no-fit branch: 60,001 chars exceeds the format cap");
+  // ...and the Arduino's real 92,663-char original cannot be carried.
+  const uno = canonicalizeState(structuredClone(byPart("Arduino Uno")));
+  assert.equal(uno.image.data.length, 92663, "Arduino original is the measured 92,663 chars");
+  const unoState = { ...uno, image: { ...uno.image, link: uno.image.data } };
+  await assert.rejects(() => encodeState(unoState), /too large/,
+    "no-fit branch: the Arduino original exceeds the format cap");
+});
+
+await test("bundle: text centring inside Pins-editor chips — controlled line-height (Mingjie 2026-12-23)", () => {
+  const css = fs.readFileSync(new URL("../css/style.css", import.meta.url), "utf8");
+  // Root cause is the platform font's natural line box under
+  // line-height:normal, not box geometry (the box centre
+  // construction pinned by the row-geometry assertions above is
+  // untouched). The fix pins a controlled line-height on exactly
+  // the text carriers Mingjie measured off-centre in his Chrome:
+  // chip labels (function blocks, badge circles incl. the dashed
+  // slot, comment chips), the Pins-list gap label, and the
+  // pin-number input (its 20px content height).
+  assert(css.includes("#pinBuilder .chipLabel{line-height:1}"),
+    "chip labels: line-height:1 (em-box line box, flex-centred)");
+  assert(css.includes("#pinBuilder .gapCard .gapLbl{line-height:1}"),
+    "gap label: line-height:1");
+  assert(css.includes("#pinBuilder .pinNumInput{line-height:20px}"),
+    "pin-number input: line-height = its 20px content height");
+  // The gap row's number fields were already centred — the fix
+  // must not disturb them. On current main they are the combined
+  // gap cluster's shared .numCtl inputs (gap-UI Design 2): that
+  // construction stays intact and no rule — this fix included —
+  // sets a line-height on them.
+  assert(css.includes(".gapCard .gapSeg .numCtl{height:26px}"),
+    "gap cluster: the gap bundle's numCtl construction intact");
+  assert(!/\.numCtl input\{[^}]*line-height/.test(css),
+    "gap number fields: no line-height set on numCtl inputs");
+  assert(!/#pinBuilder \.gapCard input\{[^}]*line-height/.test(css),
+    "gap number fields: no scoped line-height override");
+});
+
+await test("bundle: pinBuilder top padding removed, first-row badge ears flip down (Mingjie 2026-12-23)", () => {
+  const css = fs.readFileSync(new URL("../css/style.css", import.meta.url), "utf8");
+  // Mingjie: "#pinBuilder has a padding 7 on top, so first row
+  // might look like centered, others not. The 7 should be
+  // removed." The padding was 369d4c8's removal, resurrected by
+  // 682bbf1's stale-base push (see decisions). It was also
+  // load-bearing without its companion rule: badge ears reach
+  // 8px above the first row and the builder clips its top edge,
+  // so the 369d4c8 first-child ear flip is restored with it.
+  assert(!/#pinBuilder\{[^}]*padding-top/.test(css),
+    "no padding-top on #pinBuilder");
+  assert(css.includes("#pinBuilder>.pinCard:first-child .badgeEars .blkZone{top:auto;bottom:-8px}"),
+    "first-child row: badge ears flip to the bottom corners (not clipped by the builder's top border)");
+});
+
+await test("pin numbers: one Layout toggle, the segmented control is gone (Mingjie 2026-12-24)", () => {
+  const html = fs.readFileSync(new URL("../index.html", import.meta.url), "utf8");
+  const css = fs.readFileSync(new URL("../css/style.css", import.meta.url), "utf8");
+  const app = editorSource();
+  // The four-style segmented control (shipped 2026-12-23 as
+  // bb75c13) is replaced by ONE show/hide switch in the Layout
+  // diagram, in the same .tog construction as Package / Legend /
+  // Spec / Pin Bands: the Pinout block's second switch, cap
+  // "Numbers", mirrored to the block's left edge.
+  assert(!html.includes("pinNumsSeg") && !html.includes("data-pin-nums"),
+    "segmented pin-numbers control removed from the Display section");
+  assert(!css.includes(".pinNumsSeg"), "pinNumsSeg CSS rule removed");
+  assert(html.includes('<button type="button" class="tog" data-show="pinNums" role="switch" aria-checked="true" aria-label="Show/Hide Pin Numbers"><span class="cap">Numbers</span><span class="sw"></span></button>'),
+    "Layout Pinout block carries the Pin Numbers switch");
+  assert(css.includes('#pinoutSec button.tog[data-show="pinNums"]{right:auto;left:8px}'),
+    "Pin Numbers switch mirrors to the Pinout block's left edge");
+  assert(app.includes('pinNums: [() => state.pinNums !== "hidden",'),
+    "SHOW_TOGGLES wires pinNums shown/hidden");
+  assert(app.includes('pinNums: state.pinNums !== "hidden" };'),
+    "syncLayoutChart syncs the Pin Numbers switch");
+  assert(!app.includes("syncPinNumsSeg") && !app.includes("data-pin-nums"),
+    "segmented-control wiring removed from app.js");
+});
+
+await test("bundle: duplication audit #14 — one state→DOM sync mechanism (syncCtl)", () => {
+  const app = editorSource();
+  // The mechanism exists exactly once.
+  assert.equal(app.split("function syncCtl(el, spec)").length - 1, 1,
+    "syncCtl is defined once");
+  // Behaviour of the mechanism itself, driven against fake elements
+  // with a stub document (app.js is browser code and cannot be
+  // imported here; the function is extracted verbatim).
+  const start = app.indexOf("function syncCtl(el, spec)");
+  const src = app.slice(start, app.indexOf("\n}", start) + 2);
+  const doc = { activeElement: null };
+  const syncCtl = new Function("document", src + "\nreturn syncCtl;")(doc);
+  const mkEl = () => {
+    const el = { value: "unset", disabled: false, hidden: false, textContent: "",
+      dataset: {}, attrs: {}, classes: new Set(),
+      classList: { toggle: (c, on) => on ? el.classes.add(c) : el.classes.delete(c) },
+      setAttribute: (k, v) => { el.attrs[k] = v; } };
+    return el;
+  };
+  { // value + format, unfocused: written through the format
+    const el = mkEl();
+    syncCtl(el, { value: 2.5, format: v => "#" + v, guardFocus: true });
+    assert.equal(el.value, "#2.5", "value facet applies the format");
+  }
+  { // guardFocus while focused: never written (the old put() guard);
+    // without guardFocus the write is verbatim.
+    const el = mkEl(); doc.activeElement = el;
+    syncCtl(el, { value: 9, guardFocus: true });
+    assert.equal(el.value, "unset", "guardFocus never rewrites the focused field");
+    doc.activeElement = null;
+    const el2 = mkEl();
+    syncCtl(el2, { value: 9 });
+    assert.equal(el2.value, 9, "unguarded value facet writes verbatim");
+  }
+  { // disabled / hidden verbatim, both polarities
+    const el = mkEl();
+    syncCtl(el, { disabled: true, hidden: true });
+    assert(el.disabled && el.hidden, "disabled/hidden facets set true");
+    syncCtl(el, { disabled: false, hidden: false });
+    assert(!el.disabled && !el.hidden, "disabled/hidden facets set false");
+  }
+  { // on facet: class + aria written together; cls names the class;
+    // cls:null is the aria-only switch form.
+    const el = mkEl();
+    syncCtl(el, { on: true, aria: "pressed" });
+    assert(el.classes.has("on") && el.attrs["aria-pressed"] === "true",
+      "on facet: default class 'on' + aria written together");
+    syncCtl(el, { on: false, aria: "pressed" });
+    assert(!el.classes.has("on") && el.attrs["aria-pressed"] === "false",
+      "on facet: off clears class + aria together");
+    const el2 = mkEl();
+    syncCtl(el2, { on: true, cls: null, aria: "checked" });
+    assert(el2.classes.size === 0 && el2.attrs["aria-checked"] === "true",
+      "cls:null = aria only (the .tog switch form)");
+    const el3 = mkEl();
+    syncCtl(el3, { on: true, cls: "dimOff" });
+    assert(el3.classes.has("dimOff") && !("aria-pressed" in el3.attrs),
+      "cls names a non-default class; no aria without the aria facet");
+  }
+  { // text / tip / label / data facets
+    const el = mkEl();
+    syncCtl(el, { text: "hi", tip: "tip!", label: "Lab", data: { value: "V" } });
+    assert.equal(el.textContent, "hi"); assert.equal(el.dataset.tip, "tip!");
+    assert.equal(el.attrs["aria-label"], "Lab"); assert.equal(el.dataset.value, "V");
+  }
+  // Every audit sync routes its control writes through the
+  // mechanism (slices run to the next top-level declaration).
+  const slice = name => {
+    const s = app.indexOf(`function ${name}(`);
+    assert(s >= 0, name + " exists");
+    const rest = app.slice(s + 10);
+    const m = rest.search(/\n(function|const|let|var) [A-Za-z_$]/);
+    return m < 0 ? rest : rest.slice(0, m);
+  };
+  for (const name of ["syncColorZones", "syncUndoButtons", "syncEpControls",
+      "syncRemapControl", "syncCleanupBtn", "syncCustomPkg", "syncImgFields",
+      "syncLayoutChart", "syncThemePicker", "syncHeaderCfg", "syncImageCfg",
+      "cpAuto"])
+    assert(slice(name).includes("syncCtl("), name + " routes through syncCtl");
+  // The retired per-copy forms are gone (each string was unique to
+  // one of the eleven hand-written copies).
+  assert(!app.includes("if (document.activeElement !== el) el.value = fmtNum(v);"),
+    "syncCustomPkg's private put() body is gone — the guard lives in syncCtl");
+  assert(!app.includes('$("epToggle").hidden = !(ep || hasPin0);') &&
+    !app.includes('$("undoBtn").disabled =') &&
+    !app.includes('$("headerCfg").hidden =') &&
+    !app.includes('$("imgControls").hidden ='),
+    "no hand-written hidden/disabled writes left from the eleven syncs");
+});

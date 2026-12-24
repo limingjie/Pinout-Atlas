@@ -1,0 +1,812 @@
+// Format suite — canonical state and the JSON v1 format (js/format.js).
+// One of the per-area suites imported by tests/run.mjs
+// (repo-structure Phase 3: tests moved verbatim from the
+// single-file suite, in their original relative order).
+import { assert, fs, DEFAULT_SETS, LEAD_COLORS, PKG_COLORS, MARKING_COLORS, activePins, pinHasContent, defaultRightOrder, effectiveRightOrder, canonicalizeState, toJsonV1, jsonV1Text, parseJsonV1, fromJsonV1, migrateLegacyState, CUSTOM_AUTO_KEYS, CUSTOM_PKG_TYPES, SPACING_KEYS, DEFAULT_SPACING, STYLE_DEFAULTS, LINK_SPACING_KEYS, legacyDefaultOrder, svgViewBoxSize, FONT_KEYS, VIEW_VALUES, META_KEYS, PIN_NUM_STYLES, RIGHT_ORDERS, SIDE_DIR_KEYS, JSON_TOP_KEYS, JSON_DISPLAY_KEYS, JSON_STYLE_KEYS, JSON_PKG_CUSTOM_KEYS, JSON_HEADER_KEYS, JSON_IMAGE_KEYS, JSON_SET_KEYS, JSON_PIN_KEYS, JSON_GAP_KEYS, JSON_BLOCK_KEYS, renderSVG, pack, unpack, encodeState, decodeState, THEMES, GENERIC_EXAMPLE, CATALOGUE, byPart, editorSource, test, blocks, canonEq } from "./harness.mjs";
+
+await test("badges lead rows, comments end rows, after canonicalize", () => {
+  for (const part of CATALOGUE) {
+    const s = canonicalizeState(structuredClone(part));
+    for (const pin of s.pins) for (const row of pin.rows) {
+      const kinds = row.map(b => b.badge || b.badgeSpacer ? "B" : b.comment ? "C" : "F").join("");
+      assert(/^B*F*C?$/.test(kinds), `row order ${kinds}`);
+    }
+  }
+});
+
+await test("spacing named keys + subtitleGap; side margin mirrored", () => {
+  const a = canonicalizeState(structuredClone(byPart("CH32V003J4M6")));
+  assert.deepEqual(Object.keys(a.style.spacing),
+    ["top", "bottom", "side", "titleGap", "footerGap", "legendSpecGap", "subtitleGap"]);
+  const c = structuredClone(a); c.style.spacing.side = 80;
+  const svg = renderSVG(c);
+  const cx = +svg.match(/data-content-x="(\d+)"/)[1];
+  const cropX = +svg.match(/viewBox="(-?\d+) 0/)[1];
+  assert.equal(cx - cropX, 80, "side margin field drives both sides");
+  assert.equal(pack(c)[6][12].length, 6, "codec spacing6");
+  assert.deepEqual(unpack(pack(c)).style.spacing, c.style.spacing);
+});
+
+await test("EP Pin 0 row rule: visible only if EP checked or row has a function", async () => {
+  const base = () => canonicalizeState(structuredClone(GENERIC_EXAMPLE)); // SOP-8
+  // empty + unchecked: pruned (no grey ghost row), EP stays off
+  let s = base(); s.ep = false; s.pins.push({ n: 0, rows: [[]] });
+  s = canonicalizeState(s);
+  assert(!s.pins.some(p => p.n === 0), "empty Pin 0 + EP off pruned");
+  assert.equal(s.ep, false, "EP off kept");
+  // empty + no ep flag (sparse import): also pruned, not auto-on
+  s = base(); delete s.ep; s.pins.push({ n: 0, rows: [[], []] });
+  s = canonicalizeState(s);
+  assert(!s.pins.some(p => p.n === 0) && s.ep === false,
+    "empty Pin 0 without ep flag pruned, EP not auto-on");
+  // function + unchecked: row kept (greyed in editor), chart hidden,
+  // survives link round-trip still off
+  s = base(); s.ep = false;
+  s.pins.push({ n: 0, rows: [[{ label: "GND", cat: "Ground" }]] });
+  s = canonicalizeState(s);
+  assert(s.pins.some(p => p.n === 0), "Pin 0 with GND + EP off kept");
+  assert(!renderSVG(s).includes("data-pin0-band"), "chart hides it while off");
+  const back = await decodeState(await encodeState(s));
+  assert(back.ep === false && back.pins.some(p => p.n === 0),
+    "greyed Pin 0 data survives link");
+  // badge/comment/spacer counts as data: kept, not pruned
+  for (const blk of [{ badge: "G", cat: "Ground" }, { comment: "note" }, { spacer: true }]) {
+    s = base(); s.ep = false; s.pins.push({ n: 0, rows: [[blk]] });
+    assert(canonicalizeState(s).pins.some(p => p.n === 0),
+      "Pin 0 with " + Object.keys(blk)[0] + " + EP off kept");
+  }
+  // checked + empty: row stays editable
+  s = base(); s.ep = true; s.pins.push({ n: 0, rows: [[]] });
+  s = canonicalizeState(s);
+  assert(s.pins.some(p => p.n === 0) && s.ep === true,
+    "empty Pin 0 + EP on kept");
+  // no-EP package, empty Pin 0, unchecked: pruned (checkbox hides)
+  s = base(); s.pkg = "DIP-8"; s.ep = false; s.pins.push({ n: 0, rows: [[]] });
+  assert(!canonicalizeState(s).pins.some(p => p.n === 0),
+    "DIP empty Pin 0 pruned");
+  // editor wiring: buildPins prunes so uncheck / delete-last-block
+  // while unchecked removes the row live
+  const app = editorSource();
+  assert(app.includes("function pruneEmptyPin0()"), "editor prune helper");
+  assert(/function buildPins\(\) \{\s*\n\s*pruneEmptyPin0\(\);/.test(app),
+    "buildPins prunes empty Pin 0");
+});
+
+/* ---- Stage 2: JSON v1 + p3 exhaustive round-trips ---- */
+await test("exhaustive style/flags/view round-trip: JSON v1 and p3 link, SVG identical", async () => {
+  for (let mask = 0; mask < 64; mask++) {
+    const s = canonicalizeState(structuredClone(GENERIC_EXAMPLE));
+    s.showFootprint = !(mask & 1); s.showLegend = !(mask & 2);
+    s.showPinBands = !(mask & 8);
+    s.ep = !!(mask & 16);
+    s.view = mask % 2 ? "no-remap" : "full";
+    const viaLink = await decodeState(await encodeState(s));
+    canonEq(viaLink, s, "link flags mask " + mask);
+    assert.equal(renderSVG(viaLink, { view: viaLink.view }),
+                 renderSVG(s, { view: s.view }), "svg mask " + mask);
+    canonEq(parseJsonV1(jsonV1Text(s)), s, "json flags mask " + mask);
+  }
+  for (const silkRot of [0, 90, 180, 270])
+    for (let boldMask = 0; boldMask < 16; boldMask++)
+      for (const footPos of ["left", "right"])
+        for (const legendPos of ["left", "centre", "right"]) {
+          const s = canonicalizeState(structuredClone(GENERIC_EXAMPLE));
+          s.style = { ...s.style, chipW: 123, chipH: 44, leadColor: "Gold",
+            pkgColor: "White", silkRot, titleFs: 88, blockFs: 30, specFs: 28,
+            silkFs: 40, fonts: { title: "Georgia", block: "JetBrains Mono",
+              spec: "Inter", silk: "Courier New" },
+            bold: { title: !!(boldMask & 1), block: !!(boldMask & 2),
+                    spec: !!(boldMask & 4), silk: !!(boldMask & 8) },
+            footPos, legendPos, showSpec: boldMask % 2 === 0, footW: 321,
+            spacing: { top: 10, bottom: 20, side: 30, titleGap: 40,
+                       footerGap: 60, legendSpecGap: 15 } };
+          canonEq(await decodeState(await encodeState(s)), s, "style combo");
+          canonEq(parseJsonV1(jsonV1Text(s)), s, "style combo json");
+          assert.equal(renderSVG(await decodeState(await encodeState(s))), renderSVG(s));
+        }
+});
+
+await test("sets encodings: default/mask/index/custom/unused/reordered round-trip", async () => {
+  const mk = sets => { const s = canonicalizeState(structuredClone(GENERIC_EXAMPLE));
+    s.sets = sets; return canonicalizeState(s); };
+  const cases = [
+    structuredClone(DEFAULT_SETS),                                  // 0 = default
+    structuredClone(DEFAULT_SETS.filter(s => ["GPIO", "Power", "Ground"].includes(s.name))
+      .concat(DEFAULT_SETS.filter(s => ["XTAL", "Debug", "I2C", "PWM", "USART", "ADC"].includes(s.name)))), // ascending mask-ish
+    [...GENERIC_EXAMPLE.sets].reverse(),                            // index array
+    [{ name: "Mine", bg: "#123456", fg: "#abcdef" },
+     ...structuredClone(GENERIC_EXAMPLE.sets)],                     // custom + unused first
+  ];
+  for (const sets of cases) {
+    const s = mk(sets);
+    canonEq(await decodeState(await encodeState(s)), s, "sets link");
+    canonEq(parseJsonV1(jsonV1Text(s)), s, "sets json");
+  }
+  assert.equal(pack(mk(structuredClone(DEFAULT_SETS)))[8], 0, "default sets encode 0");
+});
+
+await test("pkgCustom all types x auto subsets; unknown type/auto rejected", async () => {
+  for (const type of ["SOIC", "DIP", "QFN", "SOT"])
+    for (let m = 0; m < 8; m++) {
+      const s = canonicalizeState(structuredClone(GENERIC_EXAMPLE));
+      s.pkg = "Custom";
+      s.pkgCustom = { pins: 8, bodyW: 3.9, bodyL: 5, span: 6, pitch: 1.27,
+        lead: 0.45, type,
+        auto: ["bodyW", "bodyL", "span"].filter((_, i) => m & (1 << i)) };
+      const c = canonicalizeState(s);
+      canonEq(await decodeState(await encodeState(c)), c, type + " auto " + m);
+      canonEq(parseJsonV1(jsonV1Text(c)), c, type + " json");
+    }
+  const badType = canonicalizeState(structuredClone(GENERIC_EXAMPLE));
+  badType.pkg = "Custom";
+  badType.pkgCustom = { pins: 8, bodyW: 1, bodyL: 2, span: 3, pitch: 1, lead: 1, type: "BGA", auto: [] };
+  assert.throws(() => canonicalizeState(badType), /Unknown custom package type "BGA"/);
+  badType.pkgCustom.type = "SOIC"; badType.pkgCustom.auto = ["bogus"];
+  assert.throws(() => canonicalizeState(badType), /pkgCustom\.auto/);
+});
+
+await test("auto keys: one canonical list (format.js), frozen codec order", async () => {
+  // Duplication audit #1: the editor kept its own copy (CP_AUTO_KEYS) in a
+  // DIFFERENT order. The codec encodes pkgCustom.auto as a bitmask indexed
+  // by CUSTOM_AUTO_KEYS, so the list's order is part of the link format.
+  assert.deepEqual(CUSTOM_AUTO_KEYS, ["bodyW", "bodyL", "span", "pitch", "lead"],
+    "CUSTOM_AUTO_KEYS order is codec-visible (bitmask positions) and frozen");
+  const app = editorSource();
+  assert(!app.includes("CP_AUTO_KEYS"), "editor's private auto-key list is gone");
+  const pkgSrc = fs.readFileSync(new URL("../js/editor/package.js", import.meta.url), "utf8");
+  assert(app.includes("CUSTOM_AUTO_KEYS") &&
+    /import \{[^}]*CUSTOM_AUTO_KEYS[^}]*\} from "\.\.\/format\.js"/.test(pkgSrc),
+    "editor/package.js imports the canonical list from format.js");
+  assert(!/\[\s*"pitch"\s*,\s*"lead"\s*,\s*"bodyL"\s*,\s*"bodyW"\s*,\s*"span"\s*\]/.test(app),
+    "no second auto-key list literal survives in the editor");
+  // Bit positions in the packed tuple are the frozen order, bit for bit.
+  const mkAuto = auto => {
+    const s = canonicalizeState(structuredClone(GENERIC_EXAMPLE));
+    s.pkg = "Custom";
+    s.pkgCustom = { pins: 8, bodyW: 3.9, bodyL: 5, span: 6, pitch: 1.27,
+      lead: 0.45, type: "SOIC", auto };
+    return canonicalizeState(s);
+  };
+  const maskOf = c => pack(c).find(a => Array.isArray(a) && a.length >= 8 &&
+    a[0] === 8 && a[6] === 0)[7];
+  CUSTOM_AUTO_KEYS.forEach((k, i) =>
+    assert.equal(maskOf(mkAuto([k])), 1 << i, `auto bit for ${k} is ${i}`));
+  assert.equal(maskOf(mkAuto([...CUSTOM_AUTO_KEYS])), 31, "full auto set = mask 31");
+  // The old editor order and the canonical order are the same SET: a state
+  // written either way canonicalizes, links and saves byte-identically.
+  const OLD_EDITOR_ORDER = ["pitch", "lead", "bodyL", "bodyW", "span"];
+  for (const type of CUSTOM_PKG_TYPES)
+    for (const subset of [OLD_EDITOR_ORDER, ["lead", "span"], ["bodyW", "pitch"]]) {
+      const build = auto => {
+        const s = canonicalizeState(structuredClone(GENERIC_EXAMPLE));
+        s.pkg = "Custom";
+        s.pkgCustom = { pins: 8, bodyW: 3.9, bodyL: 5, span: 6, pitch: 1.27,
+          lead: 0.45, type, auto };
+        return canonicalizeState(s);
+      };
+      const asOld = build(OLD_EDITOR_ORDER.filter(k => subset.includes(k)));
+      const asCanon = build(CUSTOM_AUTO_KEYS.filter(k => subset.includes(k)));
+      assert.equal(await encodeState(asOld), await encodeState(asCanon),
+        `${type} [${subset}] link identical from either written order`);
+      assert.equal(jsonV1Text(asOld), jsonV1Text(asCanon),
+        `${type} [${subset}] JSON identical from either written order`);
+    }
+});
+
+await test("style defaults: one canonical definition (format.js STYLE_DEFAULTS)", async () => {
+  // Duplication audit #2: the defaults were restated as literals in
+  // canonicalizeState, codec pack (elision) and codec unpack (fallbacks).
+  // The values are wire-visible — pack elides a field iff it equals the
+  // default, unpack restores the default for an elided field — so the
+  // values below are frozen by the link format.
+  assert.deepEqual(STYLE_DEFAULTS, {
+    chipW: 150, chipH: 50, leadColor: "Silver", pkgColor: "Black",
+    markingColor: "Auto", titleFs: 100, subtitleFs: 42, blockFs: 36,
+    specFs: 36,
+    fonts: { title: "Sans", subtitle: "Sans", block: "Mono", spec: "Sans", silk: "Mono" },
+  }, "STYLE_DEFAULTS values are frozen (link elision depends on them)");
+  assert.deepEqual(LINK_SPACING_KEYS, SPACING_KEYS.slice(0, 6),
+    "LINK_SPACING_KEYS is the named first-six slice of SPACING_KEYS");
+  assert.deepEqual(LINK_SPACING_KEYS,
+    ["top", "bottom", "side", "titleGap", "footerGap", "legendSpecGap"],
+    "the six spacing keys in the link tuple, in wire order (subtitleGap rides in the style extension)");
+  // One definition: codec reads the defaults from format.js, never literals.
+  const codec = fs.readFileSync(new URL("../js/codec.js", import.meta.url), "utf8");
+  assert(/import \{[^}]*STYLE_DEFAULTS[^}]*\} from "\.\/format\.js"/.test(codec) &&
+         /import \{[^}]*LINK_SPACING_KEYS[^}]*\} from "\.\/format\.js"/.test(codec),
+    "codec.js imports STYLE_DEFAULTS and LINK_SPACING_KEYS from format.js");
+  for (const lit of ["=== 150", "=== 50", "=== 100", "=== 42", "=== 36",
+                     "|| 150", "|| 50", "|| 100", "|| 42", "|| 36",
+                     '"Silver"', '"Black"', "SPACING_KEYS.slice(0, 6)"])
+    assert(!codec.includes(lit), `codec.js must not restate the default literal ${lit}`);
+  const format = fs.readFileSync(new URL("../js/format.js", import.meta.url), "utf8");
+  assert.equal((format.match(/chipW: 150/g) || []).length, 1,
+    "the default chipW literal exists only in the STYLE_DEFAULTS definition");
+  assert(format.includes("STYLE_DEFAULTS.chipW") && format.includes("STYLE_DEFAULTS.fonts"),
+    "canonicalizeState consumes STYLE_DEFAULTS");
+  // Canonicalize fills every defaulted field from the one definition.
+  const bare = canonicalizeState(structuredClone(GENERIC_EXAMPLE));
+  for (const k of ["chipW", "chipH", "leadColor", "pkgColor", "markingColor",
+                   "titleFs", "subtitleFs", "blockFs", "specFs"])
+    assert.equal(bare.style[k], STYLE_DEFAULTS[k], `canonical default for ${k}`);
+  assert.deepEqual(bare.style.fonts, STYLE_DEFAULTS.fonts, "canonical default fonts");
+  assert.deepEqual(bare.style.spacing, DEFAULT_SPACING, "canonical default spacing");
+  // Elision agreement (the drift scenario): a field written AT its
+  // default links byte-identically to the field omitted — pack elides
+  // against the same values unpack restores.
+  const explicit = structuredClone(GENERIC_EXAMPLE);
+  explicit.style = { chipW: 150, chipH: 50, leadColor: "Silver", pkgColor: "Black",
+    markingColor: "Auto", titleFs: 100, subtitleFs: 42, blockFs: 36, specFs: 36,
+    fonts: { title: "Sans", subtitle: "Sans", block: "Mono", spec: "Sans", silk: "Mono" },
+    spacing: { ...DEFAULT_SPACING } };
+  assert.equal(await encodeState(canonicalizeState(explicit)), await encodeState(bare),
+    "explicit defaults elide to the same link as omitted defaults");
+  assert.equal(jsonV1Text(canonicalizeState(explicit)), jsonV1Text(bare),
+    "explicit defaults save to the same JSON as omitted defaults");
+  // Every defaulted field off default round-trips through the link.
+  const off = structuredClone(GENERIC_EXAMPLE);
+  off.style = { chipW: 200, chipH: 64, leadColor: "Gold", pkgColor: "White",
+    markingColor: "Grey", titleFs: 120, subtitleFs: 50, blockFs: 40, specFs: 30,
+    fonts: { title: "Serif", subtitle: "Serif", block: "Sans", spec: "Mono", silk: "Sans" },
+    spacing: { top: 60, subtitleGap: 33 } };
+  const offC = canonicalizeState(off);
+  canonEq(await decodeState(await encodeState(offC)), offC, "off-default style link");
+  canonEq(parseJsonV1(jsonV1Text(offC)), offC, "off-default style json");
+  // The legacy spacing array's missing entries also fill from
+  // DEFAULT_SPACING (migrateLegacyState consumes the same definition).
+  const legacy = structuredClone(GENERIC_EXAMPLE);
+  legacy.style = { spacing: [undefined, 0, undefined, undefined, undefined, undefined, undefined] };
+  const mig = migrateLegacyState(legacy);
+  for (const k of LINK_SPACING_KEYS)
+    assert.equal(mig.style.spacing[k], DEFAULT_SPACING[k], `legacy spacing default for ${k}`);
+});
+
+await test("pins round-trip: Pin 0 first/last, greyed, gaps, empty rows, all block types, unicode", async () => {
+  const s = canonicalizeState(structuredClone(GENERIC_EXAMPLE));
+  s.part = "Ünïcode/Part"; s.marking = ["A/B", "líne2"]; s.logo = "Lögo";
+  s.spec = "spéc / with slash";
+  s.pins.push({ n: 0, rows: [[{ label: "GND", cat: "Ground" }]] });
+  s.pins.push({ n: 12, rows: [[], [{ badgeSpacer: true }, { spacer: true },
+    { label: "FAR", cat: "Timer", kind: "r" }, { comment: "greyed" }]] });
+  const c = canonicalizeState(s);
+  canonEq(await decodeState(await encodeState(c)), c, "pins link");
+  canonEq(parseJsonV1(jsonV1Text(c)), c, "pins json");
+  const pin0First = structuredClone(c);
+  pin0First.pins = [pin0First.pins.at(-2), ...pin0First.pins.filter(p => p.n !== 0)];
+  canonEq(await decodeState(await encodeState(pin0First)), pin0First, "pin0 first");
+  for (const part of CATALOGUE) {
+    const ex = canonicalizeState(structuredClone(part));
+    const back = await decodeState(await encodeState(ex));
+    if (ex.image) { // bytes never in link: config survives; the
+      // retired anchors/showNumbers/leaders ride in neither state
+      // nor link (audit #12) — no bytes = the chart simply shows
+      // no image (no placeholder, no "missing" state — removed
+      // 2026-12-23)
+      assert.equal(back.image.data, "", ex.part + " image bytes stay out of the link");
+      assert(!("missing" in back.image), ex.part + " no missing flag");
+      for (const k of ["anchors", "showNumbers", "leaders"])
+        assert(!(k in back.image) && !(k in ex.image), ex.part + " " + k + " not carried");
+      assert(!renderSVG(back).includes("<image"), ex.part + " no image element without bytes");
+    } else {
+      // Share links do not carry meta (JSON-only bookkeeping), and the
+      // library files carry extended meta — compare link round-trips
+      // with meta stripped from both sides.
+      const stripMeta = o => { const c = structuredClone(o); delete c.meta; return c; };
+      canonEq(stripMeta(back), stripMeta(ex), ex.part + " link");
+      assert.equal(renderSVG(back), renderSVG(ex), ex.part + " svg");
+    }
+    assert.equal(jsonV1Text(parseJsonV1(jsonV1Text(ex))), jsonV1Text(ex), ex.part + " json canonical");
+  }
+});
+
+await test("silent-loss fixes: unknown cat auto-adds, duplicate sets/pins rejected, stale EP/pkgCustom dropped", async () => {
+  const s = canonicalizeState(structuredClone(GENERIC_EXAMPLE));
+  s.pins[0].rows[0].push({ label: "X", cat: "Nope" }, { label: "Y", cat: "Timer" });
+  const c = canonicalizeState(s);
+  assert(c.sets.some(x => x.name === "Nope" && x.bg === "#78909c"), "unknown cat auto-added grey");
+  assert(c.sets.some(x => x.name === "Timer"), "library cat auto-added with library colour");
+  const back = await decodeState(await encodeState(c));
+  assert.equal(blocks(back).find(b => b.label === "X").cat, "Nope", "cat survives link, not set 0");
+  const dup = structuredClone(c); dup.sets.push({ ...dup.sets[0] });
+  assert.throws(() => canonicalizeState(dup), /Duplicate function set name/);
+  assert.throws(() => pack(dup), /Duplicate function set name/);
+  const dupPin = structuredClone(c); dupPin.pins.push(structuredClone(dupPin.pins[0]));
+  assert.throws(() => canonicalizeState(dupPin), /Duplicate pin number/);
+  const stale = structuredClone(c); stale.pkg = "DIP-8"; stale.ep = true;
+  stale.pkgCustom = { pins: 8, bodyW: 1, bodyL: 2, span: 3, pitch: 1, lead: 1, type: "SOIC", auto: [] };
+  const cleaned = canonicalizeState(stale);
+  assert.equal(cleaned.ep, false, "stale EP cleared on DIP");
+  assert.equal(cleaned.pkgCustom, undefined, "stale pkgCustom dropped");
+  assert(!renderSVG(cleaned).includes("data-pin0-band"), "stale EP does not synthesize Pin 0");
+  const before = JSON.stringify(s);
+  pack(s); assert.equal(JSON.stringify(s), before, "pack does not mutate input");
+});
+
+await test("JSON v1 validation: human errors, sparse accepted, meta preserved, unknown fields rejected", () => {
+  assert.throws(() => parseJsonV1('{"part":"X"}'), /no Pinout Atlas "format"\/"version" header/);
+  assert.throws(() => parseJsonV1('{"format":"pinout-atlas","version":2}'), /Unsupported .* version 2/);
+  assert.throws(() => parseJsonV1("not json"), /not valid JSON/);
+  const sparse = { format: "pinout-atlas", version: 1, part: "SPARSE", pkg: "SOP-8",
+    meta: { author: "A", source: "datasheet", license: "MIT", notes: "n", extra: 1 },
+    pins: [{ n: 1, rows: [[{ badge: "IO", cat: "GPIO" }, { label: "PA0", cat: "GPIO" }]] }] };
+  const s = fromJsonV1(structuredClone(sparse));
+  assert.equal(s.meta.author, "A"); assert.equal(s.meta.extra, 1, "meta extras preserved");
+  assert.equal(s.style.spacing.side, 50, "sparse defaults filled");
+  assert.equal(toJsonV1(s).meta.extra, 1, "meta round-trips");
+  const typo = structuredClone(sparse); typo.pkgs = "SOP-8";
+  assert.throws(() => fromJsonV1(typo), /unknown field "pkgs"/);
+  const badPkg = structuredClone(sparse); badPkg.pkg = "BGA-64";
+  assert.throws(() => fromJsonV1(badPkg), /Unknown package "BGA-64"/);
+  const noCat = structuredClone(sparse); delete noCat.pins[0].rows[0][1].cat;
+  assert.throws(() => fromJsonV1(noCat), /needs a function set/);
+  const staleCustom = structuredClone(sparse);
+  staleCustom.pkgCustom = { pins: 8, bodyW: 1, bodyL: 2, span: 3, pitch: 1, lead: 1, type: "SOIC", auto: [] };
+  assert.throws(() => fromJsonV1(staleCustom), /only used when "pkg" is "Custom"/);
+  const badColor = structuredClone(sparse);
+  badColor.sets = [{ name: "GPIO", bg: "blue", fg: "#fff" }];
+  assert.throws(() => fromJsonV1(badColor), /hex colors/);
+  const short = structuredClone(sparse);
+  short.sets = [{ name: "GPIO", bg: "#ABC", fg: "#FFF" }];
+  assert.equal(fromJsonV1(short).sets[0].bg, "#aabbcc", "colours normalized #rrggbb");
+});
+
+await test("legacy draft migration: pads, spacing array, dead fields, CH592F bake", () => {
+  const old = {
+    part: "CH592F", pkg: "QFN-28", marking: ["CH592F"], logo: "", spec: "",
+    setsOrder: ["GPIO"], prevPkg: "SOP-8", showNoRemapBadge: false,
+    style: { blockFont: "Georgia", showPkgName: false,
+             spacing: [10, 999, 20, 30, 40, 50, 15] },
+    sets: [{ name: "GPIO", bg: "#1e9bf0", fg: "#fff" },
+           { name: "USART", bg: "#ec008c", fg: "#ffffff" },
+           { name: "Ground", bg: "#424242", fg: "#ffffff" }],
+    pins: [
+      { n: 1, badges: ["IO"], note: "hi", pads: [{ name: "PA0", fns: [
+        { label: "PA0", cat: "GPIO", kind: null, col: 0, line: 0 }] }] },
+      { n: 11, rows: [[{ label: "RXD1", cat: "USART", kind: null, col: 3 }]] },
+      { n: 0, badges: [], rows: [[{ label: "GND", cat: "Ground" }]] },
+    ],
+  };
+  const s = migrateLegacyState(old);
+  assert.equal(s.pins[0].rows[0][0].badge, "IO");
+  assert.equal(s.pins[0].rows[0].at(-1).comment, "hi");
+  assert.deepEqual(s.style.spacing,
+    { top: 10, bottom: 20, side: 30, titleGap: 40, footerGap: 50, legendSpecGap: 15, subtitleGap: 20 });
+  assert.equal(s.style.fonts.block, "Georgia", "blockFont folded into fonts.block");
+  assert.equal(s.pins[1].rows[0][0].label, "RXD1_");
+  assert.equal(s.pins[1].rows[0][0].kind, "r");
+  assert(!JSON.stringify(s).includes("showNoRemapBadge"), "dead fields gone");
+  assert.equal(s.sets[0].fg, "#ffffff", "colours normalized");
+});
+
+await test("MIT license present; schema doc present", () => {
+  const lic = fs.readFileSync(new URL("../LICENSE", import.meta.url), "utf8");
+  assert(lic.includes("MIT License") && lic.includes("Copyright (c) 2026 Mingjie Li"));
+  const schema = JSON.parse(fs.readFileSync(
+    new URL("../docs/pinout-atlas-v1.schema.json", import.meta.url), "utf8"));
+  assert.equal(schema.properties.format.const, "pinout-atlas");
+  assert.equal(schema.properties.version.const, 1);
+});
+
+await test("JSON v1 schema states format.js's key tables + enums (audit #8)", () => {
+  const schema = JSON.parse(fs.readFileSync(
+    new URL("../docs/pinout-atlas-v1.schema.json", import.meta.url), "utf8"));
+  const P = o => Object.keys(o?.properties || {});
+  const eqSet = (a, b, what) =>
+    assert.deepEqual([...a].sort(), [...b].sort(), `${what}: schema != format.js`);
+  // Key lists: the schema's properties at every object level are
+  // exactly the key tables fromJsonV1 enforces (format.js) — the
+  // format had two specifications (audit #8: the schema still
+  // carried the retired pinNums enum and rejected every file the
+  // writer emits); now any drift fails here.
+  eqSet(P(schema), JSON_TOP_KEYS, "top level");
+  assert.equal(schema.additionalProperties, false, "top level closed");
+  eqSet(P(schema.properties.display), JSON_DISPLAY_KEYS, "display");
+  eqSet(P(schema.properties.style), JSON_STYLE_KEYS, "style");
+  eqSet(P(schema.$defs.fontMap), FONT_KEYS, "style.fonts");
+  eqSet(P(schema.properties.style.properties.fontSizes), FONT_KEYS, "style.fontSizes");
+  eqSet(P(schema.properties.style.properties.bold), FONT_KEYS, "style.bold");
+  eqSet(P(schema.properties.style.properties.italic), FONT_KEYS, "style.italic");
+  eqSet(P(schema.properties.style.properties.underline), FONT_KEYS, "style.underline");
+  eqSet(P(schema.properties.style.properties.spacing), SPACING_KEYS, "style.spacing");
+  eqSet(P(schema.properties.pkgCustom), JSON_PKG_CUSTOM_KEYS, "pkgCustom");
+  eqSet(P(schema.properties.pkgCustom.properties.header), JSON_HEADER_KEYS, "pkgCustom.header");
+  eqSet(P(schema.properties.image), JSON_IMAGE_KEYS, "image");
+  eqSet(P(schema.properties.sets.items), JSON_SET_KEYS, "sets[]");
+  eqSet(P(schema.properties.pins.items), JSON_PIN_KEYS, "pins[]");
+  eqSet(P(schema.$defs.gap), JSON_GAP_KEYS, "gap objects");
+  eqSet(P(schema.$defs.block), JSON_BLOCK_KEYS, "blocks");
+  eqSet(P(schema.properties.pkgCustom.properties.sidePins4), SIDE_DIR_KEYS, "sidePins4 sides");
+  eqSet(P(schema.properties.sideOrder4), SIDE_DIR_KEYS, "sideOrder4 sides");
+  eqSet(P(schema.properties.sideDir), SIDE_DIR_KEYS, "sideDir sides");
+  // meta is the one open object: known keys pinned, extras allowed
+  // (the loader preserves them verbatim).
+  eqSet(P(schema.properties.meta), META_KEYS, "meta known keys");
+  assert(schema.properties.meta.additionalProperties !== false, "meta stays open");
+  // Enums the code carries as tables:
+  eqSet(schema.properties.pkgCustom.properties.type.enum, CUSTOM_PKG_TYPES, "pkgCustom.type enum");
+  eqSet(schema.properties.pkgCustom.properties.auto.items.enum, CUSTOM_AUTO_KEYS, "pkgCustom.auto enum");
+  eqSet(schema.properties.style.properties.leadColor.enum, Object.keys(LEAD_COLORS), "leadColor enum");
+  eqSet(schema.properties.style.properties.pkgColor.enum, Object.keys(PKG_COLORS), "pkgColor enum");
+  eqSet(schema.properties.style.properties.markingColor.enum, Object.keys(MARKING_COLORS), "markingColor enum");
+  eqSet(schema.properties.view.enum, VIEW_VALUES, "view enum");
+  eqSet(schema.properties.rightOrder.enum, RIGHT_ORDERS, "rightOrder enum");
+  // pinNums: the canonical pair plus the retired four-style values
+  // the loader still migrates (docs/data-format.md).
+  eqSet(schema.properties.display.properties.pinNums.enum,
+    [...PIN_NUM_STYLES, "circled", "none", "dots", "plain"], "pinNums enum");
+  for (const k of SIDE_DIR_KEYS)
+    assert.equal(schema.properties.sideDir.properties[k].const, "desc", `sideDir.${k} is "desc"`);
+  // chartTheme: the schema's stated maximum + name list track the
+  // theme table (append-only).
+  const ct = schema.properties.style.properties.chartTheme;
+  assert.equal(ct.maximum, THEMES.length - 1, "chartTheme maximum tracks THEMES");
+  for (const t of THEMES)
+    assert(ct.description.includes(t.name), `chartTheme description names ${t.name}`);
+  // The loader's remaining stated vocabularies (inline in
+  // canonicalizeState; pinned literally here against the schema):
+  eqSet(schema.properties.image.properties.fit.enum,
+    ["fit", "stretch", "custom", "contain", "cover"], "image.fit enum");
+  eqSet(schema.properties.image.properties.marking.enum,
+    ["over", "under", "hidden"], "image.marking enum");
+  eqSet(schema.properties.image.properties.rotate.enum,
+    [0, 45, 90, 135, 180, 225, 270, 315], "image.rotate enum");
+  eqSet(schema.properties.image.properties.mode.enum,
+    ["overlay", "replace"], "image.mode enum");
+  eqSet(schema.properties.pkgCustom.properties.header.properties.kind.enum,
+    ["header", "socket"], "header.kind enum");
+  eqSet(schema.properties.pkgCustom.properties.header.properties.numbering.enum,
+    ["odd-even", "sequential"], "header.numbering enum");
+  // Writer coverage: every key toJsonV1 can emit exists in the
+  // schema at its level, so the site's own downloads always
+  // satisfy the published schema's property lists.
+  const covered = (keys, props, what) => {
+    for (const k of keys) assert(k in props, `${what}: writer emits "${k}", schema lacks it`);
+  };
+  const walk = j => {
+    covered(Object.keys(j), schema.properties, "top");
+    covered(Object.keys(j.display), schema.properties.display.properties, "display");
+    covered(Object.keys(j.style), schema.properties.style.properties, "style");
+    covered(Object.keys(j.style.fonts), schema.$defs.fontMap.properties, "style.fonts");
+    covered(Object.keys(j.style.fontSizes), schema.properties.style.properties.fontSizes.properties, "style.fontSizes");
+    covered(Object.keys(j.style.bold), schema.properties.style.properties.bold.properties, "style.bold");
+    covered(Object.keys(j.style.italic), schema.properties.style.properties.italic.properties, "style.italic");
+    covered(Object.keys(j.style.spacing), schema.properties.style.properties.spacing.properties, "style.spacing");
+    covered(Object.keys(j.meta), schema.properties.meta.properties, "meta");
+    if (j.pkgCustom) {
+      covered(Object.keys(j.pkgCustom), schema.properties.pkgCustom.properties, "pkgCustom");
+      if (j.pkgCustom.header)
+        covered(Object.keys(j.pkgCustom.header), schema.properties.pkgCustom.properties.header.properties, "pkgCustom.header");
+      if (j.pkgCustom.sidePins4)
+        covered(Object.keys(j.pkgCustom.sidePins4), schema.properties.pkgCustom.properties.sidePins4.properties, "sidePins4");
+    }
+    if (j.image) covered(Object.keys(j.image), schema.properties.image.properties, "image");
+    for (const s of j.sets) covered(Object.keys(s), schema.properties.sets.items.properties, "sets[]");
+    for (const p of j.pins) {
+      covered(Object.keys(p), schema.properties.pins.items.properties, "pins[]");
+      for (const g of [p.gap, p.gapSet, ...(p.gapList || [])])
+        if (g) covered(Object.keys(g), schema.$defs.gap.properties, "pin gap");
+      for (const row of p.rows) for (const b of row)
+        covered(Object.keys(b), schema.$defs.block.properties, "blocks");
+    }
+    if (j.sideOrder4) covered(Object.keys(j.sideOrder4), schema.properties.sideOrder4.properties, "sideOrder4");
+    if (j.sideDir) covered(Object.keys(j.sideDir), schema.properties.sideDir.properties, "sideDir");
+    if (j.gapEnd) for (const g of j.gapEnd)
+      if (g) covered(Object.keys(g), schema.$defs.gap.properties, "gapEnd");
+  };
+  walk(toJsonV1(canonicalizeState({
+    part: "Rich", pkg: "Custom",
+    pkgCustom: { pins: 8, bodyW: 5, bodyL: 5, span: 7, pitch: 1.27, lead: 0.4, type: "SOIC",
+      sidePins4: { top: [], left: [1, 2, 3, 4], right: [5, 6, 7, 8], bottom: [] } },
+    pins: [{ n: 1, rows: [[{ badge: "IO" }, { label: "A", cat: "GPIO", kind: "r" },
+              { spacer: true }, { badgeSpacer: true }, { comment: "note" }]],
+             gap: { rows: 1, mm: 0.5 }, gapSet: { rows: 0, mm: 0 }, gapList: [{ rows: 2, mm: 0 }] },
+           ...[2, 3, 4, 5, 6, 7, 8].map(n => ({ n, rows: [[]] }))],
+    sideDir: { right: "desc" }, gapEnd: [{ rows: 1, mm: 0 }, null],
+    image: { data: "", fit: "custom", rotate: 45, anchors: { "1": [0.5, 0.5, "L"] } },
+  })));
+  walk(toJsonV1(canonicalizeState({
+    part: "Hdr", pkg: "Custom",
+    pkgCustom: { pins: 16, bodyW: 5.08, bodyL: 20.32, span: 5.08, pitch: 2.54, lead: 0.64,
+      type: "HDR", header: { rows: 2, positions: 8, pitch: 2.54, kind: "socket", numbering: "sequential" } },
+    pins: Array.from({ length: 16 }, (_, k) => ({ n: k + 1, rows: [[]] })),
+    sideOrder: [[1, 3, 5, 7, 9, 11, 13, 15], [2, 4, 6, 8, 10, 12, 14, 16]],
+  })));
+  const imgJson = toJsonV1(canonicalizeState({
+    part: "Img", pkg: "Custom",
+    pkgCustom: { pins: 4, bodyW: 20, bodyL: 30, span: 20, pitch: 2.54, lead: 0.64, type: "IMG",
+      sidePins4: { top: [], left: [1, 2], right: [3, 4], bottom: [] } },
+    pins: [1, 2, 3, 4].map(n => ({ n, rows: [[]] })),
+    image: { data: "data:image/png;base64,iVBORw0KGgo=", iw: 100, ih: 50 },
+  }));
+  walk(imgJson);
+  assert.equal(imgJson.style.pkgColor, "Transparent", "IMG canonical colour is the schema-listed Transparent");
+});
+
+await test("audit #12: vestigial image fields (anchors/showNumbers/leaders) accepted, dropped, never emitted", async () => {
+  // Proven vestigial before removal: no read of the three fields
+  // exists in render.js / app.js / data.js — canonicalize stored
+  // them, toJsonV1 emitted them, the codec tuple carried them,
+  // and nothing else ever looked. The renderer draws image parts
+  // from gaps + Scale/Offset only.
+  const VEST = ["anchors", "showNumbers", "leaders"];
+  // Meta and image bytes/name/dims never ride in a link;
+  // normalize them away before comparing a link round-trip with
+  // its source (the same allowances the catalogue round-trip
+  // test makes).
+  const stripVolatile = s => { const c = structuredClone(s);
+    delete c.meta;
+    if (c.image) { c.image.data = ""; c.image.name = "";
+      delete c.image.iw; delete c.image.ih; c.image.link = null; }
+    return c; };
+  for (const name of ["LM358", "Arduino Uno"]) {
+    const raw = structuredClone(byPart(name));
+    raw.image = { ...raw.image, showNumbers: false, leaders: false,
+      anchors: { "1": [0.25, 0.5, "L"], "2": [0.75, 0.5] } };
+    const withVest = canonicalizeState(raw);
+    const plain = canonicalizeState(byPart(name));
+    for (const k of VEST) assert(!(k in withVest.image), name + ": " + k + " dropped by canonicalize");
+    assert.equal(renderSVG(withVest), renderSVG(plain), name + ": render ignores the fields");
+    assert(!jsonV1Text(withVest).includes('"anchors"'), name + ": JSON never emits them");
+    const back = await decodeState(await encodeState(withVest));
+    for (const k of VEST) assert(!(k in back.image), name + ": " + k + " not in link round-trip");
+    canonEq(stripVolatile(back), stripVolatile(withVest), name + " link");
+  }
+  // Acceptance stays liberal, like the other retired keys (mode,
+  // missing): even a malformed value is ignored, not an error.
+  const junk = structuredClone(byPart("LM358"));
+  junk.image = { ...junk.image, anchors: "junk", showNumbers: "junk", leaders: 7 };
+  assert.doesNotThrow(() => canonicalizeState(junk), "malformed vestigial values ignored");
+  assert.doesNotThrow(() => parseJsonV1(JSON.stringify({ format: "pinout-atlas", version: 1,
+    ...toJsonV1(junk), image: { ...toJsonV1(junk).image, anchors: [1, 2] } })),
+    "JSON carrying the fields still loads");
+  // Legacy share links (written by the pre-removal codec: image
+  // tuple of 12/13 elements with the dead three at [9..11] and
+  // scaleY at [12]) decode to the same state minus the fields.
+  const legacyA = "p3.VZBBT8MwDIX_SuRrX7I4bVk5tuIyCRgHKAfLhx6KqNSxahr_H3ktKCiR4vfF7ymO0ONTWTcEeji8-IYgG1CQwe9hdudlvAzX6fw1zG44LfP0MY0Xt3OlL1Pvdm5zRkhEvNneP6fraOR3idFtK_ZrZ1RsRwXhCK7Bd2Ak4yIidHx7dS0hqaoBOjy71hM410Wme0-ossuu-N_c5WYL77LwviCUaipugx8X354WstcmMDikv4HWSoQRQ6oRQ21zSIMY9qtkCwqNrv_iq5uBq3twYtUf";
+  const a = await decodeState(legacyA); // LM358 overlay, scaleY 0.8 at the legacy position
+  assert.equal(a.part, "LM358");
+  assert.equal(a.image.fit, "custom"); assert.equal(a.image.scale, 1.2);
+  assert.equal(a.image.scaleY, 0.8, "legacy 13-element tuple: scaleY read from [12]");
+  for (const k of VEST) assert(!(k in a.image), "legacy link A: " + k + " dropped");
+  canonEq(stripVolatile(await decodeState(await encodeState(a))), stripVolatile(a),
+    "legacy A re-encoded round-trip");
+  const legacyB = "p3.bZNra9swFIb_itDXvnGlc3TzGIMQZ2OwdaHNSkHoQyAmNbR2yWX7tt8-FCepAkU29qNzkWw_jnK6XR-6fhC_-0FCzg67_fAqEROkhJwuX9vNiiksxK1ouk23X72IG7EY_rZbcSOm_epl2IjndrVutztxKxbPw374JA67djvZHd7eXrp2LaEQFdSx4XK76ndvq23b7yXqPDuOmIOnI8GPBSrhdDF5QoNg4RCgCVpDh4TIBEsVwZvKjXdUWQNVOQN3bh4TYq5mmGMHj4AaWh27EDRDm5xioR20hw7QNUiBNIhADDIgC3IgDwqgGqzAGkwJMaWEGGOUdzOJcCL5_df9_KuEPvP9_GG-lPBn5oofi7At4dtdI0Ef02PXF5lTJcEX0CVQCVyCKcEW8DD7IWEu1EwLmh4fhz_eVKNZQr0TFfSv0VrCFaiusC6oCWUbf9XFXVXZsspcJXIZKneyfJp80RL28kmePk_UyFk1ed_-YXErHn42Yr7u9t3Qj0bLrM84zsISspAxaqgqn5Q1zTaqqoaqwvhqTubnYVnBW5_elY_ZaYaqPGmrrAnBWFdT4IQY8lKVspatCuwc22BJ-SypyeJOVBWYa_J1HeqaLZksIhnoHKot2WCcd2yNYufT5Ucal3a5e_oP";
+  const b = await decodeState(legacyB); // Arduino Uno, 12-element tuple
+  assert.equal(b.part, "Arduino Uno");
+  assert.equal(b.image.scaleY ?? b.image.scale, b.image.scale,
+    "legacy 12-element tuple: scaleY = scale (canonical form omits it)");
+  for (const k of VEST) assert(!(k in b.image), "legacy link B: " + k + " dropped");
+  canonEq(stripVolatile(await decodeState(await encodeState(b))), stripVolatile(b),
+    "legacy B re-encoded round-trip");
+  // Source guards: the plumbing itself is gone (acceptance lives
+  // on only as the JSON_IMAGE_KEYS table + the schema properties,
+  // pinned by the audit #8 drift test above).
+  const fmt = fs.readFileSync(new URL("../js/format.js", import.meta.url), "utf8");
+  const cod = fs.readFileSync(new URL("../js/codec.js", import.meta.url), "utf8");
+  const app = editorSource();
+  assert(!fmt.includes("showNumbers: im.showNumbers") && !fmt.includes("leaders: im.leaders")
+    && !fmt.includes('"image.anchors" must'), "format.js no longer validates/stores the fields");
+  assert(!cod.includes("im.showNumbers") && !cod.includes("im.leaders") && !cod.includes("im.anchors")
+    && !cod.includes('"image anchor"'), "codec no longer packs/parses the fields");
+  assert(!app.includes("anchors: {}"), "editor image seed carries no anchors");
+  assert(JSON_IMAGE_KEYS.includes("anchors") && JSON_IMAGE_KEYS.includes("showNumbers")
+    && JSON_IMAGE_KEYS.includes("leaders"), "acceptance table keeps the legacy keys");
+});
+
+await test("SVG natural size: one viewBox parser in format.js (audit #10)", () => {
+  // Shared semantics, exactly as both former copies behaved: raw
+  // (unrounded) [w, h] from a 4-number viewBox with positive size;
+  // anything else is null.
+  assert.deepEqual(svgViewBoxSize('<svg viewBox="0 0 100 50"></svg>'), [100, 50]);
+  assert.deepEqual(svgViewBoxSize('<svg viewBox="-10.5 -20 100.6 50.4"></svg>'), [100.6, 50.4],
+    "fractional sizes and negative origins pass through unrounded");
+  assert.deepEqual(svgViewBoxSize('<svg viewBox = "0  0   24 24"></svg>'), [24, 24],
+    "loose whitespace around = and between numbers parses");
+  assert.equal(svgViewBoxSize('<svg viewBox="0 0 -100 50"></svg>'), null, "negative width rejected");
+  assert.equal(svgViewBoxSize('<svg viewBox="0 0 100 0"></svg>'), null, "zero height rejected");
+  assert.equal(svgViewBoxSize('<svg viewBox="0 0 100"></svg>'), null, "three numbers rejected");
+  assert.equal(svgViewBoxSize('<svg viewBox="0,0,100,50"></svg>'), null, "comma form rejected");
+  assert.equal(svgViewBoxSize("<svg viewBox='0 0 100 50'></svg>"), null, "single quotes rejected");
+  assert.equal(svgViewBoxSize('<svg width="100" height="50"></svg>'), null,
+    "no width/height fallback in the shared parser (that fallback is editor-only)");
+  // The parse lives in exactly one place; both call sites route
+  // through it, each keeping its own behaviour around it: the
+  // renderer consumes the raw size, the editor rounds it into the
+  // stored iw/ih and keeps its width/height-attr fallback.
+  const render = fs.readFileSync(new URL("../js/render.js", import.meta.url), "utf8");
+  const app = editorSource();
+  const format = fs.readFileSync(new URL("../js/format.js", import.meta.url), "utf8");
+  assert(format.includes("export function svgViewBoxSize"), "parser exported from format.js");
+  for (const [name, src] of [["render.js", render], ["app.js", app]])
+    assert(!src.includes("viewBox\\s*="), `${name} holds no private viewBox regex`);
+  assert(render.includes("svgViewBoxSize(svg)"), "imageDims routes through the shared parser");
+  assert(app.includes("svgViewBoxSize(text)"), "svgNaturalDims routes through the shared parser");
+  assert(app.includes("Math.round(size[0])"), "the editor still rounds into stored iw/ih");
+  assert(app.includes("match(/<svg[^>]*\\swidth"), "the editor keeps its width/height-attr fallback");
+});
+
+await test("item A: per-side direction — sideDir model, legacy migration, chart untouched", async () => {
+  const js = editorSource();
+  const css = fs.readFileSync(new URL("../css/style.css", import.meta.url), "utf8");
+  // The retired model's helpers stay as the MIGRATION vocabulary:
+  // the old package defaults decide what a pre-sideDir state with
+  // no explicit pick meant (legacyDefaultOrder, format.js).
+  assert.equal(defaultRightOrder({}), "natural", "normal package defaults Natural");
+  assert.equal(defaultRightOrder({ img: true }), "reverse", "Image package defaults Reverse");
+  assert.equal(defaultRightOrder({ header: { numbering: "odd-even" } }), "reverse",
+    "odd/even header defaults Reverse");
+  assert.equal(defaultRightOrder({ header: { numbering: "sequential" } }), "natural",
+    "sequential header defaults Natural");
+  assert.equal(effectiveRightOrder({ img: true }, "natural"), "natural",
+    "an explicit user pick overrides the package default");
+  assert.equal(effectiveRightOrder({}, undefined), "natural");
+  // Real examples resolve to the stated legacy defaults
+  const ch32 = canonicalizeState(structuredClone(byPart("CH32V003F4P6")));
+  assert.equal(legacyDefaultOrder(ch32), "natural", "CH32 example legacy default Natural");
+  const ard = canonicalizeState(structuredClone(byPart("Arduino Uno")));
+  assert.equal(legacyDefaultOrder(ard), "reverse", "Arduino Image example legacy default Reverse");
+  const pi = canonicalizeState(structuredClone(byPart("Raspberry Pi GPIO Pinout")));
+  assert.equal(legacyDefaultOrder(pi), "reverse", "Pi odd/even header legacy default Reverse");
+  assert.equal(ch32.sideDir, undefined, "no flips -> canonical carries no sideDir");
+  assert.equal(ard.sideDir, undefined,
+    "JSON/files never bake the Reverse default into sideDir");
+  // Legacy migration through canonicalizeState: an explicit old
+  // pick converts (reverse -> { right: "desc" }); the field retires.
+  const picked = canonicalizeState({ ...structuredClone(ch32), rightOrder: "reverse" });
+  assert.deepEqual(picked.sideDir, { right: "desc" }, "legacy reverse migrates to sideDir");
+  assert.equal(picked.rightOrder, undefined, "rightOrder never survives canonicalize");
+  assert.equal(canonicalizeState({ ...structuredClone(ch32), rightOrder: "natural" }).sideDir,
+    undefined, "legacy natural migrates to no sideDir");
+  assert.throws(() => canonicalizeState({ ...structuredClone(ch32), rightOrder: "sideways" }),
+    /rightOrder/, "bogus rightOrder still rejected");
+  assert.throws(() => canonicalizeState({ ...structuredClone(ch32), sideDir: { right: "up" } }),
+    /sideDir/, "bogus sideDir value rejected");
+  assert.throws(() => canonicalizeState({ ...structuredClone(ch32), sideDir: { middle: "desc" } }),
+    /sideDir/, "bogus sideDir side rejected");
+  // sideDir persistence: JSON v1 round-trip; an explicit sideDir in
+  // a JSON file wins over a legacy rightOrder in the same file.
+  assert.deepEqual(parseJsonV1(jsonV1Text(picked)).sideDir, { right: "desc" },
+    "sideDir JSON round-trip");
+  assert.deepEqual(canonicalizeState({ ...structuredClone(ch32),
+    sideDir: { left: "desc", top: "desc" }, rightOrder: "natural" }).sideDir,
+    { left: "desc", top: "desc" }, "explicit sideDir beats legacy rightOrder");
+  // Codec: slot 26 bitmask (top 1, left 2, right 4, bottom 8).
+  const flipped = pack(picked);
+  assert.equal(flipped.length, 27, "slot 26 is the appended tuple slot");
+  assert.equal(flipped[26], 4, "{ right: desc } packs to bit 4");
+  assert.deepEqual(unpack(flipped).sideDir, { right: "desc" }, "slot 26 round-trip");
+  const multi = pack(canonicalizeState({ ...structuredClone(ch32),
+    sideDir: { top: "desc", bottom: "desc" } }));
+  assert.equal(multi[26], 9, "{ top, bottom: desc } packs to bits 1+8");
+  assert.equal(pack(ch32)[26], undefined,
+    "Natural-default state, no flips -> no slot 26 written (link unchanged)");
+  // Legacy links: slot 22 (decode-only now) still migrates — and
+  // a present slot 22 suppresses the Reverse-default bake below,
+  // so an explicit legacy pick always wins. (Built on the Arduino
+  // tuple: slots <= 22 encode identically in both codec eras, and
+  // a Reverse-default part is exactly where the bake could bite.)
+  const legacy22 = pack(ard).slice(0, 23);
+  legacy22[22] = 2;
+  assert.deepEqual(unpack(legacy22).sideDir, { right: "desc" },
+    "legacy slot 22 = reverse migrates to sideDir");
+  legacy22[22] = 1;
+  assert.equal(unpack(legacy22).sideDir, undefined,
+    "legacy slot 22 = natural migrates to no sideDir (no bake over an explicit pick)");
+  // Legacy links with NO order slots at all: a Reverse-default
+  // package's old links baked the package trend (the editor used
+  // to show it unflipped), so unpack bakes { right: "desc" }...
+  assert.deepEqual(unpack(pack(ard).slice(0, 26)).sideDir, { right: "desc" },
+    "slot-less Arduino link bakes the Reverse default");
+  assert.equal(unpack(pack(ch32).slice(0, 26)).sideDir, undefined,
+    "slot-less Natural-default link bakes nothing");
+  // ...and a Reverse-default state WRITTEN by the new codec
+  // carries slot 26 = 0 as the new-semantics marker, so its own
+  // link round-trips to "no flips" instead of baking.
+  const ardPacked = pack(ard);
+  assert.equal(ardPacked.length, 27, "Reverse-default state writes the slot-26 marker");
+  assert.equal(ardPacked[26], 0, "marker value 0 = no flips under the new semantics");
+  assert.equal(unpack(ardPacked).sideDir, undefined, "marker prevents the legacy bake");
+  // sideDir never reaches the chart: byte-identical renders, and
+  // sideOrder (the chart order model, slot 16) is untouched.
+  for (const base of [ch32, ard, pi]) {
+    const plain = renderSVG(canonicalizeState(structuredClone(base)));
+    const desc = renderSVG(canonicalizeState({ ...structuredClone(base),
+      sideDir: { right: "desc", top: "desc" } }));
+    assert.equal(plain, desc, base.part + ": chart byte-identical with sideDir set");
+    assert.equal(canonicalizeState({ ...structuredClone(base),
+      sideDir: { right: "desc" } }).sideOrder, base.sideOrder,
+      base.part + ": sideOrder untouched by sideDir");
+  }
+  // Editor wiring (source guards; behaviour Playwright-verified):
+  // the toggle header on every named group, the display flip in
+  // one helper, drag commits translating displayed -> chart order.
+  assert(js.includes('lbl.className = "pinSideName"') &&
+    js.includes('btn.className = "pinDirBtn"') &&
+    js.includes('txt.className = "pinDirText"') &&
+    !js.includes("rightOrderCtl"),
+    "toggle header built: fixed-width name cell, SVG toggle, direction text");
+  assert(js.includes("function displayGroups()") &&
+    js.includes("function sideDisplayFlipped(chartPins, key)") &&
+    js.includes('R = [...R].reverse();') &&
+    js.includes("sideDisplayFlipped(groups.find(g => g.key === key)?.pins, key)"),
+    "display flip is one helper; both drag commits flip DOM sequences back to chart order");
+  assert(js.includes("if (sideDisplayFlipped(g.pins, g.key)) items.reverse();"),
+    "buildPins flips a flipped group's item sequence whole (gap cards travel with their pins)");
+  // Fixed group order (Mingjie's ruling): Left -> Bottom ->
+  // Right -> Top, in the editor groups AND the Orientation readout.
+  assert(js.includes("const GROUP_ORDER = { L: 0, B: 1, R: 2, T: 3 };") &&
+    js.includes('["left", "bottom", "right", "top"].filter(k => eff.has(k))'),
+    "groups and readout share the fixed Left -> Bottom -> Right -> Top order");
+  assert(css.includes(".pinSideHdr .pinSideName{flex:0 0 54px}") &&
+    css.includes(".pinSideHdr .pinDirBtn.on{background:var(--ink)") &&
+    !css.includes("rightOrderCtl"),
+    "toggle column alignment + filled flipped state in CSS");
+});
+
+await test("bundle: empty-pin cleanup — beyond-count pins dropped only when empty (Mingjie 2026-12-23)", async () => {
+  // Mingjie's principle: "if user defined 30 pins but accidentally
+  // change to a 8 pin package, we should keep those pins and grey
+  // them out. However, we should not keep all empty pins like all
+  // the way to 144."
+  const fnPin = n => ({ n, rows: [[{ label: "P" + n, cat: "GPIO" }]] });
+  const emptyPin = n => ({ n, rows: [[]] });
+  const mkPart = (pkg, pins) => canonicalizeState({
+    ...structuredClone(GENERIC_EXAMPLE), pkg, pins });
+  assert.equal(pinHasContent(fnPin(1)), true, "function block = content");
+  assert.equal(pinHasContent(emptyPin(1)), false, "no blocks = empty");
+  // (a) 30 content pins, package switched 32 -> 8: pins 9-30 are
+  // KEPT (they render greyed); switching back makes all 30 live.
+  let s = mkPart("TQFP-32-5x5", Array.from({ length: 30 }, (_, i) => fnPin(i + 1)));
+  assert.equal(activePins(s).length, 30, "30 content pins live on TQFP-32");
+  s = canonicalizeState({ ...s, pkg: "DIP-8" });
+  assert.equal(s.pins.length, 30, "content pins 9-30 kept on DIP-8");
+  assert.equal(activePins(s).length, 8, "only 8 live on DIP-8 (rest greyed)");
+  s = canonicalizeState({ ...s, pkg: "TQFP-32-5x5" });
+  assert.equal(activePins(s).length, 30, "all 30 live again back on TQFP-32");
+  // (b) stray EMPTY pins numbered to 144 on a 32-pin package are
+  // dropped on load — canonicalize, file and share-link paths.
+  const stray = mkPart("TQFP-32-5x5",
+    [...Array.from({ length: 32 }, (_, i) => i % 3 ? fnPin(i + 1) : emptyPin(i + 1)),
+     ...Array.from({ length: 112 }, (_, i) => emptyPin(33 + i))]);
+  assert.equal(stray.pins.length, 32, "empty pins 33-144 dropped");
+  assert(!stray.pins.some(p => p.n > 32), "no pin entries beyond the count remain");
+  assert(!parseJsonV1(jsonV1Text(stray)).pins.some(p => p.n > 32),
+    "file round-trip keeps them dropped");
+  const raw = structuredClone(GENERIC_EXAMPLE); raw.pkg = "TQFP-32-5x5";
+  raw.pins = [...Array.from({ length: 32 }, (_, i) => fnPin(i + 1)),
+              ...Array.from({ length: 112 }, (_, i) => emptyPin(33 + i))];
+  const viaLink = await decodeState(await encodeState(raw));
+  assert(!viaLink.pins.some(p => p.n > 32), "share link drops empty strays");
+  // (c) empty pins WITHIN the count are untouched.
+  const within = mkPart("DIP-8", Array.from({ length: 8 }, (_, i) => emptyPin(i + 1)));
+  assert.equal(within.pins.length, 8, "within-count empty pins kept");
+  // (d) a beyond-count pin whose only content is a gap or a comment
+  // (or a gap override / custom number / spacer / badge) is KEPT.
+  for (const extra of [{ gap: { rows: 1, mm: 0 } }, { gapSet: { rows: 0, mm: 0 } },
+                       { gapList: [{ rows: 2, mm: 0 }] }, { num: "X" }]) {
+    const kept = mkPart("DIP-8", [...Array.from({ length: 8 }, (_, i) => fnPin(i + 1)),
+      { n: 9, rows: [[]], ...extra }]);
+    assert(kept.pins.some(p => p.n === 9),
+      "pin 9 with only " + Object.keys(extra)[0] + " kept");
+  }
+  for (const blk of [{ comment: "note" }, { spacer: true }, { badgeSpacer: true },
+                     { badge: "G", cat: "Ground" },
+                     { label: "F", cat: "GPIO", kind: "r" }]) {
+    const kept = mkPart("DIP-8", [...Array.from({ length: 8 }, (_, i) => fnPin(i + 1)),
+      { n: 9, rows: [[blk]] }]);
+    assert(kept.pins.some(p => p.n === 9),
+      "pin 9 with only a " + Object.keys(blk)[0] + " kept");
+  }
+  // (e) Pin 0 is exempt from the drop.
+  const withEp = mkPart("SOP-8", [...Array.from({ length: 8 }, (_, i) => fnPin(i + 1)),
+    { n: 0, rows: [[{ label: "GND", cat: "Ground" }]] }, emptyPin(40)]);
+  assert(withEp.pins.some(p => p.n === 0), "Pin 0 kept");
+  assert(!withEp.pins.some(p => p.n === 40), "empty stray beside Pin 0 still dropped");
+  // Editor side: resizePins (the package-switch / count-change
+  // funnel) applies the same rule, so the drop holds live in the
+  // editor, not only on load/save.
+  const app = editorSource();
+  const rz = app.slice(app.indexOf("function resizePins"), app.indexOf("const snapPins"));
+  assert(rz.includes("pinHasContent(p)") && rz.includes("p.n <= count"),
+    "resizePins drops beyond-count empty pins on a switch");
+});

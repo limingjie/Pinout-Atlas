@@ -1,0 +1,2616 @@
+// Render suite — the side/gap model (js/model.js) and the chart renderer (js/render.js, themes, brand).
+// One of the per-area suites imported by tests/run.mjs
+// (repo-structure Phase 3: tests moved verbatim from the
+// single-file suite, in their original relative order).
+import { assert, fs, PACKAGES, DEFAULT_SETS, blankPart, pkgById, activePins, chartSides, chartBands, physicalBands, SIDE_KEYS, effGap, gapMM, lineHeightPt, pairPitchPt, gapKFor, orientOf, orientDefault, selSidesOf, canonicalizeState, toJsonV1, jsonV1Text, parseJsonV1, fromJsonV1, renderSVG, renderPackagePreview, footprintBox, pkgOf, editorSides, editorBands, esc, slug, pack, unpack, encodeState, decodeState, THEMES, themeSetColor, contrast, GENERIC_EXAMPLE, LIBRARY_INDEX, CATALOGUE, byPart, EDITOR_FILES, editorSource, test, blocks } from "./harness.mjs";
+
+await test("library parts + generic example canonicalize and render both views", () => {
+  for (const part of [...CATALOGUE, GENERIC_EXAMPLE]) {
+    const s = canonicalizeState(structuredClone(part));
+    for (const view of ["full", "no-remap"]) {
+      const svg = renderSVG(s, { view });
+      assert(svg.startsWith("<svg"), "svg root");
+      assert(svg.includes(s.part), "title present");
+      assert(!svg.replace(/data:image\/[^"]+/g,"").includes("NaN") && !svg.includes("undefined"), "no NaN/undefined");
+    }
+  }
+});
+
+await test("no-remap view hides dashed functions, full view shows them", () => {
+  const s = canonicalizeState(structuredClone(byPart("CH32V003J4M6")));
+  assert(renderSVG(s, { view: "full" }).includes("T2CH3_"));
+  assert(!renderSVG(s, { view: "no-remap" }).includes("T2CH3_"));
+});
+
+await test("chart is mirror-symmetric in width and centered title", () => {
+  const s = canonicalizeState(structuredClone(byPart("CH32V003J4M6")));
+  const svg = renderSVG(s, { view: "full" });
+  const cx = +svg.match(/data-content-x="(\d+)"/)[1];
+  const cw = +svg.match(/data-content-w="(\d+)"/)[1];
+  assert(svg.includes(`x="${cx + cw / 2}"`), "title at exact content centre");
+});
+
+await test("badge reserve from real badges only", () => {
+  const s = canonicalizeState(structuredClone(byPart("74HC00")));
+  const withBadges = renderSVG(s, { view: "full" });
+  for (const pin of s.pins) for (const row of pin.rows)
+    pin.rows[pin.rows.indexOf(row)] = row.filter(b => !b.badge);
+  const noBadges = renderSVG(s, { view: "full" });
+  const chipX = svg => { const footY = +svg.match(/data-foot-y="([\d.]+)"/)[1];
+    return Math.max(...[...svg.matchAll(/<rect x="([\d.]+)" y="([\d.]+)" width="150"/g)]
+    .filter(m => +m[1] < 1400 && +m[2] < footY - 1).map(m => +m[1])); }; // pin area, not legend
+  assert(chipX(noBadges) >= chipX(withBadges), "reserve kept");
+});
+
+await test("chart canvas crops to content with a boundary", () => {
+  const s = canonicalizeState(structuredClone(byPart("74HC00"))); // 1-2 cols
+  const svg = renderSVG(s, { view: "full" });
+  const w = +svg.match(/width="(\d+)"/)[1];
+  assert(w < 1700, `74HC00 width ${w}, was 2800`);
+  assert(svg.includes('fill="#ffffff"/>'), "boundary border");
+});
+
+await test("grayed-out pins beyond package count do not affect chart", async () => {
+  const base = canonicalizeState(structuredClone(GENERIC_EXAMPLE)); // SOP-8
+  const s = structuredClone(base);
+  for (let n = 9; n <= 12; n++) s.pins.push({ n, rows: [[
+    { badge: "A", cat: "ADC" }, { badge: "IO", cat: "GPIO" },
+    { badge: "P", cat: "Power" }, { badge: "G", cat: "Ground" },
+    { label: "HIDDEN" + n, cat: "Timer", kind: "r" },
+    { spacer: true }, { spacer: true }, { spacer: true },
+    { label: "FARAWAY", cat: "Timer" },
+    { comment: "a very long hidden comment" }]] });
+  assert.equal(renderSVG(s), renderSVG(structuredClone(base)),
+    "chart identical with greyed pins present");
+  assert.equal(s.pins[0].rows[0].filter(b => b.badgeSpacer).length,
+    base.pins[0].rows[0].filter(b => b.badgeSpacer).length,
+    "canonicalize adds no badge spacers from grayed pins");
+  const back = await decodeState(await encodeState(s));
+  assert.equal(back.pins.length, 12, "grayed pins survive share link");
+  // QFN: greyed pins must not widen the diamond fan-out either
+  const q = structuredClone(base); q.pkg = "QFN-16"; q.pins = [];
+  for (let n = 1; n <= 64; n++)
+    q.pins.push({ n, rows: [[{ label: "P" + n, cat: "GPIO" }]] });
+  const q16 = structuredClone(q); q16.pins = q16.pins.slice(0, 16);
+  assert.equal(renderSVG(q), renderSVG(q16), "QFN chart identical");
+});
+
+await test("2026-12-22 defaults: Title/Block/Spec bold, silk normal, blocks 150x50, silk 90 CW", async () => {
+  const s = canonicalizeState(structuredClone(GENERIC_EXAMPLE));
+  const svg = renderSVG(s);
+  assert(svg.includes('width="150" height="50"'), "block 150x50");
+  assert(svg.includes('font-size="100"'), "title 100");
+  assert(svg.includes('rotate(90 '), "silkscreen 90 CW");
+  assert(!svg.replace(/<g data-brand="1"[\s\S]*?<\/g>/, "").includes('font-weight="600"'),
+    "no 600 block weight (chart brand mark excepted)");
+  assert(/rotate\(90 [^)]*\)"><text[^>]*font-weight="400"/.test(svg), "silkscreen normal by default");
+  const silkBold = structuredClone(s); silkBold.style = { bold:{ silk:true } };
+  assert(/rotate\(90 [^)]*\)"><text[^>]*font-weight="700"/.test(renderSVG(silkBold)), "explicit silk bold renders bold");
+  const silkBack = await decodeState(await encodeState(silkBold));
+  assert.equal(silkBack.style.bold.silk, true, "explicit silk bold survives link");
+  const silkDef = structuredClone(s); silkDef.style = {};
+  const silkDefBack = await decodeState(await encodeState(silkDef));
+  assert.equal(silkDefBack.style.bold.silk, false, "silk normal default survives link");
+  const regular = structuredClone(s);
+  regular.style = { bold:{ title:false, block:false, spec:false, silk:false }, silkRot:0 };
+  const rsvg = renderSVG(regular);
+  assert(rsvg.includes('font-weight="400"'), "regular = 400, visibly lighter than bold 700");
+  const back = await decodeState(await encodeState(regular));
+  assert.equal(back.style.bold.block, false, "all-regular survives link");
+  assert.equal(back.style.silkRot, 0, "silk 0 survives link");
+  assert.equal(pack(s)[6][14], 0, "chartTheme slot 0 = Signature");
+  assert.equal(pack(s).length, 12, "p3 tuple has no annotations slot");
+});
+
+await test("alignment geometry: margins, package width, legend area, vertical centre", () => {
+  const attr = (svg, k) => +svg.match(new RegExp(`data-${k}="([\\d.-]+)"`))[1];
+  for (const part of [...CATALOGUE, GENERIC_EXAMPLE])
+    for (const footPos of ["left", "right"])
+      for (const legendPos of ["left", "centre", "right"]) {
+        const s = canonicalizeState(structuredClone(part));
+        if (s.showFootprint === false) continue; // board photo: no footprint
+        s.style = { ...(s.style || {}), footPos, legendPos };
+        delete s.style.footW;
+        const svg = renderSVG(s);
+        const cx = attr(svg, "content-x"), cw = attr(svg, "content-w");
+        const fw = attr(svg, "foot-w"), fx = attr(svg, "foot-x");
+        const W = 2 * cx + cw, tag = `${s.part} ${footPos}/${legendPos}`;
+        assert.equal(fw, Math.round(cw / 6), tag + " auto footW = content/6");
+        assert.equal(fx, footPos === "right" ? W - cx - fw : cx, tag + " package edge at margin");
+        const scale = +svg.match(/scale\(([\d.]+)\)/)[1];
+        // Rotation-aware (four-side rollout): at an odd quarter
+        // turn the footprint group rotates, so the box's HEIGHT
+        // maps to the reserved footW; the rotated transform's
+        // centring translate carries -box.height/2.
+        const rotM = svg.match(/rotate\((\d+)\) scale\(([\d.]+)\) translate\((-?[\d.]+) (-?[\d.]+)\)/);
+        const drawn = rotM && (+rotM[1] % 180 === 90)
+          ? scale * (-2 * +rotM[4]) : scale * attr(svg, "foot-box-w");
+        assert(Math.abs(drawn - fw) < 1, tag + " drawn = reserved width");
+        const aL = attr(svg, "area-l"), aR = attr(svg, "area-r");
+        if (footPos === "left") assert(aL >= cx + fw, tag + " legend clears package");
+        else assert(aR <= W - cx - fw, tag + " legend clears package");
+        assert(aL >= cx && aR <= W - cx, tag + " legend area inside margins");
+        const [cropX, cropW] = svg.match(/viewBox="(-?\d+) 0 (\d+)/).slice(1).map(Number);
+        assert.equal(cx - cropX, 50, tag + " left margin = spacing");
+        assert.equal(cropX + cropW - (W - cx), 50, tag + " right margin = spacing");
+        const footY = attr(svg, "foot-y");
+        const footerH = attr(svg, "footer-h"), lsY = attr(svg, "legend-spec-y"),
+              lsH = attr(svg, "legend-spec-h");
+        // legend+spec block centre = footer centre
+        assert(Math.abs((lsY + lsH / 2) - (footY + footerH / 2)) < 1,
+          tag + " legend+spec vertically centred in footer");
+        const legendY = Math.min(...[...svg.matchAll(/<rect x="[\d.]+" y="([\d.]+)" width="150"/g)]
+          .map(m => +m[1]).filter(y => y >= footY - 1));
+        assert(Math.abs(legendY - lsY) < 1, tag + " first legend row at block top");
+      }
+});
+
+await test("footprint box: per-side reserves, labels inside, preview matches", () => {
+  for (const p of PACKAGES) {
+    const box = footprintBox(p, p.id);
+    assert(box.left >= 8 && box.right >= 8 && box.top >= 8, p.id + " pad");
+    assert(Math.abs(box.width - (box.left + 520 + box.right)) < .01, p.id + " width");
+    if (/^(DFN|WSON)/.test(p.id)) // 2-sided, nothing drawn left of body
+      assert(box.left === 8, p.id + " left is pad only, left=" + box.left);
+    if (/^QFN/.test(p.id)) // left pads (stub 6) + pad
+      assert(box.left === 14, p.id + " left is stub+pad, left=" + box.left);
+    const s = canonicalizeState({ ...structuredClone(GENERIC_EXAMPLE), pkg: p.id });
+    const vb = renderPackagePreview(s).match(/viewBox="0 0 ([\d.]+) ([\d.]+)"/);
+    assert(Math.abs(+vb[1] - box.width) < .1 && Math.abs(+vb[2] - box.height) < .1,
+      p.id + " preview box");
+  }
+});
+
+await test("footprint dims: text clearance 36 on every measure; header extension lines unified", () => {
+  // Mingjie 2026-12-23: dimension text crowded the arrows on ALL
+  // measures, and the header footprint was missing the lines near
+  // its pitch/head arrowheads. Root cause of the second: hDim/vDim
+  // were always shared, but the extension-line group existed only
+  // in the IC branch (image had its own copy) — the header branch
+  // returned early with none. Now one ext/extGroup helper serves
+  // all three branches, and DIM_TEXT (the single clearance knob)
+  // is 36, horizontal and vertical alike.
+  const dimLines = svg => [...svg.matchAll(/<line x1="([\d.-]+)" y1="([\d.-]+)" x2="([\d.-]+)" y2="([\d.-]+)" stroke="#1e88c7" stroke-width="2"\/>/g)]
+    .map(m => ({ x1: +m[1], y1: +m[2], x2: +m[3], y2: +m[4] }));
+  const textPos = (svg, label) => {
+    const m = svg.match(new RegExp(`<text x="([\\d.-]+)" y="([\\d.-]+)"[^>]*>${label.replace(".", "\\.")}</text>`));
+    assert(m, "label " + label); return { x: +m[1], y: +m[2] };
+  };
+  const extGroupOf = svg => svg.match(/<g stroke="#1e88c7" stroke-width="1\.4">([\s\S]*?)<\/g>/)?.[1];
+  // LM358 (DIP): length text 36 above its line, width text 36 right
+  // of its line, pitch text 36 below its line; ext group unchanged.
+  const lm = renderPackagePreview(canonicalizeState(structuredClone(byPart("LM358"))));
+  const lmLines = dimLines(lm);
+  const topLine = Math.min(...lmLines.filter(l => l.y1 === l.y2).map(l => l.y1));
+  assert.equal(topLine - textPos(lm, "9.8 mm").y, 36, "length text clearance 36");
+  const rightLine = Math.max(...lmLines.filter(l => l.x1 === l.x2).map(l => l.x1));
+  const wText = lm.match(/<text x="([\d.-]+)"[^>]*transform="rotate\(-90 ([\d.-]+) [\d.-]+\)"[^>]*>6\.35 mm<\/text>/);
+  assert(wText, "width text present");
+  assert.equal(+wText[1] - rightLine, 36, "width text clearance 36");
+  const botLine = Math.max(...lmLines.filter(l => l.y1 === l.y2).map(l => l.y1));
+  assert.equal(textPos(lm, "2.54 mm").y - botLine, 36, "pitch text clearance 36");
+  assert.equal((extGroupOf(lm).match(/<line/g) || []).length, 10, "DIP ext lines still 10");
+  // Header (Pi GPIO 2x20): the ext group now exists with the same
+  // 8 lines the shared construction gives (length 2, width 2,
+  // pitch 2, head 2), the pitch lines running from the body bottom
+  // edge to 5 past the dimension line, and pitch text clearance 36.
+  const piState = canonicalizeState(structuredClone(byPart("Raspberry Pi GPIO Pinout")));
+  const pi = renderPackagePreview(piState);
+  const piExt = extGroupOf(pi);
+  assert(piExt, "header ext group present");
+  assert.equal((piExt.match(/<line/g) || []).length, 8, "header ext lines = 8");
+  const piPkg = pkgOf(piState), piBox = footprintBox(piPkg, piPkg.id);
+  const p0 = piBox.left + (piBox.bw / piPkg.header.positions) / 2;
+  const yBot = piBox.top + piBox.bh;
+  assert(piExt.includes(`<line x1="${p0.toFixed(1)}" y1="${yBot.toFixed(1)}" x2="${p0.toFixed(1)}" y2="${(yBot + 35).toFixed(1)}"/>`),
+    "header pitch extension line at first post centre, body edge to 5 past the dim line");
+  const piLines = dimLines(pi);
+  const piBot = Math.max(...piLines.filter(l => l.y1 === l.y2).map(l => l.y1));
+  assert.equal(textPos(pi, "2.54 mm").y - piBot, 36, "header pitch text clearance 36");
+});
+
+await test("show/hide switches geometry: all Package/Legend/Spec/Bands combos", () => {
+  for (let mask = 0; mask < 16; mask++) {
+    const s = canonicalizeState(structuredClone(GENERIC_EXAMPLE));
+    s.showFootprint = !(mask & 1); s.showLegend = !(mask & 2);
+    s.showPinBands = !(mask & 4);
+    s.style = { ...(s.style || {}), showSpec: !(mask & 8) };
+    const svg = renderSVG(s);
+    assert(!svg.includes("NaN") && !svg.includes("undefined"), "combo " + mask);
+    const cx = +svg.match(/data-content-x="(\d+)"/)[1];
+    const aL = +svg.match(/data-area-l="([\d.-]+)"/)[1];
+    if (!s.showFootprint) assert.equal(aL, cx, "package hidden: legend area full width");
+    if (!s.showFootprint && !s.showLegend && mask & 8)
+      assert.equal(+svg.match(/data-footer-h="([\d.]+)"/)[1], 0, "all footer hidden collapses");
+  }
+});
+
+await test("No Remapping badge removed; GND pad is Pin 0 (bottom-band rule at 0°, centre row at 135°, 2-sided bottom)", () => {
+  const q = canonicalizeState(structuredClone(byPart("CH592F")));
+  for (const view of ["full", "no-remap"]) {
+    const svg = renderSVG(q, { view });
+    assert(!svg.includes("No Remapping"), view + ": no badge");
+    assert(!svg.includes(">*</text>"), view + ": no * pin number");
+    assert(svg.includes(">0</text>"), view + ": pin 0 labelled 0");
+    // Default (square, all four sides since Mingjie's ruling):
+    // the bottom band carries pins 1-7, so the bottom-band rule
+    // (Mingjie 2026-12-24) puts Pin 0 IN that band as its first
+    // entry — the fallback strip below the band no longer runs.
+    // (The centred fallback is pinned in the EP test via an
+    // explicit {L,R} selection on an image part.)
+    assert(!svg.includes('data-pin0-band="1"'), view + ": no fallback pin-0 strip at the square default");
+    const bGlyphs = [...svg.matchAll(/<g data-band4="B"[^>]*>([\s\S]*?)<\/g>/g)]
+      .map(m => m[1]).find(c => c.includes('r="24"'));
+    const bNums = [...bGlyphs.matchAll(/<text[^>]*>([^<]*)<\/text>/g)].map(m => m[1]);
+    assert.deepEqual(bNums.slice(0, 2), ["0", "1"],
+      view + ": pin 0 is the bottom band's first entry, left of pin 1");
+  }
+  // Diamond step (orient 3 = 135°): the pre-rollout presentation.
+  const qd = canonicalizeState(structuredClone(byPart("CH592F")));
+  qd.orient = 3;
+  const dsvg = renderSVG(qd, { view: "full" });
+  assert(!dsvg.includes("data-pin0-band"), "diamond: QFN keeps centre row, no bottom band");
+  assert(renderSVG(q, { view: "full" }).includes(">Remap</text>"), "legend Remap chip remains");
+  const s = canonicalizeState(structuredClone(GENERIC_EXAMPLE)); // SOP-8 + EP data
+  s.ep = true;
+  s.pins.push({ n: 0, rows: [[{ label: "GND", cat: "Ground" }]] });
+  const svg = renderSVG(s);
+  const yOf = label => Math.min(...[...svg.matchAll(new RegExp(`y="([0-9.]+)"[^>]*>${label}</text>`, "g"))].map(m => +m[1]));
+  assert(svg.includes(">0</text>") && !svg.includes(">*</text>"), "2-sided pin 0 labelled 0");
+  assert(yOf("GND") > yOf("PB1"), "2-sided GND bottom row below last pin pair");
+  // narrow band + solid connector + circled 0, two exact band rows
+  const band = svg.match(/data-pin0-band="1" x="([\d.]+)" y="([\d.]+)" width="([\d.]+)"/);
+  assert(band, "narrow pin0 band present");
+  assert.equal(+band[3], 150 + 28, "narrow band = chip + 14 each side");
+  const cx = +svg.match(/data-content-x="(\d+)"/)[1], cw = +svg.match(/data-content-w="(\d+)"/)[1];
+  assert(Math.abs(+band[1] + +band[3] / 2 - (cx + cw / 2)) < 1, "band centred");
+  const line = svg.match(/<line data-pin0-line="1" x1="([\d.]+)" y1="([\d.]+)" x2="([\d.]+)" y2="([\d.]+)"([^>]*)\/>/);
+  assert(line, "connector present");
+  assert(!line[5].includes("stroke-dasharray"), "connector solid (dashed = remapping only)");
+  assert.equal(+line[4], +band[2], "line stops at band top, no band overlap");
+  const circle = svg.match(/data-pin0-circle="1" cx="([\d.]+)" cy="([\d.]+)" r="24"/);
+  assert(circle && +circle[1] === +line[1], "circled 0 on the line");
+  assert.equal(+circle[2] - 24 - +line[2], 10, "circle 10 clear of body (centred in 68 row)");
+  assert.equal(+band[2] - (+circle[2] + 24), 10, "circle 10 clear of band");
+  assert.equal(+svg.match(/data-pin0-band-top="([\d.]+)"/)[1] - +line[2], 68,
+    "connector row = one band height (LINE_H), GND band = next row");
+  // footer-share squeeze: footprint starts at GND band top, legend
+  // pushed below GND band, chart height 893 (prototype B; was 894
+  // before the DIM_TEXT 36 clearance grew the footprint box aspect)
+  assert.equal(+svg.match(/data-foot-y="([\d.]+)"/)[1], +band[2], "squeeze: footY = GND band top");
+  assert.equal(+svg.match(/data-legend-spec-y="([\d.]+)"/)[1], +band[2] + 68 + 25,
+    "legend pushed to GND bottom + 25 when it would collide");
+  assert.equal(+svg.match(/height="([\d.]+)"/)[1], 893, "squeezed height");
+  // enlarging footerGap past LINE_H pushes footer down 1:1
+  const gap = structuredClone(s);
+  gap.style = { ...(gap.style || {}), spacing: { ...(gap.style?.spacing || {}), footerGap: 150 } };
+  assert.equal(+renderSVG(gap).match(/data-foot-y="([\d.]+)"/)[1], +band[2] + 82,
+    "footerGap 150: footer 150 below last pin band");
+  // footprint overlapping the band (wide EP + huge footW) falls back
+  const wide = structuredClone(s);
+  wide.pins = wide.pins.filter(p => p.n !== 0);
+  wide.pins.push({ n: 0, rows: [[{ label: "GND", cat: "Ground" }, { label: "AGND", cat: "Ground" },
+    { label: "PGND", cat: "Ground" }, { label: "DGND", cat: "Ground" }]] });
+  wide.style = { ...(wide.style || {}), footW: 900 };
+  assert.equal(+renderSVG(wide).match(/data-foot-y="([\d.]+)"/)[1], +band[2] + 68 + 50,
+    "overlap: dedicated rows fallback (pinout bottom + footerGap)");
+  const hidden = structuredClone(s); hidden.ep = false;
+  assert(!renderSVG(hidden).includes(">0</text>"), "merged EP option off hides Pin 0");
+  const noBands = structuredClone(s); noBands.showPinBands = false;
+  const nb = renderSVG(noBands);
+  assert(!nb.includes("data-pin0-band=\"1\"") && nb.includes("data-pin0-line"), "bands off: band gone, line+0 remain");
+  // merged EP option: bit16 = ep, bit4 = !ep (legacy hideGndPad)
+  assert(pack(hidden)[7] & 4 && !(pack(hidden)[7] & 16), "EP off: bit4 set, bit16 clear");
+  assert.equal(unpack(pack(hidden)).ep, false, "EP off with Pin 0 data survives link");
+  assert.equal(unpack(pack(s)).ep, true, "EP on survives link");
+  // earlier p3 link (ep bit clear, hideGndPad clear, Pin 0 data shown,
+  // e.g. inherent QFN) still shows Pin 0 after the merge
+  const legacy = pack(s); legacy[7] &= ~16; legacy[7] &= ~4;
+  assert.equal(unpack(legacy).ep, true, "legacy shown Pin 0 merges to EP on");
+  const legacyHidden = pack(s); legacyHidden[7] |= 4; // EP on but pad hidden
+  assert.equal(unpack(legacyHidden).ep, false, "legacy hidden pad merges to EP off");
+});
+
+await test("chart brand B: always on, title row 0.42x top-aligned, flexible side, banner not cropped", async () => {
+  const s = canonicalizeState(structuredClone(GENERIC_EXAMPLE));
+  const on = renderSVG(s);
+  assert(on.includes('data-brand="1"') && on.includes('data-brand-mark="1"'), "brand on by default");
+  assert(!/limingjie|github\.io/.test(on), "no URL on chart");
+  const fs = +on.match(/data-brand-fs="([\d.]+)"/)[1];
+  assert(Math.abs(fs - 42) < 0.1, `brand fs ${fs} = 0.42 x title 100`);
+  const bx = +on.match(/data-brand-x="([\d.-]+)"/)[1];
+  const contentX = +on.match(/data-content-x="([\d.-]+)"/)[1];
+  assert(Math.abs(bx - contentX) < 1, "centred title: brand left at content edge");
+  assert(on.includes('data-brand-side="left"'), "brand side left");
+  // cap-top aligned: brand baseline = titleY - (100-42)*0.716
+  const titleY = +on.match(/<text x="[\d.-]+" y="([\d.-]+)" text-anchor="middle"[^>]*>EXAMPLE<\/text>/)[1];
+  const brandBase = +on.match(/data-brand="1"[\s\S]*?<text x="[\d.-]+" y="([\d.-]+)"/)[1];
+  assert(Math.abs((brandBase - fs * 0.716) - (titleY - 100 * 0.716)) < 0.2, "cap tops aligned");
+  // left-title themes: brand right, inside crop (banner right-crop fix)
+  for (const id of ["datasheet", "swiss", "poster"]) {
+    const t = structuredClone(s); t.style.chartTheme = THEMES.findIndex(x => x.id === id);
+    const svg = renderSVG(t);
+    const cx = +svg.match(/viewBox="(-?[\d.]+) 0 ([\d.]+)/)[1];
+    const cw = +svg.match(/viewBox="-?[\d.]+ 0 ([\d.]+)/)[1];
+    const x = +svg.match(/data-brand-x="([\d.-]+)"/)[1];
+    const f2 = +svg.match(/data-brand-fs="([\d.]+)"/)[1];
+    assert(x + f2 * 7.12 <= cx + cw - 23, id + " brand right edge inside banner/crop");
+    assert(x >= cx + 23, id + " brand left edge inside crop");
+    if (id !== "poster") assert(svg.includes('data-brand-side="right"'), id + " title left -> brand right");
+  }
+  // brand is IP: always on, no option/flag anywhere. A legacy
+  // showBrand:false / display.brand:false / codec bit 32 is ignored.
+  const off = structuredClone(s); off.showBrand = false;
+  assert(renderSVG(off).includes('data-brand="1"'), "legacy showBrand:false still shows brand");
+  assert(!("showBrand" in canonicalizeState(off)), "canonical state has no showBrand");
+  assert(!(pack(s)[7] & 32), "pack never sets reserved bit 32");
+  const legacy = pack(structuredClone(s)); legacy[7] |= 32;
+  assert(renderSVG(unpack(legacy)).includes('data-brand="1"'),
+    "old link with hideBrand bit still shows brand");
+  assert(!jsonV1Text(s).includes('"brand"'), "JSON writer emits no brand flag");
+});
+
+await test("gap scale: one canonical definition (model.js gapKFor), frozen values", async () => {
+  // Duplication audit #4: the pair-pitch scale behind gapK was derived
+  // three times — render.js (LINE_H and gapK), format.js (the load-time
+  // legacy pt -> mm conversion) and app.js (gapKOf, the editor's gap
+  // clamp). The scale is behaviour-visible: it positions every gap in
+  // the chart, converts legacy pt gaps on load, and bounds the
+  // editor's mm field — so the values below are frozen.
+  assert.equal(lineHeightPt(50), 68, "line height floors at 68");
+  assert.equal(lineHeightPt(54), 68, "floor holds up to chipH 54");
+  assert.equal(lineHeightPt(64), 78, "line height = chipH + 14 above the floor");
+  assert.equal(pairPitchPt(50), 84, "pair pitch = line height + 16");
+  assert.equal(gapKFor(50, 2.54), 84 / 2.54, "gapK at the default block height");
+  assert.equal(gapKFor(72, 1.27), (Math.max(68, 72 + 14) + 16) / 1.27,
+    "gapK matches the historical formula");
+  // One definition: the arithmetic lives in model.js only; the three
+  // former sites import and call it.
+  const data = fs.readFileSync(new URL("../js/model.js", import.meta.url), "utf8");
+  assert(data.includes("export const gapKFor"), "model.js defines gapKFor");
+  for (const [file, spec, name] of [["render.js", "./model.js", "renderer"],
+      ["format.js", "./model.js", "format"], ["editor/pins.js", "../model.js", "editor"]]) {
+    const src = fs.readFileSync(new URL("../js/" + file, import.meta.url), "utf8");
+    assert(new RegExp(`import \\{[^}]*gapKFor[^}]*\\} from "${spec.replace(/\./g, "\\.")}"`).test(src),
+      `${name} imports gapKFor from model.js`);
+    assert(!src.includes("Math.max(68"), `${name} must not restate the line-height formula`);
+  }
+  const render = fs.readFileSync(new URL("../js/render.js", import.meta.url), "utf8");
+  assert(render.includes("LINE_H = lineHeightPt(CHIP_H)"),
+    "renderer derives LINE_H from lineHeightPt");
+  const app = editorSource();
+  assert(app.includes("gapKOf = () => gapKFor("), "editor gapKOf delegates to gapKFor");
+  // Behaviour pin: a legacy pt gap converts at the shared scale —
+  // chipH 72 on the LM358 (DIP-8, pitch 2.54): gapK = 102/2.54, so a
+  // pt 20 gap lands on exactly 20/gapK mm.
+  const obj = JSON.parse(fs.readFileSync(
+    new URL("../library/analog/opamp/LM358--DIP-8.json", import.meta.url), "utf8"));
+  obj.style = { ...(obj.style || {}), chipH: 72 };
+  obj.pins.find(p => p.n === 2).gapSet = { rows: 1, pt: 20 };
+  const conv = parseJsonV1(JSON.stringify(obj));
+  assert.equal(conv.pins.find(p => p.n === 2).gapSet.mm, 20 / gapKFor(72, 2.54),
+    "legacy pt gap converts at gapKFor");
+});
+
+await test("chart themes: all 25 render distinct, codec/JSON round-trip, contrast", async () => {
+  assert.equal(THEMES.length, 25);
+  assert.deepEqual(THEMES.map(t => t.name),
+    ["Signature","Datasheet","Blueprint","Poster","PCB","Terminal","Dark Studio",
+     "Schematic","Neon","Swiss","GitHub Light","GitHub Dark","Oscilloscope",
+     "Night Vision","Paper Notebook","High-Contrast","Retro","Brick","Round Brick",
+     "Print B/W","Post-it","Post-it Board","Bread","Breadboard","Redacted"]);
+  const svgs = new Set();
+  for (let i = 0; i < THEMES.length; i++) {
+    const s = canonicalizeState(structuredClone(GENERIC_EXAMPLE));
+    s.style.chartTheme = i;
+    const svg = renderSVG(s);
+    assert(svg.includes(`data-chart-theme="${THEMES[i].id}"`), THEMES[i].name + " marker");
+    svgs.add(svg);
+    assert.equal(pack(s)[6][14], i, THEMES[i].name + " codec slot");
+    assert.equal((await decodeState(await encodeState(s))).style.chartTheme, i,
+      THEMES[i].name + " link round-trip");
+    assert.equal(parseJsonV1(jsonV1Text(s)).style.chartTheme, i,
+      THEMES[i].name + " JSON round-trip");
+    assert.equal(renderSVG(await decodeState(await encodeState(s))), svg,
+      THEMES[i].name + " SVG identical after link");
+    // title/spec ink on theme bg, and every library set block, >= 4.5
+    // (Signature keeps the user's exact colours by design; Redacted
+    // blocks are black/white). High-Contrast is AAA >= 7.
+    const target = THEMES[i].id === "high-contrast" ? 7 : 4.5;
+    assert(contrast(THEMES[i].ink, THEMES[i].bg) >= 4.5, THEMES[i].name + " ink/bg");
+    if (i !== 0 && THEMES[i].id !== "redacted")
+      for (const set of DEFAULT_SETS) {
+        const c = themeSetColor(THEMES[i], set);
+        assert(contrast(c.bg, c.fg) >= target,
+          `${THEMES[i].name} ${set.name} ${c.bg}/${c.fg} = ${contrast(c.bg, c.fg).toFixed(2)}`);
+      }
+  }
+  assert.equal(svgs.size, 25, "every theme renders differently");
+  // Stub pin number always #111 on the lead (Neon was white-on-white
+  // 1.00:1): every theme lead / default Silver lead >= 4.5 vs #111.
+  for (const t of THEMES)
+    assert(contrast("#111111", t.lead || "#c0c0c0") >= 4.5,
+      t.name + " stub pin number contrast");
+  { const s = canonicalizeState(structuredClone(GENERIC_EXAMPLE));
+    s.style.chartTheme = THEMES.findIndex(t => t.id === "neon");
+    assert(renderSVG(s).includes('fill="#111">1</text>'), "Neon pin 1 number #111"); }
+  // Datasheet/Swiss rules: midpoint of their gap, reserve floors
+  // titleGap/bottom at 50 in those themes even when user set 0.
+  for (const [id, rule] of [["datasheet","datasheet-top"],["swiss","swiss-top"]]) {
+    const s = canonicalizeState(structuredClone(GENERIC_EXAMPLE));
+    s.style.chartTheme = THEMES.findIndex(t => t.id === id);
+    s.style.spacing = { ...s.style.spacing, titleGap: 0, bottom: 0 };
+    const svg = renderSVG(s);
+    const y = +svg.match(new RegExp(`data-rule="${rule}" x1="[\\d.-]+" y1="([\\d.-]+)"`))[1];
+    const titleY = +svg.match(/<text x="[\d.-]+" y="([\d.-]+)"[^>]*letter-spacing="-3">/)[1];
+    const bandTop = Math.min(...[...svg.matchAll(/<rect x="[\d.-]+" y="([\d.-]+)" width="[\d.-]+" height="68"/g)].map(m => +m[1]));
+    assert(Math.abs(y - (titleY + bandTop) / 2) < 0.6,
+      `${id} top rule midpoint ${y} vs ${(titleY + bandTop) / 2}`);
+    assert(bandTop - titleY >= 40, id + " reserve keeps a real gap");
+    if (id === "datasheet") {
+      const H = +svg.match(/height="(\d+)"/)[1];
+      const by = +svg.match(/data-rule="datasheet-bottom" x1="[\d.-]+" y1="([\d.-]+)"/)[1];
+      assert(by < H - 20 && by > H - 40, "datasheet bottom rule midpoint of reserved bottom: " + by + "/" + H);
+    }
+  }
+  { // Notebook left side: dedicated 250 binding margin, 3 holes
+    const s = canonicalizeState(structuredClone(GENERIC_EXAMPLE));
+    s.style.chartTheme = THEMES.findIndex(t => t.id === "notebook");
+    const svg = renderSVG(s);
+    const cropX = +svg.match(/viewBox="(-?[\d.]+) 0/)[1];
+    const cx = +svg.match(/data-content-x="(\d+)"/)[1];
+    const bx = +svg.match(/data-brand-x="([\d.-]+)"/)[1];
+    assert.equal(cx - cropX, 250, "notebook content 250 from page left");
+    assert(bx >= cx, "notebook brand right of margin lines");
+    assert(svg.includes(`x1="${cropX + 142}"`), "notebook ruled lines start right of red margin");
+    assert(svg.includes(`cx="${cropX + 64}"`), "notebook holes inside binding margin");
+    assert.equal([...svg.matchAll(/r="17" fill="#e0e0e0"/g)].length, 3, "notebook exactly 3 holes");
+    const ruled = [...svg.matchAll(/y1="([\d.]+)"[^>]*stroke="#90caf9"/g)].map(m => +m[1]);
+    const bandBottoms = [...svg.matchAll(/<rect x="[\d.-]+" y="([\d.-]+)" width="[\d.-]+" height="68" fill="#fffdf0"/g)]
+      .map(m => +m[1] + 68);
+    assert(bandBottoms.length && bandBottoms.every(y => ruled.includes(y)),
+      "notebook ruled lines exactly on band row bottoms: " + ruled + " vs " + bandBottoms);
+  }
+  // dense QFN renders in every theme too
+  const q = byPart("CH592F");
+  for (let i = 0; i < THEMES.length; i++) {
+    const s = canonicalizeState(structuredClone(q)); s.style.chartTheme = i;
+    assert(renderSVG(s).includes(`data-chart-theme="${THEMES[i].id}"`), "CH592F " + THEMES[i].name);
+  }
+  // user-edited set colours win (except forced palettes)
+  const s = canonicalizeState(structuredClone(GENERIC_EXAMPLE));
+  s.sets[0] = { name: "GPIO", bg: "#123456", fg: "#abcdef" };
+  s.style.chartTheme = 2; // Blueprint
+  assert(renderSVG(s).includes("#123456"), "user colour wins over theme remap");
+  s.style.chartTheme = 15; // High-Contrast forces AAA palette
+  assert(!renderSVG(s).includes("#123456"), "High-Contrast forces palette");
+  assert.throws(() => canonicalizeState({ ...structuredClone(GENERIC_EXAMPLE),
+    style: { chartTheme: 25 } }), /Unsupported chart theme/);
+  const html = fs.readFileSync(new URL("../index.html", import.meta.url), "utf8");
+  assert(html.includes('id="themePicker"'), "theme picker in Display");
+  assert(html.includes('id="themeSelectBtn"') &&
+    html.includes('aria-haspopup="listbox"') &&
+    !html.includes('id="themeMenu"') &&
+    editorSource()
+      .includes('pop.setAttribute("role", "listbox")'),
+    "theme picker is a dropdown, not a grid (menu on the popup shell)");
+  const app = editorSource();
+  assert(app.includes('role", "option"') && app.includes("themeSwatch") &&
+    app.includes("ArrowDown") && app.includes("Escape"),
+    "theme dropdown: grouped options, swatches, keyboard");
+});
+
+await test("Redacted ~50%: half stripped from SVG, red seals on top", () => {
+  const s = canonicalizeState(structuredClone(GENERIC_EXAMPLE));
+  s.style.chartTheme = 24;
+  const svg = renderSVG(s);
+  const labels = ["PA0","ADC0","TX","PA1","OSCI","PA2","OSCO","VDD","GND",
+                  "PB0","SDA","PWM0","PB1","SCL","RX_","PB2","SWIO"];
+  const readable = labels.filter(l => svg.includes(`>${l}<`));
+  assert(readable.length >= 6 && readable.length <= 12,
+    "about half readable: " + readable.join(","));
+  assert(svg.includes(">PA0<") && svg.includes(">GND<"), "first + GND readable");
+  assert(!svg.includes(">ADC0<") && !svg.includes(">PA1<"),
+    "redacted labels stripped, not covered");
+  assert(svg.includes("REDACTED") && svg.includes("TOP SECRET") &&
+    svg.includes('data-red-seals="1"') && svg.includes("★") &&
+    svg.includes("#c62828"), "obvious red seals present");
+  assert(svg.includes("SPECIFICATION WITHHELD"), "spec withheld");
+  assert(!svg.includes("Generic example"), "spec text stripped");
+});
+
+await test("sideOrder override + drag guards (74HC00 duplication regression)", () => {
+  const pkg = pkgById("SOT-23-3");
+  const base = canonicalizeState(blankPart("SOT-23-3"));
+  const numbered = base.pins.filter(p => p.n !== 0);
+  // package default: Left 1,2 / Right 3
+  assert.deepEqual(chartSides(pkg, numbered).left.map(p => p.n), [1, 2]);
+  assert.deepEqual(chartSides(pkg, numbered).right.map(p => p.n), [3]);
+  // user override wins; each pin is placed exactly once
+  const withOrder = canonicalizeState({ ...structuredClone(base), sideOrder: [[2, 1], [3]] });
+  assert.deepEqual(withOrder.sideOrder, [[2, 1], [3]]);
+  const sides = chartSides(pkg, numbered, withOrder.sideOrder);
+  assert.deepEqual(sides.left.map(p => p.n), [2, 1]);
+  assert.deepEqual(sides.right.map(p => p.n), [3]);
+  // a pin listed on both sides is rejected, never rendered twice
+  assert.throws(() => canonicalizeState({ ...structuredClone(base),
+    sideOrder: [[1, 2], [2, 3]] }), /sideOrder/);
+  // codec (slot 16) + JSON round-trips carry the override
+  assert.deepEqual(unpack(pack(withOrder)).sideOrder, [[2, 1], [3]]);
+  assert.deepEqual(parseJsonV1(jsonV1Text(withOrder)).sideOrder, [[2, 1], [3]]);
+  // default-split parts ignore sideOrder: their order is state.pins
+  const dip = canonicalizeState(blankPart("DIP-14"));
+  const dipSides = chartSides(pkgById("DIP-14"),
+    dip.pins.filter(p => p.n !== 0), [[2, 1], [3]]);
+  assert.deepEqual(dipSides.left.map(p => p.n), [1, 2, 3, 4, 5, 6, 7]);
+  // drag-commit guards in the editor source
+  const app = editorSource();
+  assert(app.includes("!inDrag.has(p.n)"),
+    "commitRowDrag tests rest against p.n, not the pin object (duplication bug)");
+  assert(!app.includes("!inDrag.has(p)"),
+    "the pin object is never tested against the number set");
+  assert(app.includes("armCardDrag(wrap, row, grip)"),
+    "gap rows are armed as drag items with the same grip");
+  assert(app.includes("state.sideOrder = [leftNs, rightNs]"),
+    "package-defined side drag writes the sideOrder override");
+});
+
+await test("esc + slug: one definition each (audit #13)", () => {
+  // esc lives once, exported from render.js, with its exact historic
+  // behaviour (the renderer's copy — String() coercion, five escapes).
+  assert.equal(esc("A&B <Co> \"q\" 'x'"), "A&amp;B &lt;Co&gt; &quot;q&quot; &#39;x&#39;");
+  assert.equal(esc(""), "");
+  assert.equal(esc("plain"), "plain");
+  assert.equal(esc(42), "42");
+  const render = fs.readFileSync(new URL("../js/render.js", import.meta.url), "utf8");
+  assert.equal((render.match(/const esc =/g) || []).length, 1,
+    "exactly one esc definition, in render.js");
+  assert(render.includes("export const esc ="), "esc is exported from render.js");
+  // The build script imports it; its private copy (the String(s ?? "")
+  // variant — different only on null/undefined, which no build call
+  // site can pass) is gone.
+  const build = fs.readFileSync(new URL("../scripts/build-library.mjs", import.meta.url), "utf8");
+  assert(!/const esc =/.test(build), "build-library.mjs keeps no private esc");
+  assert(/import \{[^}]*\besc\b[^}]*\} from "\.\.\/js\/render\.js"/.test(build),
+    "build-library.mjs imports esc from render.js");
+  // slug lives once, in scripts/library-index.mjs — the trimming form,
+  // the one the committed part-page URLs were built with. The audit-era
+  // second slug (app.js's download filename, no edge trimming) no
+  // longer exists anywhere: downloads use the raw part name.
+  assert.equal(slug("LM358"), "LM358");
+  assert.equal(slug("LM358 "), "LM358", "trailing separator trimmed (the audit's example)");
+  assert.equal(slug(" LM358"), "LM358", "leading separator trimmed");
+  assert.equal(slug("  Raspberry Pi Pico  "), "Raspberry-Pi-Pico");
+  assert.equal(slug("CH552/4E"), "CH552-4E", "slash becomes one dash");
+  assert.equal(slug("a--b"), "a-b", "separator runs collapse");
+  assert.equal(slug("--x--"), "x");
+  assert.equal(slug("---"), "");
+  assert.equal(slug(""), "");
+  assert.equal(slug("ünïcode µC"), "n-code-C", "non-ASCII is separator");
+  assert.equal(slug("Part (Rev. 2)"), "Part-Rev-2");
+  assert.equal(slug("GPIO Header 2×20"), "GPIO-Header-2-20");
+  for (const file of ["../js/app.js", ...EDITOR_FILES.slice(1).map(f => "../js/" + f), "../scripts/build-library.mjs", "../scripts/gen-library-index.mjs"])
+    assert(!/const slug|function slug/.test(fs.readFileSync(new URL(file, import.meta.url), "utf8")),
+      `no second slug definition in ${file}`);
+  // Every committed part page is exactly the shared slug's output:
+  // slug(part), or slug(part + " " + pkg) when two parts share a name.
+  const bySlug = new Map();
+  for (const e of LIBRARY_INDEX) {
+    const b = slug(e.part);
+    if (!bySlug.has(b)) bySlug.set(b, []);
+    bySlug.get(b).push(e);
+  }
+  for (const e of LIBRARY_INDEX) {
+    const want = bySlug.get(slug(e.part)).length > 1
+      ? `part/${slug(`${e.part} ${e.pkg}`)}/` : `part/${slug(e.part)}/`;
+    assert.equal(e.page, want, `${e.part}: committed page is the shared slug's output`);
+  }
+});
+
+await test("bundle: subtitle, marking color, B/I, segmented controls", async () => {
+  const base = canonicalizeState(structuredClone(GENERIC_EXAMPLE));
+  const emptySvg = renderSVG(base);
+  assert(!emptySvg.includes('data-subtitle="1"'), "empty subtitle renders nothing");
+  assert.equal(+emptySvg.match(/data-subtitle-extra="([\d.]+)"/)[1], 0,
+    "empty subtitle zero extra height");
+  const s = structuredClone(base);
+  s.part = "CH552"; s.subtitle = "Advanced 8051 MCU";
+  s.style.markingColor = "Gold";
+  s.style.italic = { title: true, subtitle: true, block: false, spec: false, silk: true };
+  s.style.underline = { title: false, subtitle: true, block: true, spec: true, silk: false };
+  s.style.bold.subtitle = true;
+  s.style.fonts.subtitle = "Georgia"; s.style.subtitleFs = 50;
+  s.style.spacing.subtitleGap = 20;
+  const c = canonicalizeState(s);
+  const svg = renderSVG(c);
+  assert(svg.includes('data-subtitle="1"') && svg.includes(">Advanced 8051 MCU<"),
+    "subtitle under title");
+  assert(Math.abs(+svg.match(/data-subtitle-extra="([\d.]+)"/)[1] - (20 + 50 * .72)) < .2,
+    "subtitle extra = gap + cap height");
+  assert(svg.includes('font-style="italic"') && !svg.includes('text-decoration="underline"'),
+    "italic renders, underline removed (legacy data stripped)");
+  assert(svg.includes("#d4a017"), "marking Gold renders (silk/dot)");
+  // round-trips: JSON v1 + p3 link, SVG identical
+  assert.equal(renderSVG(parseJsonV1(jsonV1Text(c))), svg, "JSON round-trip SVG");
+  assert.equal(renderSVG(unpack(pack(c))), svg, "p3 round-trip SVG");
+  assert.equal(renderSVG(await decodeState(await encodeState(c))), svg, "link round-trip SVG");
+  const back = unpack(pack(c));
+  assert.equal(back.subtitle, "Advanced 8051 MCU");
+  assert.equal(back.style.markingColor, "Gold");
+  assert.equal(back.style.spacing.subtitleGap, 20);
+  // default state link unchanged shape: style 15, no subtitle slot
+  const dp = pack(base);
+  assert.equal(dp[6].length, 15, "default style ext omitted");
+  assert.equal(dp.length, 12, "empty subtitle slot omitted");
+  // old-shape link (style 15) decodes with new defaults
+  assert.equal(unpack(dp).style.markingColor, "Auto");
+  assert.equal(unpack(dp).style.subtitleFs, 42);
+  // Redacted withholds subtitle, stripped from export
+  const r = structuredClone(c); r.style.chartTheme = 24;
+  assert(!renderSVG(r).includes("Advanced 8051"), "redacted subtitle stripped");
+  // marking Auto preserves historic silk colour
+  const auto = structuredClone(base);
+  assert(renderSVG(auto).includes('fill="#ffffff"'), "Auto marking white on Black");
+  auto.style.pkgColor = "White";
+  assert(renderSVG(auto).includes('fill="#111111"'), "Auto marking black on White");
+  // segmented statics
+  const html = fs.readFileSync(new URL("../index.html", import.meta.url), "utf8");
+  const css = fs.readFileSync(new URL("../css/style.css", import.meta.url), "utf8");
+  const js = editorSource();
+  assert(html.indexOf('id="pkg"') < html.indexOf('id="pkgPreview"') &&
+    html.indexOf('id="pkgPreview"') < html.indexOf('id="leadColor"') &&
+    html.indexOf('id="markingColor"') < html.indexOf('id="customPkg"'),
+    "Package order A: Package, Preview, Colors, Custom");
+  assert(css.includes(".pkgSeg{grid-template-columns:1fr 2fr}") &&
+    css.includes(".colorsSeg,.customSeg{grid-template-columns:1fr 1fr 1fr}") &&
+    css.includes(".segRow{display:grid;grid-template-columns:60px"),
+    "segmented grid: Package 1/3+2/3, Colors/custom thirds, label 60");
+  assert(html.includes('id="subtitle"') && html.includes('id="navSubtitle"') &&
+    html.includes('data-sp="subtitleGap"') && html.includes('id="subtitleSec"'),
+    "subtitle field, nav row, Layout bar + gap");
+  assert(html.includes('class="hdrCircle" id="noRemapView" data-tip="Show Remapping Functions" aria-label="Remap"') &&
+    html.includes('class="hdrCircle" id="epToggle" data-tip="Show Exposed Pad (EP / Pin 0)" aria-label="Exposed Pad (EP)"') &&
+    !html.includes('<span class="lbl">Remap</span>') && !html.includes('<span class="lbl">EP</span>'),
+    "Pins header: Remap / EP are icon buttons, full names in tooltip + aria-label");
+  assert(js.includes('bindNumField($(id), { unit: "mm",') &&
+    js.includes('["chipW","chipW","×","W"]'),
+    "custom labels on top (no tags) + Block Dimension W x H");
+  assert(js.includes('["subtitle","Subtitle","subtitleFs",42]') &&
+    !js.includes('"underline","U","Underline"') && css.includes(".fmtBtns{") &&
+    css.includes(".fmtBtns{display:grid;grid-template-columns:1fr 1fr;"),
+    "Fonts subtitle row + B/I segmented, underline removed");
+  // evening bundle statics
+  assert(html.includes('id="pkgSizes"') && html.includes("pkgPreviewRow") &&
+    !html.includes('id="pkgInfo"') && js.includes('"Incl. leads"') &&
+    js.includes('"Also known"'), "preview sizes A: label/value list right of drawing");
+  assert(html.includes('class="colorZone" id="leadColor"') &&
+    html.includes('class="colorZone" id="markingColor"') &&
+    js.includes("colorDot") && js.includes("openColorMenu") &&
+    css.includes(".colorPopup{"), "colour dots: custom popup zones for the 3 colours");
+  assert(html.includes("<span>Count</span>") && html.includes('data-auto-key="pitch"') &&
+    html.includes('data-auto-key="bodyL"') &&
+    !js.includes('"COUNT"') && css.includes(".customLabels{"),
+    "custom fields A: small label above each field, no tag inside");
+  assert(css.includes(".hdrOpts .hdrCircle{padding:0}") &&
+    css.includes("details.step summary{font-weight:700}") &&
+    css.includes(".step h3{font-size:12.5px;font-weight:700"),
+    "+ centred (specificity fix) + heading ladder A");
+  assert(html.includes("<h3>Package Width</h3>") &&
+    html.includes("<h3>Block Dimension</h3>") &&
+    html.includes('class="segCtl footSeg"') &&
+    css.includes(".ctlIndent{padding-left:68px;max-width:calc(var(--ctlMax) + 68px)") &&
+    css.includes(".footSeg{grid-template-columns:58px 88px"),
+    "Package Width + Block Dimension headers, Auto segmented zone");
+  assert(css.includes('body.readOnly #chart svg,html[data-read-only="1"] #chart svg{width:100%;height:100%;max-width:none') && !css.includes('data-readOnly') &&
+    html.includes('dataset.readOnly="1"') &&
+    js.includes('document.documentElement.dataset.readOnly'),
+    "read-only contain fill + hide panel before first paint");
+  assert(css.includes("--ctlMax:448px") && css.includes(".ddHandle{width:var(--ctlZone)") &&
+    js.includes("DD_SVG") && !js.includes("▾") && !html.includes("▾"),
+    "shared max 448 + unified dropdown handle, no text chevrons");
+  assert(!css.includes("#footW{width:") && !css.includes("button,#footW"),
+    "Package Width number vertical alignment: legacy footW cap removed");
+  assert(js.includes("growPartText") && js.includes('new ResizeObserver(() => growPartText())'),
+    "Part textareas auto-grow on resize/open");
+  assert(css.includes("#navSubtitle{flex:1 1000 auto"),
+    "nav subtitle ellipsizes before title");
+  assert(js.includes('$("navSpec").textContent = specTxt;') &&
+    css.includes("#navSubtitle{color:var(--muted);font-size:12px;font-weight:500;letter-spacing:.05em"),
+    "nav row 2 spec only; subtitle distinct 12px/500/tracked vs title");
+  assert(css.includes(":focus{outline:none}") &&
+    css.includes(".segCtl :focus-visible,.numCtl input:focus-visible{outline:none;box-shadow:inset") &&
+    css.includes(".segCtl>select:focus-visible,.segCtl>button:focus-visible,.segCtl>input:focus-visible{outline:none;box-shadow:inset 0 0 0 2px var(--accent)}"),
+    "focus subtle: mouse no ring, keyboard soft inset in zones; segmented children carry it on the element");
+  assert(js.includes('url.searchParams.set("view", "readonly")') &&
+    js.includes("copyReadOnlyLink") &&
+    html.includes("Copy Read-Only Link"),
+    "read-only link via ?view=readonly");
+});
+
+await test("bundle: descender gap B, set lock/cleanup, JSON array order", () => {
+  const base = canonicalizeState(structuredClone(GENERIC_EXAMPLE));
+  const extra = s => +renderSVG(s).match(/data-subtitle-extra="([\d.]+)"/)[1];
+  const mk = (part, theme, titleFont) => {
+    const s = structuredClone(base);
+    s.part = part; s.subtitle = "32-bit RISC-V4C 20MHz / BLE 5.4";
+    s.style.chartTheme = theme; s.style.spacing.subtitleGap = 12;
+    if (titleFont) s.style.fonts.title = titleFont;
+    return canonicalizeState(s);
+  };
+  // Datasheet Georgia old-style digits 5/9 descend: +0.22*100 allowance,
+  // so gap 12 = 12 clear below the ink (was ~6 units of overlap).
+  assert(Math.abs(extra(mk("CH592F", 1)) - (22 + 12 + 42 * .72)) < .2,
+    "Datasheet CH592F descender allowance");
+  assert(Math.abs(extra(mk("CH592F", 16)) - (22 + 12 + 42 * .72)) < .2,
+    "Retro serif descender allowance");
+  // Sans digits sit on the baseline; caps-only serif title unchanged.
+  assert(Math.abs(extra(mk("CH592F", 0)) - (12 + 42 * .72)) < .2,
+    "Signature Sans digits do not descend");
+  assert(Math.abs(extra(mk("EXAMPLE", 1)) - (12 + 42 * .72)) < .2,
+    "Datasheet caps-only title unchanged");
+  // Slash descends in any font; user Serif/Georgia title counts;
+  // a mono theme font overrides the user title font.
+  assert(Math.abs(extra(mk("CH552/4T", 0)) - (22 + 12 + 42 * .72)) < .2,
+    "slash descender allowance");
+  assert(Math.abs(extra(mk("CH592F", 0, "Serif")) - (22 + 12 + 42 * .72)) < .2,
+    "user Serif title descender allowance");
+  assert(Math.abs(extra(mk("CH592F", 5, "Serif")) - (12 + 42 * .72)) < .2,
+    "mono theme font overrides user Serif");
+
+  // JSON array order is the sequence (format B, no order fields):
+  // sets = legend priority, rows top-first, blocks outward,
+  // pins by n (array order preserved, never sorted by the writer).
+  const shuffled = fromJsonV1({
+    format: "pinout-atlas", version: 1, part: "ORDER", pkg: "SOP-8",
+    sets: [
+      { name: "Zeta", bg: "#1565c0", fg: "#ffffff" },
+      { name: "Alpha", bg: "#c62828", fg: "#ffffff" },
+      { name: "Mid", bg: "#2e7d32", fg: "#ffffff" },
+      { name: "Unused", bg: "#616161", fg: "#ffffff" }],
+    pins: [
+      { n: 2, rows: [[{ label: "B2", cat: "Alpha" }],
+        [{ badge: "IO", cat: "Zeta" }, { badge: "A", cat: "Mid" },
+         { label: "B1", cat: "Zeta" }]] },
+      { n: 1, rows: [[{ label: "A1", cat: "Mid" }]] },
+      ...[8, 7, 6, 5, 4, 3].map(n => ({ n, rows: [[]] }))],
+  });
+  const text1 = jsonV1Text(shuffled);
+  assert.equal(jsonV1Text(parseJsonV1(text1)), text1,
+    "shuffled sets/pins/rows/blocks round-trip byte-identical");
+  const back = parseJsonV1(text1);
+  assert.deepEqual(back.sets.map(s => s.name),
+    ["Zeta", "Alpha", "Mid", "Unused"], "sets order preserved");
+  assert.deepEqual(back.pins.map(p => p.n), [2, 1, 8, 7, 6, 5, 4, 3],
+    "pins array order preserved (n is identity)");
+  assert.deepEqual(back.pins[0].rows.map(row =>
+    row.map(b => b.badge || b.label)), [["B2"], ["IO", "A", "B1"]],
+    "rows top-first, blocks outward, badges unsorted");
+  const svg = renderSVG(back);
+  assert(svg.indexOf(">Zeta<") < svg.indexOf(">Alpha<") &&
+    svg.indexOf(">Alpha<") < svg.indexOf(">Mid<") &&
+    !svg.includes(">Unused<"), "legend follows sets array order");
+
+  // Set lock + broom cleanup statics (behaviour Playwright-verified).
+  const html = fs.readFileSync(new URL("../index.html", import.meta.url), "utf8");
+  const css = fs.readFileSync(new URL("../css/style.css", import.meta.url), "utf8");
+  const js = editorSource();
+  assert(html.indexOf('id="cleanupSetsBtn"') > 0 &&
+    html.indexOf('id="cleanupSetsBtn"') < html.indexOf('id="addSetBtn"') &&
+    html.includes('id="cleanupSetsBadge"'),
+    "broom cleanup circle left of Add Set, with count badge");
+  assert(js.includes("function setUsage(name)") &&
+    js.includes("function unusedSets()") &&
+    js.includes("unused.filter(s => s !== state.sets[selectedSet])") &&
+    js.includes("function openCleanupConfirm()") &&
+    js.includes("cancel.focus(); // safe default") &&
+    js.includes("setLastSnapAt(0); // cleanup is exactly one undo step"),
+    "usage count, keep-one cleanup, confirm modal, one undo step");
+  assert(js.includes("const LOCK_SVG") && js.includes('stroke="#fff"') &&
+    !js.includes("🔒") && js.includes("locked: !!use.total") &&
+    js.includes("del.disabled = !!use.total") &&
+    js.includes('else if (was.zone === "lock")') &&
+    js.includes('e.key === "Delete" && (canRemove || locked)'),
+    "plain lock zone, popup Delete disabled, Delete key blocked");
+  assert(!js.includes("cat = state.sets[0].name") &&
+    !js.includes("move to the first remaining"),
+    "no silent reassignment when a set is removed");
+  assert(css.includes(".modalBack{") && css.includes(".hdrBadge{") &&
+    css.includes(".blkInteract.locked .blkZone.del{cursor:default}"),
+    "modal, badge and locked-zone styles");
+});
+
+await test("bundle: valign, rotate/DIP/QFN silk, QFP dims, asymmetric, image, header", async () => {
+  // valign one rule fs*0.36: comment shrunk, badge, QFN pin, Remap BFS
+  const ex = canonicalizeState(structuredClone(GENERIC_EXAMPLE));
+  ex.pins[3].rows[0].find(b=>b.comment).comment = "1.7-3.6V";
+  const svg = renderSVG(ex);
+  assert(!svg.includes('y="') || !/1\.7-3\.6V/.test(svg) || svg.includes("1.7-3.6V"), "comment renders");
+  const cFs = Math.min(36, Math.floor(136/(8*.62)));
+  assert(svg.includes(`font-size="${cFs}"`), "comment fs shrinks with BFS cap");
+  // DIP silk default 0, others 90; QFN marking = silkRot-45 in
+  // the diamond frame. Rollout: at the square default (0°) the
+  // marking sits upright (angle normalized mod 360); the classic
+  // diamond step keeps the historic 45 — since the rotation fix
+  // that pose is orient 1 = 45° (it was labelled 135° before the
+  // CW anchor was unified).
+  const dip = canonicalizeState({part:"X",pkg:"DIP-8",pins:[{n:1,rows:[[]]}]});
+  assert.equal(dip.style.silkRot, 0, "DIP silk 0 default");
+  const qfn = canonicalizeState(structuredClone(byPart("CH592F")));
+  assert(renderSVG(qfn).includes("rotate(0 "), "QFN marking upright at the square default");
+  const qfnD = canonicalizeState(structuredClone(byPart("CH592F")));
+  qfnD.orient = 1;
+  assert(renderSVG(qfnD).includes("rotate(45 "), "QFN marking 45 at the classic diamond step");
+  // rotate button plain SVG button in index
+  const html = fs.readFileSync(new URL("../index.html", import.meta.url), "utf8");
+  assert(html.includes('<button type="button" id="silkRotate"') && !html.includes(">↻<"), "plain rotate button");
+  // QFP side dims: square box, sideLead reserves
+  for (const p of PACKAGES.filter(p=>["LQFP","TQFP"].includes(p.type))) {
+    const box = footprintBox(p, p.id);
+    assert(Math.abs(box.width-box.height)<0.01, p.id+" square footprint box");
+    assert(Math.abs(box.left-box.right)<0.01 && Math.abs(box.left-box.top)<0.01, p.id+" equal reserves");
+  }
+  const qfnBox = footprintBox(pkgById("QFN-28"), "QFN-28");
+  assert.equal(Math.round(qfnBox.left), 14, "QFN left reserve unchanged");
+  // asymmetric: pin 3 middle row SOT-23-3 / SOT-89, tab SOT-223
+  for (const id of ["SOT-23-3","SOT-89","SOT-223"]) {
+    const p = pkgById(id);
+    const st = canonicalizeState({part:id,pkg:id,marking:[id],
+      pins:Array.from({length:p.pins},(_,i)=>({n:i+1,rows:[[{label:"P"+(i+1),cat:"GPIO"}]]}))});
+    const out = renderSVG(st);
+    const yOf = n => +out.match(new RegExp(`>${n}</text>`)) && null;
+    assert(out.includes(">P"+p.pins+"</text>"), id+" renders");
+    // unified side model: offset pin is a built-in gap (pkgGap),
+    // and its lead Y sits exactly one pair pitch below pin 1's
+    const mid = {"SOT-23-3":3,"SOT-89":2,"SOT-223":4}[id];
+    assert(!("chartL" in p) && Array.isArray(p.sidePins), id+" sidePins model, no chartL/chartR");
+    assert.equal(p.pkgGap[mid], 1, id+" middle pin built-in gap");
+    const leadMap = Object.fromEntries(out.match(/data-lead-y="([^"]+)"/)[1]
+      .split(",").map(e => e.split(":").map(Number)).map(([n,y]) => [n,y]));
+    assert.equal(leadMap[mid] - leadMap[1], 84, id+" middle pin one pitch down");
+  }
+  // chart height = max side height exactly, no phantom row. Per
+  // package (same package, so footprint/spec sizes cancel): adding
+  // one genuine gap row on the last left pin adds exactly one pitch
+  // (84) of height, and suppressing the right side's built-in gap
+  // adds NOTHING (the left side still defines the 3-row height) —
+  // the buggy hLast made the suppressed render one row SHORTER
+  // than the base render on SC-70-5/SOT-23-5/SOT-223/SOT-89.
+  { // band rows from the drawn body rect: height = rows*84 - 16
+    const bandRows = out => { const r = [...out.matchAll(
+        /<rect x="([\d.-]+)" y="([\d.-]+)" width="([\d.-]+)" height="([\d.-]+)"/g)]
+        .map(m => m.slice(1).map(Number))
+        .find(r => r[2] < 400 && r[3] >= 100 && (r[3] + 16) % 84 === 0);
+      return (r[3] + 16) / 84; };
+    for (const id of ["SOT-23-3","SOT-89","SOT-223","SOT-23-5","SC-70-5"]) {
+      const p = pkgById(id);
+      const mk = pins => canonicalizeState({part:"X",pkg:id,marking:["X"],pins});
+      const basePins = () => Array.from({length:p.pins},(_,i)=>
+        ({n:i+1,rows:[[{label:"P"+(i+1),cat:"GPIO"}]]}));
+      const base = renderSVG(mk(basePins()));
+      const lm = Object.fromEntries(base.match(/data-lead-y="([^"]+)"/)[1]
+        .split(",").map(e => e.split(":").map(Number)).map(([n,y]) => [n,y]));
+      if (id === "SC-70-5" || id === "SOT-23-5") {
+        assert.equal(lm[5] - lm[1], 0, id+" pin 5 level with pin 1");
+        assert.equal(lm[4] - lm[1], 168, id+" pin 4 two pitches down");
+        assert.equal(lm[3] - lm[1], 168, id+" pin 4 aligns with pin 3");
+      }
+      assert.equal(bandRows(base), 3, id+" base chart is exactly 3 rows");
+      const leftLast = p.sidePins[0][p.sidePins[0].length - 1];
+      const tallerPins = basePins();
+      tallerPins[leftLast - 1].gap = { rows: 1, mm: 0 };
+      assert.equal(bandRows(renderSVG(mk(tallerPins))), 4,
+        id+" one genuine extra gap row = 4 rows");
+      const rightMid = Object.keys(p.pkgGap).map(Number)
+        .find(n => p.sidePins[1].includes(n));
+      const suppPins = basePins();
+      suppPins[rightMid - 1].gapSet = { rows: 0, mm: 0 };
+      assert.equal(bandRows(renderSVG(mk(suppPins))), 3,
+        id+" suppressing right built-in gap: still 3 rows (no phantom row)");
+    }
+  }
+  // image overlay/replace + header examples
+  const lm = byPart("LM358");
+  assert.equal(lm.image.mode, "overlay"); assert(lm.image.data.startsWith("data:image/svg+xml"));
+  assert(!/script|metadata|c2pa/i.test(decodeURIComponent(lm.image.data)), "LM358 svg sanitized");
+  assert(renderSVG(lm).includes('data-ic-image="overlay"'), "overlay renders");
+  const ard = byPart("Arduino Uno");
+  assert.equal(ard.image.mode, "replace");
+  assert(!("anchors" in ard.image) && !("showNumbers" in ard.image) && !("leaders" in ard.image),
+    "arduino: vestigial image fields not carried (audit #12)");
+  assert(!renderSVG(ard).includes("data-anchor"), "no anchor dots in chart");
+  { // Image-type pin numbers are QFP-style: circled numbers at the
+    // band edge with leader lines to the area edge (2026-12-23) —
+    // one circle + one leader per pin, no plain-text stub numbers.
+    const ardSvg = renderSVG(ard);
+    assert.equal((ardSvg.match(/<circle cx="[\d.-]+" cy="[\d.-]+" r="24"/g) || []).length, 32,
+      "arduino: 32 circled pin numbers (QFP style)");
+    assert.equal((ardSvg.match(/<polyline points="[^"]*" fill="none" stroke="[^"]*" stroke-width="2.5"\/>/g) || []).length, 32,
+      "arduino: 32 leader lines to the area edge");
+  }
+  assert.deepEqual(ard.pkgCustom.sidePins4, { top: [],
+    left: Array.from({length:14},(_,i)=>i+1),
+    right: Array.from({length:18},(_,i)=>i+15), bottom: [] },
+    "arduino sides 14/18 via the unified sidePins4 (migrated from sidePins)");
+  assert(!("sidePins" in ard.pkgCustom), "arduino: legacy sidePins gone after migration");
+  assert(ard.image.data.startsWith("data:image/webp"), "arduino user photo webp");
+  { // solved alignment: socket rows (lead Ys) — left starts one gap
+    // block down, right group 2 starts at pin 25's gap
+    const lm2 = Object.fromEntries(renderSVG(ard).match(/data-lead-y="([^"]+)"/)[1]
+      .split(",").map(e => e.split(":").map(Number)).map(([n,y]) => [n,y]));
+    assert(Math.abs(lm2[1] - lm2[15] - 303.4) <= 1, "arduino left top gap (13 rows + 0.72mm) vs right (10 rows - 0.83mm)");
+    assert(Math.abs(lm2[9] - lm2[8] - 169.8) <= 1, "arduino power->analog gap");
+    assert(Math.abs(lm2[25] - lm2[24] - 136.5) <= 1, "arduino D8->D7 gap");
+  }
+  const pi = byPart("Raspberry Pi GPIO Pinout");
+  assert.equal(pi.pkgCustom.header.kind, "header");
+  assert.equal(pi.pkgCustom.pins, 40);
+  const piSvg = renderSVG(pi);
+  assert(piSvg.includes(">GPIO02</text>") && piSvg.includes(">SDA1</text>"), "pi functions");
+  // header 1xN + sequential + codec round-trip
+  const h1 = canonicalizeState(structuredClone(pi));
+  h1.pkgCustom.header = {rows:1,positions:8,pitch:2,numbering:"sequential",kind:"header"};
+  h1.pins = h1.pins.slice(0,8);
+  const h1c = canonicalizeState(h1);
+  assert.equal(h1c.pkgCustom.pins, 8); assert.equal(h1c.pkgCustom.header.head, 0.5);
+  assert(renderSVG(h1c).includes(">3V3</text>"), "1xN renders");
+  const back = await decodeState(await encodeState(pi));
+  assert.deepEqual(back.pkgCustom.header, pi.pkgCustom.header, "header codec");
+  // image bytes never in link; without bytes the chart shows no
+  // image at all (the "Image missing" placeholder was removed)
+  const ardBack = await decodeState(await encodeState(ard));
+  assert.equal(ardBack.image.data, "");
+  assert(!renderSVG(ardBack).includes("<image") &&
+    !renderSVG(ardBack).includes("Image missing"), "no bytes -> no image, no placeholder");
+  // unsanitized svg rejected
+  assert.throws(() => canonicalizeState({...structuredClone(lm),
+    image:{mode:"overlay",data:"data:image/svg+xml,"+encodeURIComponent("<svg><script>x</script></svg>")}}),
+    /sanitized/, "script svg rejected");
+});
+
+await test("item D: LM358 example adopts Mingjie's Custom/Stretch-Y tuning, wires land on rows", () => {
+  const lm = byPart("LM358");
+  // His tuned file (2026-12-23): Custom fit, scale 1, Stretch Y 0.84,
+  // ptX 0 — with ONE audit nudge: ptY -7 -> -4 (below). The share-link
+  // raster copy (image.link, a base64 PNG) is stripped: shipped
+  // library parts carry link null, the SVG in image.data is the artwork.
+  assert.equal(lm.image.fit, "custom");
+  assert.equal(lm.image.scale, 1); assert.equal(lm.image.scaleY, 0.84);
+  assert.equal(lm.image.ptX, 0); assert.equal(lm.image.ptY, -4);
+  assert(!lm.image.link, "no share-link raster copy in a shipped example");
+  assert.equal(lm.image.marking, "hidden");
+  // Geometry audit: the SVG's six wire endpoints (viewBox 202 192
+  // 149 121) must land on their pin rows. Left x=205 wires -> pins
+  // 1/2/3, right x=348 wires -> pins 7/6/5. At ptY -7 every endpoint
+  // sat +1.9..+4.8 chart units BELOW its row centre (systematic, all
+  // six); the least-squares ptY at scaleY 0.84 is -3.9, so ptY -4
+  // leaves residuals within +/-1.8 (row pitch is 84).
+  const svg = renderSVG(lm);
+  const tag = svg.match(/<image data-ic-image="overlay"[^>]*>/)[0];
+  const at = Object.fromEntries([...tag.matchAll(/ (x|y|width|height)="([\d.-]+)"/g)]
+    .map(m => [m[1], +m[2]]));
+  const leads = Object.fromEntries(svg.match(/data-lead-y="([^"]+)"/)[1]
+    .split(",").map(e => e.split(":").map(Number)).map(([n, y]) => [n, y]));
+  const ends = [[205, 194, 1], [205, 231.5, 2], [205, 269, 3],
+                [348, 232.5, 7], [348, 269.5, 6], [348, 307.5, 5]];
+  for (const [sx, sy, pin] of ends) {
+    const cy = at.y + (sy - 192) / 121 * at.height;
+    assert(Math.abs(cy - leads[pin]) <= 2,
+      `LM358 wire for pin ${pin} lands on its row (residual ${+(cy - leads[pin]).toFixed(2)})`);
+  }
+});
+
+await test("bundle: gap duplicate simplification (independent gapList entries)", () => {
+  const js = editorSource();
+  // model: entry 0 = main gap (gap/gapSet), extras = pin.gapList;
+  // the chart sums the whole sequence via gapMM/effGap.
+  const pkg = pkgById("SOT-23-3");
+  assert.deepEqual(gapMM(pkg, { n: 1, gap: { rows: 1, mm: 5 },
+    gapList: [{ rows: 1, mm: 5 }, { rows: 0, mm: -10 }] }),
+    { rows: 2, mm: 0 }, "gapMM sums main + extras");
+  assert.deepEqual(gapMM(pkg, { n: 3, gapSet: { rows: 2, mm: 0 },
+    gapList: [{ rows: 2, mm: 0 }] }),
+    { rows: 4, mm: 0 }, "extras add on top of a gapSet total too");
+  // canonical JSON v1: gapList kept, zero entries dropped
+  const st = canonicalizeState({ part: "X", pkg: "SOT-23-3", marking: ["X"],
+    pins: [1, 2, 3].map(n => ({ n, rows: [[{ label: "P" + n, cat: "GPIO" }]],
+      ...(n === 2 ? { gap: { rows: 1, mm: 0 },
+                      gapList: [{ rows: 1, mm: 0 }, { rows: 0, mm: 0 }] } : {}) })) });
+  const p2 = st.pins.find(p => p.n === 2);
+  assert.deepEqual(p2.gapList, [{ rows: 1, mm: 0 }],
+    "gapList canonical, 0/0 entries dropped");
+  assert.deepEqual(parseJsonV1(jsonV1Text(st)).pins.find(p => p.n === 2).gapList,
+    [{ rows: 1, mm: 0 }], "gapList JSON round-trip");
+  assert.deepEqual(unpack(pack(st)).pins.find(p => p.n === 2).gapList,
+    [{ rows: 1, mm: 0 }], "gapList codec round-trip (slot 20)");
+  // rendering: main {1,0} + extra {1,0} before pin 2 draws the
+  // same total as a single {2,0} gap — chart sums the sequence.
+  const bandRows = out => { const r = [...out.matchAll(
+      /<rect x="([\d.-]+)" y="([\d.-]+)" width="([\d.-]+)" height="([\d.-]+)"/g)]
+      .map(m => m.slice(1).map(Number))
+      .find(r => r[2] < 400 && r[3] >= 100 && (r[3] + 16) % 84 === 0);
+    return (r[3] + 16) / 84; };
+  const seqSt = canonicalizeState({ part: "X", pkg: "SOT-23-5", marking: ["X"],
+    pins: [1, 2, 3, 4, 5].map(n => ({ n, rows: [[{ label: "P" + n, cat: "GPIO" }]],
+      ...(n === 2 ? { gapList: [{ rows: 1, mm: 0 }] } : {}) })) });
+  assert.equal(bandRows(renderSVG(seqSt)), 4,
+    "an extra gap entry extends the chart like a main gap row");
+  // editor source guards: sequence helpers + per-entry cards, and
+  // NO accumulation paths left (next-pin total / trailing extension)
+  assert(js.includes("const gapSeqOf = pin =>") &&
+    js.includes("const setGapSeq = (pin, seq) =>") &&
+    js.includes("row.dataset.gapIdx = idx") &&
+    js.includes("gapRowEl(item.gap, item.key, item.idx, item.val)"),
+    "editor renders one card per sequence entry");
+  assert(!js.includes("becomes (or extends) the trailing gap") &&
+    !js.includes("Duplicate trailing gap"),
+    "no duplicate path merges into the following pin or the trailing gap");
+});
+
+await test("bundle: gap offset pt -> mm — migration renders byte-identical", () => {
+  // The SAME chart described once with legacy pt gaps and once
+  // with mm gaps (mm = pt / k at the part's pitch, k = pair pitch
+  // 84 / pitch mm) must render BYTE-IDENTICAL SVG after load —
+  // for a catalogue 2-sided part (SOT), a DIP, a custom Image part
+  // and a custom header (header pitch) alike. Covers all four gap
+  // carriers (gap, gapSet, gapList, gapEnd).
+  const K = pitch => 84 / pitch;
+  const rowsOf = n => [[{ label: "P" + n, cat: "GPIO" }]];
+  const build = (base, pitch, unit) => {
+    const v = pt => unit === "mm" ? pt / K(pitch) : pt;
+    const st = { ...base, pins: base.pins.map(p => ({ ...p })) };
+    const p2 = st.pins.find(p => p.n === 2), p3 = st.pins.find(p => p.n === 3);
+    p2.gap = { rows: 1, [unit]: v(17) };
+    p2.gapList = [{ rows: 0, [unit]: v(5) }];
+    p3.gapSet = { rows: 2, [unit]: v(-13) };
+    st.gapEnd = [{ rows: 1, [unit]: v(21) }, null];
+    return canonicalizeState(st);
+  };
+  const cases = [
+    { base: { part: "MIG", pkg: "SOT-23-3",
+        pins: [1, 2, 3].map(n => ({ n, rows: rowsOf(n) })) }, pitch: 0.95 },
+    { base: { part: "MIG", pkg: "DIP-14",
+        pins: Array.from({ length: 14 }, (_, i) => ({ n: i + 1, rows: rowsOf(i + 1) })) },
+      pitch: 2.54 },
+    { base: { part: "MIG", pkg: "Custom",
+        pkgCustom: { pins: 4, bodyW: 53, bodyL: 68, span: 53, pitch: 2.54,
+          lead: 0.64, type: "IMG", sidePins: [[1, 2], [3, 4]] },
+        pins: [1, 2, 3, 4].map(n => ({ n, rows: rowsOf(n) })) }, pitch: 2.54 },
+    { base: { part: "MIG", pkg: "Custom",
+        pkgCustom: { pins: 8, bodyW: 5, bodyL: 20, span: 5, pitch: 2,
+          lead: 0.5, type: "HDR",
+          header: { rows: 2, positions: 4, pitch: 2, kind: "header",
+            numbering: "odd-even" } },
+        pins: Array.from({ length: 8 }, (_, i) => ({ n: i + 1, rows: rowsOf(i + 1) })) },
+      pitch: 2 },
+  ];
+  for (const { base, pitch } of cases) {
+    const fromPt = build(base, pitch, "pt");
+    const fromMm = build(base, pitch, "mm");
+    assert.equal(renderSVG(fromPt), renderSVG(fromMm),
+      `${base.pkgCustom?.type || base.pkg}: legacy pt file renders byte-identical after mm migration`);
+    // round-trip stability: canonical mm re-saved and re-opened
+    // renders the same again (no drift)
+    assert.equal(renderSVG(parseJsonV1(jsonV1Text(fromMm))), renderSVG(fromMm),
+      `${base.pkgCustom?.type || base.pkg}: mm round-trip is stable`);
+    assert.equal(renderSVG(unpack(pack(fromMm))), renderSVG(fromMm),
+      `${base.pkgCustom?.type || base.pkg}: mm codec round-trip is stable`);
+  }
+  // Old share link: pt payloads in slots 14/17/18/19, no slot 20 —
+  // unpack + canonicalize must land on the same chart as the mm
+  // state (SOT-23-3 case above).
+  const { base, pitch } = cases[0];
+  const fromMm = build(base, pitch, "mm");
+  const bare = canonicalizeState({ ...base,
+    pins: base.pins.map(p => ({ n: p.n, rows: p.rows })) });
+  const tuple = pack(bare);
+  const pad = n => { while (tuple.length < n)
+    tuple.push(tuple.length === 12 ? "" : 0); };
+  pad(14); tuple.push([[1, 1, 17, 0]]);   // pin 2 gap {1 row, 17 pt}
+  pad(17); tuple.push([[2, 2, -13]]);     // pin 3 gapSet {2, -13 pt}
+  pad(18); tuple.push([[1, 21], [0, 0]]); // gapEnd left {1, 21 pt}
+  pad(19); tuple.push([[1, [[0, 5]]]]);   // pin 2 gapList [{0, 5 pt}]
+  assert.equal(renderSVG(unpack(tuple)), renderSVG(fromMm),
+    "old pt share link renders byte-identical after mm migration");
+});
+
+await test("bundle: gaps on headers — header columns use the unified side/gap path", () => {
+  // 2026-12-23 (user): "Gap should work on every package, including
+  // headers" + "the render to the pin row and gap should be always
+  // consistent for any type of package". Header columns are sides of
+  // the one side model (chartSides/headerColumns): the renderer must
+  // NOT exclude headers from the side geometry, and the body cells
+  // must sit at the pins' per-side lead Ys, not a rigid grid.
+  // (Item C, 2026-12-23: the old gapMode opt-out is gone entirely —
+  // ONE per-side stack feeds every family, quad included.)
+  const rjs = fs.readFileSync(new URL("../js/render.js", import.meta.url), "utf8");
+  assert(!rjs.includes("gapMode") && rjs.includes("ONE side geometry for EVERY package family"),
+    "one unified per-side geometry, no gapMode opt-out for any family");
+  const leadMap = svg => Object.fromEntries(
+    (svg.match(/data-lead-y="([^"]*)"/)[1]).split(",").map(s => s.split(":").map(Number)));
+  const expectShift = (state, pinN, gap, label) => {
+    const before = leadMap(renderSVG(state));
+    const s2 = structuredClone(state);
+    s2.pins.find(p => p.n === pinN).gap = gap;
+    const after = leadMap(renderSVG(s2));
+    const sides = chartSides({ header: s2.pkgCustom?.header || null },
+      s2.pins.filter(p => p.n !== 0), s2.sideOrder);
+    const affected = new Set();
+    for (const arr of [sides.left, sides.right]) {
+      const i = arr.findIndex(p => p && p.n === pinN);
+      if (i >= 0) arr.slice(i).forEach(p => p && affected.add(p.n));
+    }
+    // gaps are mm now: every part in this test has pitch 2.54, so
+    // the shift is rows x pair pitch + mm x (84 / 2.54); lead Ys
+    // are rounded integers, so the expectation is rounded too
+    const shift = Math.round(gap.rows * 84 + (gap.mm || 0) * (84 / 2.54));
+    for (const [n, y] of Object.entries(before))
+      assert.equal(after[n] - y, affected.has(+n) ? shift : 0,
+        `${label}: pin ${n} shifts by its side's gap only`);
+  };
+  const pi = () => canonicalizeState(structuredClone(byPart("Raspberry Pi GPIO Pinout")));
+  expectShift(pi(), 9, { rows: 1, mm: 17 / (84 / 2.54) }, "HDR-2x20 odd-even, left column gap");
+  expectShift(pi(), 20, { rows: 1, mm: 17 / (84 / 2.54) }, "HDR-2x20 odd-even, right column gap");
+  expectShift(pi(), 5, { rows: 3, mm: 21 / (84 / 2.54) }, "HDR-2x20, 3 rows + larger gap");
+  // identical spacing math as a DIP part carrying the same gap
+  expectShift(canonicalizeState(structuredClone(byPart("74HC00"))),
+    9, { rows: 1, mm: 17 / (84 / 2.54) }, "DIP-14 control, same gap");
+  // sequential numbering + 1xN keep working through the same path
+  const seq = pi(); seq.pkgCustom.header.numbering = "sequential";
+  expectShift(canonicalizeState(seq), 25, { rows: 2, mm: 0 }, "HDR-2x20 sequential");
+  const one = pi();
+  one.pkgCustom.header = { ...one.pkgCustom.header, rows: 1, positions: 8 };
+  one.pkgCustom.pins = 8; one.pins = one.pins.slice(0, 8);
+  expectShift(canonicalizeState(one), 5, { rows: 1, mm: 17 / (84 / 2.54) }, "HDR-1x8");
+  // trailing gap extends a header chart like any other side
+  const t = pi(), h0 = +renderSVG(t).match(/height="([\d.]+)"/)[1];
+  t.gapEnd = [{ rows: 2, mm: 0 }, { rows: 0, mm: 0 }];
+  assert.equal(+renderSVG(t).match(/height="([\d.]+)"/)[1] - h0, 168,
+    "gapEnd on a header column extends the chart by 2 pitches");
+});
+
+await test("item C: gap unification — quad gaps work, per-side heights kill phantom bands", () => {
+  // Case 1 (Mingjie 2026-12-23 11:27): TQFP-32 chart rotated (the
+  // diamond), editor gap after pin 3 — the chart ignored it because
+  // the quad path opted out of gaps (gapMode = !isQFN). Case 2
+  // (11:29, inverse): TSSOP-20 with NO gaps showed phantom bands
+  // under pins 7 and 9 because the shared pair grid sized each row
+  // by the MAX line count of both pins at that index (pins 14/12
+  // opposite have 2 lines). Fix: ONE per-side stack for every
+  // family — a pin's height and gaps come from its own side only.
+  const leadMap = svg => Object.fromEntries(
+    (svg.match(/data-lead-y="([^"]*)"/)[1]).split(",").map(s => s.split(":").map(Number)));
+  // A 1-row gap on pin N shifts exactly that pin and every pin
+  // below it ON ITS CHART SIDE by exactly one pair pitch (84), and
+  // nothing on the other side. sideOf resolves the chart side from
+  // the rendered order itself: pins are walked in each side's
+  // sequence, so this works for every family incl. quad sequences.
+  const expectGap = (state, pinN, sideSeq, label) => {
+    const before = leadMap(renderSVG(state));
+    const s2 = structuredClone(state);
+    s2.pins.find(p => p.n === pinN).gap = { rows: 1, mm: 0 };
+    const after = leadMap(renderSVG(s2));
+    const i = sideSeq.indexOf(pinN);
+    assert(i >= 0, label + ": pin in side sequence");
+    const affected = new Set(sideSeq.slice(i));
+    for (const [n, y] of Object.entries(before))
+      assert.equal(after[n] - y, affected.has(+n) ? 84 : 0,
+        `${label}: pin ${n} shifts by exactly the gap on its side only`);
+  };
+  const seq = (a, b) => Array.from({ length: Math.abs(b - a) + 1 },
+    (_, i) => a + Math.sign(b - a) * i);
+  // 2-sided: DIP-14 and SOP-8 (left side, pin 3; right side, pin 12)
+  const dip = () => canonicalizeState(structuredClone(byPart("74HC00")));
+  expectGap(dip(), 3, seq(1, 7), "DIP-14 left gap");
+  expectGap(dip(), 12, seq(14, 8), "DIP-14 right gap");
+  const sop = () => canonicalizeState(structuredClone(byPart("LM358")));
+  expectGap(sop(), 2, seq(1, 4), "SOP-8 left gap");
+  // Quad: QFN-28 (CH592F) — left sequence is [22..28, 1..7] with EP
+  // off in this example; gap on pin 2 moves pins 2..7 only.
+  // Quad sequences below are the DIAMOND's (the pre-rollout
+  // default); the rollout default is the square, so these builders
+  // pin the classic diamond step (orient 1 since the rotation fix
+  // unified the CW anchor; it was labelled 135°/orient 3 before).
+  // Square-default gap coverage lives in the rollout test block.
+  const qfn = () => { const s = canonicalizeState(structuredClone(byPart("CH592F"))); s.orient = 1; return s; };
+  expectGap(qfn(), 2, [...seq(22, 28), ...seq(1, 7)], "QFN-28 left gap");
+  expectGap(qfn(), 10, [...seq(21, 15), ...seq(14, 8)], "QFN-28 right gap");
+  // Quad: TQFP-32-5x5 (the Case 1 part/package): CH32 No Remapping
+  // pins on the catalogue TQFP-32; gap on pin 4 = editor gap after
+  // pin 3, left sequence [25..32, 1..8].
+  const tqfp = () => { const s = canonicalizeState({ ...structuredClone(
+    byPart("CH32V003F4P6 No Remapping")), pkg: "TQFP-32-5x5" }); s.orient = 1; return s; };
+  expectGap(tqfp(), 4, [...seq(25, 32), ...seq(1, 8)], "TQFP-32 left gap (Case 1)");
+  expectGap(tqfp(), 13, [...seq(24, 17), ...seq(16, 9)], "TQFP-32 right gap");
+  const lqfp = () => { const s = canonicalizeState({ ...structuredClone(
+    byPart("CH32V003F4P6 No Remapping")), pkg: "LQFP-32" }); s.orient = 1; return s; };
+  expectGap(lqfp(), 4, [...seq(25, 32), ...seq(1, 8)], "LQFP-32 left gap");
+  // SOT built-in gaps still exact under the per-side stack
+  for (const [id, mid, first] of [["SOT-23-3", 3, 1], ["SOT-89", 2, 1], ["SOT-223", 4, 1]]) {
+    const p = pkgById(id);
+    const st = canonicalizeState({ part: id, pkg: id, marking: [id],
+      pins: Array.from({ length: p.pins }, (_, i) =>
+        ({ n: i + 1, rows: [[{ label: "P" + (i + 1), cat: "GPIO" }]] })) });
+    const lm = leadMap(renderSVG(st));
+    assert.equal(lm[mid] - lm[first], 84, id + " built-in gap = one pitch");
+  }
+  // SC-70-5 / SOT-23-5 asymmetric: pin 5 level with pin 1, pin 4
+  // two pitches down (built-in gap), user gap adds on top per side
+  for (const id of ["SC-70-5", "SOT-23-5"]) {
+    const p = pkgById(id);
+    const st = canonicalizeState({ part: id, pkg: id, marking: [id],
+      pins: Array.from({ length: p.pins }, (_, i) =>
+        ({ n: i + 1, rows: [[{ label: "P" + (i + 1), cat: "GPIO" }]] })) });
+    const lm = leadMap(renderSVG(st));
+    assert.equal(lm[5] - lm[1], 0, id + " pin 5 level with pin 1");
+    assert.equal(lm[4] - lm[1], 168, id + " pin 4 two pitches down");
+    expectGap(st, 4, [5, 4], id + " right user gap");
+    expectGap(st, 2, [1, 2, 3], id + " left user gap");
+  }
+  // Case 2 as shipped: TSSOP-20 CH32V003F4P6, no gaps defined —
+  // left pitch follows each pin's OWN line count: pin 1 has 2
+  // lines (152), pins 2-5 one line (84), pin 6 two lines (152),
+  // and the old phantom spots (7->8, 9->10) are a plain 84.
+  const lm2 = leadMap(renderSVG(canonicalizeState(
+    structuredClone(byPart("CH32V003F4P6")))));
+  assert.deepEqual(seq(1, 9).map(n => lm2[n + 1] - lm2[n]),
+    [152, 84, 84, 84, 84, 152, 84, 84, 84],
+    "Case 2: left pitch = own line counts, no phantom bands");
+  // Image type regression check: gaps already worked; the unified
+  // stack must keep Arduino's exact lead offsets.
+  const lmA = leadMap(renderSVG(canonicalizeState(
+    structuredClone(byPart("Arduino Uno")))));
+  assert(Math.abs(lmA[1] - lmA[15] - 303.4) <= 1, "Image: arduino left top gap unchanged");
+  assert(Math.abs(lmA[25] - lmA[24] - 136.5) <= 1, "Image: arduino D8->D7 gap unchanged");
+});
+
+await test("bundle: Image type mm area + no leads, implicit mode, fit/flip rework", async () => {
+  const js = editorSource();
+  const html = fs.readFileSync(new URL("../index.html", import.meta.url), "utf8");
+  const rend = fs.readFileSync(new URL("../js/render.js", import.meta.url), "utf8");
+  const { pkgOf, renderPackagePreview, footprintBox } =
+    await import("../js/render.js");
+  // (A) Image type: Lead/Span greyed, Length/Width stay in mm (the
+  // board's real dimensions — the pt experiment was replaced the
+  // same day by the one-mm-scale model), Auto in the Package title
+  // bar (label "Auto", Mingjie's pick over "Reset")
+  assert(js.includes("function syncImgFields") && js.includes('syncCtl(inp, { disabled: isImg })') &&
+    !js.includes('isImg ? "pt" : "mm"'),
+    "Lead/Span disabled for IMG; Length/Width stay mm (no pt unit switch)");
+  const pkgSummary = html.slice(html.indexOf('stepTitle">Package'),
+    html.indexOf('stepTitle">Image Overlay'));
+  assert(pkgSummary.includes('id="pkgAutoWrap"') &&
+    pkgSummary.includes('id="cpResetAuto"') &&
+    pkgSummary.includes('>Auto</button>') &&
+    !html.slice(html.indexOf('id="customPkg"'),
+      html.indexOf('stepTitle">Image Overlay')).includes("cpResetAuto") &&
+    js.includes('$("pkgAutoWrap").style.display'),
+    "Reset All to Auto = title-bar 'Auto' button, gone from the fields body");
+  const css = fs.readFileSync(new URL("../css/style.css", import.meta.url), "utf8");
+  assert(!css.includes("#pkgAutoWrap{display:none}") &&
+    pkgSummary.includes('id="pkgAutoWrap" style="display:none"'),
+    "Auto wrap hides via INLINE display only (a stylesheet display:none " +
+    "would override the JS '' show value — Playwright-caught regression)");
+  // (A2) render: area = mm dims x k (k = pair pitch / pitch), no
+  // leads anywhere, numbers not on leads
+  const imgState = canonicalizeState({ part: "Board", pkg: "Custom",
+    pkgCustom: { pins: 4, bodyW: 53.4, bodyL: 68.6, span: 53.4, pitch: 2.54,
+      lead: 0.64, type: "IMG" },
+    pins: [1, 2, 3, 4].map(n => ({ n, rows: [[{ label: "P" + n, cat: "GPIO" }]] })),
+    sets: [], image: { data: "data:image/webp;base64,AAAA", name: "board.webp" } });
+  assert.equal(pkgOf(imgState).img, true, "pkgOf flags IMG");
+  assert.equal(pkgOf(imgState).body, "53.4 × 68.6 mm", "IMG body is mm");
+  const svg = renderSVG(imgState);
+  assert(svg.includes('width="1765.98') && svg.includes('height="2268.66'),
+    "chart area = 53.4 x k wide x 68.6 x k tall (k = 84 / 2.54)");
+  assert(!svg.includes('width="76" height="40"'), "no lead stubs in the pinout chart");
+  assert(!renderPackagePreview(imgState).includes('fill="url(#leadGrad)"'),
+    "no leads in the footprint preview");
+  assert.equal(footprintBox(pkgOf(imgState), "IMG").stub, 0, "no lead stub reserve");
+  const soic = canonicalizeState({ part: "IC", pkg: "Custom",
+    pkgCustom: { pins: 4, bodyW: 3.9, bodyL: 5, span: 6, pitch: 1.27,
+      lead: 0.45, type: "SOIC" },
+    pins: [1, 2, 3, 4].map(n => ({ n, rows: [[{ label: "P" + n, cat: "GPIO" }]] })),
+    sets: [] });
+  assert(renderSVG(soic).includes('width="76" height="40"'),
+    "control: SOIC custom still draws stubs (test is not vacuous)");
+  // (B) implicit mode: derived from the package, stored mode ignored
+  assert.equal(imgState.image.mode, "replace", "IMG image = area mode");
+  assert.equal(canonicalizeState({ ...soic,
+    image: { data: "data:image/webp;base64,AAAA", mode: "replace" } })
+    .image.mode, "overlay", "IC package image = overlay even if a file says replace");
+  // fit migration: legacy values land on the new three modes
+  const fitOf = image => canonicalizeState({ ...soic, image }).image.fit;
+  assert.equal(fitOf({ data: "data:image/webp;base64,AAAA", fit: "contain" }), "fit");
+  assert.equal(fitOf({ data: "data:image/webp;base64,AAAA", fit: "contain", scale: 2 }), "custom");
+  assert.equal(fitOf({ data: "data:image/webp;base64,AAAA", fit: "cover" }), "custom");
+  assert.equal(fitOf({ data: "data:image/webp;base64,AAAA", fit: "stretch" }), "stretch");
+  assert.equal(fitOf({ data: "data:image/webp;base64,AAAA" }), "fit", "default fit is Fit");
+  // fit rendering: Fit ignores the transform, Custom applies it
+  const fitXY = s => { const m = renderSVG(s)
+    .match(/<image[^>]* x="([\d.-]+)" y="([\d.-]+)" width="([\d.-]+)" height="([\d.-]+)"/);
+    return m.slice(1).map(Number); };
+  const cust = canonicalizeState({ ...soic, image: { data: "data:image/webp;base64,AAAA",
+    fit: "custom", scale: 2, ptX: 10, ptY: 20 } });
+  const cust0 = canonicalizeState({ ...soic, image: { data: "data:image/webp;base64,AAAA",
+    fit: "custom", scale: 2, ptX: 0, ptY: 0 } });
+  const fitS = canonicalizeState({ ...soic, image: { data: "data:image/webp;base64,AAAA",
+    fit: "fit", scale: 2, ptX: 10, ptY: 20 } });
+  assert(Math.abs(fitXY(cust)[2] - 2 * fitXY(fitS)[2]) < 0.2, "custom scale doubles the box");
+  assert(Math.abs(fitXY(cust)[0] - fitXY(cust0)[0] - 10) < 0.2, "custom ptX moves +X right");
+  assert(Math.abs(fitXY(cust)[1] - fitXY(cust0)[1] + 20) < 0.2,
+    "custom ptY is math: +20 = 20 pt UP on paper (SVG y shrinks)");
+  // flips: X and Y are separate; legacy flip = flipX; flipY rides
+  // the codec in imageExt's optional 4th element
+  const fl = canonicalizeState({ ...soic, image: { data: "data:image/webp;base64,AAAA",
+    flip: true, flipY: true } });
+  assert.equal(fl.image.flipX, true); assert.equal(fl.image.flipY, true);
+  assert(renderSVG(fl).includes("scale(-1 1)") && renderSVG(fl).includes("scale(1 -1)"),
+    "both flip transforms render");
+  const flBack = await decodeState(await encodeState(fl));
+  assert.equal(flBack.image.flipX, true); assert.equal(flBack.image.flipY, true,
+    "flipY survives a share link");
+  // filename: kept in JSON, shown in the editor, not in links
+  assert.equal(parseJsonV1(jsonV1Text(imgState)).image.name, "board.webp",
+    "image name round-trips JSON");
+  assert(js.includes('syncCtl($("imgName"), { value: im?.name || "" })') && js.includes("imgBrowseBtn") &&
+    js.includes("name: file.name"), "filename field + Browse wiring");
+  // no missing state anywhere
+  assert(!rend.includes("Image missing") && !js.includes("Image missing") &&
+    !js.includes("image missing"), "no 'image missing' text in render/editor");
+});
+
+await test("bundle: QFN/LQFP/TQFP fanout — minimized horizontal straights, angle and landings unchanged", async () => {
+  // Fanout lines: 3-point polylines (circle -> bend -> pad). The
+  // horizontal straight is (bend - circle); the diagonal must stay
+  // exactly 45°, landings stay on pad centres, no line goes back and
+  // no two lines cross. Extraction pairs each polyline with the
+  // circle at its first point: since the paint-order fix
+  // (2026-12-24) every leader line precedes every circle in the
+  // document, so the two are no longer adjacent.
+  const fanout = svg => {
+    const circ = new Map();
+    for (const m of svg.matchAll(/<circle cx="([\d.]+)" cy="([\d.]+)" r="24"[^/]*\/>\s*<text[^>]*>([^<]*)<\/text>/g))
+      circ.set(m[1] + "," + m[2], m[3]);
+    const rows = [];
+    for (const m of svg.matchAll(/<polyline points="([\d.,\s-]+)" fill="none" stroke="[^"]*" stroke-width="2\.5"\/>/g)) {
+      const pts = m[1].trim().split(/\s+/).map(p => p.split(",").map(Number));
+      if (pts.length === 3 && circ.has(pts[0][0] + "," + pts[0][1]))
+        rows.push({ pin: circ.get(pts[0][0] + "," + pts[0][1]), a: pts[0], b: pts[1], c: pts[2] });
+    }
+    return rows;
+  };
+  const segInt = (p1, p2, p3, p4) => {
+    const d = (p2[0]-p1[0])*(p4[1]-p3[1]) - (p2[1]-p1[1])*(p4[0]-p3[0]);
+    if (!d) return false;
+    const t = ((p3[0]-p1[0])*(p4[1]-p3[1]) - (p3[1]-p1[1])*(p4[0]-p3[0])) / d;
+    const u = ((p3[0]-p1[0])*(p2[1]-p1[1]) - (p3[1]-p1[1])*(p2[0]-p1[0])) / d;
+    return t > 0.001 && t < 0.999 && u > 0.001 && u < 0.999;
+  };
+  const checkFanout = (label, state, maxAvg, maxMax) => {
+    const rows = fanout(renderSVG(state, { view: "full" }));
+    assert(rows.length >= 16, label + ": fanout lines present");
+    const hs = rows.map(r => Math.abs(r.b[0] - r.a[0]));
+    const avg = hs.reduce((s, x) => s + x, 0) / hs.length;
+    // The retired clearance solver guaranteed every straight >=
+    // the circle radius (24); the 76-slot rule (2026-12-24) lets a
+    // bend sit UNDER its disc (CH592F min straight 2) — the disc
+    // paints above its line (paint-order rule), so the line still
+    // terminates at the disc edge. What must never happen is a
+    // straight going BACK (bend behind the circle centre, away
+    // from the pad): the signed check in the loop below pins it.
+    assert(avg <= maxAvg, label + ": avg straight " + avg.toFixed(0) + " <= " + maxAvg);
+    assert(Math.max(...hs) <= maxMax, label + ": max straight " + Math.max(...hs).toFixed(0) + " <= " + maxMax);
+    for (const r of rows) {
+      assert(Math.abs(Math.abs(r.c[0]-r.b[0]) - Math.abs(r.c[1]-r.b[1])) <= 1.5,
+        label + " pin " + r.pin + ": diagonal stays 45°");
+      const dir = Math.sign(r.c[0] - r.a[0]);
+      assert(!Math.sign(r.b[0] - r.a[0]) || Math.sign(r.b[0] - r.a[0]) === dir,
+        label + " pin " + r.pin + ": no line goes back");
+    }
+    for (let i = 0; i < rows.length; i++) for (let j = i + 1; j < rows.length; j++)
+      for (const [a1, a2] of [[rows[i].a, rows[i].b], [rows[i].b, rows[i].c]])
+        for (const [b1, b2] of [[rows[j].a, rows[j].b], [rows[j].b, rows[j].c]])
+          assert(!segInt(a1, a2, b1, b2), label + ": lines " + rows[i].pin + "/" + rows[j].pin + " must not cross");
+  };
+  const mk = (pkgId, n) => {
+    const s = canonicalizeState(structuredClone(GENERIC_EXAMPLE));
+    s.pkg = pkgId; s.pins = [];
+    for (let k = 1; k <= n; k++) s.pins.push({ n: k, rows: [[{ label: "P" + k, cat: "GPIO" }]] });
+    const c = canonicalizeState(s);
+    c.orient = 1; // classic diamond step: the construction these bounds pin
+    return c;
+  };
+  const dia = part => { const s = canonicalizeState(structuredClone(byPart(part))); s.orient = 1; return s; };
+  // before the derived zone these averaged 402 (max 485) on 64 pins
+  checkFanout("LQFP-64", mk("LQFP-64-10x10", 64), 130, 220);
+  checkFanout("QFN-64", mk("QFN-64", 64), 130, 220);
+  checkFanout("QFN-48", mk("QFN-48", 48), 110, 180);
+  checkFanout("CH592F (real example)", dia("CH592F"), 80, 120);
+  checkFanout("CH591F (real example)", dia("CH591F"), 80, 120);
+  // Square family (rollout default): the same bend construction
+  // lands on the straight edges. Pinned invariants: every leader
+  // present, diagonal exactly 45°, landing exactly on the body
+  // perimeter. (Bend containment / crossings are NOT pinned:
+  // with sides deselected, fanned pins' diagonals form the
+  // approved prototype's harness pattern, incl. go-back bends
+  // that can leave the crop — measured numbers and the design
+  // note are in decisions.md, four-side rollout entry. The all-4
+  // selection is crossing-free, asserted in the rollout block.)
+  const checkSquare = (label, state, minRows = 16) => {
+    const svg = renderSVG(state, { view: "full" });
+    const rows = fanout(svg);
+    // The extractor's circle+text pattern matches the VERTICAL
+    // bands' leaders. Since the quad default became all four
+    // sides (Mingjie's ruling), a 28-pin quad shows only its 14
+    // vertical-band leaders here — the horizontal bands carry
+    // their numbers inside the rotated band and are pinned by
+    // the ruling test's geometry instead.
+    assert(rows.length >= minRows, label + ": square fanout lines present");
+    const xs = rows.map(r => r.c[0]), ys = rows.map(r => r.c[1]);
+    const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
+    for (const r of rows) {
+      assert(Math.abs(Math.abs(r.c[0]-r.b[0]) - Math.abs(r.c[1]-r.b[1])) <= 1.5,
+        label + " pin " + r.pin + ": square diagonal stays 45°");
+      assert(Math.abs(r.c[0]-x0) <= 1.5 || Math.abs(r.c[0]-x1) <= 1.5 ||
+             Math.abs(r.c[1]-y0) <= 1.5 || Math.abs(r.c[1]-y1) <= 1.5,
+        label + " pin " + r.pin + ": landing on the body perimeter");
+    }
+  };
+  const mkSq = (pkgId, n) => { const s = mk(pkgId, n); delete s.orient; return s; };
+  checkSquare("LQFP-64 square", mkSq("LQFP-64-10x10", 64));
+  checkSquare("QFN-48 square", mkSq("QFN-48", 48));
+  checkSquare("CH592F square", canonicalizeState(structuredClone(byPart("CH592F"))), 14);
+  checkSquare("STM32 square", canonicalizeState(structuredClone(byPart("STM32F103C8T6"))));
+});
+
+await test("bundle: overlay Rotate in 45-degree steps", () => {
+  const html = fs.readFileSync(new URL("../index.html", import.meta.url), "utf8");
+  const sel = html.slice(html.indexOf('id="imgRotate"'),
+    html.indexOf("</select>", html.indexOf('id="imgRotate"')));
+  for (const a of [0, 45, 90, 135, 180, 225, 270, 315])
+    assert(sel.includes(`value="${a}"`), "Rotate offers " + a + "°");
+  const mk = rot => canonicalizeState({ part: "T", pkg: "DIP-8",
+    pins: [1, 2].map(n => ({ n, rows: [[{ label: "P" + n, cat: "GPIO" }]] })),
+    sets: [], image: { data: "data:image/webp;base64,AAAA", rotate: rot } });
+  for (const a of [0, 45, 90, 135, 180, 225, 270, 315])
+    assert.equal(mk(a).image.rotate, a, "canonical keeps " + a);
+  assert.equal(mk(-90).image.rotate, 270, "-90 normalizes to 270");
+  assert.equal(mk(405).image.rotate, 45, "405 normalizes to 45");
+  assert.equal(mk(30).image.rotate, 0, "non-45-multiple falls back to 0");
+  assert(renderSVG(mk(45)).includes("rotate(45 "), "SVG carries rotate(45)");
+  assert.equal(unpack(pack(mk(315))).image.rotate, 315, "share link keeps 315");
+});
+
+await test("bundle: pin numbers — one toggle, placement follows the edge's lead", async () => {
+  // Storage: canonical default, JSON v1 round-trip, codec slot 21.
+  const dip = canonicalizeState(structuredClone(byPart("74HC00")));
+  assert.equal(dip.pinNums, "shown", "default is shown");
+  assert.equal(toJsonV1(dip).display.pinNums, "shown");
+  { const s = canonicalizeState(structuredClone(byPart("74HC00")));
+    s.pinNums = "hidden";
+    assert.equal(parseJsonV1(jsonV1Text(s)).pinNums, "hidden", "JSON round-trip hidden");
+    const back = await decodeState(await encodeState(s));
+    assert.equal(back.pinNums, "hidden", "link round-trip hidden");
+    assert.equal(pack(s).length, 22, "slot 21 appended for hidden");
+    assert.equal(pack(s)[21], 1, "slot 21 writes index 1 (hidden)"); }
+  assert.equal(pack(dip).length <= 21, true, "shown writes no slot 21");
+  assert.equal(canonicalizeState({ ...dip, pinNums: "bogus" }).pinNums, "shown",
+    "unknown value falls back to shown");
+  // Migration: the retired four-style values decode to the same
+  // visual result — circled/dots/plain -> shown, none -> hidden —
+  // in JSON v1 and in slot 21 alike.
+  for (const [legacy, want] of [["circled", "shown"], ["dots", "shown"],
+      ["plain", "shown"], ["none", "hidden"]]) {
+    const j = JSON.parse(jsonV1Text(dip)); j.display.pinNums = legacy;
+    assert.equal(parseJsonV1(JSON.stringify(j)).pinNums, want, "JSON migrates " + legacy); }
+  { const base = (() => { const s = canonicalizeState(structuredClone(byPart("74HC00")));
+      s.pinNums = "hidden"; return pack(s); })();
+    for (const [raw, want] of [[0, "shown"], [1, "hidden"], [2, "shown"], [3, "shown"]]) {
+      const t = structuredClone(base); t[21] = raw;
+      assert.equal(unpack(t).pinNums, want, "slot 21 legacy index " + raw + " -> " + want); } }
+  // On-lead (DIP, L/R bands): the number sits on the stub. Hidden
+  // drops the glyph AND the leads and reclaims the slot — 62
+  // (76 - 14) per side — exactly like the T/B path below (the
+  // no-number-no-lead ruling, 2026-12-24; before it, hidden on
+  // the L/R path dropped only the glyph and kept the bare lead).
+  const cropW = svg => +svg.match(/<rect x="-?[\d.]+" y="0" width="([\d.]+)"/)[1];
+  const stubTexts = svg => (svg.match(/<text[^>]*fill="#111"[^>]*>\d+<\/text>/g) || []).length;
+  const stubRects = svg => (svg.match(/height="40" fill="#[0-9a-fA-F]+"/g) || []).length;
+  const dipSvg = st => { const s = canonicalizeState(structuredClone(byPart("74HC00")));
+    s.pinNums = st; return renderSVG(s); };
+  assert.equal(stubTexts(dipSvg("shown")), 14, "DIP shown: one number per lead");
+  assert.equal(stubTexts(dipSvg("hidden")), 0, "DIP hidden: no numbers");
+  assert.equal(stubRects(dipSvg("shown")), 14, "DIP shown: one lead stub per pin");
+  assert.equal(stubRects(dipSvg("hidden")), 0, "DIP hidden: no leads");
+  assert.equal(cropW(dipSvg("shown")) - cropW(dipSvg("hidden")), 124,
+    "DIP hidden: L/R slot reclaimed, 62 per side");
+  // The DIP fix: rotated to top/bottom bands (orient 2 = k 1), a
+  // leaded part keeps on-lead numbers — lead stubs inside the band
+  // groups, ZERO circles, ZERO leader polylines — in every
+  // direction (steps 0/2 put the pins on T/B, 1/3 on L/R).
+  const leaders = svg => (svg.match(/<polyline[^>]*stroke-width="2\.5"/g) || []).length;
+  const circles = svg => (svg.match(/r="24"/g) || []).length;
+  for (const step of [0, 1, 2, 3]) {
+    const s = canonicalizeState(structuredClone(byPart("74HC00")));
+    s.orient = step;
+    const svg = renderSVG(s);
+    assert.equal(circles(svg), 0, "DIP step " + step + ": no number circles");
+    assert.equal(leaders(svg), 0, "DIP step " + step + ": no leader lines");
+    assert.equal(stubTexts(svg), 14, "DIP step " + step + ": numbers on leads");
+  }
+  // Hidden on the rotated DIP reclaims the T/B number slot: the
+  // band's function chips sit exactly 62 (76 - 14) closer to the
+  // body edge and the canvas closes up by the same per band.
+  const bandChipMaxX = (svg, side) => {
+    const g = svg.match(new RegExp(`<g data-band4="${side}"[^>]*>([\\s\\S]*?)</g>`))[1];
+    const xs = [...g.matchAll(/<rect x="(-?[\d.]+)" y="[\d.-]+" width="150"/g)].map(m => +m[1]);
+    return Math.max(...xs); };
+  const viewH = svg => +svg.match(/viewBox="[\d.]+ 0 [\d.]+ ([\d.]+)"/)[1];
+  { const s = canonicalizeState(structuredClone(byPart("74HC00"))); s.orient = 2;
+    const on = renderSVG(s);
+    const sOff = structuredClone(s); sOff.pinNums = "hidden";
+    const offSvg = renderSVG(sOff);
+    assert.equal(stubTexts(offSvg), 0, "rotated DIP hidden: no numbers");
+    assert.equal(bandChipMaxX(offSvg, "B") - bandChipMaxX(on, "B"), 62,
+      "rotated DIP hidden: bottom-band chips 62 closer to the body");
+    assert(viewH(offSvg) < viewH(on), "rotated DIP hidden: canvas height shrinks"); }
+  // Leadless families reclaim the slot in hidden (L/R fanout zone
+  // and number column alike), and show circle + leader when on.
+  const fam = (part, st) => { const s = canonicalizeState(structuredClone(byPart(part)));
+    s.pinNums = st; return renderSVG(s); };
+  for (const part of ["CH592F", "Raspberry Pi GPIO Pinout", "Arduino Uno"]) {
+    assert(cropW(fam(part, "hidden")) < cropW(fam(part, "shown")), part + " hidden reclaims width");
+    assert.equal(circles(fam(part, "hidden")), 0, part + " hidden: no number circles");
+    assert.equal(leaders(fam(part, "hidden")), 0, part + " hidden: no leaders");
+    assert(circles(fam(part, "shown")) > 0, part + " shown: circles present");
+  }
+  // Paint order (the layering fix): every leader polyline precedes
+  // every number circle in the document, so circles paint above
+  // their lines and each line terminates at its circle's edge.
+  { const svg = fam("CH592F", "shown");
+    const lastLine = Math.max(...[...svg.matchAll(/<polyline[^>]*stroke-width="2\.5"/g)].map(m => m.index));
+    const firstCirc = Math.min(...[...svg.matchAll(/<circle[^>]*r="24"/g)].map(m => m.index));
+    assert(lastLine < firstCirc, "CH592F: all leaders precede all number circles"); }
+  // The 76 slot: at a square step every leader's first segment is
+  // exactly 38 (circle centre to bend), so the visible leader —
+  // centre minus the 24 radius — is 14 on all four sides.
+  { const s = canonicalizeState(structuredClone(byPart("STM32F103C8T6")));
+    const svg = renderSVG(s);
+    const firsts = [...svg.matchAll(/<polyline points="([\d.,\s-]+)"[^>]*stroke-width="2\.5"/g)]
+      .map(m => { const p = m[1].trim().split(/\s+/).map(q => q.split(",").map(Number));
+        return Math.hypot(p[1][0] - p[0][0], p[1][1] - p[0][1]); })
+      .filter(v => v > 0);
+    assert(firsts.length >= 48, "STM32: leaders present on all four sides");
+    assert(firsts.every(v => Math.abs(v - 38) < 0.6),
+      "STM32: every first segment is 38 (visible leader 14)"); }
+  // Pin 0 follows the toggle: shown = circled 0 on the connector
+  // line; hidden = the line only.
+  const ep = canonicalizeState(structuredClone(GENERIC_EXAMPLE));
+  ep.ep = true;
+  const epSvg = st => { const s = structuredClone(ep); s.pinNums = st; return renderSVG(canonicalizeState(s)); };
+  assert(epSvg("shown").includes('data-pin0-circle="1"'), "pin 0 shown: circled");
+  assert(!epSvg("hidden").includes('data-pin0-circle="1"'), "pin 0 hidden: no circle");
+  assert(epSvg("hidden").includes('data-pin0-line="1"'), "pin 0 hidden: connector line stays");
+  // Unnumbered pins (num "") stay unnumbered.
+  const un = canonicalizeState(structuredClone(byPart("74HC00")));
+  un.pins[0].num = "";
+  assert.equal(stubTexts(renderSVG(canonicalizeState(un))), 13,
+    "unnumbered pin carries no number");
+});
+
+await test("bundle: overlay 45-degree Fit bbox + Custom stretch ratio + title-bar image buttons", async () => {
+  const html = fs.readFileSync(new URL("../index.html", import.meta.url), "utf8");
+  const css = fs.readFileSync(new URL("../css/style.css", import.meta.url), "utf8");
+  const app = editorSource();
+  const imgEl = svg => { const m = svg.match(/<image[^>]* x="([\d.-]+)" y="([\d.-]+)" width="([\d.-]+)" height="([\d.-]+)" preserveAspectRatio="([^"]*)"[^>]*transform="([^"]*)"/);
+    return { x: +m[1], y: +m[2], w: +m[3], h: +m[4], par: m[5], transform: m[6] }; };
+  const rotBBox = (cw, ch, deg) => { const r = deg * Math.PI / 180,
+    c = Math.abs(Math.cos(r)), s = Math.abs(Math.sin(r));
+    return [cw * c + ch * s, cw * s + ch * c]; };
+  // Non-square generic Image part: area 53 x 68 mm at pitch 2.54,
+  // image 530 x 680 (aspect differs from the area's).
+  const mk = image => canonicalizeState({ part: "Board", pkg: "Custom",
+    pkgCustom: { pins: 4, bodyW: 53, bodyL: 68, span: 53, pitch: 2.54,
+      lead: 0.64, type: "IMG" },
+    pins: [1, 2, 3, 4].map(n => ({ n, rows: [[{ label: "P" + n, cat: "GPIO" }]] })),
+    sets: [], image });
+  const DATA = "data:image/webp;base64,AAAA";
+  const k = 84 / 2.54, AW = 53 * k, AH = 68 * k;
+  // Fit at 0: height-driven, exactly as before.
+  const f0 = imgEl(renderSVG(mk({ data: DATA, fit: "fit", iw: 530, ih: 680 })));
+  assert(Math.abs(f0.h - AH) < 0.2 && Math.abs(f0.w - AH * 530 / 680) < 0.2, "Fit 0: height-driven");
+  // Fit at 45: rotated bbox fits the area entirely and touches it
+  // (exact factor, no unexplained shrink).
+  const f45 = imgEl(renderSVG(mk({ data: DATA, fit: "fit", iw: 530, ih: 680, rotate: 45 })));
+  const [bw45, bh45] = rotBBox(f45.w, f45.h, 45);
+  assert(bw45 <= AW + 0.3 && bh45 <= AH + 0.3, "Fit 45: rotated bbox inside the area");
+  assert(Math.abs(bw45 - AW) < 1.5, "Fit 45: bbox touches the limiting dimension exactly");
+  // Fit at 180: geometry unchanged from 0. Fit at 90/270
+  // (verification fix 2026-12-24): the fit is computed for the
+  // TURNED content — the displayed box is the contain of the
+  // swapped-dims image in the area (here width-limited, touching
+  // the area width exactly), the element is that box transposed
+  // about the area centre, ratio-exact (par none). The legacy
+  // assertion (element box unchanged from 0) pinned the bug
+  // Mingjie reported: the unrotated box merely turned, its
+  // bounding box transposing past the area.
+  {
+    const f = imgEl(renderSVG(mk({ data: DATA, fit: "fit", iw: 530, ih: 680, rotate: 180 })));
+    assert(Math.abs(f.w - f0.w) < 0.05 && Math.abs(f.h - f0.h) < 0.05 &&
+      Math.abs(f.x + f.w / 2 - (f0.x + f0.w / 2)) < 0.05, "Fit 180: unchanged geometry");
+  }
+  for (const deg of [90, 270]) {
+    const f = imgEl(renderSVG(mk({ data: DATA, fit: "fit", iw: 530, ih: 680, rotate: deg })));
+    const s = Math.min(AW / 680, AH / 530), dw = 680 * s, dh = 530 * s;
+    assert(Math.abs(f.w - dh) < 0.15 && Math.abs(f.h - dw) < 0.15 && f.par === "none",
+      "Fit " + deg + ": element = transposed contain of the turned image");
+    assert(Math.abs(f.x + f.w / 2 - (f0.x + f0.w / 2)) < 0.11 &&
+      Math.abs(f.y + f.h / 2 - (f0.y + f0.h / 2)) < 0.11,
+      "Fit " + deg + ": centre = area centre");
+    assert(Math.abs(dw - AW) < 0.15 && dh <= AH + 0.15,
+      "Fit " + deg + ": displayed box inside the area, touching the limiting dimension");
+  }
+  // Stretch at 45: the element box IS the area box (fills exactly
+  // in the local frame), rotation about the area centre.
+  const s45 = imgEl(renderSVG(mk({ data: DATA, fit: "stretch", rotate: 45 })));
+  assert(Math.abs(s45.w - AW) < 0.2 && Math.abs(s45.h - AH) < 0.2 && s45.par === "none",
+    "Stretch 45: box = area box, par none");
+  assert(s45.transform.startsWith("rotate(45 "), "Stretch 45: rotated in the local frame");
+  // IC Fit at 45: content's rotated bbox fits the body box (the 0°
+  // element box), computed via the contain content size.
+  const soic = canonicalizeState({ part: "IC", pkg: "Custom",
+    pkgCustom: { pins: 4, bodyW: 3.9, bodyL: 5, span: 6, pitch: 1.27, lead: 0.45, type: "SOIC" },
+    pins: [1, 2, 3, 4].map(n => ({ n, rows: [[{ label: "P" + n, cat: "GPIO" }]] })), sets: [] });
+  const ic0 = imgEl(renderSVG({ ...soic, image: { data: DATA, fit: "fit", iw: 200, ih: 50 } }));
+  const ic45 = imgEl(renderSVG({ ...soic, image: { data: DATA, fit: "fit", iw: 200, ih: 50, rotate: 45 } }));
+  const cs = Math.min(ic45.w / 200, ic45.h / 50),
+        [ibw, ibh] = rotBBox(200 * cs, 50 * cs, 45);
+  assert(ibw <= ic0.w + 0.3 && ibh <= ic0.h + 0.3, "IC Fit 45: rotated content inside the body");
+  // Custom: independent X/Y scales, fills its box, composes with
+  // Rotate + Flip.
+  const cu = imgEl(renderSVG(mk({ data: DATA, fit: "custom", scale: 0.5, scaleY: 1.5, rotate: 45, flipX: true })));
+  assert(Math.abs(cu.w - AW * 0.5) < 0.2 && Math.abs(cu.h - AH * 1.5) < 0.2 && cu.par === "none",
+    "Custom: box = area x scale / scaleY, filled exactly");
+  assert(cu.transform.includes("rotate(45") && cu.transform.includes("scale(-1 1)"),
+    "Custom: rotate + flip compose");
+  // scaleY storage: JSON + codec round-trips; absent = scale.
+  const stY = mk({ data: DATA, fit: "custom", scale: 0.5, scaleY: 1.5 });
+  assert.equal(stY.image.scaleY, 1.5, "canonical keeps a distinct scaleY");
+  assert.equal(parseJsonV1(jsonV1Text(stY)).image.scaleY, 1.5, "scaleY round-trips JSON");
+  const decY = await decodeState(await encodeState(stY));
+  assert.equal(decY.image.scaleY, 1.5, "scaleY round-trips share links (tuple slot 13)");
+  const stEq = mk({ data: DATA, fit: "custom", scale: 2 });
+  assert.equal(stEq.image.scaleY, undefined, "scaleY omitted when equal to scale (byte-stable files)");
+  const decEq = await decodeState(await encodeState(stEq));
+  assert.equal(decEq.image.scaleY ?? decEq.image.scale, 2, "old/equal links decode scaleY = scale");
+  // Editor wiring: Custom entry from current geometry, Stretch Y
+  // row, title-bar buttons; the body controls are gone.
+  assert(app.includes("function customEntryPatch()") &&
+    app.includes("updateImage(customEntryPatch())"),
+    "entering Custom (seg control, drag, wheel) initialises from the current geometry");
+  const imgSec = html.slice(html.indexOf('stepTitle">Image Overlay'),
+    html.indexOf('stepTitle">Function Sets'));
+  assert(imgSec.includes('id="imgStretchRow"') && imgSec.includes('id="imgScaleYPct"'),
+    "Stretch Y row in Custom");
+  assert(imgSec.includes('id="imgFlipXBtn"') && imgSec.includes('id="imgFlipYBtn"') &&
+    imgSec.includes('class="hdrOpts"'),
+    "Flip X / Flip Y are title-bar circle buttons (Centre moved to the Move row, Item E)");
+  assert(!imgSec.includes('id="imgReset"') && !imgSec.includes('id="imgFlipX"') &&
+    !imgSec.includes("Centre &amp; Fit"), "bottom Centre & Fit button + Flip checkboxes removed");
+  assert(app.includes('$("imgFlipXBtn").addEventListener("click"') &&
+    app.includes('$("imgCentreBtn").addEventListener("click"') &&
+    app.includes("offsetX: 0, offsetY: 0, ptX: 0, ptY: 0 }); });"),
+    "image buttons wired (Centre = Move 0, scale kept)");
+  assert(css.includes(".hdrCircle.on{"), "title-bar toggle has a clear active state");
+});
+
+await test("bundle: overlay Stretch/Custom fill the BODY box on 4-sided packages", () => {
+  // Mingjie 2026-12-23: LM358 artwork on LQFP-32, Stretch at
+  // Rotate 45 — the image rendered as a huge diamond overflowing
+  // the body. Root cause: the fill modes filled the pin-BAND box
+  // (760 x 1328 for LQFP-32) instead of the BODY box (the diamond's
+  // bounding square, 760 x 760 at the body centre).
+  const imgEl = svg => { const m = svg.match(/<image[^>]* x="([\d.-]+)" y="([\d.-]+)" width="([\d.-]+)" height="([\d.-]+)" preserveAspectRatio="([^"]*)"[^>]*transform="([^"]*)"/);
+    return { x: +m[1], y: +m[2], w: +m[3], h: +m[4], par: m[5], transform: m[6] }; };
+  const DATA = "data:image/webp;base64,AAAA";
+  // The diamond premise (body = polygon, fill = its bounding
+  // square) is the diamond step's; the rollout default is the
+  // square, so this block pins orient 3. The square default's own
+  // clip invariant is asserted at the end of the block.
+  const mk = image => { const s = canonicalizeState({ part: "LM358", pkg: "LQFP-32",
+    pins: Array.from({ length: 32 }, (_, i) => ({ n: i + 1, rows: [[{ label: "P" + (i + 1), cat: "GPIO" }]] })),
+    sets: [], image }); s.orient = 3; return s; };
+  const bodyOf = svg => { const clip = svg.match(/<clipPath id="icClip">(.+?)<\/clipPath>/)[1];
+    const rect = clip.match(/<rect x="([\d.-]+)" y="([\d.-]+)" width="([\d.-]+)" height="([\d.-]+)"/);
+    if (rect) return { x: +rect[1], y: +rect[2], w: +rect[3], h: +rect[4],
+      cx: +rect[1] + rect[3] / 2, cy: +rect[2] + rect[4] / 2 };
+    const p = clip.match(/<polygon points="([^"]+)"/)[1]
+      .split(" ").map(pt => pt.split(",").map(Number));
+    const xs = p.map(q => q[0]), ys = p.map(q => q[1]);
+    return { x: Math.min(...xs), y: Math.min(...ys),
+      w: Math.max(...xs) - Math.min(...xs), h: Math.max(...ys) - Math.min(...ys),
+      cx: (Math.min(...xs) + Math.max(...xs)) / 2, cy: (Math.min(...ys) + Math.max(...ys)) / 2 }; };
+  const rotCorners = (e, deg) => { const cx = e.x + e.w / 2, cy = e.y + e.h / 2,
+      r = deg * Math.PI / 180, c = Math.cos(r), s = Math.sin(r);
+    return [[e.x, e.y], [e.x + e.w, e.y], [e.x + e.w, e.y + e.h], [e.x, e.y + e.h]]
+      .map(([px, py]) => [cx + (px - cx) * c - (py - cy) * s, cy + (px - cx) * s + (py - cy) * c]); };
+  const base = renderSVG(mk({ data: DATA, fit: "stretch", rotate: 0 }));
+  const B = bodyOf(base);
+  assert(Math.abs(B.w - B.h) < 0.3, "LQFP diamond body is a square bbox");
+  for (const deg of [0, 30, 45, 90]) {
+    const e = imgEl(renderSVG(mk({ data: DATA, fit: "stretch", rotate: deg })));
+    // Local frame: the element box IS the body box at every angle.
+    assert(Math.abs(e.x - B.x) < 0.2 && Math.abs(e.y - B.y) < 0.2 &&
+      Math.abs(e.w - B.w) < 0.2 && Math.abs(e.h - B.h) < 0.2 && e.par === "none",
+      "Stretch " + deg + ": box = body box");
+    // Rotated corners = the body box corners rotated about the
+    // body centre (image corners on body corners, local frame).
+    const want = rotCorners({ x: B.x, y: B.y, w: B.w, h: B.h }, deg);
+    rotCorners(e, deg).forEach(([px, py], i) =>
+      assert(Math.abs(px - want[i][0]) < 0.3 && Math.abs(py - want[i][1]) < 0.3,
+        "Stretch " + deg + ": corner " + i + " on rotated body corner"));
+    // The diamond body is inside the rotated fill at every angle
+    // (its vertices lie on the fill's inscribed circle), so the
+    // clipped visible image fills the body exactly: no underfill.
+    const ccx = B.cx, ccy = B.cy;
+    assert(Math.abs(e.x + e.w / 2 - ccx) < 0.2 && Math.abs(e.y + e.h / 2 - ccy) < 0.2,
+      "Stretch " + deg + ": centred on the body centre");
+  }
+  // Custom derived from Stretch (scale = scaleY = 1, Move 0)
+  // renders exactly the Stretch box at 45.
+  const s45 = imgEl(renderSVG(mk({ data: DATA, fit: "stretch", rotate: 45 })));
+  const c45 = imgEl(renderSVG(mk({ data: DATA, fit: "custom", scale: 1, scaleY: 1, rotate: 45 })));
+  assert.deepEqual([c45.x, c45.y, c45.w, c45.h], [s45.x, s45.y, s45.w, s45.h],
+    "Custom(1,1) at 45 = Stretch at 45 on LQFP");
+  // Fit on the same part is byte-identical to the pre-fix geometry
+  // (band-box reference, bd1ef02 factor): box 593.1 x 1036.4 at 45
+  // for a 149x121 image — measured on the real page before the fix.
+  const f45 = imgEl(renderSVG(mk({ data: "data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%22202%20192%20149%20121%22%3E%3C%2Fsvg%3E", fit: "fit", rotate: 45, iw: 149, ih: 121 })));
+  assert(Math.abs(f45.w - 593.1) < 0.3 && Math.abs(f45.h - 1036.4) < 0.3,
+    "Fit 45 on LQFP unchanged (band-box reference kept)");
+  // 2-sided packages: fill box == band box == body box, so Stretch
+  // at 0 is byte-identical (LM358 shipped example geometry).
+  const dip = canonicalizeState(structuredClone(byPart("LM358")));
+  const d0 = imgEl(renderSVG({ ...dip, image: { ...dip.image, fit: "stretch", rotate: 0 } }));
+  const dipBody = bodyOf(renderSVG({ ...dip, image: { ...dip.image, fit: "stretch", rotate: 0 } }));
+  assert(Math.abs(d0.x - dipBody.x) < 0.2 && Math.abs(d0.w - dipBody.w) < 0.2,
+    "DIP Stretch box = body box (unchanged)");
+  // Square default (rollout): the clip is the axis-aligned body
+  // rect — exactly the bbox the pad landings span on all 4 edges.
+  const sq = canonicalizeState({ part: "LM358", pkg: "LQFP-32",
+    pins: Array.from({ length: 32 }, (_, i) => ({ n: i + 1, rows: [[{ label: "P" + (i + 1), cat: "GPIO" }]] })),
+    sets: [], image: { data: DATA, fit: "stretch", rotate: 0 } });
+  const sqSvg = renderSVG(sq);
+  const sqClip = bodyOf(sqSvg);
+  const land = [...sqSvg.matchAll(/<polyline points="([\d.,\s-]+)" fill="none" stroke="[^"]*" stroke-width="2\.5"\/>/g)]
+    .map(m => m[1].trim().split(/\s+/).map(p => p.split(",").map(Number)))
+    .filter(p => p.length === 3).map(p => p[2]);
+  assert(land.length >= 16, "square: fanout landings present");
+  assert(Math.abs(sqClip.x - Math.min(...land.map(p => p[0]))) < 1.5 &&
+         Math.abs(sqClip.y - Math.min(...land.map(p => p[1]))) < 1.5 &&
+         Math.abs(sqClip.x + sqClip.w - Math.max(...land.map(p => p[0]))) < 1.5 &&
+         Math.abs(sqClip.y + sqClip.h - Math.max(...land.map(p => p[1]))) < 1.5,
+    "square: overlay clip = the body rect the pads span");
+});
+
+await test("bundle: package preview 60/40, compact cap 150, photo in Image preview", async () => {
+  const css = fs.readFileSync(new URL("../css/style.css", import.meta.url), "utf8");
+  // 60/40 columns on desktop (Mingjie's 2/5 for the readouts,
+  // prototype pkg-params-compact); the <=520px media query stays
+  // 50/50 so narrow screens keep readout room. The row rule
+  // explicitly un-caps the preview width
+  assert(css.includes(".pkgPreviewRow{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr)"),
+    "preview row is 60/40");
+  assert(css.includes(".pkgPreviewRow #pkgPreview{margin:0!important;width:auto;max-width:none;display:flex;justify-content:center;align-items:center}"),
+    "row rule sets max-width:none and centres the preview in its column");
+  // the preview row has no label: it must not reserve the 68px label
+  // column the labelled rows carry (a padding-left on the shared-width
+  // rule was the live reservation — a blank strip left of the preview)
+  assert(css.includes(".pkgPreviewRow{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:12px;align-items:center}"),
+    "preview row rule carries no margin-left label reservation");
+  assert(css.includes(".pkgPreviewRow{max-width:calc(var(--ctlMax) + 68px);box-sizing:border-box}"),
+    "preview row shared-width rule carries no padding-left label reservation");
+  assert(!css.includes(".pkgPreviewRow{max-width:calc(var(--ctlMax) + 68px);padding-left:68px"),
+    "preview row label-column padding is gone");
+  assert(css.includes(".ctlIndent{padding-left:68px;max-width:calc(var(--ctlMax) + 68px)"),
+    "labelled indent rows keep their 68px label column");
+  const mq = css.slice(css.indexOf("@media(max-width:520px)"));
+  assert(mq.includes(".pkgPreviewRow{margin-left:0;grid-template-columns:minmax(0,1fr) minmax(0,1fr)}"),
+    "phone preview row is 50/50 too");
+  // Compact recipe (prototype pkg-params-compact, Mingjie-approved):
+  // height cap 260 -> 150 so the block shrinks (LM358 189 -> 152px,
+  // Pico 141 -> 152px at the 60/40 split), the row's bottom margin
+  // trims to 2px, and the readout list tightens (padding 1px,
+  // line-height 1.25) so it never becomes the tall column
+  assert(css.includes(".pkgPreviewRow #pkgPreview svg{width:auto;max-width:100%;height:auto;max-height:150px;margin:0 auto}"),
+    "preview svg height cap is 150px, aspect-sized and centred by the row rule");
+  assert(css.includes("details.step>.pkgPreviewRow{margin-bottom:2px!important}"),
+    "preview row bottom margin trimmed to 2px");
+  assert(css.includes("#pkgSizes{margin:0;font-size:12px;line-height:1.25;min-width:0}"),
+    "readout list line-height tightened to 1.25");
+  assert(css.includes("#pkgSizes>div{display:flex;justify-content:space-between;gap:10px;padding:1px 0;"),
+    "readout rows padding tightened to 1px");
+  assert(!css.includes("max-height:260px"), "old 260px cap gone");
+  assert(!css.includes("max-height:190px"), "old 190px cap gone");
+  // legacy bare #pkgPreview rules no longer carry the 170px cap
+  assert(!/#pkgPreview\{[^}]*max-width:170px/.test(css),
+    "no bare #pkgPreview rule carries max-width:170px");
+  assert(!css.includes("max-width:150px"), "old 150px preview cap gone");
+  // Image type: the preview embeds the part's photo (clipped to the
+  // body rect); a package without a photo gains no <image>
+  const imgState = canonicalizeState({ part: "Board", pkg: "Custom",
+    pkgCustom: { pins: 4, bodyW: 53.4, bodyL: 68.6, span: 53.4, pitch: 2.54,
+      lead: 0.64, type: "IMG" },
+    pins: [1, 2, 3, 4].map(n => ({ n, rows: [[{ label: "P" + n, cat: "GPIO" }]] })),
+    sets: [], image: { data: "data:image/webp;base64,AAAA", name: "board.webp" } });
+  const prev = renderPackagePreview(imgState);
+  assert(prev.includes("<image") && prev.includes('href="data:image/webp;base64,AAAA"'),
+    "IMG preview shows the photo");
+  assert(prev.includes('id="pkgPrevClip"'), "preview photo clipped to the body rect");
+  const noPhoto = canonicalizeState({ ...imgState, image: null });
+  assert(!renderPackagePreview(noPhoto).includes("<image"),
+    "IMG preview without a photo has no <image>");
+  const dip = canonicalizeState(structuredClone(byPart("LM358")));
+  assert(!renderPackagePreview(dip).includes("<image"),
+    "non-IMG preview unchanged (no <image>)");
+});
+
+await test("bundle: shared image transform — footprint photo rotated, chart footer gains the photo", async () => {
+  const { footprintBox, pkgOf } = await import("../js/render.js");
+  // Mingjie 2026-12-23 (live Arduino): the panel preview fitted the
+  // photo by native aspect into the footprint frame (Length
+  // horizontal) instead of using the chart's transform, so the
+  // board faced 90° from the chart; the chart's own footprint had
+  // no photo at all. Decision: ROTATE THE IMAGE, never re-measure —
+  // one footprintPhoto placement (chart imageEl area call into the
+  // transposed box + rotate(-90) about the body centre) serves the
+  // panel preview AND the chart footer.
+  const ard = canonicalizeState(structuredClone(byPart("Arduino Uno")));
+  const box = footprintBox(pkgOf(ard), "IMG");
+  const cx = box.left + box.bw / 2, cy = box.top + box.bh / 2;
+  const prev = renderPackagePreview(ard);
+  assert(prev.includes(`<g transform="rotate(-90 ${cx.toFixed(1)} ${cy.toFixed(1)})">`),
+    "panel preview photo group rotates -90 about the body centre");
+  // the placed <image> is the chart's area placement into the
+  // transposed box: height-driven Fit -> height = box.bw (the
+  // Length side), width follows the photo aspect (530x757)
+  const pm = prev.match(/<image[^>]* x="([\d.-]+)" y="([\d.-]+)" width="([\d.-]+)" height="([\d.-]+)"/);
+  assert(pm, "preview carries the photo <image>");
+  const [, px, py, pw, ph] = pm.map(Number);
+  assert(Math.abs(ph - box.bw) < 0.2 && Math.abs(pw - box.bw * 530 / 757) < 0.6,
+    "preview photo placed by the chart's height-driven area fit (transposed box)");
+  assert(Math.abs(py - (cy - box.bw / 2)) < 0.2 &&
+         Math.abs(px - (cx - box.bh / 2 + (box.bh - pw) / 2)) < 0.6,
+    "preview photo box is the transposed footprint box, same centre");
+  // chart: the photo now appears TWICE (area + footer footprint),
+  // the footer one under the same rotate(-90) group + its own clip
+  const chart = renderSVG(ard);
+  assert.equal((chart.match(/<image /g) || []).length, 2,
+    "chart draws the photo in the area AND the footer footprint");
+  assert(chart.includes('id="footImgClip"') &&
+         chart.includes(`<g transform="rotate(-90 ${cx.toFixed(1)} ${cy.toFixed(1)})">`),
+    "footer photo uses the shared footprintPhoto transform");
+  // footprint hidden -> no footer photo (toggleable with the dims)
+  const noFoot = renderSVG({ ...ard, showFootprint: false });
+  assert.equal((noFoot.match(/<image /g) || []).length, 1,
+    "footer photo follows the footprint toggle");
+  // a flipped overlay stays consistent: the flip rides inside
+  // imageEl on every surface (chart area, footer, panel preview)
+  const flipped = canonicalizeState({ ...structuredClone(byPart("Arduino Uno")),
+    image: { ...ard.image, flipX: true } });
+  assert(renderPackagePreview(flipped).includes("scale(-1 1)"),
+    "preview photo carries the Flip X transform");
+  assert.equal((renderSVG(flipped).match(/scale\(-1 1\)/g) || []).length, 2,
+    "chart area + footer photos both carry the Flip X transform");
+  // IMG without a photo: no footer photo, no clip, previews as before
+  const bare = canonicalizeState({ part: "Board", pkg: "Custom",
+    pkgCustom: { pins: 4, bodyW: 53.4, bodyL: 68.6, span: 53.4, pitch: 2.54,
+      lead: 0.64, type: "IMG" },
+    pins: [1, 2, 3, 4].map(n => ({ n, rows: [[{ label: "P" + n, cat: "GPIO" }]] })),
+    sets: [], image: null });
+  assert(!renderSVG(bare).includes("footImgClip") &&
+         !renderSVG(bare).includes("<image"),
+    "IMG without a photo gains no footer <image>");
+  // non-IMG parts never gain a footer photo
+  assert(!renderSVG(canonicalizeState(structuredClone(byPart("LM358"))))
+    .includes("footImgClip"), "non-IMG chart has no footprint photo");
+});
+
+await test("rotation fix: CW anchor, L=W rule, straight leaders, upright numbers, footprint transposition", () => {
+  // L=W rule: a rectangular quad (Custom QFP 7 x 5) has no 45°
+  // steps — a stored diamond step migrates DOWN to the preceding
+  // square step on load (45 -> 0 = the default, field dropped;
+  // 135 -> 90; 225 -> 180; 315 -> 270), and orientOf clamps the
+  // same way for in-memory states. A square quad keeps all 8.
+  const rect = { part: "RECT32", pkg: "Custom",
+    pkgCustom: { type: "QFP", pins: 32, bodyW: 5, bodyL: 7, span: 9, pitch: 0.5, lead: 0.22 },
+    pins: Array.from({ length: 32 }, (_, i) => ({ n: i + 1, rows: [[{ label: "P" + (i + 1), cat: "GPIO" }]] })),
+    sets: [] };
+  const mig = s => canonicalizeState({ ...structuredClone(rect), orient: s }).orient ?? 0;
+  assert.deepEqual([1, 3, 5, 7].map(mig), [0, 2, 4, 6], "rectangular quad: diamond steps migrate down on load");
+  assert.deepEqual([0, 2, 4, 6].map(mig), [0, 2, 4, 6], "rectangular quad: square steps untouched");
+  const rectState = canonicalizeState(structuredClone(rect));
+  assert.deepEqual(orientOf(pkgOf(rectState), { orient: 1 }),
+    { steps: 0, deg: 0, quad: true, family: "square", k: 3 },
+    "orientOf clamps a diamond step on a rectangular quad to the preceding square step");
+  const sq = { ...structuredClone(rect), pkgCustom: { ...rect.pkgCustom, bodyW: 7, bodyL: 7 } };
+  assert.equal(canonicalizeState({ ...sq, orient: 1 }).orient, 1, "square quad keeps its diamond step");
+  // Footprint transposition (D4): odd footTurns swap the drawn
+  // body W/L — the RECT footprint box ratio follows the rule.
+  const rp = pkgOf(rectState);
+  const ratio = t => { const b = footprintBox(rp, rp.id, t); return b.bw / b.bh; };
+  assert(Math.abs(ratio(0) - 7 / 5) < 0.01 && Math.abs(ratio(3) - 5 / 7) < 0.01,
+    "footprint box transposes at odd footTurns (7/5 <-> 5/7)");
+  // D3 + upright numbers on the STM32 default (square, all four
+  // sides): every leader segment is axis-aligned, and every T/B
+  // band number text carries the +90 counter-rotation that keeps
+  // it upright inside the -90 band group.
+  const stm = canonicalizeState(structuredClone(byPart("STM32F103C8T6")));
+  const svg = renderSVG(stm);
+  const segs = [];
+  for (const m of svg.matchAll(/<polyline points="([^"]+)"[^>]*stroke-width="2\.5"\/>/g)) {
+    const pts = m[1].trim().split(/\s+/).map(p => p.split(",").map(Number));
+    for (let i = 0; i + 1 < pts.length; i++) segs.push([pts[i], pts[i + 1]]);
+  }
+  assert(segs.length > 0 &&
+    segs.every(([a, b]) => Math.abs(a[0] - b[0]) <= 0.5 || Math.abs(a[1] - b[1]) <= 0.5),
+    "square pose: no diagonal leader segments");
+  const tbTexts = [...svg.matchAll(/<text[^>]*transform="rotate\(90 [^"]*"[^>]*>(\d+)<\/text>/g)];
+  assert(tbTexts.length === 24,
+    "T/B band pin numbers counter-rotated upright (24 texts)");
+});
+
+await test("rollout: quad default is square with pin 1 on the bottom; LM358 degrees", () => {
+  const leadOrder = svg => (svg.match(/data-lead-y="([^"]*)"/)[1]).split(",").map(s => +s.split(":")[0]);
+  const stm = canonicalizeState(structuredClone(byPart("STM32F103C8T6")));
+  const svg = renderSVG(stm);
+  // Since Mingjie's ruling (2026-12-23) the default selection is
+  // ALL FOUR sides (pinned in the ruling test below): pin 1 heads
+  // the BOTTOM band — it sits on the bottom edge, first in band
+  // order — and the left band heads at pin 37.
+  const bands = chartBands(pkgOf(stm), activePins(stm).filter(p => p.n !== 0), stm);
+  assert.deepEqual(bands.bottom.map(p => p.n),
+    Array.from({ length: 12 }, (_, i) => i + 1),
+    "STM32 default: bottom band = pins 1-12, pin 1 at its head");
+  assert.equal(leadOrder(svg)[0], 37,
+    "STM32 default: left band heads at pin 37 (four bands drawn)");
+  assert(svg.includes("rotate(0 "), "STM32 marking upright at the square default");
+  // LM358 (2-side): absence == step 1 (90°) byte-identical; the
+  // other steps are the turned poses.
+  const lm = canonicalizeState(structuredClone(byPart("LM358")));
+  const classic = renderSVG(lm);
+  assert.equal(renderSVG({ ...structuredClone(lm), orient: 1 }), classic, "LM358 absence = 90° step, byte-identical");
+  assert.deepEqual(leadOrder(renderSVG({ ...structuredClone(lm), orient: 3 })),
+    [5, 6, 7, 8, 4, 3, 2, 1], "LM358 at 270°: bands swapped end for end");
+  assert.notEqual(renderSVG({ ...structuredClone(lm), orient: 0 }), classic, "LM358 at 0° turns the part");
+  assert.notEqual(renderSVG({ ...structuredClone(lm), orient: 2 }), classic, "LM358 at 180° turns the part");
+});
+
+await test("unification completion: headers rotate like every other part (2026-12-24)", async () => {
+  // Mingjie (2026-12-24 01:04): "connector cannot rotate, it
+  // doesn't have the degree dropdown. I thought it's part of the
+  // unification." It is now: a header is a flat part in the ONE
+  // orientation system — orientOf gives it the 90° steps, the
+  // class default (absence) is step 1 (90°, k = 0, the classic
+  // pose every existing header file/link renders), and the
+  // degree list shows for it. The two carve-outs are gone.
+  const dataSrc = fs.readFileSync(new URL("../js/data.js", import.meta.url), "utf8");
+  const appSrc = editorSource();
+  assert(!dataSrc.includes("if (pkg?.header) return { steps: 0"),
+    "orientOf no longer fixes headers at k = 0");
+  assert(!appSrc.includes("degSel.hidden = !!pkg?.header"),
+    "the degree list no longer hides for headers");
+  assert(appSrc.includes("new Set(SIDE_KEYS.filter(k => bands[k].length))"),
+    "pinGroups takes a 1-row header's group selection from the resolved bands, not the stored pick");
+  const pi = canonicalizeState(structuredClone(byPart("Raspberry Pi GPIO Pinout")));
+  const piPkg = pkgOf(pi);
+  assert.equal(piPkg.header.rows, 2, "Pi GPIO is a 2-row header");
+  assert.deepEqual(orientOf(piPkg, {}),
+    { steps: 1, deg: 90, quad: false, family: "flat", k: 0 },
+    "header absence = step 1 (90°), k = 0 — the classic pose");
+  assert.deepEqual([0, 1, 2, 3].map(s => orientOf(piPkg, { orient: s }).k), [3, 0, 1, 2],
+    "header steps map to k exactly like every flat part");
+  assert.equal(orientDefault(piPkg), 1, "header default step is 1");
+  // Fixtures: a 2x8 odd-even header, its sequential twin, a 1x8
+  // header (sequential), and a 2x8 socket — all derived from the
+  // Pi part's header config, the suite's usual header source.
+  const mkHdr = (rows, positions, extra = {}) => {
+    const s = structuredClone(pi); s.part = "HDRT";
+    s.pkgCustom.header = { ...s.pkgCustom.header, rows, positions, ...extra };
+    s.pkgCustom.pins = rows * positions; s.pins = s.pins.slice(0, rows * positions);
+    return canonicalizeState(s);
+  };
+  const hdr2 = mkHdr(2, 8), hdr2seq = mkHdr(2, 8, { numbering: "sequential" }),
+    hdr1 = mkHdr(1, 8, { numbering: "sequential" }),
+    sock2 = mkHdr(2, 8, { kind: "socket" });
+  // ---- Migration: legacy header states render byte-identical.
+  // A legacy state is one the pre-change site could write: no
+  // orient field (headers could not store one), for a 1-row
+  // header possibly the single Left/Right pick. Absence decodes
+  // to step 1 and renders the classic pose; the codec and JSON
+  // round-trips of those states are render-preserving.
+  const hdr1L = structuredClone(hdr1); hdr1L.sides = ["left"];
+  const hdr1R = structuredClone(hdr1); hdr1R.sides = ["right"];
+  for (const [nm, s] of [["pi", pi], ["hdr2", hdr2], ["hdr2seq", hdr2seq],
+      ["hdr1", hdr1], ["hdr1L", canonicalizeState(hdr1L)],
+      ["hdr1R", canonicalizeState(hdr1R)], ["sock2", sock2]]) {
+    assert.equal(s.orient, undefined, nm + ": fixture carries no orient field");
+    const classic = renderSVG(s);
+    assert.equal(renderSVG({ ...structuredClone(s), orient: 1 }), classic,
+      nm + ": explicit step 1 = the absence pose, byte-identical");
+    assert.equal(renderSVG(unpack(pack(s))), classic, nm + ": codec round-trip renders identical");
+    assert.equal(renderSVG(parseJsonV1(jsonV1Text(s))), classic, nm + ": JSON round-trip renders identical");
+    const back = await decodeState(await encodeState(s));
+    assert.equal(back.orient, undefined, nm + ": legacy link decodes with no orient");
+    assert.equal(renderSVG(back), classic, nm + ": legacy link renders the classic pose");
+  }
+  assert.notEqual(renderSVG(canonicalizeState(hdr1L)), renderSVG(hdr1),
+    "the 1-row Left pick is a different pose from the Right default");
+  // A stored non-default step survives every round-trip.
+  for (const step of [0, 2, 3]) {
+    const s = { ...structuredClone(hdr2), orient: step };
+    assert.equal(unpack(pack(s)).orient, step, "codec keeps header orient " + step);
+    assert.equal(parseJsonV1(jsonV1Text(canonicalizeState(s))).orient, step,
+      "JSON keeps header orient " + step);
+    assert.equal(renderSVG(unpack(pack(s))), renderSVG(s),
+      "rotated header renders identical after codec round-trip, step " + step);
+  }
+  // ---- Band assignments: the columns turn with the part.
+  const bandsOf = s => { const b = chartBands(pkgOf(s),
+    activePins(s).filter(p => p.n !== 0), s);
+    return b && Object.fromEntries(SIDE_KEYS.map(k => [k, b[k].map(p => p.n)])); };
+  const seq = (a, b) => Array.from({ length: Math.abs(b - a) + 1 },
+    (_, i) => a + Math.sign(b - a) * i);
+  assert.equal(bandsOf(hdr2), null, "hdr2 at the default step stays on the two-band path");
+  assert.deepEqual(bandsOf({ ...hdr2, orient: 2 }),
+    { top: seq(15, 1).filter(n => n % 2), left: [], right: [], bottom: seq(16, 2).filter(n => !(n % 2)) },
+    "hdr2 at 180°: top band = left column reversed, bottom = right column reversed");
+  assert.deepEqual(bandsOf({ ...hdr2, orient: 0 }),
+    { top: seq(2, 16).filter(n => !(n % 2)), left: [], right: [], bottom: seq(1, 15).filter(n => n % 2) },
+    "hdr2 at 0°: bottom band = left column forward (pin 1 on the bottom edge)");
+  assert.deepEqual(bandsOf({ ...hdr2, orient: 3 }),
+    { top: [], left: seq(16, 2).filter(n => !(n % 2)), right: seq(15, 1).filter(n => n % 2), bottom: [] },
+    "hdr2 at 270°: the columns swap sides end for end");
+  // 1-row: the single part-frame side (the stored pick) turns
+  // with the part — one occupied chart side per step, its order
+  // following the turn.
+  const hdr1At = (pick, step) => {
+    const s = structuredClone(hdr1); if (pick) s.sides = [pick];
+    if (step !== 1) s.orient = step; return bandsOf(canonicalizeState(s)); };
+  const one = (side, arr) => Object.fromEntries(SIDE_KEYS.map(k => [k, k === side ? arr : []]));
+  assert.deepEqual(hdr1At(null, 1), one("right", seq(1, 8)), "1-row default: row on the right, 1-8 down");
+  assert.deepEqual(hdr1At("left", 1), one("left", seq(1, 8)), "1-row Left pick: row on the left, 1-8 down");
+  assert.deepEqual(hdr1At(null, 0), one("top", seq(1, 8)), "1-row default at 0°: row across the top, 1-8");
+  assert.deepEqual(hdr1At(null, 2), one("bottom", seq(8, 1)), "1-row default at 180°: row across the bottom, reversed");
+  assert.deepEqual(hdr1At("left", 0), one("bottom", seq(1, 8)), "1-row Left pick at 0°: row across the bottom, 1-8");
+  assert.deepEqual(hdr1At("left", 3), one("right", seq(8, 1)), "1-row Left pick at 270°: row on the right, reversed");
+  // The effective selection of a rotated 2-row header names the
+  // pair its columns sit on — never phantom sides.
+  assert.deepEqual([...selSidesOf({ ...hdr2, orient: 2 }, piPkg)].sort(), ["bottom", "top"],
+    "selSidesOf clamps a rotated 2-row header to the top/bottom pair");
+  // Editor groups follow the same bands (fixed L->B->R->T order
+  // is the editor's own sort; membership is chartBands').
+  assert(editorBands({ ...hdr2, orient: 2 }).top.length === 8 &&
+    editorBands({ ...hdr2, orient: 2 }).bottom.length === 8,
+    "editor groups at 180° are the top/bottom bands");
+  assert.equal(editorBands(hdr2), null, "editor groups at the default step use the two-band grouping");
+  // ---- Rendered geometry: posts, leaders, pin 1, per step.
+  const postsOf = svg => [...svg.matchAll(/<rect x="([\d.-]+)" y="([\d.-]+)" width="([\d.-]+)" height="([\d.-]+)" fill="[^"]*" stroke="#8a6d1f" stroke-width="2"\/>/g)]
+    .map(m => ({ cx: +m[1] + +m[3] / 2, cy: +m[2] + +m[4] / 2 }));
+  const circlesOf = svg => {
+    const plain = svg.replace(/<g data-band4="[TB]"[^>]*>[\s\S]*?<\/g>/g, "");
+    const out = [...plain.matchAll(/<circle cx="([\d.-]+)" cy="([\d.-]+)" r="24"[^>]*\/><text x="[\d.-]+" y="[\d.-]+"[^>]*>(\d+)<\/text>/g)]
+      .map(m => ({ cx: +m[1], cy: +m[2], n: +m[3] }));
+    for (const g of svg.matchAll(/<g data-band4="[TB]" transform="translate\(([\d.-]+) ([\d.-]+)\) rotate\(-90\)">([\s\S]*?)<\/g>/g))
+      for (const m of g[3].matchAll(/<circle cx="([\d.-]+)" cy="([\d.-]+)" r="24"[^>]*\/><text[^>]*>(\d+)<\/text>/g))
+        out.push({ cx: +g[1] + +m[2], cy: +g[2] - +m[1], n: +m[3] });
+    return out;
+  };
+  const leadersOf = svg => [...svg.matchAll(/<polyline points="([^"]+)" fill="none" stroke="[^"]*" stroke-width="2\.5"\/>/g)]
+    .map(m => m[1].trim().split(/\s+/).map(p => p.split(",").map(Number)));
+  const bodyOf = (svg, posts) => {
+    let best = null;
+    for (const m of svg.matchAll(/<rect x="([\d.-]+)" y="([\d.-]+)" width="([\d.-]+)" height="([\d.-]+)" fill="[^"]*"[^>]*\/>/g)) {
+      const r = { x: +m[1], y: +m[2], w: +m[3], h: +m[4] };
+      if (posts.every(p => p.cx >= r.x - 1 && p.cx <= r.x + r.w + 1 &&
+          p.cy >= r.y - 1 && p.cy <= r.y + r.h + 1) &&
+          (!best || r.w * r.h < best.w * best.h)) best = r;
+    }
+    return best;
+  };
+  // The pin-1 marker's corner, clockwise from the classic pose:
+  // step 1 TL, step 2 TR, step 3 BR, step 0 BL.
+  const cornerAt = { 0: "BL", 1: "TL", 2: "TR", 3: "BR" };
+  for (const [nm, mk] of [["hdr2", hdr2], ["pi", pi], ["hdr1", hdr1]]) {
+    for (const step of [0, 1, 2, 3]) {
+      const s = step === 1 ? mk : { ...structuredClone(mk), orient: step };
+      const svg = renderSVG(s), posts = postsOf(svg),
+        circles = circlesOf(svg), leaders = leadersOf(svg), body = bodyOf(svg, posts);
+      const n = s.pkgCustom.header.rows * s.pkgCustom.header.positions;
+      assert.equal(posts.length, n, `${nm} step ${step}: one post per pin`);
+      assert.equal(leaders.length, n, `${nm} step ${step}: one leader per pin`);
+      for (const pts of leaders) {
+        const circ = circles.find(c => Math.abs(c.cx - pts[0][0]) < 0.6 && Math.abs(c.cy - pts[0][1]) < 0.6);
+        assert(circ, `${nm} step ${step}: leader starts on its number circle`);
+        const [ex, ey] = pts[pts.length - 1];
+        if (step === 1 || step === 3)
+          assert(posts.some(p => Math.abs(p.cx - ex) < 0.6 && Math.abs(p.cy - ey) < 0.6),
+            `${nm} step ${step}: pin ${circ.n}'s leader ends on its post`);
+        else {
+          assert(Math.abs(ey - body.y) < 0.6 || Math.abs(ey - (body.y + body.h)) < 0.6,
+            `${nm} step ${step}: pin ${circ.n}'s leader ends on the body edge`);
+          assert(posts.some(p => Math.abs(p.cx - ex) < 0.6),
+            `${nm} step ${step}: pin ${circ.n} has its post at its band position`);
+        }
+      }
+      const mkM = svg.match(/<path d="M([\d.-]+) ([\d.-]+) h-?26 l-?26 -?26 Z|<path d="M([\d.-]+) ([\d.-]+) h-?26 l-?26 26 Z|<path d="M([\d.-]+) ([\d.-]+) h26 l-26 -?26 Z|<path d="M([\d.-]+) ([\d.-]+) h26 l-26 26 Z/);
+      assert(mkM, `${nm} step ${step}: pin-1 marker drawn`);
+      const [mx, my] = [+(mkM[1] || mkM[3] || mkM[5] || mkM[7]), +(mkM[2] || mkM[4] || mkM[6] || mkM[8])];
+      const corner = (my < body.y + body.h / 2 ? "T" : "B") + (mx < body.x + body.w / 2 ? "L" : "R");
+      assert.equal(corner, cornerAt[step], `${nm} step ${step}: pin-1 marker in the ${cornerAt[step]} corner`);
+      // Pin 1's post is the post nearest that corner.
+      const bands = bandsOf(s), side = SIDE_KEYS.find(k => bands?.[k]?.includes(1)) ||
+        (editorSides(s).left.some(p => p?.n === 1) ? "left" : "right");
+      const idx = (bands ? bands[side] : editorSides(s)[side].filter(Boolean).map(p => p.n)).indexOf(1);
+      const p1 = step === 1 || step === 3
+        ? posts.find(p => { const c1 = circles.find(c => c.n === 1);
+            const l1 = leaders.find(q => Math.abs(q[0][0] - c1.cx) < 0.6 && Math.abs(q[0][1] - c1.cy) < 0.6);
+            return Math.abs(p.cx - l1[l1.length - 1][0]) < 0.6 && Math.abs(p.cy - l1[l1.length - 1][1]) < 0.6; })
+        : posts[(side === "bottom" ? bands.top.length : 0) + idx];
+      const dMin = Math.min(...posts.map(p => Math.hypot(p.cx - mx, p.cy - my)));
+      assert(Math.abs(Math.hypot(p1.cx - mx, p1.cy - my) - dMin) < 0.6,
+        `${nm} step ${step}: pin 1's post is nearest the marker corner`);
+    }
+    // The body transposes: wider than tall at 0°/180°, taller
+    // than wide at 90°/270°.
+    const b1 = bodyOf(renderSVG(mk), postsOf(renderSVG(mk)));
+    const b0 = bodyOf(renderSVG({ ...structuredClone(mk), orient: 0 }), postsOf(renderSVG({ ...structuredClone(mk), orient: 0 })));
+    assert(b1.h > b1.w && b0.w > b0.h, nm + ": body transposes with the orientation");
+  }
+});
+
+await test("rollout: EP placement — bottom-band rule: Pin 0 first in a populated bottom band, centred fallback otherwise", () => {
+  const vb = svg => svg.match(/<svg[^>]*viewBox="(-?[\d.]+) (-?[\d.]+) ([\d.]+) ([\d.]+)"/).slice(1).map(Number);
+  // The bottom band's two groups (parts, then number glyphs) in
+  // document order; glyph texts are the band's numbers in entry
+  // order, parts rects its row strips in the band's local frame.
+  // (Balanced extraction: a band group can nest <g> elements.)
+  const bandB = svg => {
+    const out = [];
+    let idx = 0;
+    while (true) {
+      const i = svg.indexOf('<g data-band4="B"', idx);
+      if (i < 0) break;
+      const tr = svg.slice(i).match(/transform="translate\(([-\d.]+) [-\d.]+\) rotate\(-90\)"/);
+      let depth = 0, j = i;
+      while (j < svg.length) {
+        if (svg.startsWith("<g ", j) || svg.startsWith("<g>", j)) depth++;
+        else if (svg.startsWith("</g>", j)) { depth--; if (!depth) break; }
+        j++;
+      }
+      out.push({ ox: +tr[1], body: svg.slice(i, j + 4) });
+      idx = j + 4;
+    }
+    return out;
+  };
+  const glyphNums = g => [...g.body.matchAll(/<circle cx="([-\d.]+)" cy="([-\d.]+)"[^>]*\/><text[^>]*>([^<]*)<\/text>/g)]
+    .map(m => ({ n: m[3], cx: g.ox + +m[2] }));
+  // ESP32: the bottom band HAS pins -> Pin 0 is the band's first
+  // entry (Mingjie 2026-12-24: "place it on the left of the left
+  // most one on bottom, the same vertical style; the band and
+  // block should be always the same as other pins"). No fallback
+  // strip, no data-pin0 group at all.
+  const esp = canonicalizeState(structuredClone(byPart("ESP32-WROOM-32")));
+  const eSvg = renderSVG(esp);
+  assert(!eSvg.includes("data-pin0-band") && !eSvg.includes("data-pin0-circle"),
+    "ESP32: no fallback pin-0 group when the bottom band carries pins");
+  const [eParts, eGlyphs] = bandB(eSvg);
+  const eNums = glyphNums(eGlyphs);
+  assert.equal(eNums[0].n, "0", "ESP32: pin 0 is the bottom band's first entry");
+  assert(eNums[0].cx < eNums[1].cx, "ESP32: pin 0 left of the leftmost bottom pin");
+  assert(eParts.body.includes(">GND</text>"), "ESP32: pin 0's GND block draws in the band");
+  // The EP entry's row strip is the same rect construction as
+  // its neighbour's (same x/width in the band's local frame).
+  const eRects = [...eParts.body.matchAll(/<rect x="([-\d.]+)" y="([-\d.]+)" width="([-\d.]+)" height="([-\d.]+)"/g)]
+    .filter(r => +r[4] === 68);
+  assert(eRects.length >= 2 && eRects[0][1] === eRects[1][1] && eRects[0][3] === eRects[1][3],
+    "ESP32: pin 0's band strip matches its neighbours'");
+  // CH592F at the default: all four sides in effect, the bottom
+  // band HAS pins (1-7) — same rule, pin 0 first in the band.
+  const q = canonicalizeState(structuredClone(byPart("CH592F")));
+  const qSvg = renderSVG(q);
+  assert(!qSvg.includes("data-pin0-band"), "CH592F default: no fallback pin-0 strip");
+  const [, qGlyphs] = bandB(qSvg);
+  const qNums = glyphNums(qGlyphs);
+  assert.deepEqual(qNums.map(x => x.n).slice(0, 2), ["0", "1"],
+    "CH592F default: pin 0 first in the bottom band, left of pin 1");
+  assert(qNums[0].cx < qNums[1].cx, "CH592F default: pin 0 at the band's left end");
+  // At 180° (orient 2) the chart's bottom band carries the
+  // part's physical bottom pins 8-14: pin 0 sits left of pin 8.
+  const q180 = canonicalizeState(structuredClone(byPart("CH592F")));
+  q180.orient = 2;
+  const [, q180Glyphs] = bandB(renderSVG(q180));
+  assert.deepEqual(glyphNums(q180Glyphs).map(x => x.n).slice(0, 2), ["0", "8"],
+    "CH592F 180°: pin 0 first in the bottom band, left of pin 8");
+  // The assignment itself: chartBands carries Pin 0 at the head
+  // of the bottom band (the editor groups read the same bands),
+  // and editorBands agrees.
+  const qBands = chartBands(pkgOf(q), activePins(q).filter(p => p.n !== 0), q);
+  assert.equal(qBands.bottom[0].n, 0, "chartBands: pin 0 heads the bottom band");
+  assert.equal(editorBands(q).bottom[0].n, 0, "editorBands: pin 0 heads the bottom group");
+  // With an explicit { left, right } selection on a KNOWN
+  // package, Mingjie's 2026-12-24 (00:51) ruling applies: the
+  // bottom side carries pins, so it cannot be deselected — the
+  // state renders exactly the all-bands default, pin 0 in the
+  // band included. (The centred branch below is exercised on
+  // an IMAGE part, where deselecting a pinned side remains the
+  // user's freedom.)
+  const q2raw = structuredClone(byPart("CH592F")); q2raw.sides = ["left", "right"];
+  const q2 = canonicalizeState(q2raw);
+  assert.deepEqual(q2.sides, ["left", "right"], "CH592F explicit {L,R} stored");
+  const q2Svg = renderSVG(q2);
+  assert.equal(q2Svg, qSvg, "CH592F {L,R}: renders the all-bands chart (pinned sides locked on)");
+  const e2raw = structuredClone(byPart("ESP32-WROOM-32")); e2raw.sides = ["left", "right"];
+  const e2 = canonicalizeState(e2raw);
+  const e2Svg = renderSVG(e2);
+  assert(!e2Svg.includes('data-pin0-vert="1"'), "ESP32 {L,R}: no vertical EP (bottom deselected — image freedom)");
+  const band = e2Svg.match(/<rect data-pin0-band="1" x="([\d.]+)" y="([\d.]+)" width="([\d.]+)"/);
+  assert(band, "ESP32 {L,R}: centred pin-0 band present (fallback unchanged)");
+  const [e2vx, , e2vw] = vb(e2Svg);
+  assert(Math.abs(+band[1] + +band[3] / 2 - (e2vx + e2vw / 2)) < 1, "ESP32 {L,R}: pin-0 band centred on the chart");
+});
+
+await test("rollout: one-sided body alignment — no space kept, body packs to the populated side", () => {
+  const vb = svg => svg.match(/<svg[^>]*viewBox="(-?[\d.]+) (-?[\d.]+) ([\d.]+) ([\d.]+)"/).slice(1).map(Number);
+  // USB proof (amendment 6): an Image/Custom part, sides {Right},
+  // body aligned LEFT — the area's left edge sits exactly one
+  // side margin (50) inside the crop; {Left} mirrors; {L,R}
+  // stays centred.
+  const usbPins = Array.from({ length: 16 }, (_, i) => ({ n: i + 1, rows: [[{ label: "P" + (i + 1), cat: "Power" }]] }));
+  // The assignment spans both edges (the one-sided cases below
+  // fan it onto the single selected side); the pinned behaviour
+  // is the SELECTION-driven packing, not the assignment.
+  const usb = sides => canonicalizeState({ part: "USB-C 16P", pkg: "Custom",
+    pkgCustom: { pins: 16, bodyW: 7.4, bodyL: 8.9, span: 7.4, pitch: 0.5, lead: 0.3, type: "IMG",
+      sidePins4: { left: Array.from({ length: 8 }, (_, i) => i + 1),
+                   right: Array.from({ length: 8 }, (_, i) => 16 - i) } },
+    pins: usbPins, sets: [], sides });
+  const areaOf = svg => { const a = svg.match(/<rect x="(-?[\d.]+)" y="(-?[\d.]+)" width="(1243\.2)" height="([\d.]+)"/); return { x: +a[1], w: +a[3] }; };
+  const rSvg = renderSVG(usb(["right"])), [rvx, , rvw] = vb(rSvg), rArea = areaOf(rSvg);
+  assert(Math.abs(rArea.x - rvx - 50) < 0.6, "USB {Right}: body flush LEFT (one margin from the crop edge)");
+  const lSvg = renderSVG(usb(["left"])), [lvx, , lvw] = vb(lSvg), lArea = areaOf(lSvg);
+  assert(Math.abs(lvx + lvw - (lArea.x + lArea.w) - 50) < 0.6, "USB {Left}: body flush RIGHT");
+  const bSvg = renderSVG(usb(["left", "right"])), [bvx, , bvw] = vb(bSvg), bArea = areaOf(bSvg);
+  assert(Math.abs(bArea.x + bArea.w / 2 - (bvx + bvw / 2)) < 1, "USB {L,R}: body centred (symmetric selection unchanged)");
+  // 1-row header, single-choice side: the strip packs the same way.
+  const labels = ["VCC", "GND", "TX", "RX", "SCL", "SDA", "MOSI", "MISO"];
+  const hdr = sides => canonicalizeState({ part: "HDR-1x8", pkg: "Custom",
+    pkgCustom: { bodyL: 20.32, bodyW: 2.54, header: { kind: "header", pitch: 2.54, positions: 8, rows: 1 },
+      lead: 0.64, pins: 8, pitch: 2.54, span: 2.54, type: "HDR" },
+    pins: labels.map((l, i) => ({ n: i + 1, rows: [[{ label: l, cat: "Signal" }]] })), sets: [], sides });
+  const stripOf = svg => { const s = svg.match(/<rect x="(-?[\d.]+)" y="163" width="120" height="([\d.]+)"/); return { x: +s[1], w: 120 }; };
+  const hrSvg = renderSVG(hdr(["right"])), [hvx, , hvw] = vb(hrSvg), hStrip = stripOf(hrSvg);
+  assert(Math.abs(hStrip.x - hvx - 50) < 0.6, "HDR-1x8 {Right}: strip flush LEFT, empty sides keep no space");
+  const hlSvg = renderSVG(hdr(["left"])), [hlx, , hlw] = vb(hlSvg), hlStrip = stripOf(hlSvg);
+  assert(Math.abs(hlx + hlw - (hlStrip.x + hlStrip.w) - 50) < 0.6, "HDR-1x8 {Left}: strip flush RIGHT");
+});
+
+await test("rollout: square-default gaps + all-4 fanout is crossing-free", () => {
+  const leadMap = svg => Object.fromEntries(
+    (svg.match(/data-lead-y="([^"]*)"/)[1]).split(",").map(s => s.split(":").map(Number)));
+  const leadOrder = svg => (svg.match(/data-lead-y="([^"]*)"/)[1]).split(",").map(s => +s.split(":")[0]);
+  // Gaps on the square path: derive the band sequences from the
+  // render itself (data-lead-y lists the two VERTICAL bands —
+  // in the all-4 default view, CH592F's left 22-28 and right
+  // 14-8), then the Item C rule — a gap shifts exactly its own
+  // side's pins from that pin down by one pitch (84).
+  const q = canonicalizeState(structuredClone(byPart("CH592F")));
+  const order = leadOrder(renderSVG(q));
+  const leftSeq = order.slice(0, order.length / 2), rightSeq = order.slice(order.length / 2);
+  const pinN = leftSeq[3];
+  const before = leadMap(renderSVG(q));
+  const q2 = structuredClone(q);
+  q2.pins.find(p => p.n === pinN).gap = { rows: 1, mm: 0 };
+  const after = leadMap(renderSVG(q2));
+  const affected = new Set(leftSeq.slice(3));
+  // The vertical stack is CENTRED in the all-4 view, so the
+  // added pitch also re-centres every band by half a pitch; the
+  // Item C rule is the RELATIVE one — pins of the gap's own side
+  // from the gap pin down move exactly +84 against every other
+  // pin, and no pin moves against its own set.
+  const base = after[leftSeq[0]] - before[leftSeq[0]];
+  for (const [n, y] of Object.entries(before))
+    assert.equal(after[n] - y - base, affected.has(+n) ? 84 : 0,
+      "square gap: pin " + n + " shifts by its side's gap only (relative to the re-centred stack)");
+  assert(rightSeq.length === leftSeq.length, "square bands balanced in this fixture");
+  // All four sides selected (the default since Mingjie's ruling;
+  // set explicitly here so the fixture is self-contained): no
+  // fanout needed — leaders are the T/B construction + short L/R
+  // straights: zero crossings, zero go-backs (the harness pattern
+  // appears only under deselection).
+  const stm = canonicalizeState(structuredClone(byPart("STM32F103C8T6")));
+  stm.sides = ["top", "left", "right", "bottom"];
+  const svg = renderSVG(stm, { view: "full" });
+  const re = /<polyline points="([\d.,\s-]+)" fill="none" stroke="[^"]*" stroke-width="2\.5"\/>/g;
+  const segs = []; let m;
+  while ((m = re.exec(svg))) { const pts = m[1].trim().split(/\s+/).map(p => p.split(",").map(Number));
+    for (let i = 0; i + 1 < pts.length; i++) segs.push([pts[i], pts[i + 1]]); }
+  const segInt = (p1, p2, p3, p4) => {
+    const d = (p2[0]-p1[0])*(p4[1]-p3[1]) - (p2[1]-p1[1])*(p4[0]-p3[0]);
+    if (!d) return false;
+    const t = ((p3[0]-p1[0])*(p4[1]-p3[1]) - (p3[1]-p1[1])*(p4[0]-p3[0])) / d;
+    const u = ((p3[0]-p1[0])*(p2[1]-p1[1]) - (p3[1]-p1[1])*(p2[0]-p1[0])) / d;
+    return t > 0.001 && t < 0.999 && u > 0.001 && u < 0.999;
+  };
+  let cross = 0;
+  for (let i = 0; i < segs.length; i++) for (let j = i + 1; j < segs.length; j++)
+    if (segInt(segs[i][0], segs[i][1], segs[j][0], segs[j][1])) cross++;
+  assert.equal(cross, 0, "all-4 square fanout: no leader crossings");
+});
+
+await test("quad default (Mingjie ruling): all four sides, straight leaders; pinned sides locked on", () => {
+  // Mingjie, on the rollout STM32 screenshot: "it's not 4
+  // sides... If it's 4 sides, you should not use 45 degree line,
+  // all lines should be straight." A quad in the SQUARE family
+  // now defaults to ALL FOUR sides — the true 4-side pinout.
+  // The diamond family is untouched (odd steps still force
+  // { left, right }). A stored selection is kept as stored —
+  // but since the 2026-12-24 (00:51) ruling a KNOWN package
+  // cannot deselect a side it has pins on, so an explicit
+  // { left, right } on a catalogue quad renders the all-bands
+  // chart (the fanout view survives on image parts only).
+  const leaderSegs = svg => {
+    const re = /<polyline points="([\d.,\s-]+)" fill="none" stroke="[^"]*" stroke-width="2\.5"\/>/g;
+    const segs = []; let m;
+    while ((m = re.exec(svg))) { const pts = m[1].trim().split(/\s+/).map(p => p.split(",").map(Number));
+      for (let i = 0; i + 1 < pts.length; i++) segs.push([pts[i], pts[i + 1]]); }
+    return segs;
+  };
+  const crossings = segs => {
+    const segInt = (p1, p2, p3, p4) => {
+      const d = (p2[0]-p1[0])*(p4[1]-p3[1]) - (p2[1]-p1[1])*(p4[0]-p3[0]);
+      if (!d) return false;
+      const t = ((p3[0]-p1[0])*(p4[1]-p3[1]) - (p3[1]-p1[1])*(p4[0]-p3[0])) / d;
+      const u = ((p3[0]-p1[0])*(p2[1]-p1[1]) - (p3[1]-p1[1])*(p2[0]-p1[0])) / d;
+      return t > 0.001 && t < 0.999 && u > 0.001 && u < 0.999;
+    };
+    let cross = 0;
+    for (let i = 0; i < segs.length; i++) for (let j = i + 1; j < segs.length; j++)
+      if (segInt(segs[i][0], segs[i][1], segs[j][0], segs[j][1])) cross++;
+    return cross;
+  };
+  const diagLen = ([a, b]) => Math.abs(a[0] - b[0]) > 0.01 && Math.abs(a[1] - b[1]) > 0.01
+    ? Math.hypot(a[0] - b[0], a[1] - b[1]) : 0;
+  for (const name of ["STM32F103C8T6", "CH592F", "CH591F"]) {
+    const raw = structuredClone(byPart(name));
+    const def = canonicalizeState(raw);
+    assert.equal(def.sides, undefined, name + ": library state carries no stored selection");
+    assert.deepEqual([...selSidesOf(def, pkgOf(def))], ["top", "left", "right", "bottom"],
+      name + ": effective default selection = all four sides");
+    const svg = renderSVG(def);
+    const all4raw = structuredClone(raw);
+    all4raw.sides = ["top", "left", "right", "bottom"];
+    assert.equal(renderSVG(canonicalizeState(all4raw)), svg,
+      name + ": default render = the explicit all-4 render, byte-for-byte");
+    const segs = leaderSegs(svg);
+    assert.equal(crossings(segs), 0, name + ": default leaders never cross");
+    // The fanout's chart-spanning 45° diagonals (measured before
+    // the ruling: up to 2780 pt long, 240 crossings on the
+    // STM32) are gone. The only non-orthogonal segments left are
+    // the short pad->row jogs of the band construction itself
+    // (<= ~87 pt, under 1.2 band pitches) where a leader steps
+    // from the pad's pitch to its band row's pitch.
+    assert(Math.max(...segs.map(diagLen)) < 100,
+      name + ": no diagonal leader segment longer than the pad->row jog");
+    const bands = editorBands(def);
+    assert(bands && ["top", "left", "right", "bottom"].every(k => bands[k].length > 0),
+      name + ": editor groups all four bands at first load");
+    // The explicit { left, right } selection is kept as
+    // stored, but the pinned sides are locked on in effect
+    // (00:51 ruling): the render is the all-bands chart.
+    const lrRaw = structuredClone(raw); lrRaw.sides = ["left", "right"];
+    const lr = canonicalizeState(lrRaw);
+    assert.deepEqual(lr.sides, ["left", "right"], name + ": explicit {L,R} stored");
+    assert.equal(renderSVG(lr), svg, name + ": explicit {L,R} renders the all-bands chart (pinned sides locked on)");
+    assert.equal(crossings(leaderSegs(renderSVG(lr))), 0, name + ": no fanout crossings under the lock");
+    // The diamond family is untouched: an odd step still forces
+    // the two-band path.
+    const dia = canonicalizeState(structuredClone(raw)); dia.orient = 3;
+    assert.equal(editorBands(dia), null, name + ": diamond step keeps the two-band path");
+  }
+  // Non-quad defaults are exactly as before.
+  const lm = canonicalizeState(structuredClone(byPart("LM358")));
+  assert.deepEqual([...selSidesOf(lm, pkgOf(lm))], ["left", "right"],
+    "LM358: non-quad default stays { left, right }");
+});
+
+await test("bundle: unified side model — one four-side assignment for every package (2026-12-24)", async () => {
+  const app = editorSource();
+  const html = fs.readFileSync(new URL("../index.html", import.meta.url), "utf8");
+  // (1) physicalBands is TOTAL: every library part and every
+  // catalogue package has a four-side assignment placing each
+  // numbered pin exactly once (the model no longer returns null
+  // for default-split or header parts).
+  const checkTotal = (st, label) => {
+    const numbered = activePins(st).filter(p => p.n !== 0);
+    const bands = physicalBands(pkgOf(st), numbered);
+    assert(bands, `${label}: physicalBands non-null`);
+    const placed = SIDE_KEYS.flatMap(k => bands[k])
+      .map(p => (typeof p === "object" ? p.n : p)).sort((a, b) => a - b);
+    assert.deepEqual(placed,
+      numbered.map(p => p.n).slice().sort((a, b) => a - b),
+      `${label}: every numbered pin placed exactly once`);
+  };
+  for (const st of CATALOGUE) checkTotal(st, st.part);
+  for (const p of PACKAGES) {
+    checkTotal(canonicalizeState({ part: p.id, pkg: p.id,
+      pins: Array.from({ length: p.pins }, (_, i) => ({ n: i + 1, rows: [[{ label: "P" + (i + 1), cat: "GPIO" }]] })) }), p.id);
+  }
+  checkTotal(canonicalizeState({ part: "HDR", pkg: "Custom",
+    pkgCustom: { pins: 20, bodyW: 25, bodyL: 6, span: 25, pitch: 2.54, lead: 0.64, type: "HDR",
+      header: { rows: 2, positions: 10, pitch: 2.54, kind: "header", numbering: "odd-even",
+        head: 2.5, slot: 0, stripW: 5, stripH: 8.5, post: 6, socketH: 0, rowSpacing: 2.54, pin1: true } },
+    pins: Array.from({ length: 20 }, (_, i) => ({ n: i + 1, rows: [[{ label: "P" + (i + 1), cat: "GPIO" }]] })) }), "HDR 2x10");
+  // (2) Migration: the legacy two-side pkgCustom.sidePins
+  // canonicalizes to sidePins4 (top/bottom empty) — the identical
+  // assignment, the identical chart — from JSON and from an
+  // old-form share-link tuple alike.
+  const legacy = { part: "LEGACY", pkg: "Custom",
+    pkgCustom: { pins: 8, bodyW: 20, bodyL: 30, span: 20, pitch: 2.54, lead: 0.3, type: "IMG",
+      sidePins: [[1, 2, 3, 4], [8, 7, 6, 5]] },
+    pins: Array.from({ length: 8 }, (_, i) => ({ n: i + 1, rows: [[{ label: "P" + (i + 1), cat: "GPIO" }]] })) };
+  const migrated = canonicalizeState(structuredClone(legacy));
+  assert.deepEqual(migrated.pkgCustom.sidePins4,
+    { top: [], left: [1, 2, 3, 4], right: [8, 7, 6, 5], bottom: [] },
+    "sidePins canonicalizes to sidePins4, top/bottom empty");
+  assert(!("sidePins" in migrated.pkgCustom), "legacy key dropped by canonicalize");
+  const direct = canonicalizeState({ ...structuredClone(legacy),
+    pkgCustom: { ...structuredClone(legacy.pkgCustom), sidePins: undefined,
+      sidePins4: { top: [], left: [1, 2, 3, 4], right: [8, 7, 6, 5], bottom: [] } } });
+  assert.equal(renderSVG(migrated), renderSVG(direct),
+    "legacy and unified forms render the identical chart");
+  const tuple = pack(migrated); const inner = tuple[9];
+  inner[9] = [[1, 2, 3, 4], [8, 7, 6, 5]]; inner.length = 10;
+  const fromOldLink = unpack(tuple);
+  assert.deepEqual(fromOldLink.pkgCustom.sidePins4, migrated.pkgCustom.sidePins4,
+    "old-form link tuple decodes to the identical assignment");
+  assert.equal(renderSVG(fromOldLink), renderSVG(migrated), "old link renders identically");
+  // (3) Every library part's assignment survives a share-link
+  // round-trip unchanged (the migration is pinned per part).
+  for (const st of CATALOGUE) {
+    const back = await decodeState(await encodeState(st));
+    assert.deepEqual(physicalBands(pkgOf(back), activePins(back)),
+      physicalBands(pkgOf(st), activePins(st)),
+      `${st.part}: link round-trip keeps the assignment`);
+  }
+  // (4) The Pico's debug header: bottom-side pins 41-43 in board
+  // order (SWCLK, GND, SWDIO), unnumbered — the official pinout
+  // designates them by name only, outside the 1-40 castellated
+  // numbering, so their display numbers are blank.
+  const pico = byPart("Raspberry Pi Pico");
+  assert.deepEqual(pico.pkgCustom.sidePins4.bottom, [41, 42, 43], "pico: debug pins on the bottom side");
+  assert.deepEqual(pico.pkgCustom.sidePins4.left, Array.from({ length: 20 }, (_, i) => i + 1), "pico: left 1-20 unchanged");
+  assert.deepEqual(pico.pkgCustom.sidePins4.right, Array.from({ length: 20 }, (_, i) => 40 - i), "pico: right 40-21 unchanged");
+  assert.equal(pico.pkgCustom.pins, 43, "pico: pin ceiling covers the debug pins");
+  assert.deepEqual(pico.pins.filter(p => p.n >= 41).map(p => [p.n, p.rows[0][0].label, p.num]),
+    [[41, "SWCLK", ""], [42, "GND", ""], [43, "SWDIO", ""]],
+    "pico: debug pins named, unnumbered, in board order");
+  assert.deepEqual(pico.sides, ["left", "right", "bottom"], "pico: stored selection includes bottom");
+  assert.deepEqual(editorBands(pico).bottom.map(p => p.n), [41, 42, 43], "pico: editor bottom group = debug pins");
+  const picoSvg = renderSVG(pico);
+  for (const lbl of ["SWCLK", "GND", "SWDIO"]) assert(picoSvg.includes(lbl), `pico: chart shows ${lbl}`);
+  // (5) sideOrder4 is a chart-frame assignment override,
+  // honoured where the band path is in play. At a DIP's default
+  // pose (the two-band world) it would name a side the part
+  // does not have, so it is ignored there; on a quad part it
+  // wins outright. And a DIP turned to 0° presents its own two
+  // sides on the chart's top/bottom bands (sides live in the
+  // part's frame; rotation maps them).
+  const lm = byPart("LM358");
+  const moved = canonicalizeState({ ...structuredClone(lm),
+    sideOrder4: { top: [1], left: [2, 3, 4], right: [8, 7, 6, 5], bottom: [] } });
+  assert.equal(chartBands(pkgOf(moved), activePins(moved), moved), null,
+    "sideOrder4 ignored at a DIP's default two-band pose");
+  const turned = canonicalizeState({ ...structuredClone(lm), orient: 0 });
+  const tb = editorBands(turned);
+  assert(tb && tb.top.length === 4 && tb.bottom.length === 4 &&
+    !tb.left.length && !tb.right.length,
+    "DIP at 0°: editor bands are its two sides, on chart top/bottom");
+  const ch592 = byPart("CH592F");
+  const phys = physicalBands(pkgOf(ch592),
+    activePins(ch592).filter(p => p.n !== 0));
+  const so4 = { top: [phys.left[0].n], left: phys.left.slice(1).map(p => p.n),
+    right: phys.right.map(p => p.n), bottom: phys.bottom.map(p => p.n) };
+  const qmoved = canonicalizeState({ ...structuredClone(ch592), sideOrder4: so4 });
+  assert.deepEqual(chartBands(pkgOf(qmoved), activePins(qmoved), qmoved).top.map(p => p.n),
+    so4.top, "sideOrder4 honoured on a quad part");
+  // (6) The two-band projection of a four-side part is its own
+  // left/right lists, not the numeric default split.
+  const esp = byPart("ESP32-WROOM-32");
+  const espSides = chartSides(pkgOf(esp), activePins(esp));
+  assert.deepEqual({ left: espSides.left.map(p => p.n), right: espSides.right.map(p => p.n) },
+    { left: Array.from({ length: 14 }, (_, i) => i + 1),
+      right: Array.from({ length: 14 }, (_, i) => 38 - i) },
+    "chartSides projects sidePins4 left/right as stored");
+  // (8) A Custom DIP is dual-inline by definition (2026-12-24
+  // reversal): exactly two sides everywhere. A stored four-side
+  // assignment for it canonicalizes away — the top/bottom lists
+  // empty out, their pins stay unplaced — and no editor path
+  // can assign a pin to a third side: the physical assignment
+  // has exactly two sides and the chart draws no pin elsewhere.
+  const cdip = canonicalizeState({ part: "CDIP", pkg: "Custom",
+    pkgCustom: { pins: 16, bodyW: 10, bodyL: 20, span: 7.62, pitch: 2.54, lead: 0.46, type: "DIP",
+      sidePins4: { top: [1, 2], left: [3, 4, 5, 6], right: [16, 15, 14, 13], bottom: [12, 11, 10, 9, 8, 7] } },
+    pins: Array.from({ length: 16 }, (_, i) => ({ n: i + 1, rows: [[{ label: "P" + (i + 1), cat: "GPIO" }]] })),
+    sides: ["top", "left", "right", "bottom"] });
+  assert.deepEqual(cdip.pkgCustom.sidePins4.top, [], "custom DIP: stored top assignment emptied");
+  assert.deepEqual(cdip.pkgCustom.sidePins4.bottom, [], "custom DIP: stored bottom assignment emptied");
+  assert.deepEqual(cdip.pkgCustom.sidePins4.left, [3, 4, 5, 6], "custom DIP: left assignment kept");
+  assert.deepEqual(cdip.pkgCustom.sidePins4.right, [16, 15, 14, 13], "custom DIP: right assignment kept");
+  const cdipPhys = physicalBands(pkgOf(cdip), activePins(cdip));
+  assert.deepEqual([cdipPhys.top.length, cdipPhys.bottom.length], [0, 0],
+    "custom DIP: physical assignment has exactly two sides");
+  const cdipSvg = renderSVG(cdip);
+  assert(cdipSvg.startsWith("<svg") && !cdipSvg.includes("NaN"), "custom DIP: renders clean");
+  assert(!cdipSvg.includes(">P1<") && !cdipSvg.includes(">P12<"),
+    "custom DIP: pins from the emptied sides are not charted");
+  assert(cdipSvg.includes(">P3<") && cdipSvg.includes(">P16<"),
+    "custom DIP: its two sides chart normally");
+  // (9) A known package cannot turn off a side it has pins on
+  // (Mingjie's ruling, 2026-12-24 00:51): for non-image
+  // packages the effective selection always includes every
+  // pinned chart side — a legacy deselected state migrates in
+  // effect to all pinned sides selected and renders the
+  // all-bands chart, never the diagonal fanout. Image parts
+  // keep the freedom.
+  const stm = byPart("STM32F103C8T6");
+  const stmDesel = canonicalizeState({ ...structuredClone(stm), sides: ["left", "right"] });
+  assert.deepEqual([...selSidesOf(stmDesel, pkgOf(stmDesel))].sort(),
+    ["bottom", "left", "right", "top"],
+    "STM32 with top/bottom deselected: pinned sides are selected in effect");
+  assert.equal(renderSVG(stmDesel), renderSVG(stm),
+    "legacy deselected STM32 renders the all-bands chart, byte-identical");
+  const lmDesel = canonicalizeState({ ...structuredClone(lm), sides: ["left"] });
+  assert.deepEqual([...selSidesOf(lmDesel, pkgOf(lmDesel))].sort(), ["left", "right"],
+    "DIP with one side deselected: the pinned side is selected in effect");
+  const picoDesel = canonicalizeState({ ...structuredClone(pico), sides: ["left", "right"] });
+  assert.deepEqual([...selSidesOf(picoDesel, pkgOf(picoDesel))].sort(), ["left", "right"],
+    "Pico (image): bottom stays deselected — the image-only freedom");
+  assert(app.includes("(pinned && pinned.has(key));"),
+    "Orientation disables the toggle of a pinned side on known packages");
+  // (7) Editor wiring (source guards): the Orientation
+  // row shows for every part; editability is the IMG / own-Custom
+  // rule; add/remove pin helpers exist; the old hidden-row gating
+  // is gone.
+  assert(app.includes('$("sidesLab").textContent = "Orientation";') &&
+    html.includes('id="sidesLab">Orientation</span>'),
+    "one row name for every package: Orientation");
+  assert(!app.includes("(!pkg?.header && !pkg?.img)"), "no metadata-gated hidden Sides row");
+  assert(app.includes('state.pkgCustom.type === "IMG"') &&
+    app.includes("function addPinToSide(key)") &&
+    app.includes("function removePin(pin)") &&
+    app.includes("if (dragGrp !== cardGrp && !assignmentEditable()) return;"),
+    "assignment editability: IMG + own Custom editable, catalogue fixed");
+  // (7b) Editability follows the package's KIND, never its
+  // origin (Mingjie, 2026-12-24 01:21): an image package is
+  // fully controllable whether it came from the library or was
+  // user-defined. The gate's image test is the resolved
+  // package's own img flag — the renderer's signal — not the
+  // "Custom" sentinel the state arrived under; the add/remove
+  // helpers route through the same one gate.
+  const ard = byPart("Arduino Uno");
+  for (const [nm, st] of [["Pico", pico], ["ESP32", esp], ["Arduino", ard]])
+    assert(pkgOf(canonicalizeState(structuredClone(st)))?.img === true,
+      `library image package resolves as image kind: ${nm}`);
+  assert(!pkgOf(canonicalizeState(structuredClone(lm)))?.img,
+    "LM358 (catalogue DIP with an overlay photo) is not an image package");
+  assert(app.includes("if (pkgOf(state)?.img) return true;") &&
+    !app.includes('if (state.pkgCustom && state.pkgCustom.type === "IMG") return true;'),
+    "the editability gate tests the resolved package kind (pkgOf().img), not the state's origin");
+  assert(app.includes("if (!assignmentEditable()) return;") &&
+    app.includes("if (!assignmentEditable() || pin.n === 0) return;"),
+    "addPinToSide / removePin route through the one kind-based gate");
+  assert(app.includes('new Set(o.k % 2 ? ["top", "bottom"] : ["left", "right"])') &&
+    app.includes("(offered && !offered.has(key)) ||"),
+    "Orientation offers exactly the part's own sides, rotated into chart position");
+});
