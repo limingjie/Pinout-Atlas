@@ -3838,8 +3838,8 @@ await test("bundle: pins header icons — sort toggle (123 / L/R) + Remap/EP ico
   // --- Remap / EP icon faces (glyphs per the prototype NOTE).
   assert(html.includes('<path d="M4 7h12.5"/><path d="M13.8 4.3 16.5 7l-2.7 2.7"/>'),
     "Remap glyph: two opposing swap arrows");
-  assert(html.includes('<rect x="4" y="4" width="16" height="16" rx="2"/><rect x="8.75" y="8.75" width="6.5" height="6.5" fill="currentColor" stroke="none"/>'),
-    "EP glyph: package outline + filled centre square");
+  assert(html.includes('<path d="M9.25 3.9v2.6M14.75 3.9v2.6M9.25 17.5v2.6M14.75 17.5v2.6M3.9 9.25h2.6M3.9 14.75h2.6M17.5 9.25h2.6M17.5 14.75h2.6"/><rect x="6.5" y="6.5" width="11" height="11" rx="1.5"/><rect x="9.7" y="9.7" width="4.6" height="4.6" fill="currentColor" stroke="none"/>'),
+    "EP glyph: 2 lead ticks per side + package outline + filled centre pad");
   assert(app.includes('$("noRemapView").classList.toggle("on", view === "full")') &&
     app.includes('$("epToggle").classList.toggle("on", !!state.ep)'),
     "icon state = .on + aria-pressed (the hdrCircle treatment)");
