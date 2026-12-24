@@ -3,7 +3,7 @@ import { brandWidth } from "../js/brand.js";
 // One of the per-area suites imported by tests/run.mjs
 // (repo-structure Phase 3: tests moved verbatim from the
 // single-file suite, in their original relative order).
-import { assert, fs, PACKAGES, DEFAULT_SETS, blankPart, pkgById, activePins, chartSides, chartBands, physicalBands, rotateSides, twoBandSides, SIDE_KEYS, effGap, gapMM, lineHeightPt, pairPitchPt, gapKFor, orientOf, orientDefault, selSidesOf, sideCapability, canonicalizeState, toJsonV1, jsonV1Text, parseJsonV1, fromJsonV1, renderSVG, renderPackagePreview, footprintBox, pkgOf, editorSides, editorBands, esc, slug, pack, unpack, encodeState, decodeState, THEMES, themeSetColor, contrast, GENERIC_EXAMPLE, LIBRARY_INDEX, CATALOGUE, byPart, EDITOR_FILES, editorSource, test, blocks } from "./harness.mjs";
+import { assert, fs, PACKAGES, DEFAULT_SETS, DEFAULT_SPACING, blankPart, pkgById, activePins, chartSides, chartBands, physicalBands, rotateSides, twoBandSides, SIDE_KEYS, effGap, gapMM, lineHeightPt, pairPitchPt, gapKFor, orientOf, orientDefault, selSidesOf, sideCapability, canonicalizeState, toJsonV1, jsonV1Text, parseJsonV1, fromJsonV1, renderSVG, renderPackagePreview, footprintBox, pkgOf, editorSides, editorBands, esc, slug, pack, unpack, encodeState, decodeState, THEMES, themeSetColor, contrast, GENERIC_EXAMPLE, LIBRARY_INDEX, CATALOGUE, byPart, EDITOR_FILES, editorSource, test, blocks } from "./harness.mjs";
 
 await test("library parts + generic example canonicalize and render both views", () => {
   for (const part of [...CATALOGUE, GENERIC_EXAMPLE]) {
@@ -3276,5 +3276,167 @@ await test("bundle: Keep Ratio — true body geometry; OFF is the stack body; in
       assert.equal(renderSVG(a, { view: "pins" }), renderSVG(b, { view: "pins" }),
         part + " step " + k + " pins view identical");
     }
+  }
+});
+// The painted bottom of a rendered SVG, measured by an
+// INDEPENDENT walker over the string (own transform stack, own
+// path walker; render.js internals are never read): the lowest
+// y any element paints, skipping <defs> and the full-canvas
+// background rect. Text counts baseline + 0.3 em; path control
+// points count (conservative for curves).
+const paintedBottomOf = svg => {
+  const vb = svg.match(/viewBox="([\d.-]+) ([\d.-]+) ([\d.-]+) ([\d.-]+)"/);
+  const [vbX, vbY, vbW, vbH] = vb.slice(1).map(Number);
+  const mul = (m, n) => [
+    m[0] * n[0] + m[2] * n[1], m[1] * n[0] + m[3] * n[1],
+    m[0] * n[2] + m[2] * n[3], m[1] * n[2] + m[3] * n[3],
+    m[0] * n[4] + m[2] * n[5] + m[4], m[1] * n[4] + m[3] * n[5] + m[5]];
+  const T = (x, y) => [1, 0, 0, 1, x, y];
+  const R = (deg, cx = 0, cy = 0) => {
+    const r = deg * Math.PI / 180, c = Math.cos(r), s = Math.sin(r);
+    return mul(mul(T(cx, cy), [c, s, -s, c, 0, 0]), T(-cx, -cy));
+  };
+  const parseTf = str => {
+    let m = [1, 0, 0, 1, 0, 0];
+    if (!str) return m;
+    for (const t of str.matchAll(/(translate|rotate|scale)\(([^)]*)\)/g)) {
+      const a = t[2].split(/[\s,]+/).filter(Boolean).map(Number);
+      if (t[1] === "translate") m = mul(m, T(a[0] || 0, a[1] || 0));
+      else if (t[1] === "rotate") m = mul(m, R(a[0] || 0, a[1] || 0, a[2] || 0));
+      else if (t[1] === "scale") m = mul(m, [a[0] ?? 1, 0, 0, a[1] ?? a[0] ?? 1, 0, 0]);
+    }
+    return m;
+  };
+  const apply = (m, x, y) => [m[0] * x + m[2] * y + m[4], m[1] * x + m[3] * y + m[5]];
+  const boxBottom = (m, x0, y0, x1, y1) => Math.max(
+    ...[[x0, y0], [x1, y0], [x0, y1], [x1, y1]].map(([x, y]) => apply(m, x, y)[1]));
+  const attr = (tag, name) => {
+    const m = tag.match(new RegExp(name + '="([\\d.eE+-]+)"'));
+    return m ? +m[1] : 0;
+  };
+  const pathBottom = (m, d) => {
+    let cx = 0, cy = 0, sx = 0, sy = 0, best = -Infinity;
+    const toks = d.match(/[MLHVCSQTAZmlhvcsqtaz]|-?[\d.]+(?:e[+-]?\d+)?/gi) || [];
+    let i = 0, cmd = "";
+    const num = () => +toks[i++];
+    const pt = (x, y) => { best = Math.max(best, apply(m, x, y)[1]); };
+    while (i < toks.length) {
+      if (/[a-z]/i.test(toks[i])) cmd = toks[i++];
+      const rel = /[a-z]/.test(cmd);
+      const C = cmd.toUpperCase();
+      const X = v => rel ? cx + v : v, Y = v => rel ? cy + v : v;
+      if (C === "Z") { cx = sx; cy = sy; pt(cx, cy); cmd = ""; }
+      else if (C === "M") { cx = X(num()); cy = Y(num()); sx = cx; sy = cy; pt(cx, cy); cmd = rel ? "l" : "L"; }
+      else if (C === "L") { cx = X(num()); cy = Y(num()); pt(cx, cy); }
+      else if (C === "H") { cx = X(num()); pt(cx, cy); }
+      else if (C === "V") { cy = Y(num()); pt(cx, cy); }
+      else if (C === "C") { pt(X(toks[i]), Y(toks[i + 1])); pt(X(toks[i + 2]), Y(toks[i + 3])); cx = X(toks[i + 4]); cy = Y(toks[i + 5]); i += 6; pt(cx, cy); }
+      else if (C === "S" || C === "Q") { pt(X(toks[i]), Y(toks[i + 1])); cx = X(toks[i + 2]); cy = Y(toks[i + 3]); i += 4; pt(cx, cy); }
+      else if (C === "T") { cx = X(num()); cy = Y(num()); pt(cx, cy); }
+      else if (C === "A") { i += 5; cx = X(num()); cy = Y(num()); pt(cx, cy); }
+      else break;
+    }
+    return best;
+  };
+  let bottom = -Infinity;
+  const stack = [[1, 0, 0, 1, 0, 0]];
+  let inDefs = 0;
+  for (const tag of svg.match(/<[^>]+>/g) || []) {
+    if (tag.startsWith("</")) {
+      const name = tag.slice(2, -1).trim();
+      if (name === "defs") inDefs--;
+      else if (name === "g" || name === "svg") stack.pop();
+      continue;
+    }
+    const name = (tag.match(/^<([\w:-]+)/) || [])[1];
+    if (!name) continue;
+    const selfClose = tag.endsWith("/>");
+    if (name === "defs") { if (!selfClose) inDefs++; continue; }
+    if (inDefs) continue;
+    const parent = stack[stack.length - 1];
+    if (name === "svg" || name === "g") {
+      stack.push(mul(parent, parseTf(tag.match(/transform="([^"]*)"/)?.[1])));
+      if (selfClose) stack.pop();
+      continue;
+    }
+    const m = mul(parent, parseTf(tag.match(/transform="([^"]*)"/)?.[1]));
+    let b = -Infinity;
+    if (name === "rect" || name === "image") {
+      const x = attr(tag, "x"), y = attr(tag, "y"),
+            w = attr(tag, "width"), h = attr(tag, "height");
+      if (!(name === "rect" && x <= vbX + 0.6 && y <= vbY + 0.6 &&
+          x + w >= vbX + vbW - 0.6 && y + h >= vbY + vbH - 0.6))
+        b = boxBottom(m, x, y, x + w, y + h);
+    }
+    else if (name === "circle") b = boxBottom(m, attr(tag, "cx") - attr(tag, "r"), attr(tag, "cy") - attr(tag, "r"), attr(tag, "cx") + attr(tag, "r"), attr(tag, "cy") + attr(tag, "r"));
+    else if (name === "ellipse") b = boxBottom(m, attr(tag, "cx") - attr(tag, "rx"), attr(tag, "cy") - attr(tag, "ry"), attr(tag, "cx") + attr(tag, "rx"), attr(tag, "cy") + attr(tag, "ry"));
+    else if (name === "line") b = boxBottom(m, Math.min(attr(tag, "x1"), attr(tag, "x2")), Math.min(attr(tag, "y1"), attr(tag, "y2")), Math.max(attr(tag, "x1"), attr(tag, "x2")), Math.max(attr(tag, "y1"), attr(tag, "y2")));
+    else if (name === "polygon" || name === "polyline") {
+      const pts = (tag.match(/points="([^"]*)"/)?.[1] || "").trim().split(/[\s,]+/).filter(Boolean).map(Number);
+      const xs = [], ys = [];
+      for (let j = 0; j + 1 < pts.length; j += 2) { xs.push(pts[j]); ys.push(pts[j + 1]); }
+      if (xs.length) b = boxBottom(m, Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys));
+    }
+    else if (name === "path") b = pathBottom(m, tag.match(/d="([^"]*)"/)?.[1] || "");
+    else if (name === "text") {
+      const fsv = attr(tag, "font-size") || 30;
+      b = boxBottom(m, attr(tag, "x") - 1, attr(tag, "y") - 0.85 * fsv, attr(tag, "x") + 1, attr(tag, "y") + 0.3 * fsv);
+    }
+    if (b > bottom) bottom = b;
+  }
+  return bottom;
+};
+
+await test("bug fix: pinout-to-footer gap is pose-invariant — the footer reads the live pinout bottom (2026-12-24)", () => {
+  // Mingjie 2026-12-24 10:12 (74HC00 at 270°): "The gap between
+  // pinout and legend is not right after rotating" — the legend
+  // sat ON the pinout's bottom row. Root cause: inside the
+  // four-band layout, the true-ratio / diamond / half-turn growth
+  // blocks raise pinoutBottom, but footY was re-derived from it
+  // only behind `if (tbLayout.top || tbLayout.bottom)` — and the
+  // poses those blocks serve (a flat part at the half-turn, bands
+  // back on L/R) have no T/B band, so the footer kept the
+  // pre-growth stack bottom while the body painted at the grown
+  // one. Measured before the fix (footerGap 50): 74HC00 at 270°
+  // gap -6.3, CH552/4E at 270° gap -50 (a full footerGap INSIDE
+  // the pinout), Pico at 270° 39.4 (its pad-aligned photo pokes
+  // 10.7 past its area at the half-turn — the photo's turned
+  // bottom, from imagePlacement itself, is part of the pinout
+  // bottom now). The canvas-composition sweep above checks crop
+  // CONTAINMENT; this is its next blind spot — INTERNAL SPACING:
+  // nothing asserted the space between the pinout and the footer.
+  // The gap is measured independently: data-foot-y of the full
+  // render minus the painted bottom of the same state with the
+  // footer suppressed (suppressing the footer cannot move the
+  // pinout — footY never feeds back into pinout geometry).
+  const gapAt = (part, step) => {
+    const s = canonicalizeState(structuredClone(part));
+    s.orient = step;
+    const footY = +renderSVG(s).match(/data-foot-y="([\d.-]+)"/)[1];
+    const supp = structuredClone(s);
+    supp.showLegend = false; supp.showFootprint = false; supp.spec = "";
+    return { gap: footY - paintedBottomOf(renderSVG(supp)),
+             footerGap: s.spacing?.footerGap ?? DEFAULT_SPACING.footerGap };
+  };
+  for (const part of CATALOGUE) {
+    const steps = pkgOf(part).sides === 4 ? 8 : 4;
+    const classic = gapAt(part, orientDefault(pkgOf(part)));
+    assert(Math.abs(classic.gap - classic.footerGap) <= 3,
+      `${part.part} classic: gap ${classic.gap.toFixed(1)} == footerGap ${classic.footerGap}`);
+    for (let step = 0; step < steps; step++) {
+      const { gap, footerGap } = gapAt(part, step);
+      assert(gap > 0, `${part.part} step ${step}: no pinout element crosses into the footer zone (gap ${gap.toFixed(1)})`);
+      assert(Math.abs(gap - footerGap) <= 3,
+        `${part.part} step ${step}: gap ${gap.toFixed(1)} == footerGap ${footerGap}`);
+      assert(Math.abs(gap - classic.gap) <= 3,
+        `${part.part} step ${step}: gap ${gap.toFixed(1)} == classic gap ${classic.gap.toFixed(1)} (pose-invariant)`);
+    }
+  }
+  // The named reports, pinned: the 270° gap equals the classic
+  // 50 for the reported part, the library's worst case, and the
+  // photo-extent case.
+  for (const name of ["74HC00", "CH552/4E", "Raspberry Pi Pico"]) {
+    const { gap } = gapAt(byPart(name), 3);
+    assert(Math.abs(gap - 50) <= 3, `${name} at 270°: gap ${gap.toFixed(1)} == 50`);
   }
 });

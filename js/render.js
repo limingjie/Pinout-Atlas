@@ -502,8 +502,12 @@ function imageDims(im) {
 // Without known dims the area fit falls back to contain.
 // Offsets are MATH coordinates: +X right, +Y UP — SVG y is down,
 // so Y terms subtract here.
-function imageEl(im, x, y, w, h, area = false, fill = null) {
-  if (!im.data) return "";
+// The ONE placement every image paint reads: the element box
+// (ex, ey, ew, eh) and preserveAspectRatio an imageEl call paints
+// for a target box. Split out of imageEl so the layout can ask
+// where a photo will land without painting it (the turned-photo
+// footer extent in renderSVG) — one source, never re-derived.
+function imagePlacement(im, x, y, w, h, area = false, fill = null) {
   const [fx, fy, fw, fh] = fill || [x, y, w, h]; // body box (above)
   let ex = x, ey = y, ew = w, eh = h, par = "xMidYMid meet";
   if (im.fit === "stretch") { ex = fx; ey = fy; ew = fw; eh = fh; par = "none"; }
@@ -578,6 +582,11 @@ function imageEl(im, x, y, w, h, area = false, fill = null) {
       }
     }
   }
+  return { ex, ey, ew, eh, par };
+}
+function imageEl(im, x, y, w, h, area = false, fill = null) {
+  if (!im.data) return "";
+  const { ex, ey, ew, eh, par } = imagePlacement(im, x, y, w, h, area, fill);
   const cx = ex + ew / 2, cy = ey + eh / 2;
   const flip = (im.flipX || im.flip ? ` translate(${(2 * cx).toFixed(1)} 0) scale(-1 1)` : "") +
                (im.flipY ? ` translate(0 ${(2 * cy).toFixed(1)}) scale(1 -1)` : "");
@@ -1501,8 +1510,18 @@ export function renderSVG(state, opts = {}) {
       pinoutBottom = Math.max(pinoutBottom, base,
         gndBottom ? gndBandTop + gndBandH : 0);
     }
-    if (tbLayout.top || tbLayout.bottom)
-      footY = pinoutBottom + SP.footerGap;
+    // footY re-derives from the LIVE pinoutBottom, unconditionally:
+    // the growth blocks inside this bands4 block (the true-ratio
+    // recentring, the diamond containment, the flat half-turn
+    // block) raise pinoutBottom on poses whose bands sit back on
+    // L/R — no T/B band exists there to carry a gated recompute,
+    // so a footY gated on the T/B bands kept the pre-growth
+    // (stack) bottom while the body painted at the grown one:
+    // the legend sat on the pinout (74HC00 at 270°: gap -6.3
+    // against the classic 50; CH552/4E at 270°: -50). The footer
+    // reads the same live bottom every other turned construction
+    // uses — pinoutBottom itself, one source.
+    footY = pinoutBottom + SP.footerGap;
     // Rotation fix (A2, one margin rule, quad parts): the body
     // WIDTH follows the wider horizontal band stack with ONE end
     // margin — the same LINE_H/2 + diaGrow the L/R construction
@@ -1528,6 +1547,47 @@ export function renderSVG(state, opts = {}) {
           ? badge0 - (badgeReserve - 1) * BP - BADGE_R - GAP - CHIP_W
           : bandEndL - GAP - CHIP_W;
       }
+    }
+  }
+  if (isImg && img?.data) {
+    // The area photo's own bottom (footer gap, 2026-12-24):
+    // pinoutBottom above knows the AREA bottom, but imageEl fits
+    // the photo in the PART frame and the orientation turns that
+    // exact placement (see imgElChart), so a placement whose box
+    // pokes past the area — the Pico's pad-aligned Custom photo
+    // sits 10.7 above its area top — lands the same distance
+    // BELOW the area at the half-turn, inside the footer gap
+    // (Pico at 270°: gap 39.4 against the classic 50). The
+    // pinout's bottom is the photo's turned bottom when that is
+    // lower. The placement comes from imagePlacement itself —
+    // the one source imageEl paints from — and is turned about
+    // the area centre exactly as the chart wrapper turns it:
+    // the element's own cardinal rotate transposes its box
+    // about its centre (a diagonal rotate takes the rotated
+    // box's bounds; flips mirror in place and cannot move it).
+    const pfW = state.pkgCustom.bodyW * imgK,
+          pfH = state.pkgCustom.bodyL * imgK;
+    const pl = imagePlacement(img, pkgX, pkgTop, pfW, pfH, true);
+    const rot = ((img.rotate || 0) % 360 + 360) % 360;
+    let x0 = pl.ex, y0 = pl.ey, x1 = pl.ex + pl.ew, y1 = pl.ey + pl.eh;
+    const bcx = pl.ex + pl.ew / 2, bcy = pl.ey + pl.eh / 2;
+    if (rot % 180 === 90) {
+      x0 = bcx - pl.eh / 2; x1 = bcx + pl.eh / 2;
+      y0 = bcy - pl.ew / 2; y1 = bcy + pl.ew / 2;
+    } else if (rot % 90 !== 0) {
+      const r = rot * Math.PI / 180,
+            c = Math.abs(Math.cos(r)), s = Math.abs(Math.sin(r)),
+            bw = pl.ew * c + pl.eh * s, bh = pl.ew * s + pl.eh * c;
+      x0 = bcx - bw / 2; x1 = bcx + bw / 2;
+      y0 = bcy - bh / 2; y1 = bcy + bh / 2;
+    }
+    const pcx = pkgX + pfW / 2, pcy = pkgTop + pfH / 2,
+          ccy = pkgTop + imgAreaH / 2;
+    const turned = [y1, ccy + (x1 - pcx),
+      ccy + (pcy - y0), ccy + (pcx - x0)][ORIENT.k % 4];
+    if (turned > pinoutBottom) {
+      pinoutBottom = turned;
+      footY = pinoutBottom + SP.footerGap;
     }
   }
   let maxExtent = 1;
