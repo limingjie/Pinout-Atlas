@@ -1635,3 +1635,39 @@ give reasonable defaults."
   libraryJsons. Sharing the predicate keeps every entry point
   asking exactly when "+ New" asked; changing that is a separate
   decision.
+
+## Audit Batch A #6: Copy Link starts inside the tap and never fails silently (2026-12-24)
+
+- Both copy handlers awaited the slow link build first
+  (updateShareLink: image copy + deflate) and only then called
+  clipboard.writeText, with no catch. Safari drops the tap's
+  user activation across those awaits and refuses the write;
+  the refusal was an unhandled rejection — no copy, no message.
+- The rule now: one copyShareLink() in js/editor/files.js serves
+  Copy Editor Link, Copy Read-Only Link and the Read-Only nav
+  copy icon (Copy Markdown no longer exists). The handler builds
+  the link promise and hands THAT promise to ClipboardItem
+  synchronously, so the write is registered within the tap and
+  settles when the link is ready; where ClipboardItem is
+  unavailable, writeText runs on the awaited text. Success
+  messages and link contents are unchanged.
+- Any refusal is caught and lands in showCopyFallback: the full
+  link in a selected read-only field inside the one showConfirm
+  dialog ("Copy the link manually" / "Done"), plus a status
+  saying the copy was refused. The nav icon flashes its Copied
+  check only when the copy really happened.
+- Verified: check.sh 158/158 on the staged tree (new editor-suite
+  regression test pins the ClipboardItem-promise write, the
+  writeText fallback, the shared helper, the caught refusal and
+  the fallback dialog; it fails on the pre-fix tree, as does the
+  re-pinned one-builder invariant — showConfirm now has three
+  thin call sites: cleanup, confirmReplace, copy fallback).
+  Playwright on the real page 19/19, zero page errors: a normal
+  copy lands the exact link on the clipboard with the usual
+  status; with the clipboard stubbed to refuse, the editor and
+  read-only copies each open the fallback with the full link
+  selected (the read-only one carrying ?view=readonly), and the
+  read-only nav icon shows the fallback instead of a false
+  Copied check, while its unstubbed copy still checks. The same
+  harness on the pre-fix tree passes 9/12 — every refusal case
+  is silent, surfacing only as an unhandled rejection.

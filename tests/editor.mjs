@@ -1286,8 +1286,8 @@ await test("bundle: one confirm-dialog builder for both modals", () => {
     app.includes("onConfirm: close => { close(); startNew(); }") &&
     !app.includes("function openNewConfirm()"),
     "new confirm goes through the shared confirmReplace (audit #5), keeps its wording and action");
-  assert.equal(app.split("\n  showConfirm({").length - 1, 2,
-    "exactly two showConfirm call sites (cleanup + confirmReplace)");
+  assert.equal(app.split("\n  showConfirm({").length - 1, 3,
+    "exactly three showConfirm call sites (cleanup + confirmReplace + the audit #6 copy fallback)");
 });
 
 await test("bundle: menus on the shared popup shell (colour, Download, theme)", () => {
@@ -2807,4 +2807,40 @@ await test("audit #5: Library pick, Import and drag-and-drop ask before replacin
     "openJsonFile no longer loads the parsed file directly");
   assert(files.includes("next = parseJsonV1(await file.text());"),
     "the file is parsed before the guard, so a bad file errors without asking");
+});
+
+await test("audit #6: Copy Link starts the clipboard write inside the tap and never fails silently (2026-12-24)", () => {
+  // Pre-fix, both copy handlers awaited updateShareLink() (the
+  // slow image-copy + deflate link build) and only then called
+  // writeText, with no catch: Safari drops the tap's user
+  // activation across those awaits and refuses the write, and the
+  // refusal was an unhandled rejection — no copy, no message.
+  // The rule now: one copyShareLink() builds the link promise and
+  // hands THAT promise to ClipboardItem synchronously, so the
+  // write starts within the tap; writeText on the awaited text is
+  // the fallback API; and any refusal shows the link selected in
+  // a field in the one confirm dialog (showCopyFallback), with a
+  // status saying so. The Read-Only nav icon flashes its Copied
+  // check only when the copy really happened.
+  const files = fs.readFileSync(new URL("../js/editor/files.js", import.meta.url), "utf8");
+  assert(files.includes('await navigator.clipboard.write([new ClipboardItem({ "text/plain": linkText })]);'),
+    "the link promise is handed to ClipboardItem synchronously, inside the tap");
+  assert(files.includes("await navigator.clipboard.writeText(await linkText);"),
+    "writeText on the awaited text is the fallback where ClipboardItem is unavailable");
+  assert(files.includes("const copyShareLink = (readOnly, okMessage, anchor) => {") &&
+    files.includes('const copyEditorLink = () => copyShareLink(false,') &&
+    files.includes("const copyReadOnlyLink = anchor => copyShareLink(true,"),
+    "one shared copy helper serves the editor link, the read-only link and the nav icon");
+  assert(!files.includes("await navigator.clipboard.writeText(linkFor(false));") &&
+    !files.includes("await navigator.clipboard.writeText(linkFor(true));"),
+    "the old await-the-build-then-write copies are gone");
+  assert(files.includes("} catch { copied = false; }") &&
+    files.includes("if (link) showCopyFallback(link, anchor);"),
+    "a refused write is caught and routed to the fallback, never silent");
+  assert(files.includes("input.type = \"text\"; input.readOnly = true; input.value = link;") &&
+    files.includes('title: "Copy the link manually",') &&
+    files.includes("showConfirm({"),
+    "the fallback presents the full link in a selected field in the one confirm dialog");
+  assert(files.includes("if (!await copyReadOnlyLink(btn)) return;"),
+    "the nav icon shows its Copied check only on a copy that really happened");
 });

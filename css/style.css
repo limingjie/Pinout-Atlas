@@ -521,6 +521,9 @@ details.step[open] .hdrOpts,details.step:not([open]) .hdrSummary{display:flex}
 .modalRow{display:flex;align-items:center;gap:8px;font-size:13px}
 .modalDot{width:14px;height:14px;border-radius:3px;flex:none;border:1px solid var(--line)}
 .modalNote{color:var(--muted);font-size:12.5px;line-height:1.5;margin:0}
+.copyFallbackInput{width:100%;box-sizing:border-box;margin-top:10px;height:32px;padding:0 8px;
+  border:1px solid var(--line);border-radius:6px;background:var(--card);color:var(--ink);
+  font:12px ui-monospace,SFMono-Regular,Menlo,monospace}
 .modalBtns{display:flex;justify-content:flex-end;gap:8px;margin-top:14px}
 .modalBtns button{height:32px;padding:0 14px;border-radius:6px;border:1px solid var(--line);
   background:var(--card);color:var(--ink);cursor:pointer;font:600 13px system-ui}

@@ -4,7 +4,7 @@ import { jsonV1Text, parseJsonV1 } from "../format.js";
 import { encodeState } from "../codec.js";
 import { renderSVG } from "../render.js";
 import { $, confirmReplace, draftEdited, history, load, render, setSkipStatusOnce, skipStatusOnce, startupResolved, state, view } from "../app.js";
-import { closePopup, popupEl, showPopup } from "./popups.js";
+import { closePopup, popupEl, showConfirm, showPopup } from "./popups.js";
 import { syncLayoutChart } from "./layout.js";
 
 const SHOW_TOGGLES = {
@@ -277,24 +277,78 @@ $("imgLinkSize").addEventListener("change", e => {
   try { localStorage.setItem("linkImgChoice", linkImgChoice); } catch {}
   updateShareLink();
 });
-const copyEditorLink = async () => {
-  await updateShareLink();
-  await navigator.clipboard.writeText(linkFor(false));
-  $("status").textContent = "Editor link copied — it opens this exact pinout, editable.";
+/* Copy Link (audit #6): the clipboard write must START inside
+   the click. The old code awaited the slow link build first
+   (image copy + deflate in updateShareLink) and only then wrote,
+   with no catch — Safari drops the tap's user activation across
+   those awaits and refuses the write, and the refusal surfaced
+   as an unhandled rejection: no copy, no message, nothing. The
+   rule now: the handler builds the link promise and hands THAT
+   promise to ClipboardItem synchronously, so the write is
+   registered within the tap and resolves when the link is ready;
+   where ClipboardItem is unavailable, writeText runs on the
+   awaited text instead. Either way a refusal lands in
+   showCopyFallback — the link selected in a field in the one
+   confirm dialog, ready to copy by hand. Never silent. This one
+   helper serves Copy Editor Link, Copy Read-Only Link and the
+   Read-Only nav copy icon. */
+const showCopyFallback = (link, returnFocus) => {
+  const input = document.createElement("input");
+  input.type = "text"; input.readOnly = true; input.value = link;
+  input.className = "copyFallbackInput";
+  input.setAttribute("aria-label", "Share link — copy it manually");
+  input.addEventListener("click", () => input.select());
+  showConfirm({
+    title: "Copy the link manually",
+    body: ["Your browser refused the automatic copy, so nothing was copied. " +
+      "The link below is selected — copy it (Ctrl+C / ⌘C), then choose Done.", input],
+    confirmLabel: "Done",
+    returnFocus,
+    onConfirm: close => close(),
+  });
+  requestAnimationFrame(() => { input.focus(); input.select(); });
 };
-const copyReadOnlyLink = async () => {
-  await updateShareLink();
-  await navigator.clipboard.writeText(linkFor(true));
-  $("status").textContent = "Read-only link copied — it opens this pinout distraction-free, with Edit to change it.";
+const copyShareLink = (readOnly, okMessage, anchor) => {
+  const linkText = (async () => { await updateShareLink(); return linkFor(readOnly); })();
+  /* The clipboard (or the fallback below) consumes linkText; this
+     branch only keeps a rejection from going unhandled if a
+     browser drops the promise without settling the write. */
+  linkText.catch(() => {});
+  return (async () => {
+    let copied = false;
+    try {
+      if (navigator.clipboard?.write && typeof ClipboardItem !== "undefined")
+        await navigator.clipboard.write([new ClipboardItem({ "text/plain": linkText })]);
+      else if (navigator.clipboard?.writeText)
+        await navigator.clipboard.writeText(await linkText);
+      else throw new Error("No clipboard API available.");
+      copied = true;
+    } catch { copied = false; }
+    if (copied) { $("status").textContent = okMessage; return true; }
+    let link = "";
+    try { link = await linkText; } catch {}
+    if (link) showCopyFallback(link, anchor);
+    $("status").textContent = link
+      ? "The browser refused the automatic copy — the link is shown selected in a dialog, ready to copy by hand."
+      : "The browser refused the automatic copy, and the link could not be built.";
+    return false;
+  })();
 };
+const copyEditorLink = () => copyShareLink(false,
+  "Editor link copied — it opens this exact pinout, editable.", $("copyLink"));
+const copyReadOnlyLink = anchor => copyShareLink(true,
+  "Read-only link copied — it opens this pinout distraction-free, with Edit to change it.",
+  anchor || $("copyReadOnly"));
 $("copyLink").addEventListener("click", copyEditorLink);
-$("copyReadOnly").addEventListener("click", copyReadOnlyLink);
+$("copyReadOnly").addEventListener("click", () => copyReadOnlyLink());
 /* Read-Only nav: copy read-only link (icon only, check feedback) +
    download select SVG/PNG. */
 {
   const btn = $("copyNavBtn"), orig = btn.innerHTML; let timer = null;
   btn.addEventListener("click", async () => {
-    await copyReadOnlyLink();
+    /* A refused copy shows the fallback dialog instead — the
+       Copied check must never claim a copy that did not happen. */
+    if (!await copyReadOnlyLink(btn)) return;
     btn.innerHTML = '<svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m4 12.5 5 5L20 6.5"/></svg>';
     btn.dataset.tip = "Copied";
     clearTimeout(timer);
