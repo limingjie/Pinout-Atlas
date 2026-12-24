@@ -348,6 +348,54 @@ await test("footprint box: per-side reserves, labels inside, preview matches", (
   }
 });
 
+await test("footprint dims: text clearance 36 on every measure; header extension lines unified", () => {
+  // Mingjie 2026-12-23: dimension text crowded the arrows on ALL
+  // measures, and the header footprint was missing the lines near
+  // its pitch/head arrowheads. Root cause of the second: hDim/vDim
+  // were always shared, but the extension-line group existed only
+  // in the IC branch (image had its own copy) â€” the header branch
+  // returned early with none. Now one ext/extGroup helper serves
+  // all three branches, and DIM_TEXT (the single clearance knob)
+  // is 36, horizontal and vertical alike.
+  const dimLines = svg => [...svg.matchAll(/<line x1="([\d.-]+)" y1="([\d.-]+)" x2="([\d.-]+)" y2="([\d.-]+)" stroke="#1e88c7" stroke-width="2"\/>/g)]
+    .map(m => ({ x1: +m[1], y1: +m[2], x2: +m[3], y2: +m[4] }));
+  const textPos = (svg, label) => {
+    const m = svg.match(new RegExp(`<text x="([\\d.-]+)" y="([\\d.-]+)"[^>]*>${label.replace(".", "\\.")}</text>`));
+    assert(m, "label " + label); return { x: +m[1], y: +m[2] };
+  };
+  const extGroupOf = svg => svg.match(/<g stroke="#1e88c7" stroke-width="1\.4">([\s\S]*?)<\/g>/)?.[1];
+  // LM358 (DIP): length text 36 above its line, width text 36 right
+  // of its line, pitch text 36 below its line; ext group unchanged.
+  const lm = renderPackagePreview(canonicalizeState(structuredClone(byPart("LM358"))));
+  const lmLines = dimLines(lm);
+  const topLine = Math.min(...lmLines.filter(l => l.y1 === l.y2).map(l => l.y1));
+  assert.equal(topLine - textPos(lm, "9.8 mm").y, 36, "length text clearance 36");
+  const rightLine = Math.max(...lmLines.filter(l => l.x1 === l.x2).map(l => l.x1));
+  const wText = lm.match(/<text x="([\d.-]+)"[^>]*transform="rotate\(-90 ([\d.-]+) [\d.-]+\)"[^>]*>6\.35 mm<\/text>/);
+  assert(wText, "width text present");
+  assert.equal(+wText[1] - rightLine, 36, "width text clearance 36");
+  const botLine = Math.max(...lmLines.filter(l => l.y1 === l.y2).map(l => l.y1));
+  assert.equal(textPos(lm, "2.54 mm").y - botLine, 36, "pitch text clearance 36");
+  assert.equal((extGroupOf(lm).match(/<line/g) || []).length, 10, "DIP ext lines still 10");
+  // Header (Pi GPIO 2x20): the ext group now exists with the same
+  // 8 lines the shared construction gives (length 2, width 2,
+  // pitch 2, head 2), the pitch lines running from the body bottom
+  // edge to 5 past the dimension line, and pitch text clearance 36.
+  const piState = canonicalizeState(structuredClone(byPart("Raspberry Pi GPIO Pinout")));
+  const pi = renderPackagePreview(piState);
+  const piExt = extGroupOf(pi);
+  assert(piExt, "header ext group present");
+  assert.equal((piExt.match(/<line/g) || []).length, 8, "header ext lines = 8");
+  const piPkg = pkgOf(piState), piBox = footprintBox(piPkg, piPkg.id);
+  const p0 = piBox.left + (piBox.bw / piPkg.header.positions) / 2;
+  const yBot = piBox.top + piBox.bh;
+  assert(piExt.includes(`<line x1="${p0.toFixed(1)}" y1="${yBot.toFixed(1)}" x2="${p0.toFixed(1)}" y2="${(yBot + 35).toFixed(1)}"/>`),
+    "header pitch extension line at first post centre, body edge to 5 past the dim line");
+  const piLines = dimLines(pi);
+  const piBot = Math.max(...piLines.filter(l => l.y1 === l.y2).map(l => l.y1));
+  assert.equal(textPos(pi, "2.54 mm").y - piBot, 36, "header pitch text clearance 36");
+});
+
 await test("show/hide switches geometry: all Package/Legend/Spec/Bands combos", () => {
   for (let mask = 0; mask < 16; mask++) {
     const s = canonicalizeState(structuredClone(GENERIC_EXAMPLE));
@@ -407,11 +455,12 @@ await test("No Remapping badge removed; GND pad is Pin 0 (QFN centred band at 0Â
   assert.equal(+svg.match(/data-pin0-band-top="([\d.]+)"/)[1] - +line[2], 68,
     "connector row = one band height (LINE_H), GND band = next row");
   // footer-share squeeze: footprint starts at GND band top, legend
-  // pushed below GND band, chart height 894 (prototype B)
+  // pushed below GND band, chart height 893 (prototype B; was 894
+  // before the DIM_TEXT 36 clearance grew the footprint box aspect)
   assert.equal(+svg.match(/data-foot-y="([\d.]+)"/)[1], +band[2], "squeeze: footY = GND band top");
   assert.equal(+svg.match(/data-legend-spec-y="([\d.]+)"/)[1], +band[2] + 68 + 25,
     "legend pushed to GND bottom + 25 when it would collide");
-  assert.equal(+svg.match(/height="([\d.]+)"/)[1], 894, "squeezed height");
+  assert.equal(+svg.match(/height="([\d.]+)"/)[1], 893, "squeezed height");
   // enlarging footerGap past LINE_H pushes footer down 1:1
   const gap = structuredClone(s);
   gap.style = { ...(gap.style || {}), spacing: { ...(gap.style?.spacing || {}), footerGap: 150 } };

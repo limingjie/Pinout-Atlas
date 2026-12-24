@@ -120,7 +120,10 @@ const GRAD = `<defs><linearGradient id="leadGrad" x1="0" y1="0" x2="0" y2="1">` 
 // reserves from the dimensions actually drawn, label widths included,
 // uniform pad); preview and chart both draw inside that box, so the
 // drawn width always equals the reserved width.
-const DIM_FS = 60.75, DIM_PAD = 8, DIM_ARROW = 30, DIM_TEXT = 27;
+// DIM_TEXT is the one text-clearance knob: every dimension label's
+// centre sits DIM_TEXT from its dimension line, horizontal and
+// vertical alike (27 crowded the arrowheads; 36 since 2026-12-23).
+const DIM_FS = 60.75, DIM_PAD = 8, DIM_ARROW = 30, DIM_TEXT = 36;
 const dimTextW = s => String(s).length * DIM_FS * 0.60;
 export function footprintBox(pkg, label) {
   const _n = s => parseFloat(String(s).match(/[\d.]+/)?.[0] || 0);
@@ -230,6 +233,15 @@ function footprintGroup(pkg, label, per, bx, by, S, colors = {}) {
       return line +
       `<text x="${left ? x-DIM_TEXT : x+DIM_TEXT}" y="${(y1+y2)/2}" font-family="${FONT}" font-size="${fs}" fill="${dim}" transform="rotate(-90 ${left ? x-DIM_TEXT : x+DIM_TEXT} ${(y1+y2)/2})" text-anchor="middle" dominant-baseline="central">${label}</text>`;
     };
+    // Extension lines: ONE shared helper + group for every branch
+    // (IC, image, header) — a thin line from the measured feature to
+    // 5 units past its dimension line, so every arrowhead visibly
+    // meets the feature it measures. The header branch originally
+    // drew none and returned early (Mingjie: "the lines near the
+    // arrows are missing for header"); it now uses this same group.
+    const ext = (x1, y1, x2, y2) =>
+      `<line x1="${x1.toFixed(1)}" y1="${y1.toFixed(1)}" x2="${x2.toFixed(1)}" y2="${y2.toFixed(1)}"/>`;
+    const extGroup = ls => `<g stroke="${dim}" stroke-width="1.4">${ls.join("")}</g>`;
     if (pkg.header) { // top view, length horizontal: pitch cells,
       // post/slot centred, pin 1 marker; dims length/width/pitch/head.
       const h = pkg.header;
@@ -246,6 +258,12 @@ function footprintGroup(pkg, label, per, bx, by, S, colors = {}) {
       const dimY = by + bh + DIM_ARROW;
       const p0 = bx + cellX / 2, lastCx = bx + cellX * (h.positions - .5);
       return g +
+        extGroup([
+          ext(bx, by, bx, by - DIM_ARROW - 5), ext(bx + bw, by, bx + bw, by - DIM_ARROW - 5), // length
+          ext(bx + bw, by, bx + bw + DIM_ARROW + 5, by), ext(bx + bw, by + bh, bx + bw + DIM_ARROW + 5, by + bh), // width
+          ext(p0, by + bh, p0, dimY + 5), ext(p0 + cellX, by + bh, p0 + cellX, dimY + 5), // pitch
+          ext(lastCx - sz / 2, by + bh, lastCx - sz / 2, dimY + 5),
+          ext(lastCx + sz / 2, by + bh, lastCx + sz / 2, dimY + 5)]) + // head/slot width
         hDim(bx, bx+bw, by-DIM_ARROW, bodyL + " mm") +
         vDim(by, by+bh, bx+bw+DIM_ARROW, bodyW + " mm") +
         hDim(p0, p0 + cellX, dimY, pitch + " mm", true, "middle",
@@ -257,12 +275,10 @@ function footprintGroup(pkg, label, per, bx, by, S, colors = {}) {
     if (pkg.img) { // image area: body rectangle + Length/Width (mm)
       // dimensions only — no leads, no pitch/lead/span dimensions.
       parts.push(`<rect x="${bx}" y="${by}" width="${bw.toFixed(1)}" height="${bh.toFixed(1)}" fill="${colors.pkg || "#111"}"/>`);
-      const extL = (x1, y1, x2, y2) =>
-        `<line x1="${x1.toFixed(1)}" y1="${y1.toFixed(1)}" x2="${x2.toFixed(1)}" y2="${y2.toFixed(1)}"/>`;
-      parts.push(`<g stroke="${dim}" stroke-width="1.4">` +
-        extL(bx, by, bx, by - DIM_ARROW - 5) + extL(bx + bw, by, bx + bw, by - DIM_ARROW - 5) +
-        extL(bx + bw, by, bx + bw + DIM_ARROW + 5, by) +
-        extL(bx + bw, by + bh, bx + bw + DIM_ARROW + 5, by + bh) + `</g>`);
+      parts.push(extGroup([
+        ext(bx, by, bx, by - DIM_ARROW - 5), ext(bx + bw, by, bx + bw, by - DIM_ARROW - 5),
+        ext(bx + bw, by, bx + bw + DIM_ARROW + 5, by),
+        ext(bx + bw, by + bh, bx + bw + DIM_ARROW + 5, by + bh)]));
       parts.push(hDim(bx, bx + bw, by - DIM_ARROW, bodyL + " mm"));
       parts.push(vDim(by, by + bh, bx + bw + DIM_ARROW, bodyW + " mm"));
       return parts.join("\n");
@@ -309,9 +325,8 @@ function footprintGroup(pkg, label, per, bx, by, S, colors = {}) {
         // unreadable on MSOP-10 (520x520 body, 7-char label -> now 84).
         const fs = Math.min(84, (bw-48)/Math.max(1,label.length)/.58, bh*.32);
         return `<text x="${bx+bw/2}" y="${(by+bh/2+fs*.36).toFixed(0)}" text-anchor="middle" font-family="${FONT}" font-size="${fs.toFixed(0)}" fill="${colors.silk || "#fff"}">${esc(label)}</text>`; })());
-    // extension lines: exactly where each dimension starts and ends
-    const ext = (x1,y1,x2,y2) =>
-      `<line x1="${x1.toFixed(1)}" y1="${y1.toFixed(1)}" x2="${x2.toFixed(1)}" y2="${y2.toFixed(1)}"/>`;
+    // extension lines (shared ext/extGroup above): exactly where
+    // each dimension starts and ends
     // Pitch / lead-width dimensions anchor on the actual bottom leads,
     // so asymmetric packages (SOT-23-3: leads 2 pitches apart) measure
     // the real same-side spacing, not the underlying grid pitch.
