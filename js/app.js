@@ -560,6 +560,18 @@ function syncSidesRow() {
     b.classList.toggle("on", on);
     b.setAttribute("aria-pressed", String(on));
     b.disabled = !sideToggleEnabled(pkg, state, key);
+    // A toggle that cannot be pressed must not ANSWER a press
+    // either (Mingjie 2026-12-24 10:10: a DIP's disabled Bottom
+    // still showed its "Bottom Side" tip while pressed, so it
+    // felt clickable). The custom tooltip is armed by a delegated
+    // document mouseover, and a touch tap's synthesized mouseover
+    // targets even a disabled button, so the tip follows the
+    // SAME pressability decision as the disable: pressable
+    // toggles carry their "… Side" tip, the rest carry none.
+    // (The stylesheet's :disabled rule likewise suppresses the
+    // tap highlight — see .sideEdge:disabled in style.css.)
+    if (b.disabled) b.removeAttribute("data-tip");
+    else b.dataset.tip = `${cap(key)} Side`;
   });
   // The readout lists the selected sides in the FIXED sequence
   // Left -> Bottom -> Right -> Top (2026-12-24 side-order

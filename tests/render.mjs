@@ -2829,6 +2829,41 @@ await test("side toggles: the click path refuses off/locked, and disabled reads 
     "disabled side toggles are visibly dimmed and never hover-painted");
 });
 
+await test("side toggles: a disabled side gives no press feedback — no tip, no tap highlight (2026-12-24)", () => {
+  // Mingjie 10:10, DIP-14 at 90°: the disabled Bottom toggle
+  // still ANSWERED his press — a "Bottom Side" tooltip showed
+  // while he held it, and the button took the tap highlight, so
+  // it felt clickable even though 960c487 made the state change
+  // impossible. Three feedback channels survived the disable: the
+  // custom tooltip (a delegated document mouseover arms it, and
+  // a touch tap's synthesized mouseover targets even a disabled
+  // button — no mouseout ever follows on touch, so the tip
+  // lingers); the platform tap highlight / long-press callout
+  // (no stylesheet rule suppressed them); and the global
+  // button:hover darkening (var(--btnHover) outranks .sideEdge's
+  // own background, and touch hover sticks after a tap). All are
+  // now gated on the same pressability decision as the disable
+  // itself: syncSidesRow strips data-tip from a toggle it
+  // disables (restoring "… Side" on pressable ones), the
+  // :disabled rule suppresses the highlight + callout, and a
+  // hover shield (the .rowPick idiom) keeps the global hover
+  // off disabled sides — excluding .on, whose accent fill
+  // already outranks the global rule. Scoped
+  // to the side pad on purpose: the set popup's disabled Delete
+  // deliberately carries an "In use" tip, so the global tooltip
+  // handler must NOT blanket-suppress disabled controls.
+  const appSrc = fs.readFileSync(new URL("../js/app.js", import.meta.url), "utf8");
+  assert(appSrc.includes('if (b.disabled) b.removeAttribute("data-tip");') &&
+    appSrc.includes('else b.dataset.tip = `${cap(key)} Side`;'),
+    "syncSidesRow gates the side tip on the same decision as the disable");
+  const css = fs.readFileSync(new URL("../css/style.css", import.meta.url), "utf8");
+  assert(css.includes(".sideEdge:disabled{opacity:.4;cursor:not-allowed;" +
+    "-webkit-tap-highlight-color:transparent;-webkit-touch-callout:none}"),
+    "disabled side toggles suppress the tap highlight and the long-press callout");
+  assert(css.includes(".sideEdge:disabled:not(.on):hover{background:var(--card)}"),
+    "disabled side toggles are shielded from the global button:hover darkening");
+});
+
 await test("canvas composition: composed rows fit the crop in every combination class (Mingjie 2026-12-24)", () => {
   // The composition invariant, asserted from the emitted SVG the
   // way the page composes it: the crop (viewBox) contains the

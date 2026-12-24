@@ -922,7 +922,15 @@ select:focus-visible,#themeSelectBtn:focus-visible,.popSetBtn:focus-visible{outl
 .sideEdge{padding:0;border:1px solid var(--line);border-radius:4px;background:var(--card);color:var(--muted);font-size:11px;line-height:1;display:grid;place-items:center;cursor:pointer}
 .sideEdge:hover:not(:disabled){color:var(--accent);border-color:var(--accent)}
 .sideEdge.on{background:var(--accent);border-color:var(--accent);color:#fff}
-.sideEdge:disabled{opacity:.4;cursor:not-allowed}
+.sideEdge:disabled{opacity:.4;cursor:not-allowed;-webkit-tap-highlight-color:transparent;-webkit-touch-callout:none}
+/* Hover shield (the .rowPick idiom): the global button:hover
+   (var(--btnHover), element+pseudo specificity) otherwise beats
+   .sideEdge's own background and darkens even a DISABLED side
+   under the cursor — and on touch the hover sticks after a tap,
+   so a disabled side still answered presses with a darkening.
+   An ON side keeps its accent fill (.sideEdge.on outranks the
+   global rule already), so the shield excludes it. */
+.sideEdge:disabled:not(.on):hover{background:var(--card)}
 .sideCore{border:1.5px solid var(--line);border-radius:3px;background:var(--zebra)}
 .sideSelText{font-size:13px;color:var(--muted)}
 .segLabel{color:var(--muted);font-size:12.5px;white-space:nowrap}
