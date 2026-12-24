@@ -1706,3 +1706,36 @@ give reasonable defaults."
   still work. The same harness on the pre-fix tree passes only
   the normal-storage cases — every blocked case fails with the
   page stuck on "Loading…". This completes audit Batch A.
+
+## Audit Batch B #1: the Remap toggle is a view switch, not a load (2026-12-24)
+
+- The #noRemapView handler routed through load(), which resets
+  the Undo history to empty and clears the highlight search —
+  the user lost their place in their own work for what is only
+  a change of view. The handler now flips the view and
+  re-renders, nothing more: history, caretHistory, caret,
+  highlight and editor state survive exactly as they do across
+  any other render(). It is the only view-toggle path in the
+  codebase (no keyboard shortcut toggles the view).
+- state.view stays in sync with the module view (the invariant
+  load() used to re-establish; every serializer already prefers
+  the module view), the button's aria-pressed/.on reflection is
+  set in the handler (buildEditor's lines, which the load path
+  used to run), and the render runs under `restoring` so
+  snapshot() records no history step for a non-edit — the
+  toggle itself is not undoable, exactly as before.
+- Audit #3 is preserved: the handler still arms draftEdited
+  directly, so render's saveDraft and files.js's link refresh
+  persist the new view into draftV3, and a no-hash revisit
+  restores it. Verified in Playwright against the #3 harness
+  behaviour plus the new one: toggle → draft view recorded →
+  revisit restores it.
+- Verified: check.sh on the staged tree (new editor-suite
+  regression test pins the in-place flip, the state.view sync,
+  the restoring-guarded render and the single handler; it
+  fails on the pre-fix tree). Playwright on the real page:
+  J4M6 draft, edit, highlight "PD5", toggle — chart switches,
+  highlight stays, Undo reverts the pre-toggle edit, Redo
+  reapplies it, toggle back, draft view follows both ways;
+  the same harness on the pre-fix tree fails the history and
+  highlight checks (Undo dead, query cleared).

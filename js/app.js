@@ -851,10 +851,25 @@ function backfillImageDims() {
   probe.src = im.data;
 }
 $("noRemapView").addEventListener("click", () => {
-  load({ ...state, view: view === "full" ? "no-remap" : "full" });
+  // A view switch, not a load (audit Batch B #1): the old handler
+  // routed through load(), which reset the Undo history to empty
+  // and cleared the highlight search — losing the user's place in
+  // their own work for what is only a change of view. The toggle
+  // now flips the view and re-renders, nothing more: history,
+  // caret, highlight and editor state survive exactly as they do
+  // across any other render(). state.view stays in sync with the
+  // module view (the invariant load() used to re-establish), the
+  // button reflects the new view (buildEditor's lines, which the
+  // load path used to run), and the render runs under `restoring`
+  // so snapshot() records no history step for a non-edit.
+  view = view === "full" ? "no-remap" : "full";
+  state.view = view;
+  $("noRemapView").setAttribute("aria-pressed", String(view === "full"));
+  $("noRemapView").classList.toggle("on", view === "full");
   // The toggle is a user action on the current design, not a fresh
-  // load: re-arm the draft and persist the new view (audit #3).
-  draftEdited = true; render();
+  // load: arm the draft so the new view persists (audit #3).
+  draftEdited = true;
+  restoring = true; render(); restoring = false;
 });
 $("query").addEventListener("input", e => { query = e.target.value; render(); });
 { const q = $("query"), qb = $("queryBtn");

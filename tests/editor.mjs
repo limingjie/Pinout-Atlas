@@ -2742,6 +2742,27 @@ await test("audit #3: opening a link does not replace the draft; save only after
     "the image-dims backfill render cannot arm the draft");
 });
 
+await test("audit B1: the Remap toggle is a view switch, not a load — history and highlight survive (2026-12-24)", () => {
+  // Pre-fix, the #noRemapView handler routed through load():
+  // history reset to empty (Undo dead) and the highlight search
+  // cleared, for what is only a change of view. The handler now
+  // flips the view and re-renders; the render runs under
+  // `restoring` so snapshot() adds no history step, while
+  // draftEdited is still armed directly so the new view persists
+  // in the draft (audit #3, unchanged).
+  const app = fs.readFileSync(new URL("../js/app.js", import.meta.url), "utf8");
+  assert(!app.includes("load({ ...state, view:"),
+    "the Remap toggle no longer routes through load()");
+  assert(app.includes('view = view === "full" ? "no-remap" : "full";'),
+    "the toggle flips the module view in place");
+  assert(app.includes("state.view = view;"),
+    "state.view stays in sync with the module view");
+  assert(app.includes("draftEdited = true;\n  restoring = true; render(); restoring = false;"),
+    "the toggle arms the draft (#3) and renders under restoring, recording no history step");
+  assert.equal(app.split('$("noRemapView").addEventListener("click"').length - 1, 1,
+    "exactly one Remap toggle handler exists (no second view-toggle path)");
+});
+
 await test("audit #4: a read-only link applies for one visit; only toggles persist it (2026-12-24)", () => {
   // Pre-fix, the Read-Only apply() wrote localStorage on EVERY
   // call — including the startup call that applies the URL
