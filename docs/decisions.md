@@ -1767,3 +1767,51 @@ give reasonable defaults."
   with its own caret; an in-page load() re-aligns both arrays
   and the ordinary caret round-trip stays exact. The same
   harness on the pre-fix tree passes 8/15.
+
+## Audit Batch B #3: errors surface — one showError helper opens the Share section (2026-12-24)
+
+- #status lives inside the Share section, which is usually
+  closed. Some error reports already opened that section by
+  hand before writing the message (damaged link at startup and
+  on hashchange, JSON open, library fetch), but others wrote
+  #status and nothing else — "Image upload failed" (the audit's
+  example), a JSON-download failure and a share-link encode
+  failure were invisible: the user saw nothing happen at all.
+- The surfacing now lives in one helper, `showError(msg)` in
+  app.js: it opens the Share section, sets skipStatusOnce so
+  the next routine "Share link ready" refresh cannot overwrite
+  the error before it is read, and writes the message. Every
+  error call site routes through it — the three app.js sites,
+  JSON open and download and the encode catch in files.js,
+  the image-upload catch in image.js, and both library error
+  sites in package.js (which also gain the skip protection
+  they lacked: a library load error can no longer be
+  overwritten by the load's own link refresh).
+- Success and info messages are untouched: they keep writing
+  #status directly, in the Share section, with the same text
+  and timing (Mingjie 2026-12-22: Share status in the Share
+  section, the header stays clean — no status moves to the
+  header, and no new popup or toast was added). The audit #6
+  copy-fallback note still writes #status directly: its
+  message is already surfaced by the modal dialog that
+  accompanies it. The opaque-image advisory in image.js is
+  info, not an error, and also keeps its plain write.
+- An error is dismissed in the panel's existing idiom: the
+  next status write replaces it, and the section closes by
+  hand like any other. Nothing steals focus.
+- Verified: check.sh 162/162 on the staged tree (new
+  editor-suite regression test pins the helper and every
+  routed site, and that no error site still hand-rolls the
+  open + write pair; it fails on the pre-fix tree).
+  Playwright on the real page 13/13, zero page errors: with
+  the Share section closed, a malformed JSON import shows
+  its error with the chart untouched, a corrupt image
+  upload shows "Image upload failed" without opening
+  anything, a damaged link pasted into the address bar shows
+  its error and keeps the chart, Copy Link's success
+  message behaves exactly as before and replaces the error,
+  and a later routine status leaves no error text behind.
+  The same harness on the pre-fix tree fails exactly the
+  image-upload visibility check (12/13) — the JSON path
+  already surfaced pre-fix via its hand-rolled pair, which
+  is why the helper follows that existing idiom.

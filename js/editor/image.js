@@ -1,7 +1,7 @@
 // Image section: overlay controls, upload + SVG sanitize
 // (repo-structure Phase 2, split from app.js).
 import { stepNumText, svgViewBoxSize } from "../format.js";
-import { $, bindNumField, render, state, syncCtl } from "../app.js";
+import { $, bindNumField, render, showError, state, syncCtl } from "../app.js";
 
 export function syncImgFields(isImg) {
   for (const id of ["cpLead", "cpSpan"]) {
@@ -197,7 +197,7 @@ $("imgFile").addEventListener("change", async e => {
     Object.assign(state.image, { data, name: file.name, fit: "fit",
       scale: 1, scaleY: 1, offsetX: 0, offsetY: 0, ptX: 0, ptY: 0, ...dims });
     syncImageCfg(); render();
-  } catch (err) { $("status").textContent = "Image upload failed: " + err.message; }
+  } catch (err) { showError("Image upload failed: " + err.message); }
 });
 for (const [id, key, num] of [["imgMarking","marking"],
     ["imgRotate","rotate",1]])

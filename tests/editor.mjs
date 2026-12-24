@@ -2942,3 +2942,46 @@ await test("audit B2: caretHistory truncates and resets with history — no care
   assert.equal(pins.split("caretHistory[historyIdx] = {...caret};").length - 1, 3,
     "the arrow-key caret writes still update the current entry in place (all three sites)");
 });
+
+await test("audit B3: errors surface — every error report opens the Share section via showError (2026-12-24)", () => {
+  // Pre-fix, some error reports wrote #status and nothing else:
+  // #status lives inside the usually-closed Share section, so
+  // "Image upload failed", a JSON-download failure and a share-link
+  // encode failure were invisible — the user saw nothing happen.
+  // Other sites already opened the section by hand (the damaged-
+  // link and JSON-open paths). The rule now: ONE helper in app.js
+  // does the whole surfacing (open the section, protect the
+  // message from the next routine link refresh, set the text),
+  // and every error call site routes through it. Success and info
+  // messages keep writing #status directly, in place, unchanged.
+  const app = fs.readFileSync(new URL("../js/app.js", import.meta.url), "utf8");
+  const files = fs.readFileSync(new URL("../js/editor/files.js", import.meta.url), "utf8");
+  const image = fs.readFileSync(new URL("../js/editor/image.js", import.meta.url), "utf8");
+  const pkg = fs.readFileSync(new URL("../js/editor/package.js", import.meta.url), "utf8");
+  assert(app.includes("export const showError = msg => {") &&
+    app.includes('$("shareStep").open = true; skipStatusOnce = true;') &&
+    app.includes('$("status").textContent = msg;'),
+    "app.js exports showError: open the Share section, skip the next routine status, set the text");
+  assert(app.includes('showError(e.message + " Keeping your current chart.");'),
+    "the hashchange damaged-link error routes through showError (audit #2 path)");
+  assert(app.includes('showError(e.message +\n        (draft?.state ? " Showing your saved draft instead." : " Showing a blank part instead."));'),
+    "the startup damaged-link error routes through showError");
+  assert(app.includes("showError(`Your saved draft could not be migrated (${draftError.message})"),
+    "the draft-migration error routes through showError");
+  assert(files.includes("showError(`Could not open ${file.name}: ${e.message}`);"),
+    "a JSON open/parse error routes through showError");
+  assert(files.includes("} catch (e) { showError(e.message); }\n});"),
+    "a JSON download error routes through showError (was hidden pre-fix)");
+  assert(files.includes("catch (e) { showError(e.message); return; }"),
+    "a share-link encode error in updateShareLink routes through showError (was hidden pre-fix)");
+  assert(image.includes('showError("Image upload failed: " + err.message);'),
+    "an image upload failure routes through showError (the audit's named example, was hidden pre-fix)");
+  assert(pkg.includes("catch (e) { showError(e.message); return false; }") &&
+    pkg.includes("} catch (e) { showError(e.message); }"),
+    "library fetch and library load errors route through showError");
+  assert(!files.includes('$("shareStep").open = true; setSkipStatusOnce(true);\n    $("status").textContent = `Could not open') &&
+    !pkg.includes('$("shareStep").open = true; $("status").textContent'),
+    "no error site still hand-rolls the open-section + status pair");
+  assert(files.includes('$("status").textContent = `Share link ready (${frag.length} chars)'),
+    "the routine success message still writes #status directly, unchanged");
+});

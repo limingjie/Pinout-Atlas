@@ -3,7 +3,7 @@
 import { jsonV1Text, parseJsonV1 } from "../format.js";
 import { encodeState } from "../codec.js";
 import { renderSVG } from "../render.js";
-import { $, confirmReplace, draftEdited, history, load, render, setSkipStatusOnce, skipStatusOnce, startupResolved, state, view } from "../app.js";
+import { $, confirmReplace, draftEdited, history, load, render, setSkipStatusOnce, showError, skipStatusOnce, startupResolved, state, view } from "../app.js";
 import { storeGet, storeSet } from "../storage.js";
 import { closePopup, popupEl, showConfirm, showPopup } from "./popups.js";
 import { syncLayoutChart } from "./layout.js";
@@ -40,7 +40,7 @@ $("dlJson").addEventListener("click", () => {
     download(`${state.part || "pinout"}.pinout.json`,
       new Blob([jsonV1Text({ ...state, view })], { type: "application/json" }));
     $("status").textContent = "JSON v1 downloaded — reopen it any time with Import in the nav bar.";
-  } catch (e) { $("status").textContent = e.message; }
+  } catch (e) { showError(e.message); }
 });
 /* Library Submission is a plain link in the Share grid (to
    docs/library-submission.md on GitHub) — no JS behaviour. */
@@ -56,8 +56,7 @@ async function openJsonFile(file) {
     if (file.size > 5 * 1024 * 1024) throw new Error("That JSON file is larger than 5 MB.");
     next = parseJsonV1(await file.text());
   } catch (e) {
-    $("shareStep").open = true; setSkipStatusOnce(true);
-    $("status").textContent = `Could not open ${file.name}: ${e.message}`;
+    showError(`Could not open ${file.name}: ${e.message}`);
     return;
   }
   confirmReplace({
@@ -264,7 +263,7 @@ export async function updateShareLink() {
   catch { if (state.image) state.image.link = null; } // never block the link itself
   let frag;
   try { frag = await encodeState({ ...state, view }); }
-  catch (e) { $("status").textContent = e.message; return; }
+  catch (e) { showError(e.message); return; }
   if (seq !== linkSeq) return; // a newer update superseded this one
   window.history.replaceState(null, "", "#" + frag);
   if (startupResolved && draftEdited) { // audit #3: the link refresh is not an edit

@@ -2,7 +2,7 @@
 // and header field sync (repo-structure Phase 2, split from app.js).
 import { CP_FAMILY, PACKAGES, blankPart, pinHasContent, pkgById, pkgPinCount } from "../data.js";
 import { CUSTOM_PKG_TYPES, canonicalizeState, fmtNum, headerPreset, parseJsonV1, rederiveSides } from "../format.js";
-import { $, bindNumField, confirmReplace, currentEp, history, load, migrateOrientLW, prevPkg, render, restoring, setPrevPkg, setState, state, syncColorZones, syncCtl, syncEpControls, view } from "../app.js";
+import { $, bindNumField, confirmReplace, currentEp, history, load, migrateOrientLW, prevPkg, render, restoring, setPrevPkg, setState, showError, state, syncColorZones, syncCtl, syncEpControls, view } from "../app.js";
 import { closePopup, popupEl, showPopup } from "./popups.js";
 import { buildPins, caret } from "./pins.js";
 import { syncImgFields } from "./image.js";
@@ -276,7 +276,7 @@ export const libraryJsons = new Set();
 const loadLibraryEntry = async c => {
   let next;
   try { next = await fetchLibraryPart(c); }
-  catch (e) { $("shareStep").open = true; $("status").textContent = e.message; return false; }
+  catch (e) { showError(e.message); return false; }
   /* Fetch first, so a failed load never asks; then the shared
      replace guard (audit #5): an edited draft asks before the pick
      replaces it, an untouched state loads at once. Cancelling
@@ -294,7 +294,7 @@ const loadLibraryEntry = async c => {
       try {
         load(next);
         try { libraryJsons.add(designJson(state)); } catch {}
-      } catch (e) { $("shareStep").open = true; $("status").textContent = e.message; }
+      } catch (e) { showError(e.message); }
     }
   });
   return true;

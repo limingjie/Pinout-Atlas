@@ -341,6 +341,22 @@ export let draftEdited = false;
 let draftArmSuspend = 0; // programmatic post-load renders (image-dims backfill) must not arm
 export let view = "full", query = "", linkTimer = null, skipStatusOnce = false;
 export const setSkipStatusOnce = v => { skipStatusOnce = v; };
+/* Errors surface (audit B3): an error written only to #status sits
+   inside the usually-closed Share section, where nobody sees it
+   ("Image upload failed" was the audit's example). Every error
+   report goes through this one helper instead: it opens the Share
+   section so the message is on screen, and skipStatusOnce keeps
+   the next routine "Share link ready" refresh from overwriting it
+   before it is read. Success and info messages keep writing
+   #status directly and stay in the Share section, exactly as
+   before (Mingjie 2026-12-22: Share status in the Share section,
+   the header stays clean). The user dismisses an error the way
+   they dismiss anything in the panel: read it and carry on — the
+   next status write replaces it, and the section closes by hand. */
+export const showError = msg => {
+  $("shareStep").open = true; skipStatusOnce = true;
+  $("status").textContent = msg;
+};
 export const layoutPct = 30; // Package column fixed 30% of Layout diagram (never dynamic)
 
 // Predefined colors for bg / text dropdowns, grouped by a fixed
@@ -980,8 +996,7 @@ window.addEventListener("hashchange", async () => {
     if (seq !== hashNavSeq || location.hash.replace(/^#/, "") !== frag) return;
     load(next);
   } catch (e) {
-    $("shareStep").open = true; skipStatusOnce = true;
-    $("status").textContent = e.message + " Keeping your current chart.";
+    showError(e.message + " Keeping your current chart.");
   }
 });
 
@@ -1026,9 +1041,8 @@ window.addEventListener("hashchange", async () => {
       // draft when there is one instead of overwriting it.
       load(draft?.state ? { ...draft.state, view: draft.view || draft.state.view }
                         : blankPart("SOP-16"));
-      $("shareStep").open = true; skipStatusOnce = true;
-      $("status").textContent = e.message +
-        (draft?.state ? " Showing your saved draft instead." : " Showing a blank part instead.");
+      showError(e.message +
+        (draft?.state ? " Showing your saved draft instead." : " Showing a blank part instead."));
       return;
     }
   }
@@ -1047,8 +1061,7 @@ window.addEventListener("hashchange", async () => {
   }
   if (!landed) load(blankPart("SOP-16"));
   if (draftError) {
-    $("shareStep").open = true; skipStatusOnce = true;
-    $("status").textContent = `Your saved draft could not be migrated (${draftError.message}) It was left untouched in this browser.`;
+    showError(`Your saved draft could not be migrated (${draftError.message}) It was left untouched in this browser.`);
   }
 })();
 
