@@ -392,6 +392,9 @@ export function unpack(a) {
       type: CUSTOM_PKG_TYPES[pkgCustomRaw[6]],
       auto: CUSTOM_AUTO_KEYS.filter((_, i) => pkgCustomRaw[7] & (1 << i)) };
     if (pkgCustomRaw[9] != null && pkgCustomRaw[9] !== 0) {
+      // Legacy two-side form (links written before the unified
+      // side model): canonicalizeState converts it to sidePins4
+      // with top/bottom empty — the identical assignment.
       const sp = pkgCustomRaw[9];
       if (!Array.isArray(sp) || sp.length !== 2 ||
           sp.some(s => !Array.isArray(s) || s.some(n => !Number.isInteger(n) || n < 1)))

@@ -1,7 +1,7 @@
 // Test harness: node tests/run.mjs  (no dependencies, Node >= 18)
 import assert from "node:assert";
 import fs from "node:fs";
-import { PACKAGES, DEFAULT_SETS, blankPart, epOf, pkgById, chartSides, chartBands, effGap, gapMM, defaultRightOrder, effectiveRightOrder, activePins, pinHasContent, lineHeightPt, pairPitchPt, gapKFor, orientOf, orientDefault, selSidesOf } from "../js/data.js";
+import { PACKAGES, DEFAULT_SETS, blankPart, epOf, pkgById, chartSides, chartBands, physicalBands, SIDE_KEYS, effGap, gapMM, defaultRightOrder, effectiveRightOrder, activePins, pinHasContent, lineHeightPt, pairPitchPt, gapKFor, orientOf, orientDefault, selSidesOf } from "../js/data.js";
 import { canonicalizeState, toJsonV1, jsonV1Text, parseJsonV1, fromJsonV1, migrateLegacyState, parseNumText, fmtNum, stepNumText, CUSTOM_AUTO_KEYS, CUSTOM_PKG_TYPES, SPACING_KEYS, DEFAULT_SPACING, STYLE_DEFAULTS, LINK_SPACING_KEYS } from "../js/format.js";
 
 /* The retired built-in EXAMPLE state, kept as a local fixture (the
@@ -1714,8 +1714,11 @@ await test("bundle: valign, rotate/DIP/QFN silk, QFP dims, asymmetric, image, he
     assert.equal((ardSvg.match(/<polyline points="[^"]*" fill="none" stroke="[^"]*" stroke-width="2.5"\/>/g) || []).length, 32,
       "arduino: 32 leader lines to the area edge");
   }
-  assert.deepEqual(ard.pkgCustom.sidePins, [Array.from({length:14},(_,i)=>i+1),
-    Array.from({length:18},(_,i)=>i+15)], "arduino sides 14/18 via sidePins");
+  assert.deepEqual(ard.pkgCustom.sidePins4, { top: [],
+    left: Array.from({length:14},(_,i)=>i+1),
+    right: Array.from({length:18},(_,i)=>i+15), bottom: [] },
+    "arduino sides 14/18 via the unified sidePins4 (migrated from sidePins)");
+  assert(!("sidePins" in ard.pkgCustom), "arduino: legacy sidePins gone after migration");
   assert(ard.image.data.startsWith("data:image/webp"), "arduino user photo webp");
   { // solved alignment: socket rows (lead Ys) — left starts one gap
     // block down, right group 2 starts at pin 25's gap
@@ -2447,7 +2450,8 @@ await test("bundle: gap row UI (+ sign, right-edge actions, duplicate), trailing
     "Shift+Enter creates a gap below (trailing on the last row), documented in Pins info");
   // (5) cross-side drag: pin cards adopt the drop group; gap cards stay
   assert(js.includes('if (drag.classList.contains("gapCard") && dragGrp !== cardGrp) return;') &&
-    js.includes("for (const el of bundle) el.dataset.group = cardGrp;"),
+    js.includes("for (const el of bundle) el.dataset.group = destGrp;") &&
+    js.includes("function moveDragBundle(drag, bundle, destGrp, refEl)"),
     "pin rows drag across sides (group adoption, gap bundle included — Item B); gap cards stay in-side");
   // trailing gap model: render extends ONLY its own side's bottom
   const bandRows = out => { const r = [...out.matchAll(
@@ -3941,9 +3945,9 @@ await test("item B: cross-side pin drag (unequal split via sideOrder, gaps trave
   // adopt the drop group, so its gap lands on it in the new side.
   assert(js.includes("let bundle = [drag];") &&
     js.includes("s.dataset.gapFor === drag.dataset.n") &&
-    js.includes("const destFlipped = cardGrp === \"R\" &&") &&
+    js.includes("const destFlipped = destGrp === \"R\" &&") &&
     js.includes("bundle = destFlipped ? [drag, ...gaps.reverse()] : [...gaps, drag];") &&
-    js.includes("for (const el of bundle) el.dataset.group = cardGrp;") &&
+    js.includes("for (const el of bundle) el.dataset.group = destGrp;") &&
     js.includes("if (bundle.includes(card)) return;"),
     "dragover moves the pin's gap cards with it, ordered for the destination display, group adoption for the whole bundle");
 });
@@ -4344,7 +4348,7 @@ await test("bundle: empty-pin cleanup — beyond-count pins dropped only when em
     "resizePins drops beyond-count empty pins on a switch");
 });
 
-await test("bundle: pins header icons — sort toggle (123 / L/R) + Remap/EP icon toggles", () => {
+await test("bundle: pins header icons — sort toggle (123 / Sides) + Remap/EP icon toggles", () => {
   const app = fs.readFileSync(new URL("../js/app.js", import.meta.url), "utf8");
   const html = fs.readFileSync(new URL("../index.html", import.meta.url), "utf8");
   const css = fs.readFileSync(new URL("../css/style.css", import.meta.url), "utf8");
@@ -4352,10 +4356,10 @@ await test("bundle: pins header icons — sort toggle (123 / L/R) + Remap/EP ico
   assert(html.includes('id="pinSortBtn" class="pinSortBtn"'),
     "sort toggle sits in the Pins header");
   assert(app.includes("const PIN_SORT_GLYPH = {") &&
-    app.includes('`<span>${num ? "123" : "L/R"}</span>`'),
-    "face = glyph + the order's mark (123 / L/R), never icon-only");
+    app.includes('`<span>${num ? "123" : "Sides"}</span>`'),
+    "face = glyph + the order's mark (123 / Sides), never icon-only");
   assert(app.includes('btn.setAttribute("aria-pressed", String(num))') &&
-    app.includes('num ? "by pin number" : "left / right, top to down"'),
+    app.includes('num ? "by pin number" : "grouped by side, top to down"'),
     "aria-pressed marks Number; tooltip names the current order + the tap");
   assert(css.includes(".hdrOpts .pinSortBtn{"), "pill styling in the header species");
   // Viewer preference only: localStorage pinSort in try/catch (the
@@ -4376,16 +4380,16 @@ await test("bundle: pins header icons — sort toggle (123 / L/R) + Remap/EP ico
   const ch592 = canonicalizeState(structuredClone(byPart("CH592F")));
   assert.deepEqual(seq(ch592), { L: [22,23,24,25,26,27,28,1,2,3,4,5,6,7],
     R: [21,20,19,18,17,16,15,14,13,12,11,10,9,8] },
-    "L/R (CH592F): band order — Left 22-28 then 1-7, Right mirrored");
+    "Sides (CH592F): band order — Left 22-28 then 1-7, Right mirrored");
   const lm358 = canonicalizeState(structuredClone(byPart("LM358")));
   assert.deepEqual(seq(lm358), { L: [1,2,3,4], R: [8,7,6,5] },
-    "L/R (LM358): Left 1-4, Right mirrored 8-5");
+    "Sides (LM358): Left 1-4, Right mirrored 8-5");
   const pi = canonicalizeState(structuredClone(byPart("Raspberry Pi GPIO Pinout")));
   const piSeq = seq(pi);
   assert.deepEqual(piSeq.L, Array.from({ length: 20 }, (_, i) => 2 * i + 1),
-    "L/R (Pi): odd column ascending");
+    "Sides (Pi): odd column ascending");
   assert.deepEqual(piSeq.R, Array.from({ length: 20 }, (_, i) => 2 * i + 2),
-    "L/R (Pi): even column ascending");
+    "Sides (Pi): even column ascending");
   // Number order = the app's transform over the same groups: merge
   // copies (flatMap) and sort ascending by n. Pin 0 is rendered
   // ahead of the list by buildPins and never joins the sequence.
@@ -4400,7 +4404,7 @@ await test("bundle: pins header icons — sort toggle (123 / L/R) + Remap/EP ico
     assert.deepEqual(seq(st), before,
       "non-mutation: the band order survives the merge+sort");
   }
-  // rightOrder applies only in L/R: the flip lives in the grouped
+  // rightOrder applies only in Sides order: the flip lives in the grouped
   // branch of displayGroups; the Number branch never consults it.
   assert(app.includes("function displayGroups()") &&
     app.includes('return pinGroups().map(g => g.key !== "R" || !rightDisplayFlipped(g.pins)'),
@@ -4654,19 +4658,27 @@ await test("rollout: EP placement — band end on a pinned side, centred on a pi
   assert(Math.abs(+qBand[1] + +qBand[3] / 2 - +qCx[1]) < 1, "CH592F default: strip centred on the pin-0 connector");
   const [qvx, , qvw] = vb(qSvg);
   assert(+qCx[1] > qvx + qvw / 2, "CH592F default: EP at the band's end (right of centre)");
-  // With an explicit { left, right } selection the bottom
-  // carries NO pins again -> the classic pin-0 band stays
-  // CENTRED (the pre-ruling default's branch, now the stored
-  // selection's).
+  // With an explicit { left, right } selection on a KNOWN
+  // package, Mingjie's 2026-12-24 (00:51) ruling applies: the
+  // bottom side carries pins, so it cannot be deselected — the
+  // state renders exactly the all-bands default and the EP
+  // takes the pinned-side branch. (The centred branch below is
+  // now exercised on an IMAGE part, where deselecting a pinned
+  // side remains the user's freedom.)
   const q2raw = structuredClone(byPart("CH592F")); q2raw.sides = ["left", "right"];
   const q2 = canonicalizeState(q2raw);
   assert.deepEqual(q2.sides, ["left", "right"], "CH592F explicit {L,R} stored");
   const q2Svg = renderSVG(q2);
-  assert(!q2Svg.includes('data-pin0-vert="1"'), "CH592F {L,R}: no vertical EP (bottom side pin-less)");
-  const band = q2Svg.match(/<rect data-pin0-band="1" x="([\d.]+)" y="([\d.]+)" width="([\d.]+)"/);
-  assert(band, "CH592F {L,R}: centred pin-0 band present");
-  const [q2vx, , q2vw] = vb(q2Svg);
-  assert(Math.abs(+band[1] + +band[3] / 2 - (q2vx + q2vw / 2)) < 1, "CH592F {L,R}: pin-0 band centred on the chart");
+  assert.equal(q2Svg, qSvg, "CH592F {L,R}: renders the all-bands chart (pinned sides locked on)");
+  assert(q2Svg.includes('data-pin0-vert="1"'), "CH592F {L,R}: EP vertical strip (bottom pinned in effect)");
+  const e2raw = structuredClone(byPart("ESP32-WROOM-32")); e2raw.sides = ["left", "right"];
+  const e2 = canonicalizeState(e2raw);
+  const e2Svg = renderSVG(e2);
+  assert(!e2Svg.includes('data-pin0-vert="1"'), "ESP32 {L,R}: no vertical EP (bottom deselected — image freedom)");
+  const band = e2Svg.match(/<rect data-pin0-band="1" x="([\d.]+)" y="([\d.]+)" width="([\d.]+)"/);
+  assert(band, "ESP32 {L,R}: centred pin-0 band present");
+  const [e2vx, , e2vw] = vb(e2Svg);
+  assert(Math.abs(+band[1] + +band[3] / 2 - (e2vx + e2vw / 2)) < 1, "ESP32 {L,R}: pin-0 band centred on the chart");
 });
 
 await test("rollout: one-sided body alignment — no space kept, body packs to the populated side", () => {
@@ -4676,9 +4688,13 @@ await test("rollout: one-sided body alignment — no space kept, body packs to t
   // side margin (50) inside the crop; {Left} mirrors; {L,R}
   // stays centred.
   const usbPins = Array.from({ length: 16 }, (_, i) => ({ n: i + 1, rows: [[{ label: "P" + (i + 1), cat: "Power" }]] }));
+  // The assignment spans both edges (the one-sided cases below
+  // fan it onto the single selected side); the pinned behaviour
+  // is the SELECTION-driven packing, not the assignment.
   const usb = sides => canonicalizeState({ part: "USB-C 16P", pkg: "Custom",
     pkgCustom: { pins: 16, bodyW: 7.4, bodyL: 8.9, span: 7.4, pitch: 0.5, lead: 0.3, type: "IMG",
-      sidePins4: { right: Array.from({ length: 16 }, (_, i) => i + 1) } },
+      sidePins4: { left: Array.from({ length: 8 }, (_, i) => i + 1),
+                   right: Array.from({ length: 8 }, (_, i) => 16 - i) } },
     pins: usbPins, sets: [], sides });
   const areaOf = svg => { const a = svg.match(/<rect x="(-?[\d.]+)" y="(-?[\d.]+)" width="(1243\.2)" height="([\d.]+)"/); return { x: +a[1], w: +a[3] }; };
   const rSvg = renderSVG(usb(["right"])), [rvx, , rvw] = vb(rSvg), rArea = areaOf(rSvg);
@@ -4753,14 +4769,17 @@ await test("rollout: square-default gaps + all-4 fanout is crossing-free", () =>
   assert.equal(cross, 0, "all-4 square fanout: no leader crossings");
 });
 
-await test("quad default (Mingjie ruling): all four sides, straight leaders; explicit {L,R} honoured", () => {
+await test("quad default (Mingjie ruling): all four sides, straight leaders; pinned sides locked on", () => {
   // Mingjie, on the rollout STM32 screenshot: "it's not 4
   // sides... If it's 4 sides, you should not use 45 degree line,
   // all lines should be straight." A quad in the SQUARE family
   // now defaults to ALL FOUR sides — the true 4-side pinout.
   // The diamond family is untouched (odd steps still force
-  // { left, right }), and a stored selection is honoured as
-  // stored, { left, right } included.
+  // { left, right }). A stored selection is kept as stored —
+  // but since the 2026-12-24 (00:51) ruling a KNOWN package
+  // cannot deselect a side it has pins on, so an explicit
+  // { left, right } on a catalogue quad renders the all-bands
+  // chart (the fanout view survives on image parts only).
   const leaderSegs = svg => {
     const re = /<polyline points="([\d.,\s-]+)" fill="none" stroke="[^"]*" stroke-width="2\.5"\/>/g;
     const segs = []; let m;
@@ -4807,13 +4826,14 @@ await test("quad default (Mingjie ruling): all four sides, straight leaders; exp
     const bands = editorBands(def);
     assert(bands && ["top", "left", "right", "bottom"].every(k => bands[k].length > 0),
       name + ": editor groups all four bands at first load");
-    // The explicit { left, right } selection is honoured as
-    // stored: the fanout view remains the user's choice.
+    // The explicit { left, right } selection is kept as
+    // stored, but the pinned sides are locked on in effect
+    // (00:51 ruling): the render is the all-bands chart.
     const lrRaw = structuredClone(raw); lrRaw.sides = ["left", "right"];
     const lr = canonicalizeState(lrRaw);
     assert.deepEqual(lr.sides, ["left", "right"], name + ": explicit {L,R} stored");
-    const lrSegs = leaderSegs(renderSVG(lr));
-    assert(crossings(lrSegs) > 0, name + ": explicit {L,R} still renders the fanout");
+    assert.equal(renderSVG(lr), svg, name + ": explicit {L,R} renders the all-bands chart (pinned sides locked on)");
+    assert.equal(crossings(leaderSegs(renderSVG(lr))), 0, name + ": no fanout crossings under the lock");
     // The diamond family is untouched: an odd step still forces
     // the two-band path.
     const dia = canonicalizeState(structuredClone(raw)); dia.orient = 3;
@@ -4997,6 +5017,178 @@ await test("pin numbers: one Layout toggle, the segmented control is gone (Mingj
     "syncLayoutChart syncs the Pin Numbers switch");
   assert(!app.includes("syncPinNumsSeg") && !app.includes("data-pin-nums"),
     "segmented-control wiring removed from app.js");
+});
+
+await test("bundle: unified side model — one four-side assignment for every package (2026-12-24)", async () => {
+  const app = fs.readFileSync(new URL("../js/app.js", import.meta.url), "utf8");
+  const html = fs.readFileSync(new URL("../index.html", import.meta.url), "utf8");
+  // (1) physicalBands is TOTAL: every library part and every
+  // catalogue package has a four-side assignment placing each
+  // numbered pin exactly once (the model no longer returns null
+  // for default-split or header parts).
+  const checkTotal = (st, label) => {
+    const numbered = activePins(st).filter(p => p.n !== 0);
+    const bands = physicalBands(pkgOf(st), numbered);
+    assert(bands, `${label}: physicalBands non-null`);
+    const placed = SIDE_KEYS.flatMap(k => bands[k])
+      .map(p => (typeof p === "object" ? p.n : p)).sort((a, b) => a - b);
+    assert.deepEqual(placed,
+      numbered.map(p => p.n).slice().sort((a, b) => a - b),
+      `${label}: every numbered pin placed exactly once`);
+  };
+  for (const st of CATALOGUE) checkTotal(st, st.part);
+  for (const p of PACKAGES) {
+    checkTotal(canonicalizeState({ part: p.id, pkg: p.id,
+      pins: Array.from({ length: p.pins }, (_, i) => ({ n: i + 1, rows: [[{ label: "P" + (i + 1), cat: "GPIO" }]] })) }), p.id);
+  }
+  checkTotal(canonicalizeState({ part: "HDR", pkg: "Custom",
+    pkgCustom: { pins: 20, bodyW: 25, bodyL: 6, span: 25, pitch: 2.54, lead: 0.64, type: "HDR",
+      header: { rows: 2, positions: 10, pitch: 2.54, kind: "header", numbering: "odd-even",
+        head: 2.5, slot: 0, stripW: 5, stripH: 8.5, post: 6, socketH: 0, rowSpacing: 2.54, pin1: true } },
+    pins: Array.from({ length: 20 }, (_, i) => ({ n: i + 1, rows: [[{ label: "P" + (i + 1), cat: "GPIO" }]] })) }), "HDR 2x10");
+  // (2) Migration: the legacy two-side pkgCustom.sidePins
+  // canonicalizes to sidePins4 (top/bottom empty) — the identical
+  // assignment, the identical chart — from JSON and from an
+  // old-form share-link tuple alike.
+  const legacy = { part: "LEGACY", pkg: "Custom",
+    pkgCustom: { pins: 8, bodyW: 20, bodyL: 30, span: 20, pitch: 2.54, lead: 0.3, type: "IMG",
+      sidePins: [[1, 2, 3, 4], [8, 7, 6, 5]] },
+    pins: Array.from({ length: 8 }, (_, i) => ({ n: i + 1, rows: [[{ label: "P" + (i + 1), cat: "GPIO" }]] })) };
+  const migrated = canonicalizeState(structuredClone(legacy));
+  assert.deepEqual(migrated.pkgCustom.sidePins4,
+    { top: [], left: [1, 2, 3, 4], right: [8, 7, 6, 5], bottom: [] },
+    "sidePins canonicalizes to sidePins4, top/bottom empty");
+  assert(!("sidePins" in migrated.pkgCustom), "legacy key dropped by canonicalize");
+  const direct = canonicalizeState({ ...structuredClone(legacy),
+    pkgCustom: { ...structuredClone(legacy.pkgCustom), sidePins: undefined,
+      sidePins4: { top: [], left: [1, 2, 3, 4], right: [8, 7, 6, 5], bottom: [] } } });
+  assert.equal(renderSVG(migrated), renderSVG(direct),
+    "legacy and unified forms render the identical chart");
+  const tuple = pack(migrated); const inner = tuple[9];
+  inner[9] = [[1, 2, 3, 4], [8, 7, 6, 5]]; inner.length = 10;
+  const fromOldLink = unpack(tuple);
+  assert.deepEqual(fromOldLink.pkgCustom.sidePins4, migrated.pkgCustom.sidePins4,
+    "old-form link tuple decodes to the identical assignment");
+  assert.equal(renderSVG(fromOldLink), renderSVG(migrated), "old link renders identically");
+  // (3) Every library part's assignment survives a share-link
+  // round-trip unchanged (the migration is pinned per part).
+  for (const st of CATALOGUE) {
+    const back = await decodeState(await encodeState(st));
+    assert.deepEqual(physicalBands(pkgOf(back), activePins(back)),
+      physicalBands(pkgOf(st), activePins(st)),
+      `${st.part}: link round-trip keeps the assignment`);
+  }
+  // (4) The Pico's debug header: bottom-side pins 41-43 in board
+  // order (SWCLK, GND, SWDIO), unnumbered — the official pinout
+  // designates them by name only, outside the 1-40 castellated
+  // numbering, so their display numbers are blank.
+  const pico = byPart("Raspberry Pi Pico");
+  assert.deepEqual(pico.pkgCustom.sidePins4.bottom, [41, 42, 43], "pico: debug pins on the bottom side");
+  assert.deepEqual(pico.pkgCustom.sidePins4.left, Array.from({ length: 20 }, (_, i) => i + 1), "pico: left 1-20 unchanged");
+  assert.deepEqual(pico.pkgCustom.sidePins4.right, Array.from({ length: 20 }, (_, i) => 40 - i), "pico: right 40-21 unchanged");
+  assert.equal(pico.pkgCustom.pins, 43, "pico: pin ceiling covers the debug pins");
+  assert.deepEqual(pico.pins.filter(p => p.n >= 41).map(p => [p.n, p.rows[0][0].label, p.num]),
+    [[41, "SWCLK", ""], [42, "GND", ""], [43, "SWDIO", ""]],
+    "pico: debug pins named, unnumbered, in board order");
+  assert.deepEqual(pico.sides, ["left", "right", "bottom"], "pico: stored selection includes bottom");
+  assert.deepEqual(editorBands(pico).bottom.map(p => p.n), [41, 42, 43], "pico: editor bottom group = debug pins");
+  const picoSvg = renderSVG(pico);
+  for (const lbl of ["SWCLK", "GND", "SWDIO"]) assert(picoSvg.includes(lbl), `pico: chart shows ${lbl}`);
+  // (5) sideOrder4 is a chart-frame assignment override,
+  // honoured where the band path is in play. At a DIP's default
+  // pose (the two-band world) it would name a side the part
+  // does not have, so it is ignored there; on a quad part it
+  // wins outright. And a DIP turned to 0° presents its own two
+  // sides on the chart's top/bottom bands (sides live in the
+  // part's frame; rotation maps them).
+  const lm = byPart("LM358");
+  const moved = canonicalizeState({ ...structuredClone(lm),
+    sideOrder4: { top: [1], left: [2, 3, 4], right: [8, 7, 6, 5], bottom: [] } });
+  assert.equal(chartBands(pkgOf(moved), activePins(moved), moved), null,
+    "sideOrder4 ignored at a DIP's default two-band pose");
+  const turned = canonicalizeState({ ...structuredClone(lm), orient: 0 });
+  const tb = editorBands(turned);
+  assert(tb && tb.top.length === 4 && tb.bottom.length === 4 &&
+    !tb.left.length && !tb.right.length,
+    "DIP at 0°: editor bands are its two sides, on chart top/bottom");
+  const ch592 = byPart("CH592F");
+  const phys = physicalBands(pkgOf(ch592),
+    activePins(ch592).filter(p => p.n !== 0));
+  const so4 = { top: [phys.left[0].n], left: phys.left.slice(1).map(p => p.n),
+    right: phys.right.map(p => p.n), bottom: phys.bottom.map(p => p.n) };
+  const qmoved = canonicalizeState({ ...structuredClone(ch592), sideOrder4: so4 });
+  assert.deepEqual(chartBands(pkgOf(qmoved), activePins(qmoved), qmoved).top.map(p => p.n),
+    so4.top, "sideOrder4 honoured on a quad part");
+  // (6) The two-band projection of a four-side part is its own
+  // left/right lists, not the numeric default split.
+  const esp = byPart("ESP32-WROOM-32");
+  const espSides = chartSides(pkgOf(esp), activePins(esp));
+  assert.deepEqual({ left: espSides.left.map(p => p.n), right: espSides.right.map(p => p.n) },
+    { left: Array.from({ length: 14 }, (_, i) => i + 1),
+      right: Array.from({ length: 14 }, (_, i) => 38 - i) },
+    "chartSides projects sidePins4 left/right as stored");
+  // (8) A Custom DIP is dual-inline by definition (2026-12-24
+  // reversal): exactly two sides everywhere. A stored four-side
+  // assignment for it canonicalizes away — the top/bottom lists
+  // empty out, their pins stay unplaced — and no editor path
+  // can assign a pin to a third side: the physical assignment
+  // has exactly two sides and the chart draws no pin elsewhere.
+  const cdip = canonicalizeState({ part: "CDIP", pkg: "Custom",
+    pkgCustom: { pins: 16, bodyW: 10, bodyL: 20, span: 7.62, pitch: 2.54, lead: 0.46, type: "DIP",
+      sidePins4: { top: [1, 2], left: [3, 4, 5, 6], right: [16, 15, 14, 13], bottom: [12, 11, 10, 9, 8, 7] } },
+    pins: Array.from({ length: 16 }, (_, i) => ({ n: i + 1, rows: [[{ label: "P" + (i + 1), cat: "GPIO" }]] })),
+    sides: ["top", "left", "right", "bottom"] });
+  assert.deepEqual(cdip.pkgCustom.sidePins4.top, [], "custom DIP: stored top assignment emptied");
+  assert.deepEqual(cdip.pkgCustom.sidePins4.bottom, [], "custom DIP: stored bottom assignment emptied");
+  assert.deepEqual(cdip.pkgCustom.sidePins4.left, [3, 4, 5, 6], "custom DIP: left assignment kept");
+  assert.deepEqual(cdip.pkgCustom.sidePins4.right, [16, 15, 14, 13], "custom DIP: right assignment kept");
+  const cdipPhys = physicalBands(pkgOf(cdip), activePins(cdip));
+  assert.deepEqual([cdipPhys.top.length, cdipPhys.bottom.length], [0, 0],
+    "custom DIP: physical assignment has exactly two sides");
+  const cdipSvg = renderSVG(cdip);
+  assert(cdipSvg.startsWith("<svg") && !cdipSvg.includes("NaN"), "custom DIP: renders clean");
+  assert(!cdipSvg.includes(">P1<") && !cdipSvg.includes(">P12<"),
+    "custom DIP: pins from the emptied sides are not charted");
+  assert(cdipSvg.includes(">P3<") && cdipSvg.includes(">P16<"),
+    "custom DIP: its two sides chart normally");
+  // (9) A known package cannot turn off a side it has pins on
+  // (Mingjie's ruling, 2026-12-24 00:51): for non-image
+  // packages the effective selection always includes every
+  // pinned chart side — a legacy deselected state migrates in
+  // effect to all pinned sides selected and renders the
+  // all-bands chart, never the diagonal fanout. Image parts
+  // keep the freedom.
+  const stm = byPart("STM32F103C8T6");
+  const stmDesel = canonicalizeState({ ...structuredClone(stm), sides: ["left", "right"] });
+  assert.deepEqual([...selSidesOf(stmDesel, pkgOf(stmDesel))].sort(),
+    ["bottom", "left", "right", "top"],
+    "STM32 with top/bottom deselected: pinned sides are selected in effect");
+  assert.equal(renderSVG(stmDesel), renderSVG(stm),
+    "legacy deselected STM32 renders the all-bands chart, byte-identical");
+  const lmDesel = canonicalizeState({ ...structuredClone(lm), sides: ["left"] });
+  assert.deepEqual([...selSidesOf(lmDesel, pkgOf(lmDesel))].sort(), ["left", "right"],
+    "DIP with one side deselected: the pinned side is selected in effect");
+  const picoDesel = canonicalizeState({ ...structuredClone(pico), sides: ["left", "right"] });
+  assert.deepEqual([...selSidesOf(picoDesel, pkgOf(picoDesel))].sort(), ["left", "right"],
+    "Pico (image): bottom stays deselected — the image-only freedom");
+  assert(app.includes("(pinned && pinned.has(key));"),
+    "Sides & Orientation disables the toggle of a pinned side on known packages");
+  // (7) Editor wiring (source guards): the Sides & Orientation
+  // row shows for every part; editability is the IMG / own-Custom
+  // rule; add/remove pin helpers exist; the old hidden-row gating
+  // is gone.
+  assert(app.includes('$("sidesLab").textContent = "Sides & Orientation";') &&
+    html.includes('id="sidesLab">Sides &amp; Orientation</span>'),
+    "one row name for every package: Sides & Orientation");
+  assert(!app.includes("(!pkg?.header && !pkg?.img)"), "no metadata-gated hidden Sides row");
+  assert(app.includes('state.pkgCustom.type === "IMG"') &&
+    app.includes("function addPinToSide(key)") &&
+    app.includes("function removePin(pin)") &&
+    app.includes("if (dragGrp !== cardGrp && !assignmentEditable()) return;"),
+    "assignment editability: IMG + own Custom editable, catalogue fixed");
+  assert(app.includes('new Set(o.k % 2 ? ["top", "bottom"] : ["left", "right"])') &&
+    app.includes("(offered && !offered.has(key)) ||"),
+    "Sides & Orientation offers exactly the part's own sides, rotated into chart position");
 });
 
 console.log(`\n${passed} passed, ${failed} failed`);

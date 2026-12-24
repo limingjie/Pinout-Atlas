@@ -301,25 +301,30 @@ export function canonicalizeState(input) {
       pkgCustom = { pins: c.pins, bodyW: c.bodyW, bodyL: c.bodyL, span: c.span,
         pitch: c.pitch, lead: c.lead, type,
         auto: CUSTOM_AUTO_KEYS.filter(k => Array.isArray(auto) && auto.includes(k)) };
-      // Optional explicit side assignment for board-style custom
-      // parts (unified side model): sidePins = [[left pins in chart
-      // order], [right pins in chart order]]; offsets come from pin
-      // gaps, never from per-package slot behaviour.
+      // The ONE side assignment for custom parts (2026-12-24
+      // unification): pkgCustom.sidePins4 below. The legacy
+      // two-side form sidePins = [[left pins in chart order],
+      // [right pins in chart order]] is still accepted on read
+      // (old JSON files and share links) and canonicalizes into
+      // sidePins4 with top/bottom empty — the identical
+      // assignment, never a different model.
       if (c.sidePins != null) {
         if (!Array.isArray(c.sidePins) || c.sidePins.length !== 2 ||
             c.sidePins.some(s => !Array.isArray(s) ||
               s.some(n => !Number.isInteger(n) || n < 1 || n > c.pins)))
           errs.push('"pkgCustom.sidePins" must be [[left pin numbers], [right pin numbers]] within the pin count.');
-        else pkgCustom.sidePins = c.sidePins.map(s => [...s]);
+        else pkgCustom.sidePins4 = { top: [], left: [...c.sidePins[0]],
+          right: [...c.sidePins[1]], bottom: [] };
       }
       // Four-side physical assignment (2026-12-23 design v2):
       // sidePins4 = { top, left, right, bottom } pin numbers in
       // band reading order (left/right top->bottom, top/bottom
-      // left->right) for parts whose pins sit on three or four
-      // sides (modules, boards). Mutually exclusive with sidePins;
-      // each pin at most once across the four sides; unlisted pins
-      // stay unplaced (they surface in the editor's ungrouped
-      // trailing group), mirroring sidePins.
+      // left->right) for parts whose pins sit on any side
+      // (modules, boards, two-side parts included — their top and
+      // bottom lists are simply empty). Mutually exclusive with
+      // the legacy sidePins; each pin at most once across the
+      // four sides; unlisted pins stay unplaced (they surface in
+      // the editor's ungrouped trailing group).
       if (c.sidePins4 != null) {
         const b = c.sidePins4, keys = ["top", "left", "right", "bottom"];
         if (c.sidePins != null)
@@ -642,6 +647,26 @@ export function canonicalizeState(input) {
       sideOrder = [ [...so[0]], [...so[1]] ];
   }
 
+  // Side capability belongs to the package STYLE, not to the
+  // data (2026-12-24): DIP means dual-inline — exactly two
+  // sides — for a Custom part as much as for a catalogue one.
+  // A style with no top/bottom assignment in its own frame
+  // (non-quad, non-IMG; headers are columnar) cannot carry
+  // one: top/bottom lists in a stored sidePins4 empty out
+  // (their pins stay unplaced, visible in the editor's
+  // ungrouped group), so no file or link can put a pin on a
+  // side the style does not have. (sideOrder4 is a CHART-frame
+  // override — at 0° a DIP's own two sides sit on the chart's
+  // top/bottom — so it is kept here and honoured by chartBands
+  // exactly where the band path is in play.) IMG parts are the
+  // exception — an image board's sides are the user's to
+  // define — and quad styles keep all four.
+  const styleHasFourSides = isQuadPkg(input.pkg, pkgCustom) ||
+    (pkgCustom != null && pkgCustom.type === "IMG");
+  if (!styleHasFourSides && pkgCustom && pkgCustom.sidePins4) {
+    pkgCustom.sidePins4.top = [];
+    pkgCustom.sidePins4.bottom = [];
+  }
   // Four-band override (Pins editor drags under a non-{L,R} side
   // selection): { top, left, right, bottom } pin numbers in band
   // order — the four-band analogue of sideOrder above. Package

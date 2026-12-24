@@ -1210,6 +1210,18 @@ button.tog.autoSw{gap:3px;vertical-align:-5px}
 .pinSideHdr{font-size:11px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;
   color:var(--muted);background:var(--card);
   height:24px;line-height:1;padding:0 8px;display:flex;align-items:center}
+/* Side-group Add-pin button (Custom parts own their pin list):
+   a quiet square at the header's right edge; when the Right
+   header also carries the order control, the two cluster. */
+.pinSideHdr .pinSideAdd{margin-left:auto;width:20px;height:20px;padding:0;
+  border:none;background:transparent;color:var(--muted);border-radius:5px;
+  display:inline-grid;place-items:center;font-size:14px;line-height:1;cursor:pointer}
+.pinSideHdr .pinSideAdd:hover{background:var(--hover);color:var(--ink)}
+.pinSideHdr .pinSideAdd + .rightOrderCtl{margin-left:6px}
+/* Drop zone under a selected side group that carries no pins:
+   same row rhythm as the pin list, muted one-liner. */
+.pinGroupEmpty{font-size:11px;color:var(--muted);padding:7px 8px;
+  border-bottom:1px solid var(--line2)}
 /* (No hover "Gap" insert action: gaps are added from the row's
    Add (+) block popup, Gap type — one entry point, 2026-12-22.) */
 /* Grip handle: the only row-drag source. A centred flex item

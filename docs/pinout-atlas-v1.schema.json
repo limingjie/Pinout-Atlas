@@ -216,7 +216,8 @@
           "type": "number"
         },
         "sidePins": {
-          "description": "Board-style two-side assignment: [left pin numbers in chart order, right pin numbers in chart order].",
+          "description": "LEGACY board-style two-side assignment: [left pin numbers in chart order, right pin numbers in chart order]. Accepted on input only; canonicalizes to sidePins4 with top/bottom empty (the one unified side model). New files write sidePins4 instead.",
+          "deprecated": true,
           "items": {
             "items": { "type": "integer" },
             "type": "array"

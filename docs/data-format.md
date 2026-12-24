@@ -184,7 +184,7 @@ Rules:
   when `"shown"`; the slot's legacy indices 0/2/3 decode as
   `"shown"`, 1 as `"hidden"`).
 - `pkgCustom` is an object only when `pkg` is `"Custom"`, else `null`.
-  Custom types: SOIC/DIP/QFN/SOT/QFP/HDR (pin header/socket: `pkgCustom.header` rows 1/2, positions, pitch, kind header|socket, numbering odd-even|sequential, head/slot/strip dimensions; female = Pin Socket, slot = opening only; 3+ rows not supported) and IMG (image area: `bodyW`/`bodyL`/`pitch` are the board's real dimensions in mm; the chart scales them by ONE factor k (pt per mm) = pair pitch ÷ pitch, so the pitch defines the pin row height and the body area is `bodyL` × k pt tall × `bodyW` × k pt wide with the same k as the rows — `lead`/`span` are ignored and no leads are drawn anywhere; only `pitch` derives via Auto; the body is transparent by default — an IMG part whose input never picked a package colour canonicalizes to `pkgColor: "Transparent"`, an explicit colour is respected); `auto` may list pitch/lead/bodyW/bodyL/span (per-field Auto, custom only). Board-style custom parts may set `pkgCustom.sidePins` = [[left pin numbers in chart order], [right pin numbers in chart order]] — the same unified side model as catalogue packages (catalogue asymmetric packages carry `sidePins` + built-in `pkgGap` rows in js/data.js instead of slot arrays); offsets always come from pin gaps. Four-side custom parts (modules, Image boards) may instead set `pkgCustom.sidePins4` = `{top, left, right, bottom}` pin-number arrays in band reading order — the physical perimeter assignment the four-band chart rotates and fans out from; in the share-link pkgCustom tuple it rides after `sidePins`. Library files add `meta.layer` (Verified/Community), vendor, family; data CC0-1.0.
+  Custom types: SOIC/DIP/QFN/SOT/QFP/HDR (pin header/socket: `pkgCustom.header` rows 1/2, positions, pitch, kind header|socket, numbering odd-even|sequential, head/slot/strip dimensions; female = Pin Socket, slot = opening only; 3+ rows not supported) and IMG (image area: `bodyW`/`bodyL`/`pitch` are the board's real dimensions in mm; the chart scales them by ONE factor k (pt per mm) = pair pitch ÷ pitch, so the pitch defines the pin row height and the body area is `bodyL` × k pt tall × `bodyW` × k pt wide with the same k as the rows — `lead`/`span` are ignored and no leads are drawn anywhere; only `pitch` derives via Auto; the body is transparent by default — an IMG part whose input never picked a package colour canonicalizes to `pkgColor: "Transparent"`, an explicit colour is respected); `auto` may list pitch/lead/bodyW/bodyL/span (per-field Auto, custom only). There is ONE side model for every package (2026-12-24): a four-side pin assignment. Board-style custom parts set `pkgCustom.sidePins4` = `{top, left, right, bottom}` pin-number arrays in band reading order — the physical perimeter assignment the chart rotates and fans out from; two-side boards simply leave top/bottom empty. The legacy two-side form `pkgCustom.sidePins` = [[left pin numbers in chart order], [right pin numbers in chart order]] is still accepted on input and canonicalizes to `sidePins4` with top/bottom empty — the identical assignment; new files never write it. (Catalogue asymmetric packages carry `sidePins` + built-in `pkgGap` rows in js/data.js as their package definition, which the same model reads; offsets always come from pin gaps.) In the share-link pkgCustom tuple, `sidePins4` rides after the legacy `sidePins` slot. Library files add `meta.layer` (Verified/Community), vendor, family; data CC0-1.0.
   `footW: null` and `fontSizes.silk: null` mean auto.
 - Blocks are exactly one of function `{label, cat, kind?}` (`kind:"r"`
   = remapping), badge `{badge, cat}`, comment `{comment}`, spacer
@@ -281,12 +281,14 @@ Rules:
   appear at most once across both sides. Share links carry it in
   codec slot 16.
 - `sideOrder4` (optional, top level): `{top, left, right, bottom}`
-  pin-number arrays — the row-drag order override for the four
-  chart bands of a four-side package (the square/diamond band
-  model). Written by the Pins editor's band drags; changing the
-  side selection or the orientation clears it. Share links carry
-  it in codec slot 23 as positional [top, left, right, bottom]
-  arrays.
+  pin-number arrays — the user's four-side assignment override,
+  on any package whose assignment is theirs to edit (Image
+  packages and their own Custom parts): a stored `sideOrder4` IS
+  the assignment — numbered pins it does not list are unplaced.
+  Written by the Pins editor's band drags and side-group pin
+  adds; changing the side selection or the orientation clears
+  it. Share links carry it in codec slot 23 as positional
+  [top, left, right, bottom] arrays.
 - `sides` (optional, top level): the selected chart sides, a
   subset of `["top", "left", "right", "bottom"]` in that canonical
   order. Pins on a deselected side fan out into the next selected

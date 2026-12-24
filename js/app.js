@@ -1,4 +1,4 @@
-import { PACKAGES, pkgById, epOf, DEFAULT_SETS, blankPart, activePins, pkgPinCount, pinHasContent, gapMM, gapKFor, pitchMmOf, effectiveRightOrder, chartSides, selSidesOf, defaultSidesOf, SIDE_KEYS, orientOf, orientDefault, bodyDimsOf } from "./data.js";
+import { PACKAGES, pkgById, epOf, DEFAULT_SETS, blankPart, activePins, pkgPinCount, pinHasContent, gapMM, gapKFor, pitchMmOf, effectiveRightOrder, chartSides, selSidesOf, defaultSidesOf, SIDE_KEYS, orientOf, orientDefault, bodyDimsOf, physicalBands, rotateSides } from "./data.js";
 import { renderSVG, renderPackagePreview, editorSides, editorBands, pkgOf, LEAD_COLORS, PKG_COLORS, MARKING_COLORS } from "./render.js";
 import { encodeState, decodeState } from "./codec.js";
 import { canonicalizeState, jsonV1Text, parseJsonV1, migrateLegacyState, DEFAULT_SPACING, headerPreset, parseNumText, fmtNum, stepNumText, CUSTOM_AUTO_KEYS } from "./format.js";
@@ -399,10 +399,14 @@ function syncRemapControl() {
 //   2-side IC's classic pose reads 90°. Odd quad steps are the
 //   DIAMOND family (sides forced { left, right } — the T/B edges
 //   disable); even steps are the SQUARE family, selection live.
-// - 4-sided ICs and modules (pkgCustom.sidePins4): the degree list
-//   tied to the LRTB selector.
-// - Other ICs: NO selector (sides fixed { left, right }) — the
-//   degree list only; the row is labelled Orientation.
+// - EVERY package (2026-12-24 unification, Mingjie: side
+//   behaviour is the user's decision in the editor, never
+//   metadata the user cannot edit): the LRTB selector and the
+//   degree list show for every part — ICs, headers, Custom and
+//   Image parts alike. Which sides carry pins is chosen here and
+//   in the Pins editor, not by the package data.
+// - Headers have no orientation (orientOf fixes k = 0), so the
+//   degree list hides for them; the selector still shows.
 // - 1-row header: the selector in single-choice mode (exactly one
 //   of Left/Right; T/B disabled); no degree list.
 // Toggling an edge writes state.sides (canonical order; the
@@ -417,13 +421,10 @@ function syncSidesRow() {
   const pkg = pkgOf(state);
   const o = orientOf(pkg, state);
   const hdr1 = pkg?.header?.rows === 1;
-  const capable = pkg?.sides === 4 || !!state.pkgCustom?.sidePins4;
-  const showRow = capable || hdr1 || (!pkg?.header && !pkg?.img);
-  row.hidden = !showRow;
-  if (!showRow) return;
+  row.hidden = false;
   const degSel = $("orientSel");
-  degSel.hidden = hdr1;
-  if (!hdr1) { // the degree list for the package class
+  degSel.hidden = !!pkg?.header;
+  if (!pkg?.header) { // the degree list for the package class
     const dims = bodyDimsOf(pkg);
     const steps = o.quad
       ? (dims && dims[0] !== dims[1] ? [0, 2, 4, 6] : [0, 1, 2, 3, 4, 5, 6, 7])
@@ -436,26 +437,46 @@ function syncSidesRow() {
     }
     degSel.value = String(o.steps);
   }
-  $("sideSel").hidden = !(capable || hdr1);
-  $("sidesLab").textContent = capable || hdr1 ? "Sides" : "Orientation";
+  $("sideSel").hidden = false;
+  $("sidesLab").textContent = "Sides & Orientation";
   const cap = k => k[0].toUpperCase() + k.slice(1);
-  if (capable || hdr1) {
-    const eff = o.family === "diamond"
-      ? new Set(["left", "right"]) : selSidesOf(state, pkg);
-    row.querySelectorAll(".sideEdge").forEach(b => {
-      const key = b.dataset.side, on = eff.has(key);
-      b.classList.toggle("on", on);
-      b.setAttribute("aria-pressed", String(on));
-      b.disabled = o.family === "diamond" ||
-        (hdr1 && key !== "left" && key !== "right");
-    });
-    $("sideSelText").textContent = o.family === "diamond"
-      ? "Left + Right"
-      : hdr1 ? `${eff.has("left") ? "Left" : "Right"} only`
-      : SIDE_KEYS.filter(k => eff.has(k)).map(cap).join(" + ");
-  } else {
-    $("sideSelText").textContent = "";
-  }
+  const eff = o.family === "diamond"
+    ? new Set(["left", "right"]) : selSidesOf(state, pkg);
+  // Offered sides (2026-12-24 framing): sides live in the part's
+  // own frame and rotation maps them to chart sides, so a
+  // two-side style offers exactly its inline pair, wherever the
+  // current orientation puts it — 90°/270°: Left + Right;
+  // 0°/180°: Top + Bottom — never a phantom side. Quad styles
+  // and image parts offer all four (an image part's sides are
+  // the user's to define). selSidesOf applies the same clamp,
+  // so the toggles' on/off state never names a phantom either.
+  const offered = pkg && pkg.sides !== 4 && !pkg.img
+    ? new Set(o.k % 2 ? ["top", "bottom"] : ["left", "right"]) : null;
+  // Locked-on sides (Mingjie's ruling, 2026-12-24 00:51): on a
+  // non-image package, a side carrying pins at the current
+  // orientation cannot be deselected — its toggle is disabled
+  // ON (selSidesOf applies the same rule to the selection
+  // itself, so no stored state enters the deselected-side
+  // fanout either). Image parts keep every toggle live.
+  const pinned = (() => {
+    if (!pkg || pkg.img) return null;
+    const phys = physicalBands(pkg, activePins(state));
+    const chart = o.k ? rotateSides(phys, o.k) : phys;
+    return new Set(SIDE_KEYS.filter(k => chart[k].length));
+  })();
+  row.querySelectorAll(".sideEdge").forEach(b => {
+    const key = b.dataset.side, on = eff.has(key);
+    b.classList.toggle("on", on);
+    b.setAttribute("aria-pressed", String(on));
+    b.disabled = o.family === "diamond" ||
+      (hdr1 && key !== "left" && key !== "right") ||
+      (offered && !offered.has(key)) ||
+      (pinned && pinned.has(key));
+  });
+  $("sideSelText").textContent = o.family === "diamond"
+    ? "Left + Right"
+    : hdr1 ? `${eff.has("left") ? "Left" : "Right"} only`
+    : SIDE_KEYS.filter(k => eff.has(k)).map(cap).join(" + ");
 }
 // Rotation fix (L=W rule): a live body edit that makes a quad
 // part rectangular migrates a stored diamond step DOWN to the
@@ -1730,21 +1751,36 @@ function moveBlock(fromPin, fromRi, fromCi, toPin, toRi, toCi) {
 // trailing group.
 function pinGroups() {
   const numbered = state.pins.filter(p => p.n !== 0);
-  // Four-side parts (a side selection other than { Left, Right }):
-  // the editor groups by the chart's effective bands — Top, Left,
+  // Parts on the four-band path (a side selection other than
+  // { Left, Right }, a stored band assignment, a rotation): the
+  // editor groups by the chart's effective bands — Top, Left,
   // Right, Bottom, in that order — with the same rows/gaps/drag
-  // machinery as the two-band path below. Groups exist ONLY for
-  // bands that carry pins (design v2: no blank space — a selected
-  // but pin-less side gets no group, exactly as it gets no band).
+  // machinery as the two-band path below.
   const bands = editorBands(state);
   if (bands) {
     const seen = new Set();
     const once = pins => pins.filter(p => p && !seen.has(p) && seen.add(p));
+    // Groups mirror the sides the part HAS (2026-12-24): a side
+    // with pins always groups; an empty side groups only when it
+    // is selected AND this part's assignment is the user's to
+    // change (an editable part's empty selected side is a place
+    // to drop or add a pin into — a fixed package grows no group
+    // for a side it doesn't have). A deselected side gets no
+    // group — its pins fan into the selected bands. (The chart
+    // keeps the design-v2 rule: a pin-less side allocates no
+    // band there.)
+    const pkg = pkgOf(state);
+    const sel = pkg?.header?.rows === 1
+      ? new Set([Array.isArray(state.sides) && state.sides.length === 1
+          ? state.sides[0] : "right"])
+      : selSidesOf(state, pkg);
+    const keyOf = { top: "T", left: "L", right: "R", bottom: "B" };
     const groups = [{ name: "Top", key: "T", pins: once(bands.top) },
                     { name: "Left", key: "L", pins: once(bands.left) },
                     { name: "Right", key: "R", pins: once(bands.right) },
                     { name: "Bottom", key: "B", pins: once(bands.bottom) }]
-      .filter(g => g.pins.length);
+      .filter(g => g.pins.length || (assignmentEditable() &&
+        sel.has(SIDE_KEYS.find(k => keyOf[k] === g.key))));
     const extra = numbered.filter(p => !seen.has(p));
     if (extra.length) groups.push({ name: null, key: "X", pins: extra });
     return groups;
@@ -1835,8 +1871,24 @@ function displayGroups() {
 // with its card and land on the pin that follows it in the group.
 function pkgDefinedSides() {
   const p = pkgOf(state);
-  return !!(p.sidePins || p.header);
+  return !!(p.sidePins || p.sidePins4 || p.header);
 }
+// Whose pin-to-side assignment the user may edit (2026-12-24,
+// as corrected): IMAGE packages are fully user-controllable —
+// the library's assignment (Pico, ESP32, Arduino) is only the
+// starting default, never a lock — and so is any Custom part
+// the user defined themselves (its file metadata names no
+// vendor; the app itself never sets one). The fixed remainder
+// is the non-image catalogue: defined IC packages and
+// connectors, whose pins are their definition. Fixed parts
+// keep every control (Sides & Orientation toggles, rotation,
+// reorder within a side); only the assignment is locked: no
+// adding or removing pins, no dragging a pin to another side.
+const assignmentEditable = () => {
+  if (state.pkg !== "Custom") return false;
+  if (state.pkgCustom && state.pkgCustom.type === "IMG") return true;
+  return !(state.meta && state.meta.vendor);
+};
 // One gap TOTAL per pin in the editor (gapMM in data.js): a
 // package built-in gap (pkgGap, e.g. SOT-23-3's middle pin) and a
 // user gap present as ONE row showing the total — never a hidden
@@ -2226,57 +2278,174 @@ function armCardDrag(wrap, card, grip) {
     // (sideOrder for package-defined sides, the state.pins split
     // for default parts) — the chart follows the same model.
     if (drag.classList.contains("gapCard") && dragGrp !== cardGrp) return;
+    // Known packages' assignments are fixed (2026-12-24
+    // refinement): a pin row may reorder within its own side
+    // group only — crossing into another group is reserved for
+    // the user's own Custom parts (assignmentEditable).
+    if (dragGrp !== cardGrp && !assignmentEditable()) return;
     e.preventDefault();
     const r = card.getBoundingClientRect();
     const after = (e.clientY - r.top) > r.height / 2;
-    // A pin's gap cards travel WITH it (Item B, 2026-12-23): the
-    // gap sequence is stored on the pin, so the bundle is the pin
-    // card plus its adjacent gap cards — before it in chart order,
-    // after it in a flipped right display (the whole right sequence
-    // is reversed there, gaps included). Moving only the pin card
-    // left its gap behind, and commitRowDrag then landed that gap
-    // on the next pin of the side the pin had left. The bundle
-    // adopts the drop group together, gaps included, so the DOM
-    // commit sees the gap in the pin's new side, directly at its
-    // pin. (Gap cards themselves still drag alone, within their
-    // side — the guard above.)
-    let bundle = [drag];
-    if (!drag.classList.contains("gapCard")) {
-      const gaps = [];
-      let s = drag.previousElementSibling;
-      while (s && s.classList.contains("gapCard") &&
-             s.dataset.gapFor === drag.dataset.n) {
-        gaps.push(s); s = s.previousElementSibling; }
-      s = drag.nextElementSibling;
-      while (s && s.classList.contains("gapCard") &&
-             s.dataset.gapFor === drag.dataset.n) {
-        gaps.push(s); s = s.nextElementSibling; }
-      // Bundle order follows the DESTINATION display convention:
-      // gaps sit before their pin in chart order, but a flipped
-      // right display reverses the whole sequence, gaps included —
-      // there they sit after the pin, in reverse entry order.
-      // Inserting the bundle in source order into a flipped
-      // destination (or vice versa) would flip it once too few
-      // times, and the commit's flip-back would land the gap on
-      // the pin AFTER the dragged one instead of on it.
-      gaps.sort((a, b) => (+a.dataset.gapIdx || 0) - (+b.dataset.gapIdx || 0));
-      const destFlipped = cardGrp === "R" &&
-        rightDisplayFlipped(pinGroups().find(g => g.key === "R")?.pins);
-      bundle = destFlipped ? [drag, ...gaps.reverse()] : [...gaps, drag];
-    }
+    const bundle = dragBundleFor(drag, cardGrp);
     if (bundle.includes(card)) return;
-    if (dragGrp !== cardGrp)
-      for (const el of bundle) el.dataset.group = cardGrp;
-    const ref = after ? card.nextSibling : card;
-    for (const el of bundle) card.parentNode.insertBefore(el, ref);
+    moveDragBundle(drag, bundle, cardGrp, after ? card.nextSibling : card);
   });
+}
+// The drag bundle for a pin card: the card plus its gap cards —
+// a pin's gap cards travel WITH it (Item B, 2026-12-23): the gap
+// sequence is stored on the pin, so the bundle is the pin card
+// plus its adjacent gap cards — before it in chart order, after
+// it in a flipped right display (the whole right sequence is
+// reversed there, gaps included). Moving only the pin card left
+// its gap behind, and commitRowDrag then landed that gap on the
+// next pin of the side the pin had left. The bundle adopts the
+// drop group together, gaps included, so the DOM commit sees the
+// gap in the pin's new side, directly at its pin. (Gap cards
+// themselves still drag alone, within their side.) Bundle order
+// follows the DESTINATION display convention: gaps sit before
+// their pin in chart order, but a flipped right display reverses
+// the whole sequence, gaps included — there they sit after the
+// pin, in reverse entry order. Inserting the bundle in source
+// order into a flipped destination (or vice versa) would flip it
+// once too few times, and the commit's flip-back would land the
+// gap on the pin AFTER the dragged one instead of on it.
+function dragBundleFor(drag, destGrp) {
+  let bundle = [drag];
+  if (!drag.classList.contains("gapCard")) {
+    const gaps = [];
+    let s = drag.previousElementSibling;
+    while (s && s.classList.contains("gapCard") &&
+           s.dataset.gapFor === drag.dataset.n) {
+      gaps.push(s); s = s.previousElementSibling; }
+    s = drag.nextElementSibling;
+    while (s && s.classList.contains("gapCard") &&
+           s.dataset.gapFor === drag.dataset.n) {
+      gaps.push(s); s = s.nextElementSibling; }
+    gaps.sort((a, b) => (+a.dataset.gapIdx || 0) - (+b.dataset.gapIdx || 0));
+    const destFlipped = destGrp === "R" &&
+      rightDisplayFlipped(pinGroups().find(g => g.key === "R")?.pins);
+    bundle = destFlipped ? [drag, ...gaps.reverse()] : [...gaps, drag];
+  }
+  return bundle;
+}
+// Move a drag bundle before refEl (null = the end of the list),
+// adopting destGrp as the group of every element in it.
+function moveDragBundle(drag, bundle, destGrp, refEl) {
+  if (drag.dataset.group !== destGrp)
+    for (const el of bundle) el.dataset.group = destGrp;
+  const parent = (refEl || drag).parentNode;
+  for (const el of bundle)
+    refEl ? parent.insertBefore(el, refEl) : parent.appendChild(el);
+}
+// ---- Pin add / remove (2026-12-24 unification) ----
+// On Custom parts the pin list is the user's own data (the
+// package supplies only a pin-number ceiling), so any side group
+// can grow a pin and any pin can be removed outright — which side
+// carries which pins is the user's decision, made here and with
+// the Sides row and drags, never in package metadata. The new pin
+// takes the next free number and lands at the end of the group it
+// was added from; the assignment write mirrors the drag commits —
+// the four-band assignment (sideOrder4) on the band path, the
+// two-band writes (sideOrder / the state.pins split) on the
+// two-band path. Removing a pin strips its number from every
+// assignment list that names it. Catalogue packages define their
+// pins, so neither action exists there.
+function addPinToSide(key) {
+  if (state.pkg !== "Custom") return;
+  const n = Math.max(0, ...state.pins.map(p => p.n)) + 1;
+  const pin = { n, rows: [[]] };
+  const gnd = state.pins.find(p => p.n === 0);
+  state.pins = [...state.pins.filter(p => p.n !== 0), pin,
+                ...(gnd ? [gnd] : [])];
+  if (state.pkgCustom && n > (state.pkgCustom.pins || 0))
+    state.pkgCustom.pins = n;
+  const name = { T: "top", L: "left", R: "right", B: "bottom" }[key];
+  const strip = arr => arr.filter(m => m !== n);
+  const bands = editorBands(state);
+  if (bands) {
+    const seqs = { top: strip(bands.top.map(p => p.n)),
+      left: strip(bands.left.map(p => p.n)),
+      right: strip(bands.right.map(p => p.n)),
+      bottom: strip(bands.bottom.map(p => p.n)) };
+    seqs[name].push(n); // unplaced pins stay unplaced (not listed)
+    state.sideOrder4 = seqs;
+  } else if (state.sideOrder4) {
+    // Two-band path with a stored band assignment (the chart
+    // honours it): extend the target side in place.
+    const so = { top: strip(state.sideOrder4.top || []),
+      left: strip(state.sideOrder4.left || []),
+      right: strip(state.sideOrder4.right || []),
+      bottom: strip(state.sideOrder4.bottom || []) };
+    so[name].push(n);
+    state.sideOrder4 = so;
+  } else {
+    // Two-band path: the same writes a cross-side drag commit
+    // makes (commitRowDrag) — package-defined sides record a
+    // sideOrder, a quad records it against the perimeter
+    // derivation, the flat model rewrites state.pins and keeps
+    // an unequal split as a sideOrder. Only Left/Right groups
+    // exist on this path, so the target is one of those.
+    const sides2 = editorSides(state);
+    const leftNs = strip(sides2.left.filter(Boolean).map(p => p.n));
+    const rightNs = strip(sides2.right.filter(Boolean).map(p => p.n));
+    (name === "left" ? leftNs : rightNs).push(n);
+    const byN = m => state.pins.find(p => p.n === m);
+    if (pkgDefinedSides()) {
+      state.sideOrder = [leftNs, rightNs];
+    } else if (pkgOf(state)?.sides === 4) {
+      const act = activePins(state).filter(p => p.n !== 0);
+      const dflt = chartSides(pkgOf(state), act);
+      if (leftNs.join() === dflt.left.map(p => p.n).join() &&
+          rightNs.join() === dflt.right.map(p => p.n).join())
+        delete state.sideOrder;
+      else state.sideOrder = [leftNs, rightNs];
+    } else {
+      const numbered = [...leftNs, ...[...rightNs].reverse()]
+        .map(byN).filter(Boolean);
+      const seen = new Set();
+      const uniq = numbered.filter(p => !seen.has(p) && seen.add(p));
+      const inDrag = new Set(uniq.map(p => p.n));
+      const rest = state.pins.filter(p => p.n !== 0 && !inDrag.has(p.n));
+      const pin0 = state.pins.filter(p => p.n === 0);
+      state.pins = [...uniq, ...rest, ...pin0];
+      if (leftNs.length !== Math.ceil((leftNs.length + rightNs.length) / 2))
+        state.sideOrder = [leftNs, rightNs];
+      else delete state.sideOrder;
+    }
+  }
+  buildPins(); render();
+}
+function removePin(pin) {
+  if (state.pkg !== "Custom" || pin.n === 0) return;
+  const n = pin.n;
+  state.pins = state.pins.filter(p => p !== pin);
+  const strip = arr => (arr || []).filter(m => m !== n);
+  if (state.sideOrder) {
+    const so = [strip(state.sideOrder[0]), strip(state.sideOrder[1])];
+    if (so[0].length || so[1].length) state.sideOrder = so;
+    else delete state.sideOrder;
+  }
+  if (state.sideOrder4) {
+    const so = { top: strip(state.sideOrder4.top),
+      left: strip(state.sideOrder4.left),
+      right: strip(state.sideOrder4.right),
+      bottom: strip(state.sideOrder4.bottom) };
+    if (Object.values(so).some(a => a.length)) state.sideOrder4 = so;
+    else delete state.sideOrder4;
+  }
+  if (state.pkgCustom?.sidePins4)
+    for (const k of SIDE_KEYS)
+      state.pkgCustom.sidePins4[k] = strip(state.pkgCustom.sidePins4[k]);
+  if (state.pkgCustom?.sidePins)
+    state.pkgCustom.sidePins = state.pkgCustom.sidePins.map(strip);
+  buildPins(); render();
 }
 function buildPins() {
   pruneEmptyPin0(); // empty Pin 0 + EP off: row hidden/pruned
   const wrap = $("pinBuilder"); wrap.innerHTML = "";
   // Number order (pinSort): every grip in the list is hidden by
   // one CSS rule keyed off this class — a sort is not a sequence,
-  // so the inert greyed grips are pure noise there. L/R mode
+  // so the inert greyed grips are pure noise there. Sides mode
   // removes the class and grips render exactly as before.
   wrap.classList.toggle("pinsNumber", pinSortSorted());
   // Custom display numbers: duplicates allowed but flagged (hint
@@ -2479,13 +2648,48 @@ function buildPins() {
       items.push({ trail: g.key });
     if (g.key === "R" && rightDisplayFlipped(g.pins)) items.reverse();
     orderedItems.push(...items);
+    // A selected side with nothing in it still gets a presence:
+    // a drop zone under its header, so a pin can be dragged or
+    // added into it (2026-12-24 unification).
+    if (!items.length && g.name && !pinSortSorted())
+      orderedItems.push({ zone: g.key });
   }
+  // Drop zone for a selected side group that carries no pins
+  // yet: a pin card dragged over it adopts the group (the same
+  // bundle move as a card dragover); on dragend the band commit
+  // writes the assignment. Gap cards never land here (a gap
+  // belongs to its side's sequence, and this side has none).
+  const groupZoneEl = key => {
+    const z = document.createElement("div");
+    z.className = "pinGroupEmpty"; z.dataset.group = key;
+    z.textContent = "No pins on this side — drop a pin here, or + to add one";
+    z.addEventListener("dragover", e => {
+      const drag = wrap.querySelector(".pinCard.dragging");
+      if (!drag || drag.classList.contains("gapCard")) return;
+      if (drag.dataset.group === key) return;
+      e.preventDefault();
+      moveDragBundle(drag, dragBundleFor(drag, key), key, z);
+    });
+    return z;
+  };
   for (const item of orderedItems) {
+    if (item.zone) { wrap.appendChild(groupZoneEl(item.zone)); continue; }
     if (item.hdr) {
       const h = document.createElement("div");
       h.className = "pinSideHdr";
       const lbl = document.createElement("span"); lbl.textContent = item.hdr;
       h.appendChild(lbl);
+      if (assignmentEditable()) {
+        // Your own Custom parts own their pin list: any side
+        // group can grow a pin (the pin-number ceiling grows
+        // with it). Known packages get no button — fixed.
+        const add = document.createElement("button"); add.type = "button";
+        add.className = "pinSideAdd"; add.textContent = "+";
+        add.setAttribute("aria-label", `Add a pin to the ${item.hdr} side`);
+        add.dataset.tip = `Add a pin to the ${item.hdr} side`;
+        add.addEventListener("click", () => addPinToSide(item.key));
+        h.appendChild(add);
+      }
       if (item.key === "R") {
         // Right-side order control: Natural / Reverse segmented
         // buttons (the existing .rowPick species) on the RIGHT
@@ -2580,6 +2784,21 @@ function buildPins() {
       card.appendChild(gripX);
     }
     card.append(num, rowsWrap);
+    if (assignmentEditable() && pin.n !== 0) {
+      // Your own Custom parts own their pin list: a pin can be
+      // removed outright (the rowTools species, at the card's
+      // right edge like the gap rows' tools). Its number is
+      // stripped from every assignment list (removePin).
+      const tools = document.createElement("span");
+      tools.className = "rowTools";
+      const rm = document.createElement("button"); rm.type = "button";
+      rm.textContent = "×";
+      rm.setAttribute("aria-label", `Remove pin ${pin.n}`);
+      rm.dataset.tip = "Remove this pin";
+      rm.addEventListener("click", () => removePin(pin));
+      tools.appendChild(rm);
+      card.appendChild(tools);
+    }
     // No hover "Gap" action here: gaps are inserted from the row's
     // Add (+) block popup, Gap type — one entry point for every row
     // item (2026-12-22, merged for consistency).
@@ -4345,10 +4564,10 @@ $("copyReadOnly").addEventListener("click", copyReadOnlyLink);
 {
   const HELP = {
     Part: "<b>Part</b> — name is the chart title, subtitle sits under it (empty = no space). Marking is the text printed on the body, one line each; ↻ rotates it. Spec is the strip under the pinout.",
-    Package: "<b>Package</b> — type + package, preview, then Lead / Package / Marking colors (Marking Auto = white, black on White). Custom = your own Pins / Body sizes in mm; the title-bar Auto button resets every custom field to its derived value. The Image type: Length / Width are the board's real size in mm and Pitch (mm) defines the pin row height — one scale for the rows and the image area — while Lead / Span are greyed out (an image area has no leads) and the body is Transparent unless you pick a colour (the photo is the body). Pin Header / Socket: the top row squeezes Type / Kind / Package into one row; the only size fields are Pitch and Lead Size (a named variant) or [1 | 2] × [N], Pitch and Lead Size (Custom), with Numbering under Pins — strip, post and socket sizes derive from the pitch, the pin 1 marker is always shown, and headers have no marking. Exposed pad is toggled in Pins (EP).",
+    Package: "<b>Package</b> — type + package, preview, then Lead / Package / Marking colors (Marking Auto = white, black on White). The Sides &amp; Orientation row shows for every package: the LRTB selector chooses which chart sides carry bands and the degree list turns the part (headers have no orientation, so no degree list). On a defined IC package or connector, which pin sits on which side is the package's own and fixed; on an Image package — library boards included — and on your own Custom parts, the assignment starts from the package data and is yours to change in Pins. Custom = your own Pins / Body sizes in mm; the title-bar Auto button resets every custom field to its derived value. The Image type: Length / Width are the board's real size in mm and Pitch (mm) defines the pin row height — one scale for the rows and the image area — while Lead / Span are greyed out (an image area has no leads) and the body is Transparent unless you pick a colour (the photo is the body). Pin Header / Socket: the top row squeezes Type / Kind / Package into one row; the only size fields are Pitch and Lead Size (a named variant) or [1 | 2] × [N], Pitch and Lead Size (Custom), with Numbering under Pins — strip, post and socket sizes derive from the pitch, the pin 1 marker is always shown, and headers have no marking. Exposed pad is toggled in Pins (EP).",
     "Image Overlay": "<b>Image Overlay</b> — an image on the part; there is no mode to pick: on an IC package it is an overlay clipped inside the body (transparent artwork — own marking / internal structure); on the Image package type it fills the area defined by Length × Width (mm, scaled by the pitch) in the Package section. Fit = on an IC package, largest size inside the body keeping the ratio; on the Image type, the image height fills the area height exactly (width follows the ratio), so a board photo cropped to the board outline aligns at the entered Length × Width and Pitch. Stretch = fill both axes, Custom = your Scale % (X), Stretch Y % and Move X/Y in pt (math coordinates: +X right, +Y up; steppers ±1, Shift+arrow ±10, drag/wheel on the chart for coarse moves — dragging switches to Custom, which starts from the current Fit/Stretch geometry with Move at 0). At a diagonal Rotate angle, Fit shrinks the image by the exact factor that keeps its rotated outline inside the body/area. Opacity is a percent slider with the same control set as Scale and Stretch Y. The title-bar buttons mirror the image (Flip X / Flip Y, highlighted when on); the Centre button in the Move row centres it (Move back to 0, keeping Scale/Stretch). The − / + buttons at the ends of the Scale, Stretch Y and Opacity sliders step by 1%. Pin gaps in the Pins section line the rows up with a board photo's contacts.",
     "Function Sets": "<b>Function Sets</b> — colour groups you define; legend is built from sets actually used. Click centre to edit, drag to reorder legend, left ⧉ duplicate, right × remove. A set in use shows a plain lock and cannot be removed until its blocks are gone; the broom in the title bar cleans up all unused sets at once (asks first).",
-    Pins: "<b>Pins</b> — one row per pin, blocks in definition order.<br>Centre click edit · drag move · left ⧉ duplicate · right × remove.<br>Click empty row for cursor · Space = spacer · type = new function.<br>+ add block · ↵ new row (× joins next row) · double-click empty space to add.<br>Badge ears duplicate/remove. Greyed pins exceed the package or have EP off; data is kept.<br>The number cell is the pin's display number — type any text (≤3 chars, empty = unnumbered); duplicates are flagged, not blocked. Pins are grouped Left / Right in chart order. In the + add-block popup, the Gap type (after Newline) adds a gap below that pin's row — it lands on the next pin in the side (a normal row holding Rows + mm settings; cumulative down its side) to line blocks up with a photo's contacts. Shift+Enter on a pin row adds a gap below it too — on the last row of a side it adds a trailing gap at that side's end. Drag a row by its ⠿ grip to reorder within its side; drag a pin row into the other side group to move the pin to that side. The RIGHT group header carries the right side's order control: Natural lists its pins ascending top to bottom, Reverse descending; the default is Natural for normal packages and Reverse for Image packages and odd/even headers, and your pick is saved with the part. It changes only the editor list order — the chart and the pin data never move.",
+    Pins: "<b>Pins</b> — one row per pin, blocks in definition order.<br>Centre click edit · drag move · left ⧉ duplicate · right × remove.<br>Click empty row for cursor · Space = spacer · type = new function.<br>+ add block · ↵ new row (× joins next row) · double-click empty space to add.<br>Badge ears duplicate/remove. Greyed pins exceed the package or have EP off; data is kept.<br>The number cell is the pin's display number — type any text (≤3 chars, empty = unnumbered); duplicates are flagged, not blocked. Pins are grouped by side (Top / Left / Right / Bottom) in chart order, mirroring Sides &amp; Orientation in Package — the groups are exactly the sides the part has; on an Image package or your own Custom part, a selected side with no pins yet also shows, as a drop zone. In the + add-block popup, the Gap type (after Newline) adds a gap below that pin's row — it lands on the next pin in the side (a normal row holding Rows + mm settings; cumulative down its side) to line blocks up with a photo's contacts. Shift+Enter on a pin row adds a gap below it too — on the last row of a side it adds a trailing gap at that side's end. Drag a row by its ⠿ grip to reorder within its side. On an Image package or your own Custom part you can also drag a pin row into another side group to move the pin to that side, add a pin with the + in a side header, and remove one with the × at a row's right edge; on a defined IC package or connector the assignment is fixed, so rows stay in their side. The RIGHT group header carries the right side's order control: Natural lists its pins ascending top to bottom, Reverse descending; the default is Natural for normal packages and Reverse for Image packages and odd/even headers, and your pick is saved with the part. It changes only the editor list order — the chart and the pin data never move.",
     Display: "<b>Display</b> — chart theme, Package Width, fonts (B/I/U), Block Dimension. Layout diagram = chart areas in pt: margins and gaps are the small number boxes, switches show/hide Package, Legend, Spec, Pin Bands and Pin Numbers, ⇤/⇥ move Package and Legend/Spec. Pin Numbers is one switch for every package: on, each number sits on the lead where the package has leads, and in a circle with a leader line where it has none (perimeter pads, connectors, images); off, no numbers anywhere and the space goes to the function blocks. Brand sits in the title row.",
     Share: "<b>Share</b> — the link is the file; nothing is stored on a server. Editor link opens editable, read-only link opens distraction-free. JSON reopens with Import (nav bar) or drag-drop. With an IC image, a downscaled copy rides in the link while the whole link stays under 16,000 characters (Auto picks the largest that fits); when it cannot fit, a warning shows and the link goes out without the image — the JSON always keeps the full image. Verify against the datasheet.",
   };
@@ -4493,12 +4712,12 @@ if (typeof ResizeObserver !== "undefined")
 $("undoBtn").addEventListener("click", undo);
 // Pin-sort toggle face: an inline-SVG glyph for the CURRENT order
 // plus the order's mark in words beside it ("123" in Number mode,
-// "L/R" in grouped mode) — never icon-only, so the current order
-// is always named on the button itself. One tap toggles between
-// the two orders. Glyphs follow the header icons' style (24
-// viewBox, stroke, round caps): Number = three rows labelled
-// 1/2/3; L/R = two side columns with down arrows (each side read
-// top to down).
+// "Sides" in grouped mode) — never icon-only, so the current
+// order is always named on the button itself. One tap toggles
+// between the two orders. Glyphs follow the header icons' style
+// (24 viewBox, stroke, round caps): Number = three rows labelled
+// 1/2/3; Sides = two side columns with down arrows (each side
+// read top to down).
 const PIN_SORT_GLYPH = {
   number: `<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><text x="2" y="8.8" fill="currentColor" stroke="none" font-size="8" font-weight="700">1</text><text x="2" y="14.8" fill="currentColor" stroke="none" font-size="8" font-weight="700">2</text><text x="2" y="20.8" fill="currentColor" stroke="none" font-size="8" font-weight="700">3</text><path d="M10 6h11M10 12h11M10 18h11"/></svg>`,
   lr: `<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 3v12M4.6 12.4 7 14.8l2.4-2.4M17 3v12M14.6 12.4 17 14.8l2.4-2.4"/><path d="M4 20h6M14 20h6"/></svg>`
@@ -4506,8 +4725,8 @@ const PIN_SORT_GLYPH = {
 function syncPinSortBtn() {
   const btn = $("pinSortBtn"), num = pinSortSorted();
   btn.innerHTML = PIN_SORT_GLYPH[num ? "number" : "lr"] +
-    `<span>${num ? "123" : "L/R"}</span>`;
-  const label = `Order: ${num ? "by pin number" : "left / right, top to down"} — tap to change`;
+    `<span>${num ? "123" : "Sides"}</span>`;
+  const label = `Order: ${num ? "by pin number" : "grouped by side, top to down"} — tap to change`;
   btn.setAttribute("aria-label", label);
   btn.dataset.tip = label;
   btn.setAttribute("aria-pressed", String(num));
