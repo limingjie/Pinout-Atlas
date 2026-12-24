@@ -2044,7 +2044,7 @@ export function renderSVG(state, opts = {}) {
   // W by 2s and the anchors by s translates the whole group
   // rigidly by s (the one-sided-collapse idiom). The ink extent
   // is estimated from the same anchors the painters use: body,
-  // the R1 strip (or the bare block edge when bands are hidden),
+  // the R1 strip (always — bands hidden is paint only),
   // the T/B bands' axis extents, the Pin 0 band, and an image
   // part's turned photo box. Notebook is skipped: its crop
   // carries a dedicated page margin on the left by design (the
@@ -2056,10 +2056,12 @@ export function renderSVG(state, opts = {}) {
   // geometry, not the unshifted anchors.
   if (THEME.id !== "notebook") {
     let inkL = pkgX, inkR = pkgX + pkgW;
-    if (left.length) inkL = Math.min(inkL, state.showPinBands !== false
-      ? bandEndL - stripLen : fn0 - (sideMaxExt(left) - 1) * PITCH());
-    if (right.length) inkR = Math.max(inkR, state.showPinBands !== false
-      ? W - bandEndL + stripLen : W - fn0 + (sideMaxExt(right) - 1) * PITCH());
+    // Bands-hidden symmetry (Mingjie 2026-12-24): hiding the pin
+    // bands is PAINT ONLY — the ink estimate always reads the
+    // strip extent the bands-on layout uses, so the group centres
+    // identically whether or not the strips are drawn.
+    if (left.length) inkL = Math.min(inkL, bandEndL - stripLen);
+    if (right.length) inkR = Math.max(inkR, W - bandEndL + stripLen);
     if (tbLayout) for (const [lay, isB] of
         [[tbLayout.top, false], [tbLayout.bottom, true]]) {
       if (!lay) continue;
@@ -2069,8 +2071,7 @@ export function renderSVG(state, opts = {}) {
       inkL = Math.min(inkL, oxB); inkR = Math.max(inkR, oxB + lay.len);
     }
     if (gndBottom) {
-      const tw = gndChips.length * PITCH() - GAP +
-          (state.showPinBands !== false ? 28 : 0);
+      const tw = gndChips.length * PITCH() - GAP + 28;
       inkL = Math.min(inkL, W / 2 - tw / 2);
       inkR = Math.max(inkR, W / 2 + tw / 2);
     }
@@ -2129,7 +2130,7 @@ export function renderSVG(state, opts = {}) {
     // the footer row under the same conditions as before — it
     // is one plain band row, not a full band.)
     const gndTotalW = gndChips.length * PITCH() - GAP;
-    const bandPad = state.showPinBands !== false ? 14 : 0;
+    const bandPad = 14; // bands-hidden is paint only (see R2 note above)
     const gL = W / 2 - gndTotalW / 2 - bandPad, gR = W / 2 + gndTotalW / 2 + bandPad;
     const candY = gndBandTop + Math.max(0, SP.footerGap - LINE_H);
     const footHits = showFoot && footX < gR && footX + footW > gL &&

@@ -1152,3 +1152,31 @@ give reasonable defaults."
   justifyContent from the alignment; the container is centred
   by CSS alone. Measured movement across alignments: 0.0
   (was 130.2px).
+
+## Bands hidden is paint only: layout never reads band visibility (2026-12-24, Mingjie 12:35; corner ruled 13:37)
+
+- "Show Pin Bands" off now changes paint only. Three layout
+  sites in render.js read `showPinBands` and are fixed to the
+  bands-on values: the R2 centring ink estimate always uses
+  the strip extent (was: bare block edge when hidden — ESP32
+  shifted +82, CH552/4E +328 on toggle); the Pin 0 ink width
+  always carries its +28; the EP-squeeze overlap test always
+  uses bandPad 14. Mingjie on the squeeze corner (13:37):
+  "Assume the band is still there like the band off symmetry
+  case" — no painted-extent exception; the test keeps its pad
+  whether or not the strip is drawn.
+- Consequence: bands-off render == bands-on render minus the
+  strip rects, canvas size unchanged, for every part and pose.
+  Verified by sweep: 576 combos (18 parts × 8 steps × numbers
+  shown/hidden × EP on/off) — bands-on byte-identical to the
+  previous main 576/576, box equivalence 576/576, canvas
+  576/576. Playwright: ESP32 and CH552/4E shift 0 on/off
+  (fresh build reproduced +75.5 / +328 in browser units);
+  CH592F + EP at 45° — pin0 band top, footY, canvas identical.
+- One fixture re-pinned (render.mjs): the EP-squeeze fixture
+  (LM358 + EP + bands hidden + widened pin 1 + footW 900) —
+  the footprint no longer clears the padded band extent, so
+  the footer takes the dedicated rows (footY = band top +
+  118) with bands hidden, exactly as with bands shown; the
+  fixture now also asserts the bands-on twin lands identically.
+- Notebook theme keeps its R2 exemption (unchanged).

@@ -3794,13 +3794,14 @@ await test("band centring: bands extend only for symmetry, pinout centred when t
     assert(off >= 9 && off <= 14, `Pico {right} notebook: exempt, keeps ~+11.5, got ${off.toFixed(1)}`);
   }
 
-  // EP squeeze on SHIFTED geometry: an EP part whose pinout
-  // ink is asymmetric (bands hidden, pin 1 widened) shifts by
-  // ~118 under R2; at footW 900 the footprint clears the band
-  // only at its SHIFTED position, so the squeeze applies
-  // (footY == GND band top). Read on the unshifted anchors (the
-  // prototype's placement of R2), the same state falls back to
-  // the dedicated rows (footY = band top + 118).
+  // EP squeeze vs the band pad: an EP part whose pinout ink is
+  // asymmetric (pin 1 widened) shifts by ~118 under R2; at footW
+  // 900 the footprint would clear the GND band's BARE extent but
+  // not its 14-padded extent, so the squeeze does NOT apply and
+  // the footer takes the dedicated rows (footY = band top + 118).
+  // Bands hidden changes nothing: the squeeze test assumes the
+  // band is still there (Mingjie 2026-12-24, bands-hidden
+  // paint-only ruling), so bands on and off land identically.
   {
     const s = canonicalizeState({ ...structuredClone(byPart("LM358")), keepRatio: false });
     s.ep = true;
@@ -3812,8 +3813,14 @@ await test("band centring: bands extend only for symmetry, pinout centred when t
     const svg = renderSVG(canonicalizeState(s));
     const footY = +svg.match(/data-foot-y="([\d.-]+)"/)[1];
     const bandTop = +svg.match(/data-pin0-band-top="([\d.-]+)"/)[1];
-    assert(Math.abs(footY - bandTop) <= 0.6,
-      `squeeze on shifted geometry: footY ${footY} == GND band top ${bandTop} (unshifted test: ${bandTop + 118})`);
+    assert(Math.abs(footY - (bandTop + 118)) <= 0.6,
+      `squeeze assumes the band is still there: footY ${footY} == GND band top ${bandTop} + 118 (dedicated rows)`);
+    const sOn = structuredClone(s); sOn.showPinBands = true;
+    const svgOn = renderSVG(canonicalizeState(sOn));
+    assert.equal(+svgOn.match(/data-foot-y="([\d.-]+)"/)[1], footY,
+      "bands on: same footY — layout independent of band visibility");
+    assert.equal(+svgOn.match(/data-pin0-band-top="([\d.-]+)"/)[1], bandTop,
+      "bands on: same GND band top");
   }
 });
 
