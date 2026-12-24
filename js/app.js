@@ -1772,6 +1772,19 @@ function sortGroupsFixed(groups) {
 }
 function pinGroups() {
   const numbered = state.pins.filter(p => p.n !== 0);
+  // Guard (duplication audit #6: written once here, not once
+  // per branch below): a pin renders exactly once, in the first
+  // group that claims it — corrupt side data must never
+  // duplicate a row. Null slots (a 1-row header's empty left
+  // column) are not pins. Pins no group claims fall into an
+  // ungrouped trailing group.
+  const seen = new Set();
+  const once = pins => pins.filter(p => p && !seen.has(p) && seen.add(p));
+  const withExtra = groups => {
+    const extra = numbered.filter(p => !seen.has(p));
+    if (extra.length) groups.push({ name: null, key: "X", pins: extra });
+    return groups;
+  };
   // Parts on the four-band path (a side selection other than
   // { Left, Right }, a stored band assignment, a rotation): the
   // editor groups by the chart's effective bands — Top, Left,
@@ -1779,8 +1792,6 @@ function pinGroups() {
   // machinery as the two-band path below.
   const bands = editorBands(state);
   if (bands) {
-    const seen = new Set();
-    const once = pins => pins.filter(p => p && !seen.has(p) && seen.add(p));
     // Groups mirror the sides the part HAS (2026-12-24): a side
     // with pins always groups; an empty side groups only when it
     // is selected AND this part's assignment is the user's to
@@ -1807,22 +1818,13 @@ function pinGroups() {
                     { name: "Bottom", key: "B", pins: once(bands.bottom) }]
       .filter(g => g.pins.length || (assignmentEditable() &&
         sel.has(SIDE_KEYS.find(k => keyOf[k] === g.key)))));
-    const extra = numbered.filter(p => !seen.has(p));
-    if (extra.length) groups.push({ name: null, key: "X", pins: extra });
-    return groups;
+    return withExtra(groups);
   }
   const sides = editorSides(state);
   if (!sides) return [{ name: null, key: "X", pins: numbered }];
-  // Guard: a pin renders exactly once, in the first group that
-  // claims it — corrupt side data must never duplicate a row.
-  // Null slots (a 1-row header's empty left column) are not pins.
-  const seen = new Set();
-  const once = pins => pins.filter(p => p && !seen.has(p) && seen.add(p));
   const groups = sortGroupsFixed([{ name: "Left", key: "L", pins: once(sides.left) },
                   { name: "Right", key: "R", pins: once(sides.right) }]);
-  const extra = numbered.filter(p => !seen.has(p));
-  if (extra.length) groups.push({ name: null, key: "X", pins: extra });
-  return groups;
+  return withExtra(groups);
 }
 function displayPins() {
   // Pin 0 leads the list only when no group carries it; under

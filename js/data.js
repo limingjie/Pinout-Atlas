@@ -227,6 +227,26 @@ export function quadSides(pkg, numbered) {
   return { left: [...seq(3 * side + 1, N), ...seq(1, side)],
            right: [...seq(3 * side, 2 * side + 1), ...seq(2 * side, side + 1)] };
 }
+// "Take pins by number, each at most once" — the ONE
+// implementation (duplication audit #6; the pattern used to be
+// written out in chartSides' three branches, in physicalBands
+// and in chartBands' sideOrder4 branch, each with its own
+// byN + seen + take). Resolve lists of pin numbers against
+// `numbered`, in list order: the first list that claims a pin
+// wins, so corrupt data naming a pin on two sides still places
+// it exactly once. Returns the resolved lists plus the claim
+// set (chartSides' override branch reads its size for the
+// completeness check). Plain positional lookups (headerColumns,
+// quadSides, the perimeter seq in physicalBands) are a
+// different operation — they build null-slotted or sequenced
+// arrays with no claiming — and keep their own find.
+export function takeByNumber(numbered, lists) {
+  const byN = n => numbered.find(p => p.n === n) || null;
+  const seen = new Set();
+  const taken = lists.map(arr => (arr || []).map(byN).filter(p =>
+    p && !seen.has(p) && seen.add(p)));
+  return { taken, seen };
+}
 export function chartSides(pkg, numbered, sideOrder) {
   // User side-order override (state.sideOrder, created by dragging
   // rows in the Pins editor). For package-defined sides
@@ -243,12 +263,10 @@ export function chartSides(pkg, numbered, sideOrder) {
   // wins, so corrupt data renders once, never duplicated across
   // both sides.
   if (sideOrder) {
-    const byN = n => numbered.find(p => p.n === n) || null;
-    const seen = new Set();
-    const take = arr => (arr || []).map(byN).filter(p =>
-      p && !seen.has(p) && seen.add(p));
-    const left = take(sideOrder[0]), right = take(sideOrder[1]);
-    if (seen.size === numbered.length) return { left, right };
+    const { taken, seen } = takeByNumber(numbered,
+      [sideOrder[0], sideOrder[1]]);
+    if (seen.size === numbered.length)
+      return { left: taken[0], right: taken[1] };
   }
   if (pkg.sides === 4) return quadSides(pkg, numbered);
   if (pkg.header) return headerColumns(pkg.header, numbered);
@@ -256,19 +274,14 @@ export function chartSides(pkg, numbered, sideOrder) {
     // The two-band projection of the four-side assignment: the
     // left/right lists as stored; top/bottom pins are not part
     // of the two-band world (they surface through chartBands).
-    const byN = n => numbered.find(p => p.n === n) || null;
     const b = pkg.sidePins4;
-    const seen = new Set();
-    const take = arr => (arr || []).map(byN).filter(p =>
-      p && !seen.has(p) && seen.add(p));
-    return { left: take(b.left), right: take(b.right) };
+    const { taken } = takeByNumber(numbered, [b.left, b.right]);
+    return { left: taken[0], right: taken[1] };
   }
   if (pkg.sidePins) {
-    const byN = n => numbered.find(p => p.n === n) || null;
-    const seen = new Set();
-    const take = arr => arr.map(byN).filter(p =>
-      p && !seen.has(p) && seen.add(p));
-    return { left: take(pkg.sidePins[0]), right: take(pkg.sidePins[1]) };
+    const { taken } = takeByNumber(numbered,
+      [pkg.sidePins[0], pkg.sidePins[1]]);
+    return { left: taken[0], right: taken[1] };
   }
   const half = Math.ceil(numbered.length / 2);
   return { left: numbered.slice(0, half),
@@ -368,9 +381,6 @@ export const isLRSelection = sel =>
 // bottom empty. Never returns null.
 export function physicalBands(pkg, numbered) {
   const byN = n => numbered.find(p => p.n === n) || null;
-  const seen = new Set();
-  const take = arr => (arr || []).map(byN).filter(p =>
-    p && !seen.has(p) && seen.add(p));
   if (pkg.sidePins4) {
     const b = pkg.sidePins4;
     // Style capability (2026-12-24): a two-side style (DIP /
@@ -379,9 +389,11 @@ export function physicalBands(pkg, numbered) {
     // says; canonicalize empties those lists and this is the
     // same guard for in-memory states.
     const twoSideStyle = !(pkg.sides === 4) && !pkg.img && !pkg.header;
-    return { top: twoSideStyle ? [] : take(b.top), left: take(b.left),
-             right: take(b.right),
-             bottom: twoSideStyle ? [] : take(b.bottom) };
+    const { taken } = takeByNumber(numbered,
+      [twoSideStyle ? [] : b.top, b.left, b.right,
+       twoSideStyle ? [] : b.bottom]);
+    return { top: taken[0], left: taken[1], right: taken[2],
+             bottom: taken[3] };
   }
   if (pkg.sides === 4) {
     // Perimeter edges from the pin numbers (s = N/4): the left
@@ -397,18 +409,22 @@ export function physicalBands(pkg, numbered) {
     return { top: seq(N, 3 * s + 1), left: seq(1, s),
              right: seq(3 * s, 2 * s + 1), bottom: seq(s + 1, 2 * s) };
   }
-  if (pkg.sidePins)
-    return { top: [], left: take(pkg.sidePins[0]),
-             right: take(pkg.sidePins[1]), bottom: [] };
+  if (pkg.sidePins) {
+    const { taken } = takeByNumber(numbered,
+      [pkg.sidePins[0], pkg.sidePins[1]]);
+    return { top: [], left: taken[0], right: taken[1], bottom: [] };
+  }
   if (pkg.header) {
     const cols = headerColumns(pkg.header, numbered);
-    return { top: [], left: take(cols.left.map(p => p?.n)),
-             right: take(cols.right.map(p => p?.n)), bottom: [] };
+    const { taken } = takeByNumber(numbered,
+      [cols.left.map(p => p?.n), cols.right.map(p => p?.n)]);
+    return { top: [], left: taken[0], right: taken[1], bottom: [] };
   }
   const half = Math.ceil(numbered.length / 2);
-  return { top: [], left: take(numbered.slice(0, half).map(p => p.n)),
-           right: take([...numbered.slice(half)].reverse().map(p => p.n)),
-           bottom: [] };
+  const { taken } = takeByNumber(numbered,
+    [numbered.slice(0, half).map(p => p.n),
+     [...numbered.slice(half)].reverse().map(p => p.n)]);
+  return { top: [], left: taken[0], right: taken[1], bottom: [] };
 }
 // Fanout redistribution. The perimeter walk (the direction pin
 // numbering travels) is left -> bottom -> right -> top -> left.
@@ -669,14 +685,11 @@ export function chartBands(pkg, numbered, state) {
   // a DIP has no third side for it to name.
   if (state?.sideOrder4 && (pkg.sides === 4 || pkg.img || o.k !== 0 ||
       !isLRSelection(selSidesOf(state, pkg)))) {
-    const byN = n => numbered.find(p => p.n === n) || null;
-    const seen = new Set();
-    const take = arr => (arr || []).map(byN).filter(p =>
-      p && !seen.has(p) && seen.add(p));
-    return withEP({ top: take(state.sideOrder4.top),
-      left: take(state.sideOrder4.left),
-      right: take(state.sideOrder4.right),
-      bottom: take(state.sideOrder4.bottom) });
+    const { taken } = takeByNumber(numbered,
+      [state.sideOrder4.top, state.sideOrder4.left,
+       state.sideOrder4.right, state.sideOrder4.bottom]);
+    return withEP({ top: taken[0], left: taken[1],
+      right: taken[2], bottom: taken[3] });
   }
   // 1-row header: exactly one side, living in the part frame —
   // the stored Left/Right pick chose the physical edge (flip1 in

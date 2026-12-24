@@ -1,7 +1,7 @@
 // Test harness: node tests/run.mjs  (no dependencies, Node >= 18)
 import assert from "node:assert";
 import fs from "node:fs";
-import { PACKAGES, DEFAULT_SETS, blankPart, epOf, pkgById, chartSides, chartBands, physicalBands, SIDE_KEYS, effGap, gapMM, defaultRightOrder, effectiveRightOrder, activePins, pinHasContent, lineHeightPt, pairPitchPt, gapKFor, orientOf, orientDefault, selSidesOf } from "../js/data.js";
+import { PACKAGES, DEFAULT_SETS, blankPart, epOf, pkgById, chartSides, chartBands, physicalBands, takeByNumber, SIDE_KEYS, effGap, gapMM, defaultRightOrder, effectiveRightOrder, activePins, pinHasContent, lineHeightPt, pairPitchPt, gapKFor, orientOf, orientDefault, selSidesOf } from "../js/data.js";
 import { canonicalizeState, toJsonV1, jsonV1Text, parseJsonV1, fromJsonV1, migrateLegacyState, parseNumText, fmtNum, stepNumText, CUSTOM_AUTO_KEYS, CUSTOM_PKG_TYPES, SPACING_KEYS, DEFAULT_SPACING, STYLE_DEFAULTS, LINK_SPACING_KEYS, legacyDefaultOrder } from "../js/format.js";
 
 /* The retired built-in EXAMPLE state, kept as a local fixture (the
@@ -1345,6 +1345,26 @@ await test("sideOrder override + drag guards (74HC00 duplication regression)", (
     "gap rows are armed as drag items with the same grip");
   assert(app.includes("state.sideOrder = [leftNs, rightNs]"),
     "package-defined side drag writes the sideOrder override");
+});
+
+await test("take pins by number, once: one shared helper (audit #6)", () => {
+  const numbered = [1, 2, 3, 4, 5, 6].map(n => ({ n, rows: [[]] }));
+  // first claim wins across lists; unknown numbers drop out;
+  // a missing list is empty; the claim set reports coverage.
+  const { taken, seen } = takeByNumber(numbered, [[1, 2, 3], [3, 4, 99], null, [5, 6]]);
+  assert.deepEqual(taken.map(l => l.map(p => p.n)), [[1, 2, 3], [4], [], [5, 6]]);
+  assert.equal(seen.size, 6);
+  assert.equal(takeByNumber(numbered, [[1], [2]]).seen.size, 2,
+    "partial coverage stays visible to the completeness check");
+  // the pattern lives in exactly one place in data.js, and
+  // pinGroups' object-level guard is written once in app.js.
+  const data = fs.readFileSync(new URL("../js/data.js", import.meta.url), "utf8");
+  assert.equal(data.split("seen.add(p)").length - 1, 1,
+    "the byN + seen + take block exists only inside takeByNumber");
+  assert(data.includes("export function takeByNumber"), "helper exported from data.js");
+  const app = fs.readFileSync(new URL("../js/app.js", import.meta.url), "utf8");
+  assert.equal(app.split("const once = pins =>").length - 1, 1,
+    "pinGroups' dedupe guard is hoisted to one definition");
 });
 
 await test("Pin 0 row carries a greyed-out grip for column alignment", () => {
