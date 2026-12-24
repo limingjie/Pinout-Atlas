@@ -3451,14 +3451,16 @@ await test("bundle: Examples menu on the shared popup shell, viewport-clamped (p
     css.includes("white-space:nowrap}"), "entries ink-coloured, never wrapped or cut");
 });
 
-await test("bundle: unified nav — U3 centred stacked brand + U4 menu-hidden actions on phone", () => {
+await test("bundle: unified nav — U3 centred stacked brand + U4 overlay menu on phone", () => {
   const css = fs.readFileSync(new URL("../css/style.css", import.meta.url), "utf8");
   const html = fs.readFileSync(new URL("../index.html", import.meta.url), "utf8");
   const app = fs.readFileSync(new URL("../js/app.js", import.meta.url), "utf8");
   // Approved prototypes (Mingjie 2026-12-23): ONE element order at
   // every width and mode (brand -> titleSpec -> actions, the DOM
   // order); narrow shows the U3 stacked brand (PINOUT over Atlas,
-  // centred) and hides the actions behind the U4 menu button.
+  // centred) and hides the actions behind the U4 menu button,
+  // which opens them as a popup-shell overlay (the in-flow row
+  // shipped first was replaced the same day: it shifted the chart).
   const block = `@media(max-width:600px){
   header{padding:4px 8px;gap:6px;row-gap:4px;position:relative}
   .brand{order:1}
@@ -3467,8 +3469,7 @@ await test("bundle: unified nav — U3 centred stacked brand + U4 menu-hidden ac
   .navDiv{display:none}
   .titleSpec{order:2;flex:1 1 0;min-width:0}
   #navMenuBtn{order:3;display:inline-flex;align-items:center;justify-content:center;width:38px;height:38px;min-width:38px;padding:0}
-  .navRight{order:4;flex:1 1 100%;flex-wrap:nowrap;justify-content:flex-end}
-  header:not(.navOpen) .navRight{display:none}
+  header .navRight{display:none}
   button.navBtn{min-width:30px;padding:0 5px}
   button.navLabel{padding:0 7px}
   .navSep{display:none}
@@ -3504,17 +3505,38 @@ await test("bundle: unified nav — U3 centred stacked brand + U4 menu-hidden ac
   assert(html.indexOf('id="navMenuBtn"') > html.indexOf('class="titleSpec"') &&
     html.indexOf('id="navMenuBtn"') < html.indexOf('id="navRight"'),
     "DOM order is brand -> titleSpec -> menu -> actions at every width");
-  // JS: both marks rendered from brand.js; the toggle is a view-only
-  // class on <header> with aria-expanded kept in sync.
+  // JS: both marks rendered from brand.js; the menu is a view-only
+  // popup-shell overlay — the real #navRight moves into the popup
+  // and returns to the header on close.
   assert(app.includes('brandStackedGroup(1, 0, fs, { ink: "currentColor", hole: "var(--card)" })') &&
     app.includes('$("brandMarkStacked").innerHTML'), "stacked lockup rendered into the narrow span");
-  assert(app.includes('header.classList.toggle("navOpen")') &&
-    app.includes('btn.setAttribute("aria-expanded", String(open))'),
-    "menu button toggles header.navOpen + aria-expanded");
-  // The toggle is view behaviour only: no codec/format/data trace.
+  assert(app.includes('menuKey: "navMenu", align: "right", liveAnchor: true, gap: 6,') &&
+    app.includes('pop.classList.add("navMenuPopup")') &&
+    app.includes("pop.appendChild(navRight)") &&
+    app.includes("header.appendChild(navRight)"),
+    "menu button opens #navRight in the popup shell and restores it on close");
+  assert(app.includes('popupEl?._menuKey === "navMenu" ? closePopup() : openNavMenu()'),
+    "menu button toggles the overlay through the shell");
+  assert(app.includes("e.composedPath().find(n => n instanceof HTMLButtonElement)"),
+    "delegated close finds the clicked button via composedPath (innerHTML-replacing buttons)");
+  assert(app.includes("header.appendChild(q); searchParked = true;") &&
+    app.includes("highlightWrap.appendChild(q)") && app.includes("const unparkSearch"),
+    "Highlight parks the search field as a header child and re-fires (in-popup open cannot survive the close)");
+  assert(app.includes('popupEl?.contains($("examples")) ? $("navMenuBtn") : $("examples")') &&
+    app.includes('popupEl?.contains(dlBtn) ? $("navMenuBtn") : dlBtn'),
+    "Examples / Download fall back to the menu-button anchor from inside the overlay");
+  assert(app.includes('matchMedia("(max-width:600px)")') &&
+    !app.includes("navOpen") && !css.includes("navOpen"),
+    "breakpoint cross closes the menu; the in-flow navOpen mechanism is gone");
+  // Popup chrome: the download menu's species, plus the row rule
+  // that keeps the moved nav a single flex row inside the panel.
+  assert(css.includes(".blockPopup.navMenuPopup{width:auto;border-radius:10px;") &&
+    css.includes(".navMenuPopup .navRight{display:flex;align-items:center;gap:2px;flex:none;flex-wrap:nowrap}"),
+    "nav menu popup chrome + in-panel row rule present");
+  // The menu is view behaviour only: no codec/format/data trace.
   for (const f of ["../js/codec.js", "../js/format.js", "../js/data.js"]) {
     const src = fs.readFileSync(new URL(f, import.meta.url), "utf8");
-    assert(!src.includes("navOpen") && !src.includes("navMenuBtn"), f + " carries no menu state");
+    assert(!src.includes("navMenu") && !src.includes("navMenuBtn"), f + " carries no menu state");
   }
   // Stacked geometry: Atlas centred under PINOUT — the Atlas run's
   // first letter x = (PINOUT em - Atlas em) / 2 * fs from the PINOUT

@@ -133,13 +133,87 @@ function wrapLayoutNums() {
   $("brandMarkStacked").innerHTML = `<svg viewBox="0 0 ${w} ${h}" width="${w}" height="${h}" font-family="system-ui,sans-serif" aria-hidden="true">` +
     brandStackedGroup(1, 0, fs, { ink: "currentColor", hole: "var(--card)" }) + `</svg>`;
 }
-{ // U4 menu button (narrow only, CSS shows it): toggles the header's
-  // action row. View behaviour only — a class on <header>, never
-  // state, never persisted.
-  const btn = $("navMenuBtn"), header = document.querySelector("header");
-  btn.addEventListener("click", () => {
-    const open = header.classList.toggle("navOpen");
-    btn.setAttribute("aria-expanded", String(open));
+{ // U4 menu button (narrow only, CSS shows it): opens the header's
+  // actions as a popup-shell OVERLAY (Mingjie 2026-12-23, reversing
+  // the in-flow expansion shipped earlier the same day: opening the
+  // menu must not shift the chart). The real #navRight moves into
+  // the popup and returns to the header on close, so every button
+  // keeps its listeners and the read-only visibility rules keyed
+  // off .navRight hold inside the panel. View behaviour only:
+  // never state, never persisted.
+  const btn = $("navMenuBtn"), header = document.querySelector("header"),
+    navRight = $("navRight"), qb = $("queryBtn"), q = $("query"),
+    highlightWrap = qb.parentElement;
+  // Search parking (Highlight from the overlay, below): the field
+  // lives as a direct header child until it collapses. The flag
+  // keeps the restore single-shot — moving the focused field fires
+  // its blur mid-move, and a second mover in that handler throws.
+  let searchParked = false;
+  const unparkSearch = () => {
+    if (!searchParked) return;
+    searchParked = false;
+    q.removeEventListener("blur", putBackSearch);
+    highlightWrap.appendChild(q);
+  };
+  const putBackSearch = () => { if (q.hidden) unparkSearch(); };
+  const openNavMenu = () => {
+    showPopup(btn, pop => {
+      pop.classList.add("navMenuPopup");
+      pop.setAttribute("role", "menu");
+      pop.setAttribute("aria-label", "Menu");
+      pop.appendChild(navRight);
+      // A plain action closes the menu after its own handler ran
+      // (this listener sits on the popup, so bubbling reaches it
+      // last). The clicked button is found via composedPath, not
+      // e.target: the theme and copy-link buttons replace their
+      // own innerHTML inside their click handlers, orphaning
+      // e.target mid-dispatch. Examples / Download are excepted —
+      // their own menus replace this one through the shell.
+      pop.addEventListener("click", e => {
+        const b = e.composedPath().find(n => n instanceof HTMLButtonElement);
+        if (!b || b === $("examplesBtn") || b === $("downloadBtn")) return;
+        // Highlight is the one action whose effect lives in the
+        // nav itself, and it cannot survive the plain close: its
+        // handler opened the search field inside the popup (the
+        // restore move drops the field's focus, whose blur-collapse
+        // undoes the open), and back in the header the field sits
+        // inside the display:none nav row. So: blur it first (the
+        // collapse runs harmlessly inside the closing menu), close,
+        // move the field out to a direct header child — its <=600px
+        // rule already positions it as the header's overlay — and
+        // re-fire the button to open + focus it there. The field
+        // returns to the highlight wrap when it next collapses.
+        if (b === qb) {
+          q.blur(); closePopup();
+          header.appendChild(q); searchParked = true;
+          q.addEventListener("blur", putBackSearch);
+          qb.click();
+          return;
+        }
+        closePopup();
+      });
+    }, {
+      menuKey: "navMenu", align: "right", liveAnchor: true, gap: 6,
+      scroll: "move", globalEsc: true,
+      isAnchorTarget: t => btn.contains(t),
+      onClose: () => {
+        btn.setAttribute("aria-expanded", "false");
+        header.appendChild(navRight);
+      },
+    });
+    btn.setAttribute("aria-expanded", "true");
+  };
+  btn.addEventListener("click", () =>
+    popupEl?._menuKey === "navMenu" ? closePopup() : openNavMenu());
+  // Breakpoint cross with the menu open: on wide the button (the
+  // live anchor) becomes display:none and its rect collapses, so
+  // close instead of letting positionPopup park the panel top-left.
+  // A search field parked as a header child (Highlight from the
+  // overlay) also returns to the nav row, where wide shows it
+  // inline when open.
+  matchMedia("(max-width:600px)").addEventListener?.("change", () => {
+    if (popupEl?._menuKey === "navMenu") closePopup();
+    unparkSearch();
   });
 }
 const COLOR_ZONES = [["leadColor", LEAD_COLORS, "leadColor", "Silver", "Lead Color"],
@@ -3118,8 +3192,13 @@ function openExamplesMenu() {
   // Anchor is the #examples span, not the button: the old menu was
   // positioned from the span, whose right edge is fractional
   // (1293.8px at 1440 wide) — anchoring to the button would shift
-  // the menu 0.2px and re-rasterise every entry's text.
-  showPopup($("examples"), pop => {
+  // the menu 0.2px and re-rasterise every entry's text. From the
+  // narrow nav overlay the span sits inside that popup, which the
+  // shell closes (restoring the span into the hidden header row)
+  // before positioning, so fall back to the menu button — the
+  // fallback never triggers on wide.
+  const anchor = popupEl?.contains($("examples")) ? $("navMenuBtn") : $("examples");
+  showPopup(anchor, pop => {
     pop.classList.add("examplesPopup");
     pop.setAttribute("role", "menu");
     if (!libraryEntries.length) {
@@ -3665,7 +3744,12 @@ $("copyReadOnly").addEventListener("click", copyReadOnlyLink);
   });
   const dlBtn = $("downloadBtn");
   const openDownloadMenu = () => {
-    showPopup(dlBtn, pop => {
+    // Same overlay case as Examples: opened from the narrow nav
+    // menu, the button sits inside that popup and is restored into
+    // the hidden header row before positioning — anchor on the
+    // menu button instead. Never triggers on wide.
+    const anchor = popupEl?.contains(dlBtn) ? $("navMenuBtn") : dlBtn;
+    showPopup(anchor, pop => {
       pop.classList.add("downloadPopup");
       pop.setAttribute("role", "menu");
       const mk = (id, label, fn) => {

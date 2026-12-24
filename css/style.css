@@ -259,6 +259,8 @@ button.navBtn svg{width:19px;height:19px;flex:none}
 #editBtn,#copyNavBtn,#downloadWrap{display:none}
 #downloadWrap{position:relative}
 .blockPopup.downloadPopup{width:auto;min-width:170px;border-radius:10px;box-shadow:0 10px 30px var(--shadow);padding:6px;gap:2px}
+.blockPopup.navMenuPopup{width:auto;border-radius:10px;box-shadow:0 10px 30px var(--shadow);padding:6px}
+.navMenuPopup .navRight{display:flex;align-items:center;gap:2px;flex:none;flex-wrap:nowrap}
 .downloadPopup button{text-align:left;background:none;color:var(--ink);border:none;padding:7px 10px;border-radius:6px;font:inherit;cursor:pointer;white-space:nowrap}
 .downloadPopup button:hover{background:var(--hover);color:var(--ink)}
 body.readOnly header,html[data-read-only="1"] header{background:transparent;border-bottom-color:transparent}
@@ -298,10 +300,11 @@ body.readOnly #chart svg,html[data-read-only="1"] #chart svg{width:100%;height:1
    one-line mark is hidden) + titleSpec beside it (flex basis 0, so
    a long spec ellipsizes in place instead of wrapping the block to
    its own row) + the U4 menu button at the far right. The action
-   row (navRight, right-aligned as on wide) is HIDDEN until the
-   menu button opens it (header.navOpen); it is the header's own
-   second row in flow, not a dropdown. Collapsed header = 47px,
-   expanded = 85px at 390px in both modes (prototype-measured).
+   row (navRight) is HIDDEN in the header; the menu button opens it
+   as a popup-shell OVERLAY (the real element moves into the popup
+   and returns on close), so the header stays 47px open or closed
+   and the chart never shifts. (The in-flow second row shipped
+   first was replaced the same day for exactly that shift.)
    Control trims kept from the earlier phone layout: icon buttons
    34 -> 30px wide, label padding 9 -> 7px, the .navSep dividers
    drop, header side padding 12 -> 8px, header gap 10 -> 6px. The
@@ -315,8 +318,7 @@ body.readOnly #chart svg,html[data-read-only="1"] #chart svg{width:100%;height:1
   .navDiv{display:none}
   .titleSpec{order:2;flex:1 1 0;min-width:0}
   #navMenuBtn{order:3;display:inline-flex;align-items:center;justify-content:center;width:38px;height:38px;min-width:38px;padding:0}
-  .navRight{order:4;flex:1 1 100%;flex-wrap:nowrap;justify-content:flex-end}
-  header:not(.navOpen) .navRight{display:none}
+  header .navRight{display:none}
   button.navBtn{min-width:30px;padding:0 5px}
   button.navLabel{padding:0 7px}
   .navSep{display:none}
