@@ -268,7 +268,7 @@ await test("bundle: sorted colors, hex in row labels top, Enter closes popup", (
     js.includes('a.target = "_blank"'), "external URLs new tab");
 });
 
-await test("bundle: pin gaps, custom numbers, precise image, link copy, popup fixes", async () => {
+await test("bundle: pin gaps, legacy pin numbers dropped, precise image, link copy, popup fixes", async () => {
   const js = editorSource();
   const css = fs.readFileSync(new URL("../css/style.css", import.meta.url), "utf8");
   const html = fs.readFileSync(new URL("../index.html", import.meta.url), "utf8");
@@ -287,32 +287,38 @@ await test("bundle: pin gaps, custom numbers, precise image, link copy, popup fi
     image: { data: "data:image/webp;base64,AAAA", fit: "custom",
       anchors: { 1: [0.04, 0.1, "L"], 2: [0.04, 0.3, "L"] }, ptX: 5, ptY: -12 },
   });
-  // canonical: gap/num survive, num == n dropped, zero gap dropped.
-  // The gap input above is LEGACY pt: canonicalize converts it to
-  // mm at the part's pitch scale (SOP-8 pitch 1.27, pair pitch 84).
+  // canonical: the gap survives; the fixture's legacy "num" values
+  // ("A5" on pin 2, "" on pin 4) are DROPPED — pin-number
+  // customization was removed (2026-12-24), every pin prints its
+  // true number. The gap input above is LEGACY pt: canonicalize
+  // converts it to mm at the part's pitch scale (SOP-8 pitch 1.27,
+  // pair pitch 84).
   assert.deepEqual(base.pins[1].gap, { rows: 1, mm: 10 / (84 / 1.27) });
-  assert.equal(base.pins[1].num, "A5");
-  assert.equal(base.pins[3].num, "", "empty num = unnumbered, kept");
+  assert(!("num" in base.pins[1]) && !("num" in base.pins[3]),
+    "legacy num dropped by canonicalize, custom text and blank alike");
   assert.equal(base.image.ptX, 5); assert.equal(base.image.ptY, -12);
   assert.equal(base.image.link, null);
   assert(!("anchors" in base.image) && !("showNumbers" in base.image) && !("leaders" in base.image),
     "vestigial image fields in the input are dropped by canonicalize (audit #12)");
-  assert.throws(() => canonicalizeState({ ...base, pins: base.pins.map((p, i) =>
-    i === 0 ? { ...p, num: "TOOLONG" } : p) }), /num.*at most 3/);
+  // A malformed legacy num is ignored, not an error (accept-and-drop).
+  assert(!("num" in canonicalizeState({ ...base, pins: base.pins.map((p, i) =>
+    i === 0 ? { ...p, num: "TOOLONG" } : p) }).pins[0]),
+    "oversized legacy num dropped, no error");
   assert.throws(() => canonicalizeState({ ...base, pins: base.pins.map((p, i) =>
     i === 0 ? { ...p, gap: { rows: -1 } } : p) }), /gap\.rows/);
-  // JSON round-trip keeps gap (mm)/num/link
+  // JSON round-trip keeps gap (mm)/link; the writer never emits num
   const withLink = { ...base, image: { ...base.image, link: "data:image/webp;base64,BBBB" } };
+  assert(!jsonV1Text(withLink).includes('"num"'), "writer output carries no num");
   const back = parseJsonV1(jsonV1Text(withLink));
   assert.deepEqual(back.pins[1].gap, { rows: 1, mm: 10 / (84 / 1.27) });
-  assert.equal(back.pins[1].num, "A5");
+  assert(!("num" in back.pins[1]), "JSON round-trip: no num");
   assert.equal(back.image.link, "data:image/webp;base64,BBBB");
   assert.equal(back.image.data, base.image.data, "link copy never replaces full image in JSON");
-  // codec round-trip: slot 20 carries the gap in mm, slot 14 the
-  // num, slot 15 the image pt offsets + link copy as data
+  // codec round-trip: slot 20 carries the gap in mm, slot 15 the
+  // image pt offsets + link copy as data; slot 14 is never written
   const dec = await decodeState(await encodeState(withLink));
   assert.deepEqual(dec.pins[1].gap, { rows: 1, mm: 10 / (84 / 1.27) });
-  assert.equal(dec.pins[1].num, "A5");
+  assert(!("num" in dec.pins[1]), "codec round-trip: no num");
   assert.equal(dec.image.ptX, 5); assert.equal(dec.image.ptY, -12);
   assert.equal(dec.image.data, "data:image/webp;base64,BBBB", "link copy restores the image");
   const decNoLink = await decodeState(await encodeState(base));
@@ -332,10 +338,12 @@ await test("bundle: pin gaps, custom numbers, precise image, link copy, popup fi
   assert.equal(y1[2] - y0[2], pairPitch + 10, "gap = 1 row + 10 pt worth of mm on its pin");
   assert.equal(y1[3] - y0[3], pairPitch + 10, "gap is cumulative down the side");
   assert.equal(y1[1] - y0[1], 0, "pins above the gap unmoved");
-  // render: custom numbers in stubs, font shrinks, empty = blank
+  // render: true numbers in stubs — the pin whose legacy num was
+  // "A5" prints 2, the one whose legacy num was "" prints 4
   const svgNum = renderSVG(base);
-  assert(svgNum.includes(">A5</text>"), "custom num A5 rendered");
-  assert(!svgNum.includes(">4</text>"), "unnumbered pin 4 shows no digit");
+  assert(!svgNum.includes("A5"), "legacy custom num not rendered");
+  assert(svgNum.includes(">2</text>"), "pin 2 prints its true number");
+  assert(svgNum.includes(">4</text>"), "formerly unnumbered pin 4 prints its true number");
   // render: pt offsets move the drawn image exactly
   const imgXY = svg => { const m = svg.match(/<image[^>]*? x="([\d.-]+)" y="([\d.-]+)"/); return [+m[1], +m[2]]; };
   const [ax, ay] = imgXY(renderSVG(base));
@@ -345,8 +353,9 @@ await test("bundle: pin gaps, custom numbers, precise image, link copy, popup fi
   // on paper, so the SVG y grows by 12 (render converts y-up).
   assert.equal(ay - by, 12, "ptY is math (+Y up): -12 moves the image down 12");
   // statics: editor + popup fixes
-  assert(js.includes("pinNumInput") && js.includes("Duplicate pin number(s)"),
-    "custom number input + duplicate flag");
+  assert(js.includes("pinNumVal") && !js.includes("pinNumInput") &&
+    !js.includes("Duplicate pin number(s)") && !js.includes("dispOf"),
+    "number cell is a static true-number value; custom input + duplicate flag removed");
   assert(js.includes("gapCard") && !js.includes("gapHover") && js.includes("pinSideHdr")
     && js.includes("pinGroups()") && js.includes("commitRowDrag"), "gap rows + grouped pins editor; hover Gap action removed (popup type instead)");
   assert(css.includes("height:24px;line-height:1;padding:0 8px;display:flex;align-items:center"),
@@ -749,7 +758,7 @@ await test("bundle: header fields show ONLY for Header packages", () => {
   // Exact repro (Mingjie): Custom Header -> DIP left the header options
   // on screen. The pkg change handler must re-sync the header section on
   // EVERY branch, not just the header one.
-  assert(js.includes('rederiveSides(state);\n  syncHeaderCfg(); syncEpControls(); buildPins(); render();'),
+  assert(js.includes('syncCustomPkg(); syncHeaderCfg(); syncEpControls(); buildPins(); render();\n});'),
     "pkg change handler syncs headerCfg on the non-header branch too");
   // syncCustomPkg must convert a stale pkgCustom shape before computing
   // isHdr: a leftover type "HDR" hid the standard grouped fields forever
@@ -2085,13 +2094,13 @@ await test("bundle: text centring inside Pins-editor chips — controlled line-h
   // the text carriers Mingjie measured off-centre in his Chrome:
   // chip labels (function blocks, badge circles incl. the dashed
   // slot, comment chips), the Pins-list gap label, and the
-  // pin-number input (its 20px content height).
+  // pin-number value (its 20px content height).
   assert(css.includes("#pinBuilder .chipLabel{line-height:1}"),
     "chip labels: line-height:1 (em-box line box, flex-centred)");
   assert(css.includes("#pinBuilder .gapCard .gapLbl{line-height:1}"),
     "gap label: line-height:1");
-  assert(css.includes("#pinBuilder .pinNumInput{line-height:20px}"),
-    "pin-number input: line-height = its 20px content height");
+  assert(css.includes("#pinBuilder .pinNumVal{line-height:20px}"),
+    "pin-number value: line-height = its 20px content height");
   // The gap row's number fields were already centred — the fix
   // must not disturb them. On current main they are the combined
   // gap cluster's shared .numCtl inputs (gap-UI Design 2): that
@@ -2232,19 +2241,4 @@ await test("bundle: duplication audit #14 — one state→DOM sync mechanism (sy
     !app.includes('$("headerCfg").hidden =') &&
     !app.includes('$("imgControls").hidden ='),
     "no hand-written hidden/disabled writes left from the eleven syncs");
-});
-
-await test("side capability wiring: control and package switch use the one model (2026-12-24)", () => {
-  const js = editorSource();
-  assert(js.includes("const cm = sideCapability(pkg, state);"),
-    "syncSidesRow reads the one capability model");
-  assert(js.includes('cm.kind === "hdr1" ? key === cm.pick'),
-    "a 1-row header's toggle lights from the pick, not the chart-frame selection");
-  assert(js.includes('b.disabled = o.family === "diamond" || c === "off" ||') &&
-    js.includes('(cm.kind !== "hdr1" && c === "locked");'),
-    "capability off = disabled off; capability locked = disabled on");
-  assert(js.includes("${cap(cm.pick)} only"),
-    "the 1-row readout names the capability pick");
-  assert(js.includes("rederiveSides(state);"),
-    "the package-switch handler re-derives the selection for the new package");
 });

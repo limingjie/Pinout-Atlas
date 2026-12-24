@@ -67,16 +67,18 @@
 // [[pinIndex, rows, mm], ...], [[rows, mm], [rows, mm]] or 0,
 // [[pinIndex, [[rows, mm], ...]], ...]; a sub-list is 0 when
 // empty. Slot 20 supersedes the pt payloads of slots 14 (gap
-// part), 17, 18 and 19: new links write gaps ONLY here (slot 14
-// still carries custom pin numbers). The pt slots remain
-// decode-only for old links — unpack passes their {rows, pt}
-// values through and canonicalizeState converts them to mm at
-// the file's own pitch scale, so old links render identically.
+// part), 17, 18 and 19: new links write gaps ONLY here. The pt
+// slots remain decode-only for old links — unpack passes their
+// {rows, pt} values through and canonicalizeState converts them
+// to mm at the file's own pitch scale, so old links render
+// identically.
 // Slots 14/15 (appended 2026-12-22 image-gap bundle, omitted when
-// empty): pinExtras = [[pinIndex, gapRows, gapPt, numOr0], ...] for
-// pins carrying a gap {rows, pt} or a custom display num (the gap
-// part is legacy since slot 20 — pack writes only the num here,
-// unpack still reads old gap payloads); imageExt =
+// empty): pinExtras = [[pinIndex, gapRows, gapPt, numOr0], ...]
+// (DECODE-ONLY since the 2026-12-24 pin-number removal: pack
+// never writes slot 14 any more — the gap part is legacy since
+// slot 20, and the num part is retired with pin-number
+// customization; unpack still reads old gap payloads and drops
+// the num unread, so old links print true numbers); imageExt =
 // [ptX, ptY, linkDataOr0] — precise pt offsets plus the optional
 // downscaled image copy that rides in the link when it fits.
 // imageExt gained an optional 4th element (2026-12-23): flipY (1 =
@@ -236,13 +238,11 @@ export function pack(input) {
     ...(state.subtitle || state.image
       ? [state.subtitle || "", ...(state.image ? [imageTuple(state.image)] : [])] : []),
   ];
+  // Slot 14 (pinExtras) is decode-only since the pin-number
+  // removal (2026-12-24): pack never writes it. The empty list
+  // stays so the slot-15 padding below keeps its shape when only
+  // imageExt is present.
   const pinExtras = [];
-  state.pins.forEach((p, i) => {
-    // Slot 14 carries only the custom pin number now; the gap
-    // rides in slot 20 in mm (see header).
-    if (p.num != null)
-      pinExtras.push([i, 0, 0, p.num ?? 0]);
-  });
   const im = state.image;
   const imageExt = im && (im.ptX || im.ptY || im.link || im.flipY || (im.iw > 0 && im.ih > 0))
     ? [im.ptX || 0, im.ptY || 0, im.link || 0,
@@ -491,7 +491,10 @@ export function unpack(a) {
       }) };
   });
 
-  // Slots 14/15: per-pin gap/num extras + image pt offsets/link copy.
+  // Slots 14/15: per-pin gap extras (legacy) + image pt offsets/
+  // link copy. The entry's 4th element was the custom display
+  // number — still shape-validated, but dropped unread since the
+  // pin-number removal (2026-12-24): old links print true numbers.
   if (pinExtras != null && pinExtras !== 0) {
     if (!Array.isArray(pinExtras)) bad("pin extras");
     for (const e of pinExtras) {
@@ -502,7 +505,6 @@ export function unpack(a) {
           !(e[3] === 0 || (typeof e[3] === "string" && e[3].length <= 3)))
         bad("pin extras");
       if (e[1] || e[2]) pins[e[0]].gap = { rows: e[1], pt: e[2] };
-      if (e[3] !== 0) pins[e[0]].num = e[3];
     }
   }
   // Slot 17: per-pin total gap overrides (kept even at 0/0 — zero

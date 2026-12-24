@@ -2,7 +2,7 @@
 // One of the per-area suites imported by tests/run.mjs
 // (repo-structure Phase 3: tests moved verbatim from the
 // single-file suite, in their original relative order).
-import { assert, fs, PACKAGES, DEFAULT_SETS, blankPart, pkgById, activePins, chartSides, chartBands, physicalBands, SIDE_KEYS, effGap, gapMM, lineHeightPt, pairPitchPt, gapKFor, orientOf, orientDefault, selSidesOf, sideCapability, canonicalizeState, toJsonV1, jsonV1Text, parseJsonV1, fromJsonV1, renderSVG, renderPackagePreview, footprintBox, pkgOf, editorSides, editorBands, esc, slug, pack, unpack, encodeState, decodeState, THEMES, themeSetColor, contrast, GENERIC_EXAMPLE, LIBRARY_INDEX, CATALOGUE, byPart, EDITOR_FILES, editorSource, test, blocks } from "./harness.mjs";
+import { assert, fs, PACKAGES, DEFAULT_SETS, blankPart, pkgById, activePins, chartSides, chartBands, physicalBands, SIDE_KEYS, effGap, gapMM, lineHeightPt, pairPitchPt, gapKFor, orientOf, orientDefault, selSidesOf, canonicalizeState, toJsonV1, jsonV1Text, parseJsonV1, fromJsonV1, renderSVG, renderPackagePreview, footprintBox, pkgOf, editorSides, editorBands, esc, slug, pack, unpack, encodeState, decodeState, THEMES, themeSetColor, contrast, GENERIC_EXAMPLE, LIBRARY_INDEX, CATALOGUE, byPart, EDITOR_FILES, editorSource, test, blocks } from "./harness.mjs";
 
 await test("library parts + generic example canonicalize and render both views", () => {
   for (const part of [...CATALOGUE, GENERIC_EXAMPLE]) {
@@ -1591,11 +1591,15 @@ await test("bundle: pin numbers — one toggle, placement follows the edge's lea
   assert(epSvg("shown").includes('data-pin0-circle="1"'), "pin 0 shown: circled");
   assert(!epSvg("hidden").includes('data-pin0-circle="1"'), "pin 0 hidden: no circle");
   assert(epSvg("hidden").includes('data-pin0-line="1"'), "pin 0 hidden: connector line stays");
-  // Unnumbered pins (num "") stay unnumbered.
-  const un = canonicalizeState(structuredClone(byPart("74HC00")));
-  un.pins[0].num = "";
-  assert.equal(stubTexts(renderSVG(canonicalizeState(un))), 13,
-    "unnumbered pin carries no number");
+  // No unnumbered pins remain (pin-number removal, 2026-12-24):
+  // a legacy blank num ("") in the input is dropped by
+  // canonicalize and the pin prints its true number.
+  const raw74 = structuredClone(byPart("74HC00"));
+  raw74.pins[0].num = "";
+  const un = canonicalizeState(raw74);
+  assert(!("num" in un.pins[0]), "legacy blank num dropped by canonicalize");
+  assert.equal(stubTexts(renderSVG(un)), 14,
+    "formerly unnumbered pin prints its true number");
 });
 
 await test("bundle: overlay 45-degree Fit bbox + Custom stretch ratio + title-bar image buttons", async () => {
@@ -2484,21 +2488,26 @@ await test("bundle: unified side model — one four-side assignment for every pa
       `${st.part}: link round-trip keeps the assignment`);
   }
   // (4) The Pico's debug header: bottom-side pins 41-43 in board
-  // order (SWCLK, GND, SWDIO), unnumbered — the official pinout
-  // designates them by name only, outside the 1-40 castellated
-  // numbering, so their display numbers are blank.
+  // order (SWCLK, GND, SWDIO). The official pinout designates
+  // them by name only, outside the 1-40 castellated numbering,
+  // and the library file once carried num "" blanks for them —
+  // since the pin-number removal (2026-12-24) there is no
+  // unnumbered exception: they print their true numbers 41/42/43.
   const pico = byPart("Raspberry Pi Pico");
   assert.deepEqual(pico.pkgCustom.sidePins4.bottom, [41, 42, 43], "pico: debug pins on the bottom side");
   assert.deepEqual(pico.pkgCustom.sidePins4.left, Array.from({ length: 20 }, (_, i) => i + 1), "pico: left 1-20 unchanged");
   assert.deepEqual(pico.pkgCustom.sidePins4.right, Array.from({ length: 20 }, (_, i) => 40 - i), "pico: right 40-21 unchanged");
   assert.equal(pico.pkgCustom.pins, 43, "pico: pin ceiling covers the debug pins");
-  assert.deepEqual(pico.pins.filter(p => p.n >= 41).map(p => [p.n, p.rows[0][0].label, p.num]),
-    [[41, "SWCLK", ""], [42, "GND", ""], [43, "SWDIO", ""]],
-    "pico: debug pins named, unnumbered, in board order");
+  assert.deepEqual(pico.pins.filter(p => p.n >= 41).map(p => [p.n, p.rows[0][0].label]),
+    [[41, "SWCLK"], [42, "GND"], [43, "SWDIO"]],
+    "pico: debug pins named, in board order");
+  assert(pico.pins.every(p => !("num" in p)), "pico: no num carried on any pin");
   assert.deepEqual(pico.sides, ["left", "right", "bottom"], "pico: stored selection includes bottom");
   assert.deepEqual(editorBands(pico).bottom.map(p => p.n), [41, 42, 43], "pico: editor bottom group = debug pins");
   const picoSvg = renderSVG(pico);
   for (const lbl of ["SWCLK", "GND", "SWDIO"]) assert(picoSvg.includes(lbl), `pico: chart shows ${lbl}`);
+  for (const num of ["41", "42", "43"])
+    assert(picoSvg.includes(`>${num}</text>`), `pico: chart prints true number ${num}`);
   // (5) sideOrder4 is a chart-frame assignment override,
   // honoured where the band path is in play. At a DIP's default
   // pose (the two-band world) it would name a side the part
@@ -2576,9 +2585,8 @@ await test("bundle: unified side model — one four-side assignment for every pa
   const picoDesel = canonicalizeState({ ...structuredClone(pico), sides: ["left", "right"] });
   assert.deepEqual([...selSidesOf(picoDesel, pkgOf(picoDesel))].sort(), ["left", "right"],
     "Pico (image): bottom stays deselected — the image-only freedom");
-  assert(app.includes("const cm = sideCapability(pkg, state);") &&
-    app.includes('(cm.kind !== "hdr1" && c === "locked");'),
-    "Orientation disables the toggle of a pinned (capability-locked) side on known packages");
+  assert(app.includes("(pinned && pinned.has(key));"),
+    "Orientation disables the toggle of a pinned side on known packages");
   // (7) Editor wiring (source guards): the Orientation
   // row shows for every part; editability is the IMG / own-Custom
   // rule; add/remove pin helpers exist; the old hidden-row gating
@@ -2611,72 +2619,7 @@ await test("bundle: unified side model — one four-side assignment for every pa
   assert(app.includes("if (!assignmentEditable()) return;") &&
     app.includes("if (!assignmentEditable() || pin.n === 0) return;"),
     "addPinToSide / removePin route through the one kind-based gate");
-  const modelSrc = fs.readFileSync(new URL("../js/model.js", import.meta.url), "utf8");
-  assert(modelSrc.includes('const pair = o.k % 2 ? ["top", "bottom"] : ["left", "right"];') &&
-    modelSrc.includes('cap[k] = !pair.includes(k) ? "off"') &&
-    app.includes('b.disabled = o.family === "diamond" || c === "off" ||'),
-    "Orientation offers exactly the part's own sides, rotated into chart position (capability model)");
-});
-
-await test("side capability: one model, per-family matrix (2026-12-24)", () => {
-  const capOf = s => sideCapability(pkgOf(s), s);
-  const agree = s => {
-    const cm = capOf(s), eff = selSidesOf(s, pkgOf(s));
-    if (cm.kind === "hdr1") return;
-    for (const k of SIDE_KEYS) {
-      if (cm.cap[k] === "locked") assert(eff.has(k), `${s.part}: locked side ${k} is selected in effect`);
-      if (cm.cap[k] === "off") assert(!eff.has(k), `${s.part}: incapable side ${k} is never selected in effect`);
-    }
-  };
-  const dip = canonicalizeState(structuredClone(byPart("74HC00")));
-  assert.deepEqual(capOf(dip), { kind: "two", pick: null,
-    cap: { top: "off", left: "locked", right: "locked", bottom: "off" } },
-    "DIP-14 at 90°: Left/Right locked on, Top/Bottom disabled off");
-  agree(dip);
-  for (const step of [0, 2]) {
-    const s = structuredClone(dip); s.orient = step;
-    assert.deepEqual(capOf(s).cap, { top: "locked", left: "off", right: "off", bottom: "locked" },
-      `DIP-14 at step ${step}: its own pair turns to Top/Bottom`);
-    agree(s);
-  }
-  const dip270 = structuredClone(dip); dip270.orient = 3;
-  assert.deepEqual(capOf(dip270).cap, capOf(dip).cap, "DIP-14 at 270°: Left/Right pair again");
-  agree(dip270);
-  for (const part of ["STM32F103C8T6", "CH592F"]) {
-    const s = canonicalizeState(structuredClone(byPart(part)));
-    assert.deepEqual(capOf(s), { kind: "quad", pick: null,
-      cap: { top: "locked", left: "locked", right: "locked", bottom: "locked" } },
-      `${part}: quad package, all four sides locked on`);
-    agree(s);
-  }
-  const pi = canonicalizeState(structuredClone(byPart("Raspberry Pi GPIO Pinout")));
-  assert.deepEqual(capOf(pi).cap, { top: "off", left: "locked", right: "locked", bottom: "off" },
-    "2-row header at 90°: its two columns locked on, short sides disabled off");
-  agree(pi);
-  const pi180 = structuredClone(pi); pi180.orient = 2;
-  assert.deepEqual(capOf(pi180).cap, { top: "locked", left: "off", right: "off", bottom: "locked" },
-    "2-row header at 180°: columns on Top/Bottom, Left/Right disabled off");
-  agree(pi180);
-  const hdr = sides => canonicalizeState({ part: "HDR-1x8", pkg: "Custom",
-    pkgCustom: { bodyL: 20.32, bodyW: 2.54, header: { kind: "header", pitch: 2.54, positions: 8, rows: 1 },
-      lead: 0.64, pins: 8, pitch: 2.54, span: 2.54, type: "HDR" },
-    pins: Array.from({ length: 8 }, (_, i) => ({ n: i + 1, rows: [[{ label: "P" + (i + 1), cat: "GPIO" }]] })),
-    sets: [], sides });
-  assert.deepEqual(capOf(hdr()), { kind: "hdr1", pick: "right",
-    cap: { top: "off", left: "free", right: "free", bottom: "off" } },
-    "1-row header: Top/Bottom disabled off, the two long sides are the free pick (default Right)");
-  assert.equal(capOf(hdr(["left"])).pick, "left", "1-row header: the stored [\"left\"] is the Left pick");
-  assert.equal(pkgOf(hdr(["left"])).header.flip1, true, "the capability pick and the resolved package agree (Left)");
-  assert.equal(pkgOf(hdr()).header.flip1, false, "the capability pick and the resolved package agree (Right default)");
-  const esp = canonicalizeState(structuredClone(byPart("ESP32-WROOM-32")));
-  assert.deepEqual(capOf(esp), { kind: "image", pick: null,
-    cap: { top: "free", left: "free", right: "free", bottom: "free" } },
-    "ESP32 image package: all four sides free");
-  const cdip = canonicalizeState({ part: "CDIP", pkg: "Custom",
-    pkgCustom: { pins: 16, bodyW: 10, bodyL: 20, span: 7.62, pitch: 2.54, lead: 0.46, type: "DIP" },
-    pins: Array.from({ length: 16 }, (_, i) => ({ n: i + 1, rows: [[{ label: "P" + (i + 1), cat: "GPIO" }]] })) });
-  assert.deepEqual(capOf(cdip), { kind: "two", pick: null,
-    cap: { top: "off", left: "locked", right: "locked", bottom: "off" } },
-    "Custom DIP follows its style's nature: exactly two capable sides");
-  agree(cdip);
+  assert(app.includes('new Set(o.k % 2 ? ["top", "bottom"] : ["left", "right"])') &&
+    app.includes("(offered && !offered.has(key)) ||"),
+    "Orientation offers exactly the part's own sides, rotated into chart position");
 });

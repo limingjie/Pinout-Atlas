@@ -1122,13 +1122,10 @@ export function buildPins() {
   // so the inert greyed grips are pure noise there. Sides mode
   // removes the class and grips render exactly as before.
   wrap.classList.toggle("pinsNumber", pinSortSorted());
-  // Custom display numbers: duplicates allowed but flagged (hint
-  // below the list), never blocked — multi-connector boards repeat.
-  const dispOf = p => p.num != null ? p.num : String(p.n);
-  const labelCounts = {};
-  for (const p of state.pins) { const l = dispOf(p);
-    if (l !== "") labelCounts[l] = (labelCounts[l] || 0) + 1; }
-  const dupLabels = new Set(Object.keys(labelCounts).filter(l => labelCounts[l] > 1));
+  // Every pin's number cell shows its true n — pin-number
+  // customization was removed (2026-12-24); custom text rides in
+  // a badge block, so there is no display override to resolve and
+  // no duplicate-label detection to run.
   const gapRowEl = (pin, key, idx, val) => {
     // A gap row is a NORMAL pin row (same .pinCard shell, height,
     // zebra, padding) whose content holds settings instead of
@@ -1402,7 +1399,7 @@ export function buildPins() {
         // fewer than 2 pins has no direction to show: name only.
         const flippedNow = sideDisplayFlipped(item.pins, item.key);
         const shown = flippedNow ? [...item.pins].reverse() : item.pins;
-        const range = `${dispOf(shown[0])} → ${dispOf(shown[shown.length - 1])}`;
+        const range = `${shown[0].n} → ${shown[shown.length - 1].n}`;
         const vertical = item.key === "L" || item.key === "R";
         const deg = vertical ? (flippedNow ? 180 : 0) : (flippedNow ? 90 : 270);
         const btn = document.createElement("button"); btn.type = "button";
@@ -1492,20 +1489,12 @@ export function buildPins() {
     // Gap cards are orderedItems of their own now (built above,
     // so a flipped right group carries them with their pins).
     const num = document.createElement("div"); num.className = "pinNum";
-    const numInp = document.createElement("input");
-    numInp.className = "pinNumInput" +
-      (dispOf(pin) !== "" && dupLabels.has(dispOf(pin)) ? " dup" : "");
-    numInp.value = dispOf(pin); numInp.maxLength = 3;
-    numInp.setAttribute("aria-label", `Pin ${pin.n} display number`);
-    numInp.dataset.tip = "Pin number — click to customise (text allowed, ≤3 chars, empty = unnumbered)";
-    numInp.addEventListener("change", () => {
-      const v = numInp.value.trim();
-      if (v === "") pin.num = "";
-      else if (v === String(pin.n)) delete pin.num;
-      else pin.num = v;
-      buildPins(); render();
-    });
-    num.appendChild(numInp);
+    const numVal = document.createElement("span");
+    numVal.className = "pinNumVal";
+    numVal.textContent = String(pin.n);
+    numVal.setAttribute("aria-label", `Pin ${pin.n}`);
+    numVal.dataset.tip = "The pin's true number — for custom text by a pin, add a badge block";
+    num.appendChild(numVal);
     const rowsWrap = document.createElement("div"); rowsWrap.className = "pinRows";
     // Grip handle: the ONLY drag source for the row — every
     // grouped row on every package type gets one (default split,
@@ -1771,11 +1760,6 @@ export function buildPins() {
     });
     if (item.folded) card.classList.add("pinFoldedRow");
     wrap.appendChild(card);
-  }
-  if (dupLabels.size) {
-    const hint = document.createElement("div"); hint.className = "dupHint";
-    hint.textContent = `Duplicate pin number(s): ${[...dupLabels].join(", ")} — allowed, check it is intended.`;
-    wrap.appendChild(hint);
   }
 }
 

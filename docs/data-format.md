@@ -177,7 +177,8 @@ Rules:
   slot collapse instead of standing empty (on-lead numbers on
   the left/right bands never took extra space, so 2-sided L/R
   layouts do not change). Pin 0 follows the same switch;
-  unnumbered pins (`num: ""`) stay unnumbered. Legacy values
+  every pin prints its true number (no unnumbered exception).
+  Legacy values
   from the retired four-style control migrate on load:
   `"circled"` / `"dots"` / `"plain"` read as `"shown"`, `"none"`
   as `"hidden"`. Share links carry it in codec slot 21 (omitted
@@ -269,10 +270,13 @@ Rules:
   `[{rows, mm}, ...]` — independent EXTRA gap rows before the same
   pin, created only by duplicating a gap card in the editor; each
   entry is its own editable card and the chart sums them with
-  `gap`/`gapSet` (codec slot 20). Pin `num` (optional):
-  custom display number, free text ≤ 3 chars; `""` = unnumbered;
-  omitted = show `n`. Duplicates are allowed (the editor flags
-  them, never blocks).
+  `gap`/`gapSet` (codec slot 20). Pin `num` (legacy, accepted
+  and dropped): the retired per-pin custom display number. Files
+  and links written before its removal (2026-12-24) may carry
+  it; the loader ignores it — every pin prints its true `n`,
+  even one a package leaves unnumbered, and custom text by a
+  pin is a badge block. New files never write it, and share
+  links no longer carry it (codec slot 14 is decode-only).
 - `sideOrder` (optional, top level): `[[left pin numbers in chart
   order], [right pin numbers in chart order]]` — the user's
   row-drag order override for packages whose sides are

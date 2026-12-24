@@ -123,12 +123,8 @@ await test("rollout: orientation zero point + sides/orient codec round-trips", a
   // when it differs from ALL FOUR sides — an explicit
   // { left, right } survives canonicalize and every round-trip
   // above, and explicit all-four collapses back to the absence.
-  // Non-quads: { left, right } is the absence — and since the
-  // 2026-12-24 capability correction, a stored selection is
-  // first intersected with the pair the package's nature offers
-  // at the stored orientation, so an impossible side loads
-  // corrected instead of kept (the chart never changes:
-  // selSidesOf's clamp already rendered it as corrected).
+  // Non-quads keep the historic rule exactly: { left, right }
+  // is the absence, any other stored selection is kept.
   assert.deepEqual(cases[5].sides, ["left", "right"],
     "quad explicit {L,R} is a stored selection, not the default (c6)");
   assert.equal(cases[6].sides, undefined,
@@ -142,8 +138,26 @@ await test("rollout: orientation zero point + sides/orient codec round-trips", a
   assert.equal(canonicalizeState(lmSides).sides, undefined,
     "non-quad {L,R} still decodes to the absence");
   const lmAll = structuredClone(lm); lmAll.sides = ["top", "left", "right", "bottom"];
-  assert.equal(canonicalizeState(lmAll).sides, undefined,
-    "non-quad stored selection corrected to the offered pair (here the default: absence)");
-  assert.equal(renderSVG(canonicalizeState(lmAll)), renderSVG(lm),
-    "the capability correction never changes the chart");
+  assert.deepEqual(canonicalizeState(lmAll).sides, ["top", "left", "right", "bottom"],
+    "non-quad stored selection kept as stored");
+});
+
+await test("pin-number removal: legacy slot-14 num dropped on decode, never written", async () => {
+  // Fixture generated with the PRE-REMOVAL codec: a SOP-8 whose
+  // pin 2 carries the custom display number "A5" and pin 4 the
+  // blank "" (unnumbered) in codec slot 14. Since the removal
+  // (2026-12-24) the entry is shape-validated and dropped unread:
+  // the pins print their true numbers.
+  const legacy = "p3.ZY5BCsJQDETvMuspJF9bdVn44sq20OomzP2vIb-pIEiGJC8MSQLT67nd1w3EOi_dFQwRaDKG0Q64tTYjcrJLvKTLxKOc2ZWheO_NGhFYRgNNEpP8h961gv6lx1TBkvSXlL-0pb7fwthDjFMCJH0A";
+  const st = await decodeState(legacy);
+  assert(st.pins.every(p => !("num" in p)), "decoded state carries no num");
+  const svg = renderSVG(st);
+  assert(!svg.includes("A5"), "legacy custom text not rendered");
+  assert(svg.includes(">2</text>"), "pin 2 prints its true number");
+  assert(svg.includes(">4</text>"), "formerly unnumbered pin 4 prints its true number");
+  // And a fresh link round-trips with no num anywhere (pack has
+  // no num source left: canonicalize drops it, slot 14 unwritten).
+  const s = canonicalizeState(structuredClone(byPart("LM358")));
+  const back = await decodeState(await encodeState(s));
+  assert(back.pins.every(p => !("num" in p)), "round-trip carries no num");
 });

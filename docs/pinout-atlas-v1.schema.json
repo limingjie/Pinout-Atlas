@@ -197,7 +197,7 @@
             "type": "array"
           },
           "num": {
-            "description": "Custom display number, free text up to 3 chars; empty string = unnumbered; omitted = show n. Duplicates allowed.",
+            "description": "Legacy key, accepted on input and dropped: the retired per-pin custom display number (removed 2026-12-24). Every pin prints its true n; new files never write this.",
             "type": "string",
             "maxLength": 3
           }

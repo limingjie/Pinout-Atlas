@@ -192,13 +192,12 @@ export const pkgPinCount = state => state.pkg === "Custom"
   ? state.pkgCustom?.pins : pkgById(state.pkg)?.pins;
 // A pin is DEFINED (has content) when it carries anything the user
 // put there: any block in any row (function, badge, comment, spacer,
-// badgeSpacer, remap), a user gap (gap / gapSet / gapList), or a
-// custom display number (num). Anything else is an empty pin entry.
+// badgeSpacer, remap) or a user gap (gap / gapSet / gapList).
+// Anything else is an empty pin entry.
 export const pinHasContent = pin =>
   (pin.rows || []).some(row => row.length > 0) ||
   !!pin.gap || !!pin.gapSet ||
-  (Array.isArray(pin.gapList) && pin.gapList.length > 0) ||
-  pin.num != null;
+  (Array.isArray(pin.gapList) && pin.gapList.length > 0);
 export const activePins = state => {
   const count = pkgPinCount(state);
   return (state.pins || []).filter(p => p.n === 0 || count == null || p.n <= count);

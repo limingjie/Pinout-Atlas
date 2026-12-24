@@ -429,9 +429,11 @@ export function editorBands(state) {
   const numbered = activePins(state).filter(p => p.n !== 0);
   return chartBands(pkg, numbered, state);
 }
-// Display label for a pin's circle/stub: custom num (free text,
-// "" = unnumbered) wins over the identity n; font shrinks to fit.
-const pinLabel = pin => pin.num != null ? String(pin.num) : String(pin.n);
+// Display label for a pin's circle/stub: the pin's true number n.
+// (Pin-number customization was removed 2026-12-24 — every pin
+// prints its true number, even one a package leaves unnumbered;
+// custom text rides in a badge block instead.)
+const pinLabel = pin => String(pin.n);
 const labelFs = (s, base) => s.length <= 1 ? base
   : s.length === 2 ? Math.round(base * .78) : Math.round(base * .55);
 // Natural pixel size of an image (for aspect math): the stored

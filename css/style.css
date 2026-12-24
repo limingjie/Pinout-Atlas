@@ -1197,9 +1197,9 @@ button.tog.autoSw{gap:3px;vertical-align:-5px}
    (fixed set dropdown, type row variant D segmented, set Delete
    beside Done). Appended as one block to avoid specificity wars. */
 .pinNum{display:flex;flex-direction:column;align-items:flex-end;gap:2px}
-.pinNumInput{width:34px;height:22px;text-align:center;font:700 12px ui-monospace,Menlo,monospace;
+.pinNumVal{width:34px;height:22px;display:inline-flex;align-items:center;justify-content:center;
+  font:700 12px ui-monospace,Menlo,monospace;
   border:1px solid var(--line);border-radius:11px;background:var(--card);color:var(--ink);padding:0}
-.pinNumInput.dup{border-color:#ef6c00;background:#fff3e0;color:#b26a00}
 /* Side group headers in the Pins list: quiet, no box. One fixed
    box for every group header (Left/Right, every package type):
    the height is set explicitly and the label is flex-centred, so
@@ -1322,7 +1322,6 @@ button.tog.autoSw{gap:3px;vertical-align:-5px}
 .gapCard .gapSeg{flex:0 1 auto;margin-left:70px;
   grid-template-columns:minmax(0,76px) 22px minmax(0,100px)}
 .gapCard .gapSeg .numCtl{height:26px}
-.dupHint{color:#b26a00;font-size:12px;padding:4px 2px}
 .imgScaleWrap{display:flex;align-items:center;gap:8px;max-width:calc(var(--ctlMax) + 68px)}
 .imgScaleWrap input[type=range]{flex:1;min-width:0}
 /* Item E (2026-12-23): ONE shared vertical spacing for control rows
@@ -1502,4 +1501,4 @@ button.tog.autoSw{gap:3px;vertical-align:-5px}
    box, row-height or gap geometry changes. */
 #pinBuilder .chipLabel{line-height:1}
 #pinBuilder .gapCard .gapLbl{line-height:1}
-#pinBuilder .pinNumInput{line-height:20px}
+#pinBuilder .pinNumVal{line-height:20px}

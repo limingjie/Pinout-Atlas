@@ -2,7 +2,7 @@
 // chartBands, physicalBands), orientation, gaps and pitch math.
 // Moved out of data.js (repo-structure Phase 2); data.js keeps
 // the catalogue, sets, colours and package helpers.
-import { activePins, epPinOf } from "./data.js";
+import { epPinOf } from "./data.js";
 
 // ---- Unified side model (2026-12-22 gap bundle) ----
 // Every 2-sided package resolves to the same shape: each side is a
@@ -185,52 +185,6 @@ export function selSidesOf(state, pkg) {
     }
   }
   return sel;
-}
-// Side capability (2026-12-24, Mingjie: "Sides control is
-// buggy, disable the sides where package does not have pins"):
-// the ONE capability model — every side of every package is in
-// exactly one of three states, derived from the package's NATURE
-// (the same physicalBands assignment the renderer draws from),
-// never from a per-package list:
-//   "locked" — the side carries pins and the package is a known
-//     (non-image) package: selected, and it cannot be turned off
-//     (Mingjie's 2026-12-24 00:51 ruling).
-//   "off" — the package's nature gives this side no pins and
-//     never can: a two-side style's cross pair (a DIP's
-//     top/bottom), a 1-row header's top/bottom. Disabled, never
-//     selected.
-//   "free" — the user decides: every side of an image package
-//     (its sides are the user's to define), a capable side that
-//     happens to carry no pins, and a 1-row header's two long
-//     sides — the pick alternatives, exactly one of which is the
-//     pick (returned alongside, from the resolved package's
-//     flip1: the stored ["left"], absence = right).
-// The sides control (syncSidesRow) reads this model for both the
-// toggles' on/off state and their disabled state, so the control,
-// the readout, the Pins groups and the chart cannot disagree.
-// (The diamond family is not modelled here: it forces
-// { left, right } and disables the selector outright, as before.)
-export function sideCapability(pkg, state) {
-  const all = v => ({ top: v, left: v, right: v, bottom: v });
-  if (!pkg || pkg.img) return { kind: "image", pick: null, cap: all("free") };
-  if (pkg.header?.rows === 1)
-    return { kind: "hdr1", pick: pkg.header.flip1 ? "left" : "right",
-             cap: { top: "off", left: "free", right: "free", bottom: "off" } };
-  const o = orientOf(pkg, state);
-  const numbered = state ? activePins(state).filter(p => p.n !== 0) : [];
-  const chart = o.k ? rotateSides(physicalBands(pkg, numbered), o.k)
-                    : physicalBands(pkg, numbered);
-  const has = k => chart[k].length > 0;
-  if (pkg.sides === 4) {
-    const cap = {};
-    for (const k of SIDE_KEYS) cap[k] = has(k) ? "locked" : "free";
-    return { kind: "quad", pick: null, cap };
-  }
-  const pair = o.k % 2 ? ["top", "bottom"] : ["left", "right"];
-  const cap = {};
-  for (const k of SIDE_KEYS)
-    cap[k] = !pair.includes(k) ? "off" : has(k) ? "locked" : "free";
-  return { kind: "two", pick: null, cap };
 }
 export const isLRSelection = sel =>
   sel.size === 2 && sel.has("left") && sel.has("right");
