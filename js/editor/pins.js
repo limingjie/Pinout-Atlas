@@ -318,13 +318,6 @@ function openBlockPopup(pin, ri, ci, block, anchor, startType, initLabel) {
     paint();
   });
 }
-function sortRow(row) {
-  // badges (and badge spacers) only at the beginning, comment only at the end
-  const sorted = [...row.filter(b => b.badge || b.badgeSpacer),
-                  ...row.filter(b => !b.badge && !b.badgeSpacer && !b.comment),
-                  ...row.filter(b => b.comment)];
-  row.length = 0; row.push(...sorted);
-}
 function moveBlock(fromPin, fromRi, fromCi, toPin, toRi, toCi) {
   const fromRow = fromPin.rows[fromRi], row = toPin.rows[toRi];
   if (!fromRow?.[fromCi] || !row) return;
@@ -332,7 +325,14 @@ function moveBlock(fromPin, fromRi, fromCi, toPin, toRi, toCi) {
   let at = Math.min(toCi, row.length);
   if (fromRow === row && fromCi < at) at--;
   row.splice(at, 0, moved);
-  sortRow(row);
+  // The simplest drag rule (Mingjie 2026-12-24 12:36): the block
+  // lands exactly where it was dropped and NOTHING else in the
+  // row is reordered — the drag path used to re-sort the whole
+  // destination row here (badges to the front, comment to the
+  // end), a rider that could move other blocks; the placeholder
+  // already constrains each block to its valid zone (badges in
+  // the badge column, functions before any comment, comment at
+  // the end), so no re-sort is needed.
   caret = { pin: toPin.n, ri: toRi, ci: row.indexOf(moved) + 1 };
   buildPins(); render();
 }
@@ -735,13 +735,9 @@ function commitBandDrag(wrap) {
       : { n: +c.dataset.n });
   const byN = n => state.pins.find(p => p.n === n);
   const groups = pinGroups();
-  const seqs = {};
-  for (const [key, name] of [["T", "top"], ["L", "left"], ["R", "right"], ["B", "bottom"]]) {
-    let items = itemsOf(key);
-    if (sideDisplayFlipped(groups.find(g => g.key === key)?.pins, key))
-      items = [...items].reverse();
-    const pkg = pkgOf(state);
-    const builtInOf = p => pkg?.pkgGap?.[p.n] || 0;
+  const pkg = pkgOf(state);
+  const builtInOf = p => pkg?.pkgGap?.[p.n] || 0;
+  const captureSettings = items => {
     const settings = new Map();
     for (const it of items) if (it.gapFor != null) {
       const owner = byN(it.gapFor);
@@ -754,6 +750,25 @@ function commitBandDrag(wrap) {
       if (!settings.has(it.gapFor)) settings.set(it.gapFor, []);
       settings.get(it.gapFor).push(part);
     }
+    return settings;
+  };
+  // Capture EVERY band's gap settings before any band's pins are
+  // cleared below (simplest-drag rule, 2026-12-24): a pin dragged
+  // out of its side leaves its gap card behind in the old side,
+  // so at commit time a gap card and its owner pin can sit in
+  // DIFFERENT bands — clearing the owner's new band first would
+  // delete the gap before its own band's pass could read it, and
+  // the gap that should have stayed would silently vanish.
+  const captured = {};
+  for (const key of ["T", "L", "R", "B"]) {
+    let items = itemsOf(key);
+    if (sideDisplayFlipped(groups.find(g => g.key === key)?.pins, key))
+      items = [...items].reverse();
+    captured[key] = { items, settings: captureSettings(items) };
+  }
+  const seqs = {};
+  for (const [key, name] of [["T", "top"], ["L", "left"], ["R", "right"], ["B", "bottom"]]) {
+    const { items, settings } = captured[key];
     const bandPins = items.filter(i => i.n != null)
       .map(i => byN(i.n)).filter(Boolean);
     for (const p of bandPins) { delete p.gap; delete p.gapSet; delete p.gapList; }
@@ -828,9 +843,9 @@ function commitRowDrag(wrap) {
   // pin card in their group. A pin whose gap cards moved away and
   // got nothing keeps NO gap: setGapSeq([]) suppresses a built-in
   // that would resurrect.
-  const applyGaps = (items, key) => {
-    const pkg = pkgOf(state);
-    const builtInOf = p => pkg?.pkgGap?.[p.n] || 0;
+  const pkg = pkgOf(state);
+  const builtInOf = p => pkg?.pkgGap?.[p.n] || 0;
+  const captureSettings = items => {
     const settings = new Map();
     for (const it of items) if (it.gapFor != null) {
       const owner = byN(it.gapFor);
@@ -843,6 +858,15 @@ function commitRowDrag(wrap) {
       if (!settings.has(it.gapFor)) settings.set(it.gapFor, []);
       settings.get(it.gapFor).push(part);
     }
+    return settings;
+  };
+  // Capture BOTH sides' gap settings before either side's pins
+  // are cleared (same cross-group hazard as commitBandDrag: a
+  // pin dragged across sides leaves its gap card behind, and the
+  // first side's clear would delete that gap before the second
+  // side's pass read it).
+  const settingsL = captureSettings(L), settingsR = captureSettings(R);
+  const applyGaps = (items, key, settings) => {
     // A trailing gap card transports its FULL value (no built-in
     // anywhere at the end of a side); capture before clearing.
     const trailItem = items.find(i => i.gapTrail);
@@ -886,7 +910,7 @@ function commitRowDrag(wrap) {
     for (const n of settings.keys())
       if (!assigned.has(n)) { const p = byN(n); if (p) setGapSeq(p, []); }
   };
-  applyGaps(L, "L"); applyGaps(R, "R");
+  applyGaps(L, "L", settingsL); applyGaps(R, "R", settingsR);
   const pinSeq = items => items.filter(i => i.n != null).map(i => i.n);
   const leftNs = pinSeq(L), rightNs = pinSeq(R);
   if (pkgDefinedSides()) {
@@ -969,61 +993,27 @@ function armCardDrag(wrap, card, grip) {
     e.preventDefault();
     const r = card.getBoundingClientRect();
     const after = (e.clientY - r.top) > r.height / 2;
-    const bundle = dragBundleFor(drag, cardGrp);
-    if (bundle.includes(card)) return;
-    moveDragBundle(drag, bundle, cardGrp, after ? card.nextSibling : card);
+    moveDragCard(drag, cardGrp, after ? card.nextSibling : card);
   });
 }
-// The drag bundle for a pin card: the card plus its gap cards —
-// a pin's gap cards travel WITH it (Item B, 2026-12-23): the gap
-// sequence is stored on the pin, so the bundle is the pin card
-// plus its adjacent gap cards — before it in chart order, after
-// it in a flipped right display (the whole right sequence is
-// reversed there, gaps included). Moving only the pin card left
-// its gap behind, and commitRowDrag then landed that gap on the
-// next pin of the side the pin had left. The bundle adopts the
-// drop group together, gaps included, so the DOM commit sees the
-// gap in the pin's new side, directly at its pin. (Gap cards
-// themselves still drag alone, within their side.) Bundle order
-// follows the DESTINATION display convention: gaps sit before
-// their pin in chart order, but a flipped right display reverses
-// the whole sequence, gaps included — there they sit after the
-// pin, in reverse entry order. Inserting the bundle in source
-// order into a flipped destination (or vice versa) would flip it
-// once too few times, and the commit's flip-back would land the
-// gap on the pin AFTER the dragged one instead of on it.
-function dragBundleFor(drag, destGrp) {
-  let bundle = [drag];
-  if (!drag.classList.contains("gapCard")) {
-    const gaps = [];
-    let s = drag.previousElementSibling;
-    while (s && s.classList.contains("gapCard") &&
-           s.dataset.gapFor === drag.dataset.n) {
-      gaps.push(s); s = s.previousElementSibling; }
-    s = drag.nextElementSibling;
-    while (s && s.classList.contains("gapCard") &&
-           s.dataset.gapFor === drag.dataset.n) {
-      gaps.push(s); s = s.nextElementSibling; }
-    gaps.sort((a, b) => (+a.dataset.gapIdx || 0) - (+b.dataset.gapIdx || 0));
-    const destFlipped = sideDisplayFlipped(
-      pinGroups().find(g => g.key === destGrp)?.pins, destGrp);
-    bundle = destFlipped ? [drag, ...gaps.reverse()] : [...gaps, drag];
-  }
-  return bundle;
-}
-// Move a drag bundle before refEl (null = the end of the list),
-// adopting destGrp as the group of every element in it.
-function moveDragBundle(drag, bundle, destGrp, refEl) {
-  if (drag.dataset.group !== destGrp)
-    for (const el of bundle) el.dataset.group = destGrp;
-  // The fold class follows the destination group: a bundle
-  // landing in a folded group hides with it (the folded-header
-  // drop), and one moved back out reappears.
-  for (const el of bundle)
-    el.classList.toggle("pinFoldedRow", sideFolded(destGrp));
+// The simplest drag rule (Mingjie 2026-12-24 12:36, superseding
+// the Item B drag bundle of 2026-12-23): ONLY the dragged card
+// moves — a pin card leaves its gap cards behind, a gap card
+// moves alone, and nothing else travels, rewrites or reassigns
+// as a rider. The gap a pin leaves behind stays in its original
+// side at its original sequence position (the drag commit then
+// reads it there, as the gap of the pin that now follows it);
+// the moved pin lands in the destination with no gap attached.
+// Move the one dragged card before refEl (null = the end of the
+// list), adopting destGrp as its group.
+function moveDragCard(drag, destGrp, refEl) {
+  drag.dataset.group = destGrp;
+  // The fold class follows the destination group: a card landing
+  // in a folded group hides with it (the folded-header drop),
+  // and one moved back out reappears.
+  drag.classList.toggle("pinFoldedRow", sideFolded(destGrp));
   const parent = (refEl || drag).parentNode;
-  for (const el of bundle)
-    refEl ? parent.insertBefore(el, refEl) : parent.appendChild(el);
+  refEl ? parent.insertBefore(drag, refEl) : parent.appendChild(drag);
 }
 // ---- Pin add / remove (2026-12-24 unification) ----
 // On Custom parts the pin list is the user's own data (the
@@ -1349,9 +1339,9 @@ export function buildPins() {
   }
   // Drop zone for a selected side group that carries no pins
   // yet: a pin card dragged over it adopts the group (the same
-  // bundle move as a card dragover); on dragend the band commit
-  // writes the assignment. Gap cards never land here (a gap
-  // belongs to its side's sequence, and this side has none).
+  // single-card move as a card dragover); on dragend the band
+  // commit writes the assignment. Gap cards never land here (a
+  // gap belongs to its side's sequence, and this side has none).
   const groupZoneEl = key => {
     const z = document.createElement("div");
     z.className = "pinGroupEmpty"; z.dataset.group = key;
@@ -1361,7 +1351,7 @@ export function buildPins() {
       if (!drag || drag.classList.contains("gapCard")) return;
       if (drag.dataset.group === key) return;
       e.preventDefault();
-      moveDragBundle(drag, dragBundleFor(drag, key), key, z);
+      moveDragCard(drag, key, z);
     });
     return z;
   };
@@ -1465,7 +1455,7 @@ export function buildPins() {
       }
       if (item.folded) {
         // A pin dragged onto a FOLDED header joins that side,
-        // appended: the bundle moves to the end of the group
+        // appended: the card alone moves to the end of the group
         // (just before the next group's header) and hides with
         // it; the dragend commit reads it there, so cross-side
         // drag works without unfolding first. Gap cards never
@@ -1482,7 +1472,7 @@ export function buildPins() {
           let ref = h.nextElementSibling;
           while (ref && !ref.classList.contains("pinSideHdr"))
             ref = ref.nextElementSibling;
-          moveDragBundle(drag, dragBundleFor(drag, item.key), item.key, ref);
+          moveDragCard(drag, item.key, ref);
         });
       }
       wrap.appendChild(h); continue;
@@ -1490,11 +1480,21 @@ export function buildPins() {
     if (item.trail) {
       const t = gapTrailEl(item.trail);
       if (item.folded) t.classList.add("pinFoldedRow");
+      // A trailing gap in a disabled group greys exactly like
+      // that group's pins (same .pinInactive treatment; its grip
+      // and fields behave as the greyed pins' do).
+      if (offKeys.has(item.trail)) t.classList.add("pinInactive");
       wrap.appendChild(t); continue;
     }
     if (item.gap) {
       const gr = gapRowEl(item.gap, item.key, item.idx, item.val);
       if (item.folded) gr.classList.add("pinFoldedRow");
+      // A gap row in a disabled group greys exactly like that
+      // group's pins (Mingjie 2026-12-24: "The gap in the bottom
+      // side should be greyed out too") — same .pinInactive
+      // treatment; its grip stays live and its fields behave as
+      // the greyed pins' fields do.
+      if (offKeys.has(item.key)) gr.classList.add("pinInactive");
       wrap.appendChild(gr); continue;
     }
     const pin = item.pin;

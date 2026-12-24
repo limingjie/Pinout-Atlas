@@ -841,9 +841,9 @@ button.tog:disabled{opacity:.45;cursor:not-allowed}
 .layoutChart.narrow #pinoutSec .capTxt{display:none}
 /* Pinout block (2026-12-24, Mingjie 09:18): the "Pinout" label is a
    left rail, vertically centred; the block's own switches sit in
-   TWO columns on the right with full, clear labels — Show Numbers /
-   Show Pin Bands today; Keep Body Ratio joins the same grid as its
-   third cell. The switches leave the absolute bar placement of the
+   TWO columns on the right with full, clear labels — Show Pin
+   Numbers / Show Pin Bands today; Keep Body Ratio joins the same
+   grid as its third cell. The switches leave the absolute bar placement of the
    other Layout blocks: static flex items inside their grid cell,
    label on the left, switch at the cell's right edge, so the two
    switch columns align. Same button.tog construction and wiring;

@@ -922,11 +922,13 @@ await test("bundle: gap row UI (+ sign, right-edge actions, duplicate), trailing
     js.includes('e.key === "Enter" && e.shiftKey') &&
     js.includes("Shift+Enter on a pin row adds a gap below it"),
     "Shift+Enter creates a gap below (trailing on the last row), documented in Pins info");
-  // (5) cross-side drag: pin cards adopt the drop group; gap cards stay
+  // (5) cross-side drag: pin cards adopt the drop group; gap cards stay.
+  // RE-PINNED 2026-12-24 (simplest-drag rule, Mingjie 12:36): the
+  // Item B drag bundle is superseded — only the dragged card moves.
   assert(js.includes('if (drag.classList.contains("gapCard") && dragGrp !== cardGrp) return;') &&
-    js.includes("for (const el of bundle) el.dataset.group = destGrp;") &&
-    js.includes("function moveDragBundle(drag, bundle, destGrp, refEl)"),
-    "pin rows drag across sides (group adoption, gap bundle included — Item B); gap cards stay in-side");
+    js.includes("function moveDragCard(drag, destGrp, refEl)") &&
+    !js.includes("dragBundleFor") && !js.includes("moveDragBundle"),
+    "pin rows drag across sides (group adoption — only the dragged card moves); gap cards stay in-side");
   // trailing gap model: render extends ONLY its own side's bottom
   const bandRows = out => { const r = [...out.matchAll(
       /<rect x="([\d.-]+)" y="([\d.-]+)" width="([\d.-]+)" height="([\d.-]+)"/g)]
@@ -1432,21 +1434,23 @@ await test("side-group folding: viewer-preference state, chevron header, codec/c
     "fold state never enters the codec, the JSON, the part state or the renderer");
   // Header wiring: a chevron on every named header ahead of the
   // fixed name cell; folded rows hidden by class but kept in the
-  // DOM (the drag commits read the DOM); a drag bundle's fold
-  // class follows its destination group; adding to a folded
-  // group unfolds it; the folded header itself is a drop target.
+  // DOM (the drag commits read the DOM); a dragged card's fold
+  // class follows its destination group (re-pinned 2026-12-24:
+  // the drag bundle became the single-card moveDragCard under
+  // the simplest-drag rule); adding to a folded group unfolds
+  // it; the folded header itself is a drop target.
   assert(js.includes('foldBtn.className = "pinSideFold"') &&
     js.includes('h.className = "pinSideHdr" + (item.folded ? " folded" : "")') &&
-    js.includes('el.classList.toggle("pinFoldedRow", sideFolded(destGrp))') &&
+    js.includes('drag.classList.toggle("pinFoldedRow", sideFolded(destGrp))') &&
     js.includes("setSideFolded(item.key, false);") &&
     js.includes('card.classList.add("pinFoldedRow")') &&
     css.includes(".pinFoldedRow{display:none}") &&
     css.includes(".pinSideHdr .pinSideFold{") &&
     css.includes(".pinSideHdr.folded .pinSideFold svg{transform:rotate(-90deg)}"),
-    "chevron header, DOM-kept hidden rows, add unfolds, bundle follows the destination fold");
+    "chevron header, DOM-kept hidden rows, add unfolds, dragged card follows the destination fold");
 });
 
-await test("item B: cross-side pin drag (unequal split via sideOrder, gaps travel with the pin)", () => {
+await test("item B: cross-side pin drag (unequal split via sideOrder; only the dragged pin moves)", () => {
   const js = editorSource();
   // Model: a COMPLETE sideOrder override now wins on a default-split
   // package too — that is what lets a cross-side drag keep an
@@ -1500,15 +1504,16 @@ await test("item B: cross-side pin drag (unequal split via sideOrder, gaps trave
     js.includes("state.sideOrder = [leftNs, rightNs];") &&
     js.includes("else delete state.sideOrder;"),
     "commitRowDrag keeps an unequal split as sideOrder, clears it when balanced");
-  // The dragged pin's gap cards move as one bundle with it and
-  // adopt the drop group, so its gap lands on it in the new side.
-  assert(js.includes("let bundle = [drag];") &&
-    js.includes("s.dataset.gapFor === drag.dataset.n") &&
-    js.includes("const destFlipped = sideDisplayFlipped(") &&
-    js.includes("bundle = destFlipped ? [drag, ...gaps.reverse()] : [...gaps, drag];") &&
-    js.includes("for (const el of bundle) el.dataset.group = destGrp;") &&
-    js.includes("if (bundle.includes(card)) return;"),
-    "dragover moves the pin's gap cards with it, ordered for the destination display, group adoption for the whole bundle");
+  // RE-PINNED 2026-12-24 (Mingjie 12:35/12:36, simplest-drag
+  // rule): the dragged pin's gap cards NO LONGER travel with it —
+  // the Item B bundle asserted here before is superseded. Only
+  // the dragged card moves and adopts the drop group; its gap
+  // stays in the original side at its original position, and the
+  // commit reads it there.
+  assert(js.includes("function moveDragCard(drag, destGrp, refEl)") &&
+    js.includes("moveDragCard(drag, cardGrp, after ? card.nextSibling : card);") &&
+    !js.includes("dragBundleFor") && !js.includes("moveDragBundle"),
+    "dragover moves only the dragged pin card, adopting the drop group; its gap cards stay behind");
 });
 
 await test("bundle: Library panel on the shared popup shell, viewport-clamped (Phase 2)", () => {
@@ -2148,13 +2153,17 @@ await test("pin numbers: one Layout toggle, the segmented control is gone (Mingj
   // Spec / Pin Bands. Since Mingjie 2026-12-24 09:18 the Pinout
   // block is a label rail + two-column toggle grid: "Pinout" at
   // the left, vertically centred; its own switches on the right
-  // with full labels — "Show Numbers" / "Show Pin Bands" (Keep
-  // Body Ratio joins the same grid when it lands).
+  // with full labels — "Show Pin Numbers" / "Show Pin Bands" (Keep
+  // Body Ratio joins the same grid when it lands). The numbers
+  // label was renamed "Show Numbers" -> "Show Pin Numbers"
+  // (Mingjie 2026-12-24 12:36) so both Pinout toggles carry the
+  // pin qualifier.
   assert(!html.includes("pinNumsSeg") && !html.includes("data-pin-nums"),
     "segmented pin-numbers control removed from the Display section");
   assert(!css.includes(".pinNumsSeg"), "pinNumsSeg CSS rule removed");
-  assert(html.includes('<button type="button" class="tog" data-show="pinNums" role="switch" aria-checked="true" aria-label="Show/Hide Pin Numbers"><span class="capTxt">Show Numbers</span><span class="sw"></span></button>'),
-    "Layout Pinout block carries the Pin Numbers switch, full label");
+  assert(html.includes('<button type="button" class="tog" data-show="pinNums" role="switch" aria-checked="true" aria-label="Show/Hide Pin Numbers"><span class="capTxt">Show Pin Numbers</span><span class="sw"></span></button>') &&
+    !html.includes('<span class="capTxt">Show Numbers</span>'),
+    "Layout Pinout block carries the Pin Numbers switch, full label \"Show Pin Numbers\"");
   assert(html.includes('<button type="button" class="tog" data-show="bands" role="switch" aria-checked="true" aria-label="Show/Hide Pin Bands"><span class="capTxt">Show Pin Bands</span><span class="sw"></span></button>'),
     "Layout Pinout block carries the Pin Bands switch, full label");
   assert(css.includes('#pinoutSec{display:flex;align-items:center;gap:12px}'),
@@ -2418,4 +2427,60 @@ await test("dragging tooltip removed: grips carry no tip, no tip during any drag
   // 400ms delay remain for nav icons, side toggles, truncated labels.
   assert(js.includes('timer = setTimeout(() => show(el, tipped ? el.dataset.tip : trunc.text), 400);'),
     "non-drag hover tooltips keep working (same arm/show path)");
+});
+
+await test("simplest drag rule: only the dragged item moves; disabled-side gap greyed (2026-12-24)", () => {
+  // Mingjie 2026-12-24 12:35, on the shipped 6d98768 build: "Drag
+  // behavior is still buggy, I dragged pin 15 and the gap above
+  // it moved too. — Only the one I dragged move. This is a very
+  // simple behavior. There shouldn't be any additional logic
+  // here. — The gap in the bottom side should be greyed out too."
+  // Broadened 12:36: "For dragging behavior anywhere, just use
+  // the simplest dragging behavior, no additional logic."
+  const js = editorSource();
+  const pins = fs.readFileSync(new URL("../js/editor/pins.js", import.meta.url), "utf8");
+  // Pin/gap row drags: one shared single-card move; the Item B
+  // bundle (a pin's gap cards travelling with it) is gone from
+  // every call site — card dragover, empty-group zone, folded
+  // header.
+  assert(!js.includes("dragBundleFor") && !js.includes("moveDragBundle"),
+    "no drag bundle remains anywhere in the editor");
+  assert.equal(pins.split("moveDragCard(drag,").length - 1, 4,
+    "the single-card move: one definition + all three row-drag call sites");
+  assert(pins.includes("parent.insertBefore(drag, refEl)") &&
+    pins.includes("parent.appendChild(drag)") &&
+    !pins.includes("for (const el of bundle)"),
+    "moveDragCard moves the dragged card alone");
+  assert(pins.includes("ONLY the dragged card\n// moves"),
+    "the simplest-drag rule is recorded at the move");
+  // Commit hazard the new rule creates, fixed in the same bundle:
+  // a gap card and its owner pin can sit in different groups at
+  // commit time, so both drag commits capture every group's gap
+  // settings BEFORE clearing any pin's gap fields — otherwise
+  // the left-behind gap would be deleted instead of staying.
+  assert(pins.includes("Capture EVERY band's gap settings before any band's pins are") &&
+    pins.includes("Capture BOTH sides' gap settings before either side's pins") &&
+    pins.includes("applyGaps(L, \"L\", settingsL); applyGaps(R, \"R\", settingsR);"),
+    "drag commits capture all gap settings before clearing (left-behind gap survives)");
+  // Block drags (function blocks, badges, comments — one moveBlock
+  // path): the destination row is no longer re-sorted on drop, so
+  // no other block in the row can move as a rider.
+  assert(!pins.includes("sortRow(row)") && !pins.includes("function sortRow"),
+    "moveBlock no longer re-sorts the destination row (no rider reorder)");
+  assert(pins.includes("row.splice(at, 0, moved);"),
+    "moveBlock inserts the dragged block alone at the drop index");
+  // Set-chip drags were already simple (the drop rebuilds the set
+  // order from the DOM with only the dragged chip relocated) —
+  // pinned so a future rider is caught.
+  const sets = fs.readFileSync(new URL("../js/editor/sets.js", import.meta.url), "utf8");
+  assert(sets.includes("if (node === ph) newOrder.push(i);"),
+    "set drag: only the dragged set takes the placeholder slot");
+  // Disabled-side greying covers gap rows and the trailing gap,
+  // with the same .pinInactive treatment as the group's pins.
+  assert(pins.includes('if (offKeys.has(item.key)) gr.classList.add("pinInactive");'),
+    "a gap row in a disabled group is greyed like its pins");
+  assert(pins.includes('if (offKeys.has(item.trail)) t.classList.add("pinInactive");'),
+    "a trailing gap in a disabled group is greyed like its pins");
+  assert(pins.includes('if (offKeys.has(item.key)) card.classList.add("pinInactive");'),
+    "the disabled group's pins keep their greying (control)");
 });
