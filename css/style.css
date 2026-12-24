@@ -418,16 +418,14 @@ button,.fileBtn{font-size:12.5px;padding:5px 10px;border-radius:5px}
 .tComment{height:30px;padding:0 10px;border-radius:6px;background:var(--card);color:var(--muted);border:1.5px solid var(--line)}
 @keyframes caretBlink{50%{opacity:0}}
 #examples{position:relative}
-/* Examples menu on the shared popup shell (phone fix, 2026-12-23):
-   the old #examplesMenu was position:absolute;right:0 inside the
-   #examples span, so on a phone (where the wrapped nav puts the
-   Examples button at the left of its row, right edge ~161px) the
-   270px menu extended to left:-109px and its entries were cut off.
-   As a .blockPopup menu it is fixed-position and positionPopup
-   clamps it inside the viewport on every side. */
-.blockPopup.examplesPopup{font-size:12px;width:auto;min-width:210px;max-width:calc(100vw - 16px);max-height:calc(100vh - 16px);overflow-y:auto;border-radius:10px;box-shadow:0 10px 30px var(--shadow);padding:6px;gap:2px}
-.examplesPopup button{text-align:left;background:none;color:var(--ink);border:none;padding:7px 10px;border-radius:6px;font:inherit;cursor:pointer;white-space:nowrap}
-.examplesPopup button:hover{background:var(--hover);color:var(--ink)}
+/* Library panel on the shared popup shell (the Examples menu's
+   phone fix, 2026-12-23, carried over): the old #examplesMenu was
+   position:absolute;right:0 inside the #examples span, so on a
+   phone (where the wrapped nav puts the button at the left of its
+   row, right edge ~161px) the menu extended to left:-109px and its
+   entries were cut off. As a .blockPopup panel it is fixed-position
+   and positionPopup clamps it inside the viewport on every side. */
+.blockPopup.libraryPopup{font-size:12px;width:320px;max-width:calc(100vw - 16px);max-height:calc(100vh - 16px);overflow-y:auto;border-radius:10px;box-shadow:0 10px 30px var(--shadow);padding:6px;gap:2px}
 #spec,#marking{width:100%;box-sizing:border-box;resize:none;overflow:hidden}
 #cpWarn{color:var(--danger);margin:4px 0 0}
 #spec{display:block;max-width:100%}
@@ -1048,15 +1046,17 @@ button.tog.autoSw{gap:3px;vertical-align:-5px}
 /* (No display rule for #pkgAutoWrap: it starts hidden via the
    inline style in index.html and syncCustomPkg toggles the inline
    display — shown exactly when the Custom fields show.) */
-.libBrowse{display:flex;flex-direction:column;gap:2px;max-height:46vh;overflow:auto}
+.libHead{display:flex;gap:6px;align-items:center;padding:2px 2px 6px}
+.libHead input[type="search"]{flex:1;min-width:0;padding:6px 9px;border:1px solid var(--line);border-radius:7px;background:var(--card);color:var(--ink);font:inherit}
+.libModes{display:flex;gap:4px}
+.libModeBtn{width:28px;height:28px;flex:0 0 28px;display:inline-flex;align-items:center;justify-content:center;padding:0;border:1px solid var(--line);border-radius:7px;background:var(--card);color:var(--ink);cursor:pointer}
+.libModeBtn[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:#fff}
+.libBrowse{display:flex;flex-direction:column;gap:2px;max-height:min(56vh,540px);overflow:auto}
 .libBrowse button{text-align:left;background:transparent;color:var(--ink);border:none;
   padding:7px 9px;border-radius:6px;cursor:pointer;font:inherit}
 .libBrowse button:hover{background:var(--hover)}
-.libModes{margin:8px 0 6px}
-.libModes button{flex:1;padding:5px 9px;cursor:pointer;font:inherit}
-.libBrowse button.libGroup{font-weight:600}
-.libBrowse button.libPart{padding-left:22px}
-.libFam{padding:5px 9px 1px 22px;font-size:11px}
+.libBrowse button.libGroup{font-weight:600;display:flex;align-items:center;width:100%}
+.libCount{margin-left:auto;font-weight:400;color:var(--muted);font-size:11px;padding-left:8px}
 
 /* IC image + pin header/socket config */
 #imageCfg h3{margin:10px 0 6px}

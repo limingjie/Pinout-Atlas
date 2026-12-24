@@ -1,19 +1,8 @@
 [
   {
-    "part": "EXAMPLE",
-    "pkg": "SOP-8",
-    "layer": "Examples",
-    "vendor": "generic",
-    "family": "examples",
-    "category": "examples",
-    "url": "library/examples/EXAMPLE--SOP-8.json",
-    "page": "part/EXAMPLE/",
-    "spec": "Generic example — edit anything, or open an example above"
-  },
-  {
     "part": "74HC00",
     "pkg": "DIP-14",
-    "layer": "Examples",
+    "layer": "Community",
     "vendor": "generic",
     "family": "74xx",
     "category": "logic",
@@ -24,7 +13,7 @@
   {
     "part": "Arduino Uno",
     "pkg": "Custom",
-    "layer": "Examples",
+    "layer": "Community",
     "vendor": "arduino",
     "family": "uno",
     "category": "board",
@@ -123,7 +112,7 @@
   {
     "part": "LM358",
     "pkg": "DIP-8",
-    "layer": "Examples",
+    "layer": "Community",
     "vendor": "generic",
     "family": "opamp",
     "category": "analog",
@@ -134,7 +123,7 @@
   {
     "part": "Raspberry Pi GPIO Pinout",
     "pkg": "Custom",
-    "layer": "Examples",
+    "layer": "Community",
     "vendor": "raspberry-pi",
     "family": "gpio",
     "category": "board",

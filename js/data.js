@@ -157,8 +157,6 @@ export const activePins = state => {
 // {comment} at the row end, or a spacer/badgeSpacer holding one slot.
 // js/format.js canonicalizeState() is the only entry point that
 // validates/normalizes state; there is no legacy pad model any more.
-const fn = (label, cat, kind) => kind ? { label, cat, kind } : { label, cat };
-const badge = (text, cat) => ({ badge: text, cat });
 const setsNamed = names => structuredClone(names.map(n =>
   DEFAULT_SETS.find(s => s.name === n)));
 
@@ -169,37 +167,10 @@ export function blankPart(pkgId) {
     pins: Array.from({ length: p.pins }, (_, i) => ({ n: i + 1, rows: [[]] })) };
 }
 
-// Generic starter example shown on first load: no specific part,
-// just enough to show every element (sets, badges, comment, remap).
-// Carries only the sets it uses, in legend order; the rest stay in the
-// predefined library (DEFAULT_SETS) for the user to add when needed.
-export const GENERIC_EXAMPLE = {
-  part: "EXAMPLE", subtitle: "", pkg: "SOP-8", marking: ["EXAMPLE", "SOP-8"], logo: "",
-  spec: "Generic example — edit anything, or open an example above",
-  sets: setsNamed(["GPIO", "Power", "XTAL", "Debug", "I2C", "PWM", "USART", "ADC", "Ground"]),
-  pins: [
-    { n: 1, rows: [[badge("IO", "GPIO"), fn("PA0", "GPIO"), fn("ADC0", "ADC"), fn("TX", "USART")]] },
-    { n: 2, rows: [[badge("IO", "GPIO"), fn("PA1", "GPIO"), fn("OSCI", "XTAL")]] },
-    { n: 3, rows: [[badge("IO", "GPIO"), fn("PA2", "GPIO"), fn("OSCO", "XTAL")]] },
-    { n: 4, rows: [[badge("P", "Power"), fn("VDD", "Power"), { comment: "3.3V" }]] },
-    { n: 5, rows: [[badge("G", "Ground"), fn("GND", "Ground")]] },
-    { n: 6, rows: [[badge("IO", "GPIO"), fn("PB0", "GPIO"), fn("SDA", "I2C"), fn("PWM0", "PWM")]] },
-    { n: 7, rows: [[badge("IO", "GPIO"), fn("PB1", "GPIO"), fn("SCL", "I2C"), fn("RX_", "USART", "r")]] },
-    { n: 8, rows: [[badge("IO", "GPIO"), fn("PB2", "GPIO"), fn("SWIO", "Debug")]] },
-  ],
-};
-
-// Fresh start for the nav "+ New" button: the generic example's own
-// defaults (SOP-8 package, the same function sets) with all sample
-// content removed — no part name, no silkscreen, no spec line, and
-// every pin row empty.
-export function blankExample() {
-  return {
-    part: "", subtitle: "", pkg: "SOP-8", marking: [], logo: "", spec: "",
-    sets: setsNamed(["GPIO", "Power", "XTAL", "Debug", "I2C", "PWM", "USART", "ADC", "Ground"]),
-    pins: Array.from({ length: 8 }, (_, i) => ({ n: i + 1, rows: [[]] })),
-  };
-}
+// Fresh start for the nav "+ New" button and the pre-load placeholder
+// state: blankPart("SOP-16") — unnamed, no functions, default sets.
+// First load lands on the LM358 library part instead (see app.js init);
+// the retired embedded EXAMPLE state is gone (2026-12-23 library plan).
 export const pinFns = pin => (pin.rows || []).flat().filter(b => !b.spacer);
 
 // ---- Unified side model (2026-12-22 gap bundle) ----

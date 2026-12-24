@@ -1,4 +1,4 @@
-import { PACKAGES, pkgById, epOf, DEFAULT_SETS, GENERIC_EXAMPLE, blankExample, activePins, pkgPinCount, pinHasContent, gapMM, pitchMmOf, effectiveRightOrder, chartSides } from "./data.js";
+import { PACKAGES, pkgById, epOf, DEFAULT_SETS, blankPart, activePins, pkgPinCount, pinHasContent, gapMM, pitchMmOf, effectiveRightOrder, chartSides } from "./data.js";
 import { renderSVG, renderPackagePreview, editorSides, pkgOf, LEAD_COLORS, PKG_COLORS, MARKING_COLORS } from "./render.js";
 import { encodeState, decodeState } from "./codec.js";
 import { canonicalizeState, jsonV1Text, parseJsonV1, migrateLegacyState, DEFAULT_SPACING, headerPreset, parseNumText, fmtNum, stepNumText, CUSTOM_AUTO_KEYS } from "./format.js";
@@ -167,7 +167,7 @@ function wrapLayoutNums() {
       // last). The clicked button is found via composedPath, not
       // e.target: the theme and copy-link buttons replace their
       // own innerHTML inside their click handlers, orphaning
-      // e.target mid-dispatch. Examples / Download are excepted —
+      // e.target mid-dispatch. Library / Download are excepted —
       // their own menus replace this one through the shell.
       pop.addEventListener("click", e => {
         const b = e.composedPath().find(n => n instanceof HTMLButtonElement);
@@ -240,7 +240,7 @@ function syncColorZones() {
       `<span class="colorName">${name}</span><span class="colorCaret ddHandle" aria-hidden="true">${DD_SVG}</span>`;
   }
 }
-let state = canonicalizeState(structuredClone(GENERIC_EXAMPLE));
+let state = canonicalizeState(blankPart("SOP-16"));
 let prevPkg = state.pkg; // editor-only: seeds Custom package, never saved
 let hdrCustomMode = false; // editor-only: header shows the Custom fields
   // ([1|2] x [N] count) vs the fixed-variant fields (Pitch/Lead only);
@@ -3210,99 +3210,208 @@ $("pkgType").addEventListener("change", e => {
   }
 });
 let libraryEntries = [];
-const loadLibraryEntry = async c => {
-  try { load(parseJsonV1(await (await fetch(c.url)).text())); }
-  catch (e) { $("shareStep").open = true; $("status").textContent = e.message; }
+const fetchLibraryPart = async c => {
+  const r = await fetch(c.url);
+  if (!r.ok) throw new Error(`Could not load ${c.part} (${r.status})`);
+  return parseJsonV1(await r.text());
 };
-fetch("catalogue.json").then(r=>{ if(!r.ok) throw 0; return r.json(); })
-  .then(idx=>{ libraryEntries = idx; })
-  .catch(()=>fetch("library/index.json").then(r=>r.json())
-    .then(idx=>{ libraryEntries = idx; }).catch(()=>{}));
-/* Examples menu: built fresh from libraryEntries on every open,
+/* designJson of every state loaded from the library, untouched:
+   such a state holds nothing the library cannot give back, so
+   "+ New" treats it as "nothing to lose" (the role the retired
+   embedded EXAMPLE used to play for the landing state). */
+const libraryJsons = new Set();
+const loadLibraryEntry = async c => {
+  try {
+    load(await fetchLibraryPart(c));
+    try { libraryJsons.add(designJson(state)); } catch {}
+    return true;
+  }
+  catch (e) { $("shareStep").open = true; $("status").textContent = e.message; return false; }
+};
+/* The library index: the dist build's catalogue.json when present,
+   else the committed library/index.json (local dev / branch-served
+   Pages). libraryReady resolves with the entries either way ([] when
+   both fetches fail) — first load awaits it to land on the LM358. */
+const libraryReady = fetch("catalogue.json")
+  .then(r => { if (!r.ok) throw 0; return r.json(); })
+  .catch(() => fetch("library/index.json").then(r => r.json()))
+  .then(idx => { libraryEntries = idx; return idx; })
+  .catch(() => []);
+/* Browse Library: ONE library surface, opened from the nav Library
+   button — the plan's text tree (2026-12-23 library plan, Phase 2),
+   replacing both the flat Examples dropdown and the Share step's
+   separate Browse Library popup. Two groupings over the same
+   entries, switched by the two-icon toggle in the panel header and
+   remembered in localStorage:
+   - By category: category > vendor > family > part, the vendor
+     level shown ONLY under MCU and Dev Boards.
+   - By vendor: vendor > category > family > part.
+   The stored vendor value "generic" reads "Generic" inside the
+   category hierarchy and "Multi-vendor" in the vendor view, where
+   it sorts last (Mingjie's rule #6). Groups are collapsed by
+   default and carry part counts; searching filters the tree and
+   forces the matching branches open. A part row carries a Verified
+   tag iff its layer is "Verified" — Community parts are unmarked. */
+const LIB_CAT_LABELS = { mcu: "MCU", logic: "Logic",
+  analog: "Analog", board: "Dev Boards" };
+const LIB_VENDOR_LABELS = { wch: "WCH",
+  arduino: "Arduino", "raspberry-pi": "Raspberry Pi" };
+const LIB_FAM_LABELS = { ch32v003: "CH32V003", ch55x: "CH55x",
+  ch59x: "CH59x", "74xx": "74xx", opamp: "OpAmp", uno: "Uno", gpio: "GPIO" };
+const libLabel = (map, key) => map[key] ||
+  key.replace(/(^|-)(\w)/g, (m, sep, ch) => (sep ? " " : "") + ch.toUpperCase());
+const libVendorLabel = (key, view) => key === "generic"
+  ? (view === "vendor" ? "Multi-vendor" : "Generic")
+  : libLabel(LIB_VENDOR_LABELS, key);
+const libNat = (a, b) => a.localeCompare(b, undefined,
+  { numeric: true, sensitivity: "base" });
+let libMode = "category";
+try {
+  const m = localStorage.getItem("libGroupBy");
+  if (m === "vendor" || m === "category") libMode = m;
+} catch {}
+const libOpen = new Set(); // open group paths; empty = all collapsed
+/* Group entries through a sequence of levels. A level maps an entry
+   to {key, label, sortLast?} or null — null skips the level for that
+   entry and groups it by the remaining levels at the same depth
+   (the vendor level under Logic/Analog, a collapsed board family). */
+function libGroup(entries, levels, path) {
+  if (!levels.length)
+    return entries.map(c => ({ entry: c, label: c.part, count: 1 }))
+      .sort((a, b) => libNat(a.label, b.label));
+  const [fn, ...rest] = levels;
+  const buckets = new Map(); const skipped = [];
+  for (const c of entries) {
+    const g = fn(c);
+    if (!g) { skipped.push(c); continue; }
+    if (!buckets.has(g.key))
+      buckets.set(g.key, { label: g.label, sortLast: !!g.sortLast, items: [] });
+    buckets.get(g.key).items.push(c);
+  }
+  const nodes = [...buckets.entries()].map(([key, b]) => {
+    const kids = libGroup(b.items, rest, `${path}/${key}`);
+    return { label: b.label, sortLast: b.sortLast, key: `${path}/${key}`,
+      count: kids.reduce((n, k) => n + k.count, 0), children: kids };
+  });
+  if (skipped.length) nodes.push(...libGroup(skipped, rest, path));
+  return nodes.sort((a, b) =>
+    (a.sortLast ? 1 : 0) - (b.sortLast ? 1 : 0) || libNat(a.label, b.label));
+}
+function libTree(entries, mode) {
+  // A Dev Boards family holding a single part (within its vendor)
+  // collapses: the part lists directly under the family node's
+  // parent instead of under a one-item family node.
+  const famCount = new Map();
+  for (const c of entries) {
+    const k = `${c.category}|${c.vendor}|${c.family || ""}`;
+    famCount.set(k, (famCount.get(k) || 0) + 1);
+  }
+  const famLevel = c => (c.category === "board" &&
+    famCount.get(`${c.category}|${c.vendor}|${c.family || ""}`) === 1)
+    ? null
+    : { key: "f:" + (c.family || ""), label: libLabel(LIB_FAM_LABELS, c.family || "") };
+  const catLevel = c => ({ key: "c:" + (c.category || ""),
+    label: libLabel(LIB_CAT_LABELS, c.category || "") });
+  if (mode === "vendor") return libGroup(entries, [
+    c => ({ key: "v:" + (c.vendor || ""),
+      label: libVendorLabel(c.vendor || "", "vendor"),
+      sortLast: (c.vendor || "") === "generic" }),
+    catLevel, famLevel,
+  ], mode);
+  return libGroup(entries, [
+    catLevel,
+    c => (c.category === "mcu" || c.category === "board")
+      ? { key: "v:" + (c.vendor || ""),
+          label: libVendorLabel(c.vendor || "", "category") }
+      : null,
+    famLevel,
+  ], mode);
+}
+const libHay = c => [c.part, c.pkg, c.layer || "", c.spec || "",
+  c.category || "", libLabel(LIB_CAT_LABELS, c.category || ""),
+  c.vendor || "", libVendorLabel(c.vendor || "", "category"),
+  libVendorLabel(c.vendor || "", "vendor"),
+  c.family || "", libLabel(LIB_FAM_LABELS, c.family || "")]
+  .join(" ").toLowerCase();
+const LIB_MODE_ICONS = {
+  category: '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 3 9 5-9 5-9-5 9-5Z"/><path d="m3 13 9 5 9-5"/></svg>',
+  vendor: '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.6 13.4 13.4 20.6a2 2 0 0 1-2.8 0L3.4 13.4A2 2 0 0 1 3 12V4a1 1 0 0 1 1-1h8a2 2 0 0 1 1.4.6l7.2 7.2a2 2 0 0 1 0 2.6Z"/><circle cx="8" cy="8" r="1.5" fill="currentColor" stroke="none"/></svg>',
+};
+/* Library panel: built fresh from libraryEntries on every open,
    through the shared popup shell like Download/theme/colour
-   (menuKey "examples", right-aligned to the button, live anchor,
-   repositions on scroll, Esc closes). It was the last hand-rolled
-   menu: a static #examplesMenu absolutely positioned at right:0 of
-   the #examples span, which on a phone anchored it off the left
-   edge of the viewport and cut its entries off mid-word. */
+   (menuKey "library", right-aligned to the button, live anchor,
+   repositions on scroll, Esc closes). */
 const examplesBtn = $("examplesBtn");
-function openExamplesMenu() {
-  // Anchor is the #examples span, not the button: the old menu was
-  // positioned from the span, whose right edge is fractional
+function openLibraryPanel() {
+  // Anchor is the #examples span, not the button: the old Examples
+  // menu was positioned from the span, whose right edge is fractional
   // (1293.8px at 1440 wide) — anchoring to the button would shift
-  // the menu 0.2px and re-rasterise every entry's text. From the
+  // the panel 0.2px and re-rasterise every entry's text. From the
   // narrow nav overlay the span sits inside that popup, which the
   // shell closes (restoring the span into the hidden header row)
   // before positioning, so fall back to the menu button — the
   // fallback never triggers on wide.
   const anchor = popupEl?.contains($("examples")) ? $("navMenuBtn") : $("examples");
   showPopup(anchor, pop => {
-    pop.classList.add("examplesPopup");
-    pop.setAttribute("role", "menu");
-    if (!libraryEntries.length) {
-      const d = document.createElement("div"); d.className = "muted";
-      d.textContent = "Examples are still loading\u2026"; pop.appendChild(d);
-    }
-    for (const c of libraryEntries) {
-      const b = document.createElement("button"); b.type = "button";
-      b.setAttribute("role", "menuitem");
-      b.textContent = `${c.part} \u00b7 ${c.pkg}` + (c.layer ? ` \u00b7 ${c.layer}` : "");
-      b.addEventListener("click", () => { closePopup(); loadLibraryEntry(c); });
-      pop.appendChild(b);
-    }
-  }, {
-    menuKey: "examples", align: "right", liveAnchor: true, gap: 6,
-    scroll: "move", globalEsc: true,
-    isAnchorTarget: t => examplesBtn.contains(t),
-    onClose: () => examplesBtn.setAttribute("aria-expanded", "false"),
-  });
-  examplesBtn.setAttribute("aria-expanded", "true");
-}
-/* Browse Library works in-app over the same entries as Examples:
-   catalogue/ only exists in the Actions dist build, so linking to
-   it 404s on the branch-served Pages site. The list is a collapsible
-   tree grouped By category (the library/ folders) or By vendor
-   (meta.vendor as a filter), EXAMPLE pinned first; search flattens
-   across all parts. Search + click loads. */
-const LIB_CAT_LABELS = { examples: "Examples", mcu: "MCU", logic: "Logic",
-  analog: "Analog", board: "Boards" };
-const LIB_CAT_ORDER = ["examples", "mcu", "logic", "analog", "board"];
-const LIB_VENDOR_LABELS = { wch: "WCH", generic: "Generic",
-  arduino: "Arduino", "raspberry-pi": "Raspberry Pi" };
-const libLabel = (map, key) => map[key] ||
-  key.replace(/(^|-)(\w)/g, (m, sep, ch) => (sep ? " " : "") + ch.toUpperCase());
-let libMode = "category";
-const libCollapsed = new Set();
-$("browseLibrary").addEventListener("click", e => {
-  showPopup(e.currentTarget, pop => {
-    const title = document.createElement("div"); title.className = "muted";
-    title.textContent = "Pinout Library \u2014 Examples \u00b7 Verified \u00b7 Community";
-    const modes = document.createElement("div"); modes.className = "seg libModes";
+    pop.classList.add("libraryPopup");
+    pop.setAttribute("role", "dialog");
+    pop.setAttribute("aria-label", "Browse Library");
+    const head = document.createElement("div"); head.className = "libHead";
+    const q = document.createElement("input");
+    q.type = "search"; q.placeholder = "Search part, package, vendor\u2026";
+    q.setAttribute("aria-label", "Search library");
+    const modes = document.createElement("div"); modes.className = "libModes";
     modes.setAttribute("role", "group");
     modes.setAttribute("aria-label", "Group library by");
     const modeBtns = {};
     for (const [mode, label] of [["category", "By category"], ["vendor", "By vendor"]]) {
       const b = document.createElement("button"); b.type = "button";
-      b.textContent = label;
-      b.addEventListener("click", () => { libMode = mode; paint(); });
+      b.className = "libModeBtn";
+      b.innerHTML = LIB_MODE_ICONS[mode];
+      b.title = label; b.setAttribute("aria-label", label);
+      b.addEventListener("click", () => {
+        if (libMode === mode) return;
+        libMode = mode;
+        try { localStorage.setItem("libGroupBy", mode); } catch {}
+        paint();
+      });
       modeBtns[mode] = b; modes.appendChild(b);
     }
-    const q = document.createElement("input");
-    q.type = "search"; q.placeholder = "Search part or package\u2026";
-    q.setAttribute("aria-label", "Search library");
+    head.append(q, modes);
     const list = document.createElement("div"); list.className = "libBrowse";
-    const partBtn = c => {
+    const partBtn = (c, depth) => {
       const b = document.createElement("button"); b.type = "button";
       b.className = "libPart";
-      b.textContent = `${c.part} \u00b7 ${c.pkg}` + (c.layer ? ` \u00b7 ${c.layer}` : "");
+      b.style.paddingLeft = (9 + depth * 14) + "px";
+      b.textContent = `${c.part} \u00b7 ${c.pkg}` +
+        (c.layer === "Verified" ? " \u00b7 Verified" : "");
       b.addEventListener("click", () => { closePopup(); loadLibraryEntry(c); });
       return b;
     };
-    const paint = () => {
-      for (const [mode, b] of Object.entries(modeBtns)) {
-        b.classList.toggle("on", mode === libMode);
-        b.setAttribute("aria-pressed", String(mode === libMode));
+    const renderNodes = (nodes, depth, forceOpen) => {
+      for (const n of nodes) {
+        if (n.entry) { list.appendChild(partBtn(n.entry, depth)); continue; }
+        const open = forceOpen || libOpen.has(n.key);
+        const head2 = document.createElement("button"); head2.type = "button";
+        head2.className = "libGroup";
+        head2.style.paddingLeft = (9 + depth * 14) + "px";
+        head2.setAttribute("aria-expanded", String(open));
+        const caret = document.createElement("span");
+        caret.textContent = open ? "\u25be " : "\u25b8 ";
+        const lab = document.createElement("span"); lab.textContent = n.label;
+        const cnt = document.createElement("span");
+        cnt.className = "libCount"; cnt.textContent = n.count;
+        head2.append(caret, lab, cnt);
+        head2.addEventListener("click", () => {
+          open ? libOpen.delete(n.key) : libOpen.add(n.key); paint();
+        });
+        list.appendChild(head2);
+        if (open) renderNodes(n.children, depth + 1, forceOpen);
       }
+    };
+    const paint = () => {
+      for (const [mode, b] of Object.entries(modeBtns))
+        b.setAttribute("aria-pressed", String(mode === libMode));
       list.innerHTML = "";
       if (!libraryEntries.length) {
         const none = document.createElement("div"); none.className = "muted";
@@ -3310,56 +3419,14 @@ $("browseLibrary").addEventListener("click", e => {
         list.appendChild(none); return;
       }
       const needle = q.value.trim().toLowerCase();
-      if (needle) {
-        const hits = libraryEntries.filter(c =>
-          `${c.part} ${c.pkg} ${c.layer || ""} ${c.spec || ""} ${c.category || ""} ${c.vendor || ""} ${c.family || ""}`
-            .toLowerCase().includes(needle));
-        if (!hits.length) {
-          const none = document.createElement("div"); none.className = "muted";
-          none.textContent = "No matches."; list.appendChild(none); return;
-        }
-        for (const c of hits) list.appendChild(partBtn(c));
-        return;
+      const entries = needle
+        ? libraryEntries.filter(c => libHay(c).includes(needle))
+        : libraryEntries;
+      if (!entries.length) {
+        const none = document.createElement("div"); none.className = "muted";
+        none.textContent = "No matches."; list.appendChild(none); return;
       }
-      // Tree: EXAMPLE pinned first, then collapsible groups; inside a
-      // group, families are subheads with their parts beneath.
-      const keyOf = c => libMode === "category" ? (c.category || "") : (c.vendor || "");
-      const labelOf = k => libMode === "category"
-        ? libLabel(LIB_CAT_LABELS, k) : libLabel(LIB_VENDOR_LABELS, k);
-      const groups = new Map();
-      for (const c of libraryEntries) {
-        if (c.part === "EXAMPLE") { list.appendChild(partBtn(c)); continue; }
-        const k = keyOf(c);
-        if (!groups.has(k)) groups.set(k, new Map());
-        const fams = groups.get(k);
-        if (!fams.has(c.family || "")) fams.set(c.family || "", []);
-        fams.get(c.family || "").push(c);
-      }
-      const order = libMode === "category"
-        ? [...LIB_CAT_ORDER.filter(k => groups.has(k)),
-           ...[...groups.keys()].filter(k => !LIB_CAT_ORDER.includes(k)).sort()]
-        : [...groups.keys()].sort((a, b) => labelOf(a).localeCompare(labelOf(b)));
-      for (const k of order) {
-        const gKey = libMode + ":" + k;
-        const open = !libCollapsed.has(gKey);
-        const head = document.createElement("button"); head.type = "button";
-        head.className = "libGroup";
-        head.setAttribute("aria-expanded", String(open));
-        head.textContent = (open ? "\u25be " : "\u25b8 ") + labelOf(k);
-        head.addEventListener("click", () => {
-          open ? libCollapsed.add(gKey) : libCollapsed.delete(gKey); paint();
-        });
-        list.appendChild(head);
-        if (!open) continue;
-        for (const [fam, parts] of groups.get(k)) {
-          if (fam) {
-            const fl = document.createElement("div");
-            fl.className = "muted libFam"; fl.textContent = fam;
-            list.appendChild(fl);
-          }
-          for (const c of parts) list.appendChild(partBtn(c));
-        }
-      }
+      renderNodes(libTree(entries, libMode), 0, !!needle);
     };
     q.addEventListener("input", paint);
     q.addEventListener("keydown", ev => {
@@ -3367,9 +3434,16 @@ $("browseLibrary").addEventListener("click", e => {
       if (ev.key === "Escape") closePopup();
       if (ev.key === "Enter") list.querySelector("button.libPart")?.click();
     });
-    pop.append(title, modes, q, list); paint();
+    pop.append(head, list); paint();
+  }, {
+    menuKey: "library", align: "right", liveAnchor: true, gap: 6,
+    scroll: "move", globalEsc: true,
+    isAnchorTarget: t => examplesBtn.contains(t),
+    onClose: () => examplesBtn.setAttribute("aria-expanded", "false"),
   });
-});
+  examplesBtn.setAttribute("aria-expanded", "true");
+}
+
 /* External URLs always open in a new tab (never lose the editor). */
 document.addEventListener("click", e => {
   const a = e.target.closest?.("a[href]");
@@ -3381,18 +3455,19 @@ document.addEventListener("click", e => {
     }
   } catch {}
 }, true);
-/* "+ New": start a completely new design from the blank state (the
-   generic example's defaults with its sample content removed). When
+/* "+ New": start a completely new design from the blank state
+   (blankPart("SOP-16") — unnamed, no functions, default sets). When
    the current draft holds work, ask first with the site modal: load()
    resets the Undo history, so a replaced draft cannot be restored —
-   the modal says so. The untouched generic example and the blank
-   state itself count as "nothing to lose" and skip the question. */
+   the modal says so. The untouched blank state — and any library
+   part loaded untouched — counts as "nothing to lose" and skips
+   the question. */
 const designJson = s => {
   const c = canonicalizeState(structuredClone(s)); delete c.view;
   return JSON.stringify(c);
 };
 function startNew() {
-  load(blankExample());
+  load(blankPart("SOP-16"));
   const step = $("part").closest("details.step");
   if (step) step.open = true;
   $("part").focus();
@@ -3411,14 +3486,14 @@ function openNewConfirm() {
 $("newBtn").addEventListener("click", () => {
   let cur = null;
   try { cur = designJson(state); } catch {}
-  if (cur === designJson(blankExample()) || cur === designJson(GENERIC_EXAMPLE))
+  if (cur === designJson(blankPart("SOP-16")) || libraryJsons.has(cur))
     startNew();
   else openNewConfirm();
 });
 examplesBtn.addEventListener("click", e => {
   e.stopPropagation();
-  if (popupEl?._menuKey === "examples") closePopup();
-  else openExamplesMenu();
+  if (popupEl?._menuKey === "library") closePopup();
+  else openLibraryPanel();
 });
 $("part").addEventListener("input", e => { state.part = e.target.value; render(); });
 $("subtitle").addEventListener("input", e => {
@@ -3782,7 +3857,7 @@ $("copyReadOnly").addEventListener("click", copyReadOnlyLink);
   });
   const dlBtn = $("downloadBtn");
   const openDownloadMenu = () => {
-    // Same overlay case as Examples: opened from the narrow nav
+    // Same overlay case as Library: opened from the narrow nav
     // menu, the button sits inside that popup and is restored into
     // the hidden header row before positioning — anchor on the
     // menu button instead. Never triggers on wide.
@@ -3909,14 +3984,27 @@ $("copyReadOnly").addEventListener("click", copyReadOnlyLink);
       // Old/damaged link: explicit error, and fall back to the saved
       // draft when there is one instead of overwriting it.
       load(draft?.state ? { ...draft.state, view: draft.view || draft.state.view }
-                        : GENERIC_EXAMPLE);
+                        : blankPart("SOP-16"));
       $("shareStep").open = true; skipStatusOnce = true;
       $("status").textContent = e.message +
-        (draft?.state ? " Showing your saved draft instead." : " Showing the generic example instead.");
+        (draft?.state ? " Showing your saved draft instead." : " Showing a blank part instead.");
       return;
     }
   }
-  load(GENERIC_EXAMPLE); // default: generic example, no specific part
+  // No draft and no link: land on the LM358 library part — a real,
+  // finished chart in place of the retired embedded EXAMPLE. If the
+  // library index or the part file cannot be fetched (offline,
+  // file://), fall back to the blank SOP-16 start.
+  const lm358 = (await libraryReady).find(c => c.part === "LM358");
+  let landed = false;
+  if (lm358) {
+    try {
+      load(await fetchLibraryPart(lm358));
+      try { libraryJsons.add(designJson(state)); } catch {}
+      landed = true;
+    } catch {}
+  }
+  if (!landed) load(blankPart("SOP-16"));
   if (draftError) {
     $("shareStep").open = true; skipStatusOnce = true;
     $("status").textContent = `Your saved draft could not be migrated (${draftError.message}) It was left untouched in this browser.`;

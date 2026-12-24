@@ -22,7 +22,8 @@ export function libraryFiles(root) {
   return out.sort().map(p => path.relative(root, p).split(path.sep).join("/"));
 }
 
-// Entries in menu order: EXAMPLE pinned first, the rest by part name.
+// Entries in menu order: sorted by part name (natural, case-insensitive
+// at the call sites that display them; the index itself sorts plainly).
 // Part page: part/<slug>/ — when two files share a part name, the slug
 // gains the package so no page overwrites another (existing unique
 // names keep their current URLs).
@@ -52,7 +53,6 @@ export function collectEntries(root) {
       spec: r.state.spec || "",
     };
   });
-  entries.sort((a, b) => (a.part === "EXAMPLE" ? -1 : b.part === "EXAMPLE" ? 1
-    : a.part.localeCompare(b.part, undefined, { numeric: true })));
+  entries.sort((a, b) => a.part.localeCompare(b.part, undefined, { numeric: true }));
   return entries;
 }

@@ -2,10 +2,12 @@
 
 Organisation: `library/<category>/<family>/<PART>--<PKG>.json`.
 Category is the first folder, from a frozen list: `mcu`, `logic`,
-`analog`, `board`, `examples`. Adding a category needs an entry in
+`analog`, `board`. Adding a category needs an entry in
 `docs/decisions.md` first. Vendor is not a folder: it lives in
 `meta.vendor` and acts as a filter (Browse Library's By vendor view).
-Trust layers in `meta.layer`: Examples / Verified / Community.
+Trust layers in `meta.layer`: Verified / Community.
+There is no built-in EXAMPLE part: the editor's first load lands on
+the LM358 from this library, and "+ New" starts from a blank SOP-16.
 
 `index.json` is generated from the part files by
 `node scripts/gen-library-index.mjs` — regenerate and commit it after

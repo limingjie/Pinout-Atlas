@@ -1,8 +1,31 @@
 // Test harness: node tests/run.mjs  (no dependencies, Node >= 18)
 import assert from "node:assert";
 import fs from "node:fs";
-import { GENERIC_EXAMPLE, blankExample, PACKAGES, DEFAULT_SETS, blankPart, epOf, pkgById, chartSides, effGap, gapMM, defaultRightOrder, effectiveRightOrder, activePins, pinHasContent } from "../js/data.js";
+import { PACKAGES, DEFAULT_SETS, blankPart, epOf, pkgById, chartSides, effGap, gapMM, defaultRightOrder, effectiveRightOrder, activePins, pinHasContent } from "../js/data.js";
 import { canonicalizeState, toJsonV1, jsonV1Text, parseJsonV1, fromJsonV1, migrateLegacyState, parseNumText, fmtNum, stepNumText, CUSTOM_AUTO_KEYS, CUSTOM_PKG_TYPES } from "../js/format.js";
+
+/* The retired built-in EXAMPLE state, kept as a local fixture (the
+   editor no longer ships it — first load lands on the LM358 library
+   part, + New is blankPart("SOP-16")). Same content the old
+   data.js GENERIC_EXAMPLE carried. */
+const _setsNamed = names => structuredClone(names.map(n => DEFAULT_SETS.find(s => s.name === n)));
+const _fn = (label, cat, kind) => kind ? { label, cat, kind } : { label, cat };
+const _badge = (text, cat) => ({ badge: text, cat });
+const GENERIC_EXAMPLE = {
+  part: "EXAMPLE", subtitle: "", pkg: "SOP-8", marking: ["EXAMPLE", "SOP-8"], logo: "",
+  spec: "Generic example — edit anything, or open an example above",
+  sets: _setsNamed(["GPIO","Power","XTAL","Debug","I2C","PWM","USART","ADC","Ground"]),
+  pins: [
+    { n: 1, rows: [[_badge("IO","GPIO"), _fn("PA0","GPIO"), _fn("ADC0","ADC"), _fn("TX","USART")]] },
+    { n: 2, rows: [[_badge("IO","GPIO"), _fn("PA1","GPIO"), _fn("OSCI","XTAL")]] },
+    { n: 3, rows: [[_badge("IO","GPIO"), _fn("PA2","GPIO"), _fn("OSCO","XTAL")]] },
+    { n: 4, rows: [[_badge("P","Power"), _fn("VDD","Power"), { comment: "3.3V" }]] },
+    { n: 5, rows: [[_badge("G","Ground"), _fn("GND","Ground")]] },
+    { n: 6, rows: [[_badge("IO","GPIO"), _fn("PB0","GPIO"), _fn("SDA","I2C"), _fn("PWM0","PWM")]] },
+    { n: 7, rows: [[_badge("IO","GPIO"), _fn("PB1","GPIO"), _fn("SCL","I2C"), _fn("RX_","USART","r")]] },
+    { n: 8, rows: [[_badge("IO","GPIO"), _fn("PB2","GPIO"), _fn("SWIO","Debug")]] },
+  ],
+};
 // Library parts are standalone JSON (the submission format); tests
 // load the same committed index + files the site loads, so a broken
 // submission fails here.
@@ -32,8 +55,7 @@ await test("library index matches files, sorted, part/pkg/meta agree", () => {
   assert.deepEqual(LIBRARY_INDEX.map(c => c.url).sort(), files.sort(),
     "every library part file indexed, no orphans");
   const parts = LIBRARY_INDEX.map(c => c.part);
-  assert.equal(parts[0], "EXAMPLE", "default EXAMPLE pinned first in Examples menu");
-  assert.deepEqual(parts.slice(1), [...parts.slice(1)].sort((a, b) => a.localeCompare(b, undefined, { numeric: true })), "rest of index sorted by part");
+  assert.deepEqual(parts, [...parts].sort((a, b) => a.localeCompare(b, undefined, { numeric: true })), "index sorted by part (no pinned EXAMPLE — the Examples category is retired)");
   // The committed index must be exactly what the generator produces
   // (run scripts/gen-library-index.mjs after adding/moving a part).
   assert.deepEqual(LIBRARY_INDEX, collectEntries(new URL("..", import.meta.url).pathname),
@@ -45,7 +67,7 @@ await test("library index matches files, sorted, part/pkg/meta agree", () => {
     assert.equal(CATALOGUE[i].meta.family, c.family, c.url + " family");
     assert.equal(CATALOGUE[i].meta.layer, c.layer, c.url + " layer");
     assert.equal(c.url.split("/")[1], c.category, c.url + " category is first folder");
-    assert(["mcu", "logic", "analog", "board", "examples"].includes(c.category),
+    assert(["mcu", "logic", "analog", "board"].includes(c.category),
       c.url + " category on the frozen list");
   });
 });
@@ -70,34 +92,36 @@ await test("library parts + generic example canonicalize and render both views",
     }
   }
 });
-await test("website default is the EXAMPLE shown in prototypes", () => {
-  // User 2026-12-22: "I like the default example you are showing,
-  // make it the default for the website."
+await test("first load lands on LM358; the retired EXAMPLE fixture still renders", () => {
+  // User 2026-12-22 wanted the EXAMPLE as the website default; the
+  // library plan (2026-12-23) replaced it with the real LM358 part.
   const def = canonicalizeState(structuredClone(GENERIC_EXAMPLE));
   assert.equal(def.part, "EXAMPLE"); assert.equal(def.pkg, "SOP-8");
   assert.deepEqual(def.marking, ["EXAMPLE", "SOP-8"]);
   assert.deepEqual(blocks(def).filter(b => b.label).map(b => b.label),
     ["PA0", "ADC0", "TX", "PA1", "OSCI", "PA2", "OSCO", "VDD", "GND",
      "PB0", "SDA", "PWM0", "PB1", "SCL", "RX_", "PB2", "SWIO"]);
-  // The Examples-menu EXAMPLE is byte-identical pinout data, so menu
-  // and first load can never drift apart. Its library file carries
-  // extended meta (layer/vendor/family/license) on top, so compare
-  // with meta normalised to the editor default's.
-  assert.equal(jsonV1Text({ ...byPart("EXAMPLE"), meta: def.meta }), jsonV1Text(def));
+  // The retired EXAMPLE lives only as this fixture now: the editor
+  // itself no longer ships an embedded example state.
   const app = fs.readFileSync(new URL("../js/app.js", import.meta.url), "utf8");
-  assert(app.includes("load(GENERIC_EXAMPLE); // default"), "fresh load defaults to EXAMPLE");
+  assert(app.includes('const lm358 = (await libraryReady).find(c => c.part === "LM358")'),
+    "fresh load looks up the LM358 library entry");
+  assert(app.includes("load(await fetchLibraryPart(lm358))"), "fresh load loads the LM358 part file");
+  assert(app.includes('if (!landed) load(blankPart("SOP-16"))'), "fetch failure falls back to the blank");
+  assert(!app.includes("GENERIC_EXAMPLE") && !app.includes("blankExample"), "embedded EXAMPLE state gone from app");
+  const data = fs.readFileSync(new URL("../js/data.js", import.meta.url), "utf8");
+  assert(!data.includes("GENERIC_EXAMPLE") && !data.includes("blankExample"), "embedded EXAMPLE state gone from data");
 });
-await test("blankExample: + New blank start (EXAMPLE defaults, no sample content)", () => {
-  const s = canonicalizeState(structuredClone(blankExample()));
+await test("blankPart SOP-16: + New blank start (no sample content)", () => {
+  const s = canonicalizeState(blankPart("SOP-16"));
   assert.equal(s.part, "", "part name cleared");
-  assert.equal(s.pkg, "SOP-8", "EXAMPLE default package");
+  assert.equal(s.pkg, "SOP-16", "blank package");
   assert.deepEqual(s.marking, [], "no silkscreen sample");
   assert.equal(s.spec, "", "no spec sample line");
-  assert.equal(s.pins.length, 8, "SOP-8 pin count");
+  assert.equal(s.pins.length, 16, "SOP-16 pin count");
   for (const p of s.pins) assert.deepEqual(p.rows, [[]], "every pin row empty");
-  assert.deepEqual(s.sets.map(x => x.name),
-    canonicalizeState(structuredClone(GENERIC_EXAMPLE)).sets.map(x => x.name),
-    "same default function sets as EXAMPLE");
+  assert.deepEqual(s.sets.map(x => x.name), ["GPIO", "Power", "Ground", "Default"],
+    "default function sets");
   for (const view of ["full", "no-remap"]) {
     const svg = renderSVG(s, { view });
     assert(svg.startsWith("<svg"), "svg root");
@@ -107,9 +131,9 @@ await test("blankExample: + New blank start (EXAMPLE defaults, no sample content
   const html = fs.readFileSync(new URL("../index.html", import.meta.url), "utf8");
   assert(html.indexOf('id="newBtn"') > -1, "nav New button exists");
   assert(html.indexOf('id="newBtn"') < html.indexOf('id="examplesBtn"'),
-    "New button sits before Examples in the nav");
+    "New button sits before Library in the nav");
   const app = fs.readFileSync(new URL("../js/app.js", import.meta.url), "utf8");
-  assert(app.includes("load(blankExample())"), "New loads the blank state");
+  assert(app.includes('load(blankPart("SOP-16"))'), "New loads the blank state");
   assert(app.includes("Start a new pinout?"), "New confirm modal present");
   assert(app.includes("can't be brought back with Undo"), "modal states Undo cannot restore");
 });
@@ -644,15 +668,16 @@ await test("unified section headers statics: collapsed summary, expanded control
   assert(!js.includes('className = "setChip addSet"'),
     "inner dashed + set dropped (header + Add Set only)");
   assert(css.includes("#infoPop{position:fixed"), "info help is a floating popup, not inline");
-  assert(css.includes(".examplesPopup button{text-align:left;background:none;color:var(--ink)") &&
+  assert(css.includes(".libBrowse button{text-align:left;background:transparent;color:var(--ink)") &&
     css.includes(".rowTools button{width:28px;height:28px;min-width:28px;padding:0;border:none;background:transparent;color:var(--ink)"),
     "transparent-background buttons use ink, not white btnInk (invisible text)");
   assert(html.includes('id="tip"') && css.includes("#tip{position:fixed") &&
     js.includes("data-tip") && js.includes("innerWidth - w - 8"),
     "custom tooltip clamped inside viewport, native title does not clip");
   assert(!html.includes(' title="') &&
-    js.split(".title =").length - 1 === 1 && js.includes("document.title ="),
-    "native title killed everywhere (only document.title remains)");
+    js.split(".title =").length - 1 === 2 && js.includes("document.title =") &&
+    js.includes("b.title = label;"),
+    "native title killed everywhere except document.title and the Library mode switch (plan requires title on each)");
   assert(js.includes("setTimeout(() => show(el,") && js.includes("), 400)") &&
     js.includes("truncatedText") && js.includes("label.scrollWidth > label.clientWidth"),
     "custom tips: 400ms delay, truncated labels show full text only when clipped");
@@ -1391,13 +1416,13 @@ await test("bundle: LQFP/TQFP, per-field Auto, SEO library layers", () => {
   (function walk(d){ for (const e of fs.readdirSync(d,{withFileTypes:true}))
     e.isDirectory() ? walk(new URL(e.name+"/",d)) :
       e.name.endsWith(".json") && e.name !== "index.json" && lib.push(new URL(e.name,d)); })(new URL("../library/",import.meta.url));
-  assert.equal(lib.length, 13, "13 curated library files");
+  assert.equal(lib.length, 12, "12 curated library files");
   assert(build.includes("collectEntries") && build.includes('"library"') &&
     !build.includes('"examples"'), "build copies library only, entries carry category");
   assert(js.includes('fetch("library/index.json")') && !js.includes("examples/index.json"),
     "editor falls back to the committed library index");
   for (const u of lib) { const s = parseJsonV1(fs.readFileSync(u,"utf8"));
-    assert(["Examples","Verified","Community"].includes(s.meta.layer), "layer");
+    assert(["Verified","Community"].includes(s.meta.layer), "layer");
     assert(["CC0-1.0","CC BY-SA 4.0 (photo)"].includes(s.meta.license), "CC0 data / CC photo"); }
 });
 
@@ -1596,11 +1621,11 @@ await test("bundle: sorted colors, hex in row labels top, Enter closes popup", (
   assert(js.includes('if (e.key === "Enter") { e.preventDefault(); commit(false); }'),
     "Enter commits and closes, no next popup");
   const html = fs.readFileSync(new URL("../index.html", import.meta.url), "utf8");
-  assert(html.includes('id="browseLibrary"') && !html.includes('href="catalogue/"'),
-    "Browse Library in-app, no catalogue/ 404 link");
-  assert(js.includes('"By category"') && js.includes('"By vendor"') &&
-    js.includes("LIB_CAT_ORDER") && js.includes("libCollapsed"),
-    "Browse Library: collapsible tree with By category / By vendor toggle");
+  assert(!html.includes('id="browseLibrary"') && html.includes('>Library <svg') && !html.includes('href="catalogue/"'),
+    "Library opens from the nav only; no Share-step Browse Library button, no catalogue/ 404 link");
+  assert(js.includes("LIB_CAT_LABELS") && js.includes("libOpen") &&
+    js.includes('localStorage.getItem("libGroupBy")') && js.includes("Multi-vendor"),
+    "Library panel: collapsible two-view tree, persisted grouping, Multi-vendor rule");
   assert(js.includes("External URLs always open in a new tab") &&
     js.includes('a.target = "_blank"'), "external URLs new tab");
 });
@@ -3469,25 +3494,34 @@ await test("item B: cross-side pin drag (unequal split via sideOrder, gaps trave
     "dragover moves the pin's gap cards with it, ordered for the destination display, group adoption for the whole bundle");
 });
 
-await test("bundle: Examples menu on the shared popup shell, viewport-clamped (phone fix)", () => {
+await test("bundle: Library panel on the shared popup shell, viewport-clamped (Phase 2)", () => {
   const html = fs.readFileSync(new URL("../index.html", import.meta.url), "utf8");
   const css = fs.readFileSync(new URL("../css/style.css", import.meta.url), "utf8");
   const js = fs.readFileSync(new URL("../js/app.js", import.meta.url), "utf8");
-  // Root cause: the old menu was a static element absolutely
-  // positioned at right:0 of the #examples span; on a phone the
-  // wrapped nav puts that span's right edge at ~161px, so the 270px
-  // menu landed at left:-109px. No static menu element remains.
+  // Root cause (carried from the old Examples menu): a static element
+  // positioned at right:0 of the #examples span landed off-screen on
+  // a phone. The Library panel is built through the shell instead.
   assert(!html.includes('id="examplesMenu"') && !js.includes('$(\"examplesMenu\")') &&
     !css.includes("#examplesMenu{"), "static #examplesMenu element and rules gone");
   // Built through the one shell, like Download/theme/colour.
-  assert(js.includes("function openExamplesMenu()") &&
-    js.includes('menuKey: "examples", align: "right", liveAnchor: true, gap: 6') &&
+  assert(js.includes("function openLibraryPanel()") &&
+    js.includes('menuKey: "library", align: "right", liveAnchor: true, gap: 6') &&
     js.includes("popupEl._gap = opts.gap ?? null") &&
-    js.includes('pop.classList.add("examplesPopup")') &&
-    js.includes('if (popupEl?._menuKey === "examples") closePopup();'),
-    "Examples opens via showPopup with menuKey examples, toggles on its anchor");
-  assert(js.includes('b.textContent = `${c.part} \\u00b7 ${c.pkg}`'),
-    "menu entries keep the part \u00b7 pkg (\u00b7 layer) labels");
+    js.includes('pop.classList.add("libraryPopup")') &&
+    js.includes('if (popupEl?._menuKey === "library") closePopup();'),
+    "Library opens via showPopup with menuKey library, toggles on its anchor");
+  assert(js.includes('b.textContent = `${c.part} \\u00b7 ${c.pkg}`') &&
+    js.includes('c.layer === "Verified" ? " \\u00b7 Verified" : ""'),
+    "part rows read part \u00b7 pkg, Verified tag iff layer is Verified");
+  assert(js.includes('board: "Dev Boards"') && js.includes('"Multi-vendor"') &&
+    js.includes('"Generic"') && js.includes("sortLast: (c.vendor"),
+    "plan labels: Dev Boards; generic reads Generic in category view, Multi-vendor (last) in vendor view");
+  assert(js.includes('localStorage.getItem("libGroupBy")') &&
+    js.includes('localStorage.setItem("libGroupBy", mode)') &&
+    js.includes("const libOpen = new Set()"),
+    "grouping persists in localStorage; tree collapsed by default");
+  assert(!html.includes('id="browseLibrary"') && !js.includes('$("browseLibrary")'),
+    "Share-step Browse Library button and popup gone — one library surface");
   // Shell clamp, once, for every menu popup: width/height capped to
   // the viewport minus the 8px margins, internal scroll when capped,
   // and positionPopup's final top clamp.
@@ -3496,10 +3530,11 @@ await test("bundle: Examples menu on the shared popup shell, viewport-clamped (p
     js.includes('popupEl.style.overflowY = "auto";') &&
     js.includes("Math.min(\n    chosenTop, innerHeight - h - 8)"),
     "positionPopup caps every menu to the viewport and clamps its top");
-  assert(css.includes(".blockPopup.examplesPopup{font-size:12px;width:auto;min-width:210px;max-width:calc(100vw - 16px);max-height:calc(100vh - 16px);overflow-y:auto;"),
-    "examples popup viewport-capped with internal scroll");
-  assert(css.includes(".examplesPopup button{text-align:left;background:none;color:var(--ink)") &&
-    css.includes("white-space:nowrap}"), "entries ink-coloured, never wrapped or cut");
+  assert(css.includes(".blockPopup.libraryPopup{font-size:12px;width:320px;max-width:calc(100vw - 16px);max-height:calc(100vh - 16px);overflow-y:auto;"),
+    "library popup viewport-capped with internal scroll");
+  assert(css.includes(".libModeBtn{width:28px;height:28px;"), "two-icon grouping switch is 28x28");
+  assert(css.includes(".libBrowse button{text-align:left;background:transparent;color:var(--ink)"),
+    "tree buttons ink-coloured");
 });
 
 await test("bundle: unified nav — U3 centred stacked brand + U4 overlay menu on phone", () => {
