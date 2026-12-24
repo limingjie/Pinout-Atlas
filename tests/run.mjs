@@ -1,7 +1,7 @@
 // Test harness: node tests/run.mjs  (no dependencies, Node >= 18)
 import assert from "node:assert";
 import fs from "node:fs";
-import { PACKAGES, DEFAULT_SETS, blankPart, epOf, pkgById, chartSides, effGap, gapMM, defaultRightOrder, effectiveRightOrder, activePins, pinHasContent, lineHeightPt, pairPitchPt, gapKFor } from "../js/data.js";
+import { PACKAGES, DEFAULT_SETS, blankPart, epOf, pkgById, chartSides, effGap, gapMM, defaultRightOrder, effectiveRightOrder, activePins, pinHasContent, lineHeightPt, pairPitchPt, gapKFor, orientOf, orientDefault, selSidesOf } from "../js/data.js";
 import { canonicalizeState, toJsonV1, jsonV1Text, parseJsonV1, fromJsonV1, migrateLegacyState, parseNumText, fmtNum, stepNumText, CUSTOM_AUTO_KEYS, CUSTOM_PKG_TYPES, SPACING_KEYS, DEFAULT_SPACING, STYLE_DEFAULTS, LINK_SPACING_KEYS } from "../js/format.js";
 
 /* The retired built-in EXAMPLE state, kept as a local fixture (the
@@ -294,7 +294,14 @@ await test("alignment geometry: margins, package width, legend area, vertical ce
         assert.equal(fw, Math.round(cw / 6), tag + " auto footW = content/6");
         assert.equal(fx, footPos === "right" ? W - cx - fw : cx, tag + " package edge at margin");
         const scale = +svg.match(/scale\(([\d.]+)\)/)[1];
-        assert(Math.abs(scale * attr(svg, "foot-box-w") - fw) < 1, tag + " drawn = reserved width");
+        // Rotation-aware (four-side rollout): at an odd quarter
+        // turn the footprint group rotates, so the box's HEIGHT
+        // maps to the reserved footW; the rotated transform's
+        // centring translate carries -box.height/2.
+        const rotM = svg.match(/rotate\((\d+)\) scale\(([\d.]+)\) translate\((-?[\d.]+) (-?[\d.]+)\)/);
+        const drawn = rotM && (+rotM[1] % 180 === 90)
+          ? scale * (-2 * +rotM[4]) : scale * attr(svg, "foot-box-w");
+        assert(Math.abs(drawn - fw) < 1, tag + " drawn = reserved width");
         const aL = attr(svg, "area-l"), aR = attr(svg, "area-r");
         if (footPos === "left") assert(aL >= cx + fw, tag + " legend clears package");
         else assert(aR <= W - cx - fw, tag + " legend clears package");
@@ -356,15 +363,25 @@ await test("show/hide switches geometry: all Package/Legend/Spec/Bands combos", 
       assert.equal(+svg.match(/data-footer-h="([\d.]+)"/)[1], 0, "all footer hidden collapses");
   }
 });
-await test("No Remapping badge removed; GND pad is Pin 0 (QFN centre, 2-sided bottom)", () => {
+await test("No Remapping badge removed; GND pad is Pin 0 (QFN centred band at 0°, centre row at 135°, 2-sided bottom)", () => {
   const q = canonicalizeState(structuredClone(byPart("CH592F")));
   for (const view of ["full", "no-remap"]) {
     const svg = renderSVG(q, { view });
     assert(!svg.includes("No Remapping"), view + ": no badge");
     assert(!svg.includes(">*</text>"), view + ": no * pin number");
     assert(svg.includes(">0</text>"), view + ": pin 0 labelled 0");
-    assert(!svg.includes("data-pin0-band"), view + ": QFN keeps centre row, no bottom band");
+    // Rollout default (square): CH592F's effective sides are
+    // {L,R}, so the pin-0 GND row keeps the classic CENTRED bottom
+    // band (its side carries no pins — amendment 1's centred
+    // branch, same as the 2-sided row) and pin 0 keeps its centre
+    // disc. Verified byte-equal against the approved prototype.
+    assert(svg.includes('data-pin0-band="1"'), view + ": QFN pin-0 band at the square default");
   }
+  // Diamond step (orient 3 = 135°): the pre-rollout presentation.
+  const qd = canonicalizeState(structuredClone(byPart("CH592F")));
+  qd.orient = 3;
+  const dsvg = renderSVG(qd, { view: "full" });
+  assert(!dsvg.includes("data-pin0-band"), "diamond: QFN keeps centre row, no bottom band");
   assert(renderSVG(q, { view: "full" }).includes(">Remap</text>"), "legend Remap chip remains");
   const s = canonicalizeState(structuredClone(GENERIC_EXAMPLE)); // SOP-8 + EP data
   s.ep = true;
@@ -1541,11 +1558,17 @@ await test("bundle: valign, rotate/DIP/QFN silk, QFP dims, asymmetric, image, he
   assert(!svg.includes('y="') || !/1\.7-3\.6V/.test(svg) || svg.includes("1.7-3.6V"), "comment renders");
   const cFs = Math.min(36, Math.floor(136/(8*.62)));
   assert(svg.includes(`font-size="${cFs}"`), "comment fs shrinks with BFS cap");
-  // DIP silk default 0, others 90; QFN silk = silkRot-45
+  // DIP silk default 0, others 90; QFN marking = silkRot-45 in
+  // the diamond frame. Rollout: at the square default (0°) the
+  // marking sits upright (angle normalized mod 360); the diamond
+  // step (orient 3 = 135°) keeps the historic 45.
   const dip = canonicalizeState({part:"X",pkg:"DIP-8",pins:[{n:1,rows:[[]]}]});
   assert.equal(dip.style.silkRot, 0, "DIP silk 0 default");
   const qfn = canonicalizeState(structuredClone(byPart("CH592F")));
-  assert(renderSVG(qfn).includes("rotate(45 "), "QFN silk 45 not 135");
+  assert(renderSVG(qfn).includes("rotate(0 "), "QFN marking upright at the square default");
+  const qfnD = canonicalizeState(structuredClone(byPart("CH592F")));
+  qfnD.orient = 3;
+  assert(renderSVG(qfnD).includes("rotate(45 "), "QFN marking 45 at the diamond step, not 135");
   // rotate button plain SVG button in index
   const html = fs.readFileSync(new URL("../index.html", import.meta.url), "utf8");
   assert(html.includes('<button type="button" id="silkRotate"') && !html.includes(">↻<"), "plain rotate button");
@@ -2608,18 +2631,22 @@ await test("item C: gap unification — quad gaps work, per-side heights kill ph
   expectGap(sop(), 2, seq(1, 4), "SOP-8 left gap");
   // Quad: QFN-28 (CH592F) — left sequence is [22..28, 1..7] with EP
   // off in this example; gap on pin 2 moves pins 2..7 only.
-  const qfn = () => canonicalizeState(structuredClone(byPart("CH592F")));
+  // Quad sequences below are the DIAMOND's (the pre-rollout
+  // default); the rollout default is the square, so these builders
+  // pin the diamond step (orient 3). Square-default gap coverage
+  // lives in the rollout test block.
+  const qfn = () => { const s = canonicalizeState(structuredClone(byPart("CH592F"))); s.orient = 3; return s; };
   expectGap(qfn(), 2, [...seq(22, 28), ...seq(1, 7)], "QFN-28 left gap");
   expectGap(qfn(), 10, [...seq(21, 15), ...seq(14, 8)], "QFN-28 right gap");
   // Quad: TQFP-32-5x5 (the Case 1 part/package): CH32 No Remapping
   // pins on the catalogue TQFP-32; gap on pin 4 = editor gap after
   // pin 3, left sequence [25..32, 1..8].
-  const tqfp = () => canonicalizeState({ ...structuredClone(
-    byPart("CH32V003F4P6 No Remapping")), pkg: "TQFP-32-5x5" });
+  const tqfp = () => { const s = canonicalizeState({ ...structuredClone(
+    byPart("CH32V003F4P6 No Remapping")), pkg: "TQFP-32-5x5" }); s.orient = 3; return s; };
   expectGap(tqfp(), 4, [...seq(25, 32), ...seq(1, 8)], "TQFP-32 left gap (Case 1)");
   expectGap(tqfp(), 13, [...seq(24, 17), ...seq(16, 9)], "TQFP-32 right gap");
-  const lqfp = () => canonicalizeState({ ...structuredClone(
-    byPart("CH32V003F4P6 No Remapping")), pkg: "LQFP-32" });
+  const lqfp = () => { const s = canonicalizeState({ ...structuredClone(
+    byPart("CH32V003F4P6 No Remapping")), pkg: "LQFP-32" }); s.orient = 3; return s; };
   expectGap(lqfp(), 4, [...seq(25, 32), ...seq(1, 8)], "LQFP-32 left gap");
   // SOT built-in gaps still exact under the per-side stack
   for (const [id, mid, first] of [["SOT-23-3", 3, 1], ["SOT-89", 2, 1], ["SOT-223", 4, 1]]) {
@@ -2801,14 +2828,45 @@ await test("bundle: QFN/LQFP/TQFP fanout — minimized horizontal straights, ang
     const s = canonicalizeState(structuredClone(GENERIC_EXAMPLE));
     s.pkg = pkgId; s.pins = [];
     for (let k = 1; k <= n; k++) s.pins.push({ n: k, rows: [[{ label: "P" + k, cat: "GPIO" }]] });
-    return canonicalizeState(s);
+    const c = canonicalizeState(s);
+    c.orient = 3; // diamond step: the construction these bounds pin
+    return c;
   };
+  const dia = part => { const s = canonicalizeState(structuredClone(byPart(part))); s.orient = 3; return s; };
   // before the derived zone these averaged 402 (max 485) on 64 pins
   checkFanout("LQFP-64", mk("LQFP-64-10x10", 64), 130, 220);
   checkFanout("QFN-64", mk("QFN-64", 64), 130, 220);
   checkFanout("QFN-48", mk("QFN-48", 48), 110, 180);
-  checkFanout("CH592F (real example)", byPart("CH592F"), 80, 120);
-  checkFanout("CH591F (real example)", byPart("CH591F"), 80, 120);
+  checkFanout("CH592F (real example)", dia("CH592F"), 80, 120);
+  checkFanout("CH591F (real example)", dia("CH591F"), 80, 120);
+  // Square family (rollout default): the same bend construction
+  // lands on the straight edges. Pinned invariants: every leader
+  // present, diagonal exactly 45°, landing exactly on the body
+  // perimeter. (Bend containment / crossings are NOT pinned:
+  // with sides deselected, fanned pins' diagonals form the
+  // approved prototype's harness pattern, incl. go-back bends
+  // that can leave the crop — measured numbers and the design
+  // note are in decisions.md, four-side rollout entry. The all-4
+  // selection is crossing-free, asserted in the rollout block.)
+  const checkSquare = (label, state) => {
+    const svg = renderSVG(state, { view: "full" });
+    const rows = fanout(svg);
+    assert(rows.length >= 16, label + ": square fanout lines present");
+    const xs = rows.map(r => r.c[0]), ys = rows.map(r => r.c[1]);
+    const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
+    for (const r of rows) {
+      assert(Math.abs(Math.abs(r.c[0]-r.b[0]) - Math.abs(r.c[1]-r.b[1])) <= 1.5,
+        label + " pin " + r.pin + ": square diagonal stays 45°");
+      assert(Math.abs(r.c[0]-x0) <= 1.5 || Math.abs(r.c[0]-x1) <= 1.5 ||
+             Math.abs(r.c[1]-y0) <= 1.5 || Math.abs(r.c[1]-y1) <= 1.5,
+        label + " pin " + r.pin + ": landing on the body perimeter");
+    }
+  };
+  const mkSq = (pkgId, n) => { const s = mk(pkgId, n); delete s.orient; return s; };
+  checkSquare("LQFP-64 square", mkSq("LQFP-64-10x10", 64));
+  checkSquare("QFN-48 square", mkSq("QFN-48", 48));
+  checkSquare("CH592F square", canonicalizeState(structuredClone(byPart("CH592F"))));
+  checkSquare("STM32 square", canonicalizeState(structuredClone(byPart("STM32F103C8T6"))));
 });
 
 await test("bundle: overlay Rotate in 45-degree steps", () => {
@@ -3183,14 +3241,16 @@ await test("bundle: one dropdown species — native selects, one focus treatment
   // The rule: every plain-text choice dropdown in the panel is a
   // native <select> — Package row, Image row and Share field in
   // index.html, the font family select built in buildFontRows.
+  // orientSel (four-side rollout) is the same native species: the
+  // degree list that replaced the Rotate button.
   for (const id of ["pkgType", "hdrKindSel", "pkg", "imgMarking",
-    "imgRotate", "imgLinkSize"]) {
+    "imgRotate", "imgLinkSize", "orientSel"]) {
     assert(html.includes(`<select id="${id}"`), id + " is a native select");
   }
   assert(app.includes('document.createElement("select"); font.className = "fontSel"'),
     "fontSel is a native select");
-  assert.equal(html.split("<select").length - 1, 6,
-    "index.html carries exactly the six native selects, no hidden extras");
+  assert.equal(html.split("<select").length - 1, 7,
+    "index.html carries exactly the seven native selects, no hidden extras");
   assert.equal(app.split('createElement("select")').length - 1, 1,
     "app.js builds exactly one select element (fontSel)");
   // The documented rich-content exceptions stay button+menu: theme
@@ -3345,9 +3405,13 @@ await test("bundle: overlay Stretch/Custom fill the BODY box on 4-sided packages
   const imgEl = svg => { const m = svg.match(/<image[^>]* x="([\d.-]+)" y="([\d.-]+)" width="([\d.-]+)" height="([\d.-]+)" preserveAspectRatio="([^"]*)"[^>]*transform="([^"]*)"/);
     return { x: +m[1], y: +m[2], w: +m[3], h: +m[4], par: m[5], transform: m[6] }; };
   const DATA = "data:image/webp;base64,AAAA";
-  const mk = image => canonicalizeState({ part: "LM358", pkg: "LQFP-32",
+  // The diamond premise (body = polygon, fill = its bounding
+  // square) is the diamond step's; the rollout default is the
+  // square, so this block pins orient 3. The square default's own
+  // clip invariant is asserted at the end of the block.
+  const mk = image => { const s = canonicalizeState({ part: "LM358", pkg: "LQFP-32",
     pins: Array.from({ length: 32 }, (_, i) => ({ n: i + 1, rows: [[{ label: "P" + (i + 1), cat: "GPIO" }]] })),
-    sets: [], image });
+    sets: [], image }); s.orient = 3; return s; };
   const bodyOf = svg => { const clip = svg.match(/<clipPath id="icClip">(.+?)<\/clipPath>/)[1];
     const rect = clip.match(/<rect x="([\d.-]+)" y="([\d.-]+)" width="([\d.-]+)" height="([\d.-]+)"/);
     if (rect) return { x: +rect[1], y: +rect[2], w: +rect[3], h: +rect[4],
@@ -3364,7 +3428,7 @@ await test("bundle: overlay Stretch/Custom fill the BODY box on 4-sided packages
       .map(([px, py]) => [cx + (px - cx) * c - (py - cy) * s, cy + (px - cx) * s + (py - cy) * c]); };
   const base = renderSVG(mk({ data: DATA, fit: "stretch", rotate: 0 }));
   const B = bodyOf(base);
-  assert(Math.abs(B.w - B.h) < 0.3, "LQFP body is a square diamond bbox");
+  assert(Math.abs(B.w - B.h) < 0.3, "LQFP diamond body is a square bbox");
   for (const deg of [0, 30, 45, 90]) {
     const e = imgEl(renderSVG(mk({ data: DATA, fit: "stretch", rotate: deg })));
     // Local frame: the element box IS the body box at every angle.
@@ -3403,6 +3467,22 @@ await test("bundle: overlay Stretch/Custom fill the BODY box on 4-sided packages
   const dipBody = bodyOf(renderSVG({ ...dip, image: { ...dip.image, fit: "stretch", rotate: 0 } }));
   assert(Math.abs(d0.x - dipBody.x) < 0.2 && Math.abs(d0.w - dipBody.w) < 0.2,
     "DIP Stretch box = body box (unchanged)");
+  // Square default (rollout): the clip is the axis-aligned body
+  // rect — exactly the bbox the pad landings span on all 4 edges.
+  const sq = canonicalizeState({ part: "LM358", pkg: "LQFP-32",
+    pins: Array.from({ length: 32 }, (_, i) => ({ n: i + 1, rows: [[{ label: "P" + (i + 1), cat: "GPIO" }]] })),
+    sets: [], image: { data: DATA, fit: "stretch", rotate: 0 } });
+  const sqSvg = renderSVG(sq);
+  const sqClip = bodyOf(sqSvg);
+  const land = [...sqSvg.matchAll(/<polyline points="([\d.,\s-]+)" fill="none" stroke="[^"]*" stroke-width="2\.5"\/>/g)]
+    .map(m => m[1].trim().split(/\s+/).map(p => p.split(",").map(Number)))
+    .filter(p => p.length === 3).map(p => p[2]);
+  assert(land.length >= 16, "square: fanout landings present");
+  assert(Math.abs(sqClip.x - Math.min(...land.map(p => p[0]))) < 1.5 &&
+         Math.abs(sqClip.y - Math.min(...land.map(p => p[1]))) < 1.5 &&
+         Math.abs(sqClip.x + sqClip.w - Math.max(...land.map(p => p[0]))) < 1.5 &&
+         Math.abs(sqClip.y + sqClip.h - Math.max(...land.map(p => p[1]))) < 1.5,
+    "square: overlay clip = the body rect the pads span");
 });
 
 await test("bundle: package preview 50/50, raised height cap, photo in Image preview", async () => {
@@ -3937,10 +4017,15 @@ await test("bundle: unify-move — one Pins-editor row-move model for every pack
   // A quad part with a complete sideOrder renders FOLLOWING it:
   // swapping two left-band pins changes the chart, and the
   // override round-trips through canonicalize/JSON/codec.
+  // sideOrder is the two-band (diamond) override — at the square
+  // steps the editor writes sideOrder4 instead — so this block
+  // pins the diamond step (orient 3).
   const qfn = canonicalizeState(blankPart("QFN-28"));
+  qfn.orient = 3;
   const swapped = [[23, 22, 24, 25, 26, 27, 28, 1, 2, 3, 4, 5, 6, 7],
                    [21, 20, 19, 18, 17, 16, 15, 14, 13, 12, 11, 10, 9, 8]];
   const withOrder = canonicalizeState({ ...structuredClone(qfn), sideOrder: swapped });
+  withOrder.orient = 3;
   assert.deepEqual(withOrder.sideOrder, swapped, "canonical keeps a quad override");
   assert.deepEqual(parseJsonV1(jsonV1Text(withOrder)).sideOrder, swapped, "quad override JSON round-trip");
   assert.deepEqual(unpack(pack(withOrder)).sideOrder, swapped, "quad override codec round-trip");
@@ -4160,6 +4245,196 @@ await test("bundle: mobile popups — ears pointer-only, actions in the one popu
   assert(!app.includes("Math.max(320, innerWidth - e.clientX - 18)") &&
     !css.includes("min-width:344px"),
     "the old 320 clamp and the prototype's 344 floor are gone");
+});
+
+await test("rollout: orientation zero point + sides/orient codec round-trips", async () => {
+  // The rollout zero point: a quad's absence pose is the SQUARE
+  // with pin 1 on the bottom (step 0, k = 3); a 2-side IC's
+  // absence pose is its classic render, labelled 90° (step 1).
+  const stm = canonicalizeState(structuredClone(byPart("STM32F103C8T6")));
+  const stmPkg = pkgOf(stm);
+  assert.deepEqual(orientOf(stmPkg, {}), { steps: 0, deg: 0, quad: true, family: "square", k: 3 },
+    "quad absence = step 0, square, k=3");
+  assert.deepEqual(orientOf(stmPkg, { orient: 3 }), { steps: 3, deg: 135, quad: true, family: "diamond", k: 0 },
+    "quad step 3 = the classic diamond, labelled 135°");
+  const lm = canonicalizeState(structuredClone(byPart("LM358")));
+  assert.deepEqual(orientOf(pkgOf(lm), {}), { steps: 1, deg: 90, quad: false, family: "flat", k: 0 },
+    "2-side absence = step 1, labelled 90°, classic pose");
+  assert.equal(orientDefault(stmPkg), 0, "quad default step 0");
+  assert.equal(orientDefault(pkgOf(lm)), 1, "2-side default step 1");
+  // Round-trips: link codec + JSON keep sides / orient /
+  // sideOrder4 / sidePins4 exactly.
+  const fields = s => ({ sides: s.sides ?? null, orient: s.orient ?? null,
+    sideOrder4: s.sideOrder4 ?? null, sidePins4: s.pkgCustom?.sidePins4 ?? null });
+  const cases = [];
+  const c1 = structuredClone(stm); c1.sides = ["left", "right", "bottom"]; c1.orient = 6; cases.push(canonicalizeState(c1));
+  const c2 = structuredClone(stm); c2.orient = 3; cases.push(canonicalizeState(c2));
+  cases.push(canonicalizeState(structuredClone(byPart("ESP32-WROOM-32"))));
+  const c4 = structuredClone(lm); c4.orient = 2; cases.push(canonicalizeState(c4));
+  const c5 = structuredClone(stm); c5.sides = ["bottom"]; cases.push(canonicalizeState(c5));
+  for (const [i, s] of cases.entries()) {
+    assert.deepEqual(fields(unpack(pack(s))), fields(s), "case " + i + ": codec round-trip");
+    assert.deepEqual(fields(parseJsonV1(jsonV1Text(s))), fields(s), "case " + i + ": JSON round-trip");
+    const back = await decodeState(await encodeState(s));
+    assert.deepEqual(fields(back), fields(s), "case " + i + ": share-link round-trip");
+  }
+  // ESP32 migration shape (design v3): sidePins4 with the bottom
+  // band populated, pin 39 present as Pin 0, 39 pins total.
+  const esp = byPart("ESP32-WROOM-32");
+  assert.deepEqual(esp.pkgCustom.sidePins4.bottom, [15, 16, 17, 18, 19, 20, 21, 22, 23, 24],
+    "ESP32 bottom band = pins 15-24");
+  assert.deepEqual(esp.pkgCustom.sidePins4.left, Array.from({ length: 14 }, (_, i) => i + 1), "ESP32 left band");
+  assert.deepEqual(esp.pkgCustom.sidePins4.right, Array.from({ length: 14 }, (_, i) => 38 - i), "ESP32 right band");
+  assert.equal(esp.pins.length, 39, "ESP32 has 39 pins (38 + Pin 0)");
+  assert(esp.pins.some(p => p.n === 0), "ESP32 carries Pin 0");
+  assert.deepEqual(esp.sides, ["left", "right", "bottom"], "ESP32 stored sides L+R+B");
+});
+
+await test("rollout: quad default is square with pin 1 on the bottom; LM358 degrees", () => {
+  const leadOrder = svg => (svg.match(/data-lead-y="([^"]*)"/)[1]).split(",").map(s => +s.split(":")[0]);
+  const stm = canonicalizeState(structuredClone(byPart("STM32F103C8T6")));
+  const svg = renderSVG(stm);
+  assert.equal(leadOrder(svg)[0], 25, "STM32 default: left band heads at pin 25 (pin 1 rotated to the bottom)");
+  const re = /<polyline points="([\d.,\s-]+)" fill="none" stroke="[^"]*" stroke-width="2\.5"\/>\s*<circle[^>]*\/>\s*<text[^>]*>([^<]*)<\/text>/g;
+  const lands = {}; let m;
+  while ((m = re.exec(svg))) { const pts = m[1].trim().split(/\s+/).map(p => p.split(",").map(Number)); if (pts.length === 3) lands[m[2]] = pts[2]; }
+  const maxY = Math.max(...Object.values(lands).map(p => p[1]));
+  assert.equal(lands["1"][1], maxY, "STM32 pin 1 lands on the BOTTOM edge at the default");
+  assert(svg.includes("rotate(0 "), "STM32 marking upright at the square default");
+  // LM358 (2-side): absence == step 1 (90°) byte-identical; the
+  // other steps are the turned poses.
+  const lm = canonicalizeState(structuredClone(byPart("LM358")));
+  const classic = renderSVG(lm);
+  assert.equal(renderSVG({ ...structuredClone(lm), orient: 1 }), classic, "LM358 absence = 90° step, byte-identical");
+  assert.deepEqual(leadOrder(renderSVG({ ...structuredClone(lm), orient: 3 })),
+    [5, 6, 7, 8, 4, 3, 2, 1], "LM358 at 270°: bands swapped end for end");
+  assert.notEqual(renderSVG({ ...structuredClone(lm), orient: 0 }), classic, "LM358 at 0° turns the part");
+  assert.notEqual(renderSVG({ ...structuredClone(lm), orient: 2 }), classic, "LM358 at 180° turns the part");
+});
+
+await test("rollout: EP placement — band end on a pinned side, centred on a pin-less side", () => {
+  const vb = svg => svg.match(/<svg[^>]*viewBox="(-?[\d.]+) (-?[\d.]+) ([\d.]+) ([\d.]+)"/).slice(1).map(Number);
+  // ESP32: the bottom band HAS pins (15-24) -> the EP hangs as a
+  // vertical strip at the band-order END (right end), never mixed
+  // among the band's pins.
+  const esp = canonicalizeState(structuredClone(byPart("ESP32-WROOM-32")));
+  const eSvg = renderSVG(esp);
+  const vBand = eSvg.match(/<rect data-pin0-band="1" data-pin0-vert="1" x="([\d.]+)" y="([\d.]+)" width="([\d.]+)"/);
+  assert(vBand, "ESP32: EP vertical strip present");
+  const epCx = eSvg.match(/<circle data-pin0-circle="1" cx="([\d.]+)"/);
+  assert(epCx, "ESP32: pin 0 disc present");
+  assert(Math.abs(+vBand[1] + +vBand[3] / 2 - +epCx[1]) < 1, "ESP32: strip centred on the pin-0 connector");
+  const [evx, , evw] = vb(eSvg);
+  assert(+epCx[1] > evx + evw / 2, "ESP32: EP at the band's end (right of centre), not among the pins");
+  // CH592F at the default: effective sides {L,R} — the bottom
+  // carries NO pins -> the classic pin-0 band stays CENTRED.
+  const q = canonicalizeState(structuredClone(byPart("CH592F")));
+  const qSvg = renderSVG(q);
+  assert(!qSvg.includes('data-pin0-vert="1"'), "CH592F: no vertical EP (bottom side pin-less)");
+  const band = qSvg.match(/<rect data-pin0-band="1" x="([\d.]+)" y="([\d.]+)" width="([\d.]+)"/);
+  assert(band, "CH592F: centred pin-0 band present");
+  const [qvx, , qvw] = vb(qSvg);
+  assert(Math.abs(+band[1] + +band[3] / 2 - (qvx + qvw / 2)) < 1, "CH592F: pin-0 band centred on the chart");
+});
+
+await test("rollout: one-sided body alignment — no space kept, body packs to the populated side", () => {
+  const vb = svg => svg.match(/<svg[^>]*viewBox="(-?[\d.]+) (-?[\d.]+) ([\d.]+) ([\d.]+)"/).slice(1).map(Number);
+  // USB proof (amendment 6): an Image/Custom part, sides {Right},
+  // body aligned LEFT — the area's left edge sits exactly one
+  // side margin (50) inside the crop; {Left} mirrors; {L,R}
+  // stays centred.
+  const usbPins = Array.from({ length: 16 }, (_, i) => ({ n: i + 1, rows: [[{ label: "P" + (i + 1), cat: "Power" }]] }));
+  const usb = sides => canonicalizeState({ part: "USB-C 16P", pkg: "Custom",
+    pkgCustom: { pins: 16, bodyW: 7.4, bodyL: 8.9, span: 7.4, pitch: 0.5, lead: 0.3, type: "IMG",
+      sidePins4: { right: Array.from({ length: 16 }, (_, i) => i + 1) } },
+    pins: usbPins, sets: [], sides });
+  const areaOf = svg => { const a = svg.match(/<rect x="(-?[\d.]+)" y="(-?[\d.]+)" width="(1243\.2)" height="([\d.]+)"/); return { x: +a[1], w: +a[3] }; };
+  const rSvg = renderSVG(usb(["right"])), [rvx, , rvw] = vb(rSvg), rArea = areaOf(rSvg);
+  assert(Math.abs(rArea.x - rvx - 50) < 0.6, "USB {Right}: body flush LEFT (one margin from the crop edge)");
+  const lSvg = renderSVG(usb(["left"])), [lvx, , lvw] = vb(lSvg), lArea = areaOf(lSvg);
+  assert(Math.abs(lvx + lvw - (lArea.x + lArea.w) - 50) < 0.6, "USB {Left}: body flush RIGHT");
+  const bSvg = renderSVG(usb(["left", "right"])), [bvx, , bvw] = vb(bSvg), bArea = areaOf(bSvg);
+  assert(Math.abs(bArea.x + bArea.w / 2 - (bvx + bvw / 2)) < 1, "USB {L,R}: body centred (symmetric selection unchanged)");
+  // 1-row header, single-choice side: the strip packs the same way.
+  const labels = ["VCC", "GND", "TX", "RX", "SCL", "SDA", "MOSI", "MISO"];
+  const hdr = sides => canonicalizeState({ part: "HDR-1x8", pkg: "Custom",
+    pkgCustom: { bodyL: 20.32, bodyW: 2.54, header: { kind: "header", pitch: 2.54, positions: 8, rows: 1 },
+      lead: 0.64, pins: 8, pitch: 2.54, span: 2.54, type: "HDR" },
+    pins: labels.map((l, i) => ({ n: i + 1, rows: [[{ label: l, cat: "Signal" }]] })), sets: [], sides });
+  const stripOf = svg => { const s = svg.match(/<rect x="(-?[\d.]+)" y="163" width="120" height="([\d.]+)"/); return { x: +s[1], w: 120 }; };
+  const hrSvg = renderSVG(hdr(["right"])), [hvx, , hvw] = vb(hrSvg), hStrip = stripOf(hrSvg);
+  assert(Math.abs(hStrip.x - hvx - 50) < 0.6, "HDR-1x8 {Right}: strip flush LEFT, empty sides keep no space");
+  const hlSvg = renderSVG(hdr(["left"])), [hlx, , hlw] = vb(hlSvg), hlStrip = stripOf(hlSvg);
+  assert(Math.abs(hlx + hlw - (hlStrip.x + hlStrip.w) - 50) < 0.6, "HDR-1x8 {Left}: strip flush RIGHT");
+});
+
+await test("rollout: square-default gaps + all-4 fanout is crossing-free", () => {
+  const leadMap = svg => Object.fromEntries(
+    (svg.match(/data-lead-y="([^"]*)"/)[1]).split(",").map(s => s.split(":").map(Number)));
+  const leadOrder = svg => (svg.match(/data-lead-y="([^"]*)"/)[1]).split(",").map(s => +s.split(":")[0]);
+  // Gaps on the square path: derive the band sequences from the
+  // render itself, then the Item C rule — a gap shifts exactly
+  // its own side's pins from that pin down by one pitch (84).
+  const q = canonicalizeState(structuredClone(byPart("CH592F")));
+  const order = leadOrder(renderSVG(q));
+  const leftSeq = order.slice(0, order.length / 2), rightSeq = order.slice(order.length / 2);
+  const pinN = leftSeq[3];
+  const before = leadMap(renderSVG(q));
+  const q2 = structuredClone(q);
+  q2.pins.find(p => p.n === pinN).gap = { rows: 1, mm: 0 };
+  const after = leadMap(renderSVG(q2));
+  const affected = new Set(leftSeq.slice(3));
+  for (const [n, y] of Object.entries(before))
+    assert.equal(after[n] - y, affected.has(+n) ? 84 : 0,
+      "square gap: pin " + n + " shifts by its side's gap only");
+  assert(rightSeq.length === leftSeq.length, "square bands balanced in this fixture");
+  // All four sides selected: no fanout needed — leaders are the
+  // T/B construction + short L/R straights: zero crossings, zero
+  // go-backs (the harness pattern appears only under deselection).
+  const stm = canonicalizeState(structuredClone(byPart("STM32F103C8T6")));
+  stm.sides = ["top", "left", "right", "bottom"];
+  const svg = renderSVG(stm, { view: "full" });
+  const re = /<polyline points="([\d.,\s-]+)" fill="none" stroke="[^"]*" stroke-width="2\.5"\/>/g;
+  const segs = []; let m;
+  while ((m = re.exec(svg))) { const pts = m[1].trim().split(/\s+/).map(p => p.split(",").map(Number));
+    for (let i = 0; i + 1 < pts.length; i++) segs.push([pts[i], pts[i + 1]]); }
+  const segInt = (p1, p2, p3, p4) => {
+    const d = (p2[0]-p1[0])*(p4[1]-p3[1]) - (p2[1]-p1[1])*(p4[0]-p3[0]);
+    if (!d) return false;
+    const t = ((p3[0]-p1[0])*(p4[1]-p3[1]) - (p3[1]-p1[1])*(p4[0]-p3[0])) / d;
+    const u = ((p3[0]-p1[0])*(p2[1]-p1[1]) - (p3[1]-p1[1])*(p2[0]-p1[0])) / d;
+    return t > 0.001 && t < 0.999 && u > 0.001 && u < 0.999;
+  };
+  let cross = 0;
+  for (let i = 0; i < segs.length; i++) for (let j = i + 1; j < segs.length; j++)
+    if (segInt(segs[i][0], segs[i][1], segs[j][0], segs[j][1])) cross++;
+  assert.equal(cross, 0, "all-4 square fanout: no leader crossings");
+});
+
+await test("rollout: degree control is the native select; marking terminology sweep", () => {
+  const app = fs.readFileSync(new URL("../js/app.js", import.meta.url), "utf8");
+  const html = fs.readFileSync(new URL("../index.html", import.meta.url), "utf8");
+  // The degree list: one native select, options built per class
+  // (8 x 45° for quads, 4 x 90° otherwise); no Rotate button and
+  // no family toggle remain in the sides row.
+  assert(html.includes('<select id="orientSel"'), "degree list is the native select");
+  assert(app.includes("const n = o.quad ? 8 : 4, size = o.quad ? 45 : 90;") &&
+    app.includes("degSel.innerHTML = Array.from({ length: n }"),
+    "options listed per package class (quads 0-315 by 45, others 0-270 by 90)");
+  assert(app.includes('$("orientSel").addEventListener("change", () => setOrient(+$("orientSel").value));'),
+    "degree list writes state.orient via setOrient");
+  assert(!html.includes('id="rotateBtn"') && !app.includes('$("rotateBtn")'),
+    "no Rotate button remains");
+  assert(app.includes('["silk","Marking","silkFs",0]'), "Fonts row label is Marking");
+  // Terminology (amendment 4): the word is "marking" in every
+  // shipped string and doc — the format identifiers (silkRot,
+  // silkFs, silkRotate id) keep their frozen names by design.
+  const files = ["js/app.js", "js/data.js", "js/format.js", "js/render.js", "js/codec.js",
+    "css/style.css", "index.html", "README.md", "docs/data-format.md", "docs/pinout-atlas-v1.schema.json"];
+  for (const f of files) {
+    const src = fs.readFileSync(new URL("../" + f, import.meta.url), "utf8");
+    assert(!/silkscreen/i.test(src), f + ": no 'silkscreen' — the word is marking");
+  }
 });
 
 console.log(`\n${passed} passed, ${failed} failed`);

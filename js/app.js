@@ -1,5 +1,5 @@
-import { PACKAGES, pkgById, epOf, DEFAULT_SETS, blankPart, activePins, pkgPinCount, pinHasContent, gapMM, gapKFor, pitchMmOf, effectiveRightOrder, chartSides } from "./data.js";
-import { renderSVG, renderPackagePreview, editorSides, pkgOf, LEAD_COLORS, PKG_COLORS, MARKING_COLORS } from "./render.js";
+import { PACKAGES, pkgById, epOf, DEFAULT_SETS, blankPart, activePins, pkgPinCount, pinHasContent, gapMM, gapKFor, pitchMmOf, effectiveRightOrder, chartSides, selSidesOf, SIDE_KEYS, orientOf, orientDefault } from "./data.js";
+import { renderSVG, renderPackagePreview, editorSides, editorBands, pkgOf, LEAD_COLORS, PKG_COLORS, MARKING_COLORS } from "./render.js";
 import { encodeState, decodeState } from "./codec.js";
 import { canonicalizeState, jsonV1Text, parseJsonV1, migrateLegacyState, DEFAULT_SPACING, headerPreset, parseNumText, fmtNum, stepNumText, CUSTOM_AUTO_KEYS } from "./format.js";
 import { THEMES } from "./themes.js";
@@ -388,6 +388,97 @@ function syncRemapControl() {
   $("noRemapView").disabled = !has;
   $("noRemapView").dataset.tip = has ? "Show Remapping Functions" : "No remapping functions";
 }
+// Sides + orientation (design v2 selection, v3 orientation,
+// rollout control). ONE cluster in the Package section, its
+// contents set by the package class:
+// - The orientation control is a DEGREE LIST (the site's select):
+//   0/45/.../315 for 4-sided ICs, 0/90/180/270 for everything else.
+//   0° puts pin 1 on the bottom edge (the rollout zero point); a
+//   2-side IC's classic pose reads 90°. Odd quad steps are the
+//   DIAMOND family (sides forced { left, right } — the T/B edges
+//   disable); even steps are the SQUARE family, selection live.
+// - 4-sided ICs and modules (pkgCustom.sidePins4): the degree list
+//   tied to the LRTB selector.
+// - Other ICs: NO selector (sides fixed { left, right }) — the
+//   degree list only; the row is labelled Orientation.
+// - 1-row header: the selector in single-choice mode (exactly one
+//   of Left/Right; T/B disabled); no degree list.
+// Toggling an edge writes state.sides (canonical order; exactly
+// { left, right } stored as the field's absence) and clears the
+// sideOrder4 drag overrides made under the old selection. The
+// last selected side cannot be switched off. Orientation writes
+// state.orient (class default stored as absence) and clears BOTH
+// drag overrides — they name chart edges of the old orientation.
+function syncSidesRow() {
+  const row = $("sidesRow");
+  const pkg = pkgOf(state);
+  const o = orientOf(pkg, state);
+  const hdr1 = pkg?.header?.rows === 1;
+  const capable = pkg?.sides === 4 || !!state.pkgCustom?.sidePins4;
+  const showRow = capable || hdr1 || (!pkg?.header && !pkg?.img);
+  row.hidden = !showRow;
+  if (!showRow) return;
+  const degSel = $("orientSel");
+  degSel.hidden = hdr1;
+  if (!hdr1) { // the degree list for the package class
+    const n = o.quad ? 8 : 4, size = o.quad ? 45 : 90;
+    if (degSel.options.length !== n)
+      degSel.innerHTML = Array.from({ length: n },
+        (_, i) => `<option value="${i}">${i * size}°</option>`).join("");
+    degSel.value = String(o.steps);
+  }
+  $("sideSel").hidden = !(capable || hdr1);
+  $("sidesLab").textContent = capable || hdr1 ? "Sides" : "Orientation";
+  const cap = k => k[0].toUpperCase() + k.slice(1);
+  if (capable || hdr1) {
+    const eff = o.family === "diamond"
+      ? new Set(["left", "right"]) : selSidesOf(state);
+    row.querySelectorAll(".sideEdge").forEach(b => {
+      const key = b.dataset.side, on = eff.has(key);
+      b.classList.toggle("on", on);
+      b.setAttribute("aria-pressed", String(on));
+      b.disabled = o.family === "diamond" ||
+        (hdr1 && key !== "left" && key !== "right");
+    });
+    $("sideSelText").textContent = o.family === "diamond"
+      ? "Left + Right"
+      : hdr1 ? `${eff.has("left") ? "Left" : "Right"} only`
+      : SIDE_KEYS.filter(k => eff.has(k)).map(cap).join(" + ");
+  } else {
+    $("sideSelText").textContent = "";
+  }
+}
+function setOrient(step) {
+  const pkg = pkgOf(state);
+  const def = orientDefault(pkg);
+  if (step === def) delete state.orient; else state.orient = step;
+  // The diamond family forces { left, right }: drop any stored
+  // selection on entry so the state stays honest.
+  if (pkg?.sides === 4 && step % 2 === 1) delete state.sides;
+  delete state.sideOrder; delete state.sideOrder4;
+  buildPins(); render();
+}
+$("orientSel").addEventListener("change", () => setOrient(+$("orientSel").value));
+$("sideSel").addEventListener("click", e => {
+  const b = e.target.closest(".sideEdge");
+  if (!b || b.disabled) return;
+  const key = b.dataset.side;
+  if (pkgOf(state)?.header?.rows === 1) { // exactly one fixed side
+    if (key !== "left" && key !== "right") return;
+    state.sides = [key];
+    delete state.sideOrder4;
+    buildPins(); render();
+    return;
+  }
+  const sel = new Set(selSidesOf(state));
+  if (sel.has(key)) { if (sel.size === 1) return; sel.delete(key); }
+  else sel.add(key);
+  const ordered = SIDE_KEYS.filter(k => sel.has(k));
+  if (ordered.join() === "left,right") delete state.sides;
+  else state.sides = ordered;
+  delete state.sideOrder4;
+  buildPins(); render();
+});
 function render() {
   snapshot();
   // Nav mirrors the part live: title, then spec lines / package.
@@ -424,6 +515,7 @@ function render() {
     if (silkInp && d.silkFs) silkInp.placeholder = d.silkFs;
   }
   $("pkgPreview").innerHTML = renderPackagePreview(state);
+  syncSidesRow();
   const p = state.pkg === "Custom" && state.pkgCustom
     ? { body: `${state.pkgCustom.bodyW} × ${state.pkgCustom.bodyL} mm`,
         span:`${state.pkgCustom.span} mm`, pitch:`${state.pkgCustom.pitch} mm`,
@@ -1611,6 +1703,25 @@ function moveBlock(fromPin, fromRi, fromCi, toPin, toRi, toCi) {
 // trailing group.
 function pinGroups() {
   const numbered = state.pins.filter(p => p.n !== 0);
+  // Four-side parts (a side selection other than { Left, Right }):
+  // the editor groups by the chart's effective bands — Top, Left,
+  // Right, Bottom, in that order — with the same rows/gaps/drag
+  // machinery as the two-band path below. Groups exist ONLY for
+  // bands that carry pins (design v2: no blank space — a selected
+  // but pin-less side gets no group, exactly as it gets no band).
+  const bands = editorBands(state);
+  if (bands) {
+    const seen = new Set();
+    const once = pins => pins.filter(p => p && !seen.has(p) && seen.add(p));
+    const groups = [{ name: "Top", key: "T", pins: once(bands.top) },
+                    { name: "Left", key: "L", pins: once(bands.left) },
+                    { name: "Right", key: "R", pins: once(bands.right) },
+                    { name: "Bottom", key: "B", pins: once(bands.bottom) }]
+      .filter(g => g.pins.length);
+    const extra = numbered.filter(p => !seen.has(p));
+    if (extra.length) groups.push({ name: null, key: "X", pins: extra });
+    return groups;
+  }
   const sides = editorSides(state);
   if (!sides) return [{ name: null, key: "X", pins: numbered }];
   // Guard: a pin renders exactly once, in the first group that
@@ -1842,7 +1953,83 @@ const focusGapRows = sel => requestAnimationFrame(() => {
   const inp = document.querySelector(`${sel} input`);
   if (inp) { inp.focus(); inp.select(); }
 });
+// Four-band drag commit (parts under a non-{L,R} side selection):
+// the same transport rules as commitRowDrag — gap sequences travel
+// with their cards and land on the next pin of the band — but the
+// order lives in state.sideOrder4 ({ top, left, right, bottom }),
+// written only when the drop departs from the effective bands and
+// cleared when a drag restores them. Two simplifications vs the
+// two-band path: gap parts left over at a band's end fold into the
+// band's last pin as one extra entry (the chart sums the sequence,
+// so the drawn displacement is identical), and the L/R-only
+// trailing gap (state.gapEnd) is left untouched.
+function commitBandDrag(wrap) {
+  const itemsOf = key => [...wrap.querySelectorAll(
+    `.pinCard[data-group="${key}"]`)].map(c => c.classList.contains("gapCard")
+      ? (c.dataset.gapTrail ? { gapTrail: c.dataset.gapTrail }
+         : { gapFor: +c.dataset.gapFor, gapIdx: +(c.dataset.gapIdx || 0) })
+      : { n: +c.dataset.n });
+  const byN = n => state.pins.find(p => p.n === n);
+  const groups = pinGroups();
+  const flipped = rightDisplayFlipped(groups.find(g => g.key === "R")?.pins);
+  const seqs = {};
+  for (const [key, name] of [["T", "top"], ["L", "left"], ["R", "right"], ["B", "bottom"]]) {
+    let items = itemsOf(key);
+    if (key === "R" && flipped) items = [...items].reverse();
+    const pkg = pkgOf(state);
+    const builtInOf = p => pkg?.pkgGap?.[p.n] || 0;
+    const settings = new Map();
+    for (const it of items) if (it.gapFor != null) {
+      const owner = byN(it.gapFor);
+      if (!owner) continue;
+      const entry = gapSeqOf(owner)[it.gapIdx || 0];
+      if (!entry) continue;
+      const part = (it.gapIdx || 0) === 0
+        ? { rows: entry.rows - builtInOf(owner), mm: entry.mm || 0 }
+        : { rows: entry.rows || 0, mm: entry.mm || 0 };
+      if (!settings.has(it.gapFor)) settings.set(it.gapFor, []);
+      settings.get(it.gapFor).push(part);
+    }
+    const bandPins = items.filter(i => i.n != null)
+      .map(i => byN(i.n)).filter(Boolean);
+    for (const p of bandPins) { delete p.gap; delete p.gapSet; delete p.gapList; }
+    let pending = [], lastPin = null;
+    const assigned = new Set();
+    for (const it of items) {
+      if (it.gapFor != null) {
+        const parts = settings.get(it.gapFor);
+        if (parts?.length) pending.push(parts.shift());
+        continue;
+      }
+      if (it.gapTrail) continue; // gapEnd is L/R state; untouched here
+      const p = byN(it.n); if (!p) continue;
+      if (pending.length) {
+        const [first, ...rest] = pending;
+        setGapSeq(p, [{ rows: builtInOf(p) + first.rows, mm: first.mm },
+                      ...rest.map(({ rows, mm }) => ({ rows, mm }))]);
+        assigned.add(p.n); pending = [];
+      }
+      lastPin = p;
+    }
+    if (pending.length && lastPin) {
+      const seq = gapSeqOf(lastPin);
+      seq.push({ rows: pending.reduce((a, g) => a + (g.rows || 0), 0),
+                 mm: pending.reduce((a, g) => a + (g.mm || 0), 0) });
+      setGapSeq(lastPin, seq);
+    }
+    for (const n of settings.keys())
+      if (!assigned.has(n)) { const p = byN(n); if (p) setGapSeq(p, []); }
+    seqs[name] = items.filter(i => i.n != null).map(i => i.n);
+  }
+  const dflt = editorBands({ ...state, sideOrder4: undefined });
+  const same = dflt && ["top", "left", "right", "bottom"].every(k =>
+    seqs[k].join() === dflt[k].map(p => p.n).join());
+  if (same) delete state.sideOrder4;
+  else state.sideOrder4 = seqs;
+  buildPins(); render();
+}
 function commitRowDrag(wrap) {
+  if (editorBands(state)) return commitBandDrag(wrap);
   const itemsOf = key => [...wrap.querySelectorAll(
     `.pinCard[data-group="${key}"]`)].map(c => c.classList.contains("gapCard")
       ? (c.dataset.gapTrail ? { gapTrail: c.dataset.gapTrail }
@@ -2077,7 +2264,8 @@ function buildPins() {
     const g = val, row = document.createElement("div");
     row.className = "pinCard gapCard"; row.dataset.n = pin.n;
     row.dataset.gapFor = pin.n; row.dataset.gapIdx = idx;
-    if ((key === "L" || key === "R") && !pinSortSorted()) {
+    if (((key === "L" || key === "R") && !pinSortSorted()) ||
+        ((key === "T" || key === "B") && !pinSortSorted())) {
       row.dataset.group = key;
       const grip = document.createElement("span");
       grip.className = "pinGrip"; grip.textContent = "⠿";
@@ -2320,7 +2508,8 @@ function buildPins() {
         grip0.setAttribute("aria-label", "Pin 0 cannot be dragged");
         card.appendChild(grip0);
       }
-    } else if ((item.key === "L" || item.key === "R") && !pinSortSorted()) {
+    } else if (((item.key === "L" || item.key === "R") && !pinSortSorted()) ||
+               ((item.key === "T" || item.key === "B") && !pinSortSorted())) {
       const grip = document.createElement("span");
       grip.className = "pinGrip"; grip.textContent = "⠿";
       grip.setAttribute("aria-label", `Drag pin ${pin.n} to reorder, or move to the other side`);
@@ -2651,7 +2840,7 @@ function buildEditor() {
       `${state.pkgCustom.header.rows}x${state.pkgCustom.header.positions}`);
   $("marking").value = [...(state.marking || []), ...(state.logo ? [state.logo] : [])].join("\n");
   growMarking();
-  $("silkRotate").setAttribute("aria-label", `Rotate silkscreen text (${state.style?.silkRot ?? 90}°)`);
+  $("silkRotate").setAttribute("aria-label", `Rotate marking text (${state.style?.silkRot ?? 90}°)`);
   $("silkRotate").querySelector("svg").style.transform = `rotate(${state.style?.silkRot ?? 90}deg)`;
   $("spec").value = state.spec || "";
   syncEpControls();
@@ -2879,7 +3068,7 @@ const growSpec = () => growText($("spec"));
 const growPartText = () => { growText($("marking")); growText($("spec")); };
 const FONT_ROWS = [["title","Title","titleFs",100],["subtitle","Subtitle","subtitleFs",42],
                    ["block","Block","blockFs",36],
-                   ["spec","Spec","specFs",36],["silk","Silkscreen","silkFs",0]];
+                   ["spec","Spec","specFs",36],["silk","Marking","silkFs",0]];
 const DEFAULT_FONT_PRESETS = ["Condensed","Mono","Sans","Serif","Arial","Arial Narrow","Avenir Next","Avenir Next Condensed","DIN Condensed","Futura","Gill Sans","Helvetica","Helvetica Neue","Impact","Optima","Palatino","Times New Roman","Georgia","Verdana","Tahoma","Trebuchet MS","Courier New","Menlo","Monaco","Consolas","SF Mono","Roboto","Open Sans","Noto Sans","Noto Sans Condensed","Inter","IBM Plex Sans","IBM Plex Mono","Source Code Pro","JetBrains Mono"];
 let FONT_PRESETS = [...DEFAULT_FONT_PRESETS];
 function buildFontRows() {
@@ -3539,7 +3728,7 @@ function growMarking() { growText($("marking")); }
 $("silkRotate").addEventListener("click", () => {
   const rot = ((state.style?.silkRot ?? 90) + 90) % 360;
   state.style = { ...(state.style || {}), silkRot: rot };
-  $("silkRotate").setAttribute("aria-label", `Rotate silkscreen text (${rot}°)`);
+  $("silkRotate").setAttribute("aria-label", `Rotate marking text (${rot}°)`);
   $("silkRotate").querySelector("svg").style.transform = `rotate(${rot}deg)`;
   render();
 });
@@ -4055,9 +4244,9 @@ $("copyReadOnly").addEventListener("click", copyReadOnlyLink);
    header options/info must not toggle the section. */
 {
   const HELP = {
-    Part: "<b>Part</b> — name is the chart title, subtitle sits under it (empty = no space). Marking is silkscreen on the body, one line each; ↻ rotates it. Spec is the strip under the pinout.",
-    Package: "<b>Package</b> — type + package, preview, then Lead / Package / Marking colors (Marking Auto = white, black on White). Custom = your own Pins / Body sizes in mm; the title-bar Auto button resets every custom field to its derived value. The Image type: Length / Width are the board's real size in mm and Pitch (mm) defines the pin row height — one scale for the rows and the image area — while Lead / Span are greyed out (an image area has no leads) and the body is Transparent unless you pick a colour (the photo is the body). Pin Header / Socket: the top row squeezes Type / Kind / Package into one row; the only size fields are Pitch and Lead Size (a named variant) or [1 | 2] × [N], Pitch and Lead Size (Custom), with Numbering under Pins — strip, post and socket sizes derive from the pitch, the pin 1 marker is always shown, and headers have no marking or silkscreen. Exposed pad is toggled in Pins (EP).",
-    "Image Overlay": "<b>Image Overlay</b> — an image on the part; there is no mode to pick: on an IC package it is an overlay clipped inside the body (transparent artwork — own silkscreen / internal structure); on the Image package type it fills the area defined by Length × Width (mm, scaled by the pitch) in the Package section. Fit = on an IC package, largest size inside the body keeping the ratio; on the Image type, the image height fills the area height exactly (width follows the ratio), so a board photo cropped to the board outline aligns at the entered Length × Width and Pitch. Stretch = fill both axes, Custom = your Scale % (X), Stretch Y % and Move X/Y in pt (math coordinates: +X right, +Y up; steppers ±1, Shift+arrow ±10, drag/wheel on the chart for coarse moves — dragging switches to Custom, which starts from the current Fit/Stretch geometry with Move at 0). At a diagonal Rotate angle, Fit shrinks the image by the exact factor that keeps its rotated outline inside the body/area. Opacity is a percent slider with the same control set as Scale and Stretch Y. The title-bar buttons mirror the image (Flip X / Flip Y, highlighted when on); the Centre button in the Move row centres it (Move back to 0, keeping Scale/Stretch). The − / + buttons at the ends of the Scale, Stretch Y and Opacity sliders step by 1%. Pin gaps in the Pins section line the rows up with a board photo's contacts.",
+    Part: "<b>Part</b> — name is the chart title, subtitle sits under it (empty = no space). Marking is the text printed on the body, one line each; ↻ rotates it. Spec is the strip under the pinout.",
+    Package: "<b>Package</b> — type + package, preview, then Lead / Package / Marking colors (Marking Auto = white, black on White). Custom = your own Pins / Body sizes in mm; the title-bar Auto button resets every custom field to its derived value. The Image type: Length / Width are the board's real size in mm and Pitch (mm) defines the pin row height — one scale for the rows and the image area — while Lead / Span are greyed out (an image area has no leads) and the body is Transparent unless you pick a colour (the photo is the body). Pin Header / Socket: the top row squeezes Type / Kind / Package into one row; the only size fields are Pitch and Lead Size (a named variant) or [1 | 2] × [N], Pitch and Lead Size (Custom), with Numbering under Pins — strip, post and socket sizes derive from the pitch, the pin 1 marker is always shown, and headers have no marking. Exposed pad is toggled in Pins (EP).",
+    "Image Overlay": "<b>Image Overlay</b> — an image on the part; there is no mode to pick: on an IC package it is an overlay clipped inside the body (transparent artwork — own marking / internal structure); on the Image package type it fills the area defined by Length × Width (mm, scaled by the pitch) in the Package section. Fit = on an IC package, largest size inside the body keeping the ratio; on the Image type, the image height fills the area height exactly (width follows the ratio), so a board photo cropped to the board outline aligns at the entered Length × Width and Pitch. Stretch = fill both axes, Custom = your Scale % (X), Stretch Y % and Move X/Y in pt (math coordinates: +X right, +Y up; steppers ±1, Shift+arrow ±10, drag/wheel on the chart for coarse moves — dragging switches to Custom, which starts from the current Fit/Stretch geometry with Move at 0). At a diagonal Rotate angle, Fit shrinks the image by the exact factor that keeps its rotated outline inside the body/area. Opacity is a percent slider with the same control set as Scale and Stretch Y. The title-bar buttons mirror the image (Flip X / Flip Y, highlighted when on); the Centre button in the Move row centres it (Move back to 0, keeping Scale/Stretch). The − / + buttons at the ends of the Scale, Stretch Y and Opacity sliders step by 1%. Pin gaps in the Pins section line the rows up with a board photo's contacts.",
     "Function Sets": "<b>Function Sets</b> — colour groups you define; legend is built from sets actually used. Click centre to edit, drag to reorder legend, left ⧉ duplicate, right × remove. A set in use shows a plain lock and cannot be removed until its blocks are gone; the broom in the title bar cleans up all unused sets at once (asks first).",
     Pins: "<b>Pins</b> — one row per pin, blocks in definition order.<br>Centre click edit · drag move · left ⧉ duplicate · right × remove.<br>Click empty row for cursor · Space = spacer · type = new function.<br>+ add block · ↵ new row (× joins next row) · double-click empty space to add.<br>Badge ears duplicate/remove. Greyed pins exceed the package or have EP off; data is kept.<br>The number cell is the pin's display number — type any text (≤3 chars, empty = unnumbered); duplicates are flagged, not blocked. Pins are grouped Left / Right in chart order. In the + add-block popup, the Gap type (after Newline) adds a gap below that pin's row — it lands on the next pin in the side (a normal row holding Rows + mm settings; cumulative down its side) to line blocks up with a photo's contacts. Shift+Enter on a pin row adds a gap below it too — on the last row of a side it adds a trailing gap at that side's end. Drag a row by its ⠿ grip to reorder within its side; drag a pin row into the other side group to move the pin to that side. The RIGHT group header carries the right side's order control: Natural lists its pins ascending top to bottom, Reverse descending; the default is Natural for normal packages and Reverse for Image packages and odd/even headers, and your pick is saved with the part. It changes only the editor list order — the chart and the pin data never move.",
     Display: "<b>Display</b> — chart theme, Pin Numbers, Package Width, fonts (B/I/U), Block Dimension. Pin Numbers is one style for every package: Circled = number on the lead where a lead exists, circle + leader where there is none; None / Dots / Plain hide or simplify the numbers and reclaim the number column's space. Layout diagram = chart areas in pt: margins and gaps are the small number boxes, switches show/hide Package, Legend, Spec and Pin Bands, ⇤/⇥ move Package and Legend/Spec. Brand sits in the title row.",
@@ -4339,7 +4528,7 @@ syncColorZones();
    [1|2] x [N] count, fixed variants show Pitch + Lead Size only —
    with Numbering under Pins in both states and every other size
    derived from the pitch. Marking colour is greyed out and the
-   silkscreen field disabled: a header has no body to print on.
+   marking field disabled: a header has no body to print on.
    The pin 1 marker is always shown (no option). */
 function syncHeaderCfg() {
   const h = state.pkgCustom?.header;
@@ -4612,7 +4801,7 @@ $("imgFile").addEventListener("change", async e => {
       data = alpha ? cv.toDataURL("image/png") : cv.toDataURL("image/webp", 0.85);
       dims = { iw: cv.width, ih: cv.height };
       if (state.pkgCustom?.type !== "IMG" && !alpha)
-        $("status").textContent = "Opaque image on an IC package — transparent background works best for silkscreen/internal artwork.";
+        $("status").textContent = "Opaque image on an IC package — transparent background works best for marking/internal artwork.";
     }
     // A fresh upload starts centred + fitted (Fit mode, transform
     // identity); the user adjusts from there (the Move row's Centre

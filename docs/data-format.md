@@ -72,7 +72,7 @@ Style slots:
 Read-only share link: same fragment with `?view=readonly` before it;
 the fragment itself is identical to the editor link.
 
-v1 defaults: blocks 150×50, lead Silver, package Black, silkscreen
+v1 defaults: blocks 150×50, lead Silver, package Black, marking
 Mono 90° CW auto-size, Title Sans 100 Bold, Block Mono 36 Bold, Spec
 Sans 36 Bold, Subtitle Sans 42 regular, marking Auto, spacing 50/50/50/50/50/25 + subtitleGap 20. Bold mask and `silkRot` are
 explicit effective values (all-regular and silk 0° survive links).
@@ -179,7 +179,7 @@ Rules:
   unnumbered pins (`num: ""`) stay unnumbered in every style.
   Share links carry it in codec slot 21 (omitted when `"circled"`).
 - `pkgCustom` is an object only when `pkg` is `"Custom"`, else `null`.
-  Custom types: SOIC/DIP/QFN/SOT/QFP/HDR (pin header/socket: `pkgCustom.header` rows 1/2, positions, pitch, kind header|socket, numbering odd-even|sequential, head/slot/strip dimensions; female = Pin Socket, slot = opening only; 3+ rows not supported) and IMG (image area: `bodyW`/`bodyL`/`pitch` are the board's real dimensions in mm; the chart scales them by ONE factor k (pt per mm) = pair pitch ÷ pitch, so the pitch defines the pin row height and the body area is `bodyL` × k pt tall × `bodyW` × k pt wide with the same k as the rows — `lead`/`span` are ignored and no leads are drawn anywhere; only `pitch` derives via Auto; the body is transparent by default — an IMG part whose input never picked a package colour canonicalizes to `pkgColor: "Transparent"`, an explicit colour is respected); `auto` may list pitch/lead/bodyW/bodyL/span (per-field Auto, custom only). Board-style custom parts may set `pkgCustom.sidePins` = [[left pin numbers in chart order], [right pin numbers in chart order]] — the same unified side model as catalogue packages (catalogue asymmetric packages carry `sidePins` + built-in `pkgGap` rows in js/data.js instead of slot arrays); offsets always come from pin gaps. Library files add `meta.layer` (Verified/Community), vendor, family; data CC0-1.0.
+  Custom types: SOIC/DIP/QFN/SOT/QFP/HDR (pin header/socket: `pkgCustom.header` rows 1/2, positions, pitch, kind header|socket, numbering odd-even|sequential, head/slot/strip dimensions; female = Pin Socket, slot = opening only; 3+ rows not supported) and IMG (image area: `bodyW`/`bodyL`/`pitch` are the board's real dimensions in mm; the chart scales them by ONE factor k (pt per mm) = pair pitch ÷ pitch, so the pitch defines the pin row height and the body area is `bodyL` × k pt tall × `bodyW` × k pt wide with the same k as the rows — `lead`/`span` are ignored and no leads are drawn anywhere; only `pitch` derives via Auto; the body is transparent by default — an IMG part whose input never picked a package colour canonicalizes to `pkgColor: "Transparent"`, an explicit colour is respected); `auto` may list pitch/lead/bodyW/bodyL/span (per-field Auto, custom only). Board-style custom parts may set `pkgCustom.sidePins` = [[left pin numbers in chart order], [right pin numbers in chart order]] — the same unified side model as catalogue packages (catalogue asymmetric packages carry `sidePins` + built-in `pkgGap` rows in js/data.js instead of slot arrays); offsets always come from pin gaps. Four-side custom parts (modules, Image boards) may instead set `pkgCustom.sidePins4` = `{top, left, right, bottom}` pin-number arrays in band reading order — the physical perimeter assignment the four-band chart rotates and fans out from; in the share-link pkgCustom tuple it rides after `sidePins`. Library files add `meta.layer` (Verified/Community), vendor, family; data CC0-1.0.
   `footW: null` and `fontSizes.silk: null` mean auto.
 - Blocks are exactly one of function `{label, cat, kind?}` (`kind:"r"`
   = remapping), badge `{badge, cat}`, comment `{comment}`, spacer
@@ -201,7 +201,7 @@ Rules:
   scale).
   The mode is IMPLICIT — there is no mode field to choose: on an
   IC package the image is an overlay clipped inside the drawn body
-  (transparent artwork: own silkscreen / internal structure); on
+  (transparent artwork: own marking / internal structure); on
   the Image package type (`pkgCustom.type:"IMG"`) it renders in
   the defined image area. A stored `mode` is accepted but ignored
   (the canonical value is derived from the package). `fit` is
@@ -275,6 +275,34 @@ Rules:
   ignore it (their order is the `pins` array order). Each pin may
   appear at most once across both sides. Share links carry it in
   codec slot 16.
+- `sideOrder4` (optional, top level): `{top, left, right, bottom}`
+  pin-number arrays — the row-drag order override for the four
+  chart bands of a four-side package (the square/diamond band
+  model). Written by the Pins editor's band drags; changing the
+  side selection or the orientation clears it. Share links carry
+  it in codec slot 23 as positional [top, left, right, bottom]
+  arrays.
+- `sides` (optional, top level): the selected chart sides, a
+  subset of `["top", "left", "right", "bottom"]` in that canonical
+  order. Pins on a deselected side fan out into the next selected
+  band (walk Left → Bottom → Right → Top). Exactly
+  `["left", "right"]` is the default and is stored as the field's
+  ABSENCE. A 1-row header stores exactly one of `"left"` /
+  `"right"`. Share links carry it in codec slot 24 as a bitmask
+  (top 1, left 2, right 4, bottom 8).
+- `orient` (optional, top level): the orientation step index,
+  picked from the degree list in the Package section. Four-side
+  packages: 0–7, degrees = step × 45 — even steps are the SQUARE
+  family (side selection live), odd steps the DIAMOND family
+  (sides forced to left + right). All other packages: 0–3,
+  degrees = step × 90. The zero point is the physical pose with
+  pin 1 on the BOTTOM edge: a four-side package's default is
+  step 0 (0°, square, pin 1 on the bottom, marking upright); a
+  2-side IC's unchanged classic pose is step 1 (90°). The class
+  default is stored as the field's ABSENCE. Share links carry it
+  in codec slot 25; when slot 25 is present without a stored
+  selection, slot 24 carries the default mask 6 (left + right),
+  which decodes back to the `sides` absence.
 - `rightOrder` (optional, top level): `"natural"` or `"reverse"` —
   the user's order pick for the Pins editor's RIGHT group (Natural
   = pin numbers ascending top-to-bottom, Reverse = descending).

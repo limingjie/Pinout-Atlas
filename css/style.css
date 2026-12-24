@@ -858,6 +858,13 @@ select:focus-visible,#themeSelectBtn:focus-visible,.popSetBtn:focus-visible{outl
 .navTitleRow b{display:block}
 #navSubtitle{color:var(--muted);font-size:12px;font-weight:500;letter-spacing:.05em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
 .segRow{display:grid;grid-template-columns:60px minmax(0,1fr);gap:8px;align-items:center}
+.sideSelWrap{display:flex;align-items:center;gap:10px}
+.sideSel{display:grid;grid-template-columns:repeat(3,20px);grid-template-rows:repeat(3,20px);gap:2px}
+.sideEdge{padding:0;border:1px solid var(--line);border-radius:4px;background:var(--card);color:var(--muted);font-size:11px;line-height:1;display:grid;place-items:center;cursor:pointer}
+.sideEdge:hover{color:var(--accent);border-color:var(--accent)}
+.sideEdge.on{background:var(--accent);border-color:var(--accent);color:#fff}
+.sideCore{border:1.5px solid var(--line);border-radius:3px;background:var(--zebra)}
+.sideSelText{font-size:13px;color:var(--muted)}
 .segLabel{color:var(--muted);font-size:12.5px;white-space:nowrap}
 .segCtl{display:grid;height:32px;box-sizing:border-box;border:1px solid var(--line);border-radius:6px;overflow:hidden;background:var(--card);min-width:0}
 .pkgSeg{grid-template-columns:1fr 1fr 2fr}

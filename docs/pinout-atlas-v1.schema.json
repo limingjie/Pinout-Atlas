@@ -117,6 +117,12 @@
       },
       "type": "object"
     },
+    "orient": {
+      "description": "Orientation step index (four-side rollout). Four-side packages: 0-7, degrees = step x 45 (even = square family, odd = diamond family); all other packages: 0-3, degrees = step x 90. Step 0 puts pin 1 on the bottom edge for four-side packages; a 2-side IC's classic pose is step 1 (90 degrees). Absent = the package class default.",
+      "maximum": 7,
+      "minimum": 0,
+      "type": "integer"
+    },
     "part": {
       "type": "string"
     },
@@ -208,6 +214,39 @@
         "pitch": {
           "exclusiveMinimum": 0,
           "type": "number"
+        },
+        "sidePins": {
+          "description": "Board-style two-side assignment: [left pin numbers in chart order, right pin numbers in chart order].",
+          "items": {
+            "items": { "type": "integer" },
+            "type": "array"
+          },
+          "maxItems": 2,
+          "minItems": 2,
+          "type": "array"
+        },
+        "sidePins4": {
+          "additionalProperties": false,
+          "description": "Four-side physical perimeter assignment for custom parts: pin numbers per side in band reading order.",
+          "properties": {
+            "bottom": {
+              "items": { "type": "integer" },
+              "type": "array"
+            },
+            "left": {
+              "items": { "type": "integer" },
+              "type": "array"
+            },
+            "right": {
+              "items": { "type": "integer" },
+              "type": "array"
+            },
+            "top": {
+              "items": { "type": "integer" },
+              "type": "array"
+            }
+          },
+          "type": "object"
         },
         "span": {
           "exclusiveMinimum": 0,
@@ -320,6 +359,43 @@
         "type": "object"
       },
       "type": "array"
+    },
+    "sideOrder4": {
+      "additionalProperties": false,
+      "description": "Row-drag order override for the four chart bands of a four-side package: pin numbers per side in chart order. Absent = the derived band order.",
+      "properties": {
+        "bottom": {
+          "items": { "type": "integer" },
+          "type": "array"
+        },
+        "left": {
+          "items": { "type": "integer" },
+          "type": "array"
+        },
+        "right": {
+          "items": { "type": "integer" },
+          "type": "array"
+        },
+        "top": {
+          "items": { "type": "integer" },
+          "type": "array"
+        }
+      },
+      "type": "object"
+    },
+    "sides": {
+      "description": "Selected chart sides in canonical order. Exactly [left, right] is the default and is stored as this field's absence; a 1-row header stores exactly one of left/right.",
+      "items": {
+        "enum": [
+          "top",
+          "left",
+          "right",
+          "bottom"
+        ]
+      },
+      "minItems": 1,
+      "type": "array",
+      "uniqueItems": true
     },
     "spec": {
       "type": "string"

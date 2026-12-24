@@ -29,6 +29,13 @@
 // preference for the RIGHT Pins group (state.rightOrder); it is
 // NOT slot 16 sideOrder, which records the chart side order from
 // row drags and drives the renderer.
+// Slot 23 (appended 2026-12-23 four-side design v2, omitted when
+// absent): sideOrder4, the Pins editor's band order under a
+// non-{L,R} side selection, as positional [top, left, right,
+// bottom] pin-number arrays.
+// Slot 24 (appended 2026-12-23 four-side design v2, omitted when
+// the selection is the default {left, right}): the side selection
+// as a bitmask — top 1, left 2, right 4, bottom 8.
 // Slot 20 (appended 2026-12-23 gap mm conversion, omitted when
 // no gap exists): gapMm = [gapExtras, gapSetExtras, gapEndPair,
 // gapListExtras] — the four gap carriers with their fine offset
@@ -188,9 +195,15 @@ export function pack(input) {
                        CUSTOM_PKG_TYPES.indexOf(state.pkgCustom.type),
                        state.pkgCustom.auto.reduce((m, k) =>
                          m | (1 << CUSTOM_AUTO_KEYS.indexOf(k)), 0),
-                       ...(state.pkgCustom.header || state.pkgCustom.sidePins
+                       ...(state.pkgCustom.header || state.pkgCustom.sidePins ||
+                           state.pkgCustom.sidePins4
                          ? [state.pkgCustom.header ? headerTuple(state.pkgCustom.header) : 0,
-                            ...(state.pkgCustom.sidePins ? [state.pkgCustom.sidePins] : [])]
+                            ...(state.pkgCustom.sidePins || state.pkgCustom.sidePins4
+                              ? [state.pkgCustom.sidePins || 0,
+                                 ...(state.pkgCustom.sidePins4
+                                   ? [["top", "left", "right", "bottom"].map(
+                                       k => [...state.pkgCustom.sidePins4[k]])] : [])]
+                              : [])]
                          : [])] : 0,
     state.pins.map(pin => pin.rows.map(row => row.map(b =>
       b.badgeSpacer ? ["", -3] : b.spacer ? 0
@@ -253,6 +266,36 @@ export function pack(input) {
     while (tuple.length < 22) tuple.push(tuple.length === 12 ? "" : 0);
     tuple.push(state.rightOrder === "reverse" ? 2 : 1);
   }
+  // Slot 23: four-band editor override (sideOrder4) as positional
+  // [top, left, right, bottom] pin-number arrays. Appended last,
+  // so every link written before this slot existed decodes
+  // unchanged and links without a 4-band override stay identical.
+  if (state.sideOrder4) {
+    while (tuple.length < 23) tuple.push(tuple.length === 12 ? "" : 0);
+    tuple.push(["top", "left", "right", "bottom"].map(
+      k => [...(state.sideOrder4[k] || [])]));
+  }
+  // Slot 24: side selection as a bitmask (top 1, left 2, right 4,
+  // bottom 8). canonicalizeState stores a selection only when it
+  // differs from { left, right }, so ordinary links never grow.
+  if (state.sides) {
+    while (tuple.length < 24) tuple.push(tuple.length === 12 ? "" : 0);
+    tuple.push(state.sides.reduce(
+      (m, k) => m | ({ top: 1, left: 2, right: 4, bottom: 8 })[k], 0));
+  }
+  // Slot 25: orientation step index (design v3, rollout zero
+  // point). canonicalizeState stores it only when it differs from
+  // the package class default (quad 0° = step 0, others 90° =
+  // step 1), so ordinary links never grow; the step size (45° vs
+  // 90°) is the package's, read back by orientOf in data.js.
+  if (state.orient != null) {
+    while (tuple.length < 24) tuple.push(tuple.length === 12 ? "" : 0);
+    // Slot 24 must hold a VALID side bitmask when slot 25 exists:
+    // the default { left, right } mask (6), which canonicalize
+    // reads back as the field's absence.
+    if (tuple.length === 24) tuple.push(6);
+    tuple.push(state.orient);
+  }
   return tuple;
 }
 
@@ -260,10 +303,18 @@ const bad = msg => { throw new Error(`This share link is damaged or uses unsuppo
 const isNum = v => typeof v === "number" && Number.isFinite(v);
 
 export function unpack(a) {
-  if (!Array.isArray(a) || a.length < 11 || a.length > 23) bad("tuple length");
-  const [part, pkg, marking, logo, spec, view, style, flags, setsRaw, pkgCustomRaw, pinsRaw, pinNumbers, subtitle, imageRaw, pinExtras, imageExt, sideOrderRaw, gapSetRaw, gapEndRaw, gapListRaw, gapMmRaw, pinNumsRaw, rightOrderRaw] = a;
+  if (!Array.isArray(a) || a.length < 11 || a.length > 26) bad("tuple length");
+  const [part, pkg, marking, logo, spec, view, style, flags, setsRaw, pkgCustomRaw, pinsRaw, pinNumbers, subtitle, imageRaw, pinExtras, imageExt, sideOrderRaw, gapSetRaw, gapEndRaw, gapListRaw, gapMmRaw, pinNumsRaw, rightOrderRaw, sideOrder4Raw, sidesRaw, orientRaw] = a;
   if (pinNumsRaw != null && ![0, 1, 2, 3].includes(pinNumsRaw)) bad("pin number style");
-  if (rightOrderRaw != null && ![1, 2].includes(rightOrderRaw)) bad("right order");
+  // Slot 22 may be 0 in a slot-23/24 link: the writers zero-pad up
+  // to their slot when no rightOrder was stored. Old links never
+  // carry 0 here (slot 22 was only ever written with 1/2), so
+  // reading 0 as "absent" changes no old link's meaning.
+  if (rightOrderRaw != null && rightOrderRaw !== 0 && ![1, 2].includes(rightOrderRaw)) bad("right order");
+  if (sidesRaw != null && (!Number.isInteger(sidesRaw) || sidesRaw < 1 || sidesRaw > 15))
+    bad("side selection");
+  if (orientRaw != null && (!Number.isInteger(orientRaw) || orientRaw < 0 || orientRaw > 7))
+    bad("orientation");
   if (subtitle != null && typeof subtitle !== "string") bad("subtitle");
   if (typeof part !== "string" || typeof pkg !== "string" ||
       !Array.isArray(marking) || marking.some(x => typeof x !== "string") ||
@@ -316,7 +367,7 @@ export function unpack(a) {
 
   let pkgCustom;
   if (pkgCustomRaw !== 0) {
-    if (!Array.isArray(pkgCustomRaw) || ![8, 9, 10].includes(pkgCustomRaw.length) ||
+    if (!Array.isArray(pkgCustomRaw) || ![8, 9, 10, 11].includes(pkgCustomRaw.length) ||
         pkgCustomRaw.slice(0, 6).some(v => !isNum(v) || v <= 0) ||
         !Number.isInteger(pkgCustomRaw[6]) || pkgCustomRaw[6] < 0 ||
         pkgCustomRaw[6] >= CUSTOM_PKG_TYPES.length ||
@@ -326,12 +377,20 @@ export function unpack(a) {
       span: pkgCustomRaw[3], pitch: pkgCustomRaw[4], lead: pkgCustomRaw[5],
       type: CUSTOM_PKG_TYPES[pkgCustomRaw[6]],
       auto: CUSTOM_AUTO_KEYS.filter((_, i) => pkgCustomRaw[7] & (1 << i)) };
-    if (pkgCustomRaw[9] != null) {
+    if (pkgCustomRaw[9] != null && pkgCustomRaw[9] !== 0) {
       const sp = pkgCustomRaw[9];
       if (!Array.isArray(sp) || sp.length !== 2 ||
           sp.some(s => !Array.isArray(s) || s.some(n => !Number.isInteger(n) || n < 1)))
         bad("sidePins");
       pkgCustom.sidePins = sp;
+    }
+    if (pkgCustomRaw[10] != null) {
+      const b = pkgCustomRaw[10];
+      if (!Array.isArray(b) || b.length !== 4 ||
+          b.some(s => !Array.isArray(s) || s.some(n => !Number.isInteger(n) || n < 1)) ||
+          new Set(b.flat()).size !== b.flat().length)
+        bad("sidePins4");
+      pkgCustom.sidePins4 = { top: b[0], left: b[1], right: b[2], bottom: b[3] };
     }
     if (pkgCustomRaw[8]) {
       const h = pkgCustomRaw[8];
@@ -472,6 +531,27 @@ export function unpack(a) {
       bad("side order");
     sideOrder = sideOrderRaw;
   }
+  // Slot 23: four-band override, positional [top, left, right,
+  // bottom] on the wire, keyed object in state (canonicalizeState
+  // re-validates the shape).
+  let sideOrder4;
+  if (sideOrder4Raw != null && sideOrder4Raw !== 0) {
+    if (!Array.isArray(sideOrder4Raw) || sideOrder4Raw.length !== 4 ||
+        sideOrder4Raw.some(s => !Array.isArray(s) ||
+          s.some(n => !Number.isInteger(n) || n < 1)) ||
+        new Set(sideOrder4Raw.flat()).size !==
+          sideOrder4Raw.reduce((a, s) => a + s.length, 0))
+      bad("side order 4");
+    sideOrder4 = { top: sideOrder4Raw[0], left: sideOrder4Raw[1],
+                   right: sideOrder4Raw[2], bottom: sideOrder4Raw[3] };
+  }
+  // Slot 24: side selection bitmask (validated above); the
+  // { left, right } mask (6) decodes to "absent" in
+  // canonicalizeState, exactly like a pre-slot-24 link.
+  const sides = sidesRaw
+    ? ["top", "left", "right", "bottom"].filter(
+        k => sidesRaw & ({ top: 1, left: 2, right: 4, bottom: 8 })[k])
+    : undefined;
   let imgPt = { ptX: 0, ptY: 0 }, imgLink = null, imgFlipY = false,
       imgDims = { iw: 0, ih: 0 };
   if (imageExt != null && imageExt !== 0) {
@@ -553,7 +633,8 @@ export function unpack(a) {
     ep: !!(flags & 16), // bit 32 (old hideBrand) ignored: brand always on
     pinNums: PIN_NUM_STYLES[pinNumsRaw || 0],
     rightOrder: rightOrderRaw ? ["natural", "reverse"][rightOrderRaw - 1] : undefined,
-    sets, pkgCustom, pins, image, sideOrder, gapEnd,
+    sets, pkgCustom, pins, image, sideOrder, sideOrder4, sides,
+    orient: orientRaw ?? undefined, gapEnd,
   });
 }
 

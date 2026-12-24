@@ -117,7 +117,7 @@ export const PKG_COLORS = {
   // No body fill at all (SVG fill "none") — the default for the
   // Image package type, whose photo IS the body; pickable anywhere.
   "Transparent":"none" };
-// Marking (silkscreen + pin-1 dot) colour. Auto preserves the historic
+// Marking (text + pin-1 dot) colour. Auto preserves the historic
 // behaviour exactly: white, black on a White package. Explicit choices
 // override; themes with their own body colour still win in render.js.
 export const MARKING_COLORS = {
@@ -184,9 +184,15 @@ export const pinFns = pin => (pin.rows || []).flat().filter(b => !b.spacer);
 export function headerColumns(h, pins) {
   const byN = n => pins.find(p => p.n === n) || null;
   const pos = h.positions;
-  if (h.rows === 1)
-    return { left: Array(pos).fill(null),
-             right: Array.from({ length: pos }, (_, i) => byN(i + 1)) };
+  if (h.rows === 1) {
+    // 1-row header: exactly ONE fixed side (design v3) — the
+    // user's single choice of Left or Right (pkgOf bakes it into
+    // h.flip1 from state.sides; absent = Right, the side today's
+    // charts already use).
+    const pinsRow = Array.from({ length: pos }, (_, i) => byN(i + 1));
+    return h.flip1 ? { left: pinsRow, right: Array(pos).fill(null) }
+                   : { left: Array(pos).fill(null), right: pinsRow };
+  }
   if (h.numbering === "sequential")
     return { left: Array.from({ length: pos }, (_, i) => byN(i + 1)),
              right: Array.from({ length: pos }, (_, i) => byN(pos + i + 1)) };
@@ -244,6 +250,269 @@ export function chartSides(pkg, numbered, sideOrder) {
   const half = Math.ceil(numbered.length / 2);
   return { left: numbered.slice(0, half),
            right: [...numbered.slice(half)].reverse() };
+}
+// ---- Side selection + four-side bands (2026-12-23 design v2) ----
+// A part may carry a SIDE SELECTION (state.sides): any non-empty
+// subset of { top, left, right, bottom }, chosen in the Package
+// section. Absent = { left, right } — the world every existing
+// part and link lives in, reproduced byte-identically because the
+// renderer and editor only leave the two-band path when the
+// selection differs from { left, right }.
+//
+// Every pin has a PHYSICAL side: for perimeter (quad) packages the
+// edge its number falls on; for Custom parts the pkgCustom
+// .sidePins4 lists; for sidePins parts the left/right lists; for
+// default-split and header parts the chartSides split. A pin is
+// drawn on its physical side when that side is selected; when its
+// side is DESELECTED the pin FANS OUT to a selected side (below).
+// A side that ends up with no pins — deselected, or selected but
+// physically pin-less — allocates no band, no strip and no editor
+// group: the layout closes up around the content that exists.
+export const SIDE_KEYS = ["top", "left", "right", "bottom"];
+export const SIDE_BITS = { top: 1, left: 2, right: 4, bottom: 8 };
+export function selSidesOf(state) {
+  const s = new Set(Array.isArray(state?.sides)
+    ? state.sides.filter(k => SIDE_KEYS.includes(k)) : []);
+  return s.size ? s : new Set(["left", "right"]);
+}
+export const isLRSelection = sel =>
+  sel.size === 2 && sel.has("left") && sel.has("right");
+// Physical band assignment, in BAND READING ORDER for every side
+// (left/right: top -> bottom; top/bottom: left -> right — the
+// order the band reads on the chart). Returns
+// { top, left, right, bottom } pin-object arrays (some possibly
+// empty), or null when the package has no four-side-capable
+// assignment at all (header and default-split parts: their world
+// is the two-band split, fanned out below from chartSides).
+export function physicalBands(pkg, numbered) {
+  const byN = n => numbered.find(p => p.n === n) || null;
+  const seen = new Set();
+  const take = arr => (arr || []).map(byN).filter(p =>
+    p && !seen.has(p) && seen.add(p));
+  if (pkg.sidePins4) {
+    const b = pkg.sidePins4;
+    return { top: take(b.top), left: take(b.left),
+             right: take(b.right), bottom: take(b.bottom) };
+  }
+  if (pkg.sides === 4) {
+    // Perimeter edges from the pin numbers (s = N/4): the left
+    // edge runs 1..s top -> bottom, the bottom edge s+1..2s
+    // left -> right, the right edge 2s+1..3s bottom -> top (band
+    // order top -> bottom = descending), the top edge 3s+1..N
+    // right -> left (band order left -> right = descending).
+    // These are exactly the segments quadSides concatenates:
+    // left band = top ++ left, right band = bottom-desc ++ right.
+    const N = pkg.pins, s = Math.round(N / 4);
+    const seq = (a, b) => Array.from({ length: Math.abs(b - a) + 1 },
+      (_, i) => byN(a + Math.sign(b - a) * i)).filter(Boolean);
+    return { top: seq(N, 3 * s + 1), left: seq(1, s),
+             right: seq(3 * s, 2 * s + 1), bottom: seq(s + 1, 2 * s) };
+  }
+  if (pkg.sidePins)
+    return { top: [], left: take(pkg.sidePins[0]),
+             right: take(pkg.sidePins[1]), bottom: [] };
+  return null;
+}
+// Fanout redistribution. The perimeter walk (the direction pin
+// numbering travels) is left -> bottom -> right -> top -> left.
+// A deselected side's pins travel along the walk to the NEXT
+// SELECTED side (cascading through other deselected sides) and
+// land at the HEAD of that side's band, as one block per source
+// side, nearest-upstream block first. Inside a block the pins are
+// ordered by the target band's axis coordinate of their physical
+// points — pad Y for the vertical bands, pad X for the rotated
+// horizontal bands — which is the slope table below (a segment's
+// pad coordinate rises or falls with the walk index w depending
+// on which edge the pin sits on and which way the band reads).
+// This rule reproduces today's two-band fanout EXACTLY for the
+// { left, right } selection (top block ascending into Left,
+// bottom block descending into Right — the quadSides sequences),
+// and collapses to it: callers only invoke it off that path.
+const WALK = ["left", "bottom", "right", "top"];
+const AXIS_SLOPE = { // [target][segment] -> sign of axis coord vs w
+  left:   { left: 1, bottom: -1, right: -1, top: 1 },
+  right:  { left: 1, bottom: -1, right: -1, top: 1 },
+  bottom: { left: 1, bottom: 1, right: -1, top: -1 },
+  top:    { left: 1, bottom: 1, right: -1, top: -1 },
+};
+export function fanoutBands(physical, sel) {
+  const walkIdx = new Map(); // pin -> walk position w
+  { let w = 0;
+    for (const seg of WALK) {
+      const list = seg === "right" || seg === "top"
+        ? [...physical[seg]].reverse() : physical[seg];
+      for (const p of list) walkIdx.set(p, w++);
+    } }
+  const segOf = new Map();
+  for (const seg of SIDE_KEYS) for (const p of physical[seg]) segOf.set(p, seg);
+  // claimant[seg] = the selected side its pins land on (itself when
+  // selected). Walk order is cyclic; every segment claims forward.
+  const claimant = {};
+  for (let i = 0; i < WALK.length; i++) {
+    if (sel.has(WALK[i])) { claimant[WALK[i]] = WALK[i]; continue; }
+    for (let j = 1; j <= WALK.length; j++)
+      if (sel.has(WALK[(i + j) % WALK.length])) {
+        claimant[WALK[i]] = WALK[(i + j) % WALK.length]; break;
+      }
+  }
+  const out = { top: [], left: [], right: [], bottom: [] };
+  for (const target of SIDE_KEYS) {
+    if (!sel.has(target)) continue;
+    // blocks from deselected segments claiming this target,
+    // nearest-upstream first (walk distance from segment to target)
+    const dist = seg => {
+      const d = (WALK.indexOf(target) - WALK.indexOf(seg) +
+        WALK.length) % WALK.length;
+      return d === 0 ? WALK.length : d;
+    };
+    const blocks = WALK.filter(seg => seg !== target &&
+      claimant[seg] === target && physical[seg].length)
+      .sort((a, b) => dist(a) - dist(b));
+    const pins = [];
+    for (const seg of blocks) {
+      const slope = AXIS_SLOPE[target][seg];
+      pins.push(...[...physical[seg]].sort((a, b) =>
+        slope * (walkIdx.get(a) - walkIdx.get(b))));
+    }
+    out[target] = [...pins, ...physical[target]];
+  }
+  return out;
+}
+// ---- Orientation (2026-12-23 design v3, rollout zero point) ----
+// ONE orientation value per part (state.orient): a step index.
+// 4-sided ICs step in 45° increments (the square's symmetry makes
+// all 8 steps meaningful — the pin assignment rotates with the
+// part); every other package steps in 90° increments (a rectangle
+// has no 45° symmetry).
+//
+// THE ZERO POINT (Mingjie's rollout ruling, 2026-12-23): 0° is the
+// pose with PIN 1 ON THE BOTTOM edge — the marking reads at the
+// bottom. A quad's default is that pose (the axis-aligned SQUARE
+// with pin 1 on its bottom side); a 2-side IC's familiar default
+// pose (pins left/right, pin 1 top-left) is therefore 90° in this
+// numbering, and its render is unchanged. The DEFAULT orientation
+// is stored as the field's absence — step 0 for quad parts, step 1
+// (90°) for everything else — so every existing file and link
+// decodes to the same state as before; only the quad parts'
+// default RENDER changes (deliberately, per the ruling).
+//
+// Parity splits the quad steps into two families: EVEN steps
+// (0/90/180/270) draw the package as an axis-aligned SQUARE with
+// the side selection live; ODD steps (45/135/225/315) draw the 45°
+// DIAMOND with the sides forced to { left, right }. Within a
+// family, k counts quarter turns (90° steps) of the part itself
+// from the family's unrotated assignment: square k = step/2 + 3,
+// diamond k = (step - 3)/2 (mod 4), flat k = step + 3 (mod 4) —
+// the +3 is the zero-point shift above (k = 3 turns the physical
+// left edge onto the bottom, putting pin 1 there). k remaps the
+// physical assignment BEFORE the side-selection / fanout
+// machinery runs (rotateSides below): the LRTB selector and the
+// editor groups always name CHART edges, so fanout, collapse and
+// drag downstream never see the rotation. Headers take no
+// orientation (a 1-row header has its fixed single side instead;
+// 2-row columns are fixed) — orientOf reports k = 0 for them.
+export function orientOf(pkg, state) {
+  if (pkg?.header) return { steps: 0, deg: 0, family: "flat", k: 0, quad: false };
+  const raw = Number.isInteger(state?.orient) ? state.orient : null;
+  if (pkg?.sides === 4) {
+    const s = raw == null ? 0 : ((raw % 8) + 8) % 8;
+    const diamond = s % 2 === 1;
+    return { steps: s, deg: s * 45, quad: true,
+      family: diamond ? "diamond" : "square",
+      k: diamond ? (((s - 3) % 8 + 8) % 8) / 2 : (s / 2 + 3) % 4 };
+  }
+  const s = raw == null ? 1 : ((raw % 4) + 4) % 4;
+  return { steps: s, deg: s * 90, family: "flat", k: (s + 3) % 4, quad: false };
+}
+// The class-default step (stored as the field's absence).
+export function orientDefault(pkg) {
+  return pkg?.sides === 4 ? 0 : 1;
+}
+// Rotate a physical band assignment { top, left, right, bottom }
+// (band reading order on every side) by k quarter turns CLOCKWISE
+// — the part itself turns, so its edges cycle top -> right ->
+// bottom -> left, and the two edges whose reading direction runs
+// against the turn reverse. Verified against the DIP-8: at k = 1
+// the left edge [1,2,3,4] becomes the top band [4,3,2,1] (pin 1
+// lands on the top-right corner) and the right edge [8,7,6,5]
+// becomes the bottom band [5,6,7,8].
+const revList = a => [...a].reverse();
+export function rotateSides(P, k) {
+  let out = P;
+  for (let i = 0; i < (((k % 4) + 4) % 4); i++)
+    out = { top: revList(out.left), right: out.top,
+            bottom: revList(out.right), left: out.bottom };
+  return out;
+}
+// The two-band assignment (chart left/right lists) for the state:
+// chartSides as always, EXCEPT a quad part in the diamond family
+// at k > 0 (45°/225°/315°), whose bands are the rotated physical
+// edges fanned into the two bands exactly as the 45° construction
+// concatenates them (left = top ++ left, right = right ++
+// reversed bottom). sideOrder is an orientation-relative override
+// (the editor clears it when the orientation changes), so the
+// rotated path recomputes from the physical assignment.
+export function twoBandSides(pkg, numbered, state) {
+  const o = orientOf(pkg, state);
+  if (o.family === "diamond" && o.k) {
+    const P = rotateSides(physicalBands(pkg, numbered), o.k);
+    return { left: [...P.top, ...P.left],
+             right: [...P.right, ...revList(P.bottom)] };
+  }
+  return chartSides(pkg, numbered, state?.sideOrder);
+}
+// Effective chart bands for a state: the fanout of the physical
+// assignment under the state's side selection, with a COMPLETE
+// state.sideOrder4 (the Pins editor's drag override, the four-band
+// analogue of sideOrder) winning when present. Returns
+// { top, left, right, bottom } or null when the caller should use
+// the two-band path. The two-band path is left only when nothing
+// four-side is in play: selection { left, right } at the default
+// orientation of a non-quad part. A quad part in the SQUARE family
+// and any part at k > 0 always resolve here (their pins may sit
+// on any chart edge); a quad in the DIAMOND family never does
+// (its sides are forced to { left, right } — twoBandSides above).
+// Parts WITHOUT a side-selection control (normal ICs, sidePins
+// parts) and no stored selection fan out under "every chart edge"
+// — at k = 0 their top/bottom are physically empty, so that is
+// exactly the { left, right } world; at k > 0 the rotated pins
+// stay on their rotated edges instead of being dragged back.
+export function chartBands(pkg, numbered, state) {
+  const o = orientOf(pkg, state);
+  if (o.family === "diamond") return null;
+  let physical = physicalBands(pkg, numbered);
+  if (!physical) {
+    const cs = chartSides(pkg, numbered, state?.sideOrder);
+    physical = { top: [], left: cs.left.filter(Boolean),
+                 right: cs.right.filter(Boolean), bottom: [] };
+  }
+  if (o.k) physical = rotateSides(physical, o.k);
+  // 1-row header: exactly one fixed side (default Right, or the
+  // stored single choice); the fanout under a one-side selection
+  // is the identity on the physical assignment.
+  if (pkg.header?.rows === 1) {
+    const side = Array.isArray(state?.sides) && state.sides.length === 1
+      ? state.sides[0] : "right";
+    return fanoutBands(physical, new Set([side]));
+  }
+  const sel = selSidesOf(state);
+  const stored = Array.isArray(state?.sides) && state.sides.length > 0;
+  const capable = pkg.sides === 4 || !!pkg.sidePins4;
+  const fanSel = stored || capable ? sel : new Set(SIDE_KEYS);
+  const forced = o.family === "square" || o.k > 0;
+  if (!forced && isLRSelection(sel)) return null;
+  if (state?.sideOrder4) {
+    const byN = n => numbered.find(p => p.n === n) || null;
+    const seen = new Set();
+    const take = arr => (arr || []).map(byN).filter(p =>
+      p && !seen.has(p) && seen.add(p));
+    const bands = { top: take(state.sideOrder4.top),
+      left: take(state.sideOrder4.left),
+      right: take(state.sideOrder4.right),
+      bottom: take(state.sideOrder4.bottom) };
+    if (seen.size === numbered.length) return bands;
+  }
+  return fanoutBands(physical, fanSel);
 }
 // Effective gap before a pin: package built-in rows + user gap.
 // Effective gap before a pin: the editor shows ONE total per pin.

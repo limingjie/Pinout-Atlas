@@ -1,7 +1,7 @@
 // SVG renderer simulating the WCH-MCU-Pinouts PNG design language:
 // category columns, overflow wrap lines, shared-pad sub-rows with the lead
 // anchored on one sub-row, rich-text chips, badges, dimension inset, legend.
-import { pkgById, DEFAULT_SETS, LEAD_COLORS, PKG_COLORS, MARKING_COLORS, activePins, chartSides, effGap, pitchMmOf, lineHeightPt, gapKFor } from "./data.js";
+import { pkgById, DEFAULT_SETS, LEAD_COLORS, PKG_COLORS, MARKING_COLORS, activePins, chartSides, chartBands, twoBandSides, physicalBands, rotateSides, orientOf, effGap, pitchMmOf, lineHeightPt, gapKFor } from "./data.js";
 export { headerColumns } from "./data.js";
 import { DEFAULT_SPACING } from "./format.js";
 import { themeByIndex, themeSetColor, mix } from "./themes.js";
@@ -303,7 +303,7 @@ function footprintGroup(pkg, label, per, bx, by, S, colors = {}) {
             return `<path d="M ${bx} ${by} H ${bx+bw} V ${by+bh} H ${bx} V ${cy+nr} A ${nr} ${nr} 0 0 0 ${bx} ${cy-nr} Z" fill="${colors.pkg || "#111"}"/>`; })()
         : `<rect x="${bx}" y="${by}" width="${bw.toFixed(1)}" height="${bh.toFixed(1)}" fill="${colors.pkg || "#111"}"/>`) +
       (isDIP ? "" : `<circle cx="${bx+15}" cy="${by+bh-15}" r="7" fill="${colors.silk || "#fff"}"/>`) +
-      (() => { // package name silkscreen scales with the body: fill most of
+      (() => { // package name marking scales with the body: fill most of
         // the width, capped so short names on square bodies stay tasteful
         // and flat bodies (DIP-24N) keep clear of the edges. Was fixed 30,
         // unreadable on MSOP-10 (520x520 body, 7-char label -> now 84).
@@ -367,11 +367,18 @@ export function pkgOf(state) {
     if (c.type === "IMG")
       return { id: "IMG", img: true,
         pins: c.pins, header: null, sidePins: c.sidePins || undefined,
+        sidePins4: c.sidePins4 || undefined,
         body: `${c.bodyW} × ${c.bodyL} mm`, span: `${c.bodyW} mm`,
         pitch: `${c.pitch} mm`, lead: `${c.lead} mm`,
         sides: 2, ep: undefined };
     return { id: h ? `HDR-${h.rows}x${h.positions}` : c.type || "SOIC",
-      pins: c.pins, header: h || null, sidePins: c.sidePins || undefined,
+      pins: c.pins,
+      // 1-row header fixed side (design v3): state.sides holds the
+      // single choice; ["left"] flips the column to the left band.
+      header: h ? { ...h, flip1: h.rows === 1 &&
+        state.sides?.length === 1 && state.sides[0] === "left" } : null,
+      sidePins: c.sidePins || undefined,
+      sidePins4: c.sidePins4 || undefined,
       body: `${c.bodyW} × ${c.bodyL} mm`, span: `${c.span} mm`,
       pitch: `${c.pitch} mm`, lead: `${c.lead} mm`,
       sides: ["QFN", "QFP"].includes(c.type) ? 4 : 2,
@@ -389,7 +396,16 @@ export function pkgOf(state) {
 export function editorSides(state) {
   const pkg = pkgOf(state);
   const numbered = activePins(state).filter(p => p.n !== 0);
-  return chartSides(pkg, numbered, state.sideOrder);
+  return twoBandSides(pkg, numbered, state);
+}
+// Four-side grouping for the Pins editor: the same effective bands
+// the chart draws (chartBands in data.js), or null when the part
+// is on the two-band path — the editor then groups Left/Right via
+// editorSides exactly as before.
+export function editorBands(state) {
+  const pkg = pkgOf(state);
+  const numbered = activePins(state).filter(p => p.n !== 0);
+  return chartBands(pkg, numbered, state);
 }
 // Display label for a pin's circle/stub: custom num (free text,
 // "" = unnumbered) wins over the identity n; font shrinks to fit.
@@ -561,7 +577,7 @@ const fontOf = (st, key, def="Sans") => fontFamily(st?.style?.fonts?.[key] || de
 // (Block text used to default to 600, so Bold 700 looked almost identical.)
 const boldOf = (st, key) => (st?.style?.bold?.[key] ??
   (key === "title" || key === "block" || key === "spec")) ? "700" : "400";
-// B/I per font row (Fonts segmented control): subtitle + silkscreen
+// B/I per font row (Fonts segmented control): subtitle + marking
 // normal by default, Title/Block/Spec bold; italic off. Underline
 // was removed 2026-12-22 (legacy data is stripped on canonicalize).
 const textAttrs = (st, key) =>
@@ -655,6 +671,17 @@ export function renderSVG(state, opts = {}) {
   const pkg = pkgOf(state);
   const hdr = pkg.header || null;
   const img = state.image || null;
+  // Orientation (design v3, orientOf in data.js): one step index
+  // per part. Quad parts split by parity into the DIAMOND family
+  // (odd steps: 45° drawing, sides forced { left, right }) and the
+  // SQUARE family (even steps: axis-aligned body, side selection
+  // live). ORIENT.k is the within-family quarter-turn count that
+  // already rotated the pin assignment in data.js; the drawing
+  // below rotates with it (pads, notch, pin-1 dot, marking,
+  // footprint) so the part turns as a rigid body.
+  const ORIENT = orientOf(pkg, state);
+  const quadDiamond = pkg.sides === 4 && ORIENT.family === "diamond";
+  const quadSquare = pkg.sides === 4 && ORIENT.family === "square";
   // Image package type (pkgCustom.type "IMG"): the image mode is
   // implicit — an IMG part's image renders in its defined area
   // (board Width x Length in mm, scaled by the one mm factor k —
@@ -684,8 +711,45 @@ export function renderSVG(state, opts = {}) {
   // (default split, sidePins SOT, header columns, quad perimeter)
   // to pins in chart order per side; the QFN diamond below only
   // inserts the Pin 0 centre row into those sequences.
-  const _sides = chartSides(pkg, numbered, state.sideOrder);
+  const _sides = twoBandSides(pkg, numbered, state);
   let left = _sides.left, right = _sides.right;
+  // Physical pad assignment for perimeter packages: pin -> the
+  // edge it sits on (of the ROTATED physical assignment) and its
+  // position t along that edge's drawing walk (left: top->bottom,
+  // bottom: left->right, right: bottom->top, top: right->left —
+  // the walk the diamond vertices and the square corners share).
+  // At the default orientation this reproduces the historic
+  // number-derived pad formula exactly (verified in the tests);
+  // at 135°/225°/315° and in the square family it is what turns
+  // the pads with the part instead of leaving them behind.
+  let padMap = null;
+  if (pkg.sides === 4) {
+    const P = ORIENT.k
+      ? rotateSides(physicalBands(pkg, numbered), ORIENT.k)
+      : physicalBands(pkg, numbered);
+    padMap = new Map();
+    for (const edge of ["left", "bottom", "right", "top"]) {
+      const list = P[edge];
+      list.forEach((p, i) => padMap.set(p.n, {
+        edge, t: edge === "left" || edge === "bottom"
+          ? (i + .5) / list.length : 1 - (i + .5) / list.length }));
+    }
+  }
+  const padPoint = (pin, V) => {
+    const e = padMap.get(pin.n);
+    if (!e) return null;
+    const ei = { left: 0, bottom: 1, right: 2, top: 3 }[e.edge];
+    const a = V[ei], b = V[(ei + 1) % 4];
+    return [a[0] + (b[0] - a[0]) * e.t, a[1] + (b[1] - a[1]) * e.t];
+  };
+  // Four-side path (2026-12-23 design v2): a side selection other
+  // than { left, right } replaces the two-band assignment with the
+  // effective bands (physical sides + fanout, chartBands in
+  // data.js). bands4 === null is the two-band world every existing
+  // part lives in — everything below then runs exactly as before,
+  // byte-identically.
+  const bands4 = chartBands(pkg, numbered, state);
+  if (bands4) { left = bands4.left; right = bands4.right; }
   // Pin 0 (exposed pad): the single merged EP option (state.ep) decides.
   // On with no Pin 0 data synthesizes GND (editor also creates the row);
   // off hides Pin 0 but keeps its data. Name is 0 / GND, never *.
@@ -695,12 +759,14 @@ export function renderSVG(state, opts = {}) {
   // 4-sided QFN keeps its existing centre row. Every other package:
   // Pin 0 is a bottom centre row below the last pin pair (drawn below),
   // narrow band, solid connector (no lead; dashed is remapping only),
-  // circled 0 on the line.
-  const gndBottom = !isQFN && showGndPad ? gndPin : null;
+  // circled 0 on the line. In four-side mode the QFN centre row
+  // gives way to that same bottom centre row (anchored below the
+  // bottom band — see the bands4 geometry block below).
+  const gndBottom = (!isQFN || bands4) && showGndPad ? gndPin : null;
   // Image Replace mode no longer reorders pins: sides and order come
   // from the package alone; the photo is aligned to the rows with
   // gaps + Scale/Offset only (no anchors, no leader lines).
-  if (isQFN) { // 45° diamond: left/right are chartSides' sequences
+  if (isQFN && !bands4) { // 45° diamond: left/right are chartSides' sequences
     // (the perimeter derivation, or the user's complete sideOrder
     // from Pins-editor drags — one side model for chart and
     // editor). Pin 0 (GND pad) is the extra centre row: it slots
@@ -801,7 +867,7 @@ export function renderSVG(state, opts = {}) {
   // perimeter and header parts alike).
   const gapK = gapKFor(CHIP_H, pitchMmOf(pkg));
   const sideTop = { L: [], R: [] }, sideLead = { L: [], R: [] };
-  const gridTop = SP.top + titleFs * 0.72 + subtitleExtra + SP.titleGap - chipInset;
+  let gridTop = SP.top + titleFs * 0.72 + subtitleExtra + SP.titleGap - chipInset;
   let bodyBottom = gridTop;
   for (const [side, arr] of [["L", left], ["R", right]]) {
     let y = gridTop, pinBot = gridTop;
@@ -826,19 +892,28 @@ export function renderSVG(state, opts = {}) {
   }
   const qfnSd = isQFN ? Math.max(1, Math.round(pkg.pins / 4)) : 0;
   let W = isQFN ? Math.max(3600, 2400 + qfnSd * 280) : 2800; // widened below if content needs it
-  const bandBottom = bodyBottom - 8, bandTop = gridTop + 8;
+  let bandBottom = bodyBottom - 8, bandTop = gridTop + 8;
   // Pin 0 bottom row = two exact band rows: a connector row of
   // LINE_H (circled 0 centred in it, solid line body bottom -> band
   // top, never into the band), then the GND band row. In Notebook
   // these are exactly two ruled rows.
-  const gndBandTop = gndBottom ? bandBottom + LINE_H : 0;
-  const gndCy = gndBottom ? gndBandTop + LINE_H / 2 : 0;
+  let gndBandTop = gndBottom ? bandBottom + LINE_H : 0;
+  let gndCy = gndBottom ? gndBandTop + LINE_H / 2 : 0;
+  // EP vertical (design v3): when Pin 0 hangs below a ROTATED
+  // (horizontal) band — a four-side part with a bottom band — its
+  // chips rotate vertical with that band, on any package. The
+  // band row then wraps a vertical chip: CHIP_W tall plus the
+  // same 9pt cross padding the horizontal row gives a CHIP_H
+  // chip inside LINE_H. Every other Pin 0 context (the classic
+  // 2-side bottom row included) keeps the horizontal row.
+  const epVert = !!(bands4 && bands4.bottom.length);
+  const gndBandH = epVert ? CHIP_W + (LINE_H - CHIP_H) : LINE_H;
   // Image type: the pinout region extends to the AREA bottom
   // (bandTop + Length x k, same k as imgK below) — Length beyond
   // the pin span is empty board, and the footer sits below the
   // board like below any other package body.
-  const pinoutBottom = Math.max(
-    gndBottom ? gndBandTop + LINE_H : bandBottom,
+  let pinoutBottom = Math.max(
+    gndBottom ? gndBandTop + gndBandH : bandBottom,
     isImg ? bandTop + state.pkgCustom.bodyL *
       (LINE_H + 16) / Math.max(state.pkgCustom.pitch || 2.54, 0.01) : 0);
   const gndChips = gndBottom
@@ -851,7 +926,7 @@ export function renderSVG(state, opts = {}) {
   const _bw = _n(pkg.body), _bl = parseFloat(String(pkg.body).match(/[\d.]+/g)?.[1] || _bw);
   const box = footprintBox(pkg, pkg.id || state.pkg);
   // package body aligns with the pin-band edges, width even for exact centre
-  const pkgTop = bandTop, pkgBot = bandBottom;
+  let pkgTop = bandTop, pkgBot = bandBottom;
   // Image type: ONE mm scale for rows and area. The pitch (mm)
   // defines the pin row height: k (pt per mm) = the chart's pair
   // pitch (LINE_H + 16 — 84 pt at the default block height 50) /
@@ -861,11 +936,27 @@ export function renderSVG(state, opts = {}) {
   // construction. Pins anchor at the area TOP (pkgTop = first band
   // top); Length beyond the pin span is empty board below.
   const imgK = isImg ? (LINE_H + 16) / Math.max(state.pkgCustom.pitch || 2.54, 0.01) : 0;
+  // Flat rotation at an ODD quarter turn (design v3): the body
+  // box transposes — the package's length runs along the chart's
+  // x axis and its width across it, at the same mm scale the gap
+  // offsets use (pair pitch per pitch-mm). The L/R stacks are
+  // empty in this pose (every pin rotated to the top/bottom
+  // bands), so the box cannot come from the stack height the way
+  // the unrotated ratio formula derives it. Image parts are NOT
+  // transposed in this prototype (their photo/area stay in the
+  // stored orientation — see DESIGN.md v3); headers take no
+  // orientation at all (orientOf reports k = 0 for them).
+  const flatOdd = ORIENT.family === "flat" && ORIENT.k % 2 === 1 && !isImg;
   const pkgW = isImg ? state.pkgCustom.bodyW * imgK
     : 2 * Math.round((isQFN ? Math.max(420, qfnSd * 95)
     : hdr ? Math.max(120, Math.min(260, (pkgBot - pkgTop) * (_bw / Math.max(_bl, .1))))
+    : flatOdd ? _bl * ((LINE_H + 16) / pitchMmOf(pkg))
     : Math.max(150, Math.min(300, (pkgBot - pkgTop) * (_bw / Math.max(_bl, .1))))) / 2);
   let pkgX = W/2 - pkgW/2;
+  if (flatOdd) {
+    pkgBot = pkgTop + _bw * ((LINE_H + 16) / pitchMmOf(pkg));
+    pinoutBottom = Math.max(pinoutBottom, pkgBot);
+  }
   const silk = REDACT() ? [state.part] : [...(state.marking || []), ...(state.logo ? [state.logo] : [])].filter(Boolean);
   const silkRot = state.style?.silkRot ?? 90; // default 90° CW
   const vertical = silkRot % 180 !== 0;
@@ -896,13 +987,15 @@ export function renderSVG(state, opts = {}) {
   // binary search finds the minimum.
   let stubW = !isQFN ? 76 : (() => {
     const cap = Math.max(180, qfnSd * 22);
+    // Square family: the fanout lands on straight edges, not the
+    // diamond — the clearance search below is diamond-specific, so
+    // the square keeps the historic cap width (prototype scope).
+    if (quadSquare) return cap;
     const midY0 = (gridTop + bodyBottom) / 2, R = pkgW / 2;
     const V = [[W/2-R, midY0], [W/2, midY0+R], [W/2+R, midY0], [W/2, midY0-R]];
     const pad = pin => { // drawPin's fanout endpoint on the diamond edge
       if (pin.n === 0) return [W/2 - R, midY0];
-      const e = Math.floor((pin.n - 1) / qfnSd), t = ((pin.n - 1) % qfnSd + .5) / qfnSd;
-      const a = V[e], b = V[(e + 1) % 4];
-      return [a[0] + (b[0]-a[0]) * t, a[1] + (b[1]-a[1]) * t];
+      return padPoint(pin, V);
     };
     const segs = []; // one fanout line: {side, ly, bend, ex, ey}
     [["L", left], ["R", right]].forEach(([side, arr]) => arr.forEach((p, i) => {
@@ -961,8 +1054,94 @@ export function renderSVG(state, opts = {}) {
   let fn0 = badgeReserve
     ? badge0 - (badgeReserve - 1) * BP - BADGE_R - GAP - CHIP_W
     : bandEndL - GAP - CHIP_W;
+  // ---- four-side band geometry (design v2) ----
+  // Each horizontal band's pins stack along its axis with the SAME
+  // arithmetic as a vertical side stack (gap before the pin, then
+  // (LINE_H + 16) + (lines - 1) * LINE_H per pin), and its
+  // perpendicular extent reuses the one L/R geometry source
+  // (pkgX - fn0, built from stubW / badgeReserve / PITCH above), so
+  // a rotated band is congruent with the vertical bands. A top
+  // band shifts the whole pinout down by its extent (+8, so its
+  // outer edge lands exactly on the old band top); a bottom band
+  // extends pinoutBottom, and the Pin 0 rows re-anchor below it —
+  // the two fixes the rejected v1 design proved out (the Pin 0
+  // band was anchored to the L/R stack bottom, and the footer
+  // squeeze below mistook the GND band for a legend row: the
+  // squeeze is skipped for bands4 parts further down).
+  let tbLayout = null;
+  if (bands4) {
+    const layoutBand = band => {
+      const entries = [];
+      let a = 0;
+      for (const p of band) {
+        const g = effGap(pkg, p, gapK);
+        a += g.rows * (LINE_H + 16) + g.pt;
+        const lines = linesOf(p);
+        entries.push({ pin: p, top: a, lines,
+          lead: a + 8 + leadIdxOf(p) * LINE_H + LINE_H / 2 });
+        a += (LINE_H + 16) + (lines.length - 1) * LINE_H;
+      }
+      let m = 1;
+      for (const p of band) for (const ln of linesOf(p)) {
+        const cols = ln.fns.reduce((mm, f) => Math.max(mm, f.col + 1), 0);
+        const cc = ln.comment ? Math.max(1, Math.ceil((CHIP_W + GAP) / PITCH())) : 0;
+        m = Math.max(m, cols + cc);
+      }
+      return { entries, len: a, ext: (pkgX - fn0) + (m - 1) * PITCH() + 7 };
+    };
+    tbLayout = { top: bands4.top.length ? layoutBand(bands4.top) : null,
+                 bottom: bands4.bottom.length ? layoutBand(bands4.bottom) : null };
+    // Diamond containment FIRST (quad parts): when the L/R stacks
+    // hold one edge each, the band box can come out shorter than
+    // the diamond. Shift the whole pinout down by the growth, then
+    // grow the box symmetrically about its (shifted) centre — the
+    // diamond's top vertex lands exactly on the old band top, its
+    // bottom vertex the growth below the stack bottom, and the
+    // centre (the fanout pads' midY) moves with the shift.
+    if (isQFN) {
+      const grow = Math.max(0, pkgW / 2 - (pkgBot - pkgTop) / 2);
+      if (grow > 0) {
+        gridTop += grow; bodyBottom += grow;
+        for (const s of ["L", "R"]) {
+          sideTop[s] = sideTop[s].map(y => y + grow);
+          sideLead[s] = sideLead[s].map(y => y + grow);
+        }
+        bandTop += grow; bandBottom += grow;
+        if (gndBottom) { gndBandTop += grow; gndCy += grow; }
+        pinoutBottom = Math.max(pinoutBottom + grow, pkgBot + 2 * grow);
+        pkgTop += grow; pkgBot += grow;
+        pkgTop -= grow; pkgBot += grow;
+      }
+    }
+    if (tbLayout.top) {
+      const sh = tbLayout.top.ext + 8;
+      gridTop += sh; bodyBottom += sh;
+      for (const s of ["L", "R"]) {
+        sideTop[s] = sideTop[s].map(y => y + sh);
+        sideLead[s] = sideLead[s].map(y => y + sh);
+      }
+      bandTop += sh; bandBottom += sh; pkgTop += sh; pkgBot += sh;
+      if (gndBottom) { gndBandTop += sh; gndCy += sh; }
+      pinoutBottom += sh;
+    }
+    if (tbLayout.bottom) {
+      // The band hangs off the BODY's bottom edge: the band box
+      // bottom (pkgBot) generally, the AREA bottom for Image parts
+      // (their body is the area, which can extend past the stacks).
+      const base = (isImg ? pkgTop + state.pkgCustom.bodyL * imgK : pkgBot)
+        + tbLayout.bottom.ext;
+      if (gndBottom) {
+        gndBandTop = Math.max(bandBottom, base) + LINE_H;
+        gndCy = gndBandTop + gndBandH / 2;
+      }
+      pinoutBottom = Math.max(pinoutBottom, base,
+        gndBottom ? gndBandTop + gndBandH : 0);
+    }
+    if (tbLayout.top || tbLayout.bottom)
+      footY = pinoutBottom + SP.footerGap;
+  }
   let maxExtent = 1;
-  for (const pin of active) { if (pin.n === 0) continue; for (const ln of linesOf(pin)) {
+  for (const pin of bands4 ? [...left, ...right] : active) { if (pin.n === 0) continue; for (const ln of linesOf(pin)) {
     const cols = ln.fns.reduce((m,f)=>Math.max(m,f.col+1),0);
     const commentCols = ln.comment ? Math.max(1, Math.ceil((CHIP_W + GAP) / PITCH())) : 0;
     maxExtent = Math.max(maxExtent, cols + commentCols);
@@ -976,7 +1155,33 @@ export function renderSVG(state, opts = {}) {
                                        : (specTotalW + 40) * 6 / 5)
                 : specTotalW) / 2 : 0;
   const pinoutHalf = W/2 - (fn0 - (maxExtent - 1) * PITCH() - 7);
-  const contentHalf = Math.max(pinoutHalf, titleHalf, specContentNeed);
+  let contentHalf = Math.max(pinoutHalf, titleHalf, specContentNeed);
+  // One-sided collapse (design v3): a part whose bands sit on ONE
+  // side only (a 1-row header on its fixed side, a connector on
+  // { right }) reserves the FULL band width on the empty side for
+  // symmetry — dead space. Collapse it: shift the whole package +
+  // band assembly toward the empty side by half the difference
+  // between the full half-extent and the empty side's real extent,
+  // and shrink the content half-extent to match (the title/spec
+  // floors still win when they are wider). Two-sided and
+  // four-side layouts never enter this branch.
+  const tbEmpty = !bands4 || (!bands4.top.length && !bands4.bottom.length);
+  if (tbEmpty && !isQFN && (left.length === 0) !== (right.length === 0)) {
+    const emptyLeft = left.length === 0;
+    const extentFull = pinoutHalf;
+    const extentEmpty = emptyLeft
+      ? W / 2 - bandEndL : pkgX + pkgW + stubW - W / 2;
+    const shX = (extentFull - extentEmpty) / 2 * (emptyLeft ? -1 : 1);
+    // Translate the assembly rigidly: the right band's anchors
+    // are MIRRORS of the left anchors about W/2, so W itself
+    // shifts by 2 x shX (the same idiom as the canvas-widening
+    // branch below) — every mirror then lands shX along too,
+    // and the populated side's stub zone keeps its exact width.
+    W += 2 * shX;
+    pkgX += shX; bandEndL += shX; badge0 += shX; fn0 += shX;
+    contentHalf = Math.max((extentFull + extentEmpty) / 2,
+      titleHalf, specContentNeed);
+  }
   // Width independent of footW (pinout/title/spec only): the Package
   // Size slider max derives from this, so it cannot recede as the
   // package grows (thumb reaches both ends).
@@ -988,6 +1193,27 @@ export function renderSVG(state, opts = {}) {
     W += shift * 2; pkgX += shift; bandEndL += shift; badge0 += shift;
     fn0 += shift; contentX += shift;
   }
+  // Four-side bands run horizontally: a band longer than the
+  // content (centred quad bands: half-length vs content half;
+  // edge-anchored module bands: right end vs content right edge)
+  // widens the canvas symmetrically, exactly like the block above.
+  if (tbLayout) for (const [lay, isBottom] of
+      [[tbLayout.top, false], [tbLayout.bottom, true]]) {
+    if (!lay) continue;
+    // EP at the band's end (rollout ruling): the Pin 0 strip sits
+    // one slot past the bottom band's last pin, so the band's
+    // effective reach grows by that slot + the strip's half width.
+    const epExtra = isBottom && epVert && gndBottom
+      ? (LINE_H + 16) / 2 + (LINE_H + 28) / 2 : 0;
+    const over = isImg || !isQFN
+      ? pkgX + lay.len + epExtra - (W - contentX)
+      : lay.len / 2 + epExtra - (W / 2 - contentX);
+    if (over > 0) {
+      const shift = Math.ceil(over);
+      W += shift * 2; pkgX += shift; bandEndL += shift; badge0 += shift;
+      fn0 += shift; contentX += shift;
+    }
+  }
   const contentW = W - contentX * 2;
   // Paper Notebook: 3 holes + double red margin live in a dedicated
   // 250-wide left page margin (hole centre 64, red lines 124/134),
@@ -995,16 +1221,62 @@ export function renderSVG(state, opts = {}) {
   // The page extends left by the shortfall; content, brand and bands
   // never overlap holes/lines. Other themes keep symmetric crop.
   const pageLeftExtra = THEME.id === "notebook" ? Math.max(0, 250 - sideMargin) : 0;
-  const cropLeft = contentX - sideMargin - pageLeftExtra;
-  const cropRight = W - (contentX - sideMargin);
+  let cropLeft = contentX - sideMargin - pageLeftExtra;
+  let cropRight = W - (contentX - sideMargin);
+  // One-sided body alignment (Mingjie's rollout ruling): when the
+  // bands sit on ONE side only, the space on the empty side is not
+  // kept at all — the crop edge on that side is the BODY's edge,
+  // so the body packs against the populated side ({ right }-only
+  // -> body aligned left, not centred in a mirrored canvas). The
+  // title re-centres on the crop; the footer span below follows
+  // the crop too. Symmetric layouts never enter; the Notebook
+  // theme keeps its page-margin crop.
+  const oneSide = (left.length === 0) !== (right.length === 0)
+    ? { emptyLeft: left.length === 0 } : null;
+  let cropFlush = false, titleCx = W / 2;
+  if (oneSide && THEME.id !== "notebook") {
+    cropFlush = true;
+    if (oneSide.emptyLeft) cropLeft = pkgX - sideMargin;
+    else cropRight = pkgX + pkgW + sideMargin;
+    if (tbLayout) for (const lay of [tbLayout.top, tbLayout.bottom]) {
+      if (!lay) continue; // a horizontal band can reach past the body
+      const oxB = isQFN ? Math.round(W / 2 - lay.len / 2) : pkgX;
+      if (oneSide.emptyLeft) cropLeft = Math.min(cropLeft, oxB - sideMargin);
+      else cropRight = Math.max(cropRight, oxB + lay.len + sideMargin);
+    }
+    titleCx = (cropLeft + cropRight) / 2;
+  }
   // package width: one value for scale, position, height and the field.
   // Auto = actual chart content width / 6; user value overrides.
   const footWAuto = Math.round(contentW / 6);
   const maxFootW = Math.max(80, contentW - (state.showLegend !== false || specLines.length ? 40 + CHIP_W : 0));
-  const footW = Math.min(maxFootW, Math.max(80, state.style?.footW || footWAuto));
-  const footK = footW / box.width;
-  const footH = showFoot ? box.height * footK : 0;
-  const footX = state.style?.footPos === "right" ? W - contentX - footW : contentX;
+  let footW = Math.min(maxFootW, Math.max(80, state.style?.footW || footWAuto));
+  let footK = footW / box.width;
+  let footH = showFoot ? box.height * footK : 0;
+  let footX = state.style?.footPos === "right" ? W - contentX - footW : contentX;
+  if (cropFlush) { // the footer spans the (asymmetric) crop
+    const cropW2 = cropRight - cropLeft;
+    footW = Math.min(
+      Math.max(80, cropW2 - (state.showLegend !== false || specLines.length ? 40 + CHIP_W : 0)),
+      Math.max(80, state.style?.footW || Math.round(cropW2 / 6)));
+    footK = footW / box.width;
+    footH = showFoot ? box.height * footK : 0;
+    footX = state.style?.footPos === "right"
+      ? cropRight - sideMargin - footW : cropLeft + sideMargin;
+  }
+  // Orientation (design v3): the footprint is the part's top view,
+  // so it turns with the part — the group below rotates 90° x k
+  // about the box centre. At an odd quarter turn the box's axes
+  // swap: the same slot width then scales the box's HEIGHT, and
+  // the displayed height becomes box.width at that scale (footH
+  // is recomputed here so the footer layout sees the truth).
+  // Image parts keep their footprint unrotated in this prototype
+  // (their photo does not rotate either — DESIGN.md v3).
+  const footRot = ORIENT.k > 0 && !isImg;
+  if (footRot && ORIENT.k % 2 === 1) {
+    footK = footW / box.height;
+    footH = showFoot ? box.width * footK : 0;
+  }
   // legend/spec live beside the package, vertically centred in the footer
   const usedCats = new Set();
   for (const pin of active) for (const ln of linesOf(pin))
@@ -1014,8 +1286,14 @@ export function renderSVG(state, opts = {}) {
   const hasRemap = state.showLegend !== false && view === "full" && active.some(p => p.rows.flat().some(f => f.kind === "r"));
   const items = [...legendCats.map(c => ({label:c, cat:c})),
                  ...(hasRemap ? [{label:"Remap", remap:true}] : [])];
-  const areaL = showFoot && state.style?.footPos !== "right" ? contentX + footW + 40 : contentX;
-  const areaR = showFoot && state.style?.footPos === "right" ? W - contentX - footW - 40 : W - contentX;
+  let areaL = showFoot && state.style?.footPos !== "right" ? contentX + footW + 40 : contentX;
+  let areaR = showFoot && state.style?.footPos === "right" ? W - contentX - footW - 40 : W - contentX;
+  if (cropFlush) {
+    areaL = showFoot && state.style?.footPos !== "right"
+      ? footX + footW + 40 : cropLeft + sideMargin;
+    areaR = showFoot && state.style?.footPos === "right"
+      ? footX - 40 : cropRight - sideMargin;
+  }
   const areaW = Math.max(CHIP_W, areaR - areaL);
   const perRow = Math.max(1, Math.floor((areaW + GAP) / PITCH()));
   const legendRows = items.length ? Math.ceil(items.length / perRow) : 0;
@@ -1036,7 +1314,7 @@ export function renderSVG(state, opts = {}) {
   const titleW = String(state.part).length * titleFs * 0.60;
   const brandAvail = brandLeftTitle
     ? brandBoundR - (contentX + titleW + 48)
-    : (W / 2 - titleW / 2 - 48) - brandBoundL;
+    : (titleCx - titleW / 2 - 48) - brandBoundL;
   const brandFs = Math.max(12, Math.min(titleFs * 0.42, brandAvail / brandWidth(1)));
   const brandX = brandLeftTitle ? brandBoundR - brandWidth(brandFs) : brandBoundL;
   // legend+spec block vertically centred in the footer area beside the
@@ -1053,7 +1331,7 @@ export function renderSVG(state, opts = {}) {
   // from the last pin band), so the user can always add space.
   // Footprint overlapping the band (wide multi-chip EP, huge footW)
   // falls back to the dedicated rows above.
-  if (gndBottom && footerH) {
+  if (gndBottom && footerH && !bands4) {
     const gndTotalW = gndChips.length * PITCH() - GAP;
     const bandPad = state.showPinBands !== false ? 14 : 0;
     const gL = W / 2 - gndTotalW / 2 - bandPad, gR = W / 2 + gndTotalW / 2 + bandPad;
@@ -1096,7 +1374,7 @@ export function renderSVG(state, opts = {}) {
         for (let li = 0; li < linesOf(p).length; li++)
           ys.push(sideTop[side][i] + 8 + (li + 1) * LINE_H);
       }
-    if (gndBottom) ys.push(gndBandTop, gndBandTop + LINE_H); // connector row + GND row
+    if (gndBottom) ys.push(gndBandTop, gndBandTop + gndBandH); // connector row + GND row
     return [...new Set(ys.map(y => Math.round(y)))].sort((a, b) => a - b);
   })() : [];
   const out = [`<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">`,
@@ -1106,10 +1384,10 @@ export function renderSVG(state, opts = {}) {
   { const left = THEME.title.align === "left";
     const fam = THEME.title.font === "serif" ? "Georgia,serif"
       : THEME.title.font === "mono" ? MONO : fontOf(state, 'title');
-    out.push(`<text x="${left ? contentX : W/2}" y="${titleY}" text-anchor="${left ? "start" : "middle"}" font-family="${fam}" ${textAttrs(state,'title')} font-size="${titleFs}" fill="${THEME.ink}" letter-spacing="-3">${esc(state.part)}</text>`);
+    out.push(`<text x="${left ? (cropFlush ? cropLeft + sideMargin : contentX) : titleCx}" y="${titleY}" text-anchor="${left ? "start" : "middle"}" font-family="${fam}" ${textAttrs(state,'title')} font-size="${titleFs}" fill="${THEME.ink}" letter-spacing="-3">${esc(state.part)}</text>`);
     if (subtitle) {
       const subFam = THEME.title.font ? fam : fontOf(state, 'subtitle');
-      out.push(`<text data-subtitle="1" x="${left ? contentX : W/2}" y="${(titleY + subtitleExtra).toFixed(1)}" text-anchor="${left ? "start" : "middle"}" font-family="${subFam}" ${textAttrs(state,'subtitle')} font-size="${subtitleFs}" fill="${THEME.muted}">${esc(subtitle)}</text>`);
+      out.push(`<text data-subtitle="1" x="${left ? (cropFlush ? cropLeft + sideMargin : contentX) : titleCx}" y="${(titleY + subtitleExtra).toFixed(1)}" text-anchor="${left ? "start" : "middle"}" font-family="${subFam}" ${textAttrs(state,'subtitle')} font-size="${subtitleFs}" fill="${THEME.muted}">${esc(subtitle)}</text>`);
     } }
   const leadMap = []; // [pin n, lead Y] for the editor alignment readout
   const drawPin = (pin, i, side) => {
@@ -1189,15 +1467,22 @@ export function renderSVG(state, opts = {}) {
     }
     if (isQFN) {
       const midY0 = (gridTop + bodyBottom) / 2, R = pkgW / 2;
-      const N = pkg.pins, sd = Math.round(N / 4);
       let ex, ey;
-      if (pin.n === 0) { ex = W/2 - R; ey = midY0; }
-      else {
-        const edge = Math.floor((pin.n - 1) / sd);
-        const t = ((pin.n - 1) % sd + .5) / sd;
-        const V = [[W/2-R,midY0],[W/2,midY0+R],[W/2+R,midY0],[W/2,midY0-R]];
-        const a = V[edge], b = V[(edge+1)%4];
-        ex = a[0] + (b[0]-a[0]) * t; ey = a[1] + (b[1]-a[1]) * t;
+      if (pin.n === 0) {
+        // The centre-row fanout starts at the diamond's left
+        // vertex — rotated by k with the part (design v3): at
+        // 135° it starts at the top vertex, and so on.
+        const c = [[W/2 - R, midY0], [W/2, midY0 - R],
+                   [W/2 + R, midY0], [W/2, midY0 + R]][ORIENT.k % 4];
+        ex = c[0]; ey = c[1];
+      } else {
+        // Diamond: the four vertices. Square family: the four
+        // body corners in the same walk order (top-left ->
+        // bottom-left -> bottom-right -> top-right).
+        const V = quadSquare
+          ? [[pkgX, pkgTop], [pkgX, pkgBot], [pkgX + pkgW, pkgBot], [pkgX + pkgW, pkgTop]]
+          : [[W/2-R,midY0],[W/2,midY0+R],[W/2+R,midY0],[W/2,midY0-R]];
+        [ex, ey] = padPoint(pin, V);
       }
       // 45° out of the pad, then horizontal: pin numbers in one vertical column
       const nx = side === "L" ? bandEndL + 38 : W - bandEndL - 38;
@@ -1266,7 +1551,7 @@ export function renderSVG(state, opts = {}) {
   const drawn = {};
   left.forEach((p,i) => { if (p) drawn[p.n] = drawPin(p,i,"L"); });
   right.forEach((p,i) => { if (p) drawn[p.n] = drawPin(p,i,"R"); });
-  if (gndBottom) { // bottom centre: narrow band, solid line, 0 on line
+  if (gndBottom && !bands4) { // bottom centre: narrow band, solid line, 0 on line
     const chips = gndChips;
     const totalW = chips.length * PITCH() - GAP;
     if (state.showPinBands !== false)
@@ -1279,17 +1564,40 @@ export function renderSVG(state, opts = {}) {
   }
   // package body (+ IC image overlay/replace, header/socket cells)
   const midY = (pkgTop + pkgBot) / 2;
-  const bodyShape = isQFN
+  const bodyShape = quadDiamond
     ? `<polygon points="${W/2},${midY-pkgW/2} ${W/2+pkgW/2},${midY} ${W/2},${midY+pkgW/2} ${W/2-pkgW/2},${midY}" fill="${pkgFill(state)}"/>`
     : /^DIP/i.test(state.pkg) || pkg.id === "DIP"
-      ? (() => { const nr = Math.min(34, pkgW/5);
-          return `<path d="M ${pkgX} ${pkgTop} H ${W/2-nr} A ${nr} ${nr} 0 0 0 ${W/2+nr} ${pkgTop} H ${pkgX+pkgW} V ${pkgBot} H ${pkgX} Z" fill="${THEME.body || pkgFill(state)}"${state.style?.pkgColor === "White" && !THEME.body ? ` stroke="${THEME.muted}" stroke-width="2.5"` : ""}/>`; })()
+      ? (() => { const nr = Math.min(34, (flatOdd ? pkgBot - pkgTop : pkgW)/5);
+          // The notch is part of the rigid body (design v3): at
+          // k = 0 it sits on the top edge (historic path); the
+          // other quarter turns are the same notch rotated onto
+          // the right (k = 1), bottom (k = 2) and left (k = 3)
+          // edges, all arcs drawn with sweep 0 like the original.
+          const cxm = pkgX + pkgW / 2, cym = midY;
+          const d = ORIENT.k === 1
+            ? `M ${pkgX} ${pkgTop} H ${pkgX+pkgW} V ${cym-nr} A ${nr} ${nr} 0 0 0 ${pkgX+pkgW} ${cym+nr} V ${pkgBot} H ${pkgX} Z`
+            : ORIENT.k === 2
+            ? `M ${pkgX+pkgW} ${pkgBot} H ${cxm+nr} A ${nr} ${nr} 0 0 0 ${cxm-nr} ${pkgBot} H ${pkgX} V ${pkgTop} H ${pkgX+pkgW} Z`
+            : ORIENT.k === 3
+            ? `M ${pkgX+pkgW} ${pkgBot} H ${pkgX} V ${cym+nr} A ${nr} ${nr} 0 0 0 ${pkgX} ${cym-nr} V ${pkgTop} H ${pkgX+pkgW} Z`
+            : `M ${pkgX} ${pkgTop} H ${W/2-nr} A ${nr} ${nr} 0 0 0 ${W/2+nr} ${pkgTop} H ${pkgX+pkgW} V ${pkgBot} H ${pkgX} Z`;
+          return `<path d="${d}" fill="${THEME.body || pkgFill(state)}"${state.style?.pkgColor === "White" && !THEME.body ? ` stroke="${THEME.muted}" stroke-width="2.5"` : ""}/>`; })()
       : `<rect x="${pkgX}" y="${pkgTop}" width="${pkgW}" height="${pkgBot-pkgTop}" fill="${THEME.body || pkgFill(state)}"${state.style?.pkgColor === "White" && !THEME.body ? ` stroke="${THEME.muted}" stroke-width="2.5"` : ""}/>`;
-  const pin1Dot = isQFN
-    ? `<circle cx="${(W/2 - pkgW/2 + pkgW/2/14 + 26).toFixed(0)}" cy="${(midY + pkgW/2/14 - 26).toFixed(0)}" r="14" fill="${THEME.body ? "#ffffff" : silkFill(state)}"/>`
+  const pin1Dot = quadDiamond
+    ? (() => { // the dot's offset from the centre turns with the part
+        let dx = -pkgW/2 + pkgW/2/14 + 26, dy = pkgW/2/14 - 26;
+        for (let i = 0; i < ORIENT.k % 4; i++) [dx, dy] = [-dy, dx];
+        return `<circle cx="${(W/2 + dx).toFixed(0)}" cy="${(midY + dy).toFixed(0)}" r="14" fill="${THEME.body ? "#ffffff" : silkFill(state)}"/>`; })()
+    : quadSquare
+    ? (() => { const c = [[pkgX+34, pkgTop+34], [pkgX+pkgW-34, pkgTop+34],
+        [pkgX+pkgW-34, pkgBot-34], [pkgX+34, pkgBot-34]][ORIENT.k % 4];
+        return `<circle cx="${c[0]}" cy="${c[1]}" r="14" fill="${THEME.body ? "#ffffff" : silkFill(state)}"/>`; })()
     : /^DIP/i.test(pkg.id) || hdr ? ""
-    : `<circle cx="${pkgX+34}" cy="${pkgTop+34}" r="14" fill="${THEME.body ? "#ffffff" : silkFill(state)}"/>`;
-  const silkText = `<g transform="rotate(${isQFN ? silkRot - 45 : silkRot} ${W/2} ${midY})">` +
+    : (() => { const c = [[pkgX+34, pkgTop+34], [pkgX+pkgW-34, pkgTop+34],
+        [pkgX+pkgW-34, pkgBot-34], [pkgX+34, pkgBot-34]][ORIENT.k % 4];
+        return `<circle cx="${c[0]}" cy="${c[1]}" r="14" fill="${THEME.body ? "#ffffff" : silkFill(state)}"/>`; })();
+  const silkAng = ((silkRot + 90 * ORIENT.k - (quadDiamond ? 45 : 0)) % 360 + 360) % 360;
+  const silkText = `<g transform="rotate(${silkAng} ${W/2} ${midY})">` +
     silk.map((m,i) => `<text x="${W/2}" y="${(midY + (i-(silk.length-1)/2)*silkFs*1.25 + silkFs*.36).toFixed(0)}" text-anchor="middle" font-family="${fontOf(state,'silk','Mono')}" ${textAttrs(state,'silk')} font-size="${silkFs.toFixed(0)}" fill="${THEME.body ? "#ffffff" : silkFill(state)}">${esc(m)}</text>`).join("") +
     `</g>`;
   if (hdr) {
@@ -1304,7 +1612,7 @@ export function renderSVG(state, opts = {}) {
     // gap offset) — the same Y the pin's leader line lands on, so a
     // gap in either header column moves its cells with its pins.
     for (let r = 0; r < hdr.positions; r++) for (let c = 0; c < hdr.rows; c++) {
-      const side = hdr.rows === 1 || c === 1 ? "R" : "L";
+      const side = hdr.rows === 1 ? (hdr.flip1 ? "L" : "R") : c === 1 ? "R" : "L";
       if (!(side === "L" ? left : right)[r]) continue; // no pin, no post
       const cx = pkgX + cellW * (c + 0.5),
             cy = sideLead[side][r];
@@ -1324,7 +1632,7 @@ export function renderSVG(state, opts = {}) {
     // photo); it is TRANSPARENT by default (no fill — the photo is
     // the body) unless a package colour is picked or the theme
     // forces a body colour. The image renders inside it per its
-    // fit mode (Fit = height-driven here, see imageEl); silkscreen
+    // fit mode (Fit = height-driven here, see imageEl); marking
     // centres on the area.
     const areaH = state.pkgCustom.bodyL * imgK, areaCy = pkgTop + areaH / 2;
     const areaRect = `<rect x="${pkgX}" y="${pkgTop}" width="${pkgW}" height="${areaH}" fill="${THEME.body || imgFill(state)}"${state.style?.pkgColor === "White" && !THEME.body ? ` stroke="${THEME.muted}" stroke-width="2.5"` : ""}/>`;
@@ -1335,10 +1643,10 @@ export function renderSVG(state, opts = {}) {
     out.push(areaRect +
       (img ? imageEl(img, pkgX, pkgTop, pkgW, areaH, true) : "") + silkArea);
   } else if (img) {
-    // Transparent artwork ON the drawn body (own silkscreen /
+    // Transparent artwork ON the drawn body (own marking /
     // internal structure); body colour shows through, clipped to
     // the body shape, marking over/under/hidden.
-    const clip = isQFN
+    const clip = quadDiamond
       ? `<polygon points="${W/2},${midY-pkgW/2} ${W/2+pkgW/2},${midY} ${W/2},${midY+pkgW/2} ${W/2-pkgW/2},${midY}"/>`
       : `<rect x="${pkgX}" y="${pkgTop}" width="${pkgW}" height="${pkgBot-pkgTop}"/>`;
     // Fill modes fill the BODY box: on a 4-sided package that is
@@ -1354,23 +1662,162 @@ export function renderSVG(state, opts = {}) {
   } else {
     out.push(bodyShape + pin1Dot + silkText);
   }
+  // EP placement (Mingjie's rollout ruling): when the bottom side
+  // carries pins, the Pin 0 group (connector line, number glyph,
+  // chips) moves to the END of the bottom band's row — the band
+  // reads left -> right, so its band-order end is one slot past the
+  // last pin — instead of sitting centred among the pins. When the
+  // bottom side carries NO pins (and in every non-four-side
+  // context) the group stays centred on the body, as before.
+  const epX = epVert && gndBottom
+    ? (isQFN ? Math.round(W / 2 - tbLayout.bottom.len / 2) : pkgX)
+      + tbLayout.bottom.len + (LINE_H + 16) / 2
+    : W / 2;
+  if (bands4) {
+    // ---- rotated top/bottom bands (design v2) ----
+    // Each horizontal band is drawn in the canonical local frame
+    // of the vertical band it rotates from — the bottom band in
+    // LEFT-band form (body edge at local x = 0, outward = -x, axis
+    // = +y from the band start), the top band in RIGHT-band form
+    // (outward = +x) — using the same fn0 / badge0 / stubW geometry
+    // as the vertical bands, then the whole group is rotated -90
+    // (90° CCW) into place: local (x, y) -> (ox + y, edgeY - x).
+    // Blocks come out vertical, text reads bottom-to-top, exactly
+    // the rigid rotation of the L/R assembly. Leaders are the one
+    // exception: their far endpoint is the pin's physical point in
+    // chart coordinates (a diamond pad for quad parts; the edge
+    // point at the pin's own axis position for module parts, where
+    // the pair pitch IS the physical pitch), so they are drawn in
+    // chart space with the rotated leader construction — a
+    // perpendicular run out of the number circle, then a 45°
+    // diagonal onto the point.
+    const tbLeaderOut = [];
+    const drawBandTB = (lay, side) => {
+      const band = side === "B" ? bands4.bottom : bands4.top;
+      const edgeY = side === "B"
+        ? (isImg ? pkgTop + state.pkgCustom.bodyL * imgK : pkgBot) : pkgTop;
+      const ox = isQFN ? Math.round(W / 2 - lay.len / 2) : pkgX;
+      const sgn = side === "B" ? -1 : 1; // local outward sign
+      const chipX = col => sgn < 0
+        ? (fn0 - pkgX) - col * PITCH()
+        : -(fn0 - pkgX) - CHIP_W + col * PITCH();
+      const badgeCx = j => sgn < 0
+        ? (badge0 - pkgX) - j * BP : (pkgX - badge0) + j * BP;
+      const circCx = sgn < 0 ? 38 - stubW : stubW - 38;
+      const parts = [];
+      for (const e of lay.entries) {
+        const pin = e.pin, lines = e.lines;
+        lines.forEach((ln, li) => {
+          const fill = lines.length > 1 && li % 2 === 0 ? THEME.bandAlt : THEME.band;
+          if (state.showPinBands !== false)
+            parts.push(`<rect x="${(sgn < 0 ? -lay.ext : stubW).toFixed(0)}" y="${(e.top + 8 + li * LINE_H).toFixed(0)}" width="${(lay.ext - stubW).toFixed(0)}" height="${LINE_H}" fill="${fill}"${THEME.bandStroke ? ` stroke="${THEME.bandStroke}" stroke-width="2"` : ""}/>`);
+          const cy = e.top + 8 + li * LINE_H + LINE_H / 2;
+          ln.badges.forEach((b, j) => { if (b.badgeSpacer) return;
+            parts.push(badge(badgeCx(j), cy, b)); });
+          let lastCol = -1;
+          for (const fn of ln.fns) {
+            lastCol = Math.max(lastCol, fn.col);
+            if (fn.spacer) continue;
+            usedCats.add(fn.cat);
+            parts.push(chip(chipX(fn.col), cy, fn,
+              query && !(fn.label.toLowerCase().includes(query) || (fn.cat || "").toLowerCase().includes(query))));
+          }
+          if (ln.comment) {
+            const w = CHIP_W;
+            const x = sgn < 0 ? chipX(lastCol + 1) : chipX(lastCol + 1);
+            const cRedact = REDACT() && pin.n % 2 === 0;
+            const cLabel = cRedact ? "REDACTED" : ln.comment;
+            const cFs = Math.min(BFS, Math.floor((w - 14) / (cLabel.length * .62)));
+            parts.push(`<rect x="${x}" y="${cy - CHIP_H / 2}" width="${w}" height="${CHIP_H}" rx="${THEME.rx === "pill" ? CHIP_H / 2 : Math.min(THEME.rx, 10)}" fill="${cRedact ? "#111" : THEME.bg}" stroke="${THEME.muted}" stroke-width="2"/>` +
+              `<text x="${x + w / 2}" y="${(cy + cFs * .36).toFixed(1)}" text-anchor="middle" font-family="${BFONT}" ${textAttrs(state, 'block')} font-size="${cFs}" fill="${cRedact ? "#fff" : THEME.muted}">${esc(cLabel)}</text>`);
+          }
+        });
+        // number + leader for the pin's lead line
+        const lbl = REDACT() && pin.n % 2 === 0 ? "█" : pinLabel(pin);
+        const ccx = ox + e.lead;
+        const ccy = side === "B" ? edgeY + stubW - 38 : pkgTop - stubW + 38;
+        let px, py;
+        if (isQFN) {
+          // Square family (design v3): the pad sits on the
+          // straight body edge, from the rotated physical
+          // assignment — the corner walk (top-left -> bottom-left
+          // -> bottom-right -> top-right) is the diamond vertex
+          // walk mapped onto the axis-aligned body.
+          const C = [[pkgX, pkgTop], [pkgX, pkgBot],
+                     [pkgX + pkgW, pkgBot], [pkgX + pkgW, pkgTop]];
+          [px, py] = padPoint(pin, C);
+        } else { px = ccx; py = edgeY; }
+        if (pinNums === "circled") {
+          parts.push(`<circle cx="${circCx}" cy="${e.lead}" r="24" fill="${REDACT() && pin.n % 2 === 0 ? "#111" : THEME.bg}" stroke="${THEME.muted}" stroke-width="2"/>` +
+            `<text x="${circCx}" y="${(e.lead + labelFs(lbl, 28) * .36).toFixed(1)}" text-anchor="middle" font-family="${FONT}" font-size="${labelFs(lbl, 28)}" fill="${REDACT() && pin.n % 2 === 0 ? "#fff" : THEME.ink}">${esc(lbl)}</text>`);
+          const bendY = side === "B"
+            ? Math.min(ccy, py + Math.abs(px - ccx))
+            : Math.max(ccy, py - Math.abs(px - ccx));
+          tbLeaderOut.push(`<polyline points="${ccx.toFixed(0)},${ccy.toFixed(0)} ${ccx.toFixed(0)},${bendY.toFixed(0)} ${px.toFixed(0)},${py.toFixed(0)}" fill="none" stroke="${THEME.muted}" stroke-width="2.5"/>`);
+        } else if (pinNums === "plain") {
+          if (lbl) parts.push(`<text x="${circCx}" y="${(e.lead + labelFs(lbl, 28) * .36).toFixed(1)}" text-anchor="middle" font-family="${FONT}" font-size="${labelFs(lbl, 28)}" fill="${REDACT() && pin.n % 2 === 0 ? "#fff" : THEME.ink}">${esc(lbl)}</text>`);
+        } else if (pinNums === "dots") {
+          if (lbl) tbLeaderOut.push(numDot(px, py));
+        }
+      }
+      return `<g data-band4="${side}" transform="translate(${ox} ${edgeY}) rotate(-90)">${parts.join("")}</g>`;
+    };
+    // Pin 0 connector first (under the bottom band): from the body
+    // bottom edge — for Image parts the AREA bottom — to the
+    // re-anchored GND band.
+    if (gndBottom) {
+      const y0 = isImg ? pkgTop + state.pkgCustom.bodyL * imgK : pkgBot;
+      out.push(`<line data-pin0-line="1" x1="${epX}" y1="${y0.toFixed(0)}" x2="${epX}" y2="${gndBandTop.toFixed(0)}" stroke="${THEME.muted}" stroke-width="2.5"/>`);
+    }
+    if (tbLayout.bottom) out.push(drawBandTB(tbLayout.bottom, "B"));
+    if (tbLayout.top) out.push(drawBandTB(tbLayout.top, "T"));
+    out.push(...tbLeaderOut);
+    if (gndBottom) { // GND band chips, below the bottom band
+      const chips = gndChips;
+      if (epVert) {
+        // EP vertical (design v3): Pin 0 hangs below a ROTATED
+        // band, so its chips rotate vertical WITH the band — the
+        // same chip() output wrapped in the band's own -90° frame,
+        // at the band-order END of the bottom row (epX, above). The
+        // band rect turns into a vertical strip of the same 14pt
+        // padding.
+        const totalW = chips.length * PITCH() - GAP;
+        if (state.showPinBands !== false)
+          out.push(`<rect data-pin0-band="1" data-pin0-vert="1" x="${(epX - (LINE_H + 28)/2).toFixed(0)}" y="${gndBandTop.toFixed(0)}" width="${LINE_H + 28}" height="${gndBandH}" fill="${THEME.band}"/>`);
+        chips.forEach((fn, i) =>
+          out.push(`<g transform="translate(${epX} ${gndCy}) rotate(-90)">` +
+            chip(-CHIP_W / 2, -totalW / 2 + CHIP_W / 2 + i * PITCH(), fn,
+              query && !(fn.label.toLowerCase().includes(query) || (fn.cat || "").toLowerCase().includes(query))) + `</g>`));
+      } else {
+        const totalW = chips.length * PITCH() - GAP;
+        if (state.showPinBands !== false)
+          out.push(`<rect data-pin0-band="1" x="${(W/2 - totalW/2 - 14).toFixed(0)}" y="${gndBandTop.toFixed(0)}" width="${totalW + 28}" height="${LINE_H}" fill="${THEME.band}"/>`);
+        chips.forEach((fn, i) =>
+          out.push(chip(W/2 - totalW/2 + i * PITCH(), gndCy, fn,
+            query && !(fn.label.toLowerCase().includes(query) || (fn.cat || "").toLowerCase().includes(query)))));
+      }
+    }
+  }
   out.push(...leaderOut);
   if (gndBottom) {
-    const midY0 = pkgBot + LINE_H / 2; // centre of the connector row
+    const midY0 = bands4 ? gndBandTop - LINE_H / 2 : pkgBot + LINE_H / 2; // centre of the connector row
     const lbl0 = pinLabel(gndBottom), lfs0 = labelFs(lbl0, 30);
     // Pin 0 follows the same pin-number style as every other pin:
     // Circled = circle + number on the connector line; Plain = the
     // bare number; Dots = a dot on the line; None = the line only.
     const glyph0 = pinNums === "circled"
-      ? `<circle data-pin0-circle="1" cx="${W/2}" cy="${midY0.toFixed(1)}" r="24" fill="${THEME.bg}" stroke="${THEME.muted}" stroke-width="2"/>` +
-        `<text x="${W/2}" y="${(midY0 + lfs0*.36).toFixed(1)}" text-anchor="middle" font-family="${FONT}" font-size="${lfs0}" fill="${THEME.ink}">${esc(lbl0)}</text>`
-      : pinNums === "dots" ? (lbl0 ? numDot(W / 2, midY0) : "")
-      : pinNums === "plain" ? `<text x="${W/2}" y="${(midY0 + lfs0*.36).toFixed(1)}" text-anchor="middle" font-family="${FONT}" font-size="${lfs0}" fill="${THEME.ink}">${esc(lbl0)}</text>`
+      ? `<circle data-pin0-circle="1" cx="${epX}" cy="${midY0.toFixed(1)}" r="24" fill="${THEME.bg}" stroke="${THEME.muted}" stroke-width="2"/>` +
+        `<text x="${epX}" y="${(midY0 + lfs0*.36).toFixed(1)}" text-anchor="middle" font-family="${FONT}" font-size="${lfs0}" fill="${THEME.ink}">${esc(lbl0)}</text>`
+      : pinNums === "dots" ? (lbl0 ? numDot(epX, midY0) : "")
+      : pinNums === "plain" ? `<text x="${epX}" y="${(midY0 + lfs0*.36).toFixed(1)}" text-anchor="middle" font-family="${FONT}" font-size="${lfs0}" fill="${THEME.ink}">${esc(lbl0)}</text>`
       : "";
-    out.push(`<line data-pin0-line="1" x1="${W/2}" y1="${pkgBot}" x2="${W/2}" y2="${gndBandTop.toFixed(0)}" stroke="${THEME.muted}" stroke-width="2.5"/>` + glyph0);
+    out.push((bands4 ? "" : // four-side: the line was pushed under the bottom band
+      `<line data-pin0-line="1" x1="${W/2}" y1="${pkgBot}" x2="${W/2}" y2="${gndBandTop.toFixed(0)}" stroke="${THEME.muted}" stroke-width="2.5"/>`) + glyph0);
   }
   if (showFoot)
-    out.push(`<g transform="translate(${footX} ${footY.toFixed(1)}) scale(${footK})">` +
+    out.push((footRot
+      ? `<g transform="translate(${(footX + footW / 2).toFixed(1)} ${(footY + footH / 2).toFixed(1)}) rotate(${90 * ORIENT.k}) scale(${footK}) translate(${(-box.width / 2).toFixed(1)} ${(-box.height / 2).toFixed(1)})">`
+      : `<g transform="translate(${footX} ${footY.toFixed(1)}) scale(${footK})">`) +
       footprintGroup(pkg, pkg.id || state.pkg, Math.max(1, Math.ceil((pkg.pins || half * 2) / 2)),
         box.left, box.top, box.S,
         { lead:THEME.lead || leadFill(state), pkg:THEME.body || (pkg.img ? imgFill(state) : pkgFill(state)), silk:THEME.body ? "#ffffff" : silkFill(state), dim:THEME.dim || undefined }) +

@@ -232,7 +232,7 @@ export function canonicalizeState(input) {
     leadColor: st.leadColor || STYLE_DEFAULTS.leadColor,
     pkgColor: st.pkgColor || STYLE_DEFAULTS.pkgColor,
     markingColor: st.markingColor || STYLE_DEFAULTS.markingColor,
-    // Silkscreen direction default is per family (datasheet audit):
+    // Marking direction default is per family (datasheet audit):
     // DIP notch-top text horizontal (0), others 90 CW (pin 1 top-left).
     silkRot: ((num(st.silkRot, "silkRot",
       (input.pkgCustom?.type === "DIP" || /^DIP/.test(input.pkg || "")) ? 0 : 90,
@@ -280,6 +280,28 @@ export function canonicalizeState(input) {
               s.some(n => !Number.isInteger(n) || n < 1 || n > c.pins)))
           errs.push('"pkgCustom.sidePins" must be [[left pin numbers], [right pin numbers]] within the pin count.');
         else pkgCustom.sidePins = c.sidePins.map(s => [...s]);
+      }
+      // Four-side physical assignment (2026-12-23 design v2):
+      // sidePins4 = { top, left, right, bottom } pin numbers in
+      // band reading order (left/right top->bottom, top/bottom
+      // left->right) for parts whose pins sit on three or four
+      // sides (modules, boards). Mutually exclusive with sidePins;
+      // each pin at most once across the four sides; unlisted pins
+      // stay unplaced (they surface in the editor's ungrouped
+      // trailing group), mirroring sidePins.
+      if (c.sidePins4 != null) {
+        const b = c.sidePins4, keys = ["top", "left", "right", "bottom"];
+        if (c.sidePins != null)
+          errs.push('"pkgCustom.sidePins4" replaces "sidePins" — a package defines one or the other, not both.');
+        else if (!isObj(b) || Object.keys(b).some(k => !keys.includes(k)) ||
+            keys.some(k => b[k] != null && (!Array.isArray(b[k]) ||
+              b[k].some(n => !Number.isInteger(n) || n < 1 || n > c.pins))))
+          errs.push('"pkgCustom.sidePins4" must be { top, left, right, bottom } arrays of pin numbers within the pin count.');
+        else if (new Set(keys.flatMap(k => b[k] || [])).size !==
+                 keys.reduce((a, k) => a + (b[k] || []).length, 0))
+          errs.push('"pkgCustom.sidePins4" lists a pin more than once; each pin belongs to exactly one side.');
+        else pkgCustom.sidePins4 = Object.fromEntries(
+          keys.map(k => [k, [...(b[k] || [])]]));
       }
     }
   }
@@ -589,6 +611,61 @@ export function canonicalizeState(input) {
       sideOrder = [ [...so[0]], [...so[1]] ];
   }
 
+  // Four-band override (Pins editor drags under a non-{L,R} side
+  // selection): { top, left, right, bottom } pin numbers in band
+  // order — the four-band analogue of sideOrder above. Package
+  // defaults and the selection are unchanged; this only records
+  // the user's band order.
+  let sideOrder4;
+  if (input.sideOrder4 != null) {
+    const so = input.sideOrder4, keys = ["top", "left", "right", "bottom"];
+    if (!isObj(so) || Object.keys(so).some(k => !keys.includes(k)) ||
+        keys.some(k => so[k] != null && (!Array.isArray(so[k]) ||
+          so[k].some(n => !Number.isInteger(n) || n < 1))))
+      errs.push('"sideOrder4" must be { top, left, right, bottom } arrays of positive integers.');
+    else if (new Set(keys.flatMap(k => so[k] || [])).size !==
+             keys.reduce((a, k) => a + (so[k] || []).length, 0))
+      errs.push('"sideOrder4" lists a pin more than once; each pin belongs to exactly one band.');
+    else if (keys.some(k => (so[k] || []).length))
+      sideOrder4 = Object.fromEntries(keys.map(k => [k, [...(so[k] || [])]]));
+  }
+
+  // Side selection (2026-12-23 design v2): any non-empty subset of
+  // { top, left, right, bottom } the chart draws bands for. The
+  // default { left, right } is stored as ABSENT (every existing
+  // file/link decodes unchanged); a stored selection is kept in
+  // canonical SIDE_KEYS order with duplicates removed.
+  let sides;
+  if (input.sides != null) {
+    if (!Array.isArray(input.sides) || !input.sides.length ||
+        input.sides.some(k => !["top", "left", "right", "bottom"].includes(k)))
+      errs.push('"sides" must be a non-empty array drawn from "top", "left", "right", "bottom".');
+    else {
+      const keep = ["top", "left", "right", "bottom"]
+        .filter(k => input.sides.includes(k));
+      if (!(keep.length === 2 && keep.includes("left") && keep.includes("right")))
+        sides = keep;
+    }
+  }
+
+  // Orientation (2026-12-23 design v3, rollout zero point): ONE
+  // step index per part. 4-sided ICs step 45° (0..7; default 0° =
+  // step 0, the square with pin 1 on the bottom), every other
+  // package steps 90° (0..3; default 90° = step 1, the classic
+  // 2-side pose). The class default is stored as ABSENT, exactly
+  // like the side selection, so existing files/links are
+  // untouched. See orientOf in data.js for the family/parity rules.
+  let orient;
+  if (input.orient != null) {
+    const quad = input.pkg === "Custom"
+      ? ["QFN", "QFP"].includes(pkgCustom?.type)
+      : pkgById(input.pkg)?.sides === 4;
+    if (!Number.isInteger(input.orient) || input.orient < 0 ||
+        input.orient > (quad ? 7 : 3))
+      errs.push(`"orient" must be an integer step index (${quad ? "0-7, 45° steps" : "0-3, 90° steps"}).`);
+    else if (input.orient !== (quad ? 0 : 1)) orient = input.orient;
+  }
+
   // Trailing gaps: a gap BELOW the last pin of a side (Shift+Enter
   // on the side's last row). [left, right], each {rows, mm} or
   // null; the field is omitted when neither side has one.
@@ -623,6 +700,7 @@ export function canonicalizeState(input) {
     showPinBands: bool(input.showPinBands, "showPinBands", true),
     pinNums: PIN_NUM_STYLES.includes(input.pinNums) ? input.pinNums : "circled",
     ...(RIGHT_ORDERS.includes(input.rightOrder) ? { rightOrder: input.rightOrder } : {}),
+    ...(sides ? { sides } : {}),
     style, sets, pins, meta, image,
   };
   if (pkgCustom) state.pkgCustom = pkgCustom;
@@ -633,6 +711,8 @@ export function canonicalizeState(input) {
   if (pkgCustom?.type === "IMG" && input.style?.pkgColor == null)
     state.style.pkgColor = "Transparent";
   if (sideOrder) state.sideOrder = sideOrder;
+  if (sideOrder4) state.sideOrder4 = sideOrder4;
+  if (orient != null) state.orient = orient;
   if (gapEnd) state.gapEnd = gapEnd;
   if (state.ep && !epAvailable(state) && !pins.some(p => p.n === 0))
     state.ep = false; // stale EP flag: no EP, no Pin 0 data
@@ -691,6 +771,9 @@ export function toJsonV1(input) {
     },
     sets: s.sets, pins: s.pins,
     ...(s.sideOrder ? { sideOrder: s.sideOrder } : {}),
+    ...(s.sideOrder4 ? { sideOrder4: s.sideOrder4 } : {}),
+    ...(s.sides ? { sides: s.sides } : {}),
+    ...(s.orient != null ? { orient: s.orient } : {}),
     ...(s.rightOrder ? { rightOrder: s.rightOrder } : {}),
     ...(s.gapEnd ? { gapEnd: s.gapEnd } : {}),
     ...(s.image ? { image: s.image } : {}),
@@ -713,7 +796,7 @@ export function fromJsonV1(obj) {
   if (obj.version !== 1)
     fail([`Unsupported Pinout Atlas JSON version ${obj.version}. This version of the site opens version 1.`]);
   unknownKeys(obj, ["format", "version", "meta", "part", "subtitle", "pkg", "pkgCustom",
-    "marking", "logo", "spec", "view", "ep", "display", "style", "sets", "pins", "sideOrder", "rightOrder", "gapEnd", "image"], "JSON", errs);
+    "marking", "logo", "spec", "view", "ep", "display", "style", "sets", "pins", "sideOrder", "sideOrder4", "sides", "orient", "rightOrder", "gapEnd", "image"], "JSON", errs);
   unknownKeys(obj.display, ["footprint", "legend", "spec", "pinBands", "pinNums", "gndPad", "brand"], "display", errs);
   unknownKeys(obj.style, ["chipW", "chipH", "leadColor", "pkgColor", "markingColor", "silkRot",
     "fonts", "fontSizes", "bold", "italic", "underline", "footPos", "legendPos", "footW", "spacing", "chartTheme"], "style", errs);
@@ -723,7 +806,7 @@ export function fromJsonV1(obj) {
   unknownKeys(obj.style?.italic, FONT_KEYS, "style.italic", errs);
   unknownKeys(obj.style?.underline, FONT_KEYS, "style.underline", errs);
   unknownKeys(obj.style?.spacing, SPACING_KEYS, "style.spacing", errs);
-  unknownKeys(obj.pkgCustom, ["pins", "bodyW", "bodyL", "span", "pitch", "lead", "type", "auto", "header", "sidePins"], "pkgCustom", errs);
+  unknownKeys(obj.pkgCustom, ["pins", "bodyW", "bodyL", "span", "pitch", "lead", "type", "auto", "header", "sidePins", "sidePins4"], "pkgCustom", errs);
   unknownKeys(obj.pkgCustom?.header, ["rows","positions","pitch","kind","numbering","head","slot","stripW","stripH","post","socketH","rowSpacing","pin1"], "pkgCustom.header", errs);
   unknownKeys(obj.image, ["mode","data","missing","name","fit","opacity","scale","scaleY","offsetX","offsetY","ptX","ptY","iw","ih","link","rotate","flip","flipX","flipY","marking","showNumbers","leaders","anchors"], "image", errs);
   if (Array.isArray(obj.sets)) obj.sets.forEach((s, i) =>
@@ -769,6 +852,9 @@ export function fromJsonV1(obj) {
       footW: st.footW ?? undefined, spacing: st.spacing, chartTheme: st.chartTheme,
     },
     sets: obj.sets, pins: obj.pins, sideOrder: obj.sideOrder ?? undefined,
+    sideOrder4: obj.sideOrder4 ?? undefined,
+    sides: obj.sides ?? undefined,
+    orient: obj.orient ?? undefined,
     rightOrder: obj.rightOrder ?? undefined,
     gapEnd: obj.gapEnd ?? undefined,
     image: obj.image ?? null,
