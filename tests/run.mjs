@@ -1049,12 +1049,15 @@ await test("pins round-trip: Pin 0 first/last, greyed, gaps, empty rows, all blo
   for (const part of CATALOGUE) {
     const ex = canonicalizeState(structuredClone(part));
     const back = await decodeState(await encodeState(ex));
-    if (ex.image) { // bytes never in link: config+anchors survive;
-      // no bytes = the chart simply shows no image (no placeholder,
-      // no "missing" state — removed 2026-12-23)
+    if (ex.image) { // bytes never in link: config survives; the
+      // retired anchors/showNumbers/leaders ride in neither state
+      // nor link (audit #12) — no bytes = the chart simply shows
+      // no image (no placeholder, no "missing" state — removed
+      // 2026-12-23)
       assert.equal(back.image.data, "", ex.part + " image bytes stay out of the link");
       assert(!("missing" in back.image), ex.part + " no missing flag");
-      assert.deepEqual(back.image.anchors, ex.image.anchors, ex.part + " anchors in link");
+      for (const k of ["anchors", "showNumbers", "leaders"])
+        assert(!(k in back.image) && !(k in ex.image), ex.part + " " + k + " not carried");
       assert(!renderSVG(back).includes("<image"), ex.part + " no image element without bytes");
     } else {
       // Share links do not carry meta (JSON-only bookkeeping), and the
@@ -1304,6 +1307,77 @@ await test("JSON v1 schema states format.js's key tables + enums (audit #8)", ()
   }));
   walk(imgJson);
   assert.equal(imgJson.style.pkgColor, "Transparent", "IMG canonical colour is the schema-listed Transparent");
+});
+
+await test("audit #12: vestigial image fields (anchors/showNumbers/leaders) accepted, dropped, never emitted", async () => {
+  // Proven vestigial before removal: no read of the three fields
+  // exists in render.js / app.js / data.js — canonicalize stored
+  // them, toJsonV1 emitted them, the codec tuple carried them,
+  // and nothing else ever looked. The renderer draws image parts
+  // from gaps + Scale/Offset only.
+  const VEST = ["anchors", "showNumbers", "leaders"];
+  // Meta and image bytes/name/dims never ride in a link;
+  // normalize them away before comparing a link round-trip with
+  // its source (the same allowances the catalogue round-trip
+  // test makes).
+  const stripVolatile = s => { const c = structuredClone(s);
+    delete c.meta;
+    if (c.image) { c.image.data = ""; c.image.name = "";
+      delete c.image.iw; delete c.image.ih; c.image.link = null; }
+    return c; };
+  for (const name of ["LM358", "Arduino Uno"]) {
+    const raw = structuredClone(byPart(name));
+    raw.image = { ...raw.image, showNumbers: false, leaders: false,
+      anchors: { "1": [0.25, 0.5, "L"], "2": [0.75, 0.5] } };
+    const withVest = canonicalizeState(raw);
+    const plain = canonicalizeState(byPart(name));
+    for (const k of VEST) assert(!(k in withVest.image), name + ": " + k + " dropped by canonicalize");
+    assert.equal(renderSVG(withVest), renderSVG(plain), name + ": render ignores the fields");
+    assert(!jsonV1Text(withVest).includes('"anchors"'), name + ": JSON never emits them");
+    const back = await decodeState(await encodeState(withVest));
+    for (const k of VEST) assert(!(k in back.image), name + ": " + k + " not in link round-trip");
+    canonEq(stripVolatile(back), stripVolatile(withVest), name + " link");
+  }
+  // Acceptance stays liberal, like the other retired keys (mode,
+  // missing): even a malformed value is ignored, not an error.
+  const junk = structuredClone(byPart("LM358"));
+  junk.image = { ...junk.image, anchors: "junk", showNumbers: "junk", leaders: 7 };
+  assert.doesNotThrow(() => canonicalizeState(junk), "malformed vestigial values ignored");
+  assert.doesNotThrow(() => parseJsonV1(JSON.stringify({ format: "pinout-atlas", version: 1,
+    ...toJsonV1(junk), image: { ...toJsonV1(junk).image, anchors: [1, 2] } })),
+    "JSON carrying the fields still loads");
+  // Legacy share links (written by the pre-removal codec: image
+  // tuple of 12/13 elements with the dead three at [9..11] and
+  // scaleY at [12]) decode to the same state minus the fields.
+  const legacyA = "p3.VZBBT8MwDIX_SuRrX7I4bVk5tuIyCRgHKAfLhx6KqNSxahr_H3ktKCiR4vfF7ymO0ONTWTcEeji8-IYgG1CQwe9hdudlvAzX6fw1zG44LfP0MY0Xt3OlL1Pvdm5zRkhEvNneP6fraOR3idFtK_ZrZ1RsRwXhCK7Bd2Ak4yIidHx7dS0hqaoBOjy71hM410Wme0-ossuu-N_c5WYL77LwviCUaipugx8X354WstcmMDikv4HWSoQRQ6oRQ21zSIMY9qtkCwqNrv_iq5uBq3twYtUf";
+  const a = await decodeState(legacyA); // LM358 overlay, scaleY 0.8 at the legacy position
+  assert.equal(a.part, "LM358");
+  assert.equal(a.image.fit, "custom"); assert.equal(a.image.scale, 1.2);
+  assert.equal(a.image.scaleY, 0.8, "legacy 13-element tuple: scaleY read from [12]");
+  for (const k of VEST) assert(!(k in a.image), "legacy link A: " + k + " dropped");
+  canonEq(stripVolatile(await decodeState(await encodeState(a))), stripVolatile(a),
+    "legacy A re-encoded round-trip");
+  const legacyB = "p3.bZNra9swFIb_itDXvnGlc3TzGIMQZ2OwdaHNSkHoQyAmNbR2yWX7tt8-FCepAkU29qNzkWw_jnK6XR-6fhC_-0FCzg67_fAqEROkhJwuX9vNiiksxK1ouk23X72IG7EY_rZbcSOm_epl2IjndrVutztxKxbPw374JA67djvZHd7eXrp2LaEQFdSx4XK76ndvq23b7yXqPDuOmIOnI8GPBSrhdDF5QoNg4RCgCVpDh4TIBEsVwZvKjXdUWQNVOQN3bh4TYq5mmGMHj4AaWh27EDRDm5xioR20hw7QNUiBNIhADDIgC3IgDwqgGqzAGkwJMaWEGGOUdzOJcCL5_df9_KuEPvP9_GG-lPBn5oofi7At4dtdI0Ef02PXF5lTJcEX0CVQCVyCKcEW8DD7IWEu1EwLmh4fhz_eVKNZQr0TFfSv0VrCFaiusC6oCWUbf9XFXVXZsspcJXIZKneyfJp80RL28kmePk_UyFk1ed_-YXErHn42Yr7u9t3Qj0bLrM84zsISspAxaqgqn5Q1zTaqqoaqwvhqTubnYVnBW5_elY_ZaYaqPGmrrAnBWFdT4IQY8lKVspatCuwc22BJ-SypyeJOVBWYa_J1HeqaLZksIhnoHKot2WCcd2yNYufT5Ucal3a5e_oP";
+  const b = await decodeState(legacyB); // Arduino Uno, 12-element tuple
+  assert.equal(b.part, "Arduino Uno");
+  assert.equal(b.image.scaleY ?? b.image.scale, b.image.scale,
+    "legacy 12-element tuple: scaleY = scale (canonical form omits it)");
+  for (const k of VEST) assert(!(k in b.image), "legacy link B: " + k + " dropped");
+  canonEq(stripVolatile(await decodeState(await encodeState(b))), stripVolatile(b),
+    "legacy B re-encoded round-trip");
+  // Source guards: the plumbing itself is gone (acceptance lives
+  // on only as the JSON_IMAGE_KEYS table + the schema properties,
+  // pinned by the audit #8 drift test above).
+  const fmt = fs.readFileSync(new URL("../js/format.js", import.meta.url), "utf8");
+  const cod = fs.readFileSync(new URL("../js/codec.js", import.meta.url), "utf8");
+  const app = fs.readFileSync(new URL("../js/app.js", import.meta.url), "utf8");
+  assert(!fmt.includes("showNumbers: im.showNumbers") && !fmt.includes("leaders: im.leaders")
+    && !fmt.includes('"image.anchors" must'), "format.js no longer validates/stores the fields");
+  assert(!cod.includes("im.showNumbers") && !cod.includes("im.leaders") && !cod.includes("im.anchors")
+    && !cod.includes('"image anchor"'), "codec no longer packs/parses the fields");
+  assert(!app.includes("anchors: {}"), "editor image seed carries no anchors");
+  assert(JSON_IMAGE_KEYS.includes("anchors") && JSON_IMAGE_KEYS.includes("showNumbers")
+    && JSON_IMAGE_KEYS.includes("leaders"), "acceptance table keeps the legacy keys");
 });
 
 await test("chart themes: all 25 render distinct, codec/JSON round-trip, contrast", async () => {
@@ -1976,7 +2050,8 @@ await test("bundle: valign, rotate/DIP/QFN silk, QFP dims, asymmetric, image, he
   assert(renderSVG(lm).includes('data-ic-image="overlay"'), "overlay renders");
   const ard = byPart("Arduino Uno");
   assert.equal(ard.image.mode, "replace");
-  assert(!Object.keys(ard.image.anchors || {}).length, "arduino: no anchors");
+  assert(!("anchors" in ard.image) && !("showNumbers" in ard.image) && !("leaders" in ard.image),
+    "arduino: vestigial image fields not carried (audit #12)");
   assert(!renderSVG(ard).includes("data-anchor"), "no anchor dots in chart");
   { // Image-type pin numbers are QFP-style: circled numbers at the
     // band edge with leader lines to the area edge (2026-12-23) —
@@ -2122,6 +2197,8 @@ await test("bundle: pin gaps, custom numbers, precise image, link copy, popup fi
   assert.equal(base.pins[3].num, "", "empty num = unnumbered, kept");
   assert.equal(base.image.ptX, 5); assert.equal(base.image.ptY, -12);
   assert.equal(base.image.link, null);
+  assert(!("anchors" in base.image) && !("showNumbers" in base.image) && !("leaders" in base.image),
+    "vestigial image fields in the input are dropped by canonicalize (audit #12)");
   assert.throws(() => canonicalizeState({ ...base, pins: base.pins.map((p, i) =>
     i === 0 ? { ...p, num: "TOOLONG" } : p) }), /num.*at most 3/);
   assert.throws(() => canonicalizeState({ ...base, pins: base.pins.map((p, i) =>

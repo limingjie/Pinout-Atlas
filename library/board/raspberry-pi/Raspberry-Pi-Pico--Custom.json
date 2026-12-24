@@ -1078,9 +1078,6 @@
     "rotate": 0,
     "flipX": false,
     "flipY": false,
-    "marking": "hidden",
-    "showNumbers": true,
-    "leaders": true,
-    "anchors": {}
+    "marking": "hidden"
   }
 }

@@ -146,20 +146,18 @@ const headerTuple = h => [h.rows, h.positions, h.pitch,
   h.head, h.slot, h.stripW, h.stripH, h.post, h.socketH, h.rowSpacing,
   h.pin1 ? 1 : 0];
 // Image config tuple (no bytes): [mode, fit, opacity, scale, offsetX,
-// offsetY, rotate, flip, marking, showNumbers, leaders, anchors,
-// scaleY?] — the optional 13th element (2026-12-23) carries the
-// Custom fit Y scale, written only when it differs from scale, so
-// older links (12 elements) decode with scaleY = scale and links
-// for unchanged states stay byte-identical.
-// anchors = [[pin, x, y, side(0=L,1=R,2=none)], ...]
+// offsetY, rotate, flip, marking, scaleY?] — the optional 10th
+// element carries the Custom fit Y scale, written only when it
+// differs from scale, so shorter links decode with scaleY = scale.
+// Legacy tuples (12/13 elements, written before duplication audit
+// #12 removed the vestigial image fields) carried the retired
+// showNumbers / leaders / anchors values at [9..11], with scaleY
+// at [12]; unpack accepts both shapes and drops the dead three.
 const imageTuple = im => !im ? 0 : [
   im.mode === "replace" ? 1 : 0,
   { stretch: 0, fit: 1, custom: 2 }[im.fit], im.opacity, im.scale,
   im.offsetX, im.offsetY, im.rotate, im.flipX ? 1 : 0,
   { over: 0, under: 1, hidden: 2 }[im.marking],
-  im.showNumbers ? 1 : 0, im.leaders ? 1 : 0,
-  Object.entries(im.anchors || {}).map(([n, a]) =>
-    [+n, a[0], a[1], a[2] === "R" ? 1 : a[2] === "L" ? 0 : 2]),
   ...((im.scaleY ?? im.scale) !== im.scale ? [im.scaleY] : []),
 ];
 export function pack(input) {
@@ -638,19 +636,16 @@ export function unpack(a) {
   let image = null;
   if (imageRaw != null && imageRaw !== 0) {
     const im = imageRaw;
-    if (!Array.isArray(im) || ![12, 13].includes(im.length) ||
+    if (!Array.isArray(im) || ![9, 10, 12, 13].includes(im.length) ||
         ![0, 1].includes(im[0]) || ![0, 1, 2].includes(im[1]) ||
         im.slice(2, 7).some(v => !isNum(v)) ||
         ![0, 1].includes(im[7]) || ![0, 1, 2].includes(im[8]) ||
-        ![0, 1].includes(im[9]) || ![0, 1].includes(im[10]) ||
-        !Array.isArray(im[11]) ||
+        (im.length === 10 && !isNum(im[9])) ||
         (im.length === 13 && !isNum(im[12]))) bad("image");
-    const anchors = {};
-    for (const a of im[11]) {
-      if (!Array.isArray(a) || a.length !== 4 || !Number.isInteger(a[0]) ||
-          !isNum(a[1]) || !isNum(a[2]) || ![0, 1, 2].includes(a[3])) bad("image anchor");
-      anchors[a[0]] = [a[1], a[2], ...(a[3] === 2 ? [] : [a[3] ? "R" : "L"])];
-    }
+    // Legacy lengths (12/13): elements [9..11] are the retired
+    // showNumbers / leaders / anchors values — accepted and
+    // dropped unread (duplication audit #12); scaleY sits at
+    // [12] there, at [9] in the current 10-element shape.
     // Full-resolution bytes never travel in the link. A small copy
     // may ride in slot 15 (image.link): the recipient's chart shows
     // it; with no copy, data stays empty and the chart simply shows
@@ -659,11 +654,11 @@ export function unpack(a) {
     // package (Image type = area, anything else = overlay).
     image = { mode: im[0] ? "replace" : "overlay",
       fit: ["stretch", "fit", "custom"][im[1]], opacity: im[2],
-      scale: im[3], scaleY: im.length === 13 ? im[12] : im[3],
+      scale: im[3], scaleY: im.length === 13 ? im[12]
+        : im.length === 10 ? im[9] : im[3],
       offsetX: im[4], offsetY: im[5], rotate: im[6],
       flipX: !!im[7], flipY: imgFlipY,
       marking: ["over", "under", "hidden"][im[8]],
-      showNumbers: !!im[9], leaders: !!im[10], anchors,
       ptX: imgPt.ptX, ptY: imgPt.ptY, link: imgLink,
       iw: imgDims.iw, ih: imgDims.ih,
       data: imgLink || "" };

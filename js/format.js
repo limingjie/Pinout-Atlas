@@ -422,9 +422,13 @@ export function canonicalizeState(input) {
   // clipped inside the IC body. A stored "mode" is accepted for old
   // files but ignored — the canonical mode is derived from the
   // package. Bytes live in JSON/draft only, never in the share link
-  // (codec carries config + anchors; a downscaled copy may ride in
+  // (codec carries the config; a downscaled copy may ride in
   // image.link). An image whose bytes are absent simply renders as
   // no image — there is no "missing" placeholder or error state.
+  // The retired follow-anchors keys (anchors, showNumbers, leaders)
+  // are likewise accepted on input — they remain in JSON_IMAGE_KEYS
+  // so old files and links are not flagged — and dropped here:
+  // never stored, never emitted (duplication audit #12).
   let image = null;
   if (input.image != null) {
     if (!isObj(input.image)) errs.push('"image" must be an object or null.');
@@ -440,19 +444,6 @@ export function canonicalizeState(input) {
         try { svg = decodeURIComponent(data.slice(data.indexOf(",") + 1)); } catch { errs.push('"image.data" SVG is not valid URI encoding.'); }
         if (/<script|<metadata|\son\w+\s*=|href\s*=|url\s*\(|javascript:/i.test(svg))
           errs.push('"image.data" SVG must be sanitized (no script/metadata/handlers/href).');
-      }
-      const anchors = {};
-      if (im.anchors != null) {
-        if (!isObj(im.anchors)) errs.push('"image.anchors" must be an object keyed by pin number.');
-        else for (const [k, v] of Object.entries(im.anchors)) {
-          if (!Array.isArray(v) || v.length < 2 ||
-              v.slice(0, 2).some(x => typeof x !== "number" || x < 0 || x > 1) ||
-              (v[2] != null && !["L", "R"].includes(v[2]))) {
-            errs.push(`"image.anchors.${k}" must be [x, y, "L"|"R"] with x/y in 0..1.`); continue;
-          }
-          anchors[k] = [Math.round(v[0] * 10000) / 10000,
-                        Math.round(v[1] * 10000) / 10000, ...(v[2] ? [v[2]] : [])];
-        }
       }
       const inum = (v, def, lo, hi) => typeof v === "number" && Number.isFinite(v)
         ? Math.min(hi, Math.max(lo, v)) : def;
@@ -524,9 +515,6 @@ export function canonicalizeState(input) {
         flipX: im.flipX === true || im.flip === true,
         flipY: im.flipY === true,
         marking: ["over", "under", "hidden"].includes(im.marking) ? im.marking : "over",
-        showNumbers: im.showNumbers !== false,
-        leaders: im.leaders !== false,
-        anchors,
       };
     }
   }

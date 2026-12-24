@@ -781,12 +781,15 @@
           ]
         },
         "showNumbers": {
+          "description": "Legacy flag from the retired follow-anchors image design, accepted on input and ignored; never emitted (the fields were carried through every layer but rendered by none — duplication audit #12).",
           "type": "boolean"
         },
         "leaders": {
+          "description": "Legacy flag from the retired follow-anchors image design, accepted on input and ignored; never emitted.",
           "type": "boolean"
         },
         "anchors": {
+          "description": "Legacy pin-anchor map from the retired follow-anchors image design, accepted on input and ignored; never emitted.",
           "type": "object"
         }
       }

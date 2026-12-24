@@ -197,13 +197,14 @@ Rules:
 
 - `image` (optional): `{mode, data, name, fit, opacity,
   scale, scaleY, offsetX/Y, ptX, ptY, iw, ih, link, rotate, flipX, flipY,
-  marking:"over"|"under"|"hidden", showNumbers, leaders, anchors}`.
+  marking:"over"|"under"|"hidden"}`.
   `scaleY` is the Custom fit's independent Y scale (the Stretch Y
   control); it is optional and defaults to `scale` when absent, so
   older files render unchanged. In share links it rides as the
-  image tuple's optional 13th element, written only when it
-  differs from `scale` (12-element links decode with scaleY =
-  scale).
+  image tuple's optional 10th element, written only when it
+  differs from `scale` (9-element links decode with scaleY =
+  scale); legacy 12/13-element tuples still decode, with scaleY
+  read from the 13th position.
   The mode is IMPLICIT — there is no mode field to choose: on an
   IC package the image is an overlay clipped inside the drawn body
   (transparent artwork: own marking / internal structure); on
@@ -238,8 +239,9 @@ Rules:
   draws no lead stubs; its pin numbers use the QFP fanout style
   (number in a circle at the band edge, leader line to the pin's
   row position on the area edge), and Lead/Span are ignored.
-  `anchors`, `showNumbers` and `leaders` are accepted for old
-  files but unused. `ptX`/`ptY` are a precise move in chart
+  `anchors`, `showNumbers` and `leaders` (the retired
+  follow-anchors design) are accepted on input for old files and
+  links, ignored, and never emitted. `ptX`/`ptY` are a precise move in chart
   units (pt) in MATH coordinates — +X right, +Y up (the renderer
   converts to SVG's y-down); the coarse fraction offsets
   `offsetX`/`offsetY` follow the same convention. `name` is the

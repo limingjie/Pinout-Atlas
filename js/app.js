@@ -5261,7 +5261,7 @@ $("imgFile").addEventListener("change", async e => {
   if (!state.image) // Browse creates the image; mode stays implicit
     state.image = { data: "", name: "", fit: "fit", opacity: 1, scale: 1, scaleY: 1,
       offsetX: 0, offsetY: 0, ptX: 0, ptY: 0, rotate: 0,
-      flipX: false, flipY: false, marking: "over", anchors: {} };
+      flipX: false, flipY: false, marking: "over" };
   try {
     let data, dims = {};
     if (/svg/.test(file.type) || /\.svg$/i.test(file.name)) {
