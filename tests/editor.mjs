@@ -786,6 +786,45 @@ await test("bundle: header fields show ONLY for Header packages", () => {
     "IMG has standard custom-package fields (Length/Width in mm, Lead/Span greyed)");
 });
 
+await test("bundle: package switch cleans up the old kind's sub-state (header belongs to HDR only)", () => {
+  const js = editorSource();
+  // Mingjie 2026-12-24: "Select connector, select 1-row header. Go
+  // to SOIC, select custom, it's still in header mode. Always clean
+  // up and reload data when changing packages." The conversion in
+  // syncCustomPkg flipped pkgCustom.type HDR -> SOIC and reseeded
+  // the numbers via cpDefaults, but left pkgCustom.header behind —
+  // and pkgOf, the spec table and the sides correction all read a
+  // surviving header as "this IS a header" (Head/Strip/Post rows,
+  // header footprint, single-sided "Right only"). The cleanup sits
+  // in syncCustomPkg — the one sync every package-change path
+  // passes through — after the conversion, before the isHdr call.
+  const sync = js.slice(js.indexOf("function syncCustomPkg()"),
+    js.indexOf("function syncCustomPkg()") + 3400);
+  const cleanup = 'if (state.pkgCustom.type !== "HDR") delete state.pkgCustom.header;';
+  assert(sync.includes(cleanup) &&
+    sync.indexOf(cleanup) > sync.indexOf("Object.assign(state.pkgCustom, cpDefaults(shape, state.pkgCustom.pins))") &&
+    sync.indexOf(cleanup) < sync.indexOf("const isHdr"),
+    "syncCustomPkg drops pkgCustom.header whenever the settled type is not HDR, after converting");
+  // The load/save half of the same discipline: canonicalizeState
+  // rebuilds pkgCustom and attaches a header ONLY for type HDR —
+  // a stale header on a SOIC custom drops, a real one survives.
+  const stale = blankPart("SOP-8");
+  stale.pkg = "Custom";
+  stale.pkgCustom = { pins: 8, bodyW: 3.9, bodyL: 4.9, span: 6, pitch: 1.27,
+    lead: 0.45, type: "SOIC", header: { rows: 1, positions: 8, pitch: 2.54 } };
+  const cleaned = canonicalizeState(structuredClone(stale));
+  assert(!("header" in cleaned.pkgCustom) && cleaned.pkgCustom.type === "SOIC" &&
+    pkgOf(cleaned).header === null && pkgOf(cleaned).id === "SOIC",
+    "canonicalize drops a stale header from a non-HDR custom; pkgOf resolves the SOIC");
+  const hdr = blankPart("SOP-8");
+  hdr.pkg = "Custom";
+  hdr.pkgCustom = { pins: 8, bodyW: 2.54, bodyL: 20.32, span: 2.54, pitch: 2.54,
+    lead: 0.64, type: "HDR", header: { rows: 1, positions: 8, pitch: 2.54 } };
+  const kept = canonicalizeState(structuredClone(hdr));
+  assert(kept.pkgCustom.header?.rows === 1 && pkgOf(kept).header?.rows === 1,
+    "an HDR custom keeps its header through canonicalize");
+});
+
 await test("bundle: simplified header config (squeezed row, one Pins group, derived dims)", () => {
   const html = fs.readFileSync(new URL("../index.html", import.meta.url), "utf8");
   const js = editorSource();

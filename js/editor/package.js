@@ -95,6 +95,21 @@ export function syncCustomPkg() {
       }
       resizePins(state.pkgCustom.pins);
     }
+    // Kind cleanup (2026-12-24, Mingjie: "Always clean up and
+    // reload data when changing packages"): kind-specific
+    // sub-state belongs to its kind ONLY. The conversion above
+    // flips the type and reseeds the numbers, but the old kind's
+    // sub-state must not ride along — a surviving `header` was
+    // read as "this IS a header" by pkgOf, the spec table and
+    // the sides correction, so a SOIC Custom switched from a
+    // 1-row header kept the header's spec rows, footprint and
+    // single-sided "Right only" pick with only its numbers
+    // reseeded. canonicalizeState enforces the same rule on
+    // load/save (it rebuilds pkgCustom and attaches `header`
+    // only for type HDR); this is the live switch path's half
+    // of that one discipline, at the one point every package
+    // change passes through.
+    if (state.pkgCustom.type !== "HDR") delete state.pkgCustom.header;
   }
   const isHdr = custom && state.pkgCustom?.type === "HDR";
   // USB selected (Connector branch): no geometry designed yet, so
