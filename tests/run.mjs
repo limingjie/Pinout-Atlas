@@ -1,7 +1,8 @@
 // Test harness: node tests/run.mjs  (no dependencies, Node >= 18)
 import assert from "node:assert";
 import fs from "node:fs";
-import { PACKAGES, DEFAULT_SETS, DEFAULT_SET_COLORS, fallbackSet, blankPart, epOf, pkgById, CP_FAMILY, CP_REFERENCE, LEAD_COLORS, PKG_COLORS, MARKING_COLORS, chartSides, chartBands, physicalBands, takeByNumber, SIDE_KEYS, effGap, gapMM, defaultRightOrder, effectiveRightOrder, activePins, pinHasContent, lineHeightPt, pairPitchPt, gapKFor, orientOf, orientDefault, selSidesOf } from "../js/data.js";
+import { PACKAGES, DEFAULT_SETS, DEFAULT_SET_COLORS, fallbackSet, blankPart, epOf, pkgById, CP_FAMILY, CP_REFERENCE, LEAD_COLORS, PKG_COLORS, MARKING_COLORS, activePins, pinHasContent } from "../js/data.js";
+import { chartSides, chartBands, physicalBands, takeByNumber, SIDE_KEYS, effGap, gapMM, defaultRightOrder, effectiveRightOrder, lineHeightPt, pairPitchPt, gapKFor, orientOf, orientDefault, selSidesOf } from "../js/model.js";
 import { canonicalizeState, toJsonV1, jsonV1Text, parseJsonV1, fromJsonV1, migrateLegacyState, parseNumText, fmtNum, stepNumText, CUSTOM_AUTO_KEYS, CUSTOM_PKG_TYPES, SPACING_KEYS, DEFAULT_SPACING, STYLE_DEFAULTS, LINK_SPACING_KEYS, legacyDefaultOrder, svgViewBoxSize, FONT_KEYS, VIEW_VALUES, META_KEYS, PIN_NUM_STYLES, RIGHT_ORDERS, SIDE_DIR_KEYS, JSON_TOP_KEYS, JSON_DISPLAY_KEYS, JSON_STYLE_KEYS, JSON_PKG_CUSTOM_KEYS, JSON_HEADER_KEYS, JSON_IMAGE_KEYS, JSON_SET_KEYS, JSON_PIN_KEYS, JSON_GAP_KEYS, JSON_BLOCK_KEYS } from "../js/format.js";
 
 /* The retired built-in EXAMPLE state, kept as a local fixture (the
@@ -33,6 +34,18 @@ const LIBRARY_INDEX = JSON.parse(fs.readFileSync(new URL("../library/index.json"
 const CATALOGUE = LIBRARY_INDEX.map(c =>
   parseJsonV1(fs.readFileSync(new URL("../" + c.url, import.meta.url), "utf8")));
 const byPart = part => CATALOGUE.find(p => p.part === part);
+// The editor source: js/app.js (entry + shared editor state) plus the
+// js/editor/*.js modules it was split into (repo-structure Phase 2).
+// Source assertions that used to read app.js alone read the whole
+// editor here — the same code and the same counts, at the new file
+// boundaries. (File-specific import assertions read their file
+// directly instead.)
+const EDITOR_FILES = ["app.js", "editor/blockint.js", "editor/files.js",
+  "editor/image.js", "editor/layout.js", "editor/package.js",
+  "editor/pins.js", "editor/popups.js", "editor/sets.js",
+  "editor/theme-picker.js"];
+const editorSource = () => EDITOR_FILES
+  .map(f => fs.readFileSync(new URL("../js/" + f, import.meta.url), "utf8")).join("\n");
 import { renderSVG, renderPackagePreview, footprintBox, pkgOf, editorSides, editorBands, esc } from "../js/render.js";
 import { collectEntries, slug } from "../scripts/library-index.mjs";
 import { pack, unpack, encodeState, decodeState } from "../js/codec.js";
@@ -103,7 +116,7 @@ await test("first load lands on LM358; the retired EXAMPLE fixture still renders
      "PB0", "SDA", "PWM0", "PB1", "SCL", "RX_", "PB2", "SWIO"]);
   // The retired EXAMPLE lives only as this fixture now: the editor
   // itself no longer ships an embedded example state.
-  const app = fs.readFileSync(new URL("../js/app.js", import.meta.url), "utf8");
+  const app = editorSource();
   assert(app.includes('const lm358 = (await libraryReady).find(c => c.part === "LM358")'),
     "fresh load looks up the LM358 library entry");
   assert(app.includes("load(await fetchLibraryPart(lm358))"), "fresh load loads the LM358 part file");
@@ -132,7 +145,7 @@ await test("blankPart SOP-16: + New blank start (no sample content)", () => {
   assert(html.indexOf('id="newBtn"') > -1, "nav New button exists");
   assert(html.indexOf('id="newBtn"') < html.indexOf('id="examplesBtn"'),
     "New button sits before Library in the nav");
-  const app = fs.readFileSync(new URL("../js/app.js", import.meta.url), "utf8");
+  const app = editorSource();
   assert(app.includes('load(blankPart("SOP-16"))'), "New loads the blank state");
   assert(app.includes("Start a new pinout?"), "New confirm modal present");
   assert(app.includes("can't be brought back with Undo"), "modal states Undo cannot restore");
@@ -583,7 +596,7 @@ await test("EP Pin 0 row rule: visible only if EP checked or row has a function"
     "DIP empty Pin 0 pruned");
   // editor wiring: buildPins prunes so uncheck / delete-last-block
   // while unchecked removes the row live
-  const app = fs.readFileSync(new URL("../js/app.js", import.meta.url), "utf8");
+  const app = editorSource();
   assert(app.includes("function pruneEmptyPin0()"), "editor prune helper");
   assert(/function buildPins\(\) \{\s*\n\s*pruneEmptyPin0\(\);/.test(app),
     "buildPins prunes empty Pin 0");
@@ -657,7 +670,7 @@ await test("nav, favicon, unified controls statics", () => {
     sp.some(t => t.includes('data-sp="subtitleGap"') && t.includes('step="5"')),
     "Layout spacing inputs number fields (all gaps step 5)");
   // unified controls v9: stacked +/- hover, 24px line zones, 32px height
-  const js = fs.readFileSync(new URL("../js/app.js", import.meta.url), "utf8");
+  const js = editorSource();
   assert(css.includes("--ctlH:32px") && css.includes("--ctlZone:24px") &&
     css.includes(".numCtl:hover .arrows,.numCtl:focus-within .arrows{display:flex}") &&
     css.includes(".numCtl .arrows{position:absolute;right:0;top:0;display:none"),
@@ -688,7 +701,7 @@ await test("nav, favicon, unified controls statics", () => {
 });
 await test("unified section headers statics: collapsed summary, expanded controls, info popup", () => {
   const html = fs.readFileSync(new URL("../index.html", import.meta.url), "utf8");
-  const js = fs.readFileSync(new URL("../js/app.js", import.meta.url), "utf8");
+  const js = editorSource();
   const css = fs.readFileSync(new URL("../css/style.css", import.meta.url), "utf8");
   const summaries = [...html.matchAll(/<summary>(.*?)<\/summary>/g)].map(m => m[1]);
   assert.equal(summaries.length, 7, "seven section headers");
@@ -764,7 +777,7 @@ await test("unified section headers statics: collapsed summary, expanded control
     "info popup logic + header click isolation");
 });
 await test("unified block interaction statics: strips, Mickey ears, drag threshold", () => {
-  const js = fs.readFileSync(new URL("../js/app.js", import.meta.url), "utf8");
+  const js = editorSource();
   const css = fs.readFileSync(new URL("../css/style.css", import.meta.url), "utf8");
   assert(js.includes("attachBlockInteraction"), "one interaction helper for pin + set blocks");
   assert(js.includes("Math.hypot(e.clientX - press.x, e.clientY - press.y) < 4"),
@@ -886,13 +899,14 @@ await test("auto keys: one canonical list (format.js), frozen codec order", asyn
   // by CUSTOM_AUTO_KEYS, so the list's order is part of the link format.
   assert.deepEqual(CUSTOM_AUTO_KEYS, ["bodyW", "bodyL", "span", "pitch", "lead"],
     "CUSTOM_AUTO_KEYS order is codec-visible (bitmask positions) and frozen");
-  const app = fs.readFileSync(new URL("../js/app.js", import.meta.url), "utf8");
+  const app = editorSource();
   assert(!app.includes("CP_AUTO_KEYS"), "editor's private auto-key list is gone");
+  const pkgSrc = fs.readFileSync(new URL("../js/editor/package.js", import.meta.url), "utf8");
   assert(app.includes("CUSTOM_AUTO_KEYS") &&
-    /import \{[^}]*CUSTOM_AUTO_KEYS[^}]*\} from "\.\/format\.js"/.test(app),
-    "app.js imports the canonical list from format.js");
+    /import \{[^}]*CUSTOM_AUTO_KEYS[^}]*\} from "\.\.\/format\.js"/.test(pkgSrc),
+    "editor/package.js imports the canonical list from format.js");
   assert(!/\[\s*"pitch"\s*,\s*"lead"\s*,\s*"bodyL"\s*,\s*"bodyW"\s*,\s*"span"\s*\]/.test(app),
-    "no second auto-key list literal survives in app.js");
+    "no second auto-key list literal survives in the editor");
   // Bit positions in the packed tuple are the frozen order, bit for bit.
   const mkAuto = auto => {
     const s = canonicalizeState(structuredClone(GENERIC_EXAMPLE));
@@ -993,7 +1007,7 @@ await test("style defaults: one canonical definition (format.js STYLE_DEFAULTS)"
   for (const k of LINK_SPACING_KEYS)
     assert.equal(mig.style.spacing[k], DEFAULT_SPACING[k], `legacy spacing default for ${k}`);
 });
-await test("gap scale: one canonical definition (data.js gapKFor), frozen values", async () => {
+await test("gap scale: one canonical definition (model.js gapKFor), frozen values", async () => {
   // Duplication audit #4: the pair-pitch scale behind gapK was derived
   // three times — render.js (LINE_H and gapK), format.js (the load-time
   // legacy pt -> mm conversion) and app.js (gapKOf, the editor's gap
@@ -1007,20 +1021,21 @@ await test("gap scale: one canonical definition (data.js gapKFor), frozen values
   assert.equal(gapKFor(50, 2.54), 84 / 2.54, "gapK at the default block height");
   assert.equal(gapKFor(72, 1.27), (Math.max(68, 72 + 14) + 16) / 1.27,
     "gapK matches the historical formula");
-  // One definition: the arithmetic lives in data.js only; the three
+  // One definition: the arithmetic lives in model.js only; the three
   // former sites import and call it.
-  const data = fs.readFileSync(new URL("../js/data.js", import.meta.url), "utf8");
-  assert(data.includes("export const gapKFor"), "data.js defines gapKFor");
-  for (const [file, name] of [["render.js", "renderer"], ["format.js", "format"], ["app.js", "editor"]]) {
+  const data = fs.readFileSync(new URL("../js/model.js", import.meta.url), "utf8");
+  assert(data.includes("export const gapKFor"), "model.js defines gapKFor");
+  for (const [file, spec, name] of [["render.js", "./model.js", "renderer"],
+      ["format.js", "./model.js", "format"], ["editor/pins.js", "../model.js", "editor"]]) {
     const src = fs.readFileSync(new URL("../js/" + file, import.meta.url), "utf8");
-    assert(new RegExp(`import \\{[^}]*gapKFor[^}]*\\} from "\\./data\\.js"`).test(src),
-      `${name} imports gapKFor from data.js`);
+    assert(new RegExp(`import \\{[^}]*gapKFor[^}]*\\} from "${spec.replace(/\./g, "\\.")}"`).test(src),
+      `${name} imports gapKFor from model.js`);
     assert(!src.includes("Math.max(68"), `${name} must not restate the line-height formula`);
   }
   const render = fs.readFileSync(new URL("../js/render.js", import.meta.url), "utf8");
   assert(render.includes("LINE_H = lineHeightPt(CHIP_H)"),
     "renderer derives LINE_H from lineHeightPt");
-  const app = fs.readFileSync(new URL("../js/app.js", import.meta.url), "utf8");
+  const app = editorSource();
   assert(app.includes("gapKOf = () => gapKFor("), "editor gapKOf delegates to gapKFor");
   // Behaviour pin: a legacy pt gap converts at the shared scale —
   // chipH 72 on the LM358 (DIP-8, pitch 2.54): gapK = 102/2.54, so a
@@ -1370,7 +1385,7 @@ await test("audit #12: vestigial image fields (anchors/showNumbers/leaders) acce
   // pinned by the audit #8 drift test above).
   const fmt = fs.readFileSync(new URL("../js/format.js", import.meta.url), "utf8");
   const cod = fs.readFileSync(new URL("../js/codec.js", import.meta.url), "utf8");
-  const app = fs.readFileSync(new URL("../js/app.js", import.meta.url), "utf8");
+  const app = editorSource();
   assert(!fmt.includes("showNumbers: im.showNumbers") && !fmt.includes("leaders: im.leaders")
     && !fmt.includes('"image.anchors" must'), "format.js no longer validates/stores the fields");
   assert(!cod.includes("im.showNumbers") && !cod.includes("im.leaders") && !cod.includes("im.anchors")
@@ -1479,10 +1494,10 @@ await test("chart themes: all 25 render distinct, codec/JSON round-trip, contras
   assert(html.includes('id="themeSelectBtn"') &&
     html.includes('aria-haspopup="listbox"') &&
     !html.includes('id="themeMenu"') &&
-    fs.readFileSync(new URL("../js/app.js", import.meta.url), "utf8")
+    editorSource()
       .includes('pop.setAttribute("role", "listbox")'),
     "theme picker is a dropdown, not a grid (menu on the popup shell)");
-  const app = fs.readFileSync(new URL("../js/app.js", import.meta.url), "utf8");
+  const app = editorSource();
   assert(app.includes('role", "option"') && app.includes("themeSwatch") &&
     app.includes("ArrowDown") && app.includes("Escape"),
     "theme dropdown: grouped options, swatches, keyboard");
@@ -1507,7 +1522,7 @@ await test("Redacted ~50%: half stripped from SVG, red seals on top", () => {
 });
 
 await test("Caret ArrowUp/Down walks display order (Pin 0 first)", () => {
-  const app = fs.readFileSync(new URL("../js/app.js", import.meta.url), "utf8");
+  const app = editorSource();
   assert(app.includes("function displayPins()"), "displayPins helper exists");
   assert(app.includes("orderedItems.push({ pin, key: \"0\" })") &&
     app.includes("pinGroups()"),
@@ -1545,7 +1560,7 @@ await test("sideOrder override + drag guards (74HC00 duplication regression)", (
     dip.pins.filter(p => p.n !== 0), [[2, 1], [3]]);
   assert.deepEqual(dipSides.left.map(p => p.n), [1, 2, 3, 4, 5, 6, 7]);
   // drag-commit guards in the editor source
-  const app = fs.readFileSync(new URL("../js/app.js", import.meta.url), "utf8");
+  const app = editorSource();
   assert(app.includes("!inDrag.has(p.n)"),
     "commitRowDrag tests rest against p.n, not the pin object (duplication bug)");
   assert(!app.includes("!inDrag.has(p)"),
@@ -1565,13 +1580,13 @@ await test("take pins by number, once: one shared helper (audit #6)", () => {
   assert.equal(seen.size, 6);
   assert.equal(takeByNumber(numbered, [[1], [2]]).seen.size, 2,
     "partial coverage stays visible to the completeness check");
-  // the pattern lives in exactly one place in data.js, and
+  // the pattern lives in exactly one place in model.js, and
   // pinGroups' object-level guard is written once in app.js.
-  const data = fs.readFileSync(new URL("../js/data.js", import.meta.url), "utf8");
+  const data = fs.readFileSync(new URL("../js/model.js", import.meta.url), "utf8");
   assert.equal(data.split("seen.add(p)").length - 1, 1,
     "the byN + seen + take block exists only inside takeByNumber");
-  assert(data.includes("export function takeByNumber"), "helper exported from data.js");
-  const app = fs.readFileSync(new URL("../js/app.js", import.meta.url), "utf8");
+  assert(data.includes("export function takeByNumber"), "helper exported from model.js");
+  const app = editorSource();
   assert.equal(app.split("const once = pins =>").length - 1, 1,
     "pinGroups' dedupe guard is hoisted to one definition");
 });
@@ -1608,7 +1623,7 @@ await test("unknown-set fallback: one factory in data.js (audit #9)", () => {
   // routes through the factory / the colours constant. (app.js keeps
   // one palette swatch pair — a colour-picker entry, not a fallback.)
   const render = fs.readFileSync(new URL("../js/render.js", import.meta.url), "utf8");
-  const app = fs.readFileSync(new URL("../js/app.js", import.meta.url), "utf8");
+  const app = editorSource();
   const format = fs.readFileSync(new URL("../js/format.js", import.meta.url), "utf8");
   assert(!render.includes("#78909c"), "render.js holds no fallback-colour literal");
   assert(!format.includes("#78909c"), "format.js holds no fallback-colour literal");
@@ -1640,7 +1655,7 @@ await test("SVG natural size: one viewBox parser in format.js (audit #10)", () =
   // renderer consumes the raw size, the editor rounds it into the
   // stored iw/ih and keeps its width/height-attr fallback.
   const render = fs.readFileSync(new URL("../js/render.js", import.meta.url), "utf8");
-  const app = fs.readFileSync(new URL("../js/app.js", import.meta.url), "utf8");
+  const app = editorSource();
   const format = fs.readFileSync(new URL("../js/format.js", import.meta.url), "utf8");
   assert(format.includes("export function svgViewBoxSize"), "parser exported from format.js");
   for (const [name, src] of [["render.js", render], ["app.js", app]])
@@ -1679,7 +1694,7 @@ await test("Custom Auto geometry: derived from the catalogue, once (audit #11)",
     SOT: "SOT-23-6", QFP: "LQFP-64-10x10" }, "the reference part per type is pinned");
   // One source: the editor imports the family; no literal copy of
   // the geometry survives in app.js.
-  const app = fs.readFileSync(new URL("../js/app.js", import.meta.url), "utf8");
+  const app = editorSource();
   const data = fs.readFileSync(new URL("../js/data.js", import.meta.url), "utf8");
   assert(app.includes("CP_FAMILY,") || app.includes("CP_FAMILY }") ||
     app.includes("CP_FAMILY,"), "app.js imports CP_FAMILY from data.js");
@@ -1724,7 +1739,7 @@ await test("esc + slug: one definition each (audit #13)", () => {
   assert.equal(slug("ünïcode µC"), "n-code-C", "non-ASCII is separator");
   assert.equal(slug("Part (Rev. 2)"), "Part-Rev-2");
   assert.equal(slug("GPIO Header 2×20"), "GPIO-Header-2-20");
-  for (const file of ["../js/app.js", "../scripts/build-library.mjs", "../scripts/gen-library-index.mjs"])
+  for (const file of ["../js/app.js", ...EDITOR_FILES.slice(1).map(f => "../js/" + f), "../scripts/build-library.mjs", "../scripts/gen-library-index.mjs"])
     assert(!/const slug|function slug/.test(fs.readFileSync(new URL(file, import.meta.url), "utf8")),
       `no second slug definition in ${file}`);
   // Every committed part page is exactly the shared slug's output:
@@ -1743,7 +1758,7 @@ await test("esc + slug: one definition each (audit #13)", () => {
 });
 
 await test("Pin 0 row carries a greyed-out grip for column alignment", () => {
-  const app = fs.readFileSync(new URL("../js/app.js", import.meta.url), "utf8");
+  const app = editorSource();
   const css = fs.readFileSync(new URL("../css/style.css", import.meta.url), "utf8");
   assert(app.includes('grip0.className = "pinGrip pinGripOff"'),
     "Pin 0 row renders the same grip element, disabled variant");
@@ -1800,7 +1815,7 @@ await test("bundle: subtitle, marking color, B/I, segmented controls", async () 
   // segmented statics
   const html = fs.readFileSync(new URL("../index.html", import.meta.url), "utf8");
   const css = fs.readFileSync(new URL("../css/style.css", import.meta.url), "utf8");
-  const js = fs.readFileSync(new URL("../js/app.js", import.meta.url), "utf8");
+  const js = editorSource();
   assert(html.indexOf('id="pkg"') < html.indexOf('id="pkgPreview"') &&
     html.indexOf('id="pkgPreview"') < html.indexOf('id="leadColor"') &&
     html.indexOf('id="markingColor"') < html.indexOf('id="customPkg"'),
@@ -1937,7 +1952,7 @@ await test("bundle: descender gap B, set lock/cleanup, JSON array order", () => 
   // Set lock + broom cleanup statics (behaviour Playwright-verified).
   const html = fs.readFileSync(new URL("../index.html", import.meta.url), "utf8");
   const css = fs.readFileSync(new URL("../css/style.css", import.meta.url), "utf8");
-  const js = fs.readFileSync(new URL("../js/app.js", import.meta.url), "utf8");
+  const js = editorSource();
   assert(html.indexOf('id="cleanupSetsBtn"') > 0 &&
     html.indexOf('id="cleanupSetsBtn"') < html.indexOf('id="addSetBtn"') &&
     html.includes('id="cleanupSetsBadge"'),
@@ -1947,7 +1962,7 @@ await test("bundle: descender gap B, set lock/cleanup, JSON array order", () => 
     js.includes("unused.filter(s => s !== state.sets[selectedSet])") &&
     js.includes("function openCleanupConfirm()") &&
     js.includes("cancel.focus(); // safe default") &&
-    js.includes("lastSnapAt = 0; // cleanup is exactly one undo step"),
+    js.includes("setLastSnapAt(0); // cleanup is exactly one undo step"),
     "usage count, keep-one cleanup, confirm modal, one undo step");
   assert(js.includes("const LOCK_SVG") && js.includes('stroke="#fff"') &&
     !js.includes("🔒") && js.includes("locked: !!use.total") &&
@@ -1981,7 +1996,7 @@ await test("bundle: LQFP/TQFP, per-field Auto, SEO library layers", () => {
   assert.deepEqual(custom.pkgCustom.auto, ["bodyW","bodyL","span","pitch","lead"]);
   assert.deepEqual(unpack(pack(custom)).pkgCustom, custom.pkgCustom, "QFP + auto mask round-trip");
   const html = fs.readFileSync(new URL("../index.html", import.meta.url), "utf8");
-  const js = fs.readFileSync(new URL("../js/app.js", import.meta.url), "utf8");
+  const js = editorSource();
   assert(html.includes('id="prepareSubmission"') && html.includes('id="cpResetAuto"') &&
     js.includes("cpAutoValues") && js.includes("Auto would be") &&
     js.includes('fetch("catalogue.json")'), "per-field pills + submission + catalogue menu");
@@ -2187,7 +2202,7 @@ await test("item D: LM358 example adopts Mingjie's Custom/Stretch-Y tuning, wire
 });
 
 await test("bundle: always all sets, popup chips, multi-select, sticky, outside commit", () => {
-  const js = fs.readFileSync(new URL("../js/app.js", import.meta.url), "utf8");
+  const js = editorSource();
   const css = fs.readFileSync(new URL("../css/style.css", import.meta.url), "utf8");
   assert(js.includes("always show all function sets") &&
     !js.includes("if (!used.has(set.name) && i !== selectedSet) return;"), "all sets shown");
@@ -2203,7 +2218,7 @@ await test("bundle: always all sets, popup chips, multi-select, sticky, outside 
 });
 
 await test("bundle: sorted colors, hex in row labels top, Enter closes popup", () => {
-  const js = fs.readFileSync(new URL("../js/app.js", import.meta.url), "utf8");
+  const js = editorSource();
   const css = fs.readFileSync(new URL("../css/style.css", import.meta.url), "utf8");
   assert(js.includes("neutrals first (white -> grey -> black), then hue") &&
     js.includes('"#78909c"'), "palette sorted, Default bg included");
@@ -2223,7 +2238,7 @@ await test("bundle: sorted colors, hex in row labels top, Enter closes popup", (
 });
 
 await test("bundle: pin gaps, custom numbers, precise image, link copy, popup fixes", async () => {
-  const js = fs.readFileSync(new URL("../js/app.js", import.meta.url), "utf8");
+  const js = editorSource();
   const css = fs.readFileSync(new URL("../css/style.css", import.meta.url), "utf8");
   const html = fs.readFileSync(new URL("../index.html", import.meta.url), "utf8");
   const base = canonicalizeState({
@@ -2334,7 +2349,7 @@ await test("bundle: pin gaps, custom numbers, precise image, link copy, popup fi
 });
 
 await test("bundle: final func popup — plain dropdown, live demo, even highlight", () => {
-  const js = fs.readFileSync(new URL("../js/app.js", import.meta.url), "utf8");
+  const js = editorSource();
   const css = fs.readFileSync(new URL("../css/style.css", import.meta.url), "utf8");
   assert(js.includes('item.className = "popSetItem"') &&
     js.includes("Plain dropdown shell") &&
@@ -2363,7 +2378,7 @@ await test("bundle: final func popup — plain dropdown, live demo, even highlig
 });
 
 await test("bundle: gap is a type in the block popup (row 2, inserts on click)", () => {
-  const js = fs.readFileSync(new URL("../js/app.js", import.meta.url), "utf8");
+  const js = editorSource();
   const css = fs.readFileSync(new URL("../css/style.css", import.meta.url), "utf8");
   // two type rows (prototype block-popup-2row v3): row 1 content
   // types, row 2 no-content types with Gap last; the hidden-gem
@@ -2406,7 +2421,7 @@ await test("bundle: gap is a type in the block popup (row 2, inserts on click)",
 });
 
 await test("bundle: unified popups — one shell, labels everywhere, one selection", () => {
-  const js = fs.readFileSync(new URL("../js/app.js", import.meta.url), "utf8");
+  const js = editorSource();
   const css = fs.readFileSync(new URL("../css/style.css", import.meta.url), "utf8");
   // one shell: padding 12 / radius 12 in the base rule only
   assert(css.includes("border-radius:12px;box-shadow:0 12px 40px var(--shadow);padding:12px"),
@@ -2449,7 +2464,7 @@ await test("bundle: unified popups — one shell, labels everywhere, one selecti
 });
 
 await test("bundle: unified dropdown handle — one spec in all popups", () => {
-  const js = fs.readFileSync(new URL("../js/app.js", import.meta.url), "utf8");
+  const js = editorSource();
   const css = fs.readFileSync(new URL("../css/style.css", import.meta.url), "utf8");
   // one chevron source (audit #15): the shape is defined exactly
   // once, as #ddChevPath in index.html; DD_SVG and all nine static
@@ -2492,7 +2507,7 @@ await test("bundle: unified dropdown handle — one spec in all popups", () => {
 });
 
 await test("bundle: Image package type + built-in gaps surface in the editor", () => {
-  const js = fs.readFileSync(new URL("../js/app.js", import.meta.url), "utf8");
+  const js = editorSource();
   const html = fs.readFileSync(new URL("../index.html", import.meta.url), "utf8");
   const rend = fs.readFileSync(new URL("../js/render.js", import.meta.url), "utf8");
   const data = fs.readFileSync(new URL("../js/data.js", import.meta.url), "utf8");
@@ -2653,7 +2668,7 @@ await test("bundle: Image package type + built-in gaps surface in the editor", (
 
 await test("bundle: Image Overlay is its own section (out of Package)", () => {
   const html = fs.readFileSync(new URL("../index.html", import.meta.url), "utf8");
-  const js = fs.readFileSync(new URL("../js/app.js", import.meta.url), "utf8");
+  const js = editorSource();
   const titles = [...html.matchAll(/stepNum">(\d)<\/span><span class="stepTitle">([^<]+)/g)]
     .map(m => [m[1], m[2]]);
   assert.deepEqual(titles, [["1", "Part"], ["2", "Package"], ["3", "Image Overlay"],
@@ -2680,7 +2695,7 @@ await test("bundle: Image Overlay is its own section (out of Package)", () => {
 
 await test("bundle: overlay Scale/Move rows only in Custom fit; move hint removed", () => {
   const html = fs.readFileSync(new URL("../index.html", import.meta.url), "utf8");
-  const js = fs.readFileSync(new URL("../js/app.js", import.meta.url), "utf8");
+  const js = editorSource();
   const imgSec = html.slice(html.indexOf('stepTitle">Image Overlay'),
     html.indexOf('stepTitle">Function Sets'));
   assert(imgSec.includes('id="imgScaleRow"') && imgSec.includes('id="imgStretchRow"') &&
@@ -2699,7 +2714,7 @@ await test("bundle: overlay Scale/Move rows only in Custom fit; move hint remove
 });
 
 await test("bundle: header fields show ONLY for Header packages", () => {
-  const js = fs.readFileSync(new URL("../js/app.js", import.meta.url), "utf8");
+  const js = editorSource();
   // Exact repro (Mingjie): Custom Header -> DIP left the header options
   // on screen. The pkg change handler must re-sync the header section on
   // EVERY branch, not just the header one.
@@ -2728,7 +2743,7 @@ await test("bundle: header fields show ONLY for Header packages", () => {
 
 await test("bundle: simplified header config (squeezed row, one Pins group, derived dims)", () => {
   const html = fs.readFileSync(new URL("../index.html", import.meta.url), "utf8");
-  const js = fs.readFileSync(new URL("../js/app.js", import.meta.url), "utf8");
+  const js = editorSource();
   const css = fs.readFileSync(new URL("../css/style.css", import.meta.url), "utf8");
   // Unified Package row (2026-12-23 taxonomy bundle): the row is a
   // .customRow in the panel's one labelled-row grammar — the middle
@@ -2783,7 +2798,7 @@ await test("bundle: simplified header config (squeezed row, one Pins group, deri
 });
 
 await test("bundle: package taxonomy — unified row, type/family layers, DFN family", () => {
-  const js = fs.readFileSync(new URL("../js/app.js", import.meta.url), "utf8");
+  const js = editorSource();
   const html = fs.readFileSync(new URL("../index.html", import.meta.url), "utf8");
   const css = fs.readFileSync(new URL("../css/style.css", import.meta.url), "utf8");
   // DFN split (2026-12-23): DFN/WSON presets form their own family;
@@ -2833,7 +2848,7 @@ await test("bundle: package taxonomy — unified row, type/family layers, DFN fa
 });
 
 await test("bundle: gap row UI (+ sign, right-edge actions, duplicate), trailing gap, Shift+Enter, cross-side drag", () => {
-  const js = fs.readFileSync(new URL("../js/app.js", import.meta.url), "utf8");
+  const js = editorSource();
   const css = fs.readFileSync(new URL("../css/style.css", import.meta.url), "utf8");
   const rend = fs.readFileSync(new URL("../js/render.js", import.meta.url), "utf8");
   // (1) "+" between rows and mm — built once by the shared
@@ -2908,7 +2923,7 @@ await test("bundle: gap row UI (+ sign, right-edge actions, duplicate), trailing
 });
 
 await test("bundle: gap duplicate simplification (independent gapList entries)", () => {
-  const js = fs.readFileSync(new URL("../js/app.js", import.meta.url), "utf8");
+  const js = editorSource();
   // model: entry 0 = main gap (gap/gapSet), extras = pin.gapList;
   // the chart sums the whole sequence via gapMM/effGap.
   const pkg = pkgById("SOT-23-3");
@@ -3172,7 +3187,7 @@ await test("item C: gap unification — quad gaps work, per-side heights kill ph
 });
 
 await test("bundle: Image type mm area + no leads, implicit mode, fit/flip rework", async () => {
-  const js = fs.readFileSync(new URL("../js/app.js", import.meta.url), "utf8");
+  const js = editorSource();
   const html = fs.readFileSync(new URL("../index.html", import.meta.url), "utf8");
   const rend = fs.readFileSync(new URL("../js/render.js", import.meta.url), "utf8");
   const { pkgOf, renderPackagePreview, footprintBox } =
@@ -3421,7 +3436,7 @@ await test("bundle: float number inputs — tolerant parse, no mid-type rewrite"
   assert.equal(stepNumText("", 5, 1, 0), "5");
   assert.equal(stepNumText("150", 1, 1), "151");
   // Wiring (source asserts): the shared pattern is what the fields use.
-  const app = fs.readFileSync(new URL("../js/app.js", import.meta.url), "utf8");
+  const app = editorSource();
   assert(!app.includes("input.stepUp()") && !app.includes("input.stepDown()"),
     "steppers no longer use native stepUp/stepDown");
   assert(app.includes("stepNumText(input.value"), "numCtl steppers step the text decimal-exactly");
@@ -3436,7 +3451,7 @@ await test("bundle: float number inputs — tolerant parse, no mid-type rewrite"
 });
 
 await test("bundle: one number-field helper for every numeric input", () => {
-  const app = fs.readFileSync(new URL("../js/app.js", import.meta.url), "utf8");
+  const app = editorSource();
   // The helper exists once and owns the only parse-on-keystroke site.
   assert(app.includes("function bindNumField(input, { get, set, step, unit, tag,"),
     "bindNumField is defined");
@@ -3595,7 +3610,7 @@ await test("bundle: pin numbers — one toggle, placement follows the edge's lea
 await test("bundle: overlay 45-degree Fit bbox + Custom stretch ratio + title-bar image buttons", async () => {
   const html = fs.readFileSync(new URL("../index.html", import.meta.url), "utf8");
   const css = fs.readFileSync(new URL("../css/style.css", import.meta.url), "utf8");
-  const app = fs.readFileSync(new URL("../js/app.js", import.meta.url), "utf8");
+  const app = editorSource();
   const imgEl = svg => { const m = svg.match(/<image[^>]* x="([\d.-]+)" y="([\d.-]+)" width="([\d.-]+)" height="([\d.-]+)" preserveAspectRatio="([^"]*)"[^>]*transform="([^"]*)"/);
     return { x: +m[1], y: +m[2], w: +m[3], h: +m[4], par: m[5], transform: m[6] }; };
   const rotBBox = (cw, ch, deg) => { const r = deg * Math.PI / 180,
@@ -3699,7 +3714,7 @@ await test("bundle: overlay 45-degree Fit bbox + Custom stretch ratio + title-ba
 });
 
 await test("bundle: gap fields built once — one shared builder for all three sites", () => {
-  const app = fs.readFileSync(new URL("../js/app.js", import.meta.url), "utf8");
+  const app = editorSource();
   // One builder, defined once; the three hand-built copies are gone.
   assert.equal(app.split("function buildGapFields(").length - 1, 1,
     "buildGapFields is defined exactly once");
@@ -3738,7 +3753,7 @@ await test("bundle: gap fields built once — one shared builder for all three s
 });
 
 await test("bundle: gap control — combined cluster, steppers on the unit, label in the number column", () => {
-  const app = fs.readFileSync(new URL("../js/app.js", import.meta.url), "utf8");
+  const app = editorSource();
   const css = fs.readFileSync(new URL("../css/style.css", import.meta.url), "utf8");
   // ONE combined .segCtl cluster from the single builder:
   // [rows numCtl | "+" divider cell | mm numCtl].
@@ -3782,7 +3797,7 @@ await test("bundle: gap control — combined cluster, steppers on the unit, labe
 });
 
 await test("bundle: one confirm-dialog builder for both modals", () => {
-  const app = fs.readFileSync(new URL("../js/app.js", import.meta.url), "utf8");
+  const app = editorSource();
   // The modal DOM is constructed in exactly one place: showConfirm.
   assert.equal(app.split("function showConfirm(").length - 1, 1,
     "showConfirm defined once");
@@ -3818,7 +3833,7 @@ await test("bundle: one confirm-dialog builder for both modals", () => {
 
 
 await test("bundle: menus on the shared popup shell (colour, Download, theme)", () => {
-  const app = fs.readFileSync(new URL("../js/app.js", import.meta.url), "utf8");
+  const app = editorSource();
   const html = fs.readFileSync(new URL("../index.html", import.meta.url), "utf8");
   const css = fs.readFileSync(new URL("../css/style.css", import.meta.url), "utf8");
   // All three menus open through showPopup with a menuKey.
@@ -3864,7 +3879,7 @@ await test("bundle: menus on the shared popup shell (colour, Download, theme)", 
 });
 
 await test("bundle: one dropdown species — native selects, one focus treatment", () => {
-  const app = fs.readFileSync(new URL("../js/app.js", import.meta.url), "utf8");
+  const app = editorSource();
   const html = fs.readFileSync(new URL("../index.html", import.meta.url), "utf8");
   const css = fs.readFileSync(new URL("../css/style.css", import.meta.url), "utf8");
   // The rule: every plain-text choice dropdown in the panel is a
@@ -3901,7 +3916,7 @@ await test("bundle: one dropdown species — native selects, one focus treatment
 });
 
 await test("bundle: one on/off control — the .tog switch everywhere", () => {
-  const app = fs.readFileSync(new URL("../js/app.js", import.meta.url), "utf8");
+  const app = editorSource();
   const html = fs.readFileSync(new URL("../index.html", import.meta.url), "utf8");
   const css = fs.readFileSync(new URL("../css/style.css", import.meta.url), "utf8");
   // No native checkbox remains as an on/off control anywhere.
@@ -3959,7 +3974,7 @@ await test("bundle: one on/off control — the .tog switch everywhere", () => {
 
 
 await test("bundle: one button base — the .btn base + two size variants", () => {
-  const app = fs.readFileSync(new URL("../js/app.js", import.meta.url), "utf8");
+  const app = editorSource();
   const html = fs.readFileSync(new URL("../index.html", import.meta.url), "utf8");
   const css = fs.readFileSync(new URL("../css/style.css", import.meta.url), "utf8");
   // The one base + exactly two size variants, defined once.
@@ -4270,7 +4285,7 @@ await test("item 9: block popup shrunk to its content minimum (330px)", () => {
 });
 
 await test("item A: per-side direction — sideDir model, legacy migration, chart untouched", async () => {
-  const js = fs.readFileSync(new URL("../js/app.js", import.meta.url), "utf8");
+  const js = editorSource();
   const css = fs.readFileSync(new URL("../css/style.css", import.meta.url), "utf8");
   // The retired model's helpers stay as the MIGRATION vocabulary:
   // the old package defaults decide what a pre-sideDir state with
@@ -4388,7 +4403,7 @@ await test("item A: per-side direction — sideDir model, legacy migration, char
 });
 
 await test("side-group folding: viewer-preference state, chevron header, codec/chart exclusion", () => {
-  const js = fs.readFileSync(new URL("../js/app.js", import.meta.url), "utf8");
+  const js = editorSource();
   const css = fs.readFileSync(new URL("../css/style.css", import.meta.url), "utf8");
   const codec = fs.readFileSync(new URL("../js/codec.js", import.meta.url), "utf8");
   const format = fs.readFileSync(new URL("../js/format.js", import.meta.url), "utf8");
@@ -4426,7 +4441,7 @@ await test("side-group folding: viewer-preference state, chevron header, codec/c
 });
 
 await test("item B: cross-side pin drag (unequal split via sideOrder, gaps travel with the pin)", () => {
-  const js = fs.readFileSync(new URL("../js/app.js", import.meta.url), "utf8");
+  const js = editorSource();
   // Model: a COMPLETE sideOrder override now wins on a default-split
   // package too — that is what lets a cross-side drag keep an
   // unequal split. DIP-14 with pin 14 moved into the Left side:
@@ -4493,7 +4508,7 @@ await test("item B: cross-side pin drag (unequal split via sideOrder, gaps trave
 await test("bundle: Library panel on the shared popup shell, viewport-clamped (Phase 2)", () => {
   const html = fs.readFileSync(new URL("../index.html", import.meta.url), "utf8");
   const css = fs.readFileSync(new URL("../css/style.css", import.meta.url), "utf8");
-  const js = fs.readFileSync(new URL("../js/app.js", import.meta.url), "utf8");
+  const js = editorSource();
   // Root cause (carried from the old Examples menu): a static element
   // positioned at right:0 of the #examples span landed off-screen on
   // a phone. The Library panel is built through the shell instead.
@@ -4536,7 +4551,7 @@ await test("bundle: Library panel on the shared popup shell, viewport-clamped (P
 await test("bundle: unified nav — U3 centred stacked brand + U4 overlay menu on phone", () => {
   const css = fs.readFileSync(new URL("../css/style.css", import.meta.url), "utf8");
   const html = fs.readFileSync(new URL("../index.html", import.meta.url), "utf8");
-  const app = fs.readFileSync(new URL("../js/app.js", import.meta.url), "utf8");
+  const app = editorSource();
   // Approved prototypes (Mingjie 2026-12-23): ONE element order at
   // every width and mode (brand -> titleSpec -> actions, the DOM
   // order); narrow shows the U3 stacked brand (PINOUT over Atlas,
@@ -4638,7 +4653,7 @@ await test("bundle: unified nav — U3 centred stacked brand + U4 overlay menu o
 await test("item E: overlay control refinements — shared row spacing, Centre in Move row, slider steppers", () => {
   const html = fs.readFileSync(new URL("../index.html", import.meta.url), "utf8");
   const css = fs.readFileSync(new URL("../css/style.css", import.meta.url), "utf8");
-  const app = fs.readFileSync(new URL("../js/app.js", import.meta.url), "utf8");
+  const app = editorSource();
   const imgSec = html.slice(html.indexOf('stepTitle">Image Overlay'),
     html.indexOf('stepTitle">Function Sets'));
   const summary = imgSec.slice(0, imgSec.indexOf("</summary>"));
@@ -4684,7 +4699,7 @@ await test("item E: overlay control refinements — shared row spacing, Centre i
 await test("bundle: overlay opacity control set + Move-row cleanup (Mingjie 2026-12-23)", () => {
   const html = fs.readFileSync(new URL("../index.html", import.meta.url), "utf8");
   const css = fs.readFileSync(new URL("../css/style.css", import.meta.url), "utf8");
-  const app = fs.readFileSync(new URL("../js/app.js", import.meta.url), "utf8");
+  const app = editorSource();
   const imgSec = html.slice(html.indexOf('stepTitle">Image Overlay'),
     html.indexOf('stepTitle">Function Sets'));
   // 1. Opacity has the SAME control set as Scale / Stretch Y:
@@ -4723,9 +4738,9 @@ await test("bundle: overlay opacity control set + Move-row cleanup (Mingjie 2026
 });
 
 await test("bundle: unify-move — one Pins-editor row-move model for every package", () => {
-  const data = fs.readFileSync(new URL("../js/data.js", import.meta.url), "utf8");
+  const data = fs.readFileSync(new URL("../js/model.js", import.meta.url), "utf8");
   const render = fs.readFileSync(new URL("../js/render.js", import.meta.url), "utf8");
-  const app = fs.readFileSync(new URL("../js/app.js", import.meta.url), "utf8");
+  const app = editorSource();
   const css = fs.readFileSync(new URL("../css/style.css", import.meta.url), "utf8");
   // One side model: quadSides is the single perimeter derivation,
   // chartSides routes quad packages to it and honours a complete
@@ -4880,14 +4895,14 @@ await test("bundle: empty-pin cleanup — beyond-count pins dropped only when em
   // Editor side: resizePins (the package-switch / count-change
   // funnel) applies the same rule, so the drop holds live in the
   // editor, not only on load/save.
-  const app = fs.readFileSync(new URL("../js/app.js", import.meta.url), "utf8");
+  const app = editorSource();
   const rz = app.slice(app.indexOf("function resizePins"), app.indexOf("const snapPins"));
   assert(rz.includes("pinHasContent(p)") && rz.includes("p.n <= count"),
     "resizePins drops beyond-count empty pins on a switch");
 });
 
 await test("bundle: pins header icons — sort toggle (123 / Sides) + Remap/EP icon toggles", () => {
-  const app = fs.readFileSync(new URL("../js/app.js", import.meta.url), "utf8");
+  const app = editorSource();
   const html = fs.readFileSync(new URL("../index.html", import.meta.url), "utf8");
   const css = fs.readFileSync(new URL("../css/style.css", import.meta.url), "utf8");
   // --- the sort toggle: one pill, glyph + the current order's mark.
@@ -4977,7 +4992,7 @@ await test("bundle: pins header icons — sort toggle (123 / Sides) + Remap/EP i
 });
 
 await test("bundle: mobile popups — ears pointer-only, actions in the one popup, strict centring, 350 floor", () => {
-  const app = fs.readFileSync(new URL("../js/app.js", import.meta.url), "utf8");
+  const app = editorSource();
   const css = fs.readFileSync(new URL("../css/style.css", import.meta.url), "utf8");
   // A. Root cause: the hover:none rule forced EVERY badge's ears
   // to display:flex permanently on any phone (present since before
@@ -5178,7 +5193,7 @@ await test("unification completion: headers rotate like every other part (2026-1
   // pose every existing header file/link renders), and the
   // degree list shows for it. The two carve-outs are gone.
   const dataSrc = fs.readFileSync(new URL("../js/data.js", import.meta.url), "utf8");
-  const appSrc = fs.readFileSync(new URL("../js/app.js", import.meta.url), "utf8");
+  const appSrc = editorSource();
   assert(!dataSrc.includes("if (pkg?.header) return { steps: 0"),
     "orientOf no longer fixes headers at k = 0");
   assert(!appSrc.includes("degSel.hidden = !!pkg?.header"),
@@ -5609,7 +5624,7 @@ await test("quad default (Mingjie ruling): all four sides, straight leaders; pin
 });
 
 await test("rollout: degree control is the native select; marking terminology sweep", () => {
-  const app = fs.readFileSync(new URL("../js/app.js", import.meta.url), "utf8");
+  const app = editorSource();
   const html = fs.readFileSync(new URL("../index.html", import.meta.url), "utf8");
   // The degree list: one native select, options built per class
   // (8 x 45° for quads, 4 x 90° otherwise); no Rotate button and
@@ -5626,7 +5641,7 @@ await test("rollout: degree control is the native select; marking terminology sw
   // Terminology (amendment 4): the word is "marking" in every
   // shipped string and doc — the format identifiers (silkRot,
   // silkFs, silkRotate id) keep their frozen names by design.
-  const files = ["js/app.js", "js/data.js", "js/format.js", "js/render.js", "js/codec.js",
+  const files = ["js/app.js", ...EDITOR_FILES.slice(1).map(f => "js/" + f), "js/data.js", "js/model.js", "js/format.js", "js/render.js", "js/codec.js",
     "css/style.css", "index.html", "README.md", "docs/data-format.md", "docs/pinout-atlas-v1.schema.json"];
   for (const f of files) {
     const src = fs.readFileSync(new URL("../" + f, import.meta.url), "utf8");
@@ -5636,7 +5651,7 @@ await test("rollout: degree control is the native select; marking terminology sw
 
 await test("bundle: share redesign — nav Import, 3+3 grid, submission guide link, capped message bar, ctlMax 448, full-res link choice", async () => {
   const html = fs.readFileSync(new URL("../index.html", import.meta.url), "utf8");
-  const js = fs.readFileSync(new URL("../js/app.js", import.meta.url), "utf8");
+  const js = editorSource();
   const css = fs.readFileSync(new URL("../css/style.css", import.meta.url), "utf8");
   // Import: the Open JSON button + file input live in the nav,
   // between + New and Library (a direct .navRight child, so it
@@ -5761,7 +5776,7 @@ await test("bundle: pinBuilder top padding removed, first-row badge ears flip do
 await test("pin numbers: one Layout toggle, the segmented control is gone (Mingjie 2026-12-24)", () => {
   const html = fs.readFileSync(new URL("../index.html", import.meta.url), "utf8");
   const css = fs.readFileSync(new URL("../css/style.css", import.meta.url), "utf8");
-  const app = fs.readFileSync(new URL("../js/app.js", import.meta.url), "utf8");
+  const app = editorSource();
   // The four-style segmented control (shipped 2026-12-23 as
   // bb75c13) is replaced by ONE show/hide switch in the Layout
   // diagram, in the same .tog construction as Package / Legend /
@@ -5783,7 +5798,7 @@ await test("pin numbers: one Layout toggle, the segmented control is gone (Mingj
 });
 
 await test("bundle: unified side model — one four-side assignment for every package (2026-12-24)", async () => {
-  const app = fs.readFileSync(new URL("../js/app.js", import.meta.url), "utf8");
+  const app = editorSource();
   const html = fs.readFileSync(new URL("../index.html", import.meta.url), "utf8");
   // (1) physicalBands is TOTAL: every library part and every
   // catalogue package has a four-side assignment placing each
@@ -5974,7 +5989,7 @@ await test("bundle: unified side model — one four-side assignment for every pa
 });
 
 await test("bundle: duplication audit #14 — one state→DOM sync mechanism (syncCtl)", () => {
-  const app = fs.readFileSync(new URL("../js/app.js", import.meta.url), "utf8");
+  const app = editorSource();
   // The mechanism exists exactly once.
   assert.equal(app.split("function syncCtl(el, spec)").length - 1, 1,
     "syncCtl is defined once");

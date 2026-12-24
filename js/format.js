@@ -6,7 +6,8 @@
 // compatibility shim is migrateLegacyState(), used once to rescue a
 // pre-cleanup localStorage draft so work in progress is not lost; it
 // is not a file/link format and can be deleted next release.
-import { PACKAGES, DEFAULT_SETS, DEFAULT_SET_COLORS, fallbackSet, LEAD_COLORS, PKG_COLORS, MARKING_COLORS, pkgById, epOf, pitchMmOf, pkgPinCount, pinHasContent, gapKFor, defaultRightOrder } from "./data.js";
+import { PACKAGES, DEFAULT_SETS, DEFAULT_SET_COLORS, fallbackSet, LEAD_COLORS, PKG_COLORS, MARKING_COLORS, pkgById, epOf, pkgPinCount, pinHasContent } from "./data.js";
+import { pitchMmOf, gapKFor, defaultRightOrder } from "./model.js";
 import { THEMES } from "./themes.js";
 
 // subtitleGap appended (wire order in codec spacing6 is the first six;

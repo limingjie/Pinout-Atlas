@@ -1,0 +1,733 @@
+// Package section: taxonomy, library browser, custom-package
+// and header field sync (repo-structure Phase 2, split from app.js).
+import { CP_FAMILY, PACKAGES, blankPart, pinHasContent, pkgById } from "../data.js";
+import { CUSTOM_AUTO_KEYS, CUSTOM_PKG_TYPES, canonicalizeState, fmtNum, headerPreset, parseJsonV1 } from "../format.js";
+import { $, bindNumField, currentEp, history, load, migrateOrientLW, prevPkg, render, restoring, setPrevPkg, setState, state, syncColorZones, syncCtl, syncEpControls, view } from "../app.js";
+import { closePopup, popupEl, showConfirm, showPopup } from "./popups.js";
+import { buildPins, caret } from "./pins.js";
+import { syncImgFields } from "./image.js";
+import { growSpec, growText, syncLayoutChart } from "./layout.js";
+import { download } from "./files.js";
+
+export let hdrCustomMode = false; // editor-only: header shows the Custom fields
+  // ([1|2] x [N] count) vs the fixed-variant fields (Pitch/Lead only);
+  // set by the Package dropdown choice, derived on load from whether
+  // rows x positions matches a named HDR variant. Never saved.
+function resizePins(count) {
+  const gnd = state.pins.find(p => p.n === 0);
+  let pins = state.pins.filter(p => p.n !== 0);
+  while (pins.length < count) pins.push({ n: pins.length + 1, rows: [[]] });
+  // Keep extra pins WITH content greyed out, in case the user
+  // reverts to a bigger package; drop beyond-count pins with no
+  // content — empty strays must not ghost the editor (the same
+  // empty-pin rule canonicalizeState enforces on load/save).
+  pins.forEach((p, i) => p.n = i + 1);
+  pins = pins.filter(p => p.n <= count || pinHasContent(p));
+  state.pins = gnd ? [...pins, gnd] : pins;
+}
+// CP_FAMILY (the Custom Auto derivation constants) is imported
+// from data.js: it is derived there from the catalogue's reference
+// part per type (duplication audit #11) — never restate it here.
+const snapPins = (n, type) => ["QFN","QFP"].includes(type)
+  ? Math.max(8, Math.round(n / 4) * 4) : Math.max(4, Math.round(n / 2) * 2);
+function cpAutoValues() { // one-direction derivation, no reverse-solving
+  const c = state.pkgCustom, f = CP_FAMILY[c.type || "SOIC"];
+  const quad = ["QFN","QFP"].includes(c.type);
+  const per = quad ? Math.ceil(c.pins / 4) : Math.ceil(c.pins / 2);
+  const pitch = (c.auto || []).includes("pitch") ? f.pitch : c.pitch;
+  const lead = (c.auto || []).includes("lead") ? f.lead : c.lead;
+  const rowLen = (per - 1) * pitch + lead;
+  const auto = { pitch: f.pitch, lead: f.lead, bodyW: f.bodyW, span: f.span,
+    bodyL: Math.round((rowLen + 2 * f.margin) * 10) / 10 };
+  if (quad) { auto.bodyL = auto.bodyW = Math.max(f.bodyW, auto.bodyL);
+    auto.span = c.type === "QFP" ? auto.bodyW + 2 : auto.bodyW; }
+  return { auto, rowLen };
+}
+export function cpAuto() {
+  const c = state.pkgCustom, { auto, rowLen } = cpAutoValues();
+  c.auto = c.auto || ["bodyW","bodyL","span"];
+  const isImg = c.type === "IMG";
+  // Image type: only Pitch DERIVES. The other Auto keys fall back
+  // to the family defaults (Length = the 70 mm board default, not
+  // the row-length formula) — that is what Reset All to Auto
+  // restores; typing in a field removes its key, as everywhere else.
+  for (const k of c.auto) if (k in auto)
+    c[k] = isImg && k === "bodyL" ? CP_FAMILY.IMG.bodyL : auto[k];
+  $("cpWarn").textContent = !isImg && c.bodyL < rowLen
+    ? `⚠ Body shorter than lead row (needs ≥ ${rowLen.toFixed(2)} mm)` : "";
+  document.querySelectorAll("[data-auto-key]").forEach(b => {
+    const k = b.dataset.autoKey, on = c.auto.includes(k);
+    b.querySelector(".swTxt").textContent = on ? "Auto" : "Manual";
+    syncCtl(b, { on, cls: null, aria: "checked",
+      disabled: isImg && k !== "pitch",
+      tip: on ? `${k} derived automatically — click for Manual`
+        : `Auto would be ${auto[k]} mm — click to use Auto` });
+  });
+}
+export function syncCustomPkg() {
+  const custom = state.pkg === "Custom";
+  // Convert a stale pkgCustom shape BEFORE deciding which field group
+  // shows: after leaving a Header custom, pkgCustom.type is still "HDR",
+  // and computing isHdr from it hid the standard fields forever and
+  // skipped this conversion (the early return below).
+  if (custom && state.pkgCustom) {
+    // DFN -> QFN shape, deliberately: DFN/WSON presets were typed
+    // "QFN" until the 2026-12-23 family split, so a custom seeded
+    // from one always took the QFN shape; CUSTOM_PKG_TYPES (the
+    // codec vocabulary) has no DFN, so the shape stays QFN.
+    const shape = ({DIP:"DIP",QFN:"QFN",DFN:"QFN",SOT:"SOT",LQFP:"QFP",TQFP:"QFP",Header:"HDR",Image:"IMG"})[engineType()] || "SOIC";
+    if (state.pkgCustom.type !== shape) {
+      state.pkgCustom.type = shape;
+      const f = CP_FAMILY[shape];
+      state.pkgCustom.pitch = f.pitch; state.pkgCustom.lead = f.lead;
+      state.pkgCustom.auto = [...CUSTOM_AUTO_KEYS];
+      if (shape === "IMG") {
+        // Switching TO Image: Length/Width become the board's real
+        // size in mm (fresh defaults), only Pitch stays derivable.
+        // The body defaults to Transparent (the photo is the body)
+        // when no package colour was explicitly picked.
+        state.pkgCustom.bodyW = f.bodyW; state.pkgCustom.bodyL = f.bodyL;
+        state.pkgCustom.span = f.span;
+        state.pkgCustom.auto = ["pitch"];
+        if (!state.style?.pkgColor || state.style.pkgColor === "Black") {
+          state.style = state.style || {};
+          state.style.pkgColor = "Transparent";
+        }
+      }
+      state.pkgCustom.pins = snapPins(state.pkgCustom.pins, shape);
+      resizePins(state.pkgCustom.pins);
+    }
+  }
+  const isHdr = custom && state.pkgCustom?.type === "HDR";
+  // USB selected (Connector branch): no geometry designed yet, so
+  // the field groups hide — the row is the only thing that changed.
+  syncCtl($("customPkg"), { hidden: !custom || isHdr || usbActive() });
+  // "Auto" (Reset All to Auto) title-bar button: shown exactly
+  // when the grouped Custom fields are (never for catalogue
+  // packages or headers).
+  $("pkgAutoWrap").style.display = custom && !isHdr ? "" : "none";
+  if (isHdr) return;
+  if (custom) {
+    if (!state.pkgCustom) { // seed from the package being customized, pin 0 excluded
+      const p = pkgById(prevPkg || "SOP-8"), _n = s => parseFloat(String(s).match(/[\d.]+/)?.[0] || 0);
+      const nums = String(p.body).match(/[\d.]+/g).map(Number);
+      const seedType = ({DIP:"DIP",QFN:"QFN",DFN:"QFN",SOT:"SOT",LQFP:"QFP",TQFP:"QFP",Header:"HDR",Image:"IMG"})[engineType()] || "SOIC";
+      if (seedType === "IMG" &&
+          (!state.style?.pkgColor || state.style.pkgColor === "Black")) {
+        // Image seed: body Transparent by default (photo = body).
+        state.style = state.style || {};
+        state.style.pkgColor = "Transparent";
+      }
+      state.pkgCustom = seedType === "IMG"
+        ? { pins: p.pins, type: "IMG",
+            bodyW: CP_FAMILY.IMG.bodyW, bodyL: CP_FAMILY.IMG.bodyL,
+            span: CP_FAMILY.IMG.span, pitch: CP_FAMILY.IMG.pitch,
+            lead: CP_FAMILY.IMG.lead, auto: ["pitch"] }
+        : { pins: p.pins, type: seedType,
+            bodyW: nums[0], bodyL: nums[1] || nums[0], span: _n(p.span) || nums[0],
+            pitch: _n(p.pitch), lead: _n(p.lead), auto: [] };
+    }
+    if (state.pins.filter(x => x.n !== 0).length < state.pkgCustom.pins)
+      resizePins(state.pkgCustom.pins);
+    cpAuto();
+    // Never rewrite the field the user is typing in: putting the
+    // model value back mid-type ate the decimal point ("2." -> "2")
+    // and jumped the caret, mangling 2.54 into 254. The focused
+    // field keeps the user's text; it is resynced on commit
+    // (change) or by any later sync once focus has left —
+    // syncCtl's guardFocus facet is that guard, shared by every
+    // sync now (it used to be this function's private put()).
+    const put = (id, v) => syncCtl($(id),
+      { value: v, format: fmtNum, guardFocus: true });
+    put("cpPins", state.pkgCustom.pins);
+    $("cpPins").step = ["QFN","QFP"].includes(state.pkgCustom.type) ? 4 : 2;
+    $("cpPins").min = ["QFN","QFP"].includes(state.pkgCustom.type) ? 8 : 4;
+    put("cpBodyW", state.pkgCustom.bodyW);
+    put("cpBodyL", state.pkgCustom.bodyL);
+    put("cpSpan", state.pkgCustom.span);
+    put("cpPitch", state.pkgCustom.pitch);
+    put("cpLead", state.pkgCustom.lead);
+    syncImgFields(state.pkgCustom.type === "IMG");
+    // Switching to Image may have defaulted the package colour to
+    // Transparent above — refresh the colour zones to match.
+    syncColorZones();
+  }
+}
+/* Image type field state: Lead + Span are greyed out (disabled,
+   values ignored — there are no leads). Length/Width/Pitch stay
+   in mm for every type: for Image they are the board's real
+   dimensions, and pitch defines the pin row height (one scale).
+   Everything reverses for the IC types. */
+export let pkgBranch = "ics";   // "ics" | "image" | "connector"
+export let connKind = "header"; // "usb" | "header" | "socket"
+export let pkgFamily = "SOIC";  // a PACKAGES preset type
+const PKG_FAMILIES = [...new Set(PACKAGES.map(p => p.type))]
+  .sort((x, y) => x.localeCompare(y, undefined, { numeric: true }));
+export const engineType = () => pkgBranch === "image" ? "Image"
+  : pkgBranch === "connector" ? "Header" : pkgFamily;
+const usbActive = () => pkgBranch === "connector" && connKind === "usb";
+for (const [label, value] of [["ICs", "ics"], ["Image", "image"], ["Connector", "connector"]])
+  $("pkgType").add(new Option(label, value));
+export function fillMidSel() {
+  const sel = $("hdrKindSel"), lab = $("pkgKindLabel");
+  sel.innerHTML = "";
+  if (pkgBranch === "image") { sel.hidden = true; lab.hidden = true; }
+  else if (pkgBranch === "connector") {
+    lab.textContent = "Kind"; lab.hidden = false;
+    sel.setAttribute("aria-label", "Kind"); sel.dataset.tip = "Kind";
+    sel.hidden = false;
+    sel.add(new Option("USB", "usb"));
+    sel.add(new Option("Pin Header", "header"));
+    sel.add(new Option("Pin Socket", "socket"));
+    sel.value = connKind;
+  } else {
+    lab.textContent = "Family"; lab.hidden = false;
+    sel.setAttribute("aria-label", "Family"); sel.dataset.tip = "Family";
+    sel.hidden = false;
+    for (const f of PKG_FAMILIES) sel.add(new Option(f, f));
+    sel.value = pkgFamily;
+  }
+  $("pkgRow").classList.toggle("connMode", pkgBranch === "connector");
+  $("pkgRow").classList.toggle("midOff", pkgBranch === "image");
+}
+const HDR_VARIANTS = [[2,8],[1,8],[2,20],[1,6],[2,40]];
+export const HDR_VARIANT_KEYS = HDR_VARIANTS.map(([r, n]) => `${r}x${n}`);
+export function fillPkgVariants(keep) {
+  const sel = $("pkg");
+  sel.innerHTML = "";
+  if (pkgBranch === "image") {
+    // Image branch: geometry is always user-defined — Custom only.
+    sel.disabled = false;
+    sel.add(new Option("Custom…", "Custom"));
+    return;
+  }
+  if (pkgBranch === "connector") {
+    if (connKind === "usb") {
+      // USB: no package geometry designed yet — a disabled
+      // placeholder; the state, chart and preview stay untouched.
+      sel.add(new Option("Not designed yet", ""));
+      sel.disabled = true;
+      return;
+    }
+    sel.disabled = false;
+    for (const [r, n] of HDR_VARIANTS)
+      sel.add(new Option(`HDR-${r}x${n} (${r*n} pins)`, `HDR-${r}x${n}`));
+    sel.add(new Option("Custom…", "Custom"));
+    if (keep && [...sel.options].some(o => o.value === keep)) sel.value = keep;
+    else if (keep) sel.value = "Custom"; // non-variant size = Custom
+    return;
+  }
+  sel.disabled = false;
+  for (const p of PACKAGES.filter(p => p.type === pkgFamily).sort((x,y)=>x.id.localeCompare(y.id,undefined,{numeric:true})))
+    sel.add(new Option(`${p.id} (${p.pins} pins)`, p.id));
+  sel.add(new Option("Custom…", "Custom"));
+  if (keep && [...sel.options].some(o => o.value === keep)) sel.value = keep;
+}
+$("pkgType").addEventListener("change", e => {
+  pkgBranch = e.target.value;
+  fillMidSel();
+  fillPkgVariants();
+  // Landing on USB changes only the row (no package dispatch);
+  // the syncs just apply its field-group hiding.
+  if (usbActive()) { syncCustomPkg(); syncHeaderCfg(); }
+  else {
+    $("pkg").dispatchEvent(new Event("change"));
+    // A header seeded by the dispatch defaults to kind "header";
+    // apply the remembered connector Kind (Pin Socket) to it.
+    if (pkgBranch === "connector" && state.pkgCustom?.header &&
+        state.pkgCustom.header.kind !== connKind)
+      updateHeader({ kind: connKind });
+  }
+});
+let libraryEntries = [];
+export const fetchLibraryPart = async c => {
+  const r = await fetch(c.url);
+  if (!r.ok) throw new Error(`Could not load ${c.part} (${r.status})`);
+  return parseJsonV1(await r.text());
+};
+/* designJson of every state loaded from the library, untouched:
+   such a state holds nothing the library cannot give back, so
+   "+ New" treats it as "nothing to lose" (the role the retired
+   embedded EXAMPLE used to play for the landing state). */
+export const libraryJsons = new Set();
+const loadLibraryEntry = async c => {
+  try {
+    load(await fetchLibraryPart(c));
+    try { libraryJsons.add(designJson(state)); } catch {}
+    return true;
+  }
+  catch (e) { $("shareStep").open = true; $("status").textContent = e.message; return false; }
+};
+/* The library index: the dist build's catalogue.json when present,
+   else the committed library/index.json (local dev / branch-served
+   Pages). libraryReady resolves with the entries either way ([] when
+   both fetches fail) — first load awaits it to land on the LM358. */
+export const libraryReady = fetch("catalogue.json")
+  .then(r => { if (!r.ok) throw 0; return r.json(); })
+  .catch(() => fetch("library/index.json").then(r => r.json()))
+  .then(idx => { libraryEntries = idx; return idx; })
+  .catch(() => []);
+/* Browse Library: ONE library surface, opened from the nav Library
+   button — the plan's text tree (2026-12-23 library plan, Phase 2),
+   replacing both the flat Examples dropdown and the Share step's
+   separate Browse Library popup. Two groupings over the same
+   entries, switched by the two-icon toggle in the panel header and
+   remembered in localStorage:
+   - By category: category > vendor > family > part, the vendor
+     level shown ONLY under MCU and Dev Boards.
+   - By vendor: vendor > category > family > part.
+   The stored vendor value "generic" reads "Generic" inside the
+   category hierarchy and "Multi-vendor" in the vendor view, where
+   it sorts last (Mingjie's rule #6). Groups are collapsed by
+   default and carry part counts; searching filters the tree and
+   forces the matching branches open. A part row carries a Verified
+   tag iff its layer is "Verified" — Community parts are unmarked. */
+const LIB_CAT_LABELS = { mcu: "MCU", logic: "Logic",
+  analog: "Analog", board: "Dev Boards" };
+const LIB_VENDOR_LABELS = { wch: "WCH", st: "ST", espressif: "Espressif",
+  arduino: "Arduino", "raspberry-pi": "Raspberry Pi" };
+const LIB_FAM_LABELS = { ch32v003: "CH32V003", ch55x: "CH55x",
+  ch59x: "CH59x", stm32f1: "STM32F1", "74xx": "74xx", opamp: "OpAmp",
+  timer: "Timer", comparator: "Comparator", uno: "Uno", gpio: "GPIO",
+  pico: "Pico", esp32: "ESP32" };
+const libLabel = (map, key) => map[key] ||
+  key.replace(/(^|-)(\w)/g, (m, sep, ch) => (sep ? " " : "") + ch.toUpperCase());
+const libVendorLabel = (key, view) => key === "generic"
+  ? (view === "vendor" ? "Multi-vendor" : "Generic")
+  : libLabel(LIB_VENDOR_LABELS, key);
+const libNat = (a, b) => a.localeCompare(b, undefined,
+  { numeric: true, sensitivity: "base" });
+let libMode = "category";
+try {
+  const m = localStorage.getItem("libGroupBy");
+  if (m === "vendor" || m === "category") libMode = m;
+} catch {}
+const libOpen = new Set(); // open group paths; empty = all collapsed
+/* Group entries through a sequence of levels. A level maps an entry
+   to {key, label, sortLast?} or null — null skips the level for that
+   entry and groups it by the remaining levels at the same depth
+   (the vendor level under Logic/Analog, a collapsed board family). */
+function libGroup(entries, levels, path) {
+  if (!levels.length)
+    return entries.map(c => ({ entry: c, label: c.part, count: 1 }))
+      .sort((a, b) => libNat(a.label, b.label));
+  const [fn, ...rest] = levels;
+  const buckets = new Map(); const skipped = [];
+  for (const c of entries) {
+    const g = fn(c);
+    if (!g) { skipped.push(c); continue; }
+    if (!buckets.has(g.key))
+      buckets.set(g.key, { label: g.label, sortLast: !!g.sortLast, items: [] });
+    buckets.get(g.key).items.push(c);
+  }
+  const nodes = [...buckets.entries()].map(([key, b]) => {
+    const kids = libGroup(b.items, rest, `${path}/${key}`);
+    return { label: b.label, sortLast: b.sortLast, key: `${path}/${key}`,
+      count: kids.reduce((n, k) => n + k.count, 0), children: kids };
+  });
+  if (skipped.length) nodes.push(...libGroup(skipped, rest, path));
+  return nodes.sort((a, b) =>
+    (a.sortLast ? 1 : 0) - (b.sortLast ? 1 : 0) || libNat(a.label, b.label));
+}
+function libTree(entries, mode) {
+  // A Dev Boards family holding a single part (within its vendor)
+  // collapses: the part lists directly under the family node's
+  // parent instead of under a one-item family node.
+  const famCount = new Map();
+  for (const c of entries) {
+    const k = `${c.category}|${c.vendor}|${c.family || ""}`;
+    famCount.set(k, (famCount.get(k) || 0) + 1);
+  }
+  const famLevel = c => (c.category === "board" &&
+    famCount.get(`${c.category}|${c.vendor}|${c.family || ""}`) === 1)
+    ? null
+    : { key: "f:" + (c.family || ""), label: libLabel(LIB_FAM_LABELS, c.family || "") };
+  const catLevel = c => ({ key: "c:" + (c.category || ""),
+    label: libLabel(LIB_CAT_LABELS, c.category || "") });
+  if (mode === "vendor") return libGroup(entries, [
+    c => ({ key: "v:" + (c.vendor || ""),
+      label: libVendorLabel(c.vendor || "", "vendor"),
+      sortLast: (c.vendor || "") === "generic" }),
+    catLevel, famLevel,
+  ], mode);
+  return libGroup(entries, [
+    catLevel,
+    c => (c.category === "mcu" || c.category === "board")
+      ? { key: "v:" + (c.vendor || ""),
+          label: libVendorLabel(c.vendor || "", "category") }
+      : null,
+    famLevel,
+  ], mode);
+}
+const libHay = c => [c.part, c.pkg, c.layer || "", c.spec || "",
+  c.category || "", libLabel(LIB_CAT_LABELS, c.category || ""),
+  c.vendor || "", libVendorLabel(c.vendor || "", "category"),
+  libVendorLabel(c.vendor || "", "vendor"),
+  c.family || "", libLabel(LIB_FAM_LABELS, c.family || "")]
+  .join(" ").toLowerCase();
+const LIB_MODE_ICONS = {
+  category: '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 3 9 5-9 5-9-5 9-5Z"/><path d="m3 13 9 5 9-5"/></svg>',
+  vendor: '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.6 13.4 13.4 20.6a2 2 0 0 1-2.8 0L3.4 13.4A2 2 0 0 1 3 12V4a1 1 0 0 1 1-1h8a2 2 0 0 1 1.4.6l7.2 7.2a2 2 0 0 1 0 2.6Z"/><circle cx="8" cy="8" r="1.5" fill="currentColor" stroke="none"/></svg>',
+};
+/* Library panel: built fresh from libraryEntries on every open,
+   through the shared popup shell like Download/theme/colour
+   (menuKey "library", right-aligned to the button, live anchor,
+   repositions on scroll, Esc closes). */
+export const examplesBtn = $("examplesBtn");
+function openLibraryPanel() {
+  // Anchor is the #examples span, not the button: the old Examples
+  // menu was positioned from the span, whose right edge is fractional
+  // (1293.8px at 1440 wide) — anchoring to the button would shift
+  // the panel 0.2px and re-rasterise every entry's text. From the
+  // narrow nav overlay the span sits inside that popup, which the
+  // shell closes (restoring the span into the hidden header row)
+  // before positioning, so fall back to the menu button — the
+  // fallback never triggers on wide.
+  const anchor = popupEl?.contains($("examples")) ? $("navMenuBtn") : $("examples");
+  showPopup(anchor, pop => {
+    pop.classList.add("libraryPopup");
+    pop.setAttribute("role", "dialog");
+    pop.setAttribute("aria-label", "Browse Library");
+    const head = document.createElement("div"); head.className = "libHead";
+    const q = document.createElement("input");
+    q.type = "search"; q.placeholder = "Search part, package, vendor\u2026";
+    q.setAttribute("aria-label", "Search library");
+    const modes = document.createElement("div"); modes.className = "libModes";
+    modes.setAttribute("role", "group");
+    modes.setAttribute("aria-label", "Group library by");
+    const modeBtns = {};
+    for (const [mode, label] of [["category", "By category"], ["vendor", "By vendor"]]) {
+      const b = document.createElement("button"); b.type = "button";
+      b.className = "libModeBtn";
+      b.innerHTML = LIB_MODE_ICONS[mode];
+      b.title = label; b.setAttribute("aria-label", label);
+      b.addEventListener("click", () => {
+        if (libMode === mode) return;
+        libMode = mode;
+        try { localStorage.setItem("libGroupBy", mode); } catch {}
+        paint();
+      });
+      modeBtns[mode] = b; modes.appendChild(b);
+    }
+    head.append(q, modes);
+    const list = document.createElement("div"); list.className = "libBrowse";
+    const partBtn = (c, depth) => {
+      const b = document.createElement("button"); b.type = "button";
+      b.className = "libPart";
+      b.style.paddingLeft = (9 + depth * 14) + "px";
+      b.textContent = `${c.part} \u00b7 ${c.pkg}` +
+        (c.layer === "Verified" ? " \u00b7 Verified" : "");
+      b.addEventListener("click", () => { closePopup(); loadLibraryEntry(c); });
+      return b;
+    };
+    const renderNodes = (nodes, depth, forceOpen) => {
+      for (const n of nodes) {
+        if (n.entry) { list.appendChild(partBtn(n.entry, depth)); continue; }
+        const open = forceOpen || libOpen.has(n.key);
+        const head2 = document.createElement("button"); head2.type = "button";
+        head2.className = "libGroup";
+        head2.style.paddingLeft = (9 + depth * 14) + "px";
+        head2.setAttribute("aria-expanded", String(open));
+        const caret = document.createElement("span");
+        caret.textContent = open ? "\u25be " : "\u25b8 ";
+        const lab = document.createElement("span"); lab.textContent = n.label;
+        const cnt = document.createElement("span");
+        cnt.className = "libCount"; cnt.textContent = n.count;
+        head2.append(caret, lab, cnt);
+        head2.addEventListener("click", () => {
+          open ? libOpen.delete(n.key) : libOpen.add(n.key); paint();
+        });
+        list.appendChild(head2);
+        if (open) renderNodes(n.children, depth + 1, forceOpen);
+      }
+    };
+    const paint = () => {
+      for (const [mode, b] of Object.entries(modeBtns))
+        b.setAttribute("aria-pressed", String(mode === libMode));
+      list.innerHTML = "";
+      if (!libraryEntries.length) {
+        const none = document.createElement("div"); none.className = "muted";
+        none.textContent = "Library is still loading\u2026";
+        list.appendChild(none); return;
+      }
+      const needle = q.value.trim().toLowerCase();
+      const entries = needle
+        ? libraryEntries.filter(c => libHay(c).includes(needle))
+        : libraryEntries;
+      if (!entries.length) {
+        const none = document.createElement("div"); none.className = "muted";
+        none.textContent = "No matches."; list.appendChild(none); return;
+      }
+      renderNodes(libTree(entries, libMode), 0, !!needle);
+    };
+    q.addEventListener("input", paint);
+    q.addEventListener("keydown", ev => {
+      ev.stopPropagation();
+      if (ev.key === "Escape") closePopup();
+      if (ev.key === "Enter") list.querySelector("button.libPart")?.click();
+    });
+    pop.append(head, list); paint();
+  }, {
+    menuKey: "library", align: "right", liveAnchor: true, gap: 6,
+    scroll: "move", globalEsc: true,
+    isAnchorTarget: t => examplesBtn.contains(t),
+    onClose: () => examplesBtn.setAttribute("aria-expanded", "false"),
+  });
+  examplesBtn.setAttribute("aria-expanded", "true");
+}
+
+/* External URLs always open in a new tab (never lose the editor). */
+document.addEventListener("click", e => {
+  const a = e.target.closest?.("a[href]");
+  if (!a) return;
+  try {
+    const u = new URL(a.href, location.href);
+    if (/^https?:$/.test(u.protocol) && u.origin !== location.origin) {
+      a.target = "_blank"; a.rel = "noopener noreferrer";
+    }
+  } catch {}
+}, true);
+/* "+ New": start a completely new design from the blank state
+   (blankPart("SOP-16") — unnamed, no functions, default sets). When
+   the current draft holds work, ask first with the site modal: load()
+   resets the Undo history, so a replaced draft cannot be restored —
+   the modal says so. The untouched blank state — and any library
+   part loaded untouched — counts as "nothing to lose" and skips
+   the question. */
+export const designJson = s => {
+  const c = canonicalizeState(structuredClone(s)); delete c.view;
+  return JSON.stringify(c);
+};
+function startNew() {
+  load(blankPart("SOP-16"));
+  const step = $("part").closest("details.step");
+  if (step) step.open = true;
+  $("part").focus();
+}
+function openNewConfirm() {
+  showConfirm({
+    title: "Start a new pinout?",
+    body: "Your current draft will be replaced by a blank design. " +
+      "It can't be brought back with Undo — copy the share link or download " +
+      "the JSON first if you want to keep it.",
+    confirmLabel: "Start New",
+    returnFocus: $("newBtn"),
+    onConfirm: close => { close(); startNew(); }
+  });
+}
+$("newBtn").addEventListener("click", () => {
+  let cur = null;
+  try { cur = designJson(state); } catch {}
+  if (cur === designJson(blankPart("SOP-16")) || libraryJsons.has(cur))
+    startNew();
+  else openNewConfirm();
+});
+examplesBtn.addEventListener("click", e => {
+  e.stopPropagation();
+  if (popupEl?._menuKey === "library") closePopup();
+  else openLibraryPanel();
+});
+$("part").addEventListener("input", e => { state.part = e.target.value; render(); });
+$("subtitle").addEventListener("input", e => {
+  state.subtitle = e.target.value; syncLayoutChart(); render(); });
+export function growMarking() { growText($("marking")); }
+$("silkRotate").addEventListener("click", () => {
+  const rot = ((state.style?.silkRot ?? 90) + 90) % 360;
+  state.style = { ...(state.style || {}), silkRot: rot };
+  $("silkRotate").setAttribute("aria-label", `Rotate marking text (${rot}°)`);
+  $("silkRotate").querySelector("svg").style.transform = `rotate(${rot}deg)`;
+  render();
+});
+$("marking").addEventListener("input", e => {
+  growMarking();
+  state.marking = e.target.value.split(/[\n/]/).map(s => s.trim()).filter(Boolean);
+  state.logo = ""; render(); });
+$("spec").addEventListener("input", e => { growSpec(); state.spec = e.target.value; render(); });
+$("pkg").addEventListener("change", e => {
+  setPrevPkg(state.pkg);
+  const hdrMatch = /^HDR-([12])x(\d+)$/.exec(e.target.value);
+  if (hdrMatch || (engineType() === "Header" && e.target.value === "Custom")) {
+    hdrCustomMode = !hdrMatch; // named variant = fixed fields, Custom = count fields
+    const rows = hdrMatch ? +hdrMatch[1] : state.pkgCustom?.header?.rows || 2;
+    const positions = hdrMatch ? +hdrMatch[2] : state.pkgCustom?.header?.positions || 8;
+    const pitch = state.pkgCustom?.header?.pitch || 2.54;
+    state.pkg = "Custom";
+    state.pkgCustom = { pins: rows * positions, type: "HDR", auto: [],
+      bodyW: rows * pitch, bodyL: positions * pitch, span: rows * pitch,
+      pitch, lead: headerPreset(pitch).head,
+      header: { ...(state.pkgCustom?.header || {}), rows, positions, pitch } };
+    state.ep = false;
+    setState(canonicalizeState(state)); // fills header preset dimensions
+    resizePins(rows * positions);
+    syncCustomPkg(); syncHeaderCfg(); syncEpControls(); buildPins(); render();
+    return;
+  }
+  state.pkg = e.target.value;
+  // Switching to a package with no EP and no Pin 0 data clears the
+  // flag; canonicalizeState enforces the same on save/share.
+  if (state.ep && !currentEp() && !state.pins.some(p => p.n === 0)) state.ep = false;
+  if (state.pkg !== "Custom") resizePins(pkgById(state.pkg).pins);
+  syncCustomPkg(); syncHeaderCfg(); syncEpControls(); buildPins(); render();
+});
+export function classifyPkg() {
+  // Package taxonomy (2026-12-23): classify the loaded state into
+  // a branch — IMG custom -> Image; HDR custom -> Connector (Kind
+  // from the saved header kind); anything else -> ICs with the
+  // preset's family (a Custom keeps the family its shape came
+  // from: the QFP shape serves both QFP families, filed under
+  // LQFP — the shape, not the family, drives its geometry).
+  if (state.pkg === "Custom" && state.pkgCustom?.type === "IMG") pkgBranch = "image";
+  else if (state.pkg === "Custom" && state.pkgCustom?.type === "HDR") {
+    pkgBranch = "connector";
+    connKind = state.pkgCustom.header?.kind === "socket" ? "socket" : "header";
+  } else {
+    pkgBranch = "ics";
+    pkgFamily = state.pkg !== "Custom" ? pkgById(state.pkg).type
+      : ({ SOIC: "SOIC", DIP: "DIP", QFN: "QFN", SOT: "SOT", QFP: "LQFP" })[state.pkgCustom?.type] || "SOIC";
+  }
+  if (state.pkgCustom?.header)
+    hdrCustomMode = !HDR_VARIANT_KEYS.includes(
+      `${state.pkgCustom.header.rows}x${state.pkgCustom.header.positions}`);
+}
+export function syncHeaderCfg() {
+  const h = state.pkgCustom?.header;
+  // USB selected: the header field group hides with the rest —
+  // choosing USB changed only the row, never the state.
+  syncCtl($("headerCfg"), { hidden: usbActive() ||
+    !(state.pkg === "Custom" && state.pkgCustom?.type === "HDR" && h) });
+  const hdrFamily = pkgBranch === "connector";
+  // The live header's kind is authoritative for the Kind select —
+  // except in USB placeholder mode, where the select keeps USB.
+  if (hdrFamily && h && connKind !== "usb") {
+    connKind = h.kind;
+    syncCtl($("hdrKindSel"), { value: connKind });
+  }
+  const mk = $("markingColor");
+  syncCtl(mk, { disabled: hdrFamily, on: hdrFamily, cls: "off" });
+  syncCtl($("marking"), { disabled: hdrFamily });
+  syncCtl($("silkRotate"), { disabled: hdrFamily });
+  if (!h) return;
+  document.querySelectorAll("[data-hdr-rows]").forEach(b =>
+    syncCtl(b, { on: +b.dataset.hdrRows === h.rows }));
+  syncCtl($("hdrCountCell"), { hidden: !hdrCustomMode });
+  syncCtl($("hdrCountLabel"), { hidden: !hdrCustomMode });
+  syncCtl($("hdrPinsSeg"), { on: !hdrCustomMode, cls: "fixed" });
+  syncCtl($("hdrPinsLabels"), { on: !hdrCustomMode, cls: "fixed" });
+  if (hdrCustomMode)
+    syncCtl($("hdrPerRow"), { value: h.positions, guardFocus: true });
+  syncCtl($("hdrPitchMm"), { value: h.pitch, guardFocus: true });
+  syncCtl($("hdrLead"),
+    { value: h.kind === "socket" ? h.slot : h.head, guardFocus: true });
+  document.querySelectorAll("[data-hdr-numbering]").forEach(b =>
+    syncCtl(b, { on: b.dataset.hdrNumbering === h.numbering }));
+  syncCtl($("hdrDerived"), { text: "Derived from pitch — " +
+    `Strip ${h.stripW} × ${h.stripH} mm · ` +
+    (h.kind === "socket" ? `Socket height ${h.socketH} mm` : `Post ${h.post} mm`) });
+}
+function updateHeader(patch, refillDims = false) {
+  const c = state.pkgCustom; if (!c?.header) return;
+  Object.assign(c.header, patch);
+  if (refillDims) Object.assign(c.header, headerPreset(c.header.pitch),
+    { stripW: c.header.pitch });
+  // canonicalize derives body/span/lead/pins from the header config
+  setState(canonicalizeState(state));
+  resizePins(state.pkgCustom.pins);
+  syncHeaderCfg(); buildPins(); render();
+}
+document.querySelectorAll("[data-hdr-rows]").forEach(b =>
+  b.addEventListener("click", () => updateHeader({ rows: +b.dataset.hdrRows })));
+$("hdrKindSel").addEventListener("change", e => {
+  if (pkgBranch === "ics") {
+    // Family: the Package list narrows to the family's presets.
+    pkgFamily = e.target.value;
+    fillPkgVariants();
+    $("pkg").dispatchEvent(new Event("change"));
+    return;
+  }
+  // Connector Kind.
+  connKind = e.target.value;
+  if (connKind === "usb") { // row only: swap in the disabled slot
+    fillPkgVariants(); syncCustomPkg(); syncHeaderCfg(); return;
+  }
+  if (state.pkg === "Custom" && state.pkgCustom?.header) {
+    const h = state.pkgCustom.header;
+    fillPkgVariants(`HDR-${h.rows}x${h.positions}`);
+    updateHeader({ kind: connKind }); // re-kind the live header in place
+    syncCustomPkg();
+  } else {
+    fillPkgVariants();
+    $("pkg").dispatchEvent(new Event("change"));
+    if (state.pkgCustom?.header && state.pkgCustom.header.kind !== connKind)
+      updateHeader({ kind: connKind });
+  }
+});
+export function initPackageFields() {
+/* Custom-package fields, all through the one number-field
+   helper: complete numbers apply live (chart follows the typing),
+   intermediate text ("", "-", "2.") HOLDS the model — never 0 —
+   and syncCustomPkg's focus guard keeps the typed text intact.
+   Commit (change: blur / Enter / stepper) resyncs the fields from
+   the model, so invalid or cleared text reverts cleanly instead
+   of sticking. cpPins is the integer count: its set() body is the
+   old handler verbatim, now fed only complete numbers. */
+bindNumField($("cpPins"), { unit: "",
+  get: () => state.pkgCustom?.pins,
+  set: v => {
+    state.pkgCustom.pins = v;
+    state.pkgCustom.pins = snapPins(state.pkgCustom.pins, state.pkgCustom.type);
+    resizePins(state.pkgCustom.pins); buildPins();
+    syncCustomPkg(); render();
+  },
+  commit: () => { syncCustomPkg(); render(); } });
+for (const [id, key] of [["cpBodyW","bodyW"],["cpBodyL","bodyL"],
+                         ["cpSpan","span"],["cpPitch","pitch"],["cpLead","lead"]])
+  bindNumField($(id), { unit: "mm",
+    get: () => state.pkgCustom?.[key],
+    set: v => {
+      state.pkgCustom[key] = v;
+      if (CUSTOM_AUTO_KEYS.includes(key)) // typed = yours, no longer auto
+        state.pkgCustom.auto = (state.pkgCustom.auto || []).filter(k => k !== key);
+      syncCustomPkg(); migrateOrientLW(); render();
+    },
+    commit: () => { syncCustomPkg(); migrateOrientLW(); render(); } });
+
+document.querySelectorAll("[data-auto-key]").forEach(b =>
+  b.addEventListener("click", () => {
+    const k = b.dataset.autoKey, c = state.pkgCustom; if (!c) return;
+    c.auto = c.auto.includes(k) ? c.auto.filter(x => x !== k) : [...c.auto, k];
+    syncCustomPkg(); render();
+  }));
+$("cpResetAuto").addEventListener("click", () => {
+  if (!state.pkgCustom) return;
+  state.pkgCustom.auto = [...CUSTOM_AUTO_KEYS]; syncCustomPkg(); render();
+});
+bindNumField($("hdrPerRow"), { unit: "",
+  get: () => state.pkgCustom?.header?.positions,
+  set: v => updateHeader({ positions: Math.max(2, Math.min(40, v)) }),
+  commit: () => syncHeaderCfg() });
+bindNumField($("hdrPitchMm"), { unit: "mm",
+  get: () => state.pkgCustom?.header?.pitch,
+  // Pitch is the one driver: editing it re-derives every preset
+  // dimension (head/slot/strip/post/socket height), as the old
+  // pitch preset dropdown did. Complete numbers only (the helper
+  // holds intermediate text like "2." instead of re-deriving
+  // from a half-typed 2).
+  set: v => { if (v > 0) updateHeader({ pitch: v }, true); },
+  // Commit resync: a cleared/invalid field refills from the model
+  // (syncHeaderCfg already skips the focused field while typing).
+  commit: () => syncHeaderCfg() });
+bindNumField($("hdrLead"), { unit: "mm",
+  get: () => state.pkgCustom?.header?.kind === "socket"
+    ? state.pkgCustom?.header?.slot : state.pkgCustom?.header?.head,
+  set: v => { if (v > 0)
+    updateHeader(state.pkgCustom.header.kind === "socket" ? { slot: v } : { head: v }); },
+  commit: () => syncHeaderCfg() });
+document.querySelectorAll("[data-hdr-numbering]").forEach(b =>
+  b.addEventListener("click", () => updateHeader({ numbering: b.dataset.hdrNumbering })));
+
+/* Image mode is implicit (2026-12-23): no Mode control. An image
+   on an IC package renders as an overlay clipped inside the body;
+   on the Image package type it renders in the defined area. No
+   image bytes (e.g. a link without a copy) simply shows no image —
+   there is no missing/error state anywhere. */
+}
