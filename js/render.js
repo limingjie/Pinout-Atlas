@@ -2,7 +2,7 @@
 // category columns, overflow wrap lines, shared-pad sub-rows with the lead
 // anchored on one sub-row, rich-text chips, badges, dimension inset, legend.
 import { pkgById, DEFAULT_SETS, fallbackSet, LEAD_COLORS, PKG_COLORS, MARKING_COLORS, activePins } from "./data.js";
-import { chartSides, chartBands, twoBandSides, physicalBands, rotateSides, orientOf, bodyDimsOf, effGap, pitchMmOf, lineHeightPt, gapKFor } from "./model.js";
+import { chartSides, chartBands, twoBandSides, physicalBands, rotateSides, orientOf, bodyDimsOf, effGap, pitchMmOf, lineHeightPt, gapKFor, ratioCapable } from "./model.js";
 import { DEFAULT_SPACING, svgViewBoxSize } from "./format.js";
 import { themeByIndex, themeSetColor, mix } from "./themes.js";
 import { brandGroup, brandWidth } from "./brand.js";
@@ -773,6 +773,27 @@ export function renderSVG(state, opts = {}) {
   const pinShown = state.pinNums !== "hidden";
   const active = activePins(state);
   const numbered = active.filter(p => p.n !== 0);
+  // Keep Ratio (Layout toggle, Mingjie 2026-12-24): ON (the
+  // default) draws the body at the package's TRUE L x W — the
+  // one mm scale k = row pitch / pitch mm (gapK below) that the
+  // footprint and the Image areas already use — for every part
+  // the construction can be imposed on. OFF is the historic
+  // stack-built body, byte-identical. The gate is the ONE
+  // capability helper (ratioCapable in model.js): a part with a
+  // pin stacking over multiple rows (the remapping class) or an
+  // Image package (body = its photo area) always renders
+  // stack-built, whatever the stored flag says — the same
+  // verdict canonicalizeState coerces on load and the editor
+  // shows as the toggle's disabled state. For a capable part
+  // the pin anchors need no separate system: a pin's physical
+  // slot advance (pitch x k per pin, gaps at rows x pitch + mm
+  // x k) IS its stack advance (effGap converts at the same k),
+  // and each side's field is centred on its body side exactly
+  // as the stack is centred on the stack box — so anchors and
+  // stack leads coincide, and the construction below changes
+  // only the body extents and the perimeter pads' positions
+  // along their edges (padMap's physical t).
+  const useRatio = state.keepRatio !== false && ratioCapable(pkg, numbered);
   const half = Math.ceil(numbered.length / 2);
   // Unified side model: chartSides() resolves every package
   // (default split, sidePins SOT, header columns, quad perimeter)
@@ -795,11 +816,52 @@ export function renderSVG(state, opts = {}) {
       ? rotateSides(physicalBands(pkg, numbered), ORIENT.k)
       : physicalBands(pkg, numbered);
     padMap = new Map();
+    // Keep Ratio: a pad's position along its edge is its
+    // PHYSICAL slot — cumulative pitch advances (gaps at their
+    // true size) over the edge's true length, the whole pin
+    // field CENTRED on the body side (the evaluation's
+    // construction) — instead of the proportional
+    // (i + .5) / count. A field smaller than its edge floats
+    // mid-edge; a larger one (the DIP cases, fill > 1) spills
+    // symmetrically, its centres still on the body. The scale
+    // is this render's own k, recomputed here from the style
+    // because the geometry section below has not run yet:
+    // pairPitchPt(chipH) / pitchMm, the renderer's gapK. The
+    // edge length is the rotated rectangle's: the chart edge e
+    // carries the physical edge (e + k) in the
+    // [left, bottom, right, top] cycle, whose length is the
+    // body's L (even physical edges) or W (odd) at the same k.
+    const padDims = useRatio ? bodyDimsOf(pkg) : null;
+    const padK = padDims
+      ? gapKFor(Math.max(36, Math.min(80, state.style?.chipH || 50)),
+          pitchMmOf(pkg)) : 0;
+    const padPitch = padK ? lineHeightPt(
+      Math.max(36, Math.min(80, state.style?.chipH || 50))) + 16 : 0;
     for (const edge of ["left", "bottom", "right", "top"]) {
       const list = P[edge];
-      list.forEach((p, i) => padMap.set(p.n, {
-        edge, t: edge === "left" || edge === "bottom"
-          ? (i + .5) / list.length : 1 - (i + .5) / list.length }));
+      if (padDims) {
+        const ei = { left: 0, bottom: 1, right: 2, top: 3 }[edge];
+        const edgeLen = ((ei + ORIENT.k) % 2 === 0
+          ? padDims[1] : padDims[0]) * padK;
+        let total = 0;
+        for (const p of list) {
+          const g = effGap(pkg, p, padK);
+          total += g.rows * padPitch + g.pt + padPitch;
+        }
+        let cum = (edgeLen - total) / 2;
+        list.forEach(p => {
+          const g = effGap(pkg, p, padK);
+          cum += g.rows * padPitch + g.pt;
+          const frac = edgeLen > 0
+            ? (cum + padPitch / 2) / edgeLen : .5;
+          padMap.set(p.n, { edge, t: edge === "left" || edge === "bottom"
+            ? frac : 1 - frac });
+          cum += padPitch;
+        });
+      } else
+        list.forEach((p, i) => padMap.set(p.n, {
+          edge, t: edge === "left" || edge === "bottom"
+            ? (i + .5) / list.length : 1 - (i + .5) / list.length }));
     }
   }
   const padPoint = (pin, V) => {
@@ -1117,10 +1179,15 @@ export function renderSVG(state, opts = {}) {
   // NOT through the even-rounding above: the classic body length is
   // an unrounded stack sum (fractional gap offsets included), and
   // the turned pose must reproduce it exactly.
-  if (flatOdd && flatLen > 0) pkgW = flatLen - 16;
+  // Keep Ratio: the turned pose is the classic TRUE body turned —
+  // long axis L x k along the chart's x, cross axis W x k — not
+  // the stack length; the band field centres on it in drawBandTB.
+  if (flatOdd && useRatio) pkgW = _bl * gapK;
+  else if (flatOdd && flatLen > 0) pkgW = flatLen - 16;
   let pkgX = W/2 - pkgW/2;
   if (flatOdd) {
-    pkgBot = pkgTop + (flatLen > 0
+    pkgBot = pkgTop + (useRatio ? _bw * gapK
+      : flatLen > 0
       ? 2 * Math.round(widthFor(flatLen - 16) / 2)
       : _bw * ((LINE_H + 16) / pitchMmOf(pkg)));
     pinoutBottom = Math.max(pinoutBottom, pkgBot);
@@ -1156,6 +1223,52 @@ export function renderSVG(state, opts = {}) {
     const V = diaCorners(cx, cy);
     return `${V[3][0]},${V[3][1]} ${V[2][0]},${V[2][1]} ${V[1][0]},${V[1][1]} ${V[0][0]},${V[0][1]}`;
   };
+  // Keep Ratio, two-band poses (the classic flat pose and the
+  // quad diamond): the body takes its TRUE extents, centred on
+  // the pin-stack box. A body taller than the stack grows the
+  // chart symmetrically around the stack — the whole pinout
+  // shifts down by half the growth and the body extends the
+  // other half below it, so the field stays centred on the
+  // body; a shorter body simply shrinks inside the stack box.
+  // The diamond's pkgW is the scale diaCorners anchors on:
+  // sqrt(2) x k x the longer edge makes its corners the true
+  // rectangle's (bounding box (W + L) x k / sqrt(2)) — and the
+  // stack box grows to contain that bounding box when the
+  // two perimeter sequences are shorter than it.
+  if (useRatio && !bands4 && !isImg) {
+    const shiftPinout = d => {
+      gridTop += d; bodyBottom += d;
+      for (const s of ["L", "R"]) {
+        sideTop[s] = sideTop[s].map(y => y + d);
+        sideLead[s] = sideLead[s].map(y => y + d);
+      }
+      bandTop += d; bandBottom += d;
+      if (gndBottom) { gndBandTop += d; gndCy += d; }
+      pkgTop += d; pkgBot += d;
+    };
+    if (isQFN) {
+      pkgW = Math.SQRT2 * gapK * Math.max(_bw, _bl);
+      pkgX = W / 2 - pkgW / 2;
+      const grow = Math.max(0,
+        gapK * (_bw + _bl) / (2 * Math.SQRT2) - (pkgBot - pkgTop) / 2);
+      if (grow > 0) {
+        shiftPinout(grow);
+        pkgTop -= grow; pkgBot += grow;
+        pinoutBottom = Math.max(pinoutBottom + grow, pkgBot);
+        footY = pinoutBottom + SP.footerGap;
+      }
+    } else {
+      pkgW = _bw * gapK;
+      pkgX = W / 2 - pkgW / 2;
+      const dy = (_bl * gapK - (pkgBot - pkgTop)) / 2;
+      if (dy > 0) {
+        shiftPinout(dy);
+        pkgTop -= dy; pkgBot += dy;
+        pinoutBottom = Math.max(pinoutBottom + dy, pkgBot);
+        footY = pinoutBottom + SP.footerGap;
+      } else if (dy < 0) { pkgTop -= dy; pkgBot += dy; }
+    }
+  }
   const silk = REDACT() ? [state.part] : [...(state.marking || []), ...(state.logo ? [state.logo] : [])].filter(Boolean);
   const silkRot = state.style?.silkRot ?? 90; // default 90° CW
   const vertical = silkRot % 180 !== 0;
@@ -1284,6 +1397,58 @@ export function renderSVG(state, opts = {}) {
       const ex = Math.max(tbLayout.top.ext, tbLayout.bottom.ext);
       tbLayout.top.ext = ex; tbLayout.bottom.ext = ex;
     }
+    // Keep Ratio (quad square pose): the body height is the
+    // true L x k, centred on the L/R stack box — grow/shrink
+    // exactly as the two-band poses do — and the A2 width rule
+    // below takes need = W x k instead of the band-derived
+    // margin. The diamond containment does not run: there is no
+    // diamond at a square step, and the true height replaces
+    // the square-body growth it used to perform.
+    if (isQFN && useRatio) {
+      const dy = (_bl * gapK - (pkgBot - pkgTop)) / 2;
+      if (dy > 0) {
+        gridTop += dy; bodyBottom += dy;
+        for (const s of ["L", "R"]) {
+          sideTop[s] = sideTop[s].map(y => y + dy);
+          sideLead[s] = sideLead[s].map(y => y + dy);
+        }
+        bandTop += dy; bandBottom += dy;
+        if (gndBottom) { gndBandTop += dy; gndCy += dy; }
+        pinoutBottom = Math.max(pinoutBottom + dy, pkgBot + 2 * dy);
+        pkgTop += dy; pkgBot += dy;
+        pkgTop -= dy; pkgBot += dy;
+      } else if (dy < 0) { pkgTop -= dy; pkgBot += dy; }
+    }
+    // A flat part at the half-turn (its bands back on L/R, no
+    // T/B layout): the same true extents as its classic pose —
+    // height centred on the stack box, width W x k with the
+    // band anchors re-based by the shared formulas below.
+    if (useRatio && !isQFN && !isImg && !flatOdd) {
+      const dy = (_bl * gapK - (pkgBot - pkgTop)) / 2;
+      if (dy > 0) {
+        gridTop += dy; bodyBottom += dy;
+        for (const s of ["L", "R"]) {
+          sideTop[s] = sideTop[s].map(y => y + dy);
+          sideLead[s] = sideLead[s].map(y => y + dy);
+        }
+        bandTop += dy; bandBottom += dy;
+        if (gndBottom) { gndBandTop += dy; gndCy += dy; }
+        pinoutBottom = Math.max(pinoutBottom + dy, pkgBot + 2 * dy);
+        pkgTop += dy; pkgBot += dy;
+        pkgTop -= dy; pkgBot += dy;
+      } else if (dy < 0) { pkgTop -= dy; pkgBot += dy; }
+      const need = _bw * gapK;
+      if (need !== pkgW) {
+        const dx = (need - pkgW) / 2;
+        pkgW = need;
+        pkgX -= dx;
+        bandEndL = pkgX - stubW;
+        badge0 = bandEndL - BADGE_R - GAP;
+        fn0 = badgeReserve
+          ? badge0 - (badgeReserve - 1) * BP - BADGE_R - GAP - CHIP_W
+          : bandEndL - GAP - CHIP_W;
+      }
+    }
     // Diamond containment FIRST (quad parts): when the L/R stacks
     // hold one edge each, the band box can come out shorter than
     // the diamond. Shift the whole pinout down by the growth, then
@@ -1291,7 +1456,7 @@ export function renderSVG(state, opts = {}) {
     // diamond's top vertex lands exactly on the old band top, its
     // bottom vertex the growth below the stack bottom, and the
     // centre (the fanout pads' midY) moves with the shift.
-    if (isQFN) {
+    if (isQFN && !useRatio) {
       // The grow the diamond containment needs (rotation fix:
       // measured to the diamond's TRUE bounding half-extent
       // diaHalfH, not pkgW/2 — identical for square bodies). The
@@ -1349,7 +1514,8 @@ export function renderSVG(state, opts = {}) {
     // anchors (stub zone, badge column, function origin) follow,
     // since their offsets from the body edges are invariant.
     if (isQFN) {
-      const need = Math.max(tbLayout.top?.len || 0,
+      const need = useRatio ? _bw * gapK
+        : Math.max(tbLayout.top?.len || 0,
           (tbLayout.bottom?.len || 0) - epSlotB)
         - 16 + 2 * diaGrow;
       if (need !== pkgW) {
@@ -1486,7 +1652,8 @@ export function renderSVG(state, opts = {}) {
     // origin shifts left by that slot (drawBandTB), so its reach
     // is origin + length either way.
     const over = isImg || !isQFN
-      ? pkgX - (isBottom ? epSlotB : 0) + lay.len - (W - contentX)
+      ? (useRatio ? pkgX + (pkgW + lay.len) / 2
+                   : pkgX - (isBottom ? epSlotB : 0) + lay.len) - (W - contentX)
       : lay.len / 2 - (W / 2 - contentX);
     if (over > 0) {
       const shift = Math.ceil(over);
@@ -1521,6 +1688,7 @@ export function renderSVG(state, opts = {}) {
     if (tbLayout) for (const lay of [tbLayout.top, tbLayout.bottom]) {
       if (!lay) continue; // a horizontal band can reach past the body
       const oxB = isQFN ? Math.round(W / 2 - lay.len / 2)
+        : useRatio ? pkgX + (pkgW - lay.len) / 2
         : pkgX - (lay === tbLayout.bottom ? epSlotB : 0);
       if (oneSide.emptyLeft) cropLeft = Math.min(cropLeft, oxB - sideMargin);
       else cropRight = Math.max(cropRight, oxB + lay.len + sideMargin);
@@ -1940,8 +2108,11 @@ export function renderSVG(state, opts = {}) {
     // Edge-anchored bands shift left by Pin 0's slot when the
     // bottom-band rule seats it in the bottom band, so every
     // numbered pin keeps its exact axis position; centred (QFN)
-    // bands simply re-centre with the extra entry.
+    // bands simply re-centre with the extra entry. Keep Ratio:
+    // the band's whole field (Pin 0's slot included) centres on
+    // the true body instead of anchoring at its left edge.
     const ox = isQFN ? Math.round(W / 2 - lay.len / 2)
+      : useRatio ? pkgX + (pkgW - lay.len) / 2
       : pkgX - (side === "B" ? epSlotB : 0);
     const sgn = side === "B" ? -1 : 1; // local outward sign
     const chipX = col => sgn < 0

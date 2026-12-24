@@ -2,7 +2,7 @@
 // One of the per-area suites imported by tests/run.mjs
 // (repo-structure Phase 3: tests moved verbatim from the
 // single-file suite, in their original relative order).
-import { assert, fs, PACKAGES, DEFAULT_SETS, blankPart, pkgById, CP_FAMILY, activePins, chartSides, effGap, gapMM, canonicalizeState, jsonV1Text, parseJsonV1, parseNumText, fmtNum, stepNumText, CUSTOM_PKG_TYPES, renderSVG, pkgOf, editorSides, pack, unpack, encodeState, decodeState, brandGroup, brandStackedGroup, brandStackW, brandStackH, BRAND_PINOUT_EM, BRAND_ATLAS_EM, GENERIC_EXAMPLE, byPart, EDITOR_FILES, editorSource, test, blocks } from "./harness.mjs";
+import { assert, fs, PACKAGES, DEFAULT_SETS, blankPart, pkgById, CP_FAMILY, activePins, chartSides, effGap, gapMM, canonicalizeState, jsonV1Text, parseJsonV1, parseNumText, fmtNum, stepNumText, CUSTOM_PKG_TYPES, renderSVG, pkgOf, editorSides, pack, unpack, encodeState, decodeState, brandGroup, brandStackedGroup, brandStackW, brandStackH, BRAND_PINOUT_EM, BRAND_ATLAS_EM, GENERIC_EXAMPLE, byPart, EDITOR_FILES, editorSource, sideCapability, test, blocks } from "./harness.mjs";
 
 await test("first load lands on LM358; the retired EXAMPLE fixture still renders", () => {
   // User 2026-12-22 wanted the EXAMPLE as the website default; the
@@ -330,7 +330,7 @@ await test("bundle: pin gaps, legacy pin numbers dropped, precise image, link co
   const leadOf = svg => Object.fromEntries(
     (svg.match(/data-lead-y="([^"]*)"/)?.[1] || "").split(",")
       .filter(Boolean).map(s => s.split(":").map(Number)).map(([n, y]) => [n, y]));
-  const noGap = canonicalizeState({ ...base, image: null,
+  const noGap = canonicalizeState({ ...base, image: null, keepRatio: false,
     pins: base.pins.map(p => ({ n: p.n, rows: p.rows })) });
   const y0 = leadOf(renderSVG(noGap)), y1 = leadOf(renderSVG({ ...noGap, image: null,
     pins: noGap.pins.map(p => p.n === 2 ? { ...p, gap: { rows: 1, mm: 10 / (84 / 1.27) } } : p) }));
@@ -931,7 +931,7 @@ await test("bundle: gap row UI (+ sign, right-edge actions, duplicate), trailing
       .map(m => m.slice(1).map(Number))
       .find(r => r[2] < 400 && r[3] >= 100 && (r[3] + 16) % 84 === 0);
     return (r[3] + 16) / 84; };
-  const sot = canonicalizeState({ part: "X", pkg: "SOT-23-3", marking: ["X"],
+  const sot = canonicalizeState({ part: "X", pkg: "SOT-23-3", marking: ["X"], keepRatio: false,
     pins: [1, 2, 3].map(n => ({ n, rows: [[{ label: "P" + n, cat: "GPIO" }]] })) });
   assert.equal(bandRows(renderSVG(sot)), 3, "SOT-23-3 base 3 rows");
   const trailR = structuredClone(sot); trailR.gapEnd = [null, { rows: 2, mm: 0 }];
@@ -1300,7 +1300,7 @@ await test("bundle: one on/off control — the .tog switch everywhere", () => {
     "popup Remapping (dashed) is a switch");
   // The Layout show/hide switches are untouched canonical uses —
   // five since Pin Numbers joined them (2026-12-24).
-  assert.equal(html.split('class="tog" data-show=').length - 1, 5, "five layout switches kept");
+  assert.equal(html.split('class="tog" data-show=').length - 1, 6, "six layout switches kept");
   // Documented exception: the Package header Auto is a one-shot reset
   // ACTION (no on/off state), so it stays a plain button.
   assert(html.includes('id="cpResetAuto" data-tip="Reset All Custom Fields to Auto">Auto</button>'),
@@ -2333,4 +2333,35 @@ await test("mobile bundle: nav menu button toggles on touch pointerup too", () =
     "toggle deduped across the pointerup -> click sequence");
   assert(css.includes("@media(max-width:600px){#navMenuBtn{touch-action:manipulation}}"),
     "menu button opts out of double-tap zoom tap handling");
+});
+
+
+await test("P0 guard: boot face is a loading state; capability exports pinned (2026-12-24)", () => {
+  // The 09:12 regression: a61c741 was built on a stale tree and
+  // silently reverted the side-capability fix, REMOVING exports
+  // (sideCapability, correctSidesSelection, rederiveSides) the
+  // previous deploy's modules import — a client with mixed cached
+  // modules got a dead module graph and the static blank face
+  // forever. These pins make a silent export removal trip the gate
+  // in the common case; the push-time tree diff remains the real
+  // guard (HANDOVER, P0 note).
+  const model = fs.readFileSync(new URL("../js/model.js", import.meta.url), "utf8");
+  const format = fs.readFileSync(new URL("../js/format.js", import.meta.url), "utf8");
+  assert(model.includes("export function sideCapability("),
+    "model.js keeps exporting sideCapability");
+  assert(format.includes("export function correctSidesSelection(") &&
+         format.includes("export function rederiveSides("),
+    "format.js keeps exporting the side-correction functions");
+  assert.equal(typeof sideCapability, "function", "harness re-export resolves");
+  // Boot face: the static page reads as loading, never as a blank
+  // part, until the startup load() lands.
+  const html = fs.readFileSync(new URL("../index.html", import.meta.url), "utf8");
+  const css = fs.readFileSync(new URL("../css/style.css", import.meta.url), "utf8");
+  const js = editorSource();
+  assert(html.includes('<body class="booting">') && html.includes('id="bootNote"'),
+    "index.html boots into the loading state");
+  assert(css.includes("body.booting #bootNote") && css.includes("body.booting #panel"),
+    "the boot state hides the blank panel/chart behind the loading note");
+  assert(js.includes('document.body.classList.remove("booting")'),
+    "load() clears the boot state");
 });

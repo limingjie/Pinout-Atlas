@@ -2,7 +2,7 @@
 // One of the per-area suites imported by tests/run.mjs
 // (repo-structure Phase 3: tests moved verbatim from the
 // single-file suite, in their original relative order).
-import { assert, fs, DEFAULT_SETS, LEAD_COLORS, PKG_COLORS, MARKING_COLORS, activePins, pinHasContent, defaultRightOrder, effectiveRightOrder, canonicalizeState, toJsonV1, jsonV1Text, parseJsonV1, fromJsonV1, migrateLegacyState, rederiveSides, CUSTOM_AUTO_KEYS, CUSTOM_PKG_TYPES, SPACING_KEYS, DEFAULT_SPACING, STYLE_DEFAULTS, LINK_SPACING_KEYS, legacyDefaultOrder, svgViewBoxSize, FONT_KEYS, VIEW_VALUES, META_KEYS, PIN_NUM_STYLES, RIGHT_ORDERS, SIDE_DIR_KEYS, JSON_TOP_KEYS, JSON_DISPLAY_KEYS, JSON_STYLE_KEYS, JSON_PKG_CUSTOM_KEYS, JSON_HEADER_KEYS, JSON_IMAGE_KEYS, JSON_SET_KEYS, JSON_PIN_KEYS, JSON_GAP_KEYS, JSON_BLOCK_KEYS, renderSVG, pack, unpack, encodeState, decodeState, THEMES, GENERIC_EXAMPLE, CATALOGUE, byPart, editorSource, test, blocks, canonEq } from "./harness.mjs";
+import { assert, fs, DEFAULT_SETS, LEAD_COLORS, PKG_COLORS, MARKING_COLORS, activePins, pinHasContent, defaultRightOrder, effectiveRightOrder, ratioCapable, pkgOf, canonicalizeState, toJsonV1, jsonV1Text, parseJsonV1, fromJsonV1, migrateLegacyState, rederiveSides, CUSTOM_AUTO_KEYS, CUSTOM_PKG_TYPES, SPACING_KEYS, DEFAULT_SPACING, STYLE_DEFAULTS, LINK_SPACING_KEYS, legacyDefaultOrder, svgViewBoxSize, FONT_KEYS, VIEW_VALUES, META_KEYS, PIN_NUM_STYLES, RIGHT_ORDERS, SIDE_DIR_KEYS, JSON_TOP_KEYS, JSON_DISPLAY_KEYS, JSON_STYLE_KEYS, JSON_PKG_CUSTOM_KEYS, JSON_HEADER_KEYS, JSON_IMAGE_KEYS, JSON_SET_KEYS, JSON_PIN_KEYS, JSON_GAP_KEYS, JSON_BLOCK_KEYS, renderSVG, pack, unpack, encodeState, decodeState, THEMES, GENERIC_EXAMPLE, CATALOGUE, byPart, editorSource, test, blocks, canonEq } from "./harness.mjs";
 
 await test("badges lead rows, comments end rows, after canonicalize", () => {
   for (const part of CATALOGUE) {
@@ -866,4 +866,78 @@ await test("side capability correction: impossible stored sides load corrected (
   rederiveSides(switched);
   assert.deepEqual(switched.sides, ["top", "bottom"],
     "rederive: quad -> DIP at 0° keeps only the DIP's offered pair (Top/Bottom)");
+});
+
+await test("bundle: Keep Ratio — default on, coercion, JSON + codec slot 27, ratioCapable verdicts", () => {
+  // Mingjie 2026-12-24: "In layout -> pinout, as an option for
+  // keeping the ratio, by default true. For library components
+  // not for it, disable the option."
+  // Default: a state without the field canonicalizes ON, and a
+  // legacy link (tuple shorter than slot 27) decodes ON.
+  const stm = canonicalizeState(structuredClone(byPart("STM32F103C8T6")));
+  assert.equal(stm.keepRatio, true, "default is ON when the field is absent");
+  assert.equal(unpack(pack(stm).slice(0, 27)).keepRatio, true,
+    "legacy tuple without slot 27 loads with the ratio applied");
+  assert.equal(pack(stm)[27], undefined,
+    "the default never grows a link (no slot 27 for an ON state)");
+  // JSON: always emitted, round-trips both ways.
+  assert.equal(toJsonV1(stm).display.keepRatio, true, "JSON emits display.keepRatio");
+  const off = canonicalizeState({ ...structuredClone(byPart("STM32F103C8T6")), keepRatio: false });
+  assert.equal(off.keepRatio, false, "explicit OFF survives canonicalize on a capable part");
+  assert.equal(parseJsonV1(jsonV1Text(off)).keepRatio, false, "JSON round-trip of OFF");
+  assert.equal(parseJsonV1(jsonV1Text(stm)).keepRatio, true, "JSON round-trip of ON");
+  // Codec slot 27: OFF on a capable part writes 1 at index 27
+  // and decodes back to false.
+  const t = pack(off);
+  assert.equal(t.length, 28, "OFF on a capable part appends slot 27");
+  assert.equal(t[27], 1, "slot 27 carries OFF as 1");
+  assert.equal(unpack(t).keepRatio, false, "slot 27 round-trip");
+  const damaged = pack(off); damaged[27] = 7;
+  assert.throws(() => unpack(damaged), /keep ratio/,
+    "a damaged slot 27 value is rejected");
+  // ratioCapable verdicts across the whole library, from DATA:
+  // exactly the two multi-row CH32V003 parts and the three Image
+  // parts are incapable; everything else is capable.
+  const incapable = [];
+  for (const part of CATALOGUE) {
+    const st = canonicalizeState(structuredClone(part));
+    if (!ratioCapable(pkgOf(st), st.pins)) incapable.push(st.part);
+    // canonicalize agrees with the helper on every part
+    assert.equal(st.keepRatio, ratioCapable(pkgOf(st), st.pins),
+      st.part + ": canonical keepRatio is the capability verdict");
+  }
+  assert.deepEqual(incapable.sort(), [
+    "Arduino Uno", "CH32V003F4P6", "CH32V003J4M6",
+    "ESP32-WROOM-32", "Raspberry Pi Pico"].sort(),
+    "incapable = the two multi-row parts + the three Image parts");
+  // The verdict is data-driven, not a name list: the SAME part
+  // with its multi-row pins flattened becomes capable, and a
+  // capable part given a multi-row pin becomes incapable.
+  const f4 = canonicalizeState(structuredClone(byPart("CH32V003F4P6")));
+  assert.equal(ratioCapable(pkgOf(f4), f4.pins), false, "F4P6 multi-row data -> incapable");
+  const flat = f4.pins.map(p => ({ ...p, rows: [p.rows.flat()] }));
+  assert.equal(ratioCapable(pkgOf(f4), flat), true, "flattened rows -> capable");
+  const stmMulti = [...stm.pins, { n: 99, rows: [[{ label: "A", cat: "GPIO" }], [{ label: "B", cat: "GPIO" }]] }];
+  assert.equal(ratioCapable(pkgOf(stm), stmMulti), false, "one multi-row pin -> incapable");
+  assert.equal(ratioCapable({ img: true }, stm.pins), false, "an Image package is never capable");
+  // Coercion: ON stored for an incapable part loads OFF, and an
+  // incapable part's link carries no slot 27 (the value is
+  // derivable at decode), so its tuple keeps its earlier length.
+  const f4on = canonicalizeState({ ...structuredClone(byPart("CH32V003F4P6")), keepRatio: true });
+  assert.equal(f4on.keepRatio, false, "ON for F4P6 coerces OFF at load");
+  assert.equal(pack(f4on)[27], undefined, "no slot 27 for an incapable part");
+  assert.equal(unpack(pack(f4on)).keepRatio, false, "decode re-derives the coerced OFF");
+  // Editor wiring: the Layout switch, its toggle-table entry and
+  // the Layout sync (incl. the disabled facet) all exist.
+  const html = fs.readFileSync(new URL("../index.html", import.meta.url), "utf8");
+  assert(html.includes('data-show="keepRatio"') && html.includes('aria-label="Keep Body Ratio"') &&
+    html.includes('<span class="capTxt">Keep Body Ratio</span>'),
+    "the Keep Body Ratio switch sits in the Layout Pinout block's toggle grid");
+  const js = editorSource();
+  assert(js.includes("keepRatio: [() => state.keepRatio !== false,"),
+    "SHOW_TOGGLES drives the switch like its siblings");
+  assert(js.includes("keepRatio: state.keepRatio !== false,") &&
+    js.includes("disabled: !ratioCapable(pkgOf(state), state.pins)"),
+    "Layout sync mirrors the state and disables the switch by the one verdict");
+
 });

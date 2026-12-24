@@ -49,6 +49,17 @@ main{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) 8px va
 #chartWrap{background:var(--card);border:1px solid var(--line);border-radius:14px;
   padding:12px;display:flex;flex-direction:column;min-height:0}
 #chart{flex:1;min-height:0;display:flex;align-items:center;justify-content:center}
+/* Boot state (2026-12-24 P0): until the startup load() lands, the
+   page shows a loading note over the chart area and the panel/chart
+   stay hidden — never the blank part's empty fields and placeholder
+   chip as the site's face while modules/init are still in flight
+   (and if the module graph ever fails, the face honestly reads as
+   loading instead of a blank part). load() removes the class. */
+#bootNote{display:none}
+body.booting #bootNote{display:flex;flex:1;align-items:center;justify-content:center;
+  color:var(--muted);font-size:15px}
+body.booting #chart{display:none}
+body.booting #panel{visibility:hidden}
 #chart svg{width:100%;height:100%;max-height:100%;display:block}
 #status{margin:8px 2px 0}
 .panelFooter{text-align:center;padding:2px 8px 6px}
@@ -838,6 +849,7 @@ button.tog:disabled{opacity:.45;cursor:not-allowed}
 #pinoutSec button.tog{position:static;transform:none;width:auto!important;
   height:auto!important;justify-content:space-between;z-index:auto;padding:1px 0}
 #pinoutSec .capTxt{font-size:11px;color:#245}
+
 button:disabled,input:disabled{cursor:not-allowed}
 .sharedRow button:disabled{opacity:.35}
 

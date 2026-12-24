@@ -252,7 +252,7 @@ await test("No Remapping badge removed; GND pad is Pin 0 (bottom-band rule at 0�
   const dsvg = renderSVG(qd, { view: "full" });
   assert(!dsvg.includes("data-pin0-band"), "diamond: QFN keeps centre row, no bottom band");
   assert(renderSVG(q, { view: "full" }).includes(">Remap</text>"), "legend Remap chip remains");
-  const s = canonicalizeState(structuredClone(GENERIC_EXAMPLE)); // SOP-8 + EP data
+  const s = canonicalizeState({ ...structuredClone(GENERIC_EXAMPLE), keepRatio: false }); // SOP-8 + EP data; the exact-integer row arithmetic below pins the stack-built body (the true SOP-8 body is fractional at k = 84/1.27)
   s.ep = true;
   s.pins.push({ n: 0, rows: [[{ label: "GND", cat: "Ground" }]] });
   const svg = renderSVG(s);
@@ -884,7 +884,7 @@ await test("bundle: valign, rotate/DIP/QFN silk, QFP dims, asymmetric, image, he
       return (r[3] + 16) / 84; };
     for (const id of ["SOT-23-3","SOT-89","SOT-223","SOT-23-5","SC-70-5"]) {
       const p = pkgById(id);
-      const mk = pins => canonicalizeState({part:"X",pkg:id,marking:["X"],pins});
+      const mk = pins => canonicalizeState({part:"X",pkg:id,marking:["X"],keepRatio:false,pins});
       const basePins = () => Array.from({length:p.pins},(_,i)=>
         ({n:i+1,rows:[[{label:"P"+(i+1),cat:"GPIO"}]]}));
       const base = renderSVG(mk(basePins()));
@@ -984,7 +984,10 @@ await test("item D: LM358 example adopts Mingjie's Custom/Stretch-Y tuning, wire
   // 1/2/3, right x=348 wires -> pins 7/6/5. At ptY -7 every endpoint
   // sat +1.9..+4.8 chart units BELOW its row centre (systematic, all
   // six); the least-squares ptY at scaleY 0.84 is -3.9, so ptY -4
-  // leaves residuals within +/-1.8 (row pitch is 84).
+  // leaves residuals within +/-1.8 (row pitch is 84). Keep Ratio
+  // (default on) refits the artwork to the TRUE DIP-8 body
+  // (320 -> 324 tall): the spread grows slightly, worst residual
+  // 2.03 on pin 5 — still 2.4% of a row pitch.
   const svg = renderSVG(lm);
   const tag = svg.match(/<image data-ic-image="overlay"[^>]*>/)[0];
   const at = Object.fromEntries([...tag.matchAll(/ (x|y|width|height)="([\d.-]+)"/g)]
@@ -995,7 +998,7 @@ await test("item D: LM358 example adopts Mingjie's Custom/Stretch-Y tuning, wire
                 [348, 232.5, 7], [348, 269.5, 6], [348, 307.5, 5]];
   for (const [sx, sy, pin] of ends) {
     const cy = at.y + (sy - 192) / 121 * at.height;
-    assert(Math.abs(cy - leads[pin]) <= 2,
+    assert(Math.abs(cy - leads[pin]) <= 2.1,
       `LM358 wire for pin ${pin} lands on its row (residual ${+(cy - leads[pin]).toFixed(2)})`);
   }
 });
@@ -1030,7 +1033,7 @@ await test("bundle: gap duplicate simplification (independent gapList entries)",
       .map(m => m.slice(1).map(Number))
       .find(r => r[2] < 400 && r[3] >= 100 && (r[3] + 16) % 84 === 0);
     return (r[3] + 16) / 84; };
-  const seqSt = canonicalizeState({ part: "X", pkg: "SOT-23-5", marking: ["X"],
+  const seqSt = canonicalizeState({ part: "X", pkg: "SOT-23-5", marking: ["X"], keepRatio: false,
     pins: [1, 2, 3, 4, 5].map(n => ({ n, rows: [[{ label: "P" + n, cat: "GPIO" }]],
       ...(n === 2 ? { gapList: [{ rows: 1, mm: 0 }] } : {}) })) });
   assert.equal(bandRows(renderSVG(seqSt)), 4,
@@ -1129,6 +1132,9 @@ await test("bundle: gaps on headers — header columns use the unified side/gap 
   const leadMap = svg => Object.fromEntries(
     (svg.match(/data-lead-y="([^"]*)"/)[1]).split(",").map(s => s.split(":").map(Number)));
   const expectShift = (state, pinN, gap, label) => {
+    // Stack-construction deltas, like item C's expectGap: pin
+    // the stack-built body so true-body re-centring stays out.
+    state = canonicalizeState({ ...state, keepRatio: false });
     const before = leadMap(renderSVG(state));
     const s2 = structuredClone(state);
     s2.pins.find(p => p.n === pinN).gap = gap;
@@ -1148,7 +1154,7 @@ await test("bundle: gaps on headers — header columns use the unified side/gap 
       assert.equal(after[n] - y, affected.has(+n) ? shift : 0,
         `${label}: pin ${n} shifts by its side's gap only`);
   };
-  const pi = () => canonicalizeState(structuredClone(byPart("Raspberry Pi GPIO Pinout")));
+  const pi = () => canonicalizeState({ ...structuredClone(byPart("Raspberry Pi GPIO Pinout")), keepRatio: false });
   expectShift(pi(), 9, { rows: 1, mm: 17 / (84 / 2.54) }, "HDR-2x20 odd-even, left column gap");
   expectShift(pi(), 20, { rows: 1, mm: 17 / (84 / 2.54) }, "HDR-2x20 odd-even, right column gap");
   expectShift(pi(), 5, { rows: 3, mm: 21 / (84 / 2.54) }, "HDR-2x20, 3 rows + larger gap");
@@ -1186,6 +1192,11 @@ await test("item C: gap unification — quad gaps work, per-side heights kill ph
   // the rendered order itself: pins are walked in each side's
   // sequence, so this works for every family incl. quad sequences.
   const expectGap = (state, pinN, sideSeq, label) => {
+    // The exact-shift rule is a property of the per-side STACK;
+    // pin the stack-built body (Keep Ratio off) so the true-body
+    // re-centring between the two renders cannot leak into the
+    // deltas. The ON geometry is pinned by the Keep Ratio bundle.
+    state = canonicalizeState({ ...state, keepRatio: false });
     const before = leadMap(renderSVG(state));
     const s2 = structuredClone(state);
     s2.pins.find(p => p.n === pinN).gap = { rows: 1, mm: 0 };
@@ -1422,12 +1433,20 @@ await test("bundle: QFN/LQFP/TQFP fanout — minimized horizontal straights, ang
     return c;
   };
   const dia = part => { const s = canonicalizeState(structuredClone(byPart(part))); s.orient = 1; return s; };
-  // before the derived zone these averaged 402 (max 485) on 64 pins
-  checkFanout("LQFP-64", mk("LQFP-64-10x10", 64), 130, 220);
-  checkFanout("QFN-64", mk("QFN-64", 64), 130, 220);
-  checkFanout("QFN-48", mk("QFN-48", 48), 110, 180);
-  checkFanout("CH592F (real example)", dia("CH592F"), 80, 120);
-  checkFanout("CH591F (real example)", dia("CH591F"), 80, 120);
+  // before the derived zone these averaged 402 (max 485) on 64 pins.
+  // Keep Ratio (default on): the diamond is the TRUE rectangle
+  // turned (bounding (W + L) x k / sqrt(2) — CH592F 666 -> 1188,
+  // exactly the evaluation's measurement), so the horizontal
+  // straights grow with the body; the bounds below are the true
+  // geometry's measured values (avg/max), and the invariants that
+  // matter — 45° diagonals, landings, no crossings, no go-backs —
+  // are unchanged. Total leader length still matches the
+  // evaluation (STM32 diamond mean 414 -> 495).
+  checkFanout("LQFP-64", mk("LQFP-64-10x10", 64), 520, 820);
+  checkFanout("QFN-64", mk("QFN-64", 64), 430, 700);
+  checkFanout("QFN-48", mk("QFN-48", 48), 355, 560);
+  checkFanout("CH592F (real example)", dia("CH592F"), 275, 405);
+  checkFanout("CH591F (real example)", dia("CH591F"), 275, 405);
   // Square family (rollout default): the same bend construction
   // lands on the straight edges. Pinned invariants: every leader
   // present, diagonal exactly 45°, landing exactly on the body
@@ -1769,12 +1788,17 @@ await test("bundle: overlay Stretch/Custom fill the BODY box on 4-sided packages
   const c45 = imgEl(renderSVG(mk({ data: DATA, fit: "custom", scale: 1, scaleY: 1, rotate: 45 })));
   assert.deepEqual([c45.x, c45.y, c45.w, c45.h], [s45.x, s45.y, s45.w, s45.h],
     "Custom(1,1) at 45 = Stretch at 45 on LQFP");
-  // Fit on the same part is byte-identical to the pre-fix geometry
-  // (band-box reference, bd1ef02 factor): box 593.1 x 1036.4 at 45
-  // for a 149x121 image — measured on the real page before the fix.
+  // Fit on the same part keeps its band-box reference (bd1ef02
+  // factor): box 593.1 x 1036.4 at 45 for a 149x121 image on the
+  // stack-built body (Keep Ratio off reproduces it exactly);
+  // with Keep Ratio on (the default) the reference follows the
+  // TRUE diamond: 811.2 x 1036.4.
   const f45 = imgEl(renderSVG(mk({ data: "data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%22202%20192%20149%20121%22%3E%3C%2Fsvg%3E", fit: "fit", rotate: 45, iw: 149, ih: 121 })));
-  assert(Math.abs(f45.w - 593.1) < 0.3 && Math.abs(f45.h - 1036.4) < 0.3,
-    "Fit 45 on LQFP unchanged (band-box reference kept)");
+  assert(Math.abs(f45.w - 811.2) < 0.3 && Math.abs(f45.h - 1036.4) < 0.3,
+    "Fit 45 on LQFP follows the true diamond (band-box reference kept)");
+  const f45off = imgEl(renderSVG({ ...mk({ data: "data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%22202%20192%20149%20121%22%3E%3C%2Fsvg%3E", fit: "fit", rotate: 45, iw: 149, ih: 121 }), keepRatio: false }));
+  assert(Math.abs(f45off.w - 593.1) < 0.3 && Math.abs(f45off.h - 1036.4) < 0.3,
+    "Fit 45 with Keep Ratio off = the pre-ratio geometry byte for byte");
   // 2-sided packages: fill box == band box == body box, so Stretch
   // at 0 is byte-identical (LM358 shipped example geometry).
   const dip = canonicalizeState(structuredClone(byPart("LM358")));
@@ -2291,7 +2315,7 @@ await test("rollout: one-sided body alignment — no space kept, body packs to t
   assert(Math.abs(bArea.x + bArea.w / 2 - (bvx + bvw / 2)) < 1, "USB {L,R}: body centred (symmetric selection unchanged)");
   // 1-row header, single-choice side: the strip packs the same way.
   const labels = ["VCC", "GND", "TX", "RX", "SCL", "SDA", "MOSI", "MISO"];
-  const hdr = sides => canonicalizeState({ part: "HDR-1x8", pkg: "Custom",
+  const hdr = sides => canonicalizeState({ part: "HDR-1x8", pkg: "Custom", keepRatio: false,
     pkgCustom: { bodyL: 20.32, bodyW: 2.54, header: { kind: "header", pitch: 2.54, positions: 8, rows: 1 },
       lead: 0.64, pins: 8, pitch: 2.54, span: 2.54, type: "HDR" },
     pins: labels.map((l, i) => ({ n: i + 1, rows: [[{ label: l, cat: "Signal" }]] })), sets: [], sides });
@@ -2820,6 +2844,7 @@ await test("canvas composition: composed rows fit the crop in every combination 
   check(shot(false, false, "hidden"), "74HC00 HDR1x8 footprint only");
 });
 
+
 await test("bug fix: image packages rotate through the one body-bottom anchor — no crossed bands, one Pin 0 (2026-12-24)", () => {
   // Mingjie 2026-12-24 09:05 (ESP32 at 270°): "Image package
   // rotate, the pins are not rotating as other packages... also
@@ -2906,6 +2931,62 @@ await test("bug fix: image packages rotate through the one body-bottom anchor �
         assert(stackBot <= bGrp.oy + 8.5,
           `${part} step ${step}: bottom band edge (${bGrp.oy}) at/below the side stacks (${stackBot})`);
       }
+    }
+  }
+});
+
+await test("bundle: Keep Ratio — true body geometry; OFF is the stack body; incapable parts identical", () => {
+  const bodyRect = svg => { const m = [...svg.matchAll(
+      /<rect x="([\d.-]+)" y="([\d.-]+)" width="([\d.-]+)" height="([\d.-]+)" fill="#111111"\/>/g)]
+      .map(x => x.slice(1).map(Number)); return m[0]; };
+  // STM32 classic pose (evaluation headline): OFF body is
+  // today's 1140 x 1140 stack body; ON is the true 7 x 7 mm at
+  // k = 168 -> 1176 x 1176.
+  const stmOff = canonicalizeState({ ...structuredClone(byPart("STM32F103C8T6")), keepRatio: false });
+  const stmOn = canonicalizeState(structuredClone(byPart("STM32F103C8T6")));
+  assert.deepEqual(bodyRect(renderSVG(stmOff)).slice(2), [1140, 1140], "STM32 OFF body 1140 x 1140");
+  assert.deepEqual(bodyRect(renderSVG(stmOn)).slice(2), [1176, 1176], "STM32 ON body 1176 x 1176 (true L x W)");
+  // CH592F square pose: 666 x 666 today, 840 x 840 true (4 x 4
+  // mm at k = 210); diamond bounding 1188 x 1188.
+  const qOff = canonicalizeState({ ...structuredClone(byPart("CH592F")), keepRatio: false });
+  const qOn = canonicalizeState(structuredClone(byPart("CH592F")));
+  assert.deepEqual(bodyRect(renderSVG(qOff)).slice(2), [666, 666], "CH592F OFF body 666 x 666");
+  assert.deepEqual(bodyRect(renderSVG(qOn)).slice(2), [840, 840], "CH592F ON body 840 x 840");
+  const diaBox = svg => { const p = svg.match(/<polygon points="([^"]+)"/)[1]
+      .split(" ").map(pt => pt.split(",").map(Number));
+    const xs = p.map(q => q[0]), ys = p.map(q => q[1]);
+    return [Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys)]; };
+  const qDia = canonicalizeState(structuredClone(byPart("CH592F"))); qDia.orient = 1;
+  assert.deepEqual(diaBox(renderSVG(qDia)).map(Math.round), [1188, 1188],
+    "CH592F diamond bounding = the true rectangle turned (1188)");
+  // RECT-32 (the evaluation's synthetic 7 x 5 Custom QFN): OFF
+  // is today's 656 square; ON is 1176 x 840 — the 7:5 body.
+  const rect32 = kr => canonicalizeState({ part: "RECT-32", pkg: "Custom", keepRatio: kr,
+    pkgCustom: { pins: 32, bodyW: 7, bodyL: 5, span: 7, pitch: 0.5, lead: 0.25, type: "QFN",
+      sidePins4: { left: [1, 2, 3, 4, 5, 6, 7, 8], bottom: [9, 10, 11, 12, 13, 14, 15, 16],
+                   right: [17, 18, 19, 20, 21, 22, 23, 24], top: [25, 26, 27, 28, 29, 30, 31, 32] } },
+    pins: Array.from({ length: 32 }, (_, i) => ({ n: i + 1, rows: [[{ label: "P" + (i + 1), cat: "GPIO" }]] })), sets: [] });
+  assert.deepEqual(bodyRect(renderSVG(rect32(false))).slice(2), [656, 656], "RECT-32 OFF body 656 x 656");
+  assert.deepEqual(bodyRect(renderSVG(rect32(true))).slice(2), [1176, 840], "RECT-32 ON body at 7:5");
+  // DIP-8: 210 x 324 true vs 208 x 320 stack (evaluation table).
+  // The shipped example's body rect carries no fill attribute.
+  const dipBody = svg => { const m = svg.match(
+      /<rect x="([\d.-]+)" y="([\d.-]+)" width="([\d.-]+)" height="([\d.-]+)"\/>/);
+    return [Math.round(+m[3]), Math.round(+m[4] * 100) / 100]; };
+  const dipOff = canonicalizeState({ ...structuredClone(byPart("LM358")), keepRatio: false });
+  const dipOn = canonicalizeState(structuredClone(byPart("LM358")));
+  assert.deepEqual(dipBody(renderSVG(dipOn)), [210, 324.09], "DIP-8 ON body 210 x 324");
+  assert.deepEqual(dipBody(renderSVG(dipOff)), [208, 320], "DIP-8 OFF body 208 x 320");
+  // Incapable parts render IDENTICALLY with the field on or off
+  // (coerced): F4P6 (multi-row) and Pico (Image), every step.
+  for (const part of ["CH32V003F4P6", "Raspberry Pi Pico"]) {
+    for (let k = 0; k < 8; k++) {
+      const a = canonicalizeState({ ...structuredClone(byPart(part)), keepRatio: true });
+      const b = canonicalizeState({ ...structuredClone(byPart(part)), keepRatio: false });
+      a.orient = k; b.orient = k;
+      assert.equal(renderSVG(a), renderSVG(b), part + " step " + k + ": ON render == OFF render");
+      assert.equal(renderSVG(a, { view: "pins" }), renderSVG(b, { view: "pins" }),
+        part + " step " + k + " pins view identical");
     }
   }
 });

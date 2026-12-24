@@ -15,6 +15,8 @@ const SHOW_TOGGLES = {
           v => (state.style = state.style || {}).showSpec = v],
   pinNums: [() => state.pinNums !== "hidden",
           v => state.pinNums = v ? "shown" : "hidden"],
+  keepRatio: [() => state.keepRatio !== false,
+          v => state.keepRatio = v],
 };
 document.querySelectorAll(".tog[data-show]").forEach(b =>
   b.addEventListener("click", () => {

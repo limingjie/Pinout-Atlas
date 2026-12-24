@@ -717,6 +717,7 @@ export function load(newState) {
   $("noRemapView").setAttribute("aria-pressed", String(view === "full"));
   $("noRemapView").classList.toggle("on", view === "full");
   startupResolved = true;
+  document.body.classList.remove("booting");
   buildEditor();
   backfillImageDims();
 }

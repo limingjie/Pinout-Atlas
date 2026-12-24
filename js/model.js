@@ -438,6 +438,22 @@ export const bodyDimsOf = pkg => {
     pkg.body.match(/([\d.]+)\s*×\s*([\d.]+)/);
   return m ? [+m[1], +m[2]] : null;
 };
+// Keep Ratio capability (2026-12-24, Mingjie's true-L×W
+// verdict): the true-L×W body construction can only be imposed
+// on a part whose pins sit in physical order, one row each. A
+// pin stacking over multiple rows (pin.rows.length > 1 — the
+// remapping class: its chart lays pins out in reading order, so
+// a true body would point its leads at the wrong rows) keeps
+// the stack-built body, and an Image package's body is its
+// photo area, already exact — nothing to keep. Decided from the
+// part's own data, never a per-part list. format.js (the load
+// coercion), render.js (the renderer gate) and the editor (the
+// toggle's disabled state) all read this one helper, so the
+// three can never disagree about a part.
+export function ratioCapable(pkg, pins) {
+  if (pkg?.img) return false;
+  return !(pins || []).some(p => p.n !== 0 && (p.rows?.length || 0) > 1);
+}
 // The class-default step (stored as the field's absence).
 export function orientDefault(pkg) {
   return pkg?.sides === 4 ? 0 : 1;

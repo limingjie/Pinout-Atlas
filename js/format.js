@@ -7,7 +7,7 @@
 // pre-cleanup localStorage draft so work in progress is not lost; it
 // is not a file/link format and can be deleted next release.
 import { PACKAGES, DEFAULT_SETS, DEFAULT_SET_COLORS, fallbackSet, LEAD_COLORS, PKG_COLORS, MARKING_COLORS, pkgById, epOf, pkgPinCount, pinHasContent } from "./data.js";
-import { pitchMmOf, gapKFor, defaultRightOrder } from "./model.js";
+import { pitchMmOf, gapKFor, defaultRightOrder, ratioCapable } from "./model.js";
 import { THEMES } from "./themes.js";
 
 // subtitleGap appended (wire order in codec spacing6 is the first six;
@@ -890,6 +890,7 @@ export function canonicalizeState(input) {
     showLegend: bool(input.showLegend, "showLegend", true),
     showPinBands: bool(input.showPinBands, "showPinBands", true),
     pinNums: pinNumsOf(input.pinNums),
+    keepRatio: bool(input.keepRatio, "keepRatio", true),
     ...(sideDir ? { sideDir } : {}),
     ...(sides ? { sides } : {}),
     style, sets, pins, meta, image,
@@ -923,6 +924,19 @@ export function canonicalizeState(input) {
   if (pinCount != null)
     state.pins = state.pins.filter(p =>
       p.n === 0 || p.n <= pinCount || pinHasContent(p));
+  // Keep Ratio coercion (2026-12-24): the option is stored like
+  // any display flag, but a part it cannot apply to (ratioCapable
+  // in model.js — a pin stacking over multiple rows, or an Image
+  // package, whose body is its photo area) loads with it OFF,
+  // the way other impossible states are normalized on load, so a
+  // file or link never carries a value the renderer would have
+  // to override. The renderer gates on the same helper, so the
+  // two agree even for a state built in memory.
+  if (state.keepRatio && !ratioCapable(
+      input.pkg === "Custom" ? { img: pkgCustom?.type === "IMG" }
+                             : pkgById(input.pkg),
+      state.pins))
+    state.keepRatio = false;
   if (errs.length) fail(errs);
   return state;
 }
@@ -947,7 +961,8 @@ export function toJsonV1(input) {
     part: s.part, subtitle: s.subtitle, pkg: s.pkg, pkgCustom: s.pkgCustom ?? null,
     marking: s.marking, logo: s.logo, spec: s.spec, view: s.view, ep: s.ep,
     display: { footprint: s.showFootprint, legend: s.showLegend,
-      spec: s.style.showSpec, pinBands: s.showPinBands, pinNums: s.pinNums },
+      spec: s.style.showSpec, pinBands: s.showPinBands, pinNums: s.pinNums,
+      keepRatio: s.keepRatio },
     style: {
       chipW: s.style.chipW, chipH: s.style.chipH,
       leadColor: s.style.leadColor, pkgColor: s.style.pkgColor,
@@ -985,7 +1000,7 @@ const unknownKeys = (obj, allowed, where, errs) => {
 // published schema can no longer drift from the loader silently.
 export const JSON_TOP_KEYS = ["format", "version", "meta", "part", "subtitle", "pkg", "pkgCustom",
   "marking", "logo", "spec", "view", "ep", "display", "style", "sets", "pins", "sideOrder", "sideOrder4", "sides", "orient", "sideDir", "rightOrder", "gapEnd", "image"];
-export const JSON_DISPLAY_KEYS = ["footprint", "legend", "spec", "pinBands", "pinNums", "gndPad", "brand"];
+export const JSON_DISPLAY_KEYS = ["footprint", "legend", "spec", "pinBands", "pinNums", "keepRatio", "gndPad", "brand"];
 export const JSON_STYLE_KEYS = ["chipW", "chipH", "leadColor", "pkgColor", "markingColor", "silkRot",
   "fonts", "fontSizes", "bold", "italic", "underline", "footPos", "legendPos", "footW", "spacing", "chartTheme"];
 export const JSON_PKG_CUSTOM_KEYS = ["pins", "bodyW", "bodyL", "span", "pitch", "lead", "type", "auto", "header", "sidePins", "sidePins4"];
@@ -1046,7 +1061,7 @@ export function fromJsonV1(obj) {
     marking: obj.marking, logo: obj.logo, spec: obj.spec, view: obj.view,
     ep: obj.ep, meta: obj.meta,
     showFootprint: d.footprint, showLegend: d.legend, showPinBands: d.pinBands,
-    pinNums: d.pinNums,
+    pinNums: d.pinNums, keepRatio: d.keepRatio,
     showGndPad: d.gndPad, // legacy gndPad merges into ep; legacy brand ignored (always on)
     style: {
       chipW: st.chipW, chipH: st.chipH, leadColor: st.leadColor,
