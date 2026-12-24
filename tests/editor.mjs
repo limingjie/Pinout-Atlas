@@ -2919,3 +2919,26 @@ await test("audit #7: blocked storage cannot strand the page on Loading…; one 
     index.includes("catch(e){document.documentElement.dataset.theme=\"light\";"),
     "the pre-paint boot script keeps its own guarded try/catch (it cannot import the helper)");
 });
+
+await test("audit B2: caretHistory truncates and resets with history — no caret from a discarded branch (2026-12-24)", () => {
+  // Pre-fix, snapshot()'s new-branch path sliced history to
+  // historyIdx + 1 but only PUSHED caretHistory, and load()
+  // reset history without touching caretHistory. The arrays
+  // diverged in length (startup itself ran 1 vs 2, because it
+  // loads twice), so restore(idx) could read a caret belonging
+  // to a discarded redo branch — or to the previous design.
+  // The invariant now: caretHistory aligns 1:1 with history on
+  // the live branch at every mutation site.
+  const app = fs.readFileSync(new URL("../js/app.js", import.meta.url), "utf8");
+  assert(app.includes("caretHistory = caretHistory.slice(0, historyIdx + 1);"),
+    "snapshot() truncates caretHistory at the same index as history on a new branch");
+  assert(app.includes("history = []; caretHistory = [];"),
+    "load() resets caretHistory together with history");
+  assert(app.includes("if (history.length > 100) { history.shift(); caretHistory.shift(); }"),
+    "the 100-step cap still shifts both arrays together");
+  assert(app.includes("{ history[historyIdx] = json; caretHistory[historyIdx] = caret ? {...caret} : null; }"),
+    "the typing-coalesce path still rewrites both entries at the same index");
+  const pins = fs.readFileSync(new URL("../js/editor/pins.js", import.meta.url), "utf8");
+  assert.equal(pins.split("caretHistory[historyIdx] = {...caret};").length - 1, 3,
+    "the arrow-key caret writes still update the current entry in place (all three sites)");
+});

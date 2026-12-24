@@ -1739,3 +1739,31 @@ give reasonable defaults."
   reapplies it, toggle back, draft view follows both ways;
   the same harness on the pre-fix tree fails the history and
   highlight checks (Undo dead, query cleared).
+
+## Audit Batch B #2: caretHistory truncates and resets with history (2026-12-24)
+
+- snapshot()'s new-branch path sliced `history` to
+  `historyIdx + 1` but only pushed `caretHistory`, and load()
+  reset `history` without touching `caretHistory`. The arrays
+  diverged in length — startup itself ran 1 vs 2, because it
+  loads twice, shifting every caret one slot — so restore()
+  could read a caret belonging to a discarded redo branch or
+  to the previous design (measured: after edits A B C, undo
+  twice, new edit D, redo restored pin 2's caret onto D's
+  state; the arrays stood at 3 vs 6).
+- The invariant now: `caretHistory` aligns 1:1 with `history`
+  on the live branch at every mutation site. snapshot()
+  truncates it at the same index in the same operation; the
+  typing-coalesce rewrite, the 100-step cap shift and the
+  pins.js arrow-key in-place writes already moved both arrays
+  together and are unchanged; load() resets both.
+- Verified: check.sh 161/161 on the staged tree (new
+  editor-suite regression test pins the truncation, the load
+  reset, the cap and the coalesce pairing; it fails on the
+  pre-fix tree). Playwright on the real page 15/15, zero page
+  errors: A B C with carets on pins 2/5/7, undo twice (A's
+  caret restored), edit D (pin 3) — lengths equal, D's entry
+  carries D's caret, undo/redo round-trips land each state
+  with its own caret; an in-page load() re-aligns both arrays
+  and the ordinary caret round-trip stays exact. The same
+  harness on the pre-fix tree passes 8/15.

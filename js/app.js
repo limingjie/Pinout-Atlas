@@ -420,6 +420,7 @@ function snapshot() {
   { history[historyIdx] = json; caretHistory[historyIdx] = caret ? {...caret} : null; }
   else {
     history = history.slice(0, historyIdx + 1);
+    caretHistory = caretHistory.slice(0, historyIdx + 1); // audit B2: truncate with history, or a later restore reads a discarded branch's caret
     history.push(json); caretHistory.push(caret ? {...caret} : null);
     if (history.length > 100) { history.shift(); caretHistory.shift(); }
     historyIdx = history.length - 1;
@@ -792,7 +793,7 @@ function buildEditor() {
   buildSets(); buildPins(); render();
 }
 export function load(newState) {
-  history = []; historyIdx = -1; lastSnapAt = 0;
+  history = []; caretHistory = []; historyIdx = -1; lastSnapAt = 0; // audit B2: caretHistory resets with history
   draftEdited = false; // audit #3: a loaded state is not the user's draft until they edit it
   state = canonicalizeState(structuredClone(newState));
   prevPkg = state.pkg;
