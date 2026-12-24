@@ -52,6 +52,20 @@ export const CUSTOM_AUTO_KEYS = ["bodyW", "bodyL", "span", "pitch", "lead"];
 export const isQuadPkg = (pkg, pkgCustom) => pkg === "Custom"
   ? ["QFN", "QFP"].includes(pkgCustom?.type)
   : pkgById(pkg)?.sides === 4;
+// Stored body dimensions [W, L] in mm for a four-side package:
+// the Custom's own bodyW/bodyL fields, else the catalogue body
+// string. Null when unknown. The L=W direction rule (rotation
+// fix) reads it: the 45° steps exist only for a square body.
+export const quadBodyLW = (pkg, pkgCustom) => {
+  if (pkg === "Custom") {
+    const c = pkgCustom;
+    return c && c.bodyW != null && c.bodyL != null
+      ? [c.bodyW, c.bodyL] : null;
+  }
+  const b = pkgById(pkg)?.body;
+  const m = typeof b === "string" && b.match(/([\d.]+)\s*×\s*([\d.]+)/);
+  return m ? [+m[1], +m[2]] : null;
+};
 // Pin number styles (Display > Pin Numbers, one option for every
 // package type): "circled" is the original rendering (number on the
 // lead where a lead exists, circle + leader where there is none).
@@ -638,6 +652,22 @@ export function canonicalizeState(input) {
       sideOrder4 = Object.fromEntries(keys.map(k => [k, [...(so[k] || [])]]));
   }
 
+  // The effective orientation step, after the L=W migration
+  // (rotation fix): the diamond steps exist only for a square
+  // body, so a stored diamond step on a rectangular quad migrates
+  // DOWN to the preceding square step (45° -> 0°, 135° -> 90°,
+  // 225° -> 180°, 315° -> 270°) before the sides default and the
+  // orient field below are computed — both must see the migrated
+  // step, not the stored one. orientOf applies the same rule to
+  // in-memory states.
+  const quadPkg = isQuadPkg(input.pkg, pkgCustom);
+  let effStep = Number.isInteger(input.orient) ? input.orient
+    : (quadPkg ? 0 : 1);
+  if (quadPkg && effStep % 2 === 1) {
+    const lw = quadBodyLW(input.pkg, pkgCustom);
+    if (lw && lw[0] !== lw[1]) effStep -= 1;
+  }
+
   // Side selection (2026-12-23 design v2; default amended by
   // Mingjie's 2026-12-23 ruling on the rollout screenshot): any
   // non-empty subset of { top, left, right, bottom } the chart
@@ -661,9 +691,8 @@ export function canonicalizeState(input) {
     else {
       const keep = ["top", "left", "right", "bottom"]
         .filter(k => input.sides.includes(k));
-      const quad = isQuadPkg(input.pkg, pkgCustom);
-      const step = Number.isInteger(input.orient) ? input.orient
-        : (quad ? 0 : 1);
+      const quad = quadPkg;
+      const step = effStep;
       const defSel = quad && step % 2 === 0
         ? ["top", "left", "right", "bottom"] : ["left", "right"];
       if (keep.join() !== defSel.join()) sides = keep;
@@ -676,14 +705,18 @@ export function canonicalizeState(input) {
   // package steps 90° (0..3; default 90° = step 1, the classic
   // 2-side pose). The class default is stored as ABSENT, exactly
   // like the side selection, so existing files/links are
-  // untouched. See orientOf in data.js for the family/parity rules.
+  // untouched. See orientOf in data.js for the family/parity
+  // rules. The stored value is the MIGRATED step (effStep above):
+  // a diamond step on a rectangular quad loads as its preceding
+  // square step, and landing on the class default drops the
+  // field, as usual.
   let orient;
   if (input.orient != null) {
-    const quad = isQuadPkg(input.pkg, pkgCustom);
+    const quad = quadPkg;
     if (!Number.isInteger(input.orient) || input.orient < 0 ||
         input.orient > (quad ? 7 : 3))
       errs.push(`"orient" must be an integer step index (${quad ? "0-7, 45° steps" : "0-3, 90° steps"}).`);
-    else if (input.orient !== (quad ? 0 : 1)) orient = input.orient;
+    else if (effStep !== (quad ? 0 : 1)) orient = effStep;
   }
 
   // Trailing gaps: a gap BELOW the last pin of a side (Shift+Enter

@@ -1617,15 +1617,17 @@ await test("bundle: valign, rotate/DIP/QFN silk, QFP dims, asymmetric, image, he
   assert(svg.includes(`font-size="${cFs}"`), "comment fs shrinks with BFS cap");
   // DIP silk default 0, others 90; QFN marking = silkRot-45 in
   // the diamond frame. Rollout: at the square default (0°) the
-  // marking sits upright (angle normalized mod 360); the diamond
-  // step (orient 3 = 135°) keeps the historic 45.
+  // marking sits upright (angle normalized mod 360); the classic
+  // diamond step keeps the historic 45 — since the rotation fix
+  // that pose is orient 1 = 45° (it was labelled 135° before the
+  // CW anchor was unified).
   const dip = canonicalizeState({part:"X",pkg:"DIP-8",pins:[{n:1,rows:[[]]}]});
   assert.equal(dip.style.silkRot, 0, "DIP silk 0 default");
   const qfn = canonicalizeState(structuredClone(byPart("CH592F")));
   assert(renderSVG(qfn).includes("rotate(0 "), "QFN marking upright at the square default");
   const qfnD = canonicalizeState(structuredClone(byPart("CH592F")));
-  qfnD.orient = 3;
-  assert(renderSVG(qfnD).includes("rotate(45 "), "QFN marking 45 at the diamond step, not 135");
+  qfnD.orient = 1;
+  assert(renderSVG(qfnD).includes("rotate(45 "), "QFN marking 45 at the classic diamond step");
   // rotate button plain SVG button in index
   const html = fs.readFileSync(new URL("../index.html", import.meta.url), "utf8");
   assert(html.includes('<button type="button" id="silkRotate"') && !html.includes(">↻<"), "plain rotate button");
@@ -2088,7 +2090,7 @@ await test("bundle: Image package type + built-in gaps surface in the editor", (
     js.includes("IMG:{bodyW:50,bodyL:70,span:50"), "Image type plumbing (branch, variants, maps, auto family)");
   assert(rend.includes('const isImg = state.pkg === "Custom" && state.pkgCustom?.type === "IMG"') &&
     rend.includes("const imgK = isImg ? (LINE_H + 16) / Math.max(state.pkgCustom.pitch") &&
-    rend.includes("const pkgW = isImg ? state.pkgCustom.bodyW * imgK") &&
+    rend.includes("let pkgW = isImg ? state.pkgCustom.bodyW * imgK") &&
     rend.includes("imageEl(img, pkgX, pkgTop, pkgW, areaH, true)") &&
     rend.includes("pkg.img") && !rend.includes("data-image-missing"),
     "IMG render: one mm scale (k = pair pitch / pitch), area = Width x k by Length x k, image inside it, leads hidden (pkg.img), no missing placeholder");
@@ -2693,20 +2695,21 @@ await test("item C: gap unification — quad gaps work, per-side heights kill ph
   // off in this example; gap on pin 2 moves pins 2..7 only.
   // Quad sequences below are the DIAMOND's (the pre-rollout
   // default); the rollout default is the square, so these builders
-  // pin the diamond step (orient 3). Square-default gap coverage
-  // lives in the rollout test block.
-  const qfn = () => { const s = canonicalizeState(structuredClone(byPart("CH592F"))); s.orient = 3; return s; };
+  // pin the classic diamond step (orient 1 since the rotation fix
+  // unified the CW anchor; it was labelled 135°/orient 3 before).
+  // Square-default gap coverage lives in the rollout test block.
+  const qfn = () => { const s = canonicalizeState(structuredClone(byPart("CH592F"))); s.orient = 1; return s; };
   expectGap(qfn(), 2, [...seq(22, 28), ...seq(1, 7)], "QFN-28 left gap");
   expectGap(qfn(), 10, [...seq(21, 15), ...seq(14, 8)], "QFN-28 right gap");
   // Quad: TQFP-32-5x5 (the Case 1 part/package): CH32 No Remapping
   // pins on the catalogue TQFP-32; gap on pin 4 = editor gap after
   // pin 3, left sequence [25..32, 1..8].
   const tqfp = () => { const s = canonicalizeState({ ...structuredClone(
-    byPart("CH32V003F4P6 No Remapping")), pkg: "TQFP-32-5x5" }); s.orient = 3; return s; };
+    byPart("CH32V003F4P6 No Remapping")), pkg: "TQFP-32-5x5" }); s.orient = 1; return s; };
   expectGap(tqfp(), 4, [...seq(25, 32), ...seq(1, 8)], "TQFP-32 left gap (Case 1)");
   expectGap(tqfp(), 13, [...seq(24, 17), ...seq(16, 9)], "TQFP-32 right gap");
   const lqfp = () => { const s = canonicalizeState({ ...structuredClone(
-    byPart("CH32V003F4P6 No Remapping")), pkg: "LQFP-32" }); s.orient = 3; return s; };
+    byPart("CH32V003F4P6 No Remapping")), pkg: "LQFP-32" }); s.orient = 1; return s; };
   expectGap(lqfp(), 4, [...seq(25, 32), ...seq(1, 8)], "LQFP-32 left gap");
   // SOT built-in gaps still exact under the per-side stack
   for (const [id, mid, first] of [["SOT-23-3", 3, 1], ["SOT-89", 2, 1], ["SOT-223", 4, 1]]) {
@@ -2889,10 +2892,10 @@ await test("bundle: QFN/LQFP/TQFP fanout — minimized horizontal straights, ang
     s.pkg = pkgId; s.pins = [];
     for (let k = 1; k <= n; k++) s.pins.push({ n: k, rows: [[{ label: "P" + k, cat: "GPIO" }]] });
     const c = canonicalizeState(s);
-    c.orient = 3; // diamond step: the construction these bounds pin
+    c.orient = 1; // classic diamond step: the construction these bounds pin
     return c;
   };
-  const dia = part => { const s = canonicalizeState(structuredClone(byPart(part))); s.orient = 3; return s; };
+  const dia = part => { const s = canonicalizeState(structuredClone(byPart(part))); s.orient = 1; return s; };
   // before the derived zone these averaged 402 (max 485) on 64 pins
   checkFanout("LQFP-64", mk("LQFP-64-10x10", 64), 130, 220);
   checkFanout("QFN-64", mk("QFN-64", 64), 130, 220);
@@ -4142,13 +4145,15 @@ await test("bundle: unify-move — one Pins-editor row-move model for every pack
   // override round-trips through canonicalize/JSON/codec.
   // sideOrder is the two-band (diamond) override — at the square
   // steps the editor writes sideOrder4 instead — so this block
-  // pins the diamond step (orient 3).
+  // pins the classic diamond step (orient 1 since the rotation
+  // fix; the override applies at k = 0, as it did at the old
+  // orient 3).
   const qfn = canonicalizeState(blankPart("QFN-28"));
-  qfn.orient = 3;
+  qfn.orient = 1;
   const swapped = [[23, 22, 24, 25, 26, 27, 28, 1, 2, 3, 4, 5, 6, 7],
                    [21, 20, 19, 18, 17, 16, 15, 14, 13, 12, 11, 10, 9, 8]];
   const withOrder = canonicalizeState({ ...structuredClone(qfn), sideOrder: swapped });
-  withOrder.orient = 3;
+  withOrder.orient = 1;
   assert.deepEqual(withOrder.sideOrder, swapped, "canonical keeps a quad override");
   assert.deepEqual(parseJsonV1(jsonV1Text(withOrder)).sideOrder, swapped, "quad override JSON round-trip");
   assert.deepEqual(unpack(pack(withOrder)).sideOrder, swapped, "quad override codec round-trip");
@@ -4421,8 +4426,10 @@ await test("rollout: orientation zero point + sides/orient codec round-trips", a
   const stmPkg = pkgOf(stm);
   assert.deepEqual(orientOf(stmPkg, {}), { steps: 0, deg: 0, quad: true, family: "square", k: 3 },
     "quad absence = step 0, square, k=3");
-  assert.deepEqual(orientOf(stmPkg, { orient: 3 }), { steps: 3, deg: 135, quad: true, family: "diamond", k: 0 },
-    "quad step 3 = the classic diamond, labelled 135°");
+  assert.deepEqual(orientOf(stmPkg, { orient: 1 }), { steps: 1, deg: 45, quad: true, family: "diamond", k: 0 },
+    "quad step 1 = the classic diamond, labelled 45° (rotation fix: one CW anchor)");
+  assert.deepEqual(orientOf(stmPkg, { orient: 3 }), { steps: 3, deg: 135, quad: true, family: "diamond", k: 1 },
+    "quad step 3 = the 135° diamond, k = 1 (was k = 0 before the fix)");
   const lm = canonicalizeState(structuredClone(byPart("LM358")));
   assert.deepEqual(orientOf(pkgOf(lm), {}), { steps: 1, deg: 90, quad: false, family: "flat", k: 0 },
     "2-side absence = step 1, labelled 90°, classic pose");
@@ -4479,6 +4486,50 @@ await test("rollout: orientation zero point + sides/orient codec round-trips", a
   const lmAll = structuredClone(lm); lmAll.sides = ["top", "left", "right", "bottom"];
   assert.deepEqual(canonicalizeState(lmAll).sides, ["top", "left", "right", "bottom"],
     "non-quad stored selection kept as stored");
+});
+
+await test("rotation fix: CW anchor, L=W rule, straight leaders, upright numbers, footprint transposition", () => {
+  // L=W rule: a rectangular quad (Custom QFP 7 x 5) has no 45°
+  // steps — a stored diamond step migrates DOWN to the preceding
+  // square step on load (45 -> 0 = the default, field dropped;
+  // 135 -> 90; 225 -> 180; 315 -> 270), and orientOf clamps the
+  // same way for in-memory states. A square quad keeps all 8.
+  const rect = { part: "RECT32", pkg: "Custom",
+    pkgCustom: { type: "QFP", pins: 32, bodyW: 5, bodyL: 7, span: 9, pitch: 0.5, lead: 0.22 },
+    pins: Array.from({ length: 32 }, (_, i) => ({ n: i + 1, rows: [[{ label: "P" + (i + 1), cat: "GPIO" }]] })),
+    sets: [] };
+  const mig = s => canonicalizeState({ ...structuredClone(rect), orient: s }).orient ?? 0;
+  assert.deepEqual([1, 3, 5, 7].map(mig), [0, 2, 4, 6], "rectangular quad: diamond steps migrate down on load");
+  assert.deepEqual([0, 2, 4, 6].map(mig), [0, 2, 4, 6], "rectangular quad: square steps untouched");
+  const rectState = canonicalizeState(structuredClone(rect));
+  assert.deepEqual(orientOf(pkgOf(rectState), { orient: 1 }),
+    { steps: 0, deg: 0, quad: true, family: "square", k: 3 },
+    "orientOf clamps a diamond step on a rectangular quad to the preceding square step");
+  const sq = { ...structuredClone(rect), pkgCustom: { ...rect.pkgCustom, bodyW: 7, bodyL: 7 } };
+  assert.equal(canonicalizeState({ ...sq, orient: 1 }).orient, 1, "square quad keeps its diamond step");
+  // Footprint transposition (D4): odd footTurns swap the drawn
+  // body W/L — the RECT footprint box ratio follows the rule.
+  const rp = pkgOf(rectState);
+  const ratio = t => { const b = footprintBox(rp, rp.id, t); return b.bw / b.bh; };
+  assert(Math.abs(ratio(0) - 7 / 5) < 0.01 && Math.abs(ratio(3) - 5 / 7) < 0.01,
+    "footprint box transposes at odd footTurns (7/5 <-> 5/7)");
+  // D3 + upright numbers on the STM32 default (square, all four
+  // sides): every leader segment is axis-aligned, and every T/B
+  // band number text carries the +90 counter-rotation that keeps
+  // it upright inside the -90 band group.
+  const stm = canonicalizeState(structuredClone(byPart("STM32F103C8T6")));
+  const svg = renderSVG(stm);
+  const segs = [];
+  for (const m of svg.matchAll(/<polyline points="([^"]+)"[^>]*stroke-width="2\.5"\/>/g)) {
+    const pts = m[1].trim().split(/\s+/).map(p => p.split(",").map(Number));
+    for (let i = 0; i + 1 < pts.length; i++) segs.push([pts[i], pts[i + 1]]);
+  }
+  assert(segs.length > 0 &&
+    segs.every(([a, b]) => Math.abs(a[0] - b[0]) <= 0.5 || Math.abs(a[1] - b[1]) <= 0.5),
+    "square pose: no diagonal leader segments");
+  const tbTexts = [...svg.matchAll(/<text[^>]*transform="rotate\(90 [^"]*"[^>]*>(\d+)<\/text>/g)];
+  assert(tbTexts.length === 24,
+    "T/B band pin numbers counter-rotated upright (24 texts)");
 });
 
 await test("rollout: quad default is square with pin 1 on the bottom; LM358 degrees", () => {
@@ -4712,9 +4763,9 @@ await test("rollout: degree control is the native select; marking terminology sw
   // (8 x 45° for quads, 4 x 90° otherwise); no Rotate button and
   // no family toggle remain in the sides row.
   assert(html.includes('<select id="orientSel"'), "degree list is the native select");
-  assert(app.includes("const n = o.quad ? 8 : 4, size = o.quad ? 45 : 90;") &&
-    app.includes("degSel.innerHTML = Array.from({ length: n }"),
-    "options listed per package class (quads 0-315 by 45, others 0-270 by 90)");
+  assert(app.includes("? (dims && dims[0] !== dims[1] ? [0, 2, 4, 6] : [0, 1, 2, 3, 4, 5, 6, 7])") &&
+    app.includes("degSel.innerHTML = steps.map(i =>"),
+    "options listed per package class (square quads 0-315 by 45, rectangular quads even steps only — the L=W rule, others 0-270 by 90)");
   assert(app.includes('$("orientSel").addEventListener("change", () => setOrient(+$("orientSel").value));'),
     "degree list writes state.orient via setOrient");
   assert(!html.includes('id="rotateBtn"') && !app.includes('$("rotateBtn")'),

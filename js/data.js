@@ -423,28 +423,60 @@ export function fanoutBands(physical, sel) {
 // DIAMOND with the sides forced to { left, right }. Within a
 // family, k counts quarter turns (90° steps) of the part itself
 // from the family's unrotated assignment: square k = step/2 + 3,
-// diamond k = (step - 3)/2 (mod 4), flat k = step + 3 (mod 4) —
+// diamond k = (step - 1)/2 (mod 4), flat k = step + 3 (mod 4) —
 // the +3 is the zero-point shift above (k = 3 turns the physical
-// left edge onto the bottom, putting pin 1 there). k remaps the
-// physical assignment BEFORE the side-selection / fanout
-// machinery runs (rotateSides below): the LRTB selector and the
-// editor groups always name CHART edges, so fanout, collapse and
-// drag downstream never see the rotation. Headers take no
-// orientation (a 1-row header has its fixed single side instead;
-// 2-row columns are fixed) — orientOf reports k = 0 for them.
+// left edge onto the bottom, putting pin 1 there). ONE anchor
+// serves both quad families (rotation fix, 2026-12-23): every
+// step adds 45° CLOCKWISE from the zero above — the diamond's k
+// used to anchor at the historic 135° classic pose instead, so
+// its degree labels lagged the square family's by 90° (a diamond
+// labelled 45° rendered the pose the square family calls 135°).
+// k remaps the physical assignment BEFORE the side-selection /
+// fanout machinery runs (rotateSides below): the LRTB selector
+// and the editor groups always name CHART edges, so fanout,
+// collapse and drag downstream never see the rotation. Headers
+// take no orientation (a 1-row header has its fixed single side
+// instead; 2-row columns are fixed) — orientOf reports k = 0
+// for them.
+//
+// THE L=W RULE (rotation fix, Mingjie): the 45° steps exist only
+// for a SQUARE body — a rectangle has no 45° symmetry. A quad
+// part whose stored body has L != W offers only the 4 even steps;
+// a stored diamond step on such a part degrades DOWN to the
+// preceding square step (45° -> 0°, 135° -> 90°, 225° -> 180°,
+// 315° -> 270°), in canonicalizeState on load and in orientOf
+// below for states built or edited in memory.
 export function orientOf(pkg, state) {
   if (pkg?.header) return { steps: 0, deg: 0, family: "flat", k: 0, quad: false };
   const raw = Number.isInteger(state?.orient) ? state.orient : null;
   if (pkg?.sides === 4) {
     const s = raw == null ? 0 : ((raw % 8) + 8) % 8;
     const diamond = s % 2 === 1;
-    return { steps: s, deg: s * 45, quad: true,
+    const o = { steps: s, deg: s * 45, quad: true,
       family: diamond ? "diamond" : "square",
-      k: diamond ? (((s - 3) % 8 + 8) % 8) / 2 : (s / 2 + 3) % 4 };
+      k: diamond ? (((s - 1) % 8 + 8) % 8) / 2 : (s / 2 + 3) % 4 };
+    if (o.family === "diamond") {
+      const d = bodyDimsOf(pkg);
+      if (d && d[0] !== d[1]) {
+        const step = s - 1;
+        return { steps: step, deg: step * 45, quad: true, family: "square",
+          k: (step / 2 + 3) % 4 };
+      }
+    }
+    return o;
   }
   const s = raw == null ? 1 : ((raw % 4) + 4) % 4;
   return { steps: s, deg: s * 90, family: "flat", k: (s + 3) % 4, quad: false };
 }
+// Stored body dimensions [W, L] in mm, parsed from the resolved
+// package's body string ("7 × 5 mm"); null when the package
+// carries no two-number body. The L=W rule above and the
+// diamond's true-rectangle corners (render.js) both read it.
+export const bodyDimsOf = pkg => {
+  const m = typeof pkg?.body === "string" &&
+    pkg.body.match(/([\d.]+)\s*×\s*([\d.]+)/);
+  return m ? [+m[1], +m[2]] : null;
+};
 // The class-default step (stored as the field's absence).
 export function orientDefault(pkg) {
   return pkg?.sides === 4 ? 0 : 1;
@@ -467,17 +499,27 @@ export function rotateSides(P, k) {
 }
 // The two-band assignment (chart left/right lists) for the state:
 // chartSides as always, EXCEPT a quad part in the diamond family
-// at k > 0 (45°/225°/315°), whose bands are the rotated physical
-// edges fanned into the two bands exactly as the 45° construction
-// concatenates them (left = top ++ left, right = right ++
-// reversed bottom). sideOrder is an orientation-relative override
-// (the editor clears it when the orientation changes), so the
-// rotated path recomputes from the physical assignment.
+// at k > 0, whose bands are the rotated physical edges fanned
+// into the two bands by the ONE diamond construction (rotation
+// fix D2): left = reversed(top) ++ left, right = right ++
+// reversed(bottom), over P = rotateSides(physical, k). The left
+// band runs from the diamond's top vertex down its upper-left
+// edge — the turned layout's top edge read END FIRST — then down
+// the left edge; the old construction read that segment forward
+// (top ++ left), which reversed one segment of the left band at
+// every non-classic diamond step (measured: 66 inversions on the
+// STM32's left band). At k = 0 the formula reproduces the
+// quadSides sequences exactly (reversed physical top ++ physical
+// left), so the k = 0 path still routes through chartSides,
+// which is also where a complete sideOrder override is honoured.
+// sideOrder is an orientation-relative override (the editor
+// clears it when the orientation changes), so the rotated path
+// recomputes from the physical assignment.
 export function twoBandSides(pkg, numbered, state) {
   const o = orientOf(pkg, state);
   if (o.family === "diamond" && o.k) {
     const P = rotateSides(physicalBands(pkg, numbered), o.k);
-    return { left: [...P.top, ...P.left],
+    return { left: [...revList(P.top), ...P.left],
              right: [...P.right, ...revList(P.bottom)] };
   }
   return chartSides(pkg, numbered, state?.sideOrder);

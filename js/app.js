@@ -1,4 +1,4 @@
-import { PACKAGES, pkgById, epOf, DEFAULT_SETS, blankPart, activePins, pkgPinCount, pinHasContent, gapMM, gapKFor, pitchMmOf, effectiveRightOrder, chartSides, selSidesOf, defaultSidesOf, SIDE_KEYS, orientOf, orientDefault } from "./data.js";
+import { PACKAGES, pkgById, epOf, DEFAULT_SETS, blankPart, activePins, pkgPinCount, pinHasContent, gapMM, gapKFor, pitchMmOf, effectiveRightOrder, chartSides, selSidesOf, defaultSidesOf, SIDE_KEYS, orientOf, orientDefault, bodyDimsOf } from "./data.js";
 import { renderSVG, renderPackagePreview, editorSides, editorBands, pkgOf, LEAD_COLORS, PKG_COLORS, MARKING_COLORS } from "./render.js";
 import { encodeState, decodeState } from "./codec.js";
 import { canonicalizeState, jsonV1Text, parseJsonV1, migrateLegacyState, DEFAULT_SPACING, headerPreset, parseNumText, fmtNum, stepNumText, CUSTOM_AUTO_KEYS } from "./format.js";
@@ -392,7 +392,9 @@ function syncRemapControl() {
 // rollout control). ONE cluster in the Package section, its
 // contents set by the package class:
 // - The orientation control is a DEGREE LIST (the site's select):
-//   0/45/.../315 for 4-sided ICs, 0/90/180/270 for everything else.
+//   0/45/.../315 for 4-sided ICs with a SQUARE body, only the 4
+//   even steps for a rectangular quad (the L=W rule: a rectangle
+//   has no 45° symmetry), 0/90/180/270 for everything else.
 //   0° puts pin 1 on the bottom edge (the rollout zero point); a
 //   2-side IC's classic pose reads 90°. Odd quad steps are the
 //   DIAMOND family (sides forced { left, right } — the T/B edges
@@ -422,10 +424,16 @@ function syncSidesRow() {
   const degSel = $("orientSel");
   degSel.hidden = hdr1;
   if (!hdr1) { // the degree list for the package class
-    const n = o.quad ? 8 : 4, size = o.quad ? 45 : 90;
-    if (degSel.options.length !== n)
-      degSel.innerHTML = Array.from({ length: n },
-        (_, i) => `<option value="${i}">${i * size}°</option>`).join("");
+    const dims = bodyDimsOf(pkg);
+    const steps = o.quad
+      ? (dims && dims[0] !== dims[1] ? [0, 2, 4, 6] : [0, 1, 2, 3, 4, 5, 6, 7])
+      : [0, 1, 2, 3];
+    const key = steps.join(",");
+    if (degSel.dataset.steps !== key) {
+      degSel.innerHTML = steps.map(i =>
+        `<option value="${i}">${i * (o.quad ? 45 : 90)}°</option>`).join("");
+      degSel.dataset.steps = key;
+    }
     degSel.value = String(o.steps);
   }
   $("sideSel").hidden = !(capable || hdr1);
@@ -447,6 +455,23 @@ function syncSidesRow() {
       : SIDE_KEYS.filter(k => eff.has(k)).map(cap).join(" + ");
   } else {
     $("sideSelText").textContent = "";
+  }
+}
+// Rotation fix (L=W rule): a live body edit that makes a quad
+// part rectangular migrates a stored diamond step DOWN to the
+// preceding square step, so the state the editor holds is the
+// step it shows (canonicalizeState does the same on load, and
+// orientOf clamps either way — this keeps the stored field
+// honest, drag overrides included).
+function migrateOrientLW() {
+  if (!Number.isInteger(state.orient) || state.orient % 2 === 0) return;
+  const pkg = pkgOf(state);
+  if (pkg?.sides !== 4) return;
+  const d = bodyDimsOf(pkg);
+  if (d && d[0] !== d[1]) {
+    const step = state.orient - 1;
+    if (step === orientDefault(pkg)) delete state.orient; else state.orient = step;
+    delete state.sideOrder; delete state.sideOrder4;
   }
 }
 function setOrient(step) {
@@ -3816,9 +3841,9 @@ for (const [id, key] of [["cpBodyW","bodyW"],["cpBodyL","bodyL"],
       state.pkgCustom[key] = v;
       if (CUSTOM_AUTO_KEYS.includes(key)) // typed = yours, no longer auto
         state.pkgCustom.auto = (state.pkgCustom.auto || []).filter(k => k !== key);
-      syncCustomPkg(); render();
+      syncCustomPkg(); migrateOrientLW(); render();
     },
-    commit: () => { syncCustomPkg(); render(); } });
+    commit: () => { syncCustomPkg(); migrateOrientLW(); render(); } });
 
 document.querySelectorAll("[data-auto-key]").forEach(b =>
   b.addEventListener("click", () => {
