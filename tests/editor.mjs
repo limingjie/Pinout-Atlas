@@ -330,7 +330,7 @@ await test("bundle: pin gaps, legacy pin numbers dropped, precise image, link co
   const leadOf = svg => Object.fromEntries(
     (svg.match(/data-lead-y="([^"]*)"/)?.[1] || "").split(",")
       .filter(Boolean).map(s => s.split(":").map(Number)).map(([n, y]) => [n, y]));
-  const noGap = canonicalizeState({ ...base, image: null, keepRatio: false,
+  const noGap = canonicalizeState({ ...base, image: null,
     pins: base.pins.map(p => ({ n: p.n, rows: p.rows })) });
   const y0 = leadOf(renderSVG(noGap)), y1 = leadOf(renderSVG({ ...noGap, image: null,
     pins: noGap.pins.map(p => p.n === 2 ? { ...p, gap: { rows: 1, mm: 10 / (84 / 1.27) } } : p) }));
@@ -931,7 +931,7 @@ await test("bundle: gap row UI (+ sign, right-edge actions, duplicate), trailing
       .map(m => m.slice(1).map(Number))
       .find(r => r[2] < 400 && r[3] >= 100 && (r[3] + 16) % 84 === 0);
     return (r[3] + 16) / 84; };
-  const sot = canonicalizeState({ part: "X", pkg: "SOT-23-3", marking: ["X"], keepRatio: false,
+  const sot = canonicalizeState({ part: "X", pkg: "SOT-23-3", marking: ["X"],
     pins: [1, 2, 3].map(n => ({ n, rows: [[{ label: "P" + n, cat: "GPIO" }]] })) });
   assert.equal(bandRows(renderSVG(sot)), 3, "SOT-23-3 base 3 rows");
   const trailR = structuredClone(sot); trailR.gapEnd = [null, { rows: 2, mm: 0 }];
@@ -1198,10 +1198,11 @@ await test("bundle: menus on the shared popup shell (colour, Download, theme)", 
   }
   assert.equal(app.split("function showPopup(").length - 1, 1,
     "showPopup defined once");
-  // popupEl._menuKey is assigned once in showPopup and read once in
-  // positionPopup (the menu viewport cap added by the Examples
-  // phone fix) — still shell-only, never per-menu.
-  assert.equal(app.split("popupEl._menuKey").length - 1, 2,
+  // popupEl._menuKey is assigned once in showPopup and read in
+  // positionPopup only (the menu viewport cap added by the
+  // Examples phone fix, plus the phone nav-menu anchor branch,
+  // Mingjie 2026-12-24) — still shell-only, never per-menu.
+  assert.equal(app.split("popupEl._menuKey").length - 1, 3,
     "popupEl._menuKey assigned in showPopup, read in positionPopup");
   // Menu behaviours are wired through the shell options.
   assert(app.includes('scroll: "close"'), "colour menu closes on scroll (as before)");
@@ -1299,7 +1300,7 @@ await test("bundle: one on/off control — the .tog switch everywhere", () => {
     "popup Remapping (dashed) is a switch");
   // The Layout show/hide switches are untouched canonical uses —
   // five since Pin Numbers joined them (2026-12-24).
-  assert.equal(html.split('class="tog" data-show=').length - 1, 6, "six layout switches kept");
+  assert.equal(html.split('class="tog" data-show=').length - 1, 5, "five layout switches kept");
   // Documented exception: the Package header Auto is a one-shot reset
   // ACTION (no on/off state), so it stays a plain button.
   assert(html.includes('id="cpResetAuto" data-tip="Reset All Custom Fields to Auto">Auto</button>'),
@@ -1926,7 +1927,7 @@ await test("bundle: pins header icons — sort toggle (123 / Sides) + Remap/EP i
     "EP click handler reads aria-pressed");
 });
 
-await test("bundle: mobile popups — ears pointer-only, actions in the one popup, strict centring, 350 floor", () => {
+await test("bundle: mobile popups — ears pointer-only, actions in the one popup, strict centring, 350 floor; nav-menu anchor + keyboard top-anchor (2026-12-24)", () => {
   const app = editorSource();
   const css = fs.readFileSync(new URL("../css/style.css", import.meta.url), "utf8");
   // A. Root cause: the hover:none rule forced EVERY badge's ears
@@ -1957,13 +1958,17 @@ await test("bundle: mobile popups — ears pointer-only, actions in the one popu
   // B. Strict centring at <=600px: positionPopup centres on BOTH
   // axes of the visual viewport; the box is capped to the visual
   // viewport minus the 8px margins (taller -> top-anchored at the
-  // margin by the centring math, internal scroll).
+  // margin by the centring math, internal scroll). Two ruled
+  // exceptions (Mingjie 2026-12-24, the "mobile bundle: ears"
+  // test below): the nav menu overlay hangs top-right below the
+  // nav bar instead of centring, and with the software keyboard
+  // open the popup top-anchors inside the visible region.
   assert(app.includes("const vw = vv?.width ?? innerWidth, vh = vv?.height ?? innerHeight;") &&
     app.includes("if (vw <= 600) {") &&
     app.includes('popupEl.style.maxWidth = (vw - 16) + "px";') &&
     app.includes('popupEl.style.left = (vx + Math.max(8, (vw - w) / 2)) + "px";') &&
-    app.includes('popupEl.style.top = (vy + Math.max(8, (vh - h) / 2)) + "px";'),
-    "positionPopup centres strictly on both axes of the visual viewport at <=600px");
+    app.includes('popupEl.style.top = (vy + (kbOpen ? 8 : Math.max(8, (vh - h) / 2))) + "px";'),
+    "positionPopup centres strictly on both axes of the visual viewport at <=600px (nav-menu + keyboard exceptions aside)");
   // C. Section floor 350 (Mingjie: not the prototype's 344):
   // panel min-width, splitter clamp, saved-width re-clamp; phone
   // main side padding 5px so a 360px phone shows 350 whole.
@@ -2268,4 +2273,64 @@ await test("side capability wiring: control and package switch use the one model
     "the 1-row readout names the capability pick");
   assert(js.includes("rederiveSides(state);"),
     "the package-switch handler re-derives the selection for the new package");
+});
+
+await test("mobile bundle: ears hidden on phone, actions in popups, popup placement", () => {
+  const css = fs.readFileSync(new URL("../css/style.css", import.meta.url), "utf8");
+  const popups = fs.readFileSync(new URL("../js/editor/popups.js", import.meta.url), "utf8");
+  const blockint = fs.readFileSync(new URL("../js/editor/blockint.js", import.meta.url), "utf8");
+  const pins = fs.readFileSync(new URL("../js/editor/pins.js", import.meta.url), "utf8");
+  const sets = fs.readFileSync(new URL("../js/editor/sets.js", import.meta.url), "utf8");
+  // One shared phone signal (the <=600px breakpoint on the
+  // visual viewport), exported from the popup shell.
+  assert(popups.includes("export const phoneView"), "phoneView exported from popups.js");
+  assert(popups.includes("(window.visualViewport?.width ?? innerWidth) <= 600"),
+    "phoneView is the visual-viewport <=600 check");
+  // Item 1: every ear hidden on phone; positional click zones
+  // collapse to edit so no invisible ear action survives.
+  assert(css.includes("@media(max-width:600px){.blkZone{display:none!important}}"),
+    "phone CSS hides every .blkZone ear (strips, badge ears, newline ear)");
+  assert(blockint.includes('if (phoneView()) return "center";'),
+    "phone taps are always edit taps — duplicate/remove live in the popup");
+  // The set popup gains the ear's Duplicate on phone only
+  // (desktop popup unchanged); the block popup already hosts
+  // Duplicate + Delete for pin blocks and badges.
+  assert(sets.includes('if (phoneView()) {') && sets.includes('dup.className = "popDup"'),
+    "set popup Duplicate exists and is phone-gated");
+  assert(pins.includes('dup.className = "popDup"') && pins.includes('del.className = "popDel popDelRight"'),
+    "block popup hosts Duplicate + Delete");
+  // The newline ear's Join action moves to a popup on phone.
+  assert(pins.includes('b.className = "joinAction"; b.textContent = "Join next row"'),
+    "newline Join next row is a popup action on phone");
+  assert(css.includes(".joinAction{"), "join action row styled");
+  // Item 2: keyboard-open top anchor + VisualViewport re-anchoring.
+  assert(popups.includes("innerHeight - vh > 120"), "keyboard-open detection on the visual viewport");
+  assert(popups.includes("kbOpen ? 8 : Math.max(8, (vh - h) / 2)"),
+    "keyboard open anchors the popup to the top of the visible region");
+  assert(popups.includes('window.visualViewport?.addEventListener("resize", positionPopup)'),
+    "visualViewport resize re-anchors the open popup");
+  assert(popups.includes('window.visualViewport?.addEventListener("scroll", positionPopup)'),
+    "visualViewport scroll re-anchors the open popup");
+  // Item 3: the nav menu overlay hangs top-right below the nav
+  // bar on phone instead of screen-centring.
+  assert(popups.includes('popupEl._menuKey === "navMenu"'), "nav menu branch in positionPopup");
+  assert(popups.includes("r.bottom + (popupEl._gap ?? 8)"), "nav menu top = anchor bottom + gap");
+  assert(popups.includes("r.right - w"), "nav menu right-aligned to its button");
+});
+
+await test("mobile bundle: nav menu button toggles on touch pointerup too", () => {
+  const appJs = fs.readFileSync(new URL("../js/app.js", import.meta.url), "utf8");
+  const css = fs.readFileSync(new URL("../css/style.css", import.meta.url), "utf8");
+  // The iPhone-inert menu button (Mingjie 2026-12-24): the toggle
+  // fires on click AND on touch/pen pointerup, deduped by a stamp
+  // so the click that follows a touch cannot toggle straight back.
+  assert(appJs.includes('btn.addEventListener("click", toggleNavMenu);'),
+    "menu toggle bound to click");
+  assert(appJs.includes('btn.addEventListener("pointerup"') &&
+    appJs.includes('e.pointerType === "touch"'),
+    "menu toggle also bound to touch pointerup");
+  assert(appJs.includes("if (now - navToggleAt < 300) return;"),
+    "toggle deduped across the pointerup -> click sequence");
+  assert(css.includes("@media(max-width:600px){#navMenuBtn{touch-action:manipulation}}"),
+    "menu button opts out of double-tap zoom tap handling");
 });

@@ -260,8 +260,26 @@ function wrapLayoutNums() {
     });
     btn.setAttribute("aria-expanded", "true");
   };
-  btn.addEventListener("click", () =>
-    popupEl?._menuKey === "navMenu" ? closePopup() : openNavMenu());
+  // Toggle (Mingjie 2026-12-24: "Tapping the menu button does
+  // nothing" on his iPhone — the button was inert there while the
+  // same code works in desktop/touch emulation). The tap's
+  // synthesized click is the one event iOS Safari gates behind
+  // its hover / double-tap-zoom handling; pointer events fire
+  // straight from the touch, so a touch/pen pointerup toggles
+  // too, and the stamp keeps the click that still follows it
+  // from toggling straight back. Mouse keeps the click path
+  // alone, so desktop behaviour is unchanged.
+  let navToggleAt = 0;
+  const toggleNavMenu = () => {
+    const now = Date.now();
+    if (now - navToggleAt < 300) return;
+    navToggleAt = now;
+    popupEl?._menuKey === "navMenu" ? closePopup() : openNavMenu();
+  };
+  btn.addEventListener("click", toggleNavMenu);
+  btn.addEventListener("pointerup", e => {
+    if (e.pointerType === "touch" || e.pointerType === "pen") toggleNavMenu();
+  });
   // Breakpoint cross with the menu open: on wide the button (the
   // live anchor) becomes display:none and its rect collapses, so
   // close instead of letting positionPopup park the panel top-left.

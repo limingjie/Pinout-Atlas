@@ -48,8 +48,7 @@
     "legend": true,
     "spec": true,
     "pinBands": true,
-    "pinNums": "shown",
-    "keepRatio": true
+    "pinNums": "shown"
   },
   "style": {
     "chipW": 180,

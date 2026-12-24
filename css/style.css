@@ -710,6 +710,22 @@ body.blockDragging #tip{display:none!important}
    The first row's badge ears flip to the bottom corners
    instead — see the .badgeEars block above. */
 @media(hover:none){.stripBlock .blkZone{display:flex}}
+/* Phone (<=600px, the mobile layout breakpoint): no action ears
+   at all — the strip overlays, the badge Mickey ears and the
+   newline ear are hidden, and every action they carried lives
+   in the block/set popup instead (Mingjie 2026-12-24: "hide
+   them and merge all actions to popup"). The hover and touch
+   display rules above never win inside this breakpoint. */
+@media(max-width:600px){.blkZone{display:none!important}}
+/* The menu button opts out of double-tap-zoom tap handling —
+   its tap must toggle at once (mobile bundle, 2026-12-24). */
+@media(max-width:600px){#navMenuBtn{touch-action:manipulation}}
+/* The one-action Join popup (the phone newline chip's tap): a
+   full-width plain action row inside the standard popup shell. */
+.joinAction{display:block;width:100%;text-align:left;background:var(--card);
+  color:var(--ink);border:1px solid var(--line);border-radius:8px;
+  padding:9px 12px;font-size:13.5px;cursor:pointer}
+.joinAction:hover{background:var(--hover)}
 .layoutChart{background:#90a4ae;border-radius:10px;position:relative;padding:40px 46px}
 .layoutInner{background:#cfd8dc;border-radius:10px;padding:8px}
 .lsec{border-radius:8px;text-align:center;padding:7px;font-weight:700;color:#263238}
@@ -822,7 +838,6 @@ button.tog:disabled{opacity:.45;cursor:not-allowed}
 #pinoutSec button.tog{position:static;transform:none;width:auto!important;
   height:auto!important;justify-content:space-between;z-index:auto;padding:1px 0}
 #pinoutSec .capTxt{font-size:11px;color:#245}
-
 button:disabled,input:disabled{cursor:not-allowed}
 .sharedRow button:disabled{opacity:.35}
 

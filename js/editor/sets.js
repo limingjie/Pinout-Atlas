@@ -2,7 +2,7 @@
 // unused-set cleanup (repo-structure Phase 2, split from app.js).
 import { DEFAULT_SETS } from "../data.js";
 import { $, DD_SVG, groupedColors, lastSnapAt, render, setLastSnapAt, state, syncCtl, undo } from "../app.js";
-import { closePopup, showConfirm, showPopup } from "./popups.js";
+import { closePopup, phoneView, showConfirm, showPopup } from "./popups.js";
 import { attachBlockInteraction, chipLabel, makeDropPlaceholder, movePlaceholder, placeholderCovered } from "./blockint.js";
 import { buildPins, caret, lastUsedSet } from "./pins.js";
 
@@ -193,6 +193,23 @@ function openSetPopup(i, anchor, isNew) {
     });
     const foot = document.createElement("div"); foot.className = "popFoot";
     if (!isNew) {
+      // Phone only (mobile bundle, Mingjie 2026-12-24): the set
+      // chip's duplicate ear is hidden there, so Duplicate sits
+      // in this popup beside Delete — the same arrangement as the
+      // block popup's. It clones the set exactly like the ear's
+      // duplicate. Desktop keeps the ear; this popup is unchanged
+      // there.
+      if (phoneView()) {
+        const dup = document.createElement("button"); dup.type = "button";
+        dup.className = "popDup"; dup.textContent = "Duplicate";
+        dup.addEventListener("click", () => {
+          let name = `${cur.name} copy`, n = 2;
+          while (state.sets.some(s => s.name === name)) name = `${cur.name} copy ${n++}`;
+          state.sets.splice(i + 1, 0, { ...cur, name });
+          selectedSet = i + 1;
+          closePopup(); buildSets(); buildPins(); render(); });
+        foot.appendChild(dup);
+      }
       // Delete sits on the right with Done; in use = plain disabled
       // (short tooltip only, no explanatory sentence in the popup).
       const use = setUsage(cur.name);

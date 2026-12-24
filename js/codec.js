@@ -52,14 +52,6 @@
 // for a square-family quad; the class-default orientation
 // step) — padding slot 25 with 0 would decode a non-quad part
 // as rotated to 0°.
-// Slot 27 (appended 2026-12-24 Keep Ratio bundle, omitted when
-// on so default links stay byte-identical): the Layout → Pinout
-// "Keep Ratio" switch (state.keepRatio — the chart body drawn
-// at the package's true L×W). Written only when OFF, as 1;
-// absent decodes to the default (on). canonicalizeState coerces
-// it off for parts the option cannot apply to (a pin stacking
-// over multiple rows, or an Image package), so a link naming
-// such a part never carries an effective lie either way.
 // Slot 23 (appended 2026-12-23 four-side design v2, omitted when
 // absent): sideOrder4, the Pins editor's band order under a
 // non-{L,R} side selection, as positional [top, left, right,
@@ -127,8 +119,7 @@
 // chartTheme: index into js/themes.js THEMES (0 = Signature); append only.
 // DEFAULT_SETS order, package ids, color names and custom-package
 // type order are frozen wire vocabulary — append only (see data.js).
-import { DEFAULT_SETS, pkgById } from "./data.js";
-import { ratioCapable } from "./model.js";
+import { DEFAULT_SETS } from "./data.js";
 import { canonicalizeState, DEFAULT_SPACING, STYLE_DEFAULTS, LINK_SPACING_KEYS, CUSTOM_PKG_TYPES, CUSTOM_AUTO_KEYS, PIN_NUM_STYLES, PIN_NUMS_FROM_SLOT, isQuadPkg, legacyDefaultOrder, SIDE_DIR_KEYS } from "./format.js";
 import { THEMES } from "./themes.js";
 
@@ -354,29 +345,6 @@ export function pack(input) {
       tuple.push(isQuadPkg(state.pkg, state.pkgCustom) ? 0 : 1);
     tuple.push(sdMask);
   }
-  // Slot 27: Keep Ratio off (see header). Written only when the
-  // canonical state carries it off for a part the construction
-  // CAN apply to — the default (on) never grows a link, and a
-  // part it cannot apply to (multi-row pins, Image packages)
-  // carries off only by coercion: that value is derivable from
-  // the part's own data at decode, so the link omits it like
-  // every other derivable default and such a part's tuple keeps
-  // its earlier length. Slots 24/25, when forced to exist, are
-  // padded with the class defaults exactly as the slot-25/26
-  // writers pad theirs; slot 26, when forced, is padded with
-  // 0 — the new-semantics marker, accurate here because this
-  // field flips no side.
-  if (state.keepRatio === false && ratioCapable(
-      state.pkg === "Custom" ? { img: state.pkgCustom?.type === "IMG" }
-        : pkgById(state.pkg), state.pins)) {
-    while (tuple.length < 24) tuple.push(tuple.length === 12 ? "" : 0);
-    if (tuple.length === 24)
-      tuple.push(isQuadPkg(state.pkg, state.pkgCustom) ? 15 : 6);
-    if (tuple.length === 25)
-      tuple.push(isQuadPkg(state.pkg, state.pkgCustom) ? 0 : 1);
-    if (tuple.length === 26) tuple.push(0);
-    tuple.push(1);
-  }
   return tuple;
 }
 
@@ -384,8 +352,8 @@ const bad = msg => { throw new Error(`This share link is damaged or uses unsuppo
 const isNum = v => typeof v === "number" && Number.isFinite(v);
 
 export function unpack(a) {
-  if (!Array.isArray(a) || a.length < 11 || a.length > 28) bad("tuple length");
-  const [part, pkg, marking, logo, spec, view, style, flags, setsRaw, pkgCustomRaw, pinsRaw, pinNumbers, subtitle, imageRaw, pinExtras, imageExt, sideOrderRaw, gapSetRaw, gapEndRaw, gapListRaw, gapMmRaw, pinNumsRaw, rightOrderRaw, sideOrder4Raw, sidesRaw, orientRaw, sideDirRaw, keepRatioRaw] = a;
+  if (!Array.isArray(a) || a.length < 11 || a.length > 27) bad("tuple length");
+  const [part, pkg, marking, logo, spec, view, style, flags, setsRaw, pkgCustomRaw, pinsRaw, pinNumbers, subtitle, imageRaw, pinExtras, imageExt, sideOrderRaw, gapSetRaw, gapEndRaw, gapListRaw, gapMmRaw, pinNumsRaw, rightOrderRaw, sideOrder4Raw, sidesRaw, orientRaw, sideDirRaw] = a;
   if (pinNumsRaw != null && ![0, 1, 2, 3].includes(pinNumsRaw)) bad("pin number style");
   // Slot 22 may be 0 in a slot-23/24 link: the writers zero-pad up
   // to their slot when no rightOrder was stored. Old links never
@@ -396,9 +364,6 @@ export function unpack(a) {
   // marker (present, nothing flipped) — distinct from absent.
   if (sideDirRaw != null && (!Number.isInteger(sideDirRaw) ||
       sideDirRaw < 0 || sideDirRaw > 15)) bad("side direction");
-  // Slot 27: Keep Ratio — 1 = off; absent (or a future writer's
-  // 0 padding) = the default, on.
-  if (keepRatioRaw != null && ![0, 1].includes(keepRatioRaw)) bad("keep ratio");
   const sideDirFromSlot = sideDirRaw
     ? Object.fromEntries(SIDE_DIR_KEYS.filter((_, i) => sideDirRaw & (1 << i))
         .map(k => [k, "desc"]))
@@ -730,7 +695,6 @@ export function unpack(a) {
     showGndPad: !(flags & 4), showPinBands: !(flags & 8),
     ep: !!(flags & 16), // bit 32 (old hideBrand) ignored: brand always on
     pinNums: PIN_NUMS_FROM_SLOT[pinNumsRaw || 0],
-    keepRatio: keepRatioRaw ? false : undefined,
     rightOrder: rightOrderRaw ? ["natural", "reverse"][rightOrderRaw - 1] : undefined,
     sideDir: sideDirFromSlot,
     sets, pkgCustom, pins, image, sideOrder, sideOrder4, sides,

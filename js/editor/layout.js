@@ -1,8 +1,6 @@
 // Layout + fonts: the Layout diagram sync, font rows and
 // text growing (repo-structure Phase 2, split from app.js).
 import { DEFAULT_SPACING, fmtNum } from "../format.js";
-import { ratioCapable } from "../model.js";
-import { pkgOf } from "../render.js";
 import { $, bindNumField, layoutPct, readNumField, render, state, syncCtl } from "../app.js";
 
 export const growText = el => { if (!el) return;
@@ -116,18 +114,9 @@ export function syncLayoutChart() {
   const shown = { bands: state.showPinBands !== false,
     pkg: state.showFootprint !== false, legend: state.showLegend !== false,
     spec: state.style?.showSpec !== false,
-    keepRatio: state.keepRatio !== false,
     pinNums: state.pinNums !== "hidden" };
   document.querySelectorAll(".tog[data-show]").forEach(b =>
     syncCtl(b, { on: !!shown[b.dataset.show], cls: null, aria: "checked" }));
-  // Keep Ratio is disabled where the true-L×W construction
-  // cannot apply — the ONE capability verdict (ratioCapable in
-  // model.js) the renderer's gate and the load coercion also
-  // read, so the switch, the state and the chart never
-  // disagree about a part.
-  const krBtn = document.querySelector('.tog[data-show="keepRatio"]');
-  if (krBtn) syncCtl(krBtn, {
-    disabled: !ratioCapable(pkgOf(state), state.pins) });
   for (const [id, on] of [["pkgSec", shown.pkg], ["legendSec", shown.legend],
       ["specSec", shown.spec]]) {
     const el = $(id); if (el) syncCtl(el, { on: !on, cls: "hiddenSec" });

@@ -2,7 +2,7 @@
 // machinery shared by pin blocks and function-set blocks
 // (repo-structure Phase 2, split from app.js).
 import { $ } from "../app.js";
-import { closePopup } from "./popups.js";
+import { closePopup, phoneView } from "./popups.js";
 
 function clearDropMarks() {
   document.querySelectorAll(".dropTarget,.dropBefore,.dropAfter")
@@ -103,6 +103,11 @@ export function attachBlockInteraction(el, { badge = false, canRemove = true,
     el.appendChild(z);
   }
   const zoneOf = e => {
+    // Phone: the ears are hidden and every action lives in the
+    // popup (mobile bundle, Mingjie 2026-12-24) — a tap anywhere
+    // on the block is an edit tap, never a positional duplicate /
+    // remove. Drag (the >=4px path below) is unaffected.
+    if (phoneView()) return "center";
     const zoneEl = e.target.closest?.(".blkZone");
     if (badge) return zoneEl ? (zoneEl.classList.contains("dup") ? "dup" : "del") : "center";
     const r = el.getBoundingClientRect(), x = e.clientX - r.left;

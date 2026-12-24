@@ -41,6 +41,12 @@ export function showConfirm({ title, body, confirmLabel, onConfirm, returnFocus 
   cancel.focus(); // safe default
 }
 export let popupEl = null;
+/* Phone view = the <=600px layout breakpoint, measured on the
+   visual viewport (the same signal positionPopup centres on).
+   The one check the mobile bundles key off — never a second
+   breakpoint. */
+export const phoneView = () =>
+  (window.visualViewport?.width ?? innerWidth) <= 600;
 export function closePopup() {
   if (!popupEl) return;
   const el = popupEl; popupEl = null;
@@ -142,8 +148,25 @@ export function positionPopup() {
     popupEl.style.overflowY = "auto";
     const w = popupEl.offsetWidth, h = popupEl.offsetHeight;
     const vx = vv?.offsetLeft ?? 0, vy = vv?.offsetTop ?? 0;
+    if (popupEl._menuKey === "navMenu") {
+      // The nav menu overlay hangs off its own button: top right,
+      // directly below the nav bar — never screen-centred
+      // (Mingjie 2026-12-24). The anchor is live, so r is the
+      // button's current rect; the horizontal clamp keeps the
+      // panel inside the visual viewport.
+      popupEl.style.left = Math.max(vx + 8, Math.min(
+        r.right - w, vx + vw - w - 8)) + "px";
+      popupEl.style.top = (r.bottom + (popupEl._gap ?? 8)) + "px";
+      return;
+    }
+    // Software keyboard open (the visual viewport shrinks well
+    // below the layout viewport): the popup rides to the TOP of
+    // the visible region instead of centring, so it never sits
+    // behind the keyboard (Mingjie 2026-12-24). Keyboard closed,
+    // the centring below is the previous behaviour untouched.
+    const kbOpen = !!vv && innerHeight - vh > 120;
     popupEl.style.left = (vx + Math.max(8, (vw - w) / 2)) + "px";
-    popupEl.style.top = (vy + Math.max(8, (vh - h) / 2)) + "px";
+    popupEl.style.top = (vy + (kbOpen ? 8 : Math.max(8, (vh - h) / 2))) + "px";
     return;
   }
   const w = popupEl.offsetWidth, h = popupEl.offsetHeight;
@@ -165,6 +188,11 @@ export function positionPopup() {
     chosenTop, innerHeight - h - 8)) + "px";
 }
 addEventListener("resize", positionPopup);
+// The visual viewport moves without a window resize when the
+// phone keyboard opens/closes (and shifts under pinch zoom):
+// re-anchor the open popup against the visible region.
+window.visualViewport?.addEventListener("resize", positionPopup);
+window.visualViewport?.addEventListener("scroll", positionPopup);
 // One popup for every block type. Default: function. Badge and comment
 // are the same popup with different options.
 export function openColorMenu(id, colors, key, def, label) {

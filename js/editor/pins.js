@@ -4,7 +4,7 @@ import { activePins, pkgPinCount } from "../data.js";
 import { SIDE_KEYS, chartBands, chartSides, gapKFor, gapMM, pitchMmOf, quadSides, selSidesOf } from "../model.js";
 import { editorBands, editorSides, pkgOf } from "../render.js";
 import { $, DD_SVG, bindNumField, caretHistory, historyIdx, pruneEmptyPin0, render, restore, setOf, state, view } from "../app.js";
-import { closePopup, popupEl, positionPopup, showPopup } from "./popups.js";
+import { closePopup, phoneView, popupEl, positionPopup, showPopup } from "./popups.js";
 import { attachBlockInteraction, chipLabel, makeDropPlaceholder, movePlaceholder, placeholderCovered } from "./blockint.js";
 import { selectedSet, setSelectedSet } from "./sets.js";
 
@@ -1734,9 +1734,25 @@ export function buildPins() {
         nl.setAttribute("aria-label", "Newline");
         const x = document.createElement("span"); x.textContent = "×";
         x.className = "blkZone del earOnly"; x.setAttribute("aria-label", "Join next row");
-        x.addEventListener("click", ev => { ev.stopPropagation();
-          row.push(...pin.rows[ri + 1]); pin.rows.splice(ri + 1, 1); buildPins(); render(); });
-        nl.appendChild(x); funcWrap.appendChild(nl);
+        const joinNext = () => {
+          row.push(...pin.rows[ri + 1]); pin.rows.splice(ri + 1, 1);
+          buildPins(); render(); };
+        x.addEventListener("click", ev => { ev.stopPropagation(); joinNext(); });
+        nl.appendChild(x);
+        // Phone: the ear is hidden (mobile bundle), so tapping
+        // the chip itself opens the one popup shell carrying the
+        // same Join action — the action is never lost with the
+        // ear. Desktop: the chip body stays inert, as before.
+        nl.addEventListener("click", () => {
+          if (!phoneView()) return;
+          showPopup(nl, pop => {
+            const b = document.createElement("button"); b.type = "button";
+            b.className = "joinAction"; b.textContent = "Join next row";
+            b.addEventListener("click", () => { closePopup(); joinNext(); });
+            pop.appendChild(b);
+          }, { focus: pop => pop.querySelector("button")?.focus() });
+        });
+        funcWrap.appendChild(nl);
       }
       rowEl.addEventListener("click", e => {
         if (e.target.closest(".fnChip,button")) return;

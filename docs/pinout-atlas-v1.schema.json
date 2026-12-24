@@ -93,10 +93,6 @@
           "description": "Legacy: merges into the top-level ep option on load (a false here forces ep off, a true shows Pin 0 when it has data).",
           "type": "boolean"
         },
-        "keepRatio": {
-          "description": "Keep Ratio (Layout → Pinout switch): true (default) draws the chart body at the package's true Length × Width. It cannot apply to a part with a pin stacking over multiple rows or to an Image package; such a part loads with it coerced to false.",
-          "type": "boolean"
-        },
         "legend": {
           "type": "boolean"
         },
