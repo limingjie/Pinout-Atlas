@@ -3485,18 +3485,20 @@ await test("bundle: overlay Stretch/Custom fill the BODY box on 4-sided packages
     "square: overlay clip = the body rect the pads span");
 });
 
-await test("bundle: package preview 50/50, raised height cap, photo in Image preview", async () => {
+await test("bundle: package preview 60/40, compact cap 150, photo in Image preview", async () => {
   const css = fs.readFileSync(new URL("../css/style.css", import.meta.url), "utf8");
-  // 50/50 columns on desktop and in the <=520px media query; the row
-  // rule explicitly un-caps the preview width
-  assert(css.includes(".pkgPreviewRow{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr)"),
-    "preview row is 50/50");
+  // 60/40 columns on desktop (Mingjie's 2/5 for the readouts,
+  // prototype pkg-params-compact); the <=520px media query stays
+  // 50/50 so narrow screens keep readout room. The row rule
+  // explicitly un-caps the preview width
+  assert(css.includes(".pkgPreviewRow{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr)"),
+    "preview row is 60/40");
   assert(css.includes(".pkgPreviewRow #pkgPreview{margin:0!important;width:auto;max-width:none;display:flex;justify-content:center;align-items:center}"),
     "row rule sets max-width:none and centres the preview in its column");
   // the preview row has no label: it must not reserve the 68px label
   // column the labelled rows carry (a padding-left on the shared-width
   // rule was the live reservation — a blank strip left of the preview)
-  assert(css.includes(".pkgPreviewRow{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px;align-items:center}"),
+  assert(css.includes(".pkgPreviewRow{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:12px;align-items:center}"),
     "preview row rule carries no margin-left label reservation");
   assert(css.includes(".pkgPreviewRow{max-width:calc(var(--ctlMax) + 68px);box-sizing:border-box}"),
     "preview row shared-width rule carries no padding-left label reservation");
@@ -3507,11 +3509,20 @@ await test("bundle: package preview 50/50, raised height cap, photo in Image pre
   const mq = css.slice(css.indexOf("@media(max-width:520px)"));
   assert(mq.includes(".pkgPreviewRow{margin-left:0;grid-template-columns:minmax(0,1fr) minmax(0,1fr)}"),
     "phone preview row is 50/50 too");
-  // height cap raised 190 -> 260 so a square QFN-28 is not capped at
-  // the widest half column (194px -> ~223px natural), while tall
-  // narrow packages stay bounded
-  assert(css.includes(".pkgPreviewRow #pkgPreview svg{width:auto;max-width:100%;height:auto;max-height:260px;margin:0 auto}"),
-    "preview svg height cap is 260px, aspect-sized and centred by the row rule");
+  // Compact recipe (prototype pkg-params-compact, Mingjie-approved):
+  // height cap 260 -> 150 so the block shrinks (LM358 189 -> 152px,
+  // Pico 141 -> 152px at the 60/40 split), the row's bottom margin
+  // trims to 2px, and the readout list tightens (padding 1px,
+  // line-height 1.25) so it never becomes the tall column
+  assert(css.includes(".pkgPreviewRow #pkgPreview svg{width:auto;max-width:100%;height:auto;max-height:150px;margin:0 auto}"),
+    "preview svg height cap is 150px, aspect-sized and centred by the row rule");
+  assert(css.includes("details.step>.pkgPreviewRow{margin-bottom:2px!important}"),
+    "preview row bottom margin trimmed to 2px");
+  assert(css.includes("#pkgSizes{margin:0;font-size:12px;line-height:1.25;min-width:0}"),
+    "readout list line-height tightened to 1.25");
+  assert(css.includes("#pkgSizes>div{display:flex;justify-content:space-between;gap:10px;padding:1px 0;"),
+    "readout rows padding tightened to 1px");
+  assert(!css.includes("max-height:260px"), "old 260px cap gone");
   assert(!css.includes("max-height:190px"), "old 190px cap gone");
   // legacy bare #pkgPreview rules no longer carry the 170px cap
   assert(!/#pkgPreview\{[^}]*max-width:170px/.test(css),
@@ -4032,27 +4043,15 @@ await test("bundle: unify-move — one Pins-editor row-move model for every pack
   assert.notEqual(renderSVG(withOrder), renderSVG(qfn),
     "chart follows a quad sideOrder (drag is visible on the chart)");
   // Row geometry: one construction for every family — 8px left
-  // inset on pin rows, uniform 22px function chips, no top
-  // padding on the number column, and every row element centred
-  // on the row's centre line by construction (centred row/wrap,
-  // number column justify-content:center, grip a centred flex
-  // box with the smaller left inset). The builder carries no
-  // top padding (it made the top row's band taller than the
-  // rhythm); a first-child row's badge ears flip to the bottom
-  // corners, and the last row trades its bottom border for 1px
-  // of padding so its height matches the other rows.
+  // inset on pin rows, pill/first-block centres coincident by
+  // construction (flex-start rows, uniform 22px function chips,
+  // no top padding on the number column).
   assert(css.includes(".pinCard{padding-left:8px}") &&
     css.includes(".pinNum{padding-top:0}") &&
-    css.includes(".fnRow{align-items:center}") &&
-    css.includes(".funcWrap{align-items:center}") &&
-    css.includes(".pinRows .fnRow .funcWrap .fnChip{height:22px;min-height:22px}") &&
-    css.includes("flex-direction:column;align-items:flex-end;justify-content:center") &&
-    css.includes(".pinGrip{cursor:grab;color:var(--muted);font-size:13px;line-height:1;padding:0 4px 0 2px;") &&
-    css.includes("align-self:stretch;display:flex;align-items:center;justify-content:center}") &&
-    !css.includes("#pinBuilder{padding-top:7px}") &&
-    css.includes("#pinBuilder>.pinCard:first-child .badgeEars .blkZone{top:auto;bottom:-8px}") &&
-    css.includes(".pinCard:last-child{border-bottom:none;padding-bottom:4px}"),
-    "pin row geometry: left inset + centred row construction");
+    css.includes(".fnRow{align-items:flex-start}") &&
+    css.includes(".funcWrap{align-items:flex-start}") &&
+    css.includes(".pinRows .fnRow .funcWrap .fnChip{height:22px;min-height:22px}"),
+    "pin row geometry: left inset + pill alignment construction");
 });
 
 await test("bundle: empty-pin cleanup — beyond-count pins dropped only when empty (Mingjie 2026-12-23)", async () => {
