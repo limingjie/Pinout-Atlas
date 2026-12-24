@@ -33,8 +33,8 @@ const LIBRARY_INDEX = JSON.parse(fs.readFileSync(new URL("../library/index.json"
 const CATALOGUE = LIBRARY_INDEX.map(c =>
   parseJsonV1(fs.readFileSync(new URL("../" + c.url, import.meta.url), "utf8")));
 const byPart = part => CATALOGUE.find(p => p.part === part);
-import { renderSVG, renderPackagePreview, footprintBox, pkgOf, editorSides, editorBands } from "../js/render.js";
-import { collectEntries } from "../scripts/library-index.mjs";
+import { renderSVG, renderPackagePreview, footprintBox, pkgOf, editorSides, editorBands, esc } from "../js/render.js";
+import { collectEntries, slug } from "../scripts/library-index.mjs";
 import { pack, unpack, encodeState, decodeState } from "../js/codec.js";
 import { THEMES, themeSetColor, contrast } from "../js/themes.js";
 import { brandGroup, brandStackedGroup, brandStackW, brandStackH, BRAND_PINOUT_EM, BRAND_ATLAS_EM } from "../js/brand.js";
@@ -1688,6 +1688,58 @@ await test("Custom Auto geometry: derived from the catalogue, once (audit #11)",
       "bodyW:1.6,span:2.8", "bodyW:10,span:12"])
     assert(!app.includes(lit), `app.js no longer restates the geometry (${lit})`);
   assert(data.includes("export const CP_FAMILY"), "CP_FAMILY is exported from data.js");
+});
+
+await test("esc + slug: one definition each (audit #13)", () => {
+  // esc lives once, exported from render.js, with its exact historic
+  // behaviour (the renderer's copy — String() coercion, five escapes).
+  assert.equal(esc("A&B <Co> \"q\" 'x'"), "A&amp;B &lt;Co&gt; &quot;q&quot; &#39;x&#39;");
+  assert.equal(esc(""), "");
+  assert.equal(esc("plain"), "plain");
+  assert.equal(esc(42), "42");
+  const render = fs.readFileSync(new URL("../js/render.js", import.meta.url), "utf8");
+  assert.equal((render.match(/const esc =/g) || []).length, 1,
+    "exactly one esc definition, in render.js");
+  assert(render.includes("export const esc ="), "esc is exported from render.js");
+  // The build script imports it; its private copy (the String(s ?? "")
+  // variant — different only on null/undefined, which no build call
+  // site can pass) is gone.
+  const build = fs.readFileSync(new URL("../scripts/build-library.mjs", import.meta.url), "utf8");
+  assert(!/const esc =/.test(build), "build-library.mjs keeps no private esc");
+  assert(/import \{[^}]*\besc\b[^}]*\} from "\.\.\/js\/render\.js"/.test(build),
+    "build-library.mjs imports esc from render.js");
+  // slug lives once, in scripts/library-index.mjs — the trimming form,
+  // the one the committed part-page URLs were built with. The audit-era
+  // second slug (app.js's download filename, no edge trimming) no
+  // longer exists anywhere: downloads use the raw part name.
+  assert.equal(slug("LM358"), "LM358");
+  assert.equal(slug("LM358 "), "LM358", "trailing separator trimmed (the audit's example)");
+  assert.equal(slug(" LM358"), "LM358", "leading separator trimmed");
+  assert.equal(slug("  Raspberry Pi Pico  "), "Raspberry-Pi-Pico");
+  assert.equal(slug("CH552/4E"), "CH552-4E", "slash becomes one dash");
+  assert.equal(slug("a--b"), "a-b", "separator runs collapse");
+  assert.equal(slug("--x--"), "x");
+  assert.equal(slug("---"), "");
+  assert.equal(slug(""), "");
+  assert.equal(slug("ünïcode µC"), "n-code-C", "non-ASCII is separator");
+  assert.equal(slug("Part (Rev. 2)"), "Part-Rev-2");
+  assert.equal(slug("GPIO Header 2×20"), "GPIO-Header-2-20");
+  for (const file of ["../js/app.js", "../scripts/build-library.mjs", "../scripts/gen-library-index.mjs"])
+    assert(!/const slug|function slug/.test(fs.readFileSync(new URL(file, import.meta.url), "utf8")),
+      `no second slug definition in ${file}`);
+  // Every committed part page is exactly the shared slug's output:
+  // slug(part), or slug(part + " " + pkg) when two parts share a name.
+  const bySlug = new Map();
+  for (const e of LIBRARY_INDEX) {
+    const b = slug(e.part);
+    if (!bySlug.has(b)) bySlug.set(b, []);
+    bySlug.get(b).push(e);
+  }
+  for (const e of LIBRARY_INDEX) {
+    const want = bySlug.get(slug(e.part)).length > 1
+      ? `part/${slug(`${e.part} ${e.pkg}`)}/` : `part/${slug(e.part)}/`;
+    assert.equal(e.page, want, `${e.part}: committed page is the shared slug's output`);
+  }
 });
 
 await test("Pin 0 row carries a greyed-out grip for column alignment", () => {

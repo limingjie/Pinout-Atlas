@@ -11,7 +11,7 @@ export { LEAD_COLORS, PKG_COLORS, MARKING_COLORS };
 
 const FONT = "'Noto Sans','Helvetica Neue',Arial,sans-serif";
 const MONO = "'DejaVu Sans Mono',monospace";
-const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+export const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 // One uniform block size for every pin function (legend included).
 // Customize via state.style = {chipW, chipH} or the Style controls in the editor.
 let CHIP_W = 150, CHIP_H = 50;

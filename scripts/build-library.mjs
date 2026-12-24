@@ -4,12 +4,10 @@
 import fs from "node:fs"; import path from "node:path";
 import { parseJsonV1 } from "../js/format.js";
 import { collectEntries } from "./library-index.mjs";
-import { renderSVG } from "../js/render.js";
+import { renderSVG, esc } from "../js/render.js";
 import { encodeState } from "../js/codec.js";
 const root = path.resolve(path.dirname(new URL(import.meta.url).pathname), "..");
 const dist = path.join(root, "dist"), SITE = "https://limingjie.github.io/Pinout-Atlas";
-const esc = s => String(s ?? "").replace(/[&<>"']/g, c =>
-  ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]));
 fs.rmSync(dist, { recursive: true, force: true }); fs.mkdirSync(dist, { recursive: true });
 for (const p of ["index.html","css","js","library","images","LICENSE","README.md"])
   fs.cpSync(path.join(root,p), path.join(dist,p), { recursive: true });
