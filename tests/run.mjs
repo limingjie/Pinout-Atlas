@@ -1,7 +1,7 @@
 // Test harness: node tests/run.mjs  (no dependencies, Node >= 18)
 import assert from "node:assert";
 import fs from "node:fs";
-import { PACKAGES, DEFAULT_SETS, blankPart, epOf, pkgById, chartSides, chartBands, physicalBands, takeByNumber, SIDE_KEYS, effGap, gapMM, defaultRightOrder, effectiveRightOrder, activePins, pinHasContent, lineHeightPt, pairPitchPt, gapKFor, orientOf, orientDefault, selSidesOf } from "../js/data.js";
+import { PACKAGES, DEFAULT_SETS, DEFAULT_SET_COLORS, fallbackSet, blankPart, epOf, pkgById, chartSides, chartBands, physicalBands, takeByNumber, SIDE_KEYS, effGap, gapMM, defaultRightOrder, effectiveRightOrder, activePins, pinHasContent, lineHeightPt, pairPitchPt, gapKFor, orientOf, orientDefault, selSidesOf } from "../js/data.js";
 import { canonicalizeState, toJsonV1, jsonV1Text, parseJsonV1, fromJsonV1, migrateLegacyState, parseNumText, fmtNum, stepNumText, CUSTOM_AUTO_KEYS, CUSTOM_PKG_TYPES, SPACING_KEYS, DEFAULT_SPACING, STYLE_DEFAULTS, LINK_SPACING_KEYS, legacyDefaultOrder } from "../js/format.js";
 
 /* The retired built-in EXAMPLE state, kept as a local fixture (the
@@ -1365,6 +1365,49 @@ await test("take pins by number, once: one shared helper (audit #6)", () => {
   const app = fs.readFileSync(new URL("../js/app.js", import.meta.url), "utf8");
   assert.equal(app.split("const once = pins =>").length - 1, 1,
     "pinGroups' dedupe guard is hoisted to one definition");
+});
+
+await test("unknown-set fallback: one factory in data.js (audit #9)", () => {
+  // Factory semantics: same shape, a FRESH object per call. The
+  // auto-added copy lands in state.sets, whose entries the editor
+  // recolours in place — a shared singleton would recolour every
+  // other unknown set along with the edited one.
+  const a = fallbackSet("Nope"), b = fallbackSet("Nope");
+  assert.deepEqual(a, { name: "Nope", bg: "#78909c", fg: "#ffffff" });
+  assert.notEqual(a, b, "each call returns a fresh object");
+  a.bg = "#000000";
+  assert.equal(fallbackSet("Nope").bg, "#78909c",
+    "mutating one fallback leaves the next untouched");
+  assert.deepEqual(DEFAULT_SET_COLORS, { bg: "#78909c", fg: "#ffffff" });
+  assert.deepEqual(DEFAULT_SETS.find(s => s.name === "Default"),
+    { name: "Default", ...DEFAULT_SET_COLORS },
+    "the DEFAULT_SETS Default entry is the fallback colours");
+  // canonicalize auto-adds a fallback set per unknown category, and
+  // each auto-added set is independently editable.
+  const raw = blankPart("SOP-8"); raw.sets = [];
+  raw.pins[0].rows = [[{ label: "A", cat: "Ghost" }]];
+  raw.pins[1].rows = [[{ label: "B", cat: "Phantom" }]];
+  const s = canonicalizeState(raw);
+  const ghost = s.sets.find(x => x.name === "Ghost");
+  const phantom = s.sets.find(x => x.name === "Phantom");
+  assert.deepEqual(ghost, fallbackSet("Ghost"));
+  assert.deepEqual(phantom, fallbackSet("Phantom"));
+  assert.notEqual(ghost, phantom, "auto-added sets are distinct objects");
+  ghost.bg = "#111111";
+  assert.equal(phantom.bg, "#78909c", "recolouring one leaves the other");
+  // The colour literal lives in data.js only; every former copy site
+  // routes through the factory / the colours constant. (app.js keeps
+  // one palette swatch pair — a colour-picker entry, not a fallback.)
+  const render = fs.readFileSync(new URL("../js/render.js", import.meta.url), "utf8");
+  const app = fs.readFileSync(new URL("../js/app.js", import.meta.url), "utf8");
+  const format = fs.readFileSync(new URL("../js/format.js", import.meta.url), "utf8");
+  assert(!render.includes("#78909c"), "render.js holds no fallback-colour literal");
+  assert(!format.includes("#78909c"), "format.js holds no fallback-colour literal");
+  assert(!/bg:\s*"#78909c"/.test(app), "app.js holds no fallback object literal");
+  assert(render.includes("|| fallbackSet(name)") && app.includes("|| fallbackSet(name)"),
+    "both setOf copies fall back through the factory");
+  assert(format.includes("fallbackSet(b.cat)") && format.includes("DEFAULT_SET_COLORS.bg"),
+    "format.js auto-add + per-field fallback route through data.js");
 });
 
 await test("Pin 0 row carries a greyed-out grip for column alignment", () => {

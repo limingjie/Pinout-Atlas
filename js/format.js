@@ -6,7 +6,7 @@
 // compatibility shim is migrateLegacyState(), used once to rescue a
 // pre-cleanup localStorage draft so work in progress is not lost; it
 // is not a file/link format and can be deleted next release.
-import { PACKAGES, DEFAULT_SETS, LEAD_COLORS, PKG_COLORS, MARKING_COLORS, pkgById, epOf, pitchMmOf, pkgPinCount, pinHasContent, gapKFor, defaultRightOrder } from "./data.js";
+import { PACKAGES, DEFAULT_SETS, DEFAULT_SET_COLORS, fallbackSet, LEAD_COLORS, PKG_COLORS, MARKING_COLORS, pkgById, epOf, pitchMmOf, pkgPinCount, pinHasContent, gapKFor, defaultRightOrder } from "./data.js";
 import { THEMES } from "./themes.js";
 
 // subtitleGap appended (wire order in codec spacing6 is the first six;
@@ -528,7 +528,7 @@ export function canonicalizeState(input) {
       }
       const bg = normalizeColor(s.bg), fg = normalizeColor(s.fg);
       if (!bg || !fg) errs.push(`Set "${s.name}": bg/fg must be hex colors like "#1e9bf0".`);
-      sets.push({ name: s.name, bg: bg || "#78909c", fg: fg || "#ffffff" });
+      sets.push({ name: s.name, bg: bg || DEFAULT_SET_COLORS.bg, fg: fg || DEFAULT_SET_COLORS.fg });
     });
   }
   const seenSets = new Set();
@@ -653,7 +653,7 @@ export function canonicalizeState(input) {
     if (b.cat && !seenSets.has(b.cat)) {
       seenSets.add(b.cat);
       const lib = DEFAULT_SETS.find(s => s.name === b.cat);
-      sets.push(lib ? structuredClone(lib) : { name: b.cat, bg: "#78909c", fg: "#ffffff" });
+      sets.push(lib ? structuredClone(lib) : fallbackSet(b.cat));
     }
   if (!sets.length)
     sets.push(...structuredClone(DEFAULT_SETS.filter(s =>

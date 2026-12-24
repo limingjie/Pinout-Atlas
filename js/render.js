@@ -1,7 +1,7 @@
 // SVG renderer simulating the WCH-MCU-Pinouts PNG design language:
 // category columns, overflow wrap lines, shared-pad sub-rows with the lead
 // anchored on one sub-row, rich-text chips, badges, dimension inset, legend.
-import { pkgById, DEFAULT_SETS, LEAD_COLORS, PKG_COLORS, MARKING_COLORS, activePins, chartSides, chartBands, twoBandSides, physicalBands, rotateSides, orientOf, bodyDimsOf, effGap, pitchMmOf, lineHeightPt, gapKFor } from "./data.js";
+import { pkgById, DEFAULT_SETS, fallbackSet, LEAD_COLORS, PKG_COLORS, MARKING_COLORS, activePins, chartSides, chartBands, twoBandSides, physicalBands, rotateSides, orientOf, bodyDimsOf, effGap, pitchMmOf, lineHeightPt, gapKFor } from "./data.js";
 export { headerColumns } from "./data.js";
 import { DEFAULT_SPACING } from "./format.js";
 import { themeByIndex, themeSetColor, mix } from "./themes.js";
@@ -19,7 +19,7 @@ const PITCH = () => CHIP_W + 14;
 let LINE_H = 68, BADGE_R = 27; // scale with block height (see renderSVG)
 
 let SETS = DEFAULT_SETS;
-const setOf = name => SETS.find(s => s.name === name) || { name, bg:"#78909c", fg:"#ffffff" };
+const setOf = name => SETS.find(s => s.name === name) || fallbackSet(name);
 let THEME = themeByIndex(0);
 const REDACT = () => THEME.id === "redacted";
 // Redacted: labels are stripped, not covered — nothing leaks into the

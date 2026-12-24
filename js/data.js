@@ -96,6 +96,15 @@ export const PACKAGES = [
 // FROZEN WIRE VOCABULARY: DEFAULT_SETS order/names/colors, package ids,
 // lead/package color names and custom-package type order are encoded in
 // p3 share links by index/mask/name. Append only; never reorder or rename.
+// The "unknown set" fallback (duplication audit #9): the grey a category
+// gets when no set matches its name — the same colours as the "Default"
+// entry below. ONE definition; every former copy (render.js setOf,
+// app.js setOf, format.js auto-add + per-field fallback) routes here.
+// A FACTORY, not a shared object: canonicalize pushes the result into
+// state.sets, whose entries the editor recolours in place, so a
+// singleton would silently recolour every other unknown set with it.
+export const DEFAULT_SET_COLORS = { bg: "#78909c", fg: "#ffffff" };
+export const fallbackSet = name => ({ name, ...DEFAULT_SET_COLORS });
 export const DEFAULT_SETS = [
   { name:"GPIO", bg:"#1e9bf0", fg:"#ffffff" }, { name:"Power", bg:"#ff0000", fg:"#ffffff" },
   { name:"Ground", bg:"#424242", fg:"#ffffff" }, { name:"Debug", bg:"#ff7043", fg:"#ffffff" },
@@ -106,7 +115,7 @@ export const DEFAULT_SETS = [
   { name:"PWM", bg:"#00bcd4", fg:"#ffffff" }, { name:"CAP", bg:"#00bfa5", fg:"#ffffff" },
   { name:"USB", bg:"#90a4ae", fg:"#ffffff" }, { name:"Input", bg:"#607d8b", fg:"#ffffff" },
   { name:"Output", bg:"#37474f", fg:"#ffffff" }, { name:"LCD", bg:"#9e9d24", fg:"#111111" },
-  { name:"Default", bg:"#78909c", fg:"#ffffff" }, { name:"ANT", bg:"#b6f000", fg:"#111111" },
+  { name:"Default", ...DEFAULT_SET_COLORS }, { name:"ANT", bg:"#b6f000", fg:"#111111" },
 ];
 export const LEAD_COLORS = {
   "Shiny gold":"url(#leadGrad)", "Gold":"#d4a017", "Silver":"#c0c0c0",

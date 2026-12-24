@@ -1,4 +1,4 @@
-import { PACKAGES, pkgById, epOf, DEFAULT_SETS, blankPart, activePins, pkgPinCount, pinHasContent, gapMM, gapKFor, pitchMmOf, chartSides, selSidesOf, defaultSidesOf, SIDE_KEYS, orientOf, orientDefault, bodyDimsOf, physicalBands, rotateSides } from "./data.js";
+import { PACKAGES, pkgById, epOf, DEFAULT_SETS, fallbackSet, blankPart, activePins, pkgPinCount, pinHasContent, gapMM, gapKFor, pitchMmOf, chartSides, selSidesOf, defaultSidesOf, SIDE_KEYS, orientOf, orientDefault, bodyDimsOf, physicalBands, rotateSides } from "./data.js";
 import { renderSVG, renderPackagePreview, editorSides, editorBands, pkgOf, LEAD_COLORS, PKG_COLORS, MARKING_COLORS } from "./render.js";
 import { encodeState, decodeState } from "./codec.js";
 import { canonicalizeState, jsonV1Text, parseJsonV1, migrateLegacyState, DEFAULT_SPACING, headerPreset, parseNumText, fmtNum, stepNumText, CUSTOM_AUTO_KEYS } from "./format.js";
@@ -312,7 +312,7 @@ function groupedColors() {
   return [...groups.values()].flat();
 }
 const setOf = name => (state.sets || []).find(s => s.name === name)
-  || { name, bg:"#78909c", fg:"#ffffff" };
+  || fallbackSet(name);
 
 /* Undo/redo: snapshot state on every change (typing coalesced) */
 let caret = null;
