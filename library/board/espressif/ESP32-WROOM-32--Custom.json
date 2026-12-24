@@ -1,0 +1,1388 @@
+{
+  "format": "pinout-atlas",
+  "version": 1,
+  "meta": {
+    "author": "",
+    "source": "https://www.espressif.com/sites/default/files/documentation/esp32-wroom-32_datasheet_en.pdf",
+    "license": "CC0-1.0",
+    "notes": "Bottom GND pad (pin 39 in the datasheet pin-layout figure) is not charted: a Pin 0 row on an Image package currently breaks the chart's footer geometry.",
+    "family": "esp32",
+    "layer": "Community",
+    "vendor": "espressif"
+  },
+  "part": "ESP32-WROOM-32",
+  "subtitle": "Wi-Fi + Bluetooth Module",
+  "pkg": "Custom",
+  "pkgCustom": {
+    "pins": 38,
+    "bodyW": 18,
+    "bodyL": 25.5,
+    "span": 18,
+    "pitch": 1.27,
+    "lead": 0.5,
+    "type": "IMG",
+    "auto": [],
+    "sidePins": [
+      [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15,
+        16,
+        17,
+        18,
+        19,
+        20,
+        21,
+        22,
+        23,
+        24
+      ],
+      [
+        38,
+        37,
+        36,
+        35,
+        34,
+        33,
+        32,
+        31,
+        30,
+        29,
+        28,
+        27,
+        26,
+        25
+      ]
+    ]
+  },
+  "marking": [],
+  "logo": "",
+  "spec": "ESP32-D0WD / Wi-Fi + BT/BLE / 4MB Flash / 3.0-3.6V",
+  "view": "full",
+  "ep": false,
+  "display": {
+    "footprint": true,
+    "legend": true,
+    "spec": true,
+    "pinBands": true,
+    "pinNums": "circled"
+  },
+  "style": {
+    "chipW": 150,
+    "chipH": 50,
+    "leadColor": "Silver",
+    "pkgColor": "Transparent",
+    "markingColor": "Auto",
+    "silkRot": 90,
+    "fonts": {
+      "title": "Sans",
+      "subtitle": "Sans",
+      "block": "Mono",
+      "spec": "Sans",
+      "silk": "Mono"
+    },
+    "fontSizes": {
+      "title": 100,
+      "subtitle": 42,
+      "block": 36,
+      "spec": 36,
+      "silk": null
+    },
+    "bold": {
+      "title": true,
+      "subtitle": false,
+      "block": true,
+      "spec": true,
+      "silk": false
+    },
+    "italic": {
+      "title": false,
+      "subtitle": false,
+      "block": false,
+      "spec": false,
+      "silk": false
+    },
+    "footPos": "left",
+    "legendPos": "centre",
+    "footW": null,
+    "spacing": {
+      "top": 50,
+      "bottom": 50,
+      "side": 50,
+      "titleGap": 50,
+      "footerGap": 50,
+      "legendSpecGap": 25,
+      "subtitleGap": 20
+    },
+    "chartTheme": 0
+  },
+  "sets": [
+    {
+      "name": "GPIO",
+      "bg": "#1e9bf0",
+      "fg": "#ffffff"
+    },
+    {
+      "name": "Power",
+      "bg": "#ff0000",
+      "fg": "#ffffff"
+    },
+    {
+      "name": "Ground",
+      "bg": "#424242",
+      "fg": "#ffffff"
+    },
+    {
+      "name": "ADC",
+      "bg": "#ffc400",
+      "fg": "#111111"
+    },
+    {
+      "name": "DAC",
+      "bg": "#7cb342",
+      "fg": "#ffffff"
+    },
+    {
+      "name": "Touch",
+      "bg": "#26a69a",
+      "fg": "#ffffff"
+    },
+    {
+      "name": "SPI",
+      "bg": "#0d2a6b",
+      "fg": "#ffffff"
+    },
+    {
+      "name": "UART",
+      "bg": "#ec008c",
+      "fg": "#ffffff"
+    },
+    {
+      "name": "SD",
+      "bg": "#6a1b9a",
+      "fg": "#ffffff"
+    },
+    {
+      "name": "Debug",
+      "bg": "#ff7043",
+      "fg": "#ffffff"
+    },
+    {
+      "name": "EMAC",
+      "bg": "#546e7a",
+      "fg": "#ffffff"
+    },
+    {
+      "name": "XTAL",
+      "bg": "#bbdefb",
+      "fg": "#0d2a6b"
+    },
+    {
+      "name": "System",
+      "bg": "#78909c",
+      "fg": "#ffffff"
+    }
+  ],
+  "pins": [
+    {
+      "n": 1,
+      "rows": [
+        [
+          {
+            "badgeSpacer": true
+          },
+          {
+            "badge": "G",
+            "cat": "Ground"
+          },
+          {
+            "label": "GND",
+            "cat": "Ground"
+          }
+        ]
+      ]
+    },
+    {
+      "n": 2,
+      "rows": [
+        [
+          {
+            "badgeSpacer": true
+          },
+          {
+            "badge": "P",
+            "cat": "Power"
+          },
+          {
+            "label": "3V3",
+            "cat": "Power"
+          },
+          {
+            "comment": "3.0-3.6V"
+          }
+        ]
+      ]
+    },
+    {
+      "n": 3,
+      "rows": [
+        [
+          {
+            "badgeSpacer": true
+          },
+          {
+            "badgeSpacer": true
+          },
+          {
+            "label": "EN",
+            "cat": "System"
+          },
+          {
+            "comment": "Active high"
+          }
+        ]
+      ]
+    },
+    {
+      "n": 4,
+      "rows": [
+        [
+          {
+            "badge": "A",
+            "cat": "ADC"
+          },
+          {
+            "badge": "IO",
+            "cat": "GPIO"
+          },
+          {
+            "label": "SENSOR_VP",
+            "cat": "GPIO"
+          },
+          {
+            "label": "GPIO36",
+            "cat": "GPIO"
+          },
+          {
+            "label": "ADC1_CH0",
+            "cat": "ADC"
+          }
+        ]
+      ]
+    },
+    {
+      "n": 5,
+      "rows": [
+        [
+          {
+            "badge": "A",
+            "cat": "ADC"
+          },
+          {
+            "badge": "IO",
+            "cat": "GPIO"
+          },
+          {
+            "label": "SENSOR_VN",
+            "cat": "GPIO"
+          },
+          {
+            "label": "GPIO39",
+            "cat": "GPIO"
+          },
+          {
+            "label": "ADC1_CH3",
+            "cat": "ADC"
+          }
+        ]
+      ]
+    },
+    {
+      "n": 6,
+      "rows": [
+        [
+          {
+            "badge": "A",
+            "cat": "ADC"
+          },
+          {
+            "badge": "IO",
+            "cat": "GPIO"
+          },
+          {
+            "label": "IO34",
+            "cat": "GPIO"
+          },
+          {
+            "label": "ADC1_CH6",
+            "cat": "ADC"
+          }
+        ]
+      ]
+    },
+    {
+      "n": 7,
+      "rows": [
+        [
+          {
+            "badge": "A",
+            "cat": "ADC"
+          },
+          {
+            "badge": "IO",
+            "cat": "GPIO"
+          },
+          {
+            "label": "IO35",
+            "cat": "GPIO"
+          },
+          {
+            "label": "ADC1_CH7",
+            "cat": "ADC"
+          }
+        ]
+      ]
+    },
+    {
+      "n": 8,
+      "rows": [
+        [
+          {
+            "badge": "A",
+            "cat": "ADC"
+          },
+          {
+            "badge": "IO",
+            "cat": "GPIO"
+          },
+          {
+            "label": "IO32",
+            "cat": "GPIO"
+          },
+          {
+            "label": "XTAL_32K_P",
+            "cat": "XTAL"
+          },
+          {
+            "label": "ADC1_CH4",
+            "cat": "ADC"
+          },
+          {
+            "label": "TOUCH9",
+            "cat": "Touch"
+          }
+        ]
+      ]
+    },
+    {
+      "n": 9,
+      "rows": [
+        [
+          {
+            "badge": "A",
+            "cat": "ADC"
+          },
+          {
+            "badge": "IO",
+            "cat": "GPIO"
+          },
+          {
+            "label": "IO33",
+            "cat": "GPIO"
+          },
+          {
+            "label": "XTAL_32K_N",
+            "cat": "XTAL"
+          },
+          {
+            "label": "ADC1_CH5",
+            "cat": "ADC"
+          },
+          {
+            "label": "TOUCH8",
+            "cat": "Touch"
+          }
+        ]
+      ]
+    },
+    {
+      "n": 10,
+      "rows": [
+        [
+          {
+            "badge": "A",
+            "cat": "ADC"
+          },
+          {
+            "badge": "IO",
+            "cat": "GPIO"
+          },
+          {
+            "label": "IO25",
+            "cat": "GPIO"
+          },
+          {
+            "label": "DAC_1",
+            "cat": "DAC"
+          },
+          {
+            "label": "ADC2_CH8",
+            "cat": "ADC"
+          },
+          {
+            "label": "EMAC_RXD0",
+            "cat": "EMAC"
+          }
+        ]
+      ]
+    },
+    {
+      "n": 11,
+      "rows": [
+        [
+          {
+            "badge": "A",
+            "cat": "ADC"
+          },
+          {
+            "badge": "IO",
+            "cat": "GPIO"
+          },
+          {
+            "label": "IO26",
+            "cat": "GPIO"
+          },
+          {
+            "label": "DAC_2",
+            "cat": "DAC"
+          },
+          {
+            "label": "ADC2_CH9",
+            "cat": "ADC"
+          },
+          {
+            "label": "EMAC_RXD1",
+            "cat": "EMAC"
+          }
+        ]
+      ]
+    },
+    {
+      "n": 12,
+      "rows": [
+        [
+          {
+            "badge": "A",
+            "cat": "ADC"
+          },
+          {
+            "badge": "IO",
+            "cat": "GPIO"
+          },
+          {
+            "label": "IO27",
+            "cat": "GPIO"
+          },
+          {
+            "label": "ADC2_CH7",
+            "cat": "ADC"
+          },
+          {
+            "label": "TOUCH7",
+            "cat": "Touch"
+          },
+          {
+            "label": "EMAC_RX_DV",
+            "cat": "EMAC"
+          }
+        ]
+      ]
+    },
+    {
+      "n": 13,
+      "rows": [
+        [
+          {
+            "badge": "A",
+            "cat": "ADC"
+          },
+          {
+            "badge": "IO",
+            "cat": "GPIO"
+          },
+          {
+            "label": "IO14",
+            "cat": "GPIO"
+          },
+          {
+            "label": "ADC2_CH6",
+            "cat": "ADC"
+          },
+          {
+            "label": "TOUCH6",
+            "cat": "Touch"
+          },
+          {
+            "label": "MTMS",
+            "cat": "Debug"
+          },
+          {
+            "label": "HSPICLK",
+            "cat": "SPI"
+          },
+          {
+            "label": "HS2_CLK",
+            "cat": "SD"
+          },
+          {
+            "label": "SD_CLK",
+            "cat": "SD"
+          },
+          {
+            "label": "EMAC_TXD2",
+            "cat": "EMAC"
+          }
+        ]
+      ]
+    },
+    {
+      "n": 14,
+      "rows": [
+        [
+          {
+            "badge": "A",
+            "cat": "ADC"
+          },
+          {
+            "badge": "IO",
+            "cat": "GPIO"
+          },
+          {
+            "label": "IO12",
+            "cat": "GPIO"
+          },
+          {
+            "label": "ADC2_CH5",
+            "cat": "ADC"
+          },
+          {
+            "label": "TOUCH5",
+            "cat": "Touch"
+          },
+          {
+            "label": "MTDI",
+            "cat": "Debug"
+          },
+          {
+            "label": "HSPIQ",
+            "cat": "SPI"
+          },
+          {
+            "label": "HS2_DATA2",
+            "cat": "SD"
+          },
+          {
+            "label": "SD_DATA2",
+            "cat": "SD"
+          },
+          {
+            "label": "EMAC_TXD3",
+            "cat": "EMAC"
+          }
+        ]
+      ]
+    },
+    {
+      "n": 15,
+      "rows": [
+        [
+          {
+            "badgeSpacer": true
+          },
+          {
+            "badge": "G",
+            "cat": "Ground"
+          },
+          {
+            "label": "GND",
+            "cat": "Ground"
+          }
+        ]
+      ]
+    },
+    {
+      "n": 16,
+      "rows": [
+        [
+          {
+            "badge": "A",
+            "cat": "ADC"
+          },
+          {
+            "badge": "IO",
+            "cat": "GPIO"
+          },
+          {
+            "label": "IO13",
+            "cat": "GPIO"
+          },
+          {
+            "label": "ADC2_CH4",
+            "cat": "ADC"
+          },
+          {
+            "label": "TOUCH4",
+            "cat": "Touch"
+          },
+          {
+            "label": "MTCK",
+            "cat": "Debug"
+          },
+          {
+            "label": "HSPID",
+            "cat": "SPI"
+          },
+          {
+            "label": "HS2_DATA3",
+            "cat": "SD"
+          },
+          {
+            "label": "SD_DATA3",
+            "cat": "SD"
+          },
+          {
+            "label": "EMAC_RX_ER",
+            "cat": "EMAC"
+          }
+        ]
+      ]
+    },
+    {
+      "n": 17,
+      "rows": [
+        [
+          {
+            "badgeSpacer": true
+          },
+          {
+            "badge": "IO",
+            "cat": "GPIO"
+          },
+          {
+            "label": "SHD/SD2",
+            "cat": "GPIO"
+          },
+          {
+            "label": "GPIO9",
+            "cat": "GPIO"
+          },
+          {
+            "label": "SD_DATA2",
+            "cat": "SD"
+          },
+          {
+            "label": "SPIHD",
+            "cat": "SPI"
+          },
+          {
+            "label": "HS1_DATA2",
+            "cat": "SD"
+          },
+          {
+            "label": "U1RXD",
+            "cat": "UART"
+          }
+        ]
+      ]
+    },
+    {
+      "n": 18,
+      "rows": [
+        [
+          {
+            "badgeSpacer": true
+          },
+          {
+            "badge": "IO",
+            "cat": "GPIO"
+          },
+          {
+            "label": "SWP/SD3",
+            "cat": "GPIO"
+          },
+          {
+            "label": "GPIO10",
+            "cat": "GPIO"
+          },
+          {
+            "label": "SD_DATA3",
+            "cat": "SD"
+          },
+          {
+            "label": "SPIWP",
+            "cat": "SPI"
+          },
+          {
+            "label": "HS1_DATA3",
+            "cat": "SD"
+          },
+          {
+            "label": "U1TXD",
+            "cat": "UART"
+          }
+        ]
+      ]
+    },
+    {
+      "n": 19,
+      "rows": [
+        [
+          {
+            "badgeSpacer": true
+          },
+          {
+            "badge": "IO",
+            "cat": "GPIO"
+          },
+          {
+            "label": "SCS/CMD",
+            "cat": "GPIO"
+          },
+          {
+            "label": "GPIO11",
+            "cat": "GPIO"
+          },
+          {
+            "label": "SD_CMD",
+            "cat": "SD"
+          },
+          {
+            "label": "SPICS0",
+            "cat": "SPI"
+          },
+          {
+            "label": "HS1_CMD",
+            "cat": "SD"
+          },
+          {
+            "label": "U1RTS",
+            "cat": "UART"
+          }
+        ]
+      ]
+    },
+    {
+      "n": 20,
+      "rows": [
+        [
+          {
+            "badgeSpacer": true
+          },
+          {
+            "badge": "IO",
+            "cat": "GPIO"
+          },
+          {
+            "label": "SCK/CLK",
+            "cat": "GPIO"
+          },
+          {
+            "label": "GPIO6",
+            "cat": "GPIO"
+          },
+          {
+            "label": "SD_CLK",
+            "cat": "SD"
+          },
+          {
+            "label": "SPICLK",
+            "cat": "SPI"
+          },
+          {
+            "label": "HS1_CLK",
+            "cat": "SD"
+          },
+          {
+            "label": "U1CTS",
+            "cat": "UART"
+          }
+        ]
+      ]
+    },
+    {
+      "n": 21,
+      "rows": [
+        [
+          {
+            "badgeSpacer": true
+          },
+          {
+            "badge": "IO",
+            "cat": "GPIO"
+          },
+          {
+            "label": "SDO/SD0",
+            "cat": "GPIO"
+          },
+          {
+            "label": "GPIO7",
+            "cat": "GPIO"
+          },
+          {
+            "label": "SD_DATA0",
+            "cat": "SD"
+          },
+          {
+            "label": "SPIQ",
+            "cat": "SPI"
+          },
+          {
+            "label": "HS1_DATA0",
+            "cat": "SD"
+          },
+          {
+            "label": "U2RTS",
+            "cat": "UART"
+          }
+        ]
+      ]
+    },
+    {
+      "n": 22,
+      "rows": [
+        [
+          {
+            "badgeSpacer": true
+          },
+          {
+            "badge": "IO",
+            "cat": "GPIO"
+          },
+          {
+            "label": "SDI/SD1",
+            "cat": "GPIO"
+          },
+          {
+            "label": "GPIO8",
+            "cat": "GPIO"
+          },
+          {
+            "label": "SD_DATA1",
+            "cat": "SD"
+          },
+          {
+            "label": "SPID",
+            "cat": "SPI"
+          },
+          {
+            "label": "HS1_DATA1",
+            "cat": "SD"
+          },
+          {
+            "label": "U2CTS",
+            "cat": "UART"
+          }
+        ]
+      ]
+    },
+    {
+      "n": 23,
+      "rows": [
+        [
+          {
+            "badge": "A",
+            "cat": "ADC"
+          },
+          {
+            "badge": "IO",
+            "cat": "GPIO"
+          },
+          {
+            "label": "IO15",
+            "cat": "GPIO"
+          },
+          {
+            "label": "ADC2_CH3",
+            "cat": "ADC"
+          },
+          {
+            "label": "TOUCH3",
+            "cat": "Touch"
+          },
+          {
+            "label": "MTDO",
+            "cat": "Debug"
+          },
+          {
+            "label": "HSPICS0",
+            "cat": "SPI"
+          },
+          {
+            "label": "HS2_CMD",
+            "cat": "SD"
+          },
+          {
+            "label": "SD_CMD",
+            "cat": "SD"
+          },
+          {
+            "label": "EMAC_RXD3",
+            "cat": "EMAC"
+          }
+        ]
+      ]
+    },
+    {
+      "n": 24,
+      "rows": [
+        [
+          {
+            "badge": "A",
+            "cat": "ADC"
+          },
+          {
+            "badge": "IO",
+            "cat": "GPIO"
+          },
+          {
+            "label": "IO2",
+            "cat": "GPIO"
+          },
+          {
+            "label": "ADC2_CH2",
+            "cat": "ADC"
+          },
+          {
+            "label": "TOUCH2",
+            "cat": "Touch"
+          },
+          {
+            "label": "HSPIWP",
+            "cat": "SPI"
+          },
+          {
+            "label": "HS2_DATA0",
+            "cat": "SD"
+          },
+          {
+            "label": "SD_DATA0",
+            "cat": "SD"
+          }
+        ]
+      ]
+    },
+    {
+      "n": 25,
+      "rows": [
+        [
+          {
+            "badge": "A",
+            "cat": "ADC"
+          },
+          {
+            "badge": "IO",
+            "cat": "GPIO"
+          },
+          {
+            "label": "IO0",
+            "cat": "GPIO"
+          },
+          {
+            "label": "ADC2_CH1",
+            "cat": "ADC"
+          },
+          {
+            "label": "TOUCH1",
+            "cat": "Touch"
+          },
+          {
+            "label": "CLK_OUT1",
+            "cat": "System"
+          },
+          {
+            "label": "EMAC_TX_CLK",
+            "cat": "EMAC"
+          }
+        ]
+      ]
+    },
+    {
+      "n": 26,
+      "rows": [
+        [
+          {
+            "badge": "A",
+            "cat": "ADC"
+          },
+          {
+            "badge": "IO",
+            "cat": "GPIO"
+          },
+          {
+            "label": "IO4",
+            "cat": "GPIO"
+          },
+          {
+            "label": "ADC2_CH0",
+            "cat": "ADC"
+          },
+          {
+            "label": "TOUCH0",
+            "cat": "Touch"
+          },
+          {
+            "label": "HSPIHD",
+            "cat": "SPI"
+          },
+          {
+            "label": "HS2_DATA1",
+            "cat": "SD"
+          },
+          {
+            "label": "SD_DATA1",
+            "cat": "SD"
+          },
+          {
+            "label": "EMAC_TX_ER",
+            "cat": "EMAC"
+          }
+        ]
+      ]
+    },
+    {
+      "n": 27,
+      "rows": [
+        [
+          {
+            "badgeSpacer": true
+          },
+          {
+            "badge": "IO",
+            "cat": "GPIO"
+          },
+          {
+            "label": "IO16",
+            "cat": "GPIO"
+          },
+          {
+            "label": "HS1_DATA4",
+            "cat": "SD"
+          },
+          {
+            "label": "U2RXD",
+            "cat": "UART"
+          },
+          {
+            "label": "EMAC_CLK_OUT",
+            "cat": "EMAC"
+          }
+        ]
+      ]
+    },
+    {
+      "n": 28,
+      "rows": [
+        [
+          {
+            "badgeSpacer": true
+          },
+          {
+            "badge": "IO",
+            "cat": "GPIO"
+          },
+          {
+            "label": "IO17",
+            "cat": "GPIO"
+          },
+          {
+            "label": "HS1_DATA5",
+            "cat": "SD"
+          },
+          {
+            "label": "U2TXD",
+            "cat": "UART"
+          },
+          {
+            "label": "EMAC_CLK_OUT_180",
+            "cat": "EMAC"
+          }
+        ]
+      ]
+    },
+    {
+      "n": 29,
+      "rows": [
+        [
+          {
+            "badgeSpacer": true
+          },
+          {
+            "badge": "IO",
+            "cat": "GPIO"
+          },
+          {
+            "label": "IO5",
+            "cat": "GPIO"
+          },
+          {
+            "label": "VSPICS0",
+            "cat": "SPI"
+          },
+          {
+            "label": "HS1_DATA6",
+            "cat": "SD"
+          },
+          {
+            "label": "EMAC_RX_CLK",
+            "cat": "EMAC"
+          }
+        ]
+      ]
+    },
+    {
+      "n": 30,
+      "rows": [
+        [
+          {
+            "badgeSpacer": true
+          },
+          {
+            "badge": "IO",
+            "cat": "GPIO"
+          },
+          {
+            "label": "IO18",
+            "cat": "GPIO"
+          },
+          {
+            "label": "VSPICLK",
+            "cat": "SPI"
+          }
+        ]
+      ]
+    },
+    {
+      "n": 31,
+      "rows": [
+        [
+          {
+            "badgeSpacer": true
+          },
+          {
+            "badge": "IO",
+            "cat": "GPIO"
+          },
+          {
+            "label": "IO19",
+            "cat": "GPIO"
+          },
+          {
+            "label": "VSPIQ",
+            "cat": "SPI"
+          },
+          {
+            "label": "U0CTS",
+            "cat": "UART"
+          },
+          {
+            "label": "EMAC_TXD0",
+            "cat": "EMAC"
+          }
+        ]
+      ]
+    },
+    {
+      "n": 32,
+      "rows": [
+        [
+          {
+            "badgeSpacer": true
+          },
+          {
+            "badgeSpacer": true
+          },
+          {
+            "label": "NC",
+            "cat": "System"
+          }
+        ]
+      ]
+    },
+    {
+      "n": 33,
+      "rows": [
+        [
+          {
+            "badgeSpacer": true
+          },
+          {
+            "badge": "IO",
+            "cat": "GPIO"
+          },
+          {
+            "label": "IO21",
+            "cat": "GPIO"
+          },
+          {
+            "label": "VSPIHD",
+            "cat": "SPI"
+          },
+          {
+            "label": "EMAC_TX_EN",
+            "cat": "EMAC"
+          }
+        ]
+      ]
+    },
+    {
+      "n": 34,
+      "rows": [
+        [
+          {
+            "badgeSpacer": true
+          },
+          {
+            "badge": "IO",
+            "cat": "GPIO"
+          },
+          {
+            "label": "RXD0",
+            "cat": "GPIO"
+          },
+          {
+            "label": "GPIO3",
+            "cat": "GPIO"
+          },
+          {
+            "label": "U0RXD",
+            "cat": "UART"
+          },
+          {
+            "label": "CLK_OUT2",
+            "cat": "System"
+          }
+        ]
+      ]
+    },
+    {
+      "n": 35,
+      "rows": [
+        [
+          {
+            "badgeSpacer": true
+          },
+          {
+            "badge": "IO",
+            "cat": "GPIO"
+          },
+          {
+            "label": "TXD0",
+            "cat": "GPIO"
+          },
+          {
+            "label": "GPIO1",
+            "cat": "GPIO"
+          },
+          {
+            "label": "U0TXD",
+            "cat": "UART"
+          },
+          {
+            "label": "CLK_OUT3",
+            "cat": "System"
+          },
+          {
+            "label": "EMAC_RXD2",
+            "cat": "EMAC"
+          }
+        ]
+      ]
+    },
+    {
+      "n": 36,
+      "rows": [
+        [
+          {
+            "badgeSpacer": true
+          },
+          {
+            "badge": "IO",
+            "cat": "GPIO"
+          },
+          {
+            "label": "IO22",
+            "cat": "GPIO"
+          },
+          {
+            "label": "VSPIWP",
+            "cat": "SPI"
+          },
+          {
+            "label": "U0RTS",
+            "cat": "UART"
+          },
+          {
+            "label": "EMAC_TXD1",
+            "cat": "EMAC"
+          }
+        ]
+      ]
+    },
+    {
+      "n": 37,
+      "rows": [
+        [
+          {
+            "badgeSpacer": true
+          },
+          {
+            "badge": "IO",
+            "cat": "GPIO"
+          },
+          {
+            "label": "IO23",
+            "cat": "GPIO"
+          },
+          {
+            "label": "VSPID",
+            "cat": "SPI"
+          },
+          {
+            "label": "HS1_STROBE",
+            "cat": "SD"
+          }
+        ]
+      ]
+    },
+    {
+      "n": 38,
+      "rows": [
+        [
+          {
+            "badgeSpacer": true
+          },
+          {
+            "badge": "G",
+            "cat": "Ground"
+          },
+          {
+            "label": "GND",
+            "cat": "Ground"
+          }
+        ]
+      ]
+    }
+  ]
+}

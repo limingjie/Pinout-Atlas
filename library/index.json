@@ -11,6 +11,17 @@
     "spec": "Quad 2-input NAND / 2-6V / 4 gates"
   },
   {
+    "part": "74HC595",
+    "pkg": "DIP-16",
+    "layer": "Community",
+    "vendor": "generic",
+    "family": "74xx",
+    "category": "logic",
+    "url": "library/logic/74xx/74HC595--DIP-16.json",
+    "page": "part/74HC595/",
+    "spec": "8-bit serial-in parallel-out / 3-state outputs / 2-6V"
+  },
+  {
     "part": "Arduino Uno",
     "pkg": "Custom",
     "layer": "Community",
@@ -110,6 +121,17 @@
     "spec": "32-bit RISC-V4C 20MHz / BLE 5.4 / 512kB Flash / 26kB SRAM / USB Host & Device SPI / PWM / I2C / UART / ADC / Segment LCD"
   },
   {
+    "part": "ESP32-WROOM-32",
+    "pkg": "Custom",
+    "layer": "Community",
+    "vendor": "espressif",
+    "family": "esp32",
+    "category": "board",
+    "url": "library/board/espressif/ESP32-WROOM-32--Custom.json",
+    "page": "part/ESP32-WROOM-32/",
+    "spec": "ESP32-D0WD / Wi-Fi + BT/BLE / 4MB Flash / 3.0-3.6V"
+  },
+  {
     "part": "LM358",
     "pkg": "DIP-8",
     "layer": "Community",
@@ -121,6 +143,28 @@
     "spec": "Dual operational amplifier / 3-32V / DIP-8"
   },
   {
+    "part": "LM393",
+    "pkg": "DIP-8",
+    "layer": "Community",
+    "vendor": "generic",
+    "family": "comparator",
+    "category": "analog",
+    "url": "library/analog/comparator/LM393--DIP-8.json",
+    "page": "part/LM393/",
+    "spec": "Dual comparator / Open-collector outputs / 2-30V"
+  },
+  {
+    "part": "NE555",
+    "pkg": "DIP-8",
+    "layer": "Community",
+    "vendor": "generic",
+    "family": "timer",
+    "category": "analog",
+    "url": "library/analog/timer/NE555--DIP-8.json",
+    "page": "part/NE555/",
+    "spec": "Precision timer / Astable & monostable / 4.5-16V"
+  },
+  {
     "part": "Raspberry Pi GPIO Pinout",
     "pkg": "Custom",
     "layer": "Community",
@@ -130,5 +174,27 @@
     "url": "library/board/raspberry-pi/Raspberry-Pi-GPIO--HDR-2x20.json",
     "page": "part/Raspberry-Pi-GPIO-Pinout/",
     "spec": "3.3 V logic, GPIO not 5 V tolerant\n50 mA maximum total across all GPIO pins\nGPIO2 and GPIO3 have fixed 1.8 kΩ pull-ups\nBCM GPIO numbering; circled numbers are physical pins\nSPI, PWM and other alternate functions must be enabled in software\nPWM0 (GPIO12/18) and PWM1 (GPIO13/19) each share one channel between two pins"
+  },
+  {
+    "part": "Raspberry Pi Pico",
+    "pkg": "Custom",
+    "layer": "Community",
+    "vendor": "raspberry-pi",
+    "family": "pico",
+    "category": "board",
+    "url": "library/board/raspberry-pi/Raspberry-Pi-Pico--Custom.json",
+    "page": "part/Raspberry-Pi-Pico/",
+    "spec": "RP2040 Cortex-M0+ 133MHz / 264kB SRAM / 2MB QSPI Flash / VSYS 1.8-5.5V"
+  },
+  {
+    "part": "STM32F103C8T6",
+    "pkg": "LQFP-48",
+    "layer": "Community",
+    "vendor": "st",
+    "family": "stm32f1",
+    "category": "mcu",
+    "url": "library/mcu/stm32f1/STM32F103C8T6--LQFP-48.json",
+    "page": "part/STM32F103C8T6/",
+    "spec": "ARM Cortex-M3 72MHz / 64kB Flash / 20kB SRAM / 2.0-3.6V"
   }
 ]

@@ -3254,10 +3254,12 @@ const libraryReady = fetch("catalogue.json")
    tag iff its layer is "Verified" — Community parts are unmarked. */
 const LIB_CAT_LABELS = { mcu: "MCU", logic: "Logic",
   analog: "Analog", board: "Dev Boards" };
-const LIB_VENDOR_LABELS = { wch: "WCH",
+const LIB_VENDOR_LABELS = { wch: "WCH", st: "ST", espressif: "Espressif",
   arduino: "Arduino", "raspberry-pi": "Raspberry Pi" };
 const LIB_FAM_LABELS = { ch32v003: "CH32V003", ch55x: "CH55x",
-  ch59x: "CH59x", "74xx": "74xx", opamp: "OpAmp", uno: "Uno", gpio: "GPIO" };
+  ch59x: "CH59x", stm32f1: "STM32F1", "74xx": "74xx", opamp: "OpAmp",
+  timer: "Timer", comparator: "Comparator", uno: "Uno", gpio: "GPIO",
+  pico: "Pico", esp32: "ESP32" };
 const libLabel = (map, key) => map[key] ||
   key.replace(/(^|-)(\w)/g, (m, sep, ch) => (sep ? " " : "") + ch.toUpperCase());
 const libVendorLabel = (key, view) => key === "generic"
