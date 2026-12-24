@@ -1924,3 +1924,53 @@ give reasonable defaults."
   PNG upload is unchanged. The same harness on the pre-fix
   tree shows the silent strip: gradient gone, rect rendering
   default black, no message anywhere.
+
+## Audit Batch B #5: the Library panel reports a failed load and repaints when loading finishes (2026-12-24)
+
+- The library index load (js/editor/package.js) used to be one
+  bare promise chain whose final catch resolved []: a total
+  failure (network error, 404, invalid JSON on both
+  catalogue.json and library/index.json) was indistinguishable
+  from "not yet loaded", so an open Library panel sat on
+  "Library is still loading…" forever, with no error and no way
+  back short of reloading the page. And when a load did finish,
+  nothing repainted a panel that had been opened mid-flight —
+  the parts appeared only after some unrelated interaction
+  re-rendered it.
+- The load is now a small state machine: `libraryState`
+  (loading / ready / failed) plus the kept index error, behind a
+  single-flight `loadLibraryIndex()` (one fetch in flight at a
+  time, however often the panel opens; the slot frees when the
+  fetch settles). `libraryReady` still resolves with the entries
+  either way ([] on failure), so the first-load LM358 landing is
+  unchanged. The index branch now checks `r.ok`, so the failure
+  carries its reason (e.g. "the index request failed
+  (HTTP 404)"); the catalogue.json miss stays an internal
+  fallback step, not the reported error (its 404 in the
+  repo-served setup is audit B6's item, untouched here).
+- Panel: the failed state paints in the panel itself — "Library
+  could not be loaded — <reason>. Check your connection and try
+  again." with a Retry button (a plain panel row, .libRetry)
+  that re-runs the fetch and repaints to the loading state,
+  then to the parts on success. "Still loading…" is gated on
+  the loading state, not on an empty list, so a ready-but-empty
+  index reads "No matches." instead.
+- Repaint: the open panel registers its `paint` as
+  `libraryPaint`; when a load settles, the completion step calls
+  it while the Library panel is the open popup, so parts (or the
+  failure) appear with no further interaction. Closing the
+  panel unregisters it.
+- Verified: check.sh 164/164 on the staged tree (new
+  editor-suite regression test pinning the state machine, the
+  single-flight slot, the failure paint + Retry wiring and the
+  repaint registration; it fails on the pre-fix tree).
+  Playwright on the real page 12/12, zero page errors: with both
+  index fetches failing the panel shows the failure message and
+  Retry, and Retry (fetch restored) loads the parts into the
+  same panel; with the index delayed 4s and the panel opened
+  mid-flight via a share link, the parts appear on completion
+  with no further interaction; normal load + NE555 pick (audit
+  #5 confirm flow) unchanged. The same harness on the pre-fix
+  tree shows both defects: stuck on "still loading…" after
+  failure, and still on "still loading…" after the delayed
+  fetch lands.

@@ -3046,3 +3046,43 @@ await test("audit B4: SVG upload preserves validated gradients + CSS, warns abou
       '<svg><rect width="9" height="9" fill="url(#g1)" href="#g1"/></svg>') } }),
     /sanitized/, "an href in a stored SVG is still rejected");
 });
+
+await test("audit B5: a failed library index shows an error + Retry in the panel, and a finished load repaints an open panel (2026-12-24)", () => {
+  const js = fs.readFileSync(new URL("../js/editor/package.js", import.meta.url), "utf8");
+  const css = fs.readFileSync(new URL("../css/style.css", import.meta.url), "utf8");
+  // The load is a tracked state machine, not a bare promise whose
+  // failure is swallowed into an empty list (the old chain resolved
+  // [] on total failure, indistinguishable from "not yet loaded").
+  assert(js.includes('let libraryState = "loading", libraryError = null;') &&
+    js.includes('libraryState = "ready"') && js.includes('libraryState = "failed"') &&
+    js.includes("export const libraryReady = loadLibraryIndex();") &&
+    !js.includes('export const libraryReady = fetch("catalogue.json")'),
+    "library index load tracks loading / ready / failed and keeps the error");
+  // Single-flight: however often the panel opens or Retry is hit
+  // mid-load, there is one fetch in flight.
+  assert(js.includes("if (libraryLoad) return libraryLoad;") &&
+    js.includes("libraryLoad = null;"),
+    "one library fetch in flight at a time; the slot frees when it settles");
+  // Failure paints into the panel itself: a plain-words message
+  // with the reason, plus a Retry button that re-runs the fetch.
+  assert(js.includes('if (libraryState === "failed")') &&
+    js.includes('"Library could not be loaded"') &&
+    js.includes('retry.className = "libRetry"; retry.textContent = "Retry";') &&
+    js.includes('retry.addEventListener("click", retryLibrary);') &&
+    js.includes("const retryLibrary = () => { loadLibraryIndex(); libraryPaint?.(); };"),
+    "a failed load shows 'Library could not be loaded' + reason and a Retry button in the panel");
+  assert(css.includes(".libBrowse button.libRetry{font-weight:600}"),
+    "the Retry row is styled like the panel's other action rows");
+  // "Still loading" is only the loading state now: a ready-but-empty
+  // index no longer masquerades as loading.
+  assert(js.includes('libraryState === "ready"') &&
+    js.includes('"Library is still loading'),
+    "the loading text is gated on the loading state, not on an empty list");
+  // Repaint: the open panel registers its paint, a settling load
+  // calls it while the Library panel is the open popup, and closing
+  // the panel unregisters it.
+  assert(js.includes("libraryPaint = paint;") &&
+    js.includes('if (libraryPaint && popupEl?._menuKey === "library") libraryPaint();') &&
+    js.includes("onClose: () => { libraryPaint = null;"),
+    "a finished load repaints the open Library panel; closing unregisters the paint");
+});

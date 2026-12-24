@@ -302,12 +302,40 @@ const loadLibraryEntry = async c => {
 /* The library index: the dist build's catalogue.json when present,
    else the committed library/index.json (local dev / branch-served
    Pages). libraryReady resolves with the entries either way ([] when
-   both fetches fail) — first load awaits it to land on the LM358. */
-export const libraryReady = fetch("catalogue.json")
+   both fetches fail) — first load awaits it to land on the LM358.
+   Audit B5: the load is a small state machine, not a bare promise.
+   The old chain swallowed a total failure into [] and the panel
+   read an empty list as "still loading" forever; and nothing
+   repainted an already-open panel when the fetch landed. Now the
+   state is tracked (loading / ready / failed, with the index
+   fetch's error kept), the open panel registers its paint here so
+   a finished load repaints it in place, and a failed load can be
+   retried — one fetch in flight at a time, however often the
+   panel opens. */
+let libraryState = "loading", libraryError = null;
+let libraryPaint = null; // paint() of the open Library panel, if any
+const fetchLibraryIndex = () => fetch("catalogue.json")
   .then(r => { if (!r.ok) throw 0; return r.json(); })
-  .catch(() => fetch("library/index.json").then(r => r.json()))
-  .then(idx => { libraryEntries = idx; return idx; })
-  .catch(() => []);
+  .catch(() => fetch("library/index.json").then(r => {
+    if (!r.ok) throw new Error(`the index request failed (HTTP ${r.status})`);
+    return r.json();
+  }));
+let libraryLoad = null;
+const loadLibraryIndex = () => {
+  if (libraryLoad) return libraryLoad;
+  libraryState = "loading"; libraryError = null;
+  libraryLoad = fetchLibraryIndex()
+    .then(idx => { libraryEntries = idx; libraryState = "ready"; return idx; })
+    .catch(e => { libraryState = "failed"; libraryError = e; return []; })
+    .then(entries => {
+      libraryLoad = null;
+      if (libraryPaint && popupEl?._menuKey === "library") libraryPaint();
+      return entries;
+    });
+  return libraryLoad;
+};
+export const libraryReady = loadLibraryIndex();
+const retryLibrary = () => { loadLibraryIndex(); libraryPaint?.(); };
 /* Browse Library: ONE library surface, opened from the nav Library
    button — the plan's text tree (2026-12-23 library plan, Phase 2),
    replacing both the flat Examples dropdown and the Share step's
@@ -484,9 +512,20 @@ function openLibraryPanel() {
       for (const [mode, b] of Object.entries(modeBtns))
         b.setAttribute("aria-pressed", String(mode === libMode));
       list.innerHTML = "";
+      if (libraryState === "failed") {
+        const none = document.createElement("div"); none.className = "muted";
+        none.textContent = "Library could not be loaded" +
+          (libraryError?.message ? ` \u2014 ${libraryError.message}` : "") +
+          ". Check your connection and try again.";
+        const retry = document.createElement("button"); retry.type = "button";
+        retry.className = "libRetry"; retry.textContent = "Retry";
+        retry.addEventListener("click", retryLibrary);
+        list.append(none, retry); return;
+      }
       if (!libraryEntries.length) {
         const none = document.createElement("div"); none.className = "muted";
-        none.textContent = "Library is still loading\u2026";
+        none.textContent = libraryState === "ready"
+          ? "No matches." : "Library is still loading\u2026";
         list.appendChild(none); return;
       }
       const needle = q.value.trim().toLowerCase();
@@ -505,12 +544,15 @@ function openLibraryPanel() {
       if (ev.key === "Escape") closePopup();
       if (ev.key === "Enter") list.querySelector("button.libPart")?.click();
     });
-    pop.append(head, list); paint();
+    pop.append(head, list);
+    libraryPaint = paint; // a load finishing repaints this panel (audit B5)
+    paint();
   }, {
     menuKey: "library", align: "right", liveAnchor: true, gap: 6,
     scroll: "move", globalEsc: true,
     isAnchorTarget: t => examplesBtn.contains(t),
-    onClose: () => examplesBtn.setAttribute("aria-expanded", "false"),
+    onClose: () => { libraryPaint = null;
+      examplesBtn.setAttribute("aria-expanded", "false"); },
   });
   examplesBtn.setAttribute("aria-expanded", "true");
 }

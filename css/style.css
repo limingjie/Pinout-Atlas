@@ -1145,6 +1145,7 @@ html[data-theme="dark"] #tip{background:#0d1117;border:1px solid #30363d}
   padding:7px 9px;border-radius:6px;cursor:pointer;font:inherit}
 .libBrowse button:hover{background:var(--hover)}
 .libBrowse button.libGroup{font-weight:600;display:flex;align-items:center;width:100%}
+.libBrowse button.libRetry{font-weight:600}
 .libCount{margin-left:auto;font-weight:400;color:var(--muted);font-size:11px;padding-left:8px}
 
 /* IC image + pin header/socket config */
