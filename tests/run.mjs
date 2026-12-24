@@ -2,7 +2,7 @@
 import assert from "node:assert";
 import fs from "node:fs";
 import { GENERIC_EXAMPLE, blankExample, PACKAGES, DEFAULT_SETS, blankPart, epOf, pkgById, chartSides, effGap, gapMM, defaultRightOrder, effectiveRightOrder, activePins, pinHasContent } from "../js/data.js";
-import { canonicalizeState, toJsonV1, jsonV1Text, parseJsonV1, fromJsonV1, migrateLegacyState, parseNumText, fmtNum, stepNumText } from "../js/format.js";
+import { canonicalizeState, toJsonV1, jsonV1Text, parseJsonV1, fromJsonV1, migrateLegacyState, parseNumText, fmtNum, stepNumText, CUSTOM_AUTO_KEYS, CUSTOM_PKG_TYPES } from "../js/format.js";
 // Library parts are standalone JSON (the submission format); tests
 // load the same committed index + files the site loads, so a broken
 // submission fails here.
@@ -776,6 +776,52 @@ await test("pkgCustom all types x auto subsets; unknown type/auto rejected", asy
   assert.throws(() => canonicalizeState(badType), /Unknown custom package type "BGA"/);
   badType.pkgCustom.type = "SOIC"; badType.pkgCustom.auto = ["bogus"];
   assert.throws(() => canonicalizeState(badType), /pkgCustom\.auto/);
+});
+await test("auto keys: one canonical list (format.js), frozen codec order", async () => {
+  // Duplication audit #1: the editor kept its own copy (CP_AUTO_KEYS) in a
+  // DIFFERENT order. The codec encodes pkgCustom.auto as a bitmask indexed
+  // by CUSTOM_AUTO_KEYS, so the list's order is part of the link format.
+  assert.deepEqual(CUSTOM_AUTO_KEYS, ["bodyW", "bodyL", "span", "pitch", "lead"],
+    "CUSTOM_AUTO_KEYS order is codec-visible (bitmask positions) and frozen");
+  const app = fs.readFileSync(new URL("../js/app.js", import.meta.url), "utf8");
+  assert(!app.includes("CP_AUTO_KEYS"), "editor's private auto-key list is gone");
+  assert(app.includes("CUSTOM_AUTO_KEYS") &&
+    /import \{[^}]*CUSTOM_AUTO_KEYS[^}]*\} from "\.\/format\.js"/.test(app),
+    "app.js imports the canonical list from format.js");
+  assert(!/\[\s*"pitch"\s*,\s*"lead"\s*,\s*"bodyL"\s*,\s*"bodyW"\s*,\s*"span"\s*\]/.test(app),
+    "no second auto-key list literal survives in app.js");
+  // Bit positions in the packed tuple are the frozen order, bit for bit.
+  const mkAuto = auto => {
+    const s = canonicalizeState(structuredClone(GENERIC_EXAMPLE));
+    s.pkg = "Custom";
+    s.pkgCustom = { pins: 8, bodyW: 3.9, bodyL: 5, span: 6, pitch: 1.27,
+      lead: 0.45, type: "SOIC", auto };
+    return canonicalizeState(s);
+  };
+  const maskOf = c => pack(c).find(a => Array.isArray(a) && a.length >= 8 &&
+    a[0] === 8 && a[6] === 0)[7];
+  CUSTOM_AUTO_KEYS.forEach((k, i) =>
+    assert.equal(maskOf(mkAuto([k])), 1 << i, `auto bit for ${k} is ${i}`));
+  assert.equal(maskOf(mkAuto([...CUSTOM_AUTO_KEYS])), 31, "full auto set = mask 31");
+  // The old editor order and the canonical order are the same SET: a state
+  // written either way canonicalizes, links and saves byte-identically.
+  const OLD_EDITOR_ORDER = ["pitch", "lead", "bodyL", "bodyW", "span"];
+  for (const type of CUSTOM_PKG_TYPES)
+    for (const subset of [OLD_EDITOR_ORDER, ["lead", "span"], ["bodyW", "pitch"]]) {
+      const build = auto => {
+        const s = canonicalizeState(structuredClone(GENERIC_EXAMPLE));
+        s.pkg = "Custom";
+        s.pkgCustom = { pins: 8, bodyW: 3.9, bodyL: 5, span: 6, pitch: 1.27,
+          lead: 0.45, type, auto };
+        return canonicalizeState(s);
+      };
+      const asOld = build(OLD_EDITOR_ORDER.filter(k => subset.includes(k)));
+      const asCanon = build(CUSTOM_AUTO_KEYS.filter(k => subset.includes(k)));
+      assert.equal(await encodeState(asOld), await encodeState(asCanon),
+        `${type} [${subset}] link identical from either written order`);
+      assert.equal(jsonV1Text(asOld), jsonV1Text(asCanon),
+        `${type} [${subset}] JSON identical from either written order`);
+    }
 });
 await test("pins round-trip: Pin 0 first/last, greyed, gaps, empty rows, all block types, unicode", async () => {
   const s = canonicalizeState(structuredClone(GENERIC_EXAMPLE));

@@ -1,7 +1,7 @@
 import { PACKAGES, pkgById, epOf, DEFAULT_SETS, GENERIC_EXAMPLE, blankExample, activePins, pkgPinCount, pinHasContent, gapMM, pitchMmOf, effectiveRightOrder, chartSides } from "./data.js";
 import { renderSVG, renderPackagePreview, editorSides, pkgOf, LEAD_COLORS, PKG_COLORS, MARKING_COLORS } from "./render.js";
 import { encodeState, decodeState } from "./codec.js";
-import { canonicalizeState, jsonV1Text, parseJsonV1, migrateLegacyState, DEFAULT_SPACING, headerPreset, parseNumText, fmtNum, stepNumText } from "./format.js";
+import { canonicalizeState, jsonV1Text, parseJsonV1, migrateLegacyState, DEFAULT_SPACING, headerPreset, parseNumText, fmtNum, stepNumText, CUSTOM_AUTO_KEYS } from "./format.js";
 import { THEMES } from "./themes.js";
 import { brandGroup, brandStackedGroup, brandStackW, brandStackH, brandWidth } from "./brand.js";
 
@@ -2698,7 +2698,6 @@ const CP_FAMILY = { SOIC:{bodyW:3.9,span:6.0,margin:0.3,pitch:1.27,lead:0.45},
   IMG:{bodyW:50,bodyL:70,span:50,margin:2.5,pitch:2.54,lead:0.64} };
 const snapPins = (n, type) => ["QFN","QFP"].includes(type)
   ? Math.max(8, Math.round(n / 4) * 4) : Math.max(4, Math.round(n / 2) * 2);
-const CP_AUTO_KEYS = ["pitch","lead","bodyL","bodyW","span"];
 function cpAutoValues() { // one-direction derivation, no reverse-solving
   const c = state.pkgCustom, f = CP_FAMILY[c.type || "SOIC"];
   const quad = ["QFN","QFP"].includes(c.type);
@@ -2749,7 +2748,7 @@ function syncCustomPkg() {
       state.pkgCustom.type = shape;
       const f = CP_FAMILY[shape];
       state.pkgCustom.pitch = f.pitch; state.pkgCustom.lead = f.lead;
-      state.pkgCustom.auto = [...CP_AUTO_KEYS];
+      state.pkgCustom.auto = [...CUSTOM_AUTO_KEYS];
       if (shape === "IMG") {
         // Switching TO Image: Length/Width become the board's real
         // size in mm (fresh defaults), only Pitch stays derivable.
@@ -3486,7 +3485,7 @@ for (const [id, key] of [["cpBodyW","bodyW"],["cpBodyL","bodyL"],
     get: () => state.pkgCustom?.[key],
     set: v => {
       state.pkgCustom[key] = v;
-      if (CP_AUTO_KEYS.includes(key)) // typed = yours, no longer auto
+      if (CUSTOM_AUTO_KEYS.includes(key)) // typed = yours, no longer auto
         state.pkgCustom.auto = (state.pkgCustom.auto || []).filter(k => k !== key);
       syncCustomPkg(); render();
     },
@@ -3500,7 +3499,7 @@ document.querySelectorAll("[data-auto-key]").forEach(b =>
   }));
 $("cpResetAuto").addEventListener("click", () => {
   if (!state.pkgCustom) return;
-  state.pkgCustom.auto = [...CP_AUTO_KEYS]; syncCustomPkg(); render();
+  state.pkgCustom.auto = [...CUSTOM_AUTO_KEYS]; syncCustomPkg(); render();
 });
 $("noRemapView").addEventListener("click", () =>
   load({ ...state, view: view === "full" ? "no-remap" : "full" }));
