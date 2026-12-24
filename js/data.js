@@ -127,6 +127,18 @@ export const epOf = pkg => !pkg?.ep ? null
   : { inherent: pkg.ep === "inherent",
       size: pkg.ep === "inherent" || pkg.ep === "varies" ? null : pkg.ep,
       varies: pkg.ep === "varies" };
+// The Pin 0 (EP) entry for a state, or null when the EP is off:
+// the state's own Pin 0 data when it carries any, else the
+// synthesized GND entry for a package with an EP — the same
+// entry render.js's gndPin has always fallen back to. The
+// bottom-band rule (chartBands below) seats this entry in the
+// bottom band; render.js keeps it for the fallback drawings.
+export const epPinOf = (pkg, state) => {
+  if (!state?.ep) return null;
+  const own = (state.pins || []).find(p => p.n === 0);
+  if (own) return own;
+  return pkg?.ep ? { n: 0, rows: [[{ label: "GND", cat: "Ground" }]] } : null;
+};
 export const pkgById = id => PACKAGES.find(p => p.id === id) || PACKAGES[0];
 // Pins beyond the package count WITH user content are kept greyed
 // out in the editor in case the user reverts to a bigger package;
@@ -632,6 +644,21 @@ export function chartBands(pkg, numbered, state) {
                  right: cs.right.filter(Boolean), bottom: [] };
   }
   if (o.k) physical = rotateSides(physical, o.k);
+  // Bottom-band rule (Mingjie 2026-12-24): "The EP pad is always
+  // placed on bottom, if the IC has bottom pins, place it on the
+  // left of the left most one on bottom, the same vertical style.
+  // For IC without bottom pin, keep the current style." Pin 0 is
+  // a member of the bottom band: when that band carries pins it
+  // is prepended as the band's first entry and drawn exactly
+  // like its neighbours; when the band is empty nothing changes
+  // here and render.js's fallback drawings (QFN centre row,
+  // centred band below the chart) run as before.
+  const withEP = bands => {
+    const ep = epPinOf(pkg, state);
+    if (ep && bands.bottom.length && !bands.bottom.some(p => p.n === 0))
+      return { ...bands, bottom: [ep, ...bands.bottom] };
+    return bands;
+  };
   // The four-band override is honoured wherever the band path
   // is genuinely in play: quad and image parts always; any part
   // turned from its default pose (k !== 0 — the rotated editor
@@ -646,10 +673,10 @@ export function chartBands(pkg, numbered, state) {
     const seen = new Set();
     const take = arr => (arr || []).map(byN).filter(p =>
       p && !seen.has(p) && seen.add(p));
-    return { top: take(state.sideOrder4.top),
+    return withEP({ top: take(state.sideOrder4.top),
       left: take(state.sideOrder4.left),
       right: take(state.sideOrder4.right),
-      bottom: take(state.sideOrder4.bottom) };
+      bottom: take(state.sideOrder4.bottom) });
   }
   // 1-row header: exactly one side, living in the part frame —
   // the stored Left/Right pick chose the physical edge (flip1 in
@@ -671,7 +698,7 @@ export function chartBands(pkg, numbered, state) {
   const fanSel = stored || capable ? sel : new Set(SIDE_KEYS);
   const forced = o.family === "square" || o.k > 0;
   if (!forced && isLRSelection(sel)) return null;
-  return fanoutBands(physical, fanSel);
+  return withEP(fanoutBands(physical, fanSel));
 }
 // Effective gap before a pin: package built-in rows + user gap.
 // Effective gap before a pin: the editor shows ONE total per pin.

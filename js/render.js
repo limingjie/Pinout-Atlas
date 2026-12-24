@@ -830,7 +830,14 @@ export function renderSVG(state, opts = {}) {
   // circled 0 on the line. In four-side mode the QFN centre row
   // gives way to that same bottom centre row (anchored below the
   // bottom band — see the bands4 geometry block below).
-  const gndBottom = (!isQFN || bands4) && showGndPad ? gndPin : null;
+  // Bottom-band rule (Mingjie 2026-12-24): when the bottom band
+  // carries pins, chartBands has already seated Pin 0 in it as
+  // the band's first entry, and the band draws it like every
+  // other bottom pin — the fallback group below is suppressed.
+  // The fallback (centre row / centred band) runs only when the
+  // bottom band is empty.
+  const epInBand = !!(bands4 && showGndPad && bands4.bottom.some(p => p.n === 0));
+  const gndBottom = (!isQFN || bands4) && showGndPad && !epInBand ? gndPin : null;
   // Image Replace mode no longer reorders pins: sides and order come
   // from the package alone; the photo is aligned to the rows with
   // gaps + Scale/Offset only (no anchors, no leader lines).
@@ -973,15 +980,13 @@ export function renderSVG(state, opts = {}) {
   // these are exactly two ruled rows.
   let gndBandTop = gndBottom ? bandBottom + LINE_H : 0;
   let gndCy = gndBottom ? gndBandTop + LINE_H / 2 : 0;
-  // EP vertical (design v3): when Pin 0 hangs below a ROTATED
-  // (horizontal) band — a four-side part with a bottom band — its
-  // chips rotate vertical with that band, on any package. The
-  // band row then wraps a vertical chip: CHIP_W tall plus the
-  // same 9pt cross padding the horizontal row gives a CHIP_H
-  // chip inside LINE_H. Every other Pin 0 context (the classic
-  // 2-side bottom row included) keeps the horizontal row.
-  const epVert = !!(bands4 && bands4.bottom.length);
-  const gndBandH = epVert ? CHIP_W + (LINE_H - CHIP_H) : LINE_H;
+  // The fallback GND band is always one plain band row now: the
+  // vertical hanging strip that used to sit at the bottom band's
+  // end is retired — with the bottom-band rule, a populated
+  // bottom band carries Pin 0 itself (epInBand above), so the
+  // fallback only ever draws below an EMPTY bottom band, where
+  // it is the centred row it always was there.
+  const gndBandH = LINE_H;
   // Image type: the pinout region extends to the AREA bottom
   // (bandTop + Length x k, same k as imgK below) — Length beyond
   // the pin span is empty board, and the footer sits below the
@@ -1061,6 +1066,8 @@ export function renderSVG(state, opts = {}) {
   // body is longer than expected").
   const flatStackLen = band => { let y = 0, pinBot = 0;
     for (const p of band || []) {
+      if (p?.n === 0) continue; // Pin 0 rides the bottom band; it
+      // is not part of the physical stack the body derives from.
       if (p) { const g = effGap(pkg, p, gapK); y += g.rows * (LINE_H + 16) + g.pt; }
       y += (LINE_H + 16) + (p ? linesOf(p).length - 1 : 0) * LINE_H;
       if (p) pinBot = y;
@@ -1184,6 +1191,11 @@ export function renderSVG(state, opts = {}) {
   // squeeze below mistook the GND band for a legend row: the
   // squeeze is skipped for bands4 parts further down).
   let tbLayout = null;
+  let epSlotB = 0; // Pin 0's own advance along the bottom band's
+  // axis when the bottom-band rule seats it there (0 otherwise):
+  // edge-anchored bands shift by it so the numbered pins keep
+  // their axis positions, and the body-width rule reads the
+  // bottom band's length without it — the EP never widens the body.
   let diaGrow = 0; // set by the diamond containment in the block below
   // The T/B bands' number-slot geometry IS the L/R geometry —
   // one slot source for both paths. tbLeaded is drawPin's branch
@@ -1238,6 +1250,12 @@ export function renderSVG(state, opts = {}) {
     };
     tbLayout = { top: bands4.top.length ? layoutBand(bands4.top) : null,
                  bottom: bands4.bottom.length ? layoutBand(bands4.bottom) : null };
+    // Pin 0's slot in the bottom band: its gap advance (the
+    // entry's top) plus its own rows — the NEXT entry's top
+    // would wrongly add the next pin's gap.
+    const epEntry = tbLayout.bottom?.entries[0];
+    if (epEntry && epEntry.pin.n === 0)
+      epSlotB = epEntry.top + (LINE_H + 16) + (epEntry.lines.length - 1) * LINE_H;
     // Symmetry (A2, every band path — verification fix
     // 2026-12-24): opposite bands share ONE extent — the pair
     // max — so the two horizontal bands' strips are mirror-deep.
@@ -1317,7 +1335,8 @@ export function renderSVG(state, opts = {}) {
     // anchors (stub zone, badge column, function origin) follow,
     // since their offsets from the body edges are invariant.
     if (isQFN) {
-      const need = Math.max(tbLayout.top?.len || 0, tbLayout.bottom?.len || 0)
+      const need = Math.max(tbLayout.top?.len || 0,
+          (tbLayout.bottom?.len || 0) - epSlotB)
         - 16 + 2 * diaGrow;
       if (need !== pkgW) {
         const dx = (need - pkgW) / 2;
@@ -1391,14 +1410,13 @@ export function renderSVG(state, opts = {}) {
   if (tbLayout) for (const [lay, isBottom] of
       [[tbLayout.top, false], [tbLayout.bottom, true]]) {
     if (!lay) continue;
-    // EP at the band's end (rollout ruling): the Pin 0 strip sits
-    // one slot past the bottom band's last pin, so the band's
-    // effective reach grows by that slot + the strip's half width.
-    const epExtra = isBottom && epVert && gndBottom
-      ? (LINE_H + 16) / 2 + (LINE_H + 28) / 2 : 0;
+    // The bottom band's length includes Pin 0's slot when the
+    // bottom-band rule seats it there; an edge-anchored band's
+    // origin shifts left by that slot (drawBandTB), so its reach
+    // is origin + length either way.
     const over = isImg || !isQFN
-      ? pkgX + lay.len + epExtra - (W - contentX)
-      : lay.len / 2 + epExtra - (W / 2 - contentX);
+      ? pkgX - (isBottom ? epSlotB : 0) + lay.len - (W - contentX)
+      : lay.len / 2 - (W / 2 - contentX);
     if (over > 0) {
       const shift = Math.ceil(over);
       W += shift * 2; pkgX += shift; bandEndL += shift; badge0 += shift;
@@ -1431,7 +1449,8 @@ export function renderSVG(state, opts = {}) {
     else cropRight = pkgX + pkgW + sideMargin;
     if (tbLayout) for (const lay of [tbLayout.top, tbLayout.bottom]) {
       if (!lay) continue; // a horizontal band can reach past the body
-      const oxB = isQFN ? Math.round(W / 2 - lay.len / 2) : pkgX;
+      const oxB = isQFN ? Math.round(W / 2 - lay.len / 2)
+        : pkgX - (lay === tbLayout.bottom ? epSlotB : 0);
       if (oneSide.emptyLeft) cropLeft = Math.min(cropLeft, oxB - sideMargin);
       else cropRight = Math.max(cropRight, oxB + lay.len + sideMargin);
     }
@@ -1799,7 +1818,12 @@ export function renderSVG(state, opts = {}) {
     const band = side === "B" ? bands4.bottom : bands4.top;
     const edgeY = side === "B"
       ? (isImg ? pkgTop + imgAreaH : pkgBot) : pkgTop;
-    const ox = isQFN ? Math.round(W / 2 - lay.len / 2) : pkgX;
+    // Edge-anchored bands shift left by Pin 0's slot when the
+    // bottom-band rule seats it in the bottom band, so every
+    // numbered pin keeps its exact axis position; centred (QFN)
+    // bands simply re-centre with the extra entry.
+    const ox = isQFN ? Math.round(W / 2 - lay.len / 2)
+      : pkgX - (side === "B" ? epSlotB : 0);
     const sgn = side === "B" ? -1 : 1; // local outward sign
     const chipX = col => sgn < 0
       ? -tbFnDist - col * PITCH()
@@ -1848,7 +1872,11 @@ export function renderSVG(state, opts = {}) {
         // walk mapped onto the axis-aligned body.
         const C = [[pkgX, pkgTop], [pkgX, pkgBot],
                    [pkgX + pkgW, pkgBot], [pkgX + pkgW, pkgTop]];
-        [px, py] = padPoint(pin, C);
+        // Pin 0 has no pad in the map (its pad is the centre
+        // pad): its leader takes the body-edge point on its own
+        // axis, like a pin whose pad sits on this band's edge.
+        const pp = padPoint(pin, C);
+        if (pp) [px, py] = pp; else { px = ccx; py = edgeY; }
         // Rotation fix D3: a pin whose pad sits on this band's
         // own edge takes the pad exactly on the band's lead
         // axis (px = ccx, py = edgeY), so the leader below is
@@ -2050,17 +2078,11 @@ export function renderSVG(state, opts = {}) {
   } else {
     out.push(bodyShape + pin1Dot + silkText);
   }
-  // EP placement (Mingjie's rollout ruling): when the bottom side
-  // carries pins, the Pin 0 group (connector line, number glyph,
-  // chips) moves to the END of the bottom band's row — the band
-  // reads left -> right, so its band-order end is one slot past the
-  // last pin — instead of sitting centred among the pins. When the
-  // bottom side carries NO pins (and in every non-four-side
-  // context) the group stays centred on the body, as before.
-  const epX = epVert && gndBottom
-    ? (isQFN ? Math.round(W / 2 - tbLayout.bottom.len / 2) : pkgX)
-      + tbLayout.bottom.len + (LINE_H + 16) / 2
-    : W / 2;
+  // EP fallback placement: this group only draws when the
+  // bottom band is EMPTY (bottom-band rule — a populated bottom
+  // band carries Pin 0 itself, drawn by drawBandTB), and there
+  // it stays centred on the body, as it always has.
+  const epX = W / 2;
   if (bands4) {
     // Pin 0 connector first (under the bottom band): from the body
     // bottom edge — for Image parts the AREA bottom — to the
@@ -2073,28 +2095,12 @@ export function renderSVG(state, opts = {}) {
     if (tbLayout.top) out.push(bandGroupT);
     if (gndBottom) { // GND band chips, below the bottom band
       const chips = gndChips;
-      if (epVert) {
-        // EP vertical (design v3): Pin 0 hangs below a ROTATED
-        // band, so its chips rotate vertical WITH the band — the
-        // same chip() output wrapped in the band's own -90° frame,
-        // at the band-order END of the bottom row (epX, above). The
-        // band rect turns into a vertical strip of the same 14pt
-        // padding.
-        const totalW = chips.length * PITCH() - GAP;
-        if (state.showPinBands !== false)
-          out.push(`<rect data-pin0-band="1" data-pin0-vert="1" x="${(epX - (LINE_H + 28)/2).toFixed(0)}" y="${gndBandTop.toFixed(0)}" width="${LINE_H + 28}" height="${gndBandH}" fill="${THEME.band}"/>`);
-        chips.forEach((fn, i) =>
-          out.push(`<g transform="translate(${epX} ${gndCy}) rotate(-90)">` +
-            chip(-CHIP_W / 2, -totalW / 2 + CHIP_W / 2 + i * PITCH(), fn,
-              query && !(fn.label.toLowerCase().includes(query) || (fn.cat || "").toLowerCase().includes(query))) + `</g>`));
-      } else {
-        const totalW = chips.length * PITCH() - GAP;
-        if (state.showPinBands !== false)
-          out.push(`<rect data-pin0-band="1" x="${(W/2 - totalW/2 - 14).toFixed(0)}" y="${gndBandTop.toFixed(0)}" width="${totalW + 28}" height="${LINE_H}" fill="${THEME.band}"/>`);
-        chips.forEach((fn, i) =>
-          out.push(chip(W/2 - totalW/2 + i * PITCH(), gndCy, fn,
-            query && !(fn.label.toLowerCase().includes(query) || (fn.cat || "").toLowerCase().includes(query)))));
-      }
+      const totalW = chips.length * PITCH() - GAP;
+      if (state.showPinBands !== false)
+        out.push(`<rect data-pin0-band="1" x="${(W/2 - totalW/2 - 14).toFixed(0)}" y="${gndBandTop.toFixed(0)}" width="${totalW + 28}" height="${LINE_H}" fill="${THEME.band}"/>`);
+      chips.forEach((fn, i) =>
+        out.push(chip(W/2 - totalW/2 + i * PITCH(), gndCy, fn,
+          query && !(fn.label.toLowerCase().includes(query) || (fn.cat || "").toLowerCase().includes(query)))));
     }
   }
   // Leader lines flush BEFORE the number glyphs (the shared

@@ -411,7 +411,7 @@ await test("show/hide switches geometry: all Package/Legend/Spec/Bands combos", 
       assert.equal(+svg.match(/data-footer-h="([\d.]+)"/)[1], 0, "all footer hidden collapses");
   }
 });
-await test("No Remapping badge removed; GND pad is Pin 0 (QFN pin-0 strip at 0°, centre row at 135°, 2-sided bottom)", () => {
+await test("No Remapping badge removed; GND pad is Pin 0 (bottom-band rule at 0°, centre row at 135°, 2-sided bottom)", () => {
   const q = canonicalizeState(structuredClone(byPart("CH592F")));
   for (const view of ["full", "no-remap"]) {
     const svg = renderSVG(q, { view });
@@ -419,13 +419,17 @@ await test("No Remapping badge removed; GND pad is Pin 0 (QFN pin-0 strip at 0°
     assert(!svg.includes(">*</text>"), view + ": no * pin number");
     assert(svg.includes(">0</text>"), view + ": pin 0 labelled 0");
     // Default (square, all four sides since Mingjie's ruling):
-    // CH592F's bottom band carries pins 1-7, so the pin-0 GND pad
-    // hangs as the VERTICAL strip at the band's end (amendment
-    // 1's pinned-side branch) and pin 0 keeps its disc. (Before
-    // the ruling the default was {L,R} and this was the centred
-    // band; that branch is pinned in the EP test via an explicit
-    // {L,R} selection.)
-    assert(svg.includes('data-pin0-band="1"'), view + ": QFN pin-0 band at the square default");
+    // the bottom band carries pins 1-7, so the bottom-band rule
+    // (Mingjie 2026-12-24) puts Pin 0 IN that band as its first
+    // entry — the fallback strip below the band no longer runs.
+    // (The centred fallback is pinned in the EP test via an
+    // explicit {L,R} selection on an image part.)
+    assert(!svg.includes('data-pin0-band="1"'), view + ": no fallback pin-0 strip at the square default");
+    const bGlyphs = [...svg.matchAll(/<g data-band4="B"[^>]*>([\s\S]*?)<\/g>/g)]
+      .map(m => m[1]).find(c => c.includes('r="24"'));
+    const bNums = [...bGlyphs.matchAll(/<text[^>]*>([^<]*)<\/text>/g)].map(m => m[1]);
+    assert.deepEqual(bNums.slice(0, 2), ["0", "1"],
+      view + ": pin 0 is the bottom band's first entry, left of pin 1");
   }
   // Diamond step (orient 3 = 135°): the pre-rollout presentation.
   const qd = canonicalizeState(structuredClone(byPart("CH592F")));
@@ -4937,52 +4941,93 @@ await test("unification completion: headers rotate like every other part (2026-1
 });
 
 
-await test("rollout: EP placement — band end on a pinned side, centred on a pin-less side", () => {
+await test("rollout: EP placement — bottom-band rule: Pin 0 first in a populated bottom band, centred fallback otherwise", () => {
   const vb = svg => svg.match(/<svg[^>]*viewBox="(-?[\d.]+) (-?[\d.]+) ([\d.]+) ([\d.]+)"/).slice(1).map(Number);
-  // ESP32: the bottom band HAS pins (15-24) -> the EP hangs as a
-  // vertical strip at the band-order END (right end), never mixed
-  // among the band's pins.
+  // The bottom band's two groups (parts, then number glyphs) in
+  // document order; glyph texts are the band's numbers in entry
+  // order, parts rects its row strips in the band's local frame.
+  // (Balanced extraction: a band group can nest <g> elements.)
+  const bandB = svg => {
+    const out = [];
+    let idx = 0;
+    while (true) {
+      const i = svg.indexOf('<g data-band4="B"', idx);
+      if (i < 0) break;
+      const tr = svg.slice(i).match(/transform="translate\(([-\d.]+) [-\d.]+\) rotate\(-90\)"/);
+      let depth = 0, j = i;
+      while (j < svg.length) {
+        if (svg.startsWith("<g ", j) || svg.startsWith("<g>", j)) depth++;
+        else if (svg.startsWith("</g>", j)) { depth--; if (!depth) break; }
+        j++;
+      }
+      out.push({ ox: +tr[1], body: svg.slice(i, j + 4) });
+      idx = j + 4;
+    }
+    return out;
+  };
+  const glyphNums = g => [...g.body.matchAll(/<circle cx="([-\d.]+)" cy="([-\d.]+)"[^>]*\/><text[^>]*>([^<]*)<\/text>/g)]
+    .map(m => ({ n: m[3], cx: g.ox + +m[2] }));
+  // ESP32: the bottom band HAS pins -> Pin 0 is the band's first
+  // entry (Mingjie 2026-12-24: "place it on the left of the left
+  // most one on bottom, the same vertical style; the band and
+  // block should be always the same as other pins"). No fallback
+  // strip, no data-pin0 group at all.
   const esp = canonicalizeState(structuredClone(byPart("ESP32-WROOM-32")));
   const eSvg = renderSVG(esp);
-  const vBand = eSvg.match(/<rect data-pin0-band="1" data-pin0-vert="1" x="([\d.]+)" y="([\d.]+)" width="([\d.]+)"/);
-  assert(vBand, "ESP32: EP vertical strip present");
-  const epCx = eSvg.match(/<circle data-pin0-circle="1" cx="([\d.]+)"/);
-  assert(epCx, "ESP32: pin 0 disc present");
-  assert(Math.abs(+vBand[1] + +vBand[3] / 2 - +epCx[1]) < 1, "ESP32: strip centred on the pin-0 connector");
-  const [evx, , evw] = vb(eSvg);
-  assert(+epCx[1] > evx + evw / 2, "ESP32: EP at the band's end (right of centre), not among the pins");
-  // CH592F at the default: since Mingjie's ruling the effective
-  // sides are ALL FOUR — the bottom band HAS pins (1-7), so the
-  // EP takes the pinned-side branch here too: a vertical strip
-  // at the band-order end, like the ESP32 above.
+  assert(!eSvg.includes("data-pin0-band") && !eSvg.includes("data-pin0-circle"),
+    "ESP32: no fallback pin-0 group when the bottom band carries pins");
+  const [eParts, eGlyphs] = bandB(eSvg);
+  const eNums = glyphNums(eGlyphs);
+  assert.equal(eNums[0].n, "0", "ESP32: pin 0 is the bottom band's first entry");
+  assert(eNums[0].cx < eNums[1].cx, "ESP32: pin 0 left of the leftmost bottom pin");
+  assert(eParts.body.includes(">GND</text>"), "ESP32: pin 0's GND block draws in the band");
+  // The EP entry's row strip is the same rect construction as
+  // its neighbour's (same x/width in the band's local frame).
+  const eRects = [...eParts.body.matchAll(/<rect x="([-\d.]+)" y="([-\d.]+)" width="([-\d.]+)" height="([-\d.]+)"/g)]
+    .filter(r => +r[4] === 68);
+  assert(eRects.length >= 2 && eRects[0][1] === eRects[1][1] && eRects[0][3] === eRects[1][3],
+    "ESP32: pin 0's band strip matches its neighbours'");
+  // CH592F at the default: all four sides in effect, the bottom
+  // band HAS pins (1-7) — same rule, pin 0 first in the band.
   const q = canonicalizeState(structuredClone(byPart("CH592F")));
   const qSvg = renderSVG(q);
-  const qBand = qSvg.match(/<rect data-pin0-band="1" data-pin0-vert="1" x="([\d.]+)" y="([\d.]+)" width="([\d.]+)"/);
-  assert(qBand, "CH592F default: EP vertical strip present (bottom side pinned)");
-  const qCx = qSvg.match(/<circle data-pin0-circle="1" cx="([\d.]+)"/);
-  assert(qCx, "CH592F default: pin 0 disc present");
-  assert(Math.abs(+qBand[1] + +qBand[3] / 2 - +qCx[1]) < 1, "CH592F default: strip centred on the pin-0 connector");
-  const [qvx, , qvw] = vb(qSvg);
-  assert(+qCx[1] > qvx + qvw / 2, "CH592F default: EP at the band's end (right of centre)");
+  assert(!qSvg.includes("data-pin0-band"), "CH592F default: no fallback pin-0 strip");
+  const [, qGlyphs] = bandB(qSvg);
+  const qNums = glyphNums(qGlyphs);
+  assert.deepEqual(qNums.map(x => x.n).slice(0, 2), ["0", "1"],
+    "CH592F default: pin 0 first in the bottom band, left of pin 1");
+  assert(qNums[0].cx < qNums[1].cx, "CH592F default: pin 0 at the band's left end");
+  // At 180° (orient 2) the chart's bottom band carries the
+  // part's physical bottom pins 8-14: pin 0 sits left of pin 8.
+  const q180 = canonicalizeState(structuredClone(byPart("CH592F")));
+  q180.orient = 2;
+  const [, q180Glyphs] = bandB(renderSVG(q180));
+  assert.deepEqual(glyphNums(q180Glyphs).map(x => x.n).slice(0, 2), ["0", "8"],
+    "CH592F 180°: pin 0 first in the bottom band, left of pin 8");
+  // The assignment itself: chartBands carries Pin 0 at the head
+  // of the bottom band (the editor groups read the same bands),
+  // and editorBands agrees.
+  const qBands = chartBands(pkgOf(q), activePins(q).filter(p => p.n !== 0), q);
+  assert.equal(qBands.bottom[0].n, 0, "chartBands: pin 0 heads the bottom band");
+  assert.equal(editorBands(q).bottom[0].n, 0, "editorBands: pin 0 heads the bottom group");
   // With an explicit { left, right } selection on a KNOWN
   // package, Mingjie's 2026-12-24 (00:51) ruling applies: the
   // bottom side carries pins, so it cannot be deselected — the
-  // state renders exactly the all-bands default and the EP
-  // takes the pinned-side branch. (The centred branch below is
-  // now exercised on an IMAGE part, where deselecting a pinned
-  // side remains the user's freedom.)
+  // state renders exactly the all-bands default, pin 0 in the
+  // band included. (The centred branch below is exercised on
+  // an IMAGE part, where deselecting a pinned side remains the
+  // user's freedom.)
   const q2raw = structuredClone(byPart("CH592F")); q2raw.sides = ["left", "right"];
   const q2 = canonicalizeState(q2raw);
   assert.deepEqual(q2.sides, ["left", "right"], "CH592F explicit {L,R} stored");
   const q2Svg = renderSVG(q2);
   assert.equal(q2Svg, qSvg, "CH592F {L,R}: renders the all-bands chart (pinned sides locked on)");
-  assert(q2Svg.includes('data-pin0-vert="1"'), "CH592F {L,R}: EP vertical strip (bottom pinned in effect)");
   const e2raw = structuredClone(byPart("ESP32-WROOM-32")); e2raw.sides = ["left", "right"];
   const e2 = canonicalizeState(e2raw);
   const e2Svg = renderSVG(e2);
   assert(!e2Svg.includes('data-pin0-vert="1"'), "ESP32 {L,R}: no vertical EP (bottom deselected — image freedom)");
   const band = e2Svg.match(/<rect data-pin0-band="1" x="([\d.]+)" y="([\d.]+)" width="([\d.]+)"/);
-  assert(band, "ESP32 {L,R}: centred pin-0 band present");
+  assert(band, "ESP32 {L,R}: centred pin-0 band present (fallback unchanged)");
   const [e2vx, , e2vw] = vb(e2Svg);
   assert(Math.abs(+band[1] + +band[3] / 2 - (e2vx + e2vw / 2)) < 1, "ESP32 {L,R}: pin-0 band centred on the chart");
 });

@@ -1825,8 +1825,12 @@ function pinGroups() {
   return groups;
 }
 function displayPins() {
-  return [...state.pins.filter(p => p.n === 0),
-          ...displayGroups().flatMap(g => g.pins)];
+  // Pin 0 leads the list only when no group carries it; under
+  // the bottom-band rule the Bottom group carries it (as its
+  // first entry) and it walks in that group's position instead.
+  const grouped = displayGroups().flatMap(g => g.pins);
+  return [...state.pins.filter(p => p.n === 0 && !grouped.includes(p)),
+          ...grouped];
 }
 // Per-side editor direction (2026-12-24 side-order bundle,
 // Mingjie's rule): EVERY side group's list reads ASCENDING by
@@ -2171,11 +2175,16 @@ function commitBandDrag(wrap) {
     }
     for (const n of settings.keys())
       if (!assigned.has(n)) { const p = byN(n); if (p) setGapSeq(p, []); }
-    seqs[name] = items.filter(i => i.n != null).map(i => i.n);
+    // Pin 0 never enters the stored assignment: its band
+    // placement is derived by chartBands (bottom-band rule),
+    // so the drag commit records numbered pins only — and the
+    // default comparison below reads the default bands the
+    // same way.
+    seqs[name] = items.filter(i => i.n != null && i.n !== 0).map(i => i.n);
   }
   const dflt = editorBands({ ...state, sideOrder4: undefined });
   const same = dflt && ["top", "left", "right", "bottom"].every(k =>
-    seqs[k].join() === dflt[k].map(p => p.n).join());
+    seqs[k].join() === dflt[k].filter(p => p.n !== 0).map(p => p.n).join());
   if (same) delete state.sideOrder4;
   else state.sideOrder4 = seqs;
   buildPins(); render();
@@ -2434,10 +2443,12 @@ function addPinToSide(key) {
   const strip = arr => arr.filter(m => m !== n);
   const bands = editorBands(state);
   if (bands) {
-    const seqs = { top: strip(bands.top.map(p => p.n)),
-      left: strip(bands.left.map(p => p.n)),
-      right: strip(bands.right.map(p => p.n)),
-      bottom: strip(bands.bottom.map(p => p.n)) };
+    // Pin 0 is derived placement (bottom-band rule), never a
+    // stored assignment entry — keep it out of sideOrder4.
+    const seqs = { top: strip(bands.top.map(p => p.n)).filter(n => n !== 0),
+      left: strip(bands.left.map(p => p.n)).filter(n => n !== 0),
+      right: strip(bands.right.map(p => p.n)).filter(n => n !== 0),
+      bottom: strip(bands.bottom.map(p => p.n)).filter(n => n !== 0) };
     seqs[name].push(n); // unplaced pins stay unplaced (not listed)
     state.sideOrder4 = seqs;
   } else if (state.sideOrder4) {
@@ -2681,11 +2692,15 @@ function buildPins() {
   // badge reserve like the chart: every row pads to the longest badge run
   const badgeReserve = Math.max(0, ...activePins(state).flatMap(p =>
     p.rows.map(r => r.filter(b => b.badge || b.badgeSpacer).length)));
-  // Build order: Pin 0 first (no header), then side groups with
-  // quiet headers (fixed Left -> Bottom -> Right -> Top order),
-  // gap row directly above its pin.
+  // Build order: Pin 0 first (no header) — or, when the
+  // bottom-band rule places it in the Bottom group (chartBands
+  // carries it in the band assignment), as that group's first
+  // row below — then side groups with quiet headers (fixed
+  // Left -> Bottom -> Right -> Top order), gap row directly
+  // above its pin.
   const orderedItems = [];
-  for (const pin of state.pins.filter(p => p.n === 0))
+  const pin0Grouped = pinGroups().some(g => g.pins.some(p => p.n === 0));
+  for (const pin of state.pins.filter(p => p.n === 0 && !pin0Grouped))
     orderedItems.push({ pin, key: "0" });
   // Per group, items are built in CHART order first (one gap item
   // per gap-sequence entry, directly before its pin; the trailing
