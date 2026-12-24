@@ -3413,6 +3413,17 @@ await test("bundle: package preview 50/50, raised height cap, photo in Image pre
     "preview row is 50/50");
   assert(css.includes(".pkgPreviewRow #pkgPreview{margin:0!important;width:auto;max-width:none;display:flex;justify-content:center;align-items:center}"),
     "row rule sets max-width:none and centres the preview in its column");
+  // the preview row has no label: it must not reserve the 68px label
+  // column the labelled rows carry (a padding-left on the shared-width
+  // rule was the live reservation — a blank strip left of the preview)
+  assert(css.includes(".pkgPreviewRow{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px;align-items:center}"),
+    "preview row rule carries no margin-left label reservation");
+  assert(css.includes(".pkgPreviewRow{max-width:calc(var(--ctlMax) + 68px);box-sizing:border-box}"),
+    "preview row shared-width rule carries no padding-left label reservation");
+  assert(!css.includes(".pkgPreviewRow{max-width:calc(var(--ctlMax) + 68px);padding-left:68px"),
+    "preview row label-column padding is gone");
+  assert(css.includes(".ctlIndent{padding-left:68px;max-width:calc(var(--ctlMax) + 68px)"),
+    "labelled indent rows keep their 68px label column");
   const mq = css.slice(css.indexOf("@media(max-width:520px)"));
   assert(mq.includes(".pkgPreviewRow{margin-left:0;grid-template-columns:minmax(0,1fr) minmax(0,1fr)}"),
     "phone preview row is 50/50 too");
