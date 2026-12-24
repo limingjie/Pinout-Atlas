@@ -34,8 +34,9 @@
 // non-{L,R} side selection, as positional [top, left, right,
 // bottom] pin-number arrays.
 // Slot 24 (appended 2026-12-23 four-side design v2, omitted when
-// the selection is the default {left, right}): the side selection
-// as a bitmask — top 1, left 2, right 4, bottom 8.
+// the selection is the package-class default — {left, right}, or
+// all four for a square-family quad): the side selection as a
+// bitmask — top 1, left 2, right 4, bottom 8.
 // Slot 20 (appended 2026-12-23 gap mm conversion, omitted when
 // no gap exists): gapMm = [gapExtras, gapSetExtras, gapEndPair,
 // gapListExtras] — the four gap carriers with their fine offset
@@ -94,7 +95,7 @@
 // DEFAULT_SETS order, package ids, color names and custom-package
 // type order are frozen wire vocabulary — append only (see data.js).
 import { DEFAULT_SETS } from "./data.js";
-import { canonicalizeState, DEFAULT_SPACING, STYLE_DEFAULTS, LINK_SPACING_KEYS, CUSTOM_PKG_TYPES, CUSTOM_AUTO_KEYS, PIN_NUM_STYLES } from "./format.js";
+import { canonicalizeState, DEFAULT_SPACING, STYLE_DEFAULTS, LINK_SPACING_KEYS, CUSTOM_PKG_TYPES, CUSTOM_AUTO_KEYS, PIN_NUM_STYLES, isQuadPkg } from "./format.js";
 import { THEMES } from "./themes.js";
 
 const b64url = buf => {
@@ -277,7 +278,8 @@ export function pack(input) {
   }
   // Slot 24: side selection as a bitmask (top 1, left 2, right 4,
   // bottom 8). canonicalizeState stores a selection only when it
-  // differs from { left, right }, so ordinary links never grow.
+  // differs from the class default ({ left, right }, or all four
+  // for a square-family quad), so ordinary links never grow.
   if (state.sides) {
     while (tuple.length < 24) tuple.push(tuple.length === 12 ? "" : 0);
     tuple.push(state.sides.reduce(
@@ -291,9 +293,14 @@ export function pack(input) {
   if (state.orient != null) {
     while (tuple.length < 24) tuple.push(tuple.length === 12 ? "" : 0);
     // Slot 24 must hold a VALID side bitmask when slot 25 exists:
-    // the default { left, right } mask (6), which canonicalize
-    // reads back as the field's absence.
-    if (tuple.length === 24) tuple.push(6);
+    // the CLASS-DEFAULT mask — 15 (all four) for a quad in the
+    // square family, 6 ({ left, right }) otherwise — which
+    // canonicalize reads back as the field's absence. (A quad's
+    // explicit { left, right } writes a real 6 via the slot-24
+    // branch above and decodes back as a stored selection.)
+    if (tuple.length === 24) tuple.push(
+      isQuadPkg(state.pkg, state.pkgCustom) && state.orient % 2 === 0
+        ? 15 : 6);
     tuple.push(state.orient);
   }
   return tuple;
@@ -546,8 +553,12 @@ export function unpack(a) {
                    right: sideOrder4Raw[2], bottom: sideOrder4Raw[3] };
   }
   // Slot 24: side selection bitmask (validated above); the
-  // { left, right } mask (6) decodes to "absent" in
-  // canonicalizeState, exactly like a pre-slot-24 link.
+  // class-default mask (6 = { left, right }, or 15 = all four for
+  // a square-family quad) decodes to "absent" in
+  // canonicalizeState, exactly like a pre-slot-24 link. Any other
+  // mask is a stored selection, honoured as stored — including 6
+  // on a square-family quad, where it is an explicit { left,
+  // right } the user chose.
   const sides = sidesRaw
     ? ["top", "left", "right", "bottom"].filter(
         k => sidesRaw & ({ top: 1, left: 2, right: 4, bottom: 8 })[k])

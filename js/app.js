@@ -1,4 +1,4 @@
-import { PACKAGES, pkgById, epOf, DEFAULT_SETS, blankPart, activePins, pkgPinCount, pinHasContent, gapMM, gapKFor, pitchMmOf, effectiveRightOrder, chartSides, selSidesOf, SIDE_KEYS, orientOf, orientDefault } from "./data.js";
+import { PACKAGES, pkgById, epOf, DEFAULT_SETS, blankPart, activePins, pkgPinCount, pinHasContent, gapMM, gapKFor, pitchMmOf, effectiveRightOrder, chartSides, selSidesOf, defaultSidesOf, SIDE_KEYS, orientOf, orientDefault } from "./data.js";
 import { renderSVG, renderPackagePreview, editorSides, editorBands, pkgOf, LEAD_COLORS, PKG_COLORS, MARKING_COLORS } from "./render.js";
 import { encodeState, decodeState } from "./codec.js";
 import { canonicalizeState, jsonV1Text, parseJsonV1, migrateLegacyState, DEFAULT_SPACING, headerPreset, parseNumText, fmtNum, stepNumText, CUSTOM_AUTO_KEYS } from "./format.js";
@@ -403,8 +403,9 @@ function syncRemapControl() {
 //   degree list only; the row is labelled Orientation.
 // - 1-row header: the selector in single-choice mode (exactly one
 //   of Left/Right; T/B disabled); no degree list.
-// Toggling an edge writes state.sides (canonical order; exactly
-// { left, right } stored as the field's absence) and clears the
+// Toggling an edge writes state.sides (canonical order; the
+// class default — { left, right }, or all four for a
+// square-family quad — stored as the field's absence) and clears the
 // sideOrder4 drag overrides made under the old selection. The
 // last selected side cannot be switched off. Orientation writes
 // state.orient (class default stored as absence) and clears BOTH
@@ -432,7 +433,7 @@ function syncSidesRow() {
   const cap = k => k[0].toUpperCase() + k.slice(1);
   if (capable || hdr1) {
     const eff = o.family === "diamond"
-      ? new Set(["left", "right"]) : selSidesOf(state);
+      ? new Set(["left", "right"]) : selSidesOf(state, pkg);
     row.querySelectorAll(".sideEdge").forEach(b => {
       const key = b.dataset.side, on = eff.has(key);
       b.classList.toggle("on", on);
@@ -470,11 +471,12 @@ $("sideSel").addEventListener("click", e => {
     buildPins(); render();
     return;
   }
-  const sel = new Set(selSidesOf(state));
+  const pkg = pkgOf(state);
+  const sel = new Set(selSidesOf(state, pkg));
   if (sel.has(key)) { if (sel.size === 1) return; sel.delete(key); }
   else sel.add(key);
   const ordered = SIDE_KEYS.filter(k => sel.has(k));
-  if (ordered.join() === "left,right") delete state.sides;
+  if (ordered.join() === defaultSidesOf(pkg, state).join()) delete state.sides;
   else state.sides = ordered;
   delete state.sideOrder4;
   buildPins(); render();

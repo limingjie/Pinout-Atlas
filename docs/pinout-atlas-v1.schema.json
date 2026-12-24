@@ -384,7 +384,7 @@
       "type": "object"
     },
     "sides": {
-      "description": "Selected chart sides in canonical order. Exactly [left, right] is the default and is stored as this field's absence; a 1-row header stores exactly one of left/right.",
+      "description": "Selected chart sides in canonical order. The class default is stored as this field's absence: [left, right] for most packages, all four sides for a four-side package in the square orientation family. A 1-row header stores exactly one of left/right.",
       "items": {
         "enum": [
           "top",

@@ -44,6 +44,14 @@ export const headerPreset = pitch => HEADER_PRESETS[String(pitch)] ||
   { head: +(pitch*.25).toFixed(2), slot: +(pitch*.28).toFixed(2), stripW: pitch,
     stripH: 2.5, post: 6.0, socketH: 8.5 };
 export const CUSTOM_AUTO_KEYS = ["bodyW", "bodyL", "span", "pitch", "lead"];
+// Four-side package test on raw (pkg id, pkgCustom) pairs — the
+// same predicate orientOf applies to the resolved package (pkgOf
+// in render.js reports sides: 4 for QFN/QFP Customs). Used by the
+// sides/orient canonical rules below and by codec.js for the
+// slot-24 filler mask.
+export const isQuadPkg = (pkg, pkgCustom) => pkg === "Custom"
+  ? ["QFN", "QFP"].includes(pkgCustom?.type)
+  : pkgById(pkg)?.sides === 4;
 // Pin number styles (Display > Pin Numbers, one option for every
 // package type): "circled" is the original rendering (number on the
 // lead where a lead exists, circle + leader where there is none).
@@ -630,11 +638,21 @@ export function canonicalizeState(input) {
       sideOrder4 = Object.fromEntries(keys.map(k => [k, [...(so[k] || [])]]));
   }
 
-  // Side selection (2026-12-23 design v2): any non-empty subset of
-  // { top, left, right, bottom } the chart draws bands for. The
-  // default { left, right } is stored as ABSENT (every existing
-  // file/link decodes unchanged); a stored selection is kept in
-  // canonical SIDE_KEYS order with duplicates removed.
+  // Side selection (2026-12-23 design v2; default amended by
+  // Mingjie's 2026-12-23 ruling on the rollout screenshot): any
+  // non-empty subset of { top, left, right, bottom } the chart
+  // draws bands for. The CLASS DEFAULT is stored as ABSENT; a
+  // stored selection is kept in canonical SIDE_KEYS order with
+  // duplicates removed. The default is { left, right } for every
+  // package EXCEPT a four-side package in the SQUARE orientation
+  // family, whose default is ALL FOUR sides — the true 4-side
+  // pinout (a quad shown on two sides fans its remaining pins out
+  // through 45° diagonals, which is not a 4-side presentation).
+  // So an explicit ["left", "right"] on a square-family quad is a
+  // real stored selection, honoured as stored; everywhere else it
+  // still decodes to the absence, exactly as before. The family
+  // comes from the raw orient step (absent = the class default:
+  // step 0 for quads — square; odd quad steps are the diamond).
   let sides;
   if (input.sides != null) {
     if (!Array.isArray(input.sides) || !input.sides.length ||
@@ -643,8 +661,12 @@ export function canonicalizeState(input) {
     else {
       const keep = ["top", "left", "right", "bottom"]
         .filter(k => input.sides.includes(k));
-      if (!(keep.length === 2 && keep.includes("left") && keep.includes("right")))
-        sides = keep;
+      const quad = isQuadPkg(input.pkg, pkgCustom);
+      const step = Number.isInteger(input.orient) ? input.orient
+        : (quad ? 0 : 1);
+      const defSel = quad && step % 2 === 0
+        ? ["top", "left", "right", "bottom"] : ["left", "right"];
+      if (keep.join() !== defSel.join()) sides = keep;
     }
   }
 
@@ -657,9 +679,7 @@ export function canonicalizeState(input) {
   // untouched. See orientOf in data.js for the family/parity rules.
   let orient;
   if (input.orient != null) {
-    const quad = input.pkg === "Custom"
-      ? ["QFN", "QFP"].includes(pkgCustom?.type)
-      : pkgById(input.pkg)?.sides === 4;
+    const quad = isQuadPkg(input.pkg, pkgCustom);
     if (!Number.isInteger(input.orient) || input.orient < 0 ||
         input.orient > (quad ? 7 : 3))
       errs.push(`"orient" must be an integer step index (${quad ? "0-7, 45° steps" : "0-3, 90° steps"}).`);

@@ -285,9 +285,15 @@ Rules:
 - `sides` (optional, top level): the selected chart sides, a
   subset of `["top", "left", "right", "bottom"]` in that canonical
   order. Pins on a deselected side fan out into the next selected
-  band (walk Left → Bottom → Right → Top). Exactly
-  `["left", "right"]` is the default and is stored as the field's
-  ABSENCE. A 1-row header stores exactly one of `"left"` /
+  band (walk Left → Bottom → Right → Top). The class default is
+  stored as the field's ABSENCE: `["left", "right"]` for most
+  packages, but ALL FOUR sides for a four-side package in the
+  square orientation family (Mingjie's ruling, 2026-12-23: a
+  four-side part shown on two sides fans its remaining pins out
+  through 45° diagonals — that is not a 4-side pinout). An
+  explicit `["left", "right"]` on a square-family four-side
+  package is therefore a real stored selection, honoured as
+  stored. A 1-row header stores exactly one of `"left"` /
   `"right"`. Share links carry it in codec slot 24 as a bitmask
   (top 1, left 2, right 4, bottom 8).
 - `orient` (optional, top level): the orientation step index,
@@ -301,8 +307,9 @@ Rules:
   2-side IC's unchanged classic pose is step 1 (90°). The class
   default is stored as the field's ABSENCE. Share links carry it
   in codec slot 25; when slot 25 is present without a stored
-  selection, slot 24 carries the default mask 6 (left + right),
-  which decodes back to the `sides` absence.
+  selection, slot 24 carries the class-default mask — 15 (all
+  four) for a square-family four-side package, 6 (left + right)
+  otherwise — which decodes back to the `sides` absence.
 - `rightOrder` (optional, top level): `"natural"` or `"reverse"` —
   the user's order pick for the Pins editor's RIGHT group (Natural
   = pin numbers ascending top-to-bottom, Reverse = descending).

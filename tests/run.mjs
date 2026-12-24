@@ -1,7 +1,7 @@
 // Test harness: node tests/run.mjs  (no dependencies, Node >= 18)
 import assert from "node:assert";
 import fs from "node:fs";
-import { PACKAGES, DEFAULT_SETS, blankPart, epOf, pkgById, chartSides, effGap, gapMM, defaultRightOrder, effectiveRightOrder, activePins, pinHasContent, lineHeightPt, pairPitchPt, gapKFor, orientOf, orientDefault, selSidesOf } from "../js/data.js";
+import { PACKAGES, DEFAULT_SETS, blankPart, epOf, pkgById, chartSides, chartBands, effGap, gapMM, defaultRightOrder, effectiveRightOrder, activePins, pinHasContent, lineHeightPt, pairPitchPt, gapKFor, orientOf, orientDefault, selSidesOf } from "../js/data.js";
 import { canonicalizeState, toJsonV1, jsonV1Text, parseJsonV1, fromJsonV1, migrateLegacyState, parseNumText, fmtNum, stepNumText, CUSTOM_AUTO_KEYS, CUSTOM_PKG_TYPES, SPACING_KEYS, DEFAULT_SPACING, STYLE_DEFAULTS, LINK_SPACING_KEYS } from "../js/format.js";
 
 /* The retired built-in EXAMPLE state, kept as a local fixture (the
@@ -33,7 +33,7 @@ const LIBRARY_INDEX = JSON.parse(fs.readFileSync(new URL("../library/index.json"
 const CATALOGUE = LIBRARY_INDEX.map(c =>
   parseJsonV1(fs.readFileSync(new URL("../" + c.url, import.meta.url), "utf8")));
 const byPart = part => CATALOGUE.find(p => p.part === part);
-import { renderSVG, renderPackagePreview, footprintBox, pkgOf, editorSides } from "../js/render.js";
+import { renderSVG, renderPackagePreview, footprintBox, pkgOf, editorSides, editorBands } from "../js/render.js";
 import { collectEntries } from "../scripts/library-index.mjs";
 import { pack, unpack, encodeState, decodeState } from "../js/codec.js";
 import { THEMES, themeSetColor, contrast } from "../js/themes.js";
@@ -411,18 +411,20 @@ await test("show/hide switches geometry: all Package/Legend/Spec/Bands combos", 
       assert.equal(+svg.match(/data-footer-h="([\d.]+)"/)[1], 0, "all footer hidden collapses");
   }
 });
-await test("No Remapping badge removed; GND pad is Pin 0 (QFN centred band at 0°, centre row at 135°, 2-sided bottom)", () => {
+await test("No Remapping badge removed; GND pad is Pin 0 (QFN pin-0 strip at 0°, centre row at 135°, 2-sided bottom)", () => {
   const q = canonicalizeState(structuredClone(byPart("CH592F")));
   for (const view of ["full", "no-remap"]) {
     const svg = renderSVG(q, { view });
     assert(!svg.includes("No Remapping"), view + ": no badge");
     assert(!svg.includes(">*</text>"), view + ": no * pin number");
     assert(svg.includes(">0</text>"), view + ": pin 0 labelled 0");
-    // Rollout default (square): CH592F's effective sides are
-    // {L,R}, so the pin-0 GND row keeps the classic CENTRED bottom
-    // band (its side carries no pins — amendment 1's centred
-    // branch, same as the 2-sided row) and pin 0 keeps its centre
-    // disc. Verified byte-equal against the approved prototype.
+    // Default (square, all four sides since Mingjie's ruling):
+    // CH592F's bottom band carries pins 1-7, so the pin-0 GND pad
+    // hangs as the VERTICAL strip at the band's end (amendment
+    // 1's pinned-side branch) and pin 0 keeps its disc. (Before
+    // the ruling the default was {L,R} and this was the centred
+    // band; that branch is pinned in the EP test via an explicit
+    // {L,R} selection.)
     assert(svg.includes('data-pin0-band="1"'), view + ": QFN pin-0 band at the square default");
   }
   // Diamond step (orient 3 = 135°): the pre-rollout presentation.
@@ -2897,10 +2899,16 @@ await test("bundle: QFN/LQFP/TQFP fanout — minimized horizontal straights, ang
   // that can leave the crop — measured numbers and the design
   // note are in decisions.md, four-side rollout entry. The all-4
   // selection is crossing-free, asserted in the rollout block.)
-  const checkSquare = (label, state) => {
+  const checkSquare = (label, state, minRows = 16) => {
     const svg = renderSVG(state, { view: "full" });
     const rows = fanout(svg);
-    assert(rows.length >= 16, label + ": square fanout lines present");
+    // The extractor's circle+text pattern matches the VERTICAL
+    // bands' leaders. Since the quad default became all four
+    // sides (Mingjie's ruling), a 28-pin quad shows only its 14
+    // vertical-band leaders here — the horizontal bands carry
+    // their numbers inside the rotated band and are pinned by
+    // the ruling test's geometry instead.
+    assert(rows.length >= minRows, label + ": square fanout lines present");
     const xs = rows.map(r => r.c[0]), ys = rows.map(r => r.c[1]);
     const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
     for (const r of rows) {
@@ -2914,7 +2922,7 @@ await test("bundle: QFN/LQFP/TQFP fanout — minimized horizontal straights, ang
   const mkSq = (pkgId, n) => { const s = mk(pkgId, n); delete s.orient; return s; };
   checkSquare("LQFP-64 square", mkSq("LQFP-64-10x10", 64));
   checkSquare("QFN-48 square", mkSq("QFN-48", 48));
-  checkSquare("CH592F square", canonicalizeState(structuredClone(byPart("CH592F"))));
+  checkSquare("CH592F square", canonicalizeState(structuredClone(byPart("CH592F"))), 14);
   checkSquare("STM32 square", canonicalizeState(structuredClone(byPart("STM32F103C8T6"))));
 });
 
@@ -4332,6 +4340,9 @@ await test("rollout: orientation zero point + sides/orient codec round-trips", a
   cases.push(canonicalizeState(structuredClone(byPart("ESP32-WROOM-32"))));
   const c4 = structuredClone(lm); c4.orient = 2; cases.push(canonicalizeState(c4));
   const c5 = structuredClone(stm); c5.sides = ["bottom"]; cases.push(canonicalizeState(c5));
+  const c6 = structuredClone(stm); c6.sides = ["left", "right"]; cases.push(canonicalizeState(c6));
+  const c7 = structuredClone(stm); c7.orient = 2; cases.push(canonicalizeState(c7));
+  const c8 = structuredClone(stm); c8.sides = ["left", "right"]; c8.orient = 2; cases.push(canonicalizeState(c8));
   for (const [i, s] of cases.entries()) {
     assert.deepEqual(fields(unpack(pack(s))), fields(s), "case " + i + ": codec round-trip");
     assert.deepEqual(fields(parseJsonV1(jsonV1Text(s))), fields(s), "case " + i + ": JSON round-trip");
@@ -4348,18 +4359,44 @@ await test("rollout: orientation zero point + sides/orient codec round-trips", a
   assert.equal(esp.pins.length, 39, "ESP32 has 39 pins (38 + Pin 0)");
   assert(esp.pins.some(p => p.n === 0), "ESP32 carries Pin 0");
   assert.deepEqual(esp.sides, ["left", "right", "bottom"], "ESP32 stored sides L+R+B");
+  // The class-default storage rule (Mingjie's quad ruling,
+  // 2026-12-23): a square-family quad stores a selection only
+  // when it differs from ALL FOUR sides — an explicit
+  // { left, right } survives canonicalize and every round-trip
+  // above, and explicit all-four collapses back to the absence.
+  // Non-quads keep the historic rule exactly: { left, right }
+  // is the absence, any other stored selection is kept.
+  assert.deepEqual(cases[5].sides, ["left", "right"],
+    "quad explicit {L,R} is a stored selection, not the default (c6)");
+  assert.equal(cases[6].sides, undefined,
+    "rotated quad, no selection: stays absent — its link filler is the all-four mask (c7)");
+  assert.deepEqual(cases[7].sides, ["left", "right"],
+    "rotated quad's explicit {L,R} (a real slot-24 mask 6) is not the filler (c8)");
+  const stmAll4 = structuredClone(stm); stmAll4.sides = ["top", "left", "right", "bottom"];
+  assert.equal(canonicalizeState(stmAll4).sides, undefined,
+    "quad explicit all-four = the default, stored as absence");
+  const lmSides = structuredClone(lm); lmSides.sides = ["left", "right"];
+  assert.equal(canonicalizeState(lmSides).sides, undefined,
+    "non-quad {L,R} still decodes to the absence");
+  const lmAll = structuredClone(lm); lmAll.sides = ["top", "left", "right", "bottom"];
+  assert.deepEqual(canonicalizeState(lmAll).sides, ["top", "left", "right", "bottom"],
+    "non-quad stored selection kept as stored");
 });
 
 await test("rollout: quad default is square with pin 1 on the bottom; LM358 degrees", () => {
   const leadOrder = svg => (svg.match(/data-lead-y="([^"]*)"/)[1]).split(",").map(s => +s.split(":")[0]);
   const stm = canonicalizeState(structuredClone(byPart("STM32F103C8T6")));
   const svg = renderSVG(stm);
-  assert.equal(leadOrder(svg)[0], 25, "STM32 default: left band heads at pin 25 (pin 1 rotated to the bottom)");
-  const re = /<polyline points="([\d.,\s-]+)" fill="none" stroke="[^"]*" stroke-width="2\.5"\/>\s*<circle[^>]*\/>\s*<text[^>]*>([^<]*)<\/text>/g;
-  const lands = {}; let m;
-  while ((m = re.exec(svg))) { const pts = m[1].trim().split(/\s+/).map(p => p.split(",").map(Number)); if (pts.length === 3) lands[m[2]] = pts[2]; }
-  const maxY = Math.max(...Object.values(lands).map(p => p[1]));
-  assert.equal(lands["1"][1], maxY, "STM32 pin 1 lands on the BOTTOM edge at the default");
+  // Since Mingjie's ruling (2026-12-23) the default selection is
+  // ALL FOUR sides (pinned in the ruling test below): pin 1 heads
+  // the BOTTOM band — it sits on the bottom edge, first in band
+  // order — and the left band heads at pin 37.
+  const bands = chartBands(pkgOf(stm), activePins(stm).filter(p => p.n !== 0), stm);
+  assert.deepEqual(bands.bottom.map(p => p.n),
+    Array.from({ length: 12 }, (_, i) => i + 1),
+    "STM32 default: bottom band = pins 1-12, pin 1 at its head");
+  assert.equal(leadOrder(svg)[0], 37,
+    "STM32 default: left band heads at pin 37 (four bands drawn)");
   assert(svg.includes("rotate(0 "), "STM32 marking upright at the square default");
   // LM358 (2-side): absence == step 1 (90°) byte-identical; the
   // other steps are the turned poses.
@@ -4386,15 +4423,32 @@ await test("rollout: EP placement — band end on a pinned side, centred on a pi
   assert(Math.abs(+vBand[1] + +vBand[3] / 2 - +epCx[1]) < 1, "ESP32: strip centred on the pin-0 connector");
   const [evx, , evw] = vb(eSvg);
   assert(+epCx[1] > evx + evw / 2, "ESP32: EP at the band's end (right of centre), not among the pins");
-  // CH592F at the default: effective sides {L,R} — the bottom
-  // carries NO pins -> the classic pin-0 band stays CENTRED.
+  // CH592F at the default: since Mingjie's ruling the effective
+  // sides are ALL FOUR — the bottom band HAS pins (1-7), so the
+  // EP takes the pinned-side branch here too: a vertical strip
+  // at the band-order end, like the ESP32 above.
   const q = canonicalizeState(structuredClone(byPart("CH592F")));
   const qSvg = renderSVG(q);
-  assert(!qSvg.includes('data-pin0-vert="1"'), "CH592F: no vertical EP (bottom side pin-less)");
-  const band = qSvg.match(/<rect data-pin0-band="1" x="([\d.]+)" y="([\d.]+)" width="([\d.]+)"/);
-  assert(band, "CH592F: centred pin-0 band present");
+  const qBand = qSvg.match(/<rect data-pin0-band="1" data-pin0-vert="1" x="([\d.]+)" y="([\d.]+)" width="([\d.]+)"/);
+  assert(qBand, "CH592F default: EP vertical strip present (bottom side pinned)");
+  const qCx = qSvg.match(/<circle data-pin0-circle="1" cx="([\d.]+)"/);
+  assert(qCx, "CH592F default: pin 0 disc present");
+  assert(Math.abs(+qBand[1] + +qBand[3] / 2 - +qCx[1]) < 1, "CH592F default: strip centred on the pin-0 connector");
   const [qvx, , qvw] = vb(qSvg);
-  assert(Math.abs(+band[1] + +band[3] / 2 - (qvx + qvw / 2)) < 1, "CH592F: pin-0 band centred on the chart");
+  assert(+qCx[1] > qvx + qvw / 2, "CH592F default: EP at the band's end (right of centre)");
+  // With an explicit { left, right } selection the bottom
+  // carries NO pins again -> the classic pin-0 band stays
+  // CENTRED (the pre-ruling default's branch, now the stored
+  // selection's).
+  const q2raw = structuredClone(byPart("CH592F")); q2raw.sides = ["left", "right"];
+  const q2 = canonicalizeState(q2raw);
+  assert.deepEqual(q2.sides, ["left", "right"], "CH592F explicit {L,R} stored");
+  const q2Svg = renderSVG(q2);
+  assert(!q2Svg.includes('data-pin0-vert="1"'), "CH592F {L,R}: no vertical EP (bottom side pin-less)");
+  const band = q2Svg.match(/<rect data-pin0-band="1" x="([\d.]+)" y="([\d.]+)" width="([\d.]+)"/);
+  assert(band, "CH592F {L,R}: centred pin-0 band present");
+  const [q2vx, , q2vw] = vb(q2Svg);
+  assert(Math.abs(+band[1] + +band[3] / 2 - (q2vx + q2vw / 2)) < 1, "CH592F {L,R}: pin-0 band centred on the chart");
 });
 
 await test("rollout: one-sided body alignment — no space kept, body packs to the populated side", () => {
@@ -4433,8 +4487,10 @@ await test("rollout: square-default gaps + all-4 fanout is crossing-free", () =>
     (svg.match(/data-lead-y="([^"]*)"/)[1]).split(",").map(s => s.split(":").map(Number)));
   const leadOrder = svg => (svg.match(/data-lead-y="([^"]*)"/)[1]).split(",").map(s => +s.split(":")[0]);
   // Gaps on the square path: derive the band sequences from the
-  // render itself, then the Item C rule — a gap shifts exactly
-  // its own side's pins from that pin down by one pitch (84).
+  // render itself (data-lead-y lists the two VERTICAL bands —
+  // in the all-4 default view, CH592F's left 22-28 and right
+  // 14-8), then the Item C rule — a gap shifts exactly its own
+  // side's pins from that pin down by one pitch (84).
   const q = canonicalizeState(structuredClone(byPart("CH592F")));
   const order = leadOrder(renderSVG(q));
   const leftSeq = order.slice(0, order.length / 2), rightSeq = order.slice(order.length / 2);
@@ -4444,13 +4500,21 @@ await test("rollout: square-default gaps + all-4 fanout is crossing-free", () =>
   q2.pins.find(p => p.n === pinN).gap = { rows: 1, mm: 0 };
   const after = leadMap(renderSVG(q2));
   const affected = new Set(leftSeq.slice(3));
+  // The vertical stack is CENTRED in the all-4 view, so the
+  // added pitch also re-centres every band by half a pitch; the
+  // Item C rule is the RELATIVE one — pins of the gap's own side
+  // from the gap pin down move exactly +84 against every other
+  // pin, and no pin moves against its own set.
+  const base = after[leftSeq[0]] - before[leftSeq[0]];
   for (const [n, y] of Object.entries(before))
-    assert.equal(after[n] - y, affected.has(+n) ? 84 : 0,
-      "square gap: pin " + n + " shifts by its side's gap only");
+    assert.equal(after[n] - y - base, affected.has(+n) ? 84 : 0,
+      "square gap: pin " + n + " shifts by its side's gap only (relative to the re-centred stack)");
   assert(rightSeq.length === leftSeq.length, "square bands balanced in this fixture");
-  // All four sides selected: no fanout needed — leaders are the
-  // T/B construction + short L/R straights: zero crossings, zero
-  // go-backs (the harness pattern appears only under deselection).
+  // All four sides selected (the default since Mingjie's ruling;
+  // set explicitly here so the fixture is self-contained): no
+  // fanout needed — leaders are the T/B construction + short L/R
+  // straights: zero crossings, zero go-backs (the harness pattern
+  // appears only under deselection).
   const stm = canonicalizeState(structuredClone(byPart("STM32F103C8T6")));
   stm.sides = ["top", "left", "right", "bottom"];
   const svg = renderSVG(stm, { view: "full" });
@@ -4469,6 +4533,78 @@ await test("rollout: square-default gaps + all-4 fanout is crossing-free", () =>
   for (let i = 0; i < segs.length; i++) for (let j = i + 1; j < segs.length; j++)
     if (segInt(segs[i][0], segs[i][1], segs[j][0], segs[j][1])) cross++;
   assert.equal(cross, 0, "all-4 square fanout: no leader crossings");
+});
+
+await test("quad default (Mingjie ruling): all four sides, straight leaders; explicit {L,R} honoured", () => {
+  // Mingjie, on the rollout STM32 screenshot: "it's not 4
+  // sides... If it's 4 sides, you should not use 45 degree line,
+  // all lines should be straight." A quad in the SQUARE family
+  // now defaults to ALL FOUR sides — the true 4-side pinout.
+  // The diamond family is untouched (odd steps still force
+  // { left, right }), and a stored selection is honoured as
+  // stored, { left, right } included.
+  const leaderSegs = svg => {
+    const re = /<polyline points="([\d.,\s-]+)" fill="none" stroke="[^"]*" stroke-width="2\.5"\/>/g;
+    const segs = []; let m;
+    while ((m = re.exec(svg))) { const pts = m[1].trim().split(/\s+/).map(p => p.split(",").map(Number));
+      for (let i = 0; i + 1 < pts.length; i++) segs.push([pts[i], pts[i + 1]]); }
+    return segs;
+  };
+  const crossings = segs => {
+    const segInt = (p1, p2, p3, p4) => {
+      const d = (p2[0]-p1[0])*(p4[1]-p3[1]) - (p2[1]-p1[1])*(p4[0]-p3[0]);
+      if (!d) return false;
+      const t = ((p3[0]-p1[0])*(p4[1]-p3[1]) - (p3[1]-p1[1])*(p4[0]-p3[0])) / d;
+      const u = ((p3[0]-p1[0])*(p2[1]-p1[1]) - (p3[1]-p1[1])*(p2[0]-p1[0])) / d;
+      return t > 0.001 && t < 0.999 && u > 0.001 && u < 0.999;
+    };
+    let cross = 0;
+    for (let i = 0; i < segs.length; i++) for (let j = i + 1; j < segs.length; j++)
+      if (segInt(segs[i][0], segs[i][1], segs[j][0], segs[j][1])) cross++;
+    return cross;
+  };
+  const diagLen = ([a, b]) => Math.abs(a[0] - b[0]) > 0.01 && Math.abs(a[1] - b[1]) > 0.01
+    ? Math.hypot(a[0] - b[0], a[1] - b[1]) : 0;
+  for (const name of ["STM32F103C8T6", "CH592F", "CH591F"]) {
+    const raw = structuredClone(byPart(name));
+    const def = canonicalizeState(raw);
+    assert.equal(def.sides, undefined, name + ": library state carries no stored selection");
+    assert.deepEqual([...selSidesOf(def, pkgOf(def))], ["top", "left", "right", "bottom"],
+      name + ": effective default selection = all four sides");
+    const svg = renderSVG(def);
+    const all4raw = structuredClone(raw);
+    all4raw.sides = ["top", "left", "right", "bottom"];
+    assert.equal(renderSVG(canonicalizeState(all4raw)), svg,
+      name + ": default render = the explicit all-4 render, byte-for-byte");
+    const segs = leaderSegs(svg);
+    assert.equal(crossings(segs), 0, name + ": default leaders never cross");
+    // The fanout's chart-spanning 45° diagonals (measured before
+    // the ruling: up to 2780 pt long, 240 crossings on the
+    // STM32) are gone. The only non-orthogonal segments left are
+    // the short pad->row jogs of the band construction itself
+    // (<= ~87 pt, under 1.2 band pitches) where a leader steps
+    // from the pad's pitch to its band row's pitch.
+    assert(Math.max(...segs.map(diagLen)) < 100,
+      name + ": no diagonal leader segment longer than the pad->row jog");
+    const bands = editorBands(def);
+    assert(bands && ["top", "left", "right", "bottom"].every(k => bands[k].length > 0),
+      name + ": editor groups all four bands at first load");
+    // The explicit { left, right } selection is honoured as
+    // stored: the fanout view remains the user's choice.
+    const lrRaw = structuredClone(raw); lrRaw.sides = ["left", "right"];
+    const lr = canonicalizeState(lrRaw);
+    assert.deepEqual(lr.sides, ["left", "right"], name + ": explicit {L,R} stored");
+    const lrSegs = leaderSegs(renderSVG(lr));
+    assert(crossings(lrSegs) > 0, name + ": explicit {L,R} still renders the fanout");
+    // The diamond family is untouched: an odd step still forces
+    // the two-band path.
+    const dia = canonicalizeState(structuredClone(raw)); dia.orient = 3;
+    assert.equal(editorBands(dia), null, name + ": diamond step keeps the two-band path");
+  }
+  // Non-quad defaults are exactly as before.
+  const lm = canonicalizeState(structuredClone(byPart("LM358")));
+  assert.deepEqual([...selSidesOf(lm, pkgOf(lm))], ["left", "right"],
+    "LM358: non-quad default stays { left, right }");
 });
 
 await test("rollout: degree control is the native select; marking terminology sweep", () => {

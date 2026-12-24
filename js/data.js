@@ -254,10 +254,11 @@ export function chartSides(pkg, numbered, sideOrder) {
 // ---- Side selection + four-side bands (2026-12-23 design v2) ----
 // A part may carry a SIDE SELECTION (state.sides): any non-empty
 // subset of { top, left, right, bottom }, chosen in the Package
-// section. Absent = { left, right } — the world every existing
-// part and link lives in, reproduced byte-identically because the
-// renderer and editor only leave the two-band path when the
-// selection differs from { left, right }.
+// section. Absent = the class default (defaultSidesOf below):
+// { left, right } for most parts — the world every existing
+// non-quad part and link lives in, reproduced byte-identically
+// because the renderer and editor only leave the two-band path
+// when the selection differs from { left, right }.
 //
 // Every pin has a PHYSICAL side: for perimeter (quad) packages the
 // edge its number falls on; for Custom parts the pkgCustom
@@ -270,10 +271,30 @@ export function chartSides(pkg, numbered, sideOrder) {
 // group: the layout closes up around the content that exists.
 export const SIDE_KEYS = ["top", "left", "right", "bottom"];
 export const SIDE_BITS = { top: 1, left: 2, right: 4, bottom: 8 };
-export function selSidesOf(state) {
+// The DEFAULT selection — what an absent state.sides means for a
+// package, in canonical SIDE_KEYS order. Mingjie's ruling
+// (2026-12-23, on the rollout STM32 screenshot): a four-side part
+// presented on two sides "is not 4 sides" — its deselected pins
+// fan out through 45° diagonal leaders that cross (240 crossings
+// measured on the STM32 default). So a QUAD package in the SQUARE
+// family defaults to ALL FOUR sides: the true 4-side pinout,
+// every leader straight. The DIAMOND family keeps { left, right }
+// (forced there in any case — the classic diamond is a 2-side
+// presentation), and every other package keeps the historic
+// { left, right } default, so the {L,R}=absence convention for
+// non-quads is unchanged. canonicalizeState (format.js) stores a
+// selection only when it differs from this default — an explicit
+// { left, right } on a square-family quad is therefore a real
+// stored selection, honoured as stored.
+export function defaultSidesOf(pkg, state) {
+  if (pkg?.sides === 4 && orientOf(pkg, state).family === "square")
+    return [...SIDE_KEYS];
+  return ["left", "right"];
+}
+export function selSidesOf(state, pkg) {
   const s = new Set(Array.isArray(state?.sides)
     ? state.sides.filter(k => SIDE_KEYS.includes(k)) : []);
-  return s.size ? s : new Set(["left", "right"]);
+  return s.size ? s : new Set(defaultSidesOf(pkg, state));
 }
 export const isLRSelection = sel =>
   sel.size === 2 && sel.has("left") && sel.has("right");
@@ -495,7 +516,7 @@ export function chartBands(pkg, numbered, state) {
       ? state.sides[0] : "right";
     return fanoutBands(physical, new Set([side]));
   }
-  const sel = selSidesOf(state);
+  const sel = selSidesOf(state, pkg);
   const stored = Array.isArray(state?.sides) && state.sides.length > 0;
   const capable = pkg.sides === 4 || !!pkg.sidePins4;
   const fanSel = stored || capable ? sel : new Set(SIDE_KEYS);
