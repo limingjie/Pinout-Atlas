@@ -5194,6 +5194,25 @@ await test("bundle: unified side model — one four-side assignment for every pa
     app.includes("function removePin(pin)") &&
     app.includes("if (dragGrp !== cardGrp && !assignmentEditable()) return;"),
     "assignment editability: IMG + own Custom editable, catalogue fixed");
+  // (7b) Editability follows the package's KIND, never its
+  // origin (Mingjie, 2026-12-24 01:21): an image package is
+  // fully controllable whether it came from the library or was
+  // user-defined. The gate's image test is the resolved
+  // package's own img flag — the renderer's signal — not the
+  // "Custom" sentinel the state arrived under; the add/remove
+  // helpers route through the same one gate.
+  const ard = byPart("Arduino Uno");
+  for (const [nm, st] of [["Pico", pico], ["ESP32", esp], ["Arduino", ard]])
+    assert(pkgOf(canonicalizeState(structuredClone(st)))?.img === true,
+      `library image package resolves as image kind: ${nm}`);
+  assert(!pkgOf(canonicalizeState(structuredClone(lm)))?.img,
+    "LM358 (catalogue DIP with an overlay photo) is not an image package");
+  assert(app.includes("if (pkgOf(state)?.img) return true;") &&
+    !app.includes('if (state.pkgCustom && state.pkgCustom.type === "IMG") return true;'),
+    "the editability gate tests the resolved package kind (pkgOf().img), not the state's origin");
+  assert(app.includes("if (!assignmentEditable()) return;") &&
+    app.includes("if (!assignmentEditable() || pin.n === 0) return;"),
+    "addPinToSide / removePin route through the one kind-based gate");
   assert(app.includes('new Set(o.k % 2 ? ["top", "bottom"] : ["left", "right"])') &&
     app.includes("(offered && !offered.has(key)) ||"),
     "Orientation offers exactly the part's own sides, rotated into chart position");

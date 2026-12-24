@@ -1874,19 +1874,24 @@ function pkgDefinedSides() {
   return !!(p.sidePins || p.sidePins4 || p.header);
 }
 // Whose pin-to-side assignment the user may edit (2026-12-24,
-// as corrected): IMAGE packages are fully user-controllable —
-// the library's assignment (Pico, ESP32, Arduino) is only the
-// starting default, never a lock — and so is any Custom part
-// the user defined themselves (its file metadata names no
-// vendor; the app itself never sets one). The fixed remainder
-// is the non-image catalogue: defined IC packages and
-// connectors, whose pins are their definition. Fixed parts
-// keep every control (Orientation toggles, rotation,
+// as corrected — and re-corrected the same day): editability
+// follows the package's KIND, never its origin. An IMAGE
+// package is fully user-controllable no matter where it came
+// from — the library's assignment (Pico, ESP32, Arduino) is
+// only the starting default, never a lock — so the image test
+// is the resolved package's own (pkgOf().img, the same signal
+// the renderer keys on), not the "Custom" sentinel the state
+// happened to arrive under. Any other Custom part the user
+// defined themselves is editable too (its file metadata names
+// no vendor; the app itself never sets one). The fixed
+// remainder is the non-image catalogue: defined IC packages
+// and connectors, whose pins are their definition. Fixed
+// parts keep every control (Orientation toggles, rotation,
 // reorder within a side); only the assignment is locked: no
 // adding or removing pins, no dragging a pin to another side.
 const assignmentEditable = () => {
+  if (pkgOf(state)?.img) return true;
   if (state.pkg !== "Custom") return false;
-  if (state.pkgCustom && state.pkgCustom.type === "IMG") return true;
   return !(state.meta && state.meta.vendor);
 };
 // One gap TOTAL per pin in the editor (gapMM in data.js): a
@@ -2351,7 +2356,7 @@ function moveDragBundle(drag, bundle, destGrp, refEl) {
 // assignment list that names it. Catalogue packages define their
 // pins, so neither action exists there.
 function addPinToSide(key) {
-  if (state.pkg !== "Custom") return;
+  if (!assignmentEditable()) return;
   const n = Math.max(0, ...state.pins.map(p => p.n)) + 1;
   const pin = { n, rows: [[]] };
   const gnd = state.pins.find(p => p.n === 0);
@@ -2416,7 +2421,7 @@ function addPinToSide(key) {
   buildPins(); render();
 }
 function removePin(pin) {
-  if (state.pkg !== "Custom" || pin.n === 0) return;
+  if (!assignmentEditable() || pin.n === 0) return;
   const n = pin.n;
   state.pins = state.pins.filter(p => p !== pin);
   const strip = arr => (arr || []).filter(m => m !== n);
@@ -2680,9 +2685,11 @@ function buildPins() {
       const lbl = document.createElement("span"); lbl.textContent = item.hdr;
       h.appendChild(lbl);
       if (assignmentEditable()) {
-        // Your own Custom parts own their pin list: any side
-        // group can grow a pin (the pin-number ceiling grows
-        // with it). Known packages get no button — fixed.
+        // Editable parts (assignmentEditable: image packages
+        // from any origin, the user's own Custom parts) own
+        // their pin list: any side group can grow a pin (the
+        // pin-number ceiling grows with it). Fixed packages
+        // get no button.
         const add = document.createElement("button"); add.type = "button";
         add.className = "pinSideAdd"; add.textContent = "+";
         add.setAttribute("aria-label", `Add a pin to the ${item.hdr} side`);
@@ -2785,7 +2792,7 @@ function buildPins() {
     }
     card.append(num, rowsWrap);
     if (assignmentEditable() && pin.n !== 0) {
-      // Your own Custom parts own their pin list: a pin can be
+      // Editable parts own their pin list: a pin can be
       // removed outright (the rowTools species, at the card's
       // right edge like the gap rows' tools). Its number is
       // stripped from every assignment list (removePin).
