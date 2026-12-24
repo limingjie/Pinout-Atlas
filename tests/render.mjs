@@ -2654,6 +2654,46 @@ await test("bundle: unified side model — one four-side assignment for every pa
     "Orientation offers exactly the part's own sides, rotated into chart position (capability model)");
 });
 
+await test("Pico bottom anchors: debug pins land on their pads via pin 41's leading gap (Mingjie 2026-12-24)", () => {
+  // The Pico's bottom side is a centred 3-pad debug group
+  // (SWCLK / GND / SWDIO at 7.96 / 10.50 / 13.04 mm from the
+  // board's left edge — the datasheet group, centred on the
+  // 21 mm edge), NOT a run starting at the corner. An image
+  // side's run is anchored by its first pin's leading gap — the
+  // mechanism the ESP32's sides use (pins 1 / 15 / 38) — and the
+  // Pico file originally carried NO gap on pin 41, so the band
+  // started half a pitch from the left corner and every bottom
+  // leader landed ~6.7 mm left of its pad (Mingjie: "Pico bottom
+  // pins are not pointing to the right places").
+  const pico = canonicalizeState(structuredClone(byPart("Raspberry Pi Pico")));
+  assert.deepEqual(pico.pins.find(p => p.n === 41).gap, { rows: 2, mm: 1.61 },
+    "pico: pin 41 carries the leading gap (2 rows + 1.61 mm = the 6.69 mm group offset)");
+  const esp = byPart("ESP32-WROOM-32");
+  assert.deepEqual(esp.pins.find(p => p.n === 15).gap, { rows: 2, mm: 0.08 },
+    "esp32: the same anchor mechanism, untouched");
+  // Rendered geometry at the default pose: the three bottom
+  // leaders are the vertical polylines ending on the area's
+  // bottom edge; their x positions, in mm from the area's left
+  // edge at the image scale, are the pad positions.
+  const svg = renderSVG(pico);
+  const im = svg.match(/<image data-ic-image="[^"]*"[^>]*?x="([\d.\-]+)" y="([\d.\-]+)" width="([\d.\-]+)" height="([\d.\-]+)"/);
+  assert(im, "pico: photo placed");
+  const [ex, ey, ew, eh] = [+im[1], +im[2], +im[3], +im[4]];
+  const imgK = ew / pico.pkgCustom.bodyW; // pt per mm (one mm scale)
+  const areaBottom = ey + eh + (pico.image.ptY || 0);
+  const xs = [];
+  for (const m of svg.matchAll(/<polyline points="([\d.]+),([\d.]+) \1,([\d.]+) \1,([\d.]+)"/g))
+    if (Math.abs(+m[4] - areaBottom) < 1.5) xs.push(+m[1]);
+  xs.sort((a, b) => a - b);
+  assert.equal(xs.length, 3, "pico: exactly the three bottom leaders end on the bottom edge");
+  const want = [7.96, 10.50, 13.04]; // SWCLK, GND, SWDIO pad centres (mm)
+  xs.forEach((x, i) => {
+    const mm = (x - (ex - (pico.image.ptX || 0))) / imgK;
+    assert(Math.abs(mm - want[i]) < 0.1,
+      `pico: bottom pin ${41 + i} leader at ${mm.toFixed(3)} mm, pad at ${want[i]} mm`);
+  });
+});
+
 await test("side capability: one model, per-family matrix (2026-12-24)", () => {
   const capOf = s => sideCapability(pkgOf(s), s);
   const agree = s => {
