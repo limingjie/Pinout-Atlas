@@ -642,7 +642,11 @@ await test("nav, favicon, unified controls statics", () => {
   assert(html.includes("Block Dimension") && html.includes("Package Width") &&
     !html.includes("Package Size") && !html.includes("<h3>Block Size</h3>"),
     "Package Width / Block Dimension names");
-  assert(html.includes('id="openJson"') && html.includes('id="openJsonFile"'), "Open JSON in Share");
+  assert(html.includes('id="openJson"') && html.includes('id="openJsonFile"') &&
+    html.indexOf('id="newBtn"') < html.indexOf('id="openJson"') &&
+    html.indexOf('id="openJson"') < html.indexOf('id="examplesBtn"') &&
+    html.includes(">Import</button>"),
+    "Import (Open JSON) in nav, between + New and Library");
   const sp = [...html.matchAll(/<input class="sp[^"]*"[^>]*>/g)].map(m => m[0]);
   assert(sp.length >= 7 && sp.every(t => t.includes('type="number"')) &&
     sp.filter(t => t.includes('step="5"')).length >= 6 &&
@@ -701,12 +705,14 @@ await test("unified section headers statics: collapsed summary, expanded control
   assert(!summaries[6].includes('id="copyLink"') &&
     summaries[6].includes("Link · SVG · PNG · JSON"),
     "Copy Editor Link inside Share, collapsed summary chip");
-  assert(html.indexOf('id="copyLink"') < html.indexOf('id="copyReadOnly"') &&
-    html.indexOf('id="copyReadOnly"') < html.indexOf('id="dlSvg"') &&
-    html.indexOf('id="dlPng"') < html.indexOf('id="openJson"') &&
-    html.indexOf('id="openJson"') < html.indexOf('id="dlJson"') &&
+  assert(html.indexOf('id="copyLink"') < html.indexOf('id="dlSvg"') &&
+    html.indexOf('id="dlSvg"') < html.indexOf('id="copyReadOnly"') &&
+    html.indexOf('id="copyReadOnly"') < html.indexOf('id="dlPng"') &&
+    html.indexOf('id="dlPng"') < html.indexOf('id="prepareSubmission"') &&
+    html.indexOf('id="prepareSubmission"') < html.indexOf('id="dlJson"') &&
+    html.indexOf('id="openJson"') < html.indexOf('id="copyLink"') &&
     !html.includes('id="copyMd"') && !html.includes("Copy Markdown"),
-    "Share rows Links/Images/JSON, Markdown removed");
+    "Share grid: left column links + submission, right column downloads; Open JSON left for nav Import");
   assert(summaries[3].includes('id="addSetBtn"') &&
     summaries[3].includes('aria-label="Add Set"><svg') &&
     summaries[3].includes('d="M12 5v14M5 12h14"'),
@@ -1444,9 +1450,9 @@ await test("bundle: subtitle, marking color, B/I, segmented controls", async () 
     html.includes('dataset.readOnly="1"') &&
     js.includes('document.documentElement.dataset.readOnly'),
     "read-only contain fill + hide panel before first paint");
-  assert(css.includes("--ctlMax:400px") && css.includes(".ddHandle{width:var(--ctlZone)") &&
+  assert(css.includes("--ctlMax:448px") && css.includes(".ddHandle{width:var(--ctlZone)") &&
     js.includes("DD_SVG") && !js.includes("▾") && !html.includes("▾"),
-    "shared max 400 + unified dropdown handle, no text chevrons");
+    "shared max 448 + unified dropdown handle, no text chevrons");
   assert(!css.includes("#footW{width:") && !css.includes("button,#footW"),
     "Package Width number vertical alignment: legacy footW cap removed");
   assert(js.includes("growPartText") && js.includes('new ResizeObserver(() => growPartText())'),
@@ -3397,8 +3403,8 @@ await test("bundle: one button base — the .btn base + two size variants", () =
     "two size variants: .btn--sm and .btn--md");
   assert.equal(css.split(".btn,.fileBtn{").length - 1, 1, ".btn base defined once");
   // Every listed small-button style rides the base.
-  assert.equal(html.split("btn btn--md navBtn").length - 1, 9,
-    "nine nav buttons on the base (the U4 menu button joined the set)");
+  assert.equal(html.split("btn btn--md navBtn").length - 1, 10,
+    "ten nav buttons on the base (Import joined the set from the Share grid)");
   assert.equal(html.split("btn btn--sm infoBtn").length - 1, 7, "seven info buttons on the base");
   assert.equal(html.split("btn btn--sm miniBtn").length - 1, 2, "two mini buttons on the base");
   assert.equal(html.split('class="btn btn--sm" type="button" data-hdr-rows').length - 1, 2,
@@ -3976,7 +3982,7 @@ await test("item E: overlay control refinements — shared row spacing, Centre i
   // 1. ONE shared spacing value: --rowGap 10px drives the section
   // direct-child margin AND the nested row stacks (overlay, header
   // config, custom package) — no overlay-only spacing rule.
-  assert(css.includes(":root{--ctlMax:400px;--rowGap:10px}") &&
+  assert(css.includes(":root{--ctlMax:448px;--rowGap:10px}") &&
     css.includes("details.step>*:not(summary){margin:0 0 var(--rowGap)!important}") &&
     css.includes("#imageCfg,#imgControls,#headerCfg{display:flex;flex-direction:column;gap:var(--rowGap)}") &&
     css.includes("#customPkg{display:flex;flex-direction:column;gap:var(--rowGap)}"),
@@ -4631,6 +4637,86 @@ await test("rollout: degree control is the native select; marking terminology sw
     const src = fs.readFileSync(new URL("../" + f, import.meta.url), "utf8");
     assert(!/silkscreen/i.test(src), f + ": no 'silkscreen' — the word is marking");
   }
+});
+
+await test("bundle: share redesign — nav Import, 3+3 grid, submission guide link, capped message bar, ctlMax 448, full-res link choice", async () => {
+  const html = fs.readFileSync(new URL("../index.html", import.meta.url), "utf8");
+  const js = fs.readFileSync(new URL("../js/app.js", import.meta.url), "utf8");
+  const css = fs.readFileSync(new URL("../css/style.css", import.meta.url), "utf8");
+  // Import: the Open JSON button + file input live in the nav,
+  // between + New and Library (a direct .navRight child, so it
+  // rides the narrow menu and read-only hiding like + New).
+  const nav = html.slice(html.indexOf('id="navRight"'), html.indexOf('id="shareStep"'));
+  assert(nav.indexOf('id="newBtn"') < nav.indexOf('id="openJson"') &&
+    nav.indexOf('id="openJson"') < nav.indexOf('id="examplesBtn"'),
+    "Import sits between + New and Library in the nav");
+  assert(html.includes('id="openJson" class="btn btn--md navBtn navLabel"') &&
+    html.includes(">Import</button>") && js.includes('$("openJson").addEventListener("click"'),
+    "Import is the same openJson button, nav-styled, still wired");
+  // Share grid: two columns — left Copy Editor Link / Copy
+  // Read-Only Link / Library Submission, right the 3 downloads.
+  // (DOM order fills the 2-col grid row-wise.)
+  const grid = html.slice(html.indexOf('class="shareGrid"'), html.indexOf('id="shareImg"'));
+  const gridOrder = ["copyLink", "dlSvg", "copyReadOnly", "dlPng", "prepareSubmission", "dlJson"]
+    .map(id => grid.indexOf(`id="${id}"`));
+  assert(gridOrder.every((v, i) => v >= 0 && (i === 0 || v > gridOrder[i - 1])),
+    "share grid source order yields the 3-left / 3-right columns");
+  assert(!grid.includes('id="openJson"'), "Open JSON no longer in the Share grid");
+  // Library Submission: a link to the in-repo guide, not a download.
+  assert(grid.includes('<a id="prepareSubmission" href="https://github.com/limingjie/Pinout-Atlas/blob/main/docs/library-submission.md" target="_blank" rel="noopener">Library Submission</a>'),
+    "Library Submission is an anchor to docs/library-submission.md");
+  assert(!html.includes("Prepare Library Submission") &&
+    !js.includes('$("prepareSubmission").addEventListener'),
+    "the old Prepare download behaviour is gone");
+  assert(css.includes(".shareGrid a{display:flex;align-items:center;justify-content:center"),
+    "the submission anchor carries the grid button styling");
+  const guide = fs.readFileSync(new URL("../docs/library-submission.md", import.meta.url), "utf8");
+  assert(guide.includes("# Submitting a Part to the Library") &&
+    guide.includes("gen-library-index.mjs") && guide.includes("CC0-1.0"),
+    "the submission guide ships in docs/");
+  const contrib = fs.readFileSync(new URL("../CONTRIBUTING.md", import.meta.url), "utf8");
+  assert(contrib.includes("docs/library-submission.md") &&
+    !contrib.includes("Prepare Library Submission"),
+    "CONTRIBUTING points at the guide, not the removed button");
+  // Message bar + status follow the shared max control size.
+  assert(css.includes("#shareImgMsg{max-width:calc(var(--ctlMax) + 68px)}") &&
+    css.includes("#shareStep #status{max-width:calc(var(--ctlMax) + 68px)}"),
+    "share message bar capped at --ctlMax + 68px");
+  assert(css.includes(":root{--ctlMax:448px;--rowGap:10px}"), "max control size lifted 400 -> 448");
+  // Full-resolution choice: offered exactly when the original fits
+  // the format's 60,000-char image.link cap; Auto untouched.
+  assert(html.includes('<option value="orig">Original — full resolution</option>'),
+    "the select offers Original — full resolution");
+  assert(js.includes("const LINK_IMAGE_CAP = 60000") && js.includes("const LINK_LIMIT = 16000") &&
+    js.includes("origFits") && js.includes("fullRes: true") && js.includes('warn = "orig" + origWhy') &&
+    js.includes("origWhy === \"cap\"") && js.includes("origWhy === \"svg\"") &&
+    js.includes("can't ride in a link") &&
+    js.includes('totals.find(t => t.total <= LINK_LIMIT)') &&
+    js.includes("linkImgSeq") && js.includes("if (mySeq !== linkImgSeq) return;"),
+    "app.js: cap constant, fit test, budget bypass branch, cap + SVG no-offer reasons; Auto still budget-bound; refresh sequenced (newest run writes)");
+  // Behavioural branches at the format layer (encodeState is the
+  // ground truth app.js consults): the ESP32's real 29,779-char
+  // original fits and round-trips at full resolution...
+  const esp = canonicalizeState(structuredClone(byPart("ESP32-WROOM-32")));
+  assert.equal(esp.image.data.length, 29779, "ESP32 original is the measured 29,779 chars");
+  const fitState = { ...esp, image: { ...esp.image, link: esp.image.data } };
+  const fitBack = await decodeState(await encodeState(fitState));
+  assert.equal(fitBack.image.data, esp.image.data,
+    "fit branch: a link can carry the ESP32 original at full resolution");
+  // ...the cap boundary is exactly 60,000 chars...
+  const atCap = { ...esp, image: { ...esp.image,
+    link: "data:image/webp;base64," + "A".repeat(60000 - 23) } };
+  await encodeState(atCap);
+  const overCap = { ...esp, image: { ...esp.image,
+    link: "data:image/webp;base64," + "A".repeat(60001 - 23) } };
+  await assert.rejects(() => encodeState(overCap), /too large/,
+    "no-fit branch: 60,001 chars exceeds the format cap");
+  // ...and the Arduino's real 92,663-char original cannot be carried.
+  const uno = canonicalizeState(structuredClone(byPart("Arduino Uno")));
+  assert.equal(uno.image.data.length, 92663, "Arduino original is the measured 92,663 chars");
+  const unoState = { ...uno, image: { ...uno.image, link: uno.image.data } };
+  await assert.rejects(() => encodeState(unoState), /too large/,
+    "no-fit branch: the Arduino original exceeds the format cap");
 });
 
 console.log(`\n${passed} passed, ${failed} failed`);

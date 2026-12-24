@@ -25,6 +25,8 @@ if(new URLSearchParams(location.search).get("view")==="readonly"||(localStorage.
   <button id="navMenuBtn" class="btn btn--md navBtn" type="button" data-tip="Menu" aria-label="Menu" aria-expanded="false" aria-controls="navRight"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16"/><path d="M4 12h16"/><path d="M4 17h16"/></svg></button>
   <nav class="navRight" id="navRight" aria-label="Editor">
     <button id="newBtn" class="btn btn--md navBtn navLabel" type="button" data-tip="Start a New Pinout">+ New</button>
+    <button id="openJson" class="btn btn--md navBtn navLabel" type="button" data-tip="Import a JSON Pinout">Import</button>
+    <input id="openJsonFile" type="file" accept=".json,application/json" hidden>
     <span id="examples"><button id="examplesBtn" class="btn btn--md navBtn navLabel" type="button" aria-haspopup="dialog" aria-expanded="false">Library <svg class="ddSvg" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="#7a8a99" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 9l7 7 7-7"/></svg></button></span>
     <span class="highlightWrap"><button id="queryBtn" class="btn btn--md navBtn" type="button" data-tip="Highlight" aria-label="Highlight"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 5 5"/></svg></button><input id="query" type="search" placeholder="Highlight: name or set…" aria-label="Highlight: name or set" hidden></span>
     <span class="navSep" aria-hidden="true"></span>
@@ -197,13 +199,11 @@ if(new URLSearchParams(location.search).get("view")==="readonly"||(localStorage.
       <summary><span class="stepNum">7</span><span class="stepTitle">Share</span><span class="hdrSummary"><span class="hdrChip">Link · SVG · PNG · JSON</span></span><button type="button" class="btn btn--sm infoBtn" data-help="Share" data-tip="Share Help" aria-label="Share Help" aria-haspopup="dialog" aria-expanded="false">i</button><span class="chev" aria-hidden="true"><svg class="ddSvg" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="#7a8a99" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 9l7 7 7-7"/></svg></span></summary>
       <div class="shareGrid">
         <button id="copyLink">Copy Editor Link</button>
-        <button id="copyReadOnly">Copy Read-Only Link</button>
         <button id="dlSvg">Download SVG</button>
+        <button id="copyReadOnly">Copy Read-Only Link</button>
         <button id="dlPng">Download PNG</button>
-        <button id="openJson">Open JSON…</button>
+        <a id="prepareSubmission" href="https://github.com/limingjie/Pinout-Atlas/blob/main/docs/library-submission.md" target="_blank" rel="noopener">Library Submission</a>
         <button id="dlJson">Download JSON</button>
-        <button id="prepareSubmission">Prepare Library Submission</button>
-        <input id="openJsonFile" type="file" accept=".json,application/json" hidden>
       </div>
       <div id="shareImg" hidden>
         <label class="field"><span>Image Copy in Link</span><select id="imgLinkSize" aria-label="Image Copy in Link">
@@ -212,7 +212,7 @@ if(new URLSearchParams(location.search).get("view")==="readonly"||(localStorage.
           <option value="240">Small — 240 px wide</option>
           <option value="320">Medium — 320 px wide</option>
           <option value="480">Large — 480 px wide</option>
-          <option value="orig">Original image</option>
+          <option value="orig">Original — full resolution</option>
           <option value="none">Don't include the image</option>
         </select></label>
         <p id="linkLen" class="muted"></p>

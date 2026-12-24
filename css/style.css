@@ -64,6 +64,11 @@ main{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) 8px va
 .row{display:flex;gap:10px;align-items:end}.row .grow{flex:1}
 .row button{margin-bottom:10px}
 .shareGrid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+/* Library Submission is a link styled as the grid's buttons. */
+.shareGrid a{display:flex;align-items:center;justify-content:center;background:var(--btn);
+  color:var(--btnInk);border:1px solid var(--btn);border-radius:8px;padding:8px 14px;
+  font-size:14px;text-decoration:none;cursor:pointer}
+.shareGrid a:hover{background:var(--btnHover)}
 .muted{color:var(--muted);font-size:13px}
 table{width:100%;border-collapse:collapse}
 th,td{text-align:left;padding:5px 6px;border-bottom:1px solid var(--line);vertical-align:top}
@@ -580,7 +585,7 @@ select:hover{background-color:var(--hover)}
 .layCtl:hover .layStack,.layCtl:focus-within .layStack{width:16px;border-left:1px solid var(--muted)}
 .layoutChart.narrow .layCtl{width:36px}
 .layoutChart.narrow .layCtl input.sp{width:auto!important}
-.shareGrid button{white-space:nowrap}
+.shareGrid button,.shareGrid a{white-space:nowrap}
 .fontRow{display:flex;align-items:center;justify-content:flex-start;gap:5px;margin:0 0 6px}
 .fontRow .muted{flex:0 0 72px;display:flex;align-items:center;height:32px}
 .fontRow .fontSel{flex:1;min-width:0}
@@ -1000,7 +1005,7 @@ html[data-theme="dark"] #tip{background:#0d1117;border:1px solid #30363d}
 
 /* Bundle 2026-12-22 late: shared max width, unified dropdown handle,
    header-style Package Width / Block Dimension, nav ellipsis priority. */
-:root{--ctlMax:400px;--rowGap:10px}
+:root{--ctlMax:448px;--rowGap:10px}
 .segRow,.fontRow{grid-template-columns:60px minmax(0,var(--ctlMax))}
 /* The preview row has no label, so it takes the full row width: no
    68px label-column padding (Mingjie 2026-12-23 — the reserved column
@@ -1242,6 +1247,11 @@ button.tog.autoSw{gap:3px;vertical-align:-5px}
 .imgAlign.bad{background:#fdecea;border-color:#ef9a9a}
 .imgAlign[hidden]{display:none}
 #shareImg{margin-top:10px}
+/* The Share message bar + status line follow the shared max control
+   size, like the section's grid, meter and field (prototype measured
+   the green bar at 700px against their 468px cap on a wide panel). */
+#shareImgMsg{max-width:calc(var(--ctlMax) + 68px)}
+#shareStep #status{max-width:calc(var(--ctlMax) + 68px)}
 .linkMeter{height:10px;border-radius:5px;background:var(--hover);overflow:hidden;margin:6px 0 4px;max-width:calc(var(--ctlMax) + 68px)}
 .linkMeter i{display:block;height:100%;background:#43a047;border-radius:5px}
 .linkMeter i.over{background:#e53935}

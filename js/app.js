@@ -3893,23 +3893,11 @@ $("dlJson").addEventListener("click", () => {
   try {
     download(`${state.part || "pinout"}.pinout.json`,
       new Blob([jsonV1Text({ ...state, view })], { type: "application/json" }));
-    $("status").textContent = "JSON v1 downloaded — reopen it any time with Open JSON.";
+    $("status").textContent = "JSON v1 downloaded — reopen it any time with Import in the nav bar.";
   } catch (e) { $("status").textContent = e.message; }
 });
-$("prepareSubmission").addEventListener("click", () => {
-  try {
-    const obj = JSON.parse(jsonV1Text({ ...state, view }));
-    obj.meta = { ...obj.meta, license: "CC0-1.0",
-      notes: [obj.meta?.notes, "Library submission: verify pin 1, power and ground against the datasheet; add datasheet source before PR."]
-        .filter(Boolean).join(" ") };
-    const slug = String(state.part || "part").replace(/[^A-Za-z0-9]+/g, "-");
-    const file = `${slug}--${state.pkg}.json`;
-    download(file, new Blob([JSON.stringify(obj, null, 2) + "\n"], { type: "application/json" }));
-    $("status").textContent =
-      `Downloaded ${file}. Add it under library/<category>/<family>/ in a GitHub PR (CC0), with datasheet source.`;
-    window.open("https://github.com/limingjie/Pinout-Atlas/new/main/library", "_blank", "noopener");
-  } catch (e) { $("status").textContent = e.message; }
-});
+/* Library Submission is a plain link in the Share grid (to
+   docs/library-submission.md on GitHub) — no JS behaviour. */
 async function openJsonFile(file) {
   if (!file) return;
   try {
@@ -3958,9 +3946,14 @@ const linkFor = readOnly => {
    (long links break in chat apps, email and QR codes). The choice
    lives in state.image.link (null = no copy); full-resolution bytes
    stay in JSON/draft. Whenever the link will go out without the
-   image, Share shows a clear warning — never a silent loss. */
+   image, Share shows a clear warning — never a silent loss.
+   Exception: the explicit "Original — full resolution" choice
+   bypasses the budget for that copy only, when the original fits
+   the format's own cap for an image in a link (LINK_IMAGE_CAP,
+   enforced in format.js). Auto never takes that path. */
 const LINK_LIMIT = 16000;
-let linkImgChoice = "auto", linkSeq = 0;
+const LINK_IMAGE_CAP = 60000;
+let linkImgChoice = "auto", linkSeq = 0, linkImgSeq = 0;
 try { linkImgChoice = localStorage.getItem("linkImgChoice") || "auto"; } catch {}
 let linkCopyCache = { key: "", copies: {} };
 async function makeLinkCopy(data, targetW) {
@@ -3977,6 +3970,13 @@ async function makeLinkCopy(data, targetW) {
   return alpha ? cv.toDataURL("image/png") : cv.toDataURL("image/webp", 0.8);
 }
 async function refreshLinkImage() {
+  /* Sequenced like updateShareLink (linkSeq): refreshes interleave
+     at their awaits, and without a token a slow run for the previous
+     part can finish after the current part's run and write its
+     readout / message / option state over it (seen when switching
+     from the LM358's 741-char image to a photo part). Only the
+     newest run writes. */
+  const mySeq = ++linkImgSeq;
   const wrap = $("shareImg"), im = state.image;
   if (!im?.data) { wrap.hidden = true; return; }
   wrap.hidden = false;
@@ -4002,29 +4002,82 @@ async function refreshLinkImage() {
   const totals = [];
   for (const [label, data] of candidates)
     totals.push({ label, data, total: urlBase + await fragLen(data) });
+  /* The Original at full resolution: encodeState is the ground
+     truth for the format cap (fragLen is Infinity when it throws),
+     so the choice is offered exactly when a link carrying the
+     untouched original encodes. origEst is the would-be length
+     when it cannot (deflate is ~neutral on image data URIs —
+     measured x1.014 on the ESP32 — so base + data x 1.014). */
+  const origTotal = urlBase + await fragLen(im.data);
+  const origFits = isFinite(origTotal);
+  const origEst = baseLen + Math.round(im.data.length * 1.014);
+  /* Why the Original may be unoffered: over the format cap — or
+     not a raster a link can carry at all (image.link must be
+     PNG/JPEG/WebP, so an SVG original like the LM358's diagram
+     can only ride as a downscaled raster copy, which is what
+     Auto already picks). The UI states the true reason. */
+  const origWhy = origFits ? "" :
+    im.data.length > LINK_IMAGE_CAP ? "cap" :
+    !/^data:image\/(png|jpeg|webp)[;,]/.test(im.data) ? "svg" : "other";
+  if (mySeq !== linkImgSeq) return; // superseded: the newest run writes
+  const origOpt = $("imgLinkSize").querySelector('option[value="orig"]');
+  if (origOpt) {
+    origOpt.disabled = !origFits;
+    origOpt.textContent = origFits ? "Original — full resolution"
+      : origWhy === "cap" ? "Original — full resolution (too large for a link)"
+      : origWhy === "svg" ? "Original — full resolution (SVG — can't ride in a link)"
+      : "Original — full resolution (not available for this part)";
+  }
   let chosen = null, warn = null, warnT = null;
   if (linkImgChoice === "none") warn = "none";
   else if (linkImgChoice === "auto") {
     chosen = totals.find(t => t.total <= LINK_LIMIT) || null;
     if (!chosen) { warn = "toobig"; warnT = totals[totals.length - 1]; }
+  } else if (linkImgChoice === "orig") {
+    if (origFits) chosen = { label: "Original", data: im.data, total: origTotal, fullRes: true };
+    else warn = "orig" + origWhy;
   } else {
-    const want = linkImgChoice === "orig" ? "Original" : `${linkImgChoice} px`;
+    const want = `${linkImgChoice} px`;
     const t = totals.find(t => t.label === want);
     if (t && t.total <= LINK_LIMIT) chosen = t;
     else { warn = "toobig"; warnT = t || { label: want, total: Infinity }; }
   }
   state.image.link = chosen ? chosen.data : null;
   const total = chosen ? chosen.total : baseLen;
-  $("linkLen").innerHTML = chosen
-    ? `Link length <b>${total.toLocaleString()}</b> / ${LINK_LIMIT.toLocaleString()} characters — image copy: <b>${chosen.data.length.toLocaleString()}</b> chars${linkImgChoice === "auto" ? ` (Auto picked ${chosen.label})` : ""}`
-    : `Link length <b>${total.toLocaleString()}</b> / ${LINK_LIMIT.toLocaleString()} characters — no image copy in this link`;
+  const origNote = origFits ? "" : origWhy === "cap" ?
+    `<br>The original image (<b>${im.data.length.toLocaleString()}</b> chars) is over the format's ${LINK_IMAGE_CAP.toLocaleString()}-character limit for an image in a link — a full-resolution link would run ≈<b>${origEst.toLocaleString()}</b> characters, so the Original choice is not offered for this part.` :
+    origWhy === "svg" ?
+    `<br>The original image is an <b>SVG</b> — an image in a link must be a PNG/JPEG/WebP copy, so the Original choice is not offered for this part. The raster copies above still ride in the link.` :
+    `<br>The original image cannot be carried in a link, so the Original choice is not offered for this part.`;
+  $("linkLen").innerHTML = (chosen
+    ? chosen.fullRes
+      ? `Link length <b>${total.toLocaleString()}</b> characters — over the ${LINK_LIMIT.toLocaleString()} budget by your choice: the original full-resolution image copy (<b>${chosen.data.length.toLocaleString()}</b> chars) rides inside this link`
+      : `Link length <b>${total.toLocaleString()}</b> / ${LINK_LIMIT.toLocaleString()} characters — image copy: <b>${chosen.data.length.toLocaleString()}</b> chars${linkImgChoice === "auto" ? ` (Auto picked ${chosen.label})` : ""}`
+    : `Link length <b>${total.toLocaleString()}</b> / ${LINK_LIMIT.toLocaleString()} characters — no image copy in this link`) + origNote;
   const bar = $("linkMeterBar");
   bar.style.width = Math.min(100, total / LINK_LIMIT * 100) + "%";
   bar.classList.toggle("over", total > LINK_LIMIT);
   const msg = $("shareImgMsg");
-  if (chosen) {
+  if (chosen && chosen.fullRes) {
+    msg.hidden = false; msg.className = "okBox";
+    msg.innerHTML = `<b>✓ Image included in this link</b> — the original full-resolution copy (${chosen.data.length.toLocaleString()} chars) rides inside the link. The link is <b>${total.toLocaleString()}</b> characters, over the usual ${LINK_LIMIT.toLocaleString()} budget — long links can break in chat apps, email and QR codes. Anyone opening it sees the full chart, full-resolution image included.`;
+  } else if (chosen) {
     msg.hidden = false; msg.className = "okBox";
     msg.innerHTML = `<b>✓ Image included in this link</b> — the ${chosen.label} copy (${chosen.data.length.toLocaleString()} chars) rides inside the link, under the ${LINK_LIMIT.toLocaleString()}-character budget. Anyone opening it sees the full chart, image included.`;
+  } else if (warn === "origcap") {
+    msg.hidden = false; msg.className = "warnBox";
+    msg.innerHTML = `<div class="wt">▲ Original image too large for a share link</div>` +
+      `The original image is <b>${im.data.length.toLocaleString()}</b> characters — over the format's ${LINK_IMAGE_CAP.toLocaleString()}-character limit for an image in a link (a full-resolution link would run ≈<b>${origEst.toLocaleString()}</b> characters), so the Original choice is not offered for this part.<br>` +
+      `If you copy this link anyway, it will be sent <b>without</b> the image and the chart will render with <b>no image</b> in its place.<br>` +
+      `Fix: pick <b>Auto</b> or a smaller copy above — or <b>Download JSON</b>, which always keeps the full-resolution image.`;
+  } else if (warn === "origsvg" || warn === "origother") {
+    msg.hidden = false; msg.className = "warnBox";
+    msg.innerHTML = `<div class="wt">▲ This link contains NO image</div>` +
+      (warn === "origsvg"
+        ? `The original image is an <b>SVG</b> — an image in a link must be a PNG/JPEG/WebP copy, so the Original choice can't be used for this part.<br>`
+        : `The original image cannot be carried in a link, so the Original choice can't be used for this part.<br>`) +
+      `If you copy this link anyway, it will be sent <b>without</b> the image and the chart will render with <b>no image</b> in its place.<br>` +
+      `Fix: pick <b>Auto</b> or a size above — a raster copy rides in the link — or <b>Download JSON</b>, which always keeps the original image.`;
   } else if (warn === "none") {
     msg.hidden = false; msg.className = "warnBox";
     msg.innerHTML = `<div class="wt">▲ This link contains NO image</div>` +
@@ -4252,7 +4305,7 @@ $("copyReadOnly").addEventListener("click", copyReadOnlyLink);
     "Function Sets": "<b>Function Sets</b> — colour groups you define; legend is built from sets actually used. Click centre to edit, drag to reorder legend, left ⧉ duplicate, right × remove. A set in use shows a plain lock and cannot be removed until its blocks are gone; the broom in the title bar cleans up all unused sets at once (asks first).",
     Pins: "<b>Pins</b> — one row per pin, blocks in definition order.<br>Centre click edit · drag move · left ⧉ duplicate · right × remove.<br>Click empty row for cursor · Space = spacer · type = new function.<br>+ add block · ↵ new row (× joins next row) · double-click empty space to add.<br>Badge ears duplicate/remove. Greyed pins exceed the package or have EP off; data is kept.<br>The number cell is the pin's display number — type any text (≤3 chars, empty = unnumbered); duplicates are flagged, not blocked. Pins are grouped Left / Right in chart order. In the + add-block popup, the Gap type (after Newline) adds a gap below that pin's row — it lands on the next pin in the side (a normal row holding Rows + mm settings; cumulative down its side) to line blocks up with a photo's contacts. Shift+Enter on a pin row adds a gap below it too — on the last row of a side it adds a trailing gap at that side's end. Drag a row by its ⠿ grip to reorder within its side; drag a pin row into the other side group to move the pin to that side. The RIGHT group header carries the right side's order control: Natural lists its pins ascending top to bottom, Reverse descending; the default is Natural for normal packages and Reverse for Image packages and odd/even headers, and your pick is saved with the part. It changes only the editor list order — the chart and the pin data never move.",
     Display: "<b>Display</b> — chart theme, Pin Numbers, Package Width, fonts (B/I/U), Block Dimension. Pin Numbers is one style for every package: Circled = number on the lead where a lead exists, circle + leader where there is none; None / Dots / Plain hide or simplify the numbers and reclaim the number column's space. Layout diagram = chart areas in pt: margins and gaps are the small number boxes, switches show/hide Package, Legend, Spec and Pin Bands, ⇤/⇥ move Package and Legend/Spec. Brand sits in the title row.",
-    Share: "<b>Share</b> — the link is the file; nothing is stored on a server. Editor link opens editable, read-only link opens distraction-free. JSON reopens with Open JSON or drag-drop. With an IC image, a downscaled copy rides in the link while the whole link stays under 16,000 characters (Auto picks the largest that fits); when it cannot fit, a warning shows and the link goes out without the image — the JSON always keeps the full image. Verify against the datasheet.",
+    Share: "<b>Share</b> — the link is the file; nothing is stored on a server. Editor link opens editable, read-only link opens distraction-free. JSON reopens with Import (nav bar) or drag-drop. With an IC image, a downscaled copy rides in the link while the whole link stays under 16,000 characters (Auto picks the largest that fits); when it cannot fit, a warning shows and the link goes out without the image — the JSON always keeps the full image. Verify against the datasheet.",
   };
   const pop = $("infoPop");
   let popBtn = null;

@@ -1,0 +1,86 @@
+# Submitting a Part to the Library
+
+Anyone can add a part to the Pinout Atlas library. A submission is **one
+JSON file** in a GitHub pull request — no account on the site, nothing
+uploaded anywhere else. Library data is **CC0-1.0** (public domain);
+by submitting you agree to contribute your part data under CC0-1.0.
+
+## 1. Build the pinout in the editor
+
+- Enter the part, package, function sets and pins.
+- Work from the datasheet, not from another chart: pin numbers, pin 1,
+  power and ground must match the datasheet exactly.
+- If the part carries a photo or image, say where it came from in
+  `meta.notes` (for example: *"Image from the ESP32-WROOM-32E datasheet
+  (Espressif)"*, or the photographer and licence for a photo).
+
+## 2. Download the JSON and name it
+
+Use **Share → Download JSON**, then rename the file:
+
+```
+<PART>--<PKG>.json
+```
+
+Examples: `NE555--DIP-8.json`, `STM32F103C8T6--LQFP-48.json`,
+`ESP32-WROOM-32--Custom.json`.
+
+## 3. Fill in the metadata
+
+In the downloaded JSON's `meta` object:
+
+| Field | What to put |
+|---|---|
+| `meta.source` | The datasheet URL (required) |
+| `meta.license` | `CC0-1.0` |
+| `meta.layer` | `Community` (a maintainer may promote it to `Verified` after checking pin 1 / power / ground against the datasheet) |
+| `meta.vendor` | The manufacturer key, e.g. `wch`, `st`, `ti`, `espressif` — vendor is a field, never a folder |
+| `meta.notes` | Anything a reviewer should know: datasheet revision, image credit, uncertain pins |
+
+## 4. Place the file
+
+```
+library/<category>/<family>/<PART>--<PKG>.json
+```
+
+- `<category>` is one of the frozen list: `mcu`, `logic`, `analog`,
+  `board`. (A new category is a bigger change — it needs an entry in
+  `docs/decisions.md` first; open an issue instead.)
+- `<family>` groups related parts: `ch32v003`, `74xx`, `opamp`,
+  `arduino`, … Match the existing families where one fits.
+
+## 5. Regenerate the library index
+
+`library/index.json` is generated — after adding the file, run:
+
+```
+node scripts/gen-library-index.mjs
+```
+
+and commit the updated `index.json` with your part. (The test suite
+fails while the index is stale. If you can't run Node, say so in the
+pull request and a maintainer will regenerate it for you.)
+
+## 6. Open the pull request
+
+The PR template has the submission checklist — the same list as here:
+
+- [ ] One JSON file under `library/<category>/<family>/<PART>--<PKG>.json`
+- [ ] Pin 1, power and ground verified against the datasheet
+- [ ] Datasheet source added to `meta.source`
+- [ ] Data contributed under CC0-1.0 (`meta.license`)
+- [ ] Layer is `Community` (maintainer may promote to `Verified`)
+
+## What gets checked
+
+- **CI validation** — the file parses as JSON v1 (schema:
+  `docs/pinout-atlas-v1.schema.json`), the pin count matches the
+  package, and the chart renders.
+- **Human review** — a reviewer reads the pinout against the
+  datasheet, especially pin 1, power and ground.
+- **Merge is moderation.** A merged part appears in Browse Library
+  under its category (and in the vendor view under `meta.vendor`).
+  Takedown is delete + rebuild — there is no separate unpublish step.
+
+Your share links and drafts are never published by submitting; only
+the file in your pull request is.

@@ -1,7 +1,8 @@
 # Contributing Pinouts
 
-Use **Share → Prepare Library Submission** in the editor, then open a
-GitHub pull request adding one file:
+Follow the [Library Submission guide](docs/library-submission.md)
+(Share → **Library Submission** in the editor links to it), then open
+a GitHub pull request adding one file:
 
 `library/<category>/<family>/<PART>--<PKG>.json` (category: one of
 `mcu` / `logic` / `analog` / `board` — see `library/README.md`)
