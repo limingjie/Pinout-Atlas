@@ -885,6 +885,7 @@ select:focus-visible,#themeSelectBtn:focus-visible,.popSetBtn:focus-visible{outl
 .segCtl{display:grid;height:32px;box-sizing:border-box;border:1px solid var(--line);border-radius:6px;overflow:hidden;background:var(--card);min-width:0}
 .pkgSeg{grid-template-columns:1fr 1fr 2fr}
 .colorsSeg,.customSeg{grid-template-columns:1fr 1fr 1fr}
+.pinNumsSeg{grid-template-columns:repeat(4,1fr)}
 .segCtl>select{border:none;border-radius:0;height:30px;min-height:30px;min-width:0;width:100%;padding-left:8px;text-overflow:ellipsis}
 .segCtl>select+select{border-left:1px solid var(--line)}
 .segCtl .numCtl{border:none;border-radius:0;height:30px;width:100%;min-width:0}

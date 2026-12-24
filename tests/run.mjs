@@ -4855,5 +4855,23 @@ await test("bundle: pinBuilder top padding removed, first-row badge ears flip do
     "first-child row: badge ears flip to the bottom corners (not clipped by the builder's top border)");
 });
 
+await test("pin numbers segmented control: variant class gives it four columns (Mingjie 2026-12-23)", () => {
+  const html = fs.readFileSync(new URL("../index.html", import.meta.url), "utf8");
+  const css = fs.readFileSync(new URL("../css/style.css", import.meta.url), "utf8");
+  // The Display "Pin Numbers" control NEVER worked: #pinNumsSeg was
+  // the one button .segCtl with no variant class, so it had no
+  // grid-template-columns — the base .segCtl grid stacked its four
+  // buttons in a single column inside the 32px overflow:hidden box
+  // and None/Dots/Plain were clipped below the visible area. The JS
+  // and renderer were always wired (state.pinNums round-trips); only
+  // the columns rule was missing. Pin it so it cannot silently drop.
+  assert(html.includes('class="segCtl pinNumsSeg" id="pinNumsSeg"'),
+    "pinNumsSeg carries its variant class");
+  for (const v of ["circled", "none", "dots", "plain"])
+    assert(html.includes(`data-pin-nums="${v}"`), "pin numbers button: " + v);
+  assert(css.includes(".pinNumsSeg{grid-template-columns:repeat(4,1fr)}"),
+    "pinNumsSeg: four equal columns, one row of buttons");
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
