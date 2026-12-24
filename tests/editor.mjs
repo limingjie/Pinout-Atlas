@@ -1280,14 +1280,14 @@ await test("bundle: one confirm-dialog builder for both modals", () => {
     app.includes('returnFocus: $("cleanupSetsBtn")') &&
     app.includes("close(); buildSets(); render();"),
     "cleanup confirm goes through showConfirm, keeps its action");
-  assert(app.includes("function openNewConfirm()") &&
-    app.includes('title: "Start a new pinout?"') &&
+  assert(app.includes('title: "Start a new pinout?"') &&
     app.includes('confirmLabel: "Start New"') &&
     app.includes('returnFocus: $("newBtn")') &&
-    app.includes("onConfirm: close => { close(); startNew(); }"),
-    "new confirm goes through showConfirm, keeps its action");
+    app.includes("onConfirm: close => { close(); startNew(); }") &&
+    !app.includes("function openNewConfirm()"),
+    "new confirm goes through the shared confirmReplace (audit #5), keeps its wording and action");
   assert.equal(app.split("\n  showConfirm({").length - 1, 2,
-    "exactly two showConfirm call sites");
+    "exactly two showConfirm call sites (cleanup + confirmReplace)");
 });
 
 await test("bundle: menus on the shared popup shell (colour, Download, theme)", () => {
@@ -2768,4 +2768,43 @@ await test("audit #4: a read-only link applies for one visit; only toggles persi
     "the Ctrl/⌘+\\ keyboard toggle persists");
   assert(app.includes("apply(false, true);"),
     "the Escape exit persists");
+});
+
+await test("audit #5: Library pick, Import and drag-and-drop ask before replacing work; one confirmReplace for all (2026-12-24)", () => {
+  // Pre-fix, only + New confirmed: a Library pick, an Import or a
+  // dropped file went straight through load(), which resets the
+  // Undo history — the replaced design was gone for good. The rule
+  // now: one confirmReplace() in app.js, holding + New's original
+  // loss test verbatim (the untouched blank state and any library
+  // part loaded untouched count as "nothing to lose" and proceed at
+  // once; anything else asks through the one showConfirm modal),
+  // and every replace entry point routes through it. Share-link /
+  // hashchange loads are navigation (#2/#3) and do NOT ask.
+  const app = fs.readFileSync(new URL("../js/app.js", import.meta.url), "utf8");
+  const pkg = fs.readFileSync(new URL("../js/editor/package.js", import.meta.url), "utf8");
+  const files = fs.readFileSync(new URL("../js/editor/files.js", import.meta.url), "utf8");
+  assert(app.includes("export function confirmReplace({ title, body, confirmLabel, returnFocus, onConfirm })"),
+    "app.js exports the one confirmReplace()");
+  assert(app.includes('try { cur = designJson(state); blank = designJson(blankPart("SOP-16")); } catch {}') &&
+    app.includes("if (cur === blank || libraryJsons.has(cur)) { onConfirm(() => {}); return; }"),
+    "the loss test is + New's rule: blank or untouched library state proceeds at once");
+  assert(app.includes("showConfirm({ title, body, confirmLabel, returnFocus, onConfirm });"),
+    "anything else asks through the one site modal");
+  assert.equal(pkg.split("confirmReplace({").length - 1, 2,
+    "package.js routes both the Library pick and + New through confirmReplace");
+  assert(pkg.includes('title: "Replace current pinout?",') && pkg.includes("will be replaced by ${c.part}."),
+    "the Library pick asks with its part named");
+  assert(!pkg.includes("openNewConfirm") && pkg.includes('title: "Start a new pinout?",') &&
+    pkg.includes('confirmLabel: "Start New",'),
+    "+ New keeps its own wording, via the shared guard (its private confirm is gone)");
+  assert(!pkg.includes("load(await fetchLibraryPart(c))"),
+    "the Library pick no longer loads directly after fetching");
+  assert.equal(files.split("confirmReplace({").length - 1, 1,
+    "files.js routes its one open path (Import button + drag-and-drop) through confirmReplace");
+  assert(files.includes("will be replaced by ${file.name}."),
+    "the Import/drop confirm names the file");
+  assert(!files.includes("load(parseJsonV1(await file.text()));"),
+    "openJsonFile no longer loads the parsed file directly");
+  assert(files.includes("next = parseJsonV1(await file.text());"),
+    "the file is parsed before the guard, so a bad file errors without asking");
 });

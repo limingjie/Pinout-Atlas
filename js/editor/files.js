@@ -3,7 +3,7 @@
 import { jsonV1Text, parseJsonV1 } from "../format.js";
 import { encodeState } from "../codec.js";
 import { renderSVG } from "../render.js";
-import { $, draftEdited, history, load, render, setSkipStatusOnce, skipStatusOnce, startupResolved, state, view } from "../app.js";
+import { $, confirmReplace, draftEdited, history, load, render, setSkipStatusOnce, skipStatusOnce, startupResolved, state, view } from "../app.js";
 import { closePopup, popupEl, showPopup } from "./popups.js";
 import { syncLayoutChart } from "./layout.js";
 
@@ -45,15 +45,34 @@ $("dlJson").addEventListener("click", () => {
    docs/library-submission.md on GitHub) — no JS behaviour. */
 async function openJsonFile(file) {
   if (!file) return;
+  /* Parse first, so a bad file reports its error without asking;
+     then the shared replace guard (audit #5) — this one function
+     serves both the Import button and drag-and-drop, so both ask.
+     Cancelling leaves the chart, the draft and the Undo history
+     untouched: the parsed state is simply dropped, never loaded. */
+  let next;
   try {
     if (file.size > 5 * 1024 * 1024) throw new Error("That JSON file is larger than 5 MB.");
-    load(parseJsonV1(await file.text()));
-    $("shareStep").open = true; setSkipStatusOnce(true);
-    $("status").textContent = `Opened ${file.name} — ${state.part} (${state.pkg}).`;
+    next = parseJsonV1(await file.text());
   } catch (e) {
     $("shareStep").open = true; setSkipStatusOnce(true);
     $("status").textContent = `Could not open ${file.name}: ${e.message}`;
+    return;
   }
+  confirmReplace({
+    title: "Replace current pinout?",
+    body: `Your current draft will be replaced by ${file.name}. ` +
+      "It can't be brought back with Undo — copy the share link or download " +
+      "the JSON first if you want to keep it.",
+    confirmLabel: "Replace",
+    returnFocus: $("openJson"),
+    onConfirm: close => {
+      close();
+      load(next);
+      $("shareStep").open = true; setSkipStatusOnce(true);
+      $("status").textContent = `Opened ${file.name} — ${state.part} (${state.pkg}).`;
+    }
+  });
 }
 $("openJson").addEventListener("click", () => $("openJsonFile").click());
 $("openJsonFile").addEventListener("change", e => {

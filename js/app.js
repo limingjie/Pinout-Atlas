@@ -4,7 +4,7 @@ import { DEFAULT_SPACING, canonicalizeState, migrateLegacyState, parseNumText, s
 import { decodeState } from "./codec.js";
 import { pkgOf, renderPackagePreview, renderSVG } from "./render.js";
 import { brandGroup, brandStackH, brandStackW, brandStackedGroup, brandWidth } from "./brand.js";
-import { closePopup, openColorMenu, popupEl, positionPopup, showPopup } from "./editor/popups.js";
+import { closePopup, openColorMenu, popupEl, positionPopup, showConfirm, showPopup } from "./editor/popups.js";
 import { buildPins, caret, setCaret, sortGroupsFixed, syncPinSortBtn } from "./editor/pins.js";
 import { buildSets, openCleanupConfirm, openLibraryPopup, selectedSet, setSelectedSet, syncCleanupBtn } from "./editor/sets.js";
 import { classifyPkg, designJson, examplesBtn, fetchLibraryPart, fillMidSel, fillPkgVariants, growMarking, initPackageFields, libraryJsons, libraryReady, pkgBranch, syncCustomPkg, syncHeaderCfg } from "./editor/package.js";
@@ -804,6 +804,25 @@ export function load(newState) {
   document.body.classList.remove("booting");
   buildEditor();
   backfillImageDims();
+}
+/* Audit #5: one replace guard for every entry point that swaps the
+   current chart through load() — Library pick, Import, drag-and-drop
+   and + New. load() resets the Undo history, so a replaced design
+   cannot be brought back; ask first with the site modal, but only
+   when work would actually be lost. The loss test is + New's
+   original rule, shared verbatim: the untouched blank state and any
+   library part loaded untouched (libraryJsons) count as "nothing to
+   lose" and proceed at once; anything else — the user's edits, a
+   restored draft, an opened file they have since changed — asks.
+   (draftEdited is not the test: it gates draft WRITES, and load()
+   itself clears it, so it cannot see a restored draft's work.)
+   onConfirm receives the modal's close callback; on the
+   proceed-at-once path it receives a no-op close. */
+export function confirmReplace({ title, body, confirmLabel, returnFocus, onConfirm }) {
+  let cur = null, blank = null;
+  try { cur = designJson(state); blank = designJson(blankPart("SOP-16")); } catch {}
+  if (cur === blank || libraryJsons.has(cur)) { onConfirm(() => {}); return; }
+  showConfirm({ title, body, confirmLabel, returnFocus, onConfirm });
 }
 // Files written before image iw/ih existed carry no natural size;
 // the Image-area Fit (height-driven) needs the aspect, so measure

@@ -2,8 +2,8 @@
 // and header field sync (repo-structure Phase 2, split from app.js).
 import { CP_FAMILY, PACKAGES, blankPart, pinHasContent, pkgById, pkgPinCount } from "../data.js";
 import { CUSTOM_PKG_TYPES, canonicalizeState, fmtNum, headerPreset, parseJsonV1, rederiveSides } from "../format.js";
-import { $, bindNumField, currentEp, history, load, migrateOrientLW, prevPkg, render, restoring, setPrevPkg, setState, state, syncColorZones, syncCtl, syncEpControls, view } from "../app.js";
-import { closePopup, popupEl, showConfirm, showPopup } from "./popups.js";
+import { $, bindNumField, confirmReplace, currentEp, history, load, migrateOrientLW, prevPkg, render, restoring, setPrevPkg, setState, state, syncColorZones, syncCtl, syncEpControls, view } from "../app.js";
+import { closePopup, popupEl, showPopup } from "./popups.js";
 import { buildPins, caret } from "./pins.js";
 import { syncImgFields } from "./image.js";
 import { growSpec, growText, syncLayoutChart } from "./layout.js";
@@ -268,16 +268,35 @@ export const fetchLibraryPart = async c => {
 };
 /* designJson of every state loaded from the library, untouched:
    such a state holds nothing the library cannot give back, so
-   "+ New" treats it as "nothing to lose" (the role the retired
-   embedded EXAMPLE used to play for the landing state). */
+   confirmReplace (audit #5, in app.js) treats it as "nothing to
+   lose" (the role the retired embedded EXAMPLE used to play for
+   the landing state). */
 export const libraryJsons = new Set();
 const loadLibraryEntry = async c => {
-  try {
-    load(await fetchLibraryPart(c));
-    try { libraryJsons.add(designJson(state)); } catch {}
-    return true;
-  }
+  let next;
+  try { next = await fetchLibraryPart(c); }
   catch (e) { $("shareStep").open = true; $("status").textContent = e.message; return false; }
+  /* Fetch first, so a failed load never asks; then the shared
+     replace guard (audit #5): an edited draft asks before the pick
+     replaces it, an untouched state loads at once. Cancelling
+     leaves the chart, the draft and the Undo history untouched —
+     the fetched part is simply dropped. */
+  confirmReplace({
+    title: "Replace current pinout?",
+    body: `Your current draft will be replaced by ${c.part}. ` +
+      "It can't be brought back with Undo — copy the share link or download " +
+      "the JSON first if you want to keep it.",
+    confirmLabel: "Replace",
+    returnFocus: examplesBtn,
+    onConfirm: close => {
+      close();
+      try {
+        load(next);
+        try { libraryJsons.add(designJson(state)); } catch {}
+      } catch (e) { $("shareStep").open = true; $("status").textContent = e.message; }
+    }
+  });
+  return true;
 };
 /* The library index: the dist build's catalogue.json when present,
    else the committed library/index.json (local dev / branch-served
@@ -509,12 +528,14 @@ document.addEventListener("click", e => {
   } catch {}
 }, true);
 /* "+ New": start a completely new design from the blank state
-   (blankPart("SOP-16") — unnamed, no functions, default sets). When
-   the current draft holds work, ask first with the site modal: load()
-   resets the Undo history, so a replaced draft cannot be restored —
-   the modal says so. The untouched blank state — and any library
-   part loaded untouched — counts as "nothing to lose" and skips
-   the question. */
+   (blankPart("SOP-16") — unnamed, no functions, default sets). The
+   replace guard is confirmReplace (audit #5, in app.js), shared
+   with Library pick / Import / drag-and-drop: when the current
+   draft holds work it asks first with the site modal — load()
+   resets the Undo history, so a replaced draft cannot be restored,
+   and the modal says so. The untouched blank state — and any
+   library part loaded untouched — counts as "nothing to lose" and
+   skips the question. */
 export const designJson = s => {
   const c = canonicalizeState(structuredClone(s)); delete c.view;
   return JSON.stringify(c);
@@ -525,8 +546,8 @@ function startNew() {
   if (step) step.open = true;
   $("part").focus();
 }
-function openNewConfirm() {
-  showConfirm({
+$("newBtn").addEventListener("click", () => {
+  confirmReplace({
     title: "Start a new pinout?",
     body: "Your current draft will be replaced by a blank design. " +
       "It can't be brought back with Undo — copy the share link or download " +
@@ -535,13 +556,6 @@ function openNewConfirm() {
     returnFocus: $("newBtn"),
     onConfirm: close => { close(); startNew(); }
   });
-}
-$("newBtn").addEventListener("click", () => {
-  let cur = null;
-  try { cur = designJson(state); } catch {}
-  if (cur === designJson(blankPart("SOP-16")) || libraryJsons.has(cur))
-    startNew();
-  else openNewConfirm();
 });
 examplesBtn.addEventListener("click", e => {
   e.stopPropagation();

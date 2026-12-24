@@ -1587,3 +1587,51 @@ give reasonable defaults."
   URL read-only visit persists edit mode and strips ?view. The
   same harness on the pre-fix tree passes 23/25 — the URL visit
   writes "1" and the following plain visit stays read-only.
+
+## Audit Batch A #5: Library pick, Import and drag-and-drop ask before replacing work (2026-12-24)
+
+- Only "+ New" confirmed a replace; a Library pick, an Import or a
+  dropped file went straight through load(), which resets the Undo
+  history — the replaced design could not be brought back.
+- The rule now: one `confirmReplace()` in app.js guards every
+  entry point that swaps the current chart through load() —
+  Library pick, Import, drag-and-drop and "+ New" itself. It
+  holds "+ New"'s original loss test verbatim: the untouched blank
+  state and any library part loaded untouched (libraryJsons) count
+  as "nothing to lose" and proceed at once; anything else — the
+  user's edits, a restored draft, an opened file they have since
+  changed — asks through the one showConfirm modal, with the
+  incoming part or file named. Cancelling leaves the chart, the
+  draft and the Undo history completely untouched (the fetched /
+  parsed replacement is simply dropped). draftEdited is
+  deliberately not the test: it gates draft writes, and load()
+  itself clears it, so it cannot see a restored draft's work.
+- Both file paths prepare before asking, so failures never nag:
+  the Library pick fetches first (a failed fetch reports its error
+  as before) and openJsonFile — the one function behind both the
+  Import button and drag-and-drop — parses first (a bad file
+  errors without a question). "+ New" keeps its exact wording and
+  label, now via the shared guard; its private confirm is gone.
+  Share-link and hashchange loads are navigation (audit #2/#3)
+  and do not ask.
+- Verified: check.sh 157/157 on the staged tree (new editor-suite
+  regression test pins confirmReplace, its loss test, both
+  package.js call sites, the files.js call site and the removal
+  of the direct loads; it fails on the pre-fix tree).
+  Playwright on the real page 27/27, zero page errors: the blank
+  state and an untouched library state (NE555, 74HC00) pick with
+  no question; after an edit a Library pick asks — Cancel keeps
+  chart, draft and Undo history (undo/redo still replay the
+  edit), Accept loads; Import via the file input and a real
+  drag-and-drop each ask, Cancel keeps the work, Accept loads;
+  "+ New" still shows "Start a new pinout?" / "Start New" and
+  behaves as before. The same harness on the pre-fix tree passes
+  19/27 — the Library pick, Import and drop each replace the
+  edited chart with no prompt, and Undo does not restore it.
+- Preserved quirk, deliberately not fixed here: on the untouched
+  LM358 landing part, "+ New" already asked before this bundle —
+  the share-link image copy writes state.image.link after the
+  library JSON is recorded, so the current JSON no longer matches
+  libraryJsons. Sharing the predicate keeps every entry point
+  asking exactly when "+ New" asked; changing that is a separate
+  decision.
