@@ -1295,3 +1295,28 @@ give reasonable defaults."
   autoParent block gone), the leadOff gate in syncColorZones,
   the package-switch cleanup and the same-count family switch
   were re-verified on the merged tree.
+## Header presets: the full 24-size list, sorted by rows then pins (2026-12-24, Mingjie 13:53; approved 14:02)
+- The Pin Header / Pin Socket Package select now offers 24
+  named sizes instead of 5: 1-row 2,3,4,5,6,8,10,12,16,20,40
+  and 2-row 2,3,4,5,6,7,8,10,13,17,20,25,40 positions, in
+  that order — sorted by ROWS first, then PINS (positions) —
+  with Custom… last, all seeded 2.54 mm as before.
+- List-only change: `HDR_VARIANTS` in js/editor/package.js
+  is the one array both the select options and
+  `HDR_VARIANT_KEYS` derive from, so the edit is the array
+  plus its order. Every size fits the existing header model
+  (rows <= 2, positions <= 40) — no renderer, format or
+  codec change. A stored header size that now matches a
+  named variant loads in fixed (named) mode instead of
+  Custom mode, the same treatment the previous five sizes
+  always had.
+- Verified: check.sh 152/152 on the merged tree (this bundle
+  was based on ee58f0c and three-way merged onto the
+  chip-repair head 6732d46 before pushing; new editor-suite
+  test pins the list contents, the sort order and the
+  single-source derivation). Playwright: both Pin Header
+  and Pin Socket
+  list all 24 in the exact order; spot-checks HDR-1x4
+  (4 pins, single band), HDR-2x5 (10 pins, two bands),
+  HDR-2x25 (50 pins) render with correct counts and header
+  spec rows; the same-count family switch is unaffected.

@@ -982,6 +982,30 @@ await test("bundle: family switch lands on the same pin count (2026-12-24)", () 
     "several share the count (DIP-24 / DIP-24N): first in list order wins");
 });
 
+await test("bundle: header preset list — 24 sizes sorted by rows then pins (2026-12-24)", () => {
+  // Mingjie 2026-12-24 (approved from the usb-headers proposal):
+  // the Pin Header / Pin Socket Package select carries the full
+  // 24-entry list, sorted by ROWS then PINS (positions), Custom…
+  // last. List-only: HDR_VARIANTS is the one source both the
+  // select options and HDR_VARIANT_KEYS derive from, and every
+  // size fits the header model (rows <= 2, positions <= 40).
+  const pkg = fs.readFileSync(new URL("../js/editor/package.js", import.meta.url), "utf8");
+  const m = pkg.match(/const HDR_VARIANTS = (\[[\s\S]*?\]);/);
+  assert(m, "HDR_VARIANTS literal present in package.js");
+  const variants = JSON.parse(m[1]);
+  assert.deepEqual(variants, [[1,2],[1,3],[1,4],[1,5],[1,6],[1,8],[1,10],
+    [1,12],[1,16],[1,20],[1,40],[2,2],[2,3],[2,4],[2,5],[2,6],[2,7],
+    [2,8],[2,10],[2,13],[2,17],[2,20],[2,25],[2,40]],
+    "the approved 24 sizes, in the approved order");
+  assert(variants.every(([r, n], i) => (r === 1 || r === 2) && n >= 2 && n <= 40 &&
+    (i === 0 || variants[i-1][0] < r || (variants[i-1][0] === r && variants[i-1][1] < n))),
+    "sorted by rows then positions; every size inside the header model");
+  assert(pkg.includes("export const HDR_VARIANT_KEYS = HDR_VARIANTS.map(([r, n]) => `${r}x${n}`);") &&
+    pkg.includes("for (const [r, n] of HDR_VARIANTS)") &&
+    pkg.includes("sel.add(new Option(`HDR-${r}x${n} (${r*n} pins)`, `HDR-${r}x${n}`));"),
+    "select options + variant keys both derive from the one list, in list order");
+});
+
 await test("bundle: gap row UI (+ sign, right-edge actions, duplicate), trailing gap, Shift+Enter, cross-side drag", () => {
   const js = editorSource();
   const css = fs.readFileSync(new URL("../css/style.css", import.meta.url), "utf8");

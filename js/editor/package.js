@@ -200,7 +200,12 @@ export function fillMidSel() {
   $("pkgRow").classList.toggle("connMode", pkgBranch === "connector");
   $("pkgRow").classList.toggle("midOff", pkgBranch === "image");
 }
-const HDR_VARIANTS = [[2,8],[1,8],[2,20],[1,6],[2,40]];
+// Named header presets, sorted by rows then positions (Mingjie
+// 2026-12-24, approved list): every size fits the header model
+// (rows <= 2, positions <= 40); Custom… covers the rest.
+const HDR_VARIANTS = [[1,2],[1,3],[1,4],[1,5],[1,6],[1,8],[1,10],[1,12],
+  [1,16],[1,20],[1,40],[2,2],[2,3],[2,4],[2,5],[2,6],[2,7],[2,8],
+  [2,10],[2,13],[2,17],[2,20],[2,25],[2,40]];
 export const HDR_VARIANT_KEYS = HDR_VARIANTS.map(([r, n]) => `${r}x${n}`);
 export function fillPkgVariants(keep) {
   const sel = $("pkg");
