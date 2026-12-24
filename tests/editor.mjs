@@ -2388,3 +2388,34 @@ await test("build stamp: index.html loads one content-stamped module graph (2026
   assert(Object.values(map.imports).every(v => v.endsWith("?v=" + stamp)),
     "every mapped module carries the stamp");
 });
+
+await test("dragging tooltip removed: grips carry no tip, no tip during any drag (2026-12-24)", () => {
+  // Mingjie: "the dragging tooltip is very annoying, remove it."
+  // Reproduced on the pre-fix page: hovering a pin-row grip for
+  // 400ms showed "Drag to reorder, or move to the other side", and
+  // the tip stayed visible for the whole HTML5 row drag. The grips
+  // were the only instructional data-tips left, against the recorded
+  // tooltip policy (short labels only; guidance lives in the help).
+  const js = editorSource();
+  assert(!js.includes("Drag to reorder, or move to the other side\";\n      card.appendChild(grip)") &&
+    !js.includes('grip.dataset.tip = "Drag to reorder'),
+    "pin-row grip carries no data-tip (aria-label remains)");
+  assert(!js.includes('grip.dataset.tip = "Drag to move this gap'),
+    "gap-row grips (normal + trailing) carry no data-tip");
+  assert(js.includes('grip.setAttribute("aria-label", `Drag pin ${pin.n} to reorder'),
+    "grip aria-labels stay for screen readers");
+  // One suppression point for every drag kind, in the tooltip
+  // module itself: native drags set the flag on dragstart, the
+  // pointer block drag is watched via body.blockDragging, and arm()
+  // refuses while either is active.
+  assert(js.includes('document.addEventListener("dragstart", () => { dragging = true; hide(); }, true);') &&
+    js.includes('document.addEventListener("dragend", () => { dragging = false; }, true);'),
+    "native dragstart hides the tip and suppresses it until dragend");
+  assert(js.includes('if (document.body.classList.contains("blockDragging")) hide();') &&
+    js.includes('if (dragging || document.body.classList.contains("blockDragging")) return;'),
+    "pointer block drag (body.blockDragging) hides + suppresses the tip; arm() refuses during any drag");
+  // Ordinary hover tips are untouched: the arming path and its
+  // 400ms delay remain for nav icons, side toggles, truncated labels.
+  assert(js.includes('timer = setTimeout(() => show(el, tipped ? el.dataset.tip : trunc.text), 400);'),
+    "non-drag hover tooltips keep working (same arm/show path)");
+});

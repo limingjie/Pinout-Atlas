@@ -1151,7 +1151,6 @@ export function buildPins() {
       const grip = document.createElement("span");
       grip.className = "pinGrip"; grip.textContent = "⠿";
       grip.setAttribute("aria-label", `Drag gap before pin ${pin.n} within its side`);
-      grip.dataset.tip = "Drag to move this gap within its side";
       row.appendChild(grip);
       armCardDrag(wrap, row, grip);
     } else if (editorSides(state)) {
@@ -1239,7 +1238,6 @@ export function buildPins() {
     } else {
       grip.className = "pinGrip"; grip.textContent = "⠿";
       grip.setAttribute("aria-label", `Drag the trailing gap of the ${key === "L" ? "left" : "right"} side within its side`);
-      grip.dataset.tip = "Drag to move this gap within its side";
       armCardDrag(wrap, row, grip);
     }
     row.appendChild(grip);
@@ -1516,7 +1514,6 @@ export function buildPins() {
       const grip = document.createElement("span");
       grip.className = "pinGrip"; grip.textContent = "⠿";
       grip.setAttribute("aria-label", `Drag pin ${pin.n} to reorder, or move to the other side`);
-      grip.dataset.tip = "Drag to reorder, or move to the other side";
       card.appendChild(grip);
       armCardDrag(wrap, card, grip);
     } else if (editorSides(state)) {

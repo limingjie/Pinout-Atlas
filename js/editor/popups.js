@@ -265,7 +265,22 @@ export function openColorMenu(id, colors, key, def, label) {
     tip.style.left = Math.max(8, Math.min(r.left + r.width / 2 - w / 2, innerWidth - w - 8)) + "px";
     tip.style.top = (r.bottom + 6 + h <= innerHeight - 8 ? r.bottom + 6 : r.top - h - 6) + "px";
   };
+  /* No tooltip while a drag is in progress (Mingjie 2026-12-24:
+     "the dragging tooltip is very annoying, remove it"). A tip armed
+     by hovering a drag grip showed before the drag and stayed up for
+     the whole drag; the grips no longer carry a tip at all, and this
+     is the one suppression point for every drag kind: native drags
+     (pin / gap rows) fire dragstart / dragend, and the pointer block
+     drag marks itself with body.blockDragging, watched here. */
+  let dragging = false;
+  document.addEventListener("dragstart", () => { dragging = true; hide(); }, true);
+  document.addEventListener("dragend", () => { dragging = false; }, true);
+  document.addEventListener("drop", () => { dragging = false; }, true);
+  new MutationObserver(() => {
+    if (document.body.classList.contains("blockDragging")) hide();
+  }).observe(document.body, { attributes: true, attributeFilter: ["class"] });
   const arm = e => {
+    if (dragging || document.body.classList.contains("blockDragging")) return;
     const tipped = e.target.closest?.("[data-tip]");
     const trunc = tipped ? null : truncatedText(e.target);
     const el = tipped || trunc?.el;
