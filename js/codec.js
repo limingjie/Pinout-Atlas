@@ -87,7 +87,7 @@
 // DEFAULT_SETS order, package ids, color names and custom-package
 // type order are frozen wire vocabulary — append only (see data.js).
 import { DEFAULT_SETS } from "./data.js";
-import { canonicalizeState, SPACING_KEYS, DEFAULT_SPACING, CUSTOM_PKG_TYPES, CUSTOM_AUTO_KEYS, PIN_NUM_STYLES } from "./format.js";
+import { canonicalizeState, DEFAULT_SPACING, STYLE_DEFAULTS, LINK_SPACING_KEYS, CUSTOM_PKG_TYPES, CUSTOM_AUTO_KEYS, PIN_NUM_STYLES } from "./format.js";
 import { THEMES } from "./themes.js";
 
 const b64url = buf => {
@@ -144,28 +144,30 @@ export function pack(input) {
   const st = state.style;
   const maskOf = o => (o.title ? 1 : 0) | (o.subtitle ? 2 : 0) |
     (o.block ? 4 : 0) | (o.spec ? 8 : 0) | (o.silk ? 16 : 0);
-  const styleExt = [st.subtitleFs === 42 ? 0 : st.subtitleFs,
-    st.fonts.subtitle === "Sans" ? "" : st.fonts.subtitle,
+  const styleExt = [st.subtitleFs === STYLE_DEFAULTS.subtitleFs ? 0 : st.subtitleFs,
+    st.fonts.subtitle === STYLE_DEFAULTS.fonts.subtitle ? "" : st.fonts.subtitle,
     maskOf(st.italic), 0,
-    st.markingColor === "Auto" ? "" : st.markingColor,
+    st.markingColor === STYLE_DEFAULTS.markingColor ? "" : st.markingColor,
     st.spacing.subtitleGap, st.bold.subtitle ? 1 : 0];
-  // 0/"" = v1 default (150x50, Silver/Black, 100/36/36, Sans/Mono/Sans/Mono)
-  const styleBase = [st.chipW === 150 ? 0 : st.chipW, st.chipH === 50 ? 0 : st.chipH,
-     st.leadColor === "Silver" ? "" : st.leadColor,
-     st.pkgColor === "Black" ? "" : st.pkgColor, st.silkRot,
-     st.titleFs === 100 ? 0 : st.titleFs, st.blockFs === 36 ? 0 : st.blockFs,
-     st.specFs === 36 ? 0 : st.specFs, st.silkFs || 0,
-     [st.fonts.title === "Sans" ? "" : st.fonts.title,
-      st.fonts.block === "Mono" ? "" : st.fonts.block,
-      st.fonts.spec === "Sans" ? "" : st.fonts.spec,
-      st.fonts.silk === "Mono" ? "" : st.fonts.silk],
+  // 0/"" = the STYLE_DEFAULTS value (format.js) — elided on the wire
+  const styleBase = [st.chipW === STYLE_DEFAULTS.chipW ? 0 : st.chipW,
+     st.chipH === STYLE_DEFAULTS.chipH ? 0 : st.chipH,
+     st.leadColor === STYLE_DEFAULTS.leadColor ? "" : st.leadColor,
+     st.pkgColor === STYLE_DEFAULTS.pkgColor ? "" : st.pkgColor, st.silkRot,
+     st.titleFs === STYLE_DEFAULTS.titleFs ? 0 : st.titleFs,
+     st.blockFs === STYLE_DEFAULTS.blockFs ? 0 : st.blockFs,
+     st.specFs === STYLE_DEFAULTS.specFs ? 0 : st.specFs, st.silkFs || 0,
+     [st.fonts.title === STYLE_DEFAULTS.fonts.title ? "" : st.fonts.title,
+      st.fonts.block === STYLE_DEFAULTS.fonts.block ? "" : st.fonts.block,
+      st.fonts.spec === STYLE_DEFAULTS.fonts.spec ? "" : st.fonts.spec,
+      st.fonts.silk === STYLE_DEFAULTS.fonts.silk ? "" : st.fonts.silk],
      (st.bold.title ? 1 : 0) | (st.bold.block ? 2 : 0) |
      (st.bold.spec ? 4 : 0) | (st.bold.silk ? 8 : 0),
      [st.footPos === "right" ? 1 : 0,
       { left: 1, centre: 0, right: 2 }[st.legendPos],
       st.showSpec ? 0 : 1],
-     SPACING_KEYS.slice(0, 6).every(k => st.spacing[k] === DEFAULT_SPACING[k])
-       ? 0 : SPACING_KEYS.slice(0, 6).map(k => st.spacing[k]),
+     LINK_SPACING_KEYS.every(k => st.spacing[k] === DEFAULT_SPACING[k])
+       ? 0 : LINK_SPACING_KEYS.map(k => st.spacing[k]),
      st.footW || 0,
      st.chartTheme];
   const extDefault = styleExt[0] === 0 && styleExt[1] === "" &&
@@ -524,15 +526,15 @@ export function unpack(a) {
     block: !!(m & 4), spec: !!(m & 8), silk: !!(m & 16) });
   return canonicalizeState({
     part, subtitle: subtitle || "", pkg, marking, logo, spec, view: view ? "no-remap" : "full",
-    style: { chipW: chipW || 150, chipH: chipH || 50,
-      leadColor: leadColor || "Silver", pkgColor: pkgColor || "Black",
-      markingColor: markingColor || "Auto", silkRot,
-      titleFs: titleFs || 100, subtitleFs: subtitleFs || 42,
-      blockFs: blockFs || 36, specFs: specFs || 36,
+    style: { chipW: chipW || STYLE_DEFAULTS.chipW, chipH: chipH || STYLE_DEFAULTS.chipH,
+      leadColor: leadColor || STYLE_DEFAULTS.leadColor, pkgColor: pkgColor || STYLE_DEFAULTS.pkgColor,
+      markingColor: markingColor || STYLE_DEFAULTS.markingColor, silkRot,
+      titleFs: titleFs || STYLE_DEFAULTS.titleFs, subtitleFs: subtitleFs || STYLE_DEFAULTS.subtitleFs,
+      blockFs: blockFs || STYLE_DEFAULTS.blockFs, specFs: specFs || STYLE_DEFAULTS.specFs,
       silkFs: silkFs || undefined,
-      fonts: { title: fonts[0] || "Sans", subtitle: fontSubtitle || "Sans",
-               block: fonts[1] || "Mono",
-               spec: fonts[2] || "Sans", silk: fonts[3] || "Mono" },
+      fonts: { title: fonts[0] || STYLE_DEFAULTS.fonts.title, subtitle: fontSubtitle || STYLE_DEFAULTS.fonts.subtitle,
+               block: fonts[1] || STYLE_DEFAULTS.fonts.block,
+               spec: fonts[2] || STYLE_DEFAULTS.fonts.spec, silk: fonts[3] || STYLE_DEFAULTS.fonts.silk },
       bold: { title: !!(boldMask & 1), subtitle: !!subtitleBold,
               block: !!(boldMask & 2),
               spec: !!(boldMask & 4), silk: !!(boldMask & 8) },
@@ -542,7 +544,7 @@ export function unpack(a) {
       showSpec: !layout[2],
       spacing: spacing6 === 0 && subtitleGap == null ? undefined
         : { ...(spacing6 === 0 ? {} :
-              Object.fromEntries(SPACING_KEYS.slice(0, 6).map((k, i) => [k, spacing6[i]]))),
+              Object.fromEntries(LINK_SPACING_KEYS.map((k, i) => [k, spacing6[i]]))),
             ...(subtitleGap != null ? { subtitleGap } : {}) },
       footW: footW || undefined, chartTheme },
     showFootprint: !(flags & 1), showLegend: !(flags & 2),

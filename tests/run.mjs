@@ -2,7 +2,7 @@
 import assert from "node:assert";
 import fs from "node:fs";
 import { PACKAGES, DEFAULT_SETS, blankPart, epOf, pkgById, chartSides, effGap, gapMM, defaultRightOrder, effectiveRightOrder, activePins, pinHasContent } from "../js/data.js";
-import { canonicalizeState, toJsonV1, jsonV1Text, parseJsonV1, fromJsonV1, migrateLegacyState, parseNumText, fmtNum, stepNumText, CUSTOM_AUTO_KEYS, CUSTOM_PKG_TYPES } from "../js/format.js";
+import { canonicalizeState, toJsonV1, jsonV1Text, parseJsonV1, fromJsonV1, migrateLegacyState, parseNumText, fmtNum, stepNumText, CUSTOM_AUTO_KEYS, CUSTOM_PKG_TYPES, SPACING_KEYS, DEFAULT_SPACING, STYLE_DEFAULTS, LINK_SPACING_KEYS } from "../js/format.js";
 
 /* The retired built-in EXAMPLE state, kept as a local fixture (the
    editor no longer ships it — first load lands on the LM358 library
@@ -847,6 +847,73 @@ await test("auto keys: one canonical list (format.js), frozen codec order", asyn
       assert.equal(jsonV1Text(asOld), jsonV1Text(asCanon),
         `${type} [${subset}] JSON identical from either written order`);
     }
+});
+await test("style defaults: one canonical definition (format.js STYLE_DEFAULTS)", async () => {
+  // Duplication audit #2: the defaults were restated as literals in
+  // canonicalizeState, codec pack (elision) and codec unpack (fallbacks).
+  // The values are wire-visible — pack elides a field iff it equals the
+  // default, unpack restores the default for an elided field — so the
+  // values below are frozen by the link format.
+  assert.deepEqual(STYLE_DEFAULTS, {
+    chipW: 150, chipH: 50, leadColor: "Silver", pkgColor: "Black",
+    markingColor: "Auto", titleFs: 100, subtitleFs: 42, blockFs: 36,
+    specFs: 36,
+    fonts: { title: "Sans", subtitle: "Sans", block: "Mono", spec: "Sans", silk: "Mono" },
+  }, "STYLE_DEFAULTS values are frozen (link elision depends on them)");
+  assert.deepEqual(LINK_SPACING_KEYS, SPACING_KEYS.slice(0, 6),
+    "LINK_SPACING_KEYS is the named first-six slice of SPACING_KEYS");
+  assert.deepEqual(LINK_SPACING_KEYS,
+    ["top", "bottom", "side", "titleGap", "footerGap", "legendSpecGap"],
+    "the six spacing keys in the link tuple, in wire order (subtitleGap rides in the style extension)");
+  // One definition: codec reads the defaults from format.js, never literals.
+  const codec = fs.readFileSync(new URL("../js/codec.js", import.meta.url), "utf8");
+  assert(/import \{[^}]*STYLE_DEFAULTS[^}]*\} from "\.\/format\.js"/.test(codec) &&
+         /import \{[^}]*LINK_SPACING_KEYS[^}]*\} from "\.\/format\.js"/.test(codec),
+    "codec.js imports STYLE_DEFAULTS and LINK_SPACING_KEYS from format.js");
+  for (const lit of ["=== 150", "=== 50", "=== 100", "=== 42", "=== 36",
+                     "|| 150", "|| 50", "|| 100", "|| 42", "|| 36",
+                     '"Silver"', '"Black"', "SPACING_KEYS.slice(0, 6)"])
+    assert(!codec.includes(lit), `codec.js must not restate the default literal ${lit}`);
+  const format = fs.readFileSync(new URL("../js/format.js", import.meta.url), "utf8");
+  assert.equal((format.match(/chipW: 150/g) || []).length, 1,
+    "the default chipW literal exists only in the STYLE_DEFAULTS definition");
+  assert(format.includes("STYLE_DEFAULTS.chipW") && format.includes("STYLE_DEFAULTS.fonts"),
+    "canonicalizeState consumes STYLE_DEFAULTS");
+  // Canonicalize fills every defaulted field from the one definition.
+  const bare = canonicalizeState(structuredClone(GENERIC_EXAMPLE));
+  for (const k of ["chipW", "chipH", "leadColor", "pkgColor", "markingColor",
+                   "titleFs", "subtitleFs", "blockFs", "specFs"])
+    assert.equal(bare.style[k], STYLE_DEFAULTS[k], `canonical default for ${k}`);
+  assert.deepEqual(bare.style.fonts, STYLE_DEFAULTS.fonts, "canonical default fonts");
+  assert.deepEqual(bare.style.spacing, DEFAULT_SPACING, "canonical default spacing");
+  // Elision agreement (the drift scenario): a field written AT its
+  // default links byte-identically to the field omitted — pack elides
+  // against the same values unpack restores.
+  const explicit = structuredClone(GENERIC_EXAMPLE);
+  explicit.style = { chipW: 150, chipH: 50, leadColor: "Silver", pkgColor: "Black",
+    markingColor: "Auto", titleFs: 100, subtitleFs: 42, blockFs: 36, specFs: 36,
+    fonts: { title: "Sans", subtitle: "Sans", block: "Mono", spec: "Sans", silk: "Mono" },
+    spacing: { ...DEFAULT_SPACING } };
+  assert.equal(await encodeState(canonicalizeState(explicit)), await encodeState(bare),
+    "explicit defaults elide to the same link as omitted defaults");
+  assert.equal(jsonV1Text(canonicalizeState(explicit)), jsonV1Text(bare),
+    "explicit defaults save to the same JSON as omitted defaults");
+  // Every defaulted field off default round-trips through the link.
+  const off = structuredClone(GENERIC_EXAMPLE);
+  off.style = { chipW: 200, chipH: 64, leadColor: "Gold", pkgColor: "White",
+    markingColor: "Grey", titleFs: 120, subtitleFs: 50, blockFs: 40, specFs: 30,
+    fonts: { title: "Serif", subtitle: "Serif", block: "Sans", spec: "Mono", silk: "Sans" },
+    spacing: { top: 60, subtitleGap: 33 } };
+  const offC = canonicalizeState(off);
+  canonEq(await decodeState(await encodeState(offC)), offC, "off-default style link");
+  canonEq(parseJsonV1(jsonV1Text(offC)), offC, "off-default style json");
+  // The legacy spacing array's missing entries also fill from
+  // DEFAULT_SPACING (migrateLegacyState consumes the same definition).
+  const legacy = structuredClone(GENERIC_EXAMPLE);
+  legacy.style = { spacing: [undefined, 0, undefined, undefined, undefined, undefined, undefined] };
+  const mig = migrateLegacyState(legacy);
+  for (const k of LINK_SPACING_KEYS)
+    assert.equal(mig.style.spacing[k], DEFAULT_SPACING[k], `legacy spacing default for ${k}`);
 });
 await test("pins round-trip: Pin 0 first/last, greyed, gaps, empty rows, all block types, unicode", async () => {
   const s = canonicalizeState(structuredClone(GENERIC_EXAMPLE));

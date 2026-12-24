@@ -15,6 +15,20 @@ import { THEMES } from "./themes.js";
 // is present, title baseline -> pinout when it is empty (zero height).
 export const SPACING_KEYS = ["top", "bottom", "side", "titleGap", "footerGap", "legendSpecGap", "subtitleGap"];
 export const DEFAULT_SPACING = { top: 50, bottom: 50, side: 50, titleGap: 50, footerGap: 50, legendSpecGap: 25, subtitleGap: 20 };
+// Style defaults live in exactly ONE place (duplication audit #2):
+// canonicalizeState fills missing style fields from STYLE_DEFAULTS,
+// and codec.js pack/unpack elide and restore against the same values,
+// so a default can never drift between the state, the JSON and links.
+export const STYLE_DEFAULTS = {
+  chipW: 150, chipH: 50,
+  leadColor: "Silver", pkgColor: "Black", markingColor: "Auto",
+  titleFs: 100, subtitleFs: 42, blockFs: 36, specFs: 36,
+  fonts: { title: "Sans", subtitle: "Sans", block: "Mono", spec: "Sans", silk: "Mono" },
+};
+// Only the first six spacing keys ride in the share-link tuple
+// (subtitleGap, the seventh, rides in the style extension slot) —
+// named once here; codec pack and unpack both use it.
+export const LINK_SPACING_KEYS = SPACING_KEYS.slice(0, 6);
 export const CUSTOM_PKG_TYPES = ["SOIC", "DIP", "QFN", "SOT", "QFP", "HDR", "IMG"];
 // Pin header/socket presets by pitch: square post (head), socket slot
 // opening, strip width per row, heights. Since the 2026-12-23
@@ -179,7 +193,7 @@ export function canonicalizeState(input) {
     return v;
   };
   const fontsIn = isObj(st.fonts) ? st.fonts : {};
-  const fonts = { title: "Sans", subtitle: "Sans", block: "Mono", spec: "Sans", silk: "Mono" };
+  const fonts = { ...STYLE_DEFAULTS.fonts };
   for (const k of FONT_KEYS) {
     if (fontsIn[k] == null) continue;
     if (typeof fontsIn[k] !== "string" || !fontsIn[k]) errs.push(`Font "${k}" must be a font name.`);
@@ -213,20 +227,20 @@ export function canonicalizeState(input) {
       st.chartTheme < 0 || st.chartTheme >= THEMES.length))
     errs.push(`Unsupported chart theme ${st.chartTheme}. Use 0-${THEMES.length - 1} (${THEMES.map(t => t.name).join(", ")}).`);
   const style = {
-    chipW: num(st.chipW, "chipW", 150, { exclusive: true }),
-    chipH: num(st.chipH, "chipH", 50, { exclusive: true }),
-    leadColor: st.leadColor || "Silver",
-    pkgColor: st.pkgColor || "Black",
-    markingColor: st.markingColor || "Auto",
+    chipW: num(st.chipW, "chipW", STYLE_DEFAULTS.chipW, { exclusive: true }),
+    chipH: num(st.chipH, "chipH", STYLE_DEFAULTS.chipH, { exclusive: true }),
+    leadColor: st.leadColor || STYLE_DEFAULTS.leadColor,
+    pkgColor: st.pkgColor || STYLE_DEFAULTS.pkgColor,
+    markingColor: st.markingColor || STYLE_DEFAULTS.markingColor,
     // Silkscreen direction default is per family (datasheet audit):
     // DIP notch-top text horizontal (0), others 90 CW (pin 1 top-left).
     silkRot: ((num(st.silkRot, "silkRot",
       (input.pkgCustom?.type === "DIP" || /^DIP/.test(input.pkg || "")) ? 0 : 90,
       { min: -Infinity }) % 360) + 360) % 360,
-    titleFs: num(st.titleFs, "titleFs", 100, { exclusive: true }),
-    subtitleFs: num(st.subtitleFs, "subtitleFs", 42, { exclusive: true }),
-    blockFs: num(st.blockFs, "blockFs", 36, { exclusive: true }),
-    specFs: num(st.specFs, "specFs", 36, { exclusive: true }),
+    titleFs: num(st.titleFs, "titleFs", STYLE_DEFAULTS.titleFs, { exclusive: true }),
+    subtitleFs: num(st.subtitleFs, "subtitleFs", STYLE_DEFAULTS.subtitleFs, { exclusive: true }),
+    blockFs: num(st.blockFs, "blockFs", STYLE_DEFAULTS.blockFs, { exclusive: true }),
+    specFs: num(st.specFs, "specFs", STYLE_DEFAULTS.specFs, { exclusive: true }),
     silkFs: st.silkFs == null ? undefined : num(st.silkFs, "silkFs", undefined, { exclusive: true }),
     fonts, bold, italic,
     footPos: st.footPos || "left",
@@ -827,8 +841,9 @@ export function migrateLegacyState(old) {
   const st = isObj(s.style) ? s.style : {};
   if (Array.isArray(st.spacing)) {
     const a = st.spacing;
-    st.spacing = { top: a[0] ?? 50, bottom: a[2] ?? 50, side: a[3] ?? 50,
-      titleGap: a[4] ?? 50, footerGap: a[5] ?? 50, legendSpecGap: a[6] ?? 25 };
+    st.spacing = { top: a[0] ?? DEFAULT_SPACING.top, bottom: a[2] ?? DEFAULT_SPACING.bottom,
+      side: a[3] ?? DEFAULT_SPACING.side, titleGap: a[4] ?? DEFAULT_SPACING.titleGap,
+      footerGap: a[5] ?? DEFAULT_SPACING.footerGap, legendSpecGap: a[6] ?? DEFAULT_SPACING.legendSpecGap };
   }
   if (st.blockFont && !st.fonts?.block) st.fonts = { ...(st.fonts || {}), block: st.blockFont };
   delete st.blockFont; delete st.showPkgName;
