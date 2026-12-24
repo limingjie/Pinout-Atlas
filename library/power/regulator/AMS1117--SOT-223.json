@@ -1,0 +1,175 @@
+{
+  "format": "pinout-atlas",
+  "version": 1,
+  "meta": {
+    "author": "",
+    "source": "http://www.advanced-monolithic.com/pdf/ds1117.pdf",
+    "license": "CC0-1.0",
+    "notes": "",
+    "family": "regulator",
+    "layer": "Community",
+    "vendor": "generic"
+  },
+  "part": "AMS1117",
+  "subtitle": "Low-Dropout Regulator",
+  "pkg": "SOT-223",
+  "pkgCustom": null,
+  "marking": [
+    "AMS1117"
+  ],
+  "logo": "",
+  "spec": "1A low-dropout regulator / Fixed + adjustable versions / Tab = VOUT",
+  "view": "full",
+  "ep": false,
+  "display": {
+    "footprint": true,
+    "legend": true,
+    "spec": true,
+    "pinBands": true,
+    "showBadges": true,
+    "pinNums": "shown",
+    "keepRatio": true
+  },
+  "style": {
+    "chipW": 150,
+    "chipH": 50,
+    "leadColor": "Silver",
+    "pkgColor": "Black",
+    "markingColor": "Auto",
+    "silkRot": 90,
+    "fonts": {
+      "title": "Sans",
+      "subtitle": "Sans",
+      "block": "Mono",
+      "spec": "Sans",
+      "silk": "Mono"
+    },
+    "fontSizes": {
+      "title": 100,
+      "subtitle": 42,
+      "block": 36,
+      "spec": 36,
+      "silk": null
+    },
+    "bold": {
+      "title": true,
+      "subtitle": false,
+      "block": true,
+      "spec": true,
+      "silk": false
+    },
+    "italic": {
+      "title": false,
+      "subtitle": false,
+      "block": false,
+      "spec": false,
+      "silk": false
+    },
+    "footPos": "left",
+    "legendPos": "centre",
+    "footW": null,
+    "spacing": {
+      "top": 50,
+      "bottom": 50,
+      "side": 50,
+      "titleGap": 50,
+      "footerGap": 50,
+      "legendSpecGap": 25,
+      "subtitleGap": 20
+    },
+    "chartTheme": 0
+  },
+  "sets": [
+    {
+      "name": "Power",
+      "bg": "#ff0000",
+      "fg": "#ffffff"
+    },
+    {
+      "name": "Ground",
+      "bg": "#424242",
+      "fg": "#ffffff"
+    },
+    {
+      "name": "Input",
+      "bg": "#607d8b",
+      "fg": "#ffffff"
+    },
+    {
+      "name": "Output",
+      "bg": "#37474f",
+      "fg": "#ffffff"
+    },
+    {
+      "name": "Analog",
+      "bg": "#7e57c2",
+      "fg": "#ffffff"
+    },
+    {
+      "name": "Default",
+      "bg": "#78909c",
+      "fg": "#ffffff"
+    }
+  ],
+  "pins": [
+    {
+      "n": 1,
+      "rows": [
+        [
+          {
+            "label": "ADJ/GND",
+            "cat": "Analog"
+          }
+        ]
+      ]
+    },
+    {
+      "n": 2,
+      "rows": [
+        [
+          {
+            "badge": "P",
+            "cat": "Power"
+          },
+          {
+            "label": "VOUT",
+            "cat": "Power"
+          }
+        ]
+      ]
+    },
+    {
+      "n": 3,
+      "rows": [
+        [
+          {
+            "badge": "P",
+            "cat": "Power"
+          },
+          {
+            "label": "VIN",
+            "cat": "Power"
+          }
+        ]
+      ]
+    },
+    {
+      "n": 4,
+      "rows": [
+        [
+          {
+            "badge": "P",
+            "cat": "Power"
+          },
+          {
+            "label": "VOUT",
+            "cat": "Power"
+          },
+          {
+            "comment": "Tab"
+          }
+        ]
+      ]
+    }
+  ]
+}

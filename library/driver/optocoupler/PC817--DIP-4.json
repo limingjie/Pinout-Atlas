@@ -1,0 +1,150 @@
+{
+  "format": "pinout-atlas",
+  "version": 1,
+  "meta": {
+    "author": "",
+    "source": "https://global.sharp/products/device/lineup/data/pdf/datasheet/pc817xnnsz_e.pdf",
+    "license": "CC0-1.0",
+    "notes": "",
+    "family": "optocoupler",
+    "layer": "Community",
+    "vendor": "generic"
+  },
+  "part": "PC817",
+  "subtitle": "Phototransistor Optocoupler",
+  "pkg": "DIP-4",
+  "pkgCustom": null,
+  "marking": [
+    "PC817"
+  ],
+  "logo": "",
+  "spec": "Single-channel photocoupler / 5kV isolation / Phototransistor output",
+  "view": "full",
+  "ep": false,
+  "display": {
+    "footprint": true,
+    "legend": true,
+    "spec": true,
+    "pinBands": true,
+    "showBadges": true,
+    "pinNums": "shown",
+    "keepRatio": true
+  },
+  "style": {
+    "chipW": 150,
+    "chipH": 50,
+    "leadColor": "Silver",
+    "pkgColor": "Black",
+    "markingColor": "Auto",
+    "silkRot": 0,
+    "fonts": {
+      "title": "Sans",
+      "subtitle": "Sans",
+      "block": "Mono",
+      "spec": "Sans",
+      "silk": "Mono"
+    },
+    "fontSizes": {
+      "title": 100,
+      "subtitle": 42,
+      "block": 36,
+      "spec": 36,
+      "silk": null
+    },
+    "bold": {
+      "title": true,
+      "subtitle": false,
+      "block": true,
+      "spec": true,
+      "silk": false
+    },
+    "italic": {
+      "title": false,
+      "subtitle": false,
+      "block": false,
+      "spec": false,
+      "silk": false
+    },
+    "footPos": "left",
+    "legendPos": "centre",
+    "footW": null,
+    "spacing": {
+      "top": 50,
+      "bottom": 50,
+      "side": 50,
+      "titleGap": 50,
+      "footerGap": 50,
+      "legendSpecGap": 25,
+      "subtitleGap": 20
+    },
+    "chartTheme": 0
+  },
+  "sets": [
+    {
+      "name": "Power",
+      "bg": "#ff0000",
+      "fg": "#ffffff"
+    },
+    {
+      "name": "Ground",
+      "bg": "#424242",
+      "fg": "#ffffff"
+    },
+    {
+      "name": "Input",
+      "bg": "#607d8b",
+      "fg": "#ffffff"
+    },
+    {
+      "name": "Output",
+      "bg": "#37474f",
+      "fg": "#ffffff"
+    }
+  ],
+  "pins": [
+    {
+      "n": 1,
+      "rows": [
+        [
+          {
+            "label": "ANODE",
+            "cat": "Input"
+          }
+        ]
+      ]
+    },
+    {
+      "n": 2,
+      "rows": [
+        [
+          {
+            "label": "CATHODE",
+            "cat": "Input"
+          }
+        ]
+      ]
+    },
+    {
+      "n": 3,
+      "rows": [
+        [
+          {
+            "label": "EMITTER",
+            "cat": "Output"
+          }
+        ]
+      ]
+    },
+    {
+      "n": 4,
+      "rows": [
+        [
+          {
+            "label": "COLLECTOR",
+            "cat": "Output"
+          }
+        ]
+      ]
+    }
+  ]
+}

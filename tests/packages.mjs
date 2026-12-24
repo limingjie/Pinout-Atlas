@@ -26,7 +26,7 @@ await test("library index matches files, sorted, part/pkg/meta agree", () => {
     assert.equal(CATALOGUE[i].meta.family, c.family, c.url + " family");
     assert.equal(CATALOGUE[i].meta.layer, c.layer, c.url + " layer");
     assert.equal(c.url.split("/")[1], c.category, c.url + " category is first folder");
-    assert(["mcu", "logic", "analog", "board", "connector"].includes(c.category),
+    assert(["mcu", "logic", "analog", "board", "connector", "driver", "interface", "power", "memory"].includes(c.category),
       c.url + " category on the frozen list");
   });
 });
@@ -69,7 +69,7 @@ await test("blankPart SOP-16: + New blank start (no sample content)", () => {
 });
 
 await test("packages have sane metadata", () => {
-  assert.equal(PACKAGES.length, 70, "70 packages (LQFP/TQFP added 2026-12-22)");
+  assert.equal(PACKAGES.length, 75, "75 packages (DIP-4, SOP-16W, SOT-23-8, TO-220-3, TO-92-3 added 2026-12-24)");
   const ssop36 = pkgById("SSOP-36");
   assert.equal(ssop36.pins, 36); assert.equal(ssop36.body, "7.6 × 10.3 mm");
   assert.equal(ssop36.pitch, "0.5 mm"); assert.equal(ssop36.span, "10.4 mm");
@@ -264,7 +264,7 @@ await test("bundle: LQFP/TQFP, custom defaults (Auto removed), SEO library layer
   (function walk(d){ for (const e of fs.readdirSync(d,{withFileTypes:true}))
     e.isDirectory() ? walk(new URL(e.name+"/",d)) :
       e.name.endsWith(".json") && e.name !== "index.json" && lib.push(new URL(e.name,d)); })(new URL("../library/",import.meta.url));
-  assert.equal(lib.length, 61, "61 curated library files");
+  assert.equal(lib.length, 93, "93 curated library files");
   assert(build.includes("collectEntries") && build.includes('"library"') &&
     !build.includes('"examples"'), "build copies library only, entries carry category");
   assert(js.includes('fetch("library/index.json")') && !js.includes("examples/index.json"),

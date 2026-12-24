@@ -11,6 +11,17 @@
     "spec": "Quad 2-input NAND / 2-6V / 4 gates"
   },
   {
+    "part": "74HC02",
+    "pkg": "DIP-14",
+    "layer": "Community",
+    "vendor": "generic",
+    "family": "74xx",
+    "category": "logic",
+    "url": "library/logic/74xx/74HC02--DIP-14.json",
+    "page": "part/74HC02/",
+    "spec": "Quad 2-input NOR / 2-6V / 4 gates"
+  },
+  {
     "part": "74HC04",
     "pkg": "DIP-14",
     "layer": "Community",
@@ -44,6 +55,17 @@
     "spec": "Hex Schmitt inverter / 2-6V / 6 gates"
   },
   {
+    "part": "74HC27",
+    "pkg": "DIP-14",
+    "layer": "Community",
+    "vendor": "generic",
+    "family": "74xx",
+    "category": "logic",
+    "url": "library/logic/74xx/74HC27--DIP-14.json",
+    "page": "part/74HC27/",
+    "spec": "Triple 3-input NOR / 2-6V / 3 gates"
+  },
+  {
     "part": "74HC32",
     "pkg": "DIP-14",
     "layer": "Community",
@@ -66,6 +88,17 @@
     "spec": "Dual D flip-flop / Preset + Clear / 2-6V"
   },
   {
+    "part": "74HC85",
+    "pkg": "DIP-16",
+    "layer": "Community",
+    "vendor": "generic",
+    "family": "74xx",
+    "category": "logic",
+    "url": "library/logic/74xx/74HC85--DIP-16.json",
+    "page": "part/74HC85/",
+    "spec": "4-bit magnitude comparator / 2-6V"
+  },
+  {
     "part": "74HC86",
     "pkg": "DIP-14",
     "layer": "Community",
@@ -77,6 +110,17 @@
     "spec": "Quad 2-input XOR / 2-6V / 4 gates"
   },
   {
+    "part": "74HC125",
+    "pkg": "DIP-14",
+    "layer": "Community",
+    "vendor": "generic",
+    "family": "74xx",
+    "category": "logic",
+    "url": "library/logic/74xx/74HC125--DIP-14.json",
+    "page": "part/74HC125/",
+    "spec": "Quad bus buffer / 3-state outputs / 2-6V"
+  },
+  {
     "part": "74HC138",
     "pkg": "DIP-16",
     "layer": "Community",
@@ -86,6 +130,28 @@
     "url": "library/logic/74xx/74HC138--DIP-16.json",
     "page": "part/74HC138/",
     "spec": "3-to-8 line decoder / Demultiplexer / 2-6V"
+  },
+  {
+    "part": "74HC157",
+    "pkg": "DIP-16",
+    "layer": "Community",
+    "vendor": "generic",
+    "family": "74xx",
+    "category": "logic",
+    "url": "library/logic/74xx/74HC157--DIP-16.json",
+    "page": "part/74HC157/",
+    "spec": "Quad 2-input multiplexer / 2-6V"
+  },
+  {
+    "part": "74HC161",
+    "pkg": "DIP-16",
+    "layer": "Community",
+    "vendor": "generic",
+    "family": "74xx",
+    "category": "logic",
+    "url": "library/logic/74xx/74HC161--DIP-16.json",
+    "page": "part/74HC161/",
+    "spec": "4-bit synchronous binary counter / Presettable / 2-6V"
   },
   {
     "part": "74HC164",
@@ -132,6 +198,28 @@
     "spec": "Octal D flip-flop / Clear / 2-6V"
   },
   {
+    "part": "74HC373",
+    "pkg": "DIP-20",
+    "layer": "Community",
+    "vendor": "generic",
+    "family": "74xx",
+    "category": "logic",
+    "url": "library/logic/74xx/74HC373--DIP-20.json",
+    "page": "part/74HC373/",
+    "spec": "Octal transparent latch / 3-state outputs / 2-6V"
+  },
+  {
+    "part": "74HC374",
+    "pkg": "DIP-20",
+    "layer": "Community",
+    "vendor": "generic",
+    "family": "74xx",
+    "category": "logic",
+    "url": "library/logic/74xx/74HC374--DIP-20.json",
+    "page": "part/74HC374/",
+    "spec": "Octal D flip-flop / 3-state outputs / 2-6V"
+  },
+  {
     "part": "74HC393",
     "pkg": "DIP-14",
     "layer": "Community",
@@ -154,6 +242,39 @@
     "spec": "8-bit serial-in parallel-out / 3-state outputs / 2-6V"
   },
   {
+    "part": "7805",
+    "pkg": "TO-220-3",
+    "layer": "Community",
+    "vendor": "generic",
+    "family": "regulator",
+    "category": "power",
+    "url": "library/power/regulator/7805--TO-220-3.json",
+    "page": "part/7805/",
+    "spec": "Fixed 5V / 1.5A linear regulator / Tab = GND"
+  },
+  {
+    "part": "ADS1115",
+    "pkg": "MSOP-10",
+    "layer": "Community",
+    "vendor": "generic",
+    "family": "adc",
+    "category": "analog",
+    "url": "library/analog/adc/ADS1115--MSOP-10.json",
+    "page": "part/ADS1115/",
+    "spec": "16-bit delta-sigma ADC / 4 channels / I2C / PGA"
+  },
+  {
+    "part": "AMS1117",
+    "pkg": "SOT-223",
+    "layer": "Community",
+    "vendor": "generic",
+    "family": "regulator",
+    "category": "power",
+    "url": "library/power/regulator/AMS1117--SOT-223.json",
+    "page": "part/AMS1117/",
+    "spec": "1A low-dropout regulator / Fixed + adjustable versions / Tab = VOUT"
+  },
+  {
     "part": "Arduino Uno",
     "pkg": "Custom",
     "layer": "Community",
@@ -163,6 +284,17 @@
     "url": "library/board/arduino/Arduino-Uno--Custom.json",
     "page": "part/Arduino-Uno/",
     "spec": "ATmega328P / Digital + Power + Analog headers / Photo: user-supplied"
+  },
+  {
+    "part": "AT24C256",
+    "pkg": "DIP-8",
+    "layer": "Community",
+    "vendor": "microchip",
+    "family": "eeprom",
+    "category": "memory",
+    "url": "library/memory/eeprom/AT24C256--DIP-8.json",
+    "page": "part/AT24C256/",
+    "spec": "256Kbit (32K x 8) I2C EEPROM / 64-byte page write"
   },
   {
     "part": "AT89S52",
@@ -242,6 +374,17 @@
     "spec": "Decade counter / 10 decoded outputs / 3-18V"
   },
   {
+    "part": "CD4021",
+    "pkg": "DIP-16",
+    "layer": "Community",
+    "vendor": "generic",
+    "family": "cd4000",
+    "category": "logic",
+    "url": "library/logic/cd4000/CD4021--DIP-16.json",
+    "page": "part/CD4021/",
+    "spec": "8-bit static shift register / Parallel-in serial-out / 3-18V"
+  },
+  {
     "part": "CD4027",
     "pkg": "DIP-16",
     "layer": "Community",
@@ -262,6 +405,17 @@
     "url": "library/logic/cd4000/CD4040--DIP-16.json",
     "page": "part/CD4040/",
     "spec": "12-stage binary ripple counter / 3-18V"
+  },
+  {
+    "part": "CD4046",
+    "pkg": "DIP-16",
+    "layer": "Community",
+    "vendor": "generic",
+    "family": "cd4000",
+    "category": "logic",
+    "url": "library/logic/cd4000/CD4046--DIP-16.json",
+    "page": "part/CD4046/",
+    "spec": "Micropower phase-locked loop / VCO / 3-18V"
   },
   {
     "part": "CD4049",
@@ -286,6 +440,17 @@
     "spec": "Single 8-channel analog mux / 3-18V"
   },
   {
+    "part": "CD4060",
+    "pkg": "DIP-16",
+    "layer": "Community",
+    "vendor": "generic",
+    "family": "cd4000",
+    "category": "logic",
+    "url": "library/logic/cd4000/CD4060--DIP-16.json",
+    "page": "part/CD4060/",
+    "spec": "14-stage ripple counter / Oscillator / 3-18V"
+  },
+  {
     "part": "CD4066",
     "pkg": "DIP-14",
     "layer": "Community",
@@ -306,6 +471,17 @@
     "url": "library/logic/cd4000/CD4069--DIP-14.json",
     "page": "part/CD4069/",
     "spec": "Hex inverter / 3-18V / 6 gates"
+  },
+  {
+    "part": "CD4070",
+    "pkg": "DIP-14",
+    "layer": "Community",
+    "vendor": "generic",
+    "family": "cd4000",
+    "category": "logic",
+    "url": "library/logic/cd4000/CD4070--DIP-14.json",
+    "page": "part/CD4070/",
+    "spec": "Quad 2-input XOR / 3-18V / 4 gates"
   },
   {
     "part": "CD4071",
@@ -339,6 +515,28 @@
     "url": "library/logic/cd4000/CD4093--DIP-14.json",
     "page": "part/CD4093/",
     "spec": "Quad 2-input NAND / Schmitt-trigger inputs / 3-18V"
+  },
+  {
+    "part": "CD4094",
+    "pkg": "DIP-16",
+    "layer": "Community",
+    "vendor": "generic",
+    "family": "cd4000",
+    "category": "logic",
+    "url": "library/logic/cd4000/CD4094--DIP-16.json",
+    "page": "part/CD4094/",
+    "spec": "8-bit shift-and-store register / 3-state outputs / 3-18V"
+  },
+  {
+    "part": "CD4511",
+    "pkg": "DIP-16",
+    "layer": "Community",
+    "vendor": "generic",
+    "family": "cd4000",
+    "category": "logic",
+    "url": "library/logic/cd4000/CD4511--DIP-16.json",
+    "page": "part/CD4511/",
+    "spec": "BCD to 7-segment latch/decoder/driver / 3-18V"
   },
   {
     "part": "CD40106",
@@ -383,6 +581,28 @@
     "url": "library/mcu/ch32v003/CH32V003J4M6--SOP-8.json",
     "page": "part/CH32V003J4M6/",
     "spec": "32-bit RISC-V 48MHz / 16kB Flash / 2kB SRAM / SWIO / ADC / OPAMP / USART / I2C / SPI"
+  },
+  {
+    "part": "CH340C",
+    "pkg": "SOP-16",
+    "layer": "Community",
+    "vendor": "wch",
+    "family": "usb-uart",
+    "category": "interface",
+    "url": "library/interface/usb-uart/CH340C--SOP-16.json",
+    "page": "part/CH340C/",
+    "spec": "USB to serial UART / Full modem signals / Built-in clock, no crystal"
+  },
+  {
+    "part": "CH340G",
+    "pkg": "SOP-16",
+    "layer": "Community",
+    "vendor": "wch",
+    "family": "usb-uart",
+    "category": "interface",
+    "url": "library/interface/usb-uart/CH340G--SOP-16.json",
+    "page": "part/CH340G/",
+    "spec": "USB to serial UART / Full modem signals / External crystal"
   },
   {
     "part": "CH552/4E",
@@ -440,6 +660,28 @@
     "spec": "32-bit RISC-V4C 20MHz / BLE 5.4 / 512kB Flash / 26kB SRAM / USB Host & Device SPI / PWM / I2C / UART / ADC / Segment LCD"
   },
   {
+    "part": "CP2102",
+    "pkg": "QFN-28",
+    "layer": "Community",
+    "vendor": "silabs",
+    "family": "usb-uart",
+    "category": "interface",
+    "url": "library/interface/usb-uart/CP2102--QFN-28.json",
+    "page": "part/CP2102/",
+    "spec": "USB 2.0 to UART bridge / Integrated regulator / No crystal needed"
+  },
+  {
+    "part": "DS3231",
+    "pkg": "SOP-16W",
+    "layer": "Community",
+    "vendor": "generic",
+    "family": "rtc",
+    "category": "analog",
+    "url": "library/analog/rtc/DS3231--SOP-16W.json",
+    "page": "part/DS3231/",
+    "spec": "Precision I2C real-time clock / TCXO / Battery backup"
+  },
+  {
     "part": "ESP32-WROOM-32",
     "pkg": "Custom",
     "layer": "Community",
@@ -449,6 +691,39 @@
     "url": "library/board/espressif/ESP32-WROOM-32--Custom.json",
     "page": "part/ESP32-WROOM-32/",
     "spec": "ESP32-D0WD / Wi-Fi + BT/BLE / 4MB Flash / 3.0-3.6V"
+  },
+  {
+    "part": "INA219",
+    "pkg": "SOT-23-8",
+    "layer": "Community",
+    "vendor": "generic",
+    "family": "sense",
+    "category": "analog",
+    "url": "library/analog/sense/INA219--SOT-23-8.json",
+    "page": "part/INA219/",
+    "spec": "Bidirectional current/power monitor / I2C / High-side sensing"
+  },
+  {
+    "part": "L293D",
+    "pkg": "DIP-16",
+    "layer": "Community",
+    "vendor": "generic",
+    "family": "motor",
+    "category": "driver",
+    "url": "library/driver/motor/L293D--DIP-16.json",
+    "page": "part/L293D/",
+    "spec": "Quadruple half-H driver / 600mA per channel / Internal clamp diodes"
+  },
+  {
+    "part": "LM317",
+    "pkg": "TO-220-3",
+    "layer": "Community",
+    "vendor": "generic",
+    "family": "regulator",
+    "category": "power",
+    "url": "library/power/regulator/LM317--TO-220-3.json",
+    "page": "part/LM317/",
+    "spec": "Adjustable 1.25-37V / 1.5A linear regulator / Tab = OUTPUT"
   },
   {
     "part": "LM324",
@@ -517,6 +792,39 @@
     "spec": "Operational amplifier / ±5-±18V / DIP-8"
   },
   {
+    "part": "MAX232",
+    "pkg": "DIP-16",
+    "layer": "Community",
+    "vendor": "generic",
+    "family": "rs232",
+    "category": "interface",
+    "url": "library/interface/rs232/MAX232--DIP-16.json",
+    "page": "part/MAX232/",
+    "spec": "Dual RS-232 driver/receiver / Single 5V supply / Charge-pump caps"
+  },
+  {
+    "part": "MAX485",
+    "pkg": "DIP-8",
+    "layer": "Community",
+    "vendor": "generic",
+    "family": "rs485",
+    "category": "interface",
+    "url": "library/interface/rs485/MAX485--DIP-8.json",
+    "page": "part/MAX485/",
+    "spec": "Low-power RS-485/RS-422 transceiver / 2.5Mbps / Single 5V supply"
+  },
+  {
+    "part": "MAX7219",
+    "pkg": "DIP-24N",
+    "layer": "Community",
+    "vendor": "generic",
+    "family": "display",
+    "category": "driver",
+    "url": "library/driver/display/MAX7219--DIP-24N.json",
+    "page": "part/MAX7219/",
+    "spec": "8-digit LED display driver / SPI interface / 7-segment + matrix"
+  },
+  {
     "part": "Micro-B Receptacle (USB 2.0)",
     "pkg": "Custom",
     "layer": "Community",
@@ -559,6 +867,28 @@
     "url": "library/analog/timer/NE555--DIP-8.json",
     "page": "part/NE555/",
     "spec": "Precision timer / Astable & monostable / 4.5-16V"
+  },
+  {
+    "part": "PC817",
+    "pkg": "DIP-4",
+    "layer": "Community",
+    "vendor": "generic",
+    "family": "optocoupler",
+    "category": "driver",
+    "url": "library/driver/optocoupler/PC817--DIP-4.json",
+    "page": "part/PC817/",
+    "spec": "Single-channel photocoupler / 5kV isolation / Phototransistor output"
+  },
+  {
+    "part": "PCF8574",
+    "pkg": "DIP-16",
+    "layer": "Community",
+    "vendor": "generic",
+    "family": "i2c",
+    "category": "interface",
+    "url": "library/interface/i2c/PCF8574--DIP-16.json",
+    "page": "part/PCF8574/",
+    "spec": "8-bit I2C I/O expander / Interrupt output / 3 address pins"
   },
   {
     "part": "PIC16F84A",
@@ -614,6 +944,28 @@
     "url": "library/analog/opamp/TL072--DIP-8.json",
     "page": "part/TL072/",
     "spec": "Dual JFET-input operational amplifier / ±5-±15V / DIP-8"
+  },
+  {
+    "part": "TL431",
+    "pkg": "TO-92-3",
+    "layer": "Community",
+    "vendor": "generic",
+    "family": "reference",
+    "category": "power",
+    "url": "library/power/reference/TL431--TO-92-3.json",
+    "page": "part/TL431/",
+    "spec": "Precision programmable shunt reference / 2.5V / 1-100mA"
+  },
+  {
+    "part": "ULN2003A",
+    "pkg": "DIP-16",
+    "layer": "Community",
+    "vendor": "generic",
+    "family": "darlington",
+    "category": "driver",
+    "url": "library/driver/darlington/ULN2003A--DIP-16.json",
+    "page": "part/ULN2003A/",
+    "spec": "7-channel Darlington sink driver / 500mA per channel / Freewheeling diodes"
   },
   {
     "part": "USB-A Receptacle (USB 2.0)",
