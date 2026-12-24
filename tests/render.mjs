@@ -2954,6 +2954,48 @@ await test("canvas composition: composed rows fit the crop in every combination 
   check(shot(false, true, "shown"), "74HC00 HDR1x8 footprint+legend");
   check(shot(true, true, "hidden"), "74HC00 HDR1x8 all-on numbers hidden");
   check(shot(false, false, "hidden"), "74HC00 HDR1x8 footprint only");
+
+  // Second pass (Mingjie 2026-12-24 09:38, "Canvas not completely
+  // fixed"): LM358 data on the same 1x8 header — footprint, legend
+  // and spec all on, the spec line clipped at the crop's right
+  // edge in his screenshot. That screenshot was taken on the
+  // tree-reverted build (see the decisions entry); on the restored
+  // tree the state is pinned here so the gate, not a screenshot,
+  // catches any return. Two blind spots of the first sweep are
+  // closed with it: its header states all carried 74HC00's
+  // 34-char spec (LM358's is 42), and no state varied the footer
+  // arrangement — every library file stores legendPos centre /
+  // footPos left, so the other five beside arrangements (legend
+  // left/right, footprint right) were never exercised.
+  const lmShot = (opts = {}) => {
+    const s = structuredClone(byPart("LM358"));
+    s.pkg = "Custom";
+    s.pkgCustom = { pins: 8, bodyW: 2.54, bodyL: 20.32, span: 2.54,
+      pitch: 2.54, lead: 0.64, type: "HDR", auto: [],
+      header: { rows: 1, positions: 8, pitch: 2.54, kind: "header",
+        numbering: "sequential", head: 0.64, slot: 0.7, stripW: 2.54,
+        stripH: 2.5, post: 6, socketH: 8.5, rowSpacing: 2.54, pin1: true } };
+    const st = canonicalizeState(s);
+    st.showFootprint = opts.foot !== false;
+    st.showLegend = opts.legend !== false;
+    st.style.showSpec = opts.spec !== false;
+    st.pinNums = "shown";
+    if (opts.legendPos) st.style.legendPos = opts.legendPos;
+    if (opts.footPos) st.style.footPos = opts.footPos;
+    if (opts.specFs) st.style.specFs = opts.specFs;
+    return st;
+  };
+  check(lmShot(), "LM358 HDR1x8 all on (09:38 screenshot state)");
+  check(lmShot({ legendPos: "left" }), "LM358 HDR1x8 legend left");
+  check(lmShot({ legendPos: "right" }), "LM358 HDR1x8 legend right");
+  check(lmShot({ footPos: "right" }), "LM358 HDR1x8 footprint right");
+  check(lmShot({ legendPos: "right", footPos: "right" }),
+    "LM358 HDR1x8 legend+footprint right");
+  check(lmShot({ legendPos: "left", footPos: "right" }),
+    "LM358 HDR1x8 legend left, footprint right");
+  check(lmShot({ legend: false }), "LM358 HDR1x8 spec+footprint, no legend");
+  check(lmShot({ foot: false }), "LM358 HDR1x8 spec+legend, no footprint");
+  check(lmShot({ specFs: 90 }), "LM358 HDR1x8 user-raised spec size");
 });
 
 
