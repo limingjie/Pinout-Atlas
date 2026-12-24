@@ -801,20 +801,27 @@ button.tog:disabled{opacity:.45;cursor:not-allowed}
 .tog .sw::after{content:"";position:absolute;top:2px;left:14px;width:12px;height:12px;border-radius:50%;background:var(--card);transition:left .15s}
 .tog[aria-checked="false"] .sw{background:#b9c2ca}
 .tog[aria-checked="false"] .sw::after{left:2px}
-.tog .cap{position:absolute;right:34px;top:50%;transform:translateY(-50%);font-size:11px;font-weight:700;color:#245;white-space:nowrap}
 .lsec.hiddenSec{background:var(--hover)!important;color:var(--muted);outline:2px dashed var(--line);outline-offset:-2px}
 .sizeRow.disabled{opacity:.45}
 .layoutChart.narrow button.tog{right:4px}
 .layoutChart.narrow .pkgSec button.tog{right:auto}
-.layoutChart.narrow .tog .cap{display:none}
-/* Pin Numbers switch (2026-12-24): the Pinout block's second
-   switch, mirrored to the block's left edge — Pin Bands keeps the
-   right — with its cap on the switch's outer side, like the
-   Bands cap on its side. Same button.tog construction as every
-   other Layout switch; only the placement mirrors. */
-#pinoutSec button.tog[data-show="pinNums"]{right:auto;left:8px}
-#pinoutSec button.tog[data-show="pinNums"] .cap{right:auto;left:34px}
-.layoutChart.narrow #pinoutSec button.tog[data-show="pinNums"]{left:4px}
+.layoutChart.narrow #pinoutSec .capTxt{display:none}
+/* Pinout block (2026-12-24, Mingjie 09:18): the "Pinout" label is a
+   left rail, vertically centred; the block's own switches sit in
+   TWO columns on the right with full, clear labels — Show Numbers /
+   Show Pin Bands today; Keep Body Ratio joins the same grid as its
+   third cell. The switches leave the absolute bar placement of the
+   other Layout blocks: static flex items inside their grid cell,
+   label on the left, switch at the cell's right edge, so the two
+   switch columns align. Same button.tog construction and wiring;
+   only the placement and the label wording change. */
+#pinoutSec{display:flex;align-items:center;gap:12px}
+#pinoutSec .lsecLabel{text-align:left}
+#pinoutSec .pinTogs{flex:1 1 auto;min-width:0;display:grid;
+  grid-template-columns:1fr 1fr;gap:3px 16px}
+#pinoutSec button.tog{position:static;transform:none;width:auto!important;
+  height:auto!important;justify-content:space-between;z-index:auto;padding:1px 0}
+#pinoutSec .capTxt{font-size:11px;color:#245}
 button:disabled,input:disabled{cursor:not-allowed}
 .sharedRow button:disabled{opacity:.35}
 

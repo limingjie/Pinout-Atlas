@@ -121,7 +121,7 @@ export function syncLayoutChart() {
       ["specSec", shown.spec]]) {
     const el = $(id); if (el) syncCtl(el, { on: !on, cls: "hiddenSec" });
   }
-  // Pinout block never greys: its switch is Pin Bands only, no bands bg.
+  // Pinout block never greys: its switches have no block bg of their own.
   if (mv) syncCtl(mv, { disabled: !shown.pkg });
   const sizeRow = $("sizeRow");
   if (sizeRow) { syncCtl(sizeRow, { on: !shown.pkg, cls: "disabled" });

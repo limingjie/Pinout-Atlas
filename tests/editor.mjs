@@ -2136,15 +2136,25 @@ await test("pin numbers: one Layout toggle, the segmented control is gone (Mingj
   // The four-style segmented control (shipped 2026-12-23 as
   // bb75c13) is replaced by ONE show/hide switch in the Layout
   // diagram, in the same .tog construction as Package / Legend /
-  // Spec / Pin Bands: the Pinout block's second switch, cap
-  // "Numbers", mirrored to the block's left edge.
+  // Spec / Pin Bands. Since Mingjie 2026-12-24 09:18 the Pinout
+  // block is a label rail + two-column toggle grid: "Pinout" at
+  // the left, vertically centred; its own switches on the right
+  // with full labels — "Show Numbers" / "Show Pin Bands" (Keep
+  // Body Ratio joins the same grid when it lands).
   assert(!html.includes("pinNumsSeg") && !html.includes("data-pin-nums"),
     "segmented pin-numbers control removed from the Display section");
   assert(!css.includes(".pinNumsSeg"), "pinNumsSeg CSS rule removed");
-  assert(html.includes('<button type="button" class="tog" data-show="pinNums" role="switch" aria-checked="true" aria-label="Show/Hide Pin Numbers"><span class="cap">Numbers</span><span class="sw"></span></button>'),
-    "Layout Pinout block carries the Pin Numbers switch");
-  assert(css.includes('#pinoutSec button.tog[data-show="pinNums"]{right:auto;left:8px}'),
-    "Pin Numbers switch mirrors to the Pinout block's left edge");
+  assert(html.includes('<button type="button" class="tog" data-show="pinNums" role="switch" aria-checked="true" aria-label="Show/Hide Pin Numbers"><span class="capTxt">Show Numbers</span><span class="sw"></span></button>'),
+    "Layout Pinout block carries the Pin Numbers switch, full label");
+  assert(html.includes('<button type="button" class="tog" data-show="bands" role="switch" aria-checked="true" aria-label="Show/Hide Pin Bands"><span class="capTxt">Show Pin Bands</span><span class="sw"></span></button>'),
+    "Layout Pinout block carries the Pin Bands switch, full label");
+  assert(css.includes('#pinoutSec{display:flex;align-items:center;gap:12px}'),
+    "Pinout block: label rail left, vertically centred");
+  assert(css.includes('grid-template-columns:1fr 1fr'),
+    "Pinout toggles: two columns on the right");
+  assert(!css.includes('#pinoutSec button.tog[data-show="pinNums"]{right:auto;left:8px}') &&
+    !css.includes('.tog .cap{'),
+    "the mirrored bar placement and its .cap construction are gone");
   assert(app.includes('pinNums: [() => state.pinNums !== "hidden",'),
     "SHOW_TOGGLES wires pinNums shown/hidden");
   assert(app.includes('pinNums: state.pinNums !== "hidden" };'),

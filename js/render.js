@@ -1364,74 +1364,15 @@ export function renderSVG(state, opts = {}) {
                                        : (specTotalW + 40) * 6 / 5)
                 : specTotalW) / 2 : 0;
   const pinoutHalf = W/2 - (fn0 - (maxExtent - 1) * PITCH() - 7);
-  // Edge-anchored T/B bands (image/module boards, turned two-side
-  // parts) start at the body's left edge and run right for
-  // lay.len: their reach from the chart centre is len - pkgW/2
-  // (the bottom band shifted left by Pin 0's slot, epSlotB). That
-  // reach is a content width like any other. The symmetric
-  // canvas-widening branch further down cannot supply it: it
-  // shifts the band's origin by the same amount it grows the
-  // content edge, so the overage never closed and a long fanned
-  // band ran past the crop (ESP32 with only Top selected: band
-  // end 2,673 past the content edge; 28,213 out-of-canvas
-  // elements across the three image parts in the combination
-  // sweep). Centred (QFN) bands keep the widening branch —
-  // symmetry works there.
-  let tbReachHalf = 0;
-  if (tbLayout && !isQFN) {
-    if (tbLayout.top)
-      tbReachHalf = Math.max(tbReachHalf, tbLayout.top.len - pkgW / 2);
-    if (tbLayout.bottom)
-      tbReachHalf = Math.max(tbReachHalf,
-        tbLayout.bottom.len - epSlotB - pkgW / 2, pkgW / 2 + epSlotB);
-  }
-  // The brand's floor size is a content width too: the wordmark
-  // shrinks to the width beside the title but never below fs 12,
-  // so the content must always hold title + the 48 gap + the
-  // floor-size brand — a long part name on a narrow pinout
-  // otherwise leaves the brand nowhere to go and it paints over
-  // the title (CH32V003F4P6 No Remapping: 42 units over).
-  const titleWF = String(state.part).length * titleFs * 0.60;
-  const brandHalf = THEME.title.align === "left"
-    ? (titleWF + 48 + brandWidth(12)) / 2
-    : titleWF / 2 + 48 + brandWidth(12);
-  // Flush (one-sided) layouts seat the brand's bound on the CROP
-  // edge, not the content edge, and centre the title on the crop
-  // (crop width = contentHalf + pkgW/2 + 2*sideMargin), so the
-  // brand term takes the flush form there — solving
-  // brandAvail >= brandWidth(12) for contentHalf per bound:
-  // centred title, empty side left (bound = crop edge + 24) or
-  // right (bound = content edge); left-aligned title with the
-  // empty side right (bound = crop right edge - 24). A
-  // left-aligned title with the empty side left keeps the
-  // content-edge bound, so brandHalf already covers it. The
-  // body still packs flush — the growth lands in the content,
-  // on the populated side's edge.
-  let brandHalfFlush = 0;
-  if ((left.length === 0) !== (right.length === 0) &&
-      THEME.id !== "notebook") {
-    const bw12 = brandWidth(12);
-    if (THEME.title.align === "left") {
-      if (left.length !== 0) // empty side is right
-        brandHalfFlush = titleWF + pkgW / 2 - sideMargin + 72 + bw12;
-    } else if (left.length === 0) // empty side is left
-      brandHalfFlush = titleWF + 144 + 2 * bw12 - pkgW / 2 - 2 * sideMargin;
-    else // empty side is right
-      brandHalfFlush = titleWF + 96 + 2 * bw12 - pkgW / 2;
-  }
-  let contentHalf = Math.max(pinoutHalf, titleHalf, specContentNeed,
-    tbReachHalf, brandHalf, brandHalfFlush);
+  let contentHalf = Math.max(pinoutHalf, titleHalf, specContentNeed);
   // One-sided collapse (design v3): a part whose bands sit on ONE
   // side only (a 1-row header on its fixed side, a connector on
   // { right }) reserves the FULL band width on the empty side for
   // symmetry — dead space. Collapse it: shift the whole package +
   // band assembly toward the empty side by half the difference
-  // between the full half-extent and the empty side's real extent.
-  // The content half-extent is NOT shrunk to match: the crop
-  // below is what cuts the empty side. Shrinking it pulled the
-  // populated band's blocks past the content edge by
-  // (extentFull - extentEmpty)/2 - 7 (1x8 header state: blocks
-  // 110 past the content edge, 60 past the crop). Two-sided and
+  // between the full half-extent and the empty side's real extent,
+  // and shrink the content half-extent to match (the title/spec
+  // floors still win when they are wider). Two-sided and
   // four-side layouts never enter this branch.
   const tbEmpty = !bands4 || (!bands4.top.length && !bands4.bottom.length);
   if (tbEmpty && !isQFN && (left.length === 0) !== (right.length === 0)) {
@@ -1447,6 +1388,8 @@ export function renderSVG(state, opts = {}) {
     // and the populated side's stub zone keeps its exact width.
     W += 2 * shX;
     pkgX += shX; bandEndL += shX; badge0 += shX; fn0 += shX;
+    contentHalf = Math.max((extentFull + extentEmpty) / 2,
+      titleHalf, specContentNeed);
   }
   // Width independent of footW (pinout/title/spec only): the Package
   // Size slider max derives from this, so it cannot recede as the
@@ -1510,54 +1453,6 @@ export function renderSVG(state, opts = {}) {
       if (oneSide.emptyLeft) cropLeft = Math.min(cropLeft, oxB - sideMargin);
       else cropRight = Math.max(cropRight, oxB + lay.len + sideMargin);
     }
-    titleCx = (cropLeft + cropRight) / 2;
-  }
-  // Composed-row fit (flush layouts): the crop above packs the
-  // body against the populated side, but the header row (brand +
-  // 48 gap + title) and the footer row (footprint + 40 gap + the
-  // legend/spec block beside it) are composed rows of their own.
-  // When either is wider than the packed crop, the crop grows on
-  // the EMPTY side until the row fits — canvas = widest composed
-  // row, the populated side keeps its exact margin (Mingjie
-  // 2026-12-24: "Canvas width still has problem in some
-  // combinations, check each one and fix" — the 1x8-header
-  // 74HC00 states: spec painted over the footprint, brand over
-  // the title). Footer first: growing the crop can only widen
-  // the header's room, never narrow it.
-  if (cropFlush) {
-    let legendItemsPresent = false;
-    if (state.showLegend !== false) {
-      const cats = new Set();
-      for (const pin of active) for (const ln of linesOf(pin))
-        for (const fn of ln.fns) if (!fn.spacer) cats.add(fn.cat);
-      legendItemsPresent = SETS.some(s => cats.has(s.name) &&
-          s.name !== "Ground" && s.name !== "Reset") ||
-        (view === "full" && active.some(p =>
-          p.rows.flat().some(f => f.kind === "r")));
-    }
-    const besideNeed = Math.max(specLines.length ? specTotalW : 0,
-      legendItemsPresent ? CHIP_W : 0);
-    if (showFoot || besideNeed) {
-      // fw is the value the flush footer block below derives
-      // from the crop width; iterate because the auto width
-      // (cropW/6) grows with the crop.
-      for (let i = 0; i < 6; i++) {
-        const cropW2 = cropRight - cropLeft;
-        const fw = Math.min(
-          Math.max(80, cropW2 - (state.showLegend !== false || specLines.length ? 40 + CHIP_W : 0)),
-          Math.max(80, state.style?.footW || Math.round(cropW2 / 6)));
-        const need = 2 * sideMargin + (showFoot ? fw : 0) +
-          (showFoot && besideNeed ? 40 : 0) + besideNeed;
-        if (need <= cropW2) break;
-        if (oneSide.emptyLeft) cropLeft -= need - cropW2;
-        else cropRight += need - cropW2;
-      }
-    }
-    // The header row needs no growth here: the contentHalf
-    // brand terms (brandHalf / brandHalfFlush above) already
-    // guarantee the floor-size brand beside the title at the
-    // packed crop, and the footer growth above only widens the
-    // crop further. Just re-centre the title on the final crop.
     titleCx = (cropLeft + cropRight) / 2;
   }
   // package width: one value for scale, position, height and the field.
