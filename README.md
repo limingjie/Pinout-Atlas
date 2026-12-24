@@ -35,11 +35,17 @@ vanilla JS, no build step. Run locally with any static server, e.g.
 node scripts/build-library.mjs  # dist/: SEO part pages + catalogue
 ```
 
-Docs: [data format](docs/data-format.md) ·
-[JSON v1 schema](docs/pinout-atlas-v1.schema.json)
+Docs: [architecture](docs/architecture.md) ·
+[data format](docs/data-format.md) ·
+[JSON v1 schema](docs/pinout-atlas-v1.schema.json) ·
+[requirements](docs/requirements.md) ·
+[user journey](docs/user-journey.md) ·
+[ideas](docs/ideas.md)
 
 `library/` holds the curated parts collection the site's Examples
-menu and Browse Library read.
+menu and Browse Library read. `archive/prototype/` holds the first
+renderer sketches. `reference/` is design source material — the
+original WCH charts the design was matched against, not site code.
 
 ## License
 
