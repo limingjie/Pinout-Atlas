@@ -4797,5 +4797,20 @@ await test("bundle: text centring inside Pins-editor chips — controlled line-h
     "gap number fields: no scoped line-height override");
 });
 
+await test("bundle: pinBuilder top padding removed, first-row badge ears flip down (Mingjie 2026-12-23)", () => {
+  const css = fs.readFileSync(new URL("../css/style.css", import.meta.url), "utf8");
+  // Mingjie: "#pinBuilder has a padding 7 on top, so first row
+  // might look like centered, others not. The 7 should be
+  // removed." The padding was 369d4c8's removal, resurrected by
+  // 682bbf1's stale-base push (see decisions). It was also
+  // load-bearing without its companion rule: badge ears reach
+  // 8px above the first row and the builder clips its top edge,
+  // so the 369d4c8 first-child ear flip is restored with it.
+  assert(!/#pinBuilder\{[^}]*padding-top/.test(css),
+    "no padding-top on #pinBuilder");
+  assert(css.includes("#pinBuilder>.pinCard:first-child .badgeEars .blkZone{top:auto;bottom:-8px}"),
+    "first-child row: badge ears flip to the bottom corners (not clipped by the builder's top border)");
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
