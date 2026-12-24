@@ -3953,6 +3953,44 @@ await test("item A: per-side direction — sideDir model, legacy migration, char
     "toggle column alignment + filled flipped state in CSS");
 });
 
+await test("side-group folding: viewer-preference state, chevron header, codec/chart exclusion", () => {
+  const js = fs.readFileSync(new URL("../js/app.js", import.meta.url), "utf8");
+  const css = fs.readFileSync(new URL("../css/style.css", import.meta.url), "utf8");
+  const codec = fs.readFileSync(new URL("../js/codec.js", import.meta.url), "utf8");
+  const format = fs.readFileSync(new URL("../js/format.js", import.meta.url), "utf8");
+  // The folded set follows the pinSort viewer-preference pattern:
+  // localStorage, keyed by side key, default all expanded.
+  assert(js.includes('localStorage.getItem("pinFoldedSides")') &&
+    js.includes('localStorage.setItem("pinFoldedSides", JSON.stringify([...foldedSides]))') &&
+    js.includes("const sideFolded = key => foldedSides.has(key);") &&
+    js.includes("function setSideFolded(key, folded)"),
+    "folded sides persist as a localStorage viewer preference keyed by side");
+  // Exclusion: the fold vocabulary appears in NO serialized
+  // format — not the codec, not the JSON writer, never as part
+  // state — so a link/JSON built with groups folded is
+  // byte-identical to one built expanded, and folding never
+  // reaches the renderer (render.js untouched by the concept).
+  const render = fs.readFileSync(new URL("../js/render.js", import.meta.url), "utf8");
+  assert(!codec.includes("Folded") && !format.includes("Folded") &&
+    !render.includes("Folded") && !js.includes("state.foldedSides") &&
+    !js.includes("state.pinFolded"),
+    "fold state never enters the codec, the JSON, the part state or the renderer");
+  // Header wiring: a chevron on every named header ahead of the
+  // fixed name cell; folded rows hidden by class but kept in the
+  // DOM (the drag commits read the DOM); a drag bundle's fold
+  // class follows its destination group; adding to a folded
+  // group unfolds it; the folded header itself is a drop target.
+  assert(js.includes('foldBtn.className = "pinSideFold"') &&
+    js.includes('h.className = "pinSideHdr" + (item.folded ? " folded" : "")') &&
+    js.includes('el.classList.toggle("pinFoldedRow", sideFolded(destGrp))') &&
+    js.includes("setSideFolded(item.key, false);") &&
+    js.includes('card.classList.add("pinFoldedRow")') &&
+    css.includes(".pinFoldedRow{display:none}") &&
+    css.includes(".pinSideHdr .pinSideFold{") &&
+    css.includes(".pinSideHdr.folded .pinSideFold svg{transform:rotate(-90deg)}"),
+    "chevron header, DOM-kept hidden rows, add unfolds, bundle follows the destination fold");
+});
+
 await test("item B: cross-side pin drag (unequal split via sideOrder, gaps travel with the pin)", () => {
   const js = fs.readFileSync(new URL("../js/app.js", import.meta.url), "utf8");
   // Model: a COMPLETE sideOrder override now wins on a default-split

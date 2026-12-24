@@ -1214,6 +1214,21 @@ button.tog.autoSw{gap:3px;vertical-align:-5px}
    all four groups form one aligned column regardless of name
    length (2026-12-24 side-order bundle, Mingjie's spec). */
 .pinSideHdr .pinSideName{flex:0 0 54px}
+/* Fold chevron: leads every side header, before the fixed name
+   cell — the same quiet 20px borderless button species as the
+   add button; it rotates shut when its group is folded. Leading
+   every header identically is what keeps the direction-toggle
+   column at one x position across all groups, folded or not. */
+.pinSideHdr .pinSideFold{width:20px;height:20px;padding:0;flex:none;
+  border:none;background:transparent;color:var(--muted);border-radius:5px;
+  display:inline-grid;place-items:center;cursor:pointer}
+.pinSideHdr .pinSideFold:hover{background:var(--hover);color:var(--ink)}
+.pinSideHdr .pinSideFold svg{transition:transform .12s ease}
+.pinSideHdr.folded .pinSideFold svg{transform:rotate(-90deg)}
+/* Rows of a folded side group: hidden, but KEPT in the DOM —
+   both drag commits read group membership and order from the
+   DOM, so display:none is the whole mechanism. */
+.pinFoldedRow{display:none}
 /* Per-side direction toggle: a 20px button with an inline SVG
    arrow, immediately beside the side name; a flipped side fills
    (the .rowPick "on" species: ink fill, white glyph). */

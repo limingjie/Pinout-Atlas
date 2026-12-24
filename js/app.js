@@ -1862,6 +1862,32 @@ function sideDisplayFlipped(chartPins, key) {
 let pinSort = "lr";
 try { if (localStorage.getItem("pinSort") === "number") pinSort = "number"; } catch {}
 const pinSortSorted = () => pinSort === "number";
+// Side-group folding (2026-12-24, Mingjie: "Make each side
+// expandable"): every named side group collapses from a chevron
+// on its header; the header stays put with its controls live
+// (direction toggle, + add) and only the group's rows — pin
+// cards, gap cards, the trailing gap, the empty drop zone —
+// hide. The folded set is a VIEWER preference in exactly the
+// pinSort pattern above: localStorage pinFoldedSides, keyed by
+// side key (L/B/R/T), so it persists across part switches and
+// sessions — and it NEVER enters the part state, the JSON, the
+// share codec or the chart: a link built with groups folded is
+// byte-identical to one built expanded, and the chart render is
+// identical either way. A folded group's rows stay in the DOM,
+// CSS-hidden: both drag commits read group membership and order
+// from the DOM, so removing the rows would read as the side
+// losing its pins. Default: every group expanded.
+let foldedSides = new Set();
+try {
+  const saved = JSON.parse(localStorage.getItem("pinFoldedSides") || "[]");
+  if (Array.isArray(saved))
+    foldedSides = new Set(saved.filter(k => ["L", "B", "R", "T"].includes(k)));
+} catch {}
+const sideFolded = key => foldedSides.has(key);
+function setSideFolded(key, folded) {
+  if (folded) foldedSides.add(key); else foldedSides.delete(key);
+  try { localStorage.setItem("pinFoldedSides", JSON.stringify([...foldedSides])); } catch {}
+}
 function displayGroups() {
   if (pinSortSorted()) {
     const all = pinGroups().flatMap(g => g.pins);
@@ -2363,6 +2389,11 @@ function dragBundleFor(drag, destGrp) {
 function moveDragBundle(drag, bundle, destGrp, refEl) {
   if (drag.dataset.group !== destGrp)
     for (const el of bundle) el.dataset.group = destGrp;
+  // The fold class follows the destination group: a bundle
+  // landing in a folded group hides with it (the folded-header
+  // drop), and one moved back out reappears.
+  for (const el of bundle)
+    el.classList.toggle("pinFoldedRow", sideFolded(destGrp));
   const parent = (refEl || drag).parentNode;
   for (const el of bundle)
     refEl ? parent.insertBefore(el, refEl) : parent.appendChild(el);
@@ -2663,7 +2694,8 @@ function buildPins() {
          pins: pinGroups().flatMap(g => g.pins).sort((a, b) => a.n - b.n) }]
     : pinGroups();
   for (const g of viewGroups) {
-    if (g.name) orderedItems.push({ hdr: g.name, key: g.key, pins: g.pins });
+    const folded = !!g.name && sideFolded(g.key);
+    if (g.name) orderedItems.push({ hdr: g.name, key: g.key, pins: g.pins, folded });
     const items = [];
     for (const pin of g.pins) {
       if (pin.n !== 0)
@@ -2678,12 +2710,13 @@ function buildPins() {
     } else if ((g.key === "L" || g.key === "R") && gapEndOf(g.key))
       items.push({ trail: g.key });
     if (sideDisplayFlipped(g.pins, g.key)) items.reverse();
+    if (folded) for (const it of items) it.folded = true;
     orderedItems.push(...items);
     // A selected side with nothing in it still gets a presence:
     // a drop zone under its header, so a pin can be dragged or
     // added into it (2026-12-24 unification).
     if (!items.length && g.name && !pinSortSorted())
-      orderedItems.push({ zone: g.key });
+      orderedItems.push({ zone: g.key, folded });
   }
   // Drop zone for a selected side group that carries no pins
   // yet: a pin card dragged over it adopts the group (the same
@@ -2704,15 +2737,35 @@ function buildPins() {
     return z;
   };
   for (const item of orderedItems) {
-    if (item.zone) { wrap.appendChild(groupZoneEl(item.zone)); continue; }
+    if (item.zone) {
+      const z = groupZoneEl(item.zone);
+      if (item.folded) z.classList.add("pinFoldedRow");
+      wrap.appendChild(z); continue;
+    }
     if (item.hdr) {
       const h = document.createElement("div");
-      h.className = "pinSideHdr";
+      h.className = "pinSideHdr" + (item.folded ? " folded" : "");
+      h.dataset.group = item.key;
       // Header layout (2026-12-24 side-order bundle, Mingjie's
-      // spec): [side name | SVG direction toggle | direction
-      // text] — the name sits in a fixed-width cell so the four
-      // toggles form one aligned column, and the toggle sits
-      // beside the name, never floated to the header's right edge.
+      // spec): [fold chevron | side name | SVG direction toggle |
+      // direction text] — the name sits in a fixed-width cell so
+      // the four toggles form one aligned column, and the toggle
+      // sits beside the name, never floated to the header's right
+      // edge. The chevron leads EVERY header identically, so the
+      // toggle column keeps its one x position, folded or not.
+      const foldBtn = document.createElement("button"); foldBtn.type = "button";
+      foldBtn.className = "pinSideFold";
+      foldBtn.setAttribute("aria-expanded", String(!item.folded));
+      foldBtn.setAttribute("aria-label",
+        `${item.folded ? "Expand" : "Collapse"} the ${item.hdr} side group`);
+      foldBtn.dataset.tip =
+        `${item.folded ? "Expand" : "Collapse"} the ${item.hdr} side group`;
+      foldBtn.innerHTML = `<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>`;
+      foldBtn.addEventListener("click", () => {
+        setSideFolded(item.key, !sideFolded(item.key));
+        buildPins();
+      });
+      h.appendChild(foldBtn);
       const lbl = document.createElement("span");
       lbl.className = "pinSideName"; lbl.textContent = item.hdr;
       h.appendChild(lbl);
@@ -2766,13 +2819,48 @@ function buildPins() {
         add.className = "pinSideAdd"; add.textContent = "+";
         add.setAttribute("aria-label", `Add a pin to the ${item.hdr} side`);
         add.dataset.tip = `Add a pin to the ${item.hdr} side`;
-        add.addEventListener("click", () => addPinToSide(item.key));
+        add.addEventListener("click", () => {
+          // Adding to a folded group unfolds it first, so the
+          // user sees where the new pin went.
+          setSideFolded(item.key, false);
+          addPinToSide(item.key);
+        });
         h.appendChild(add);
+      }
+      if (item.folded) {
+        // A pin dragged onto a FOLDED header joins that side,
+        // appended: the bundle moves to the end of the group
+        // (just before the next group's header) and hides with
+        // it; the dragend commit reads it there, so cross-side
+        // drag works without unfolding first. Gap cards never
+        // land here (a gap belongs to its own side's sequence),
+        // and crossing sides keeps the assignmentEditable gate
+        // the card dragover enforces.
+        h.addEventListener("dragover", e => {
+          const drag = wrap.querySelector(".pinCard.dragging");
+          if (!drag || drag.classList.contains("gapCard")) return;
+          const dragGrp = drag.dataset.group;
+          if (!dragGrp || dragGrp === item.key) return;
+          if (!assignmentEditable()) return;
+          e.preventDefault();
+          let ref = h.nextElementSibling;
+          while (ref && !ref.classList.contains("pinSideHdr"))
+            ref = ref.nextElementSibling;
+          moveDragBundle(drag, dragBundleFor(drag, item.key), item.key, ref);
+        });
       }
       wrap.appendChild(h); continue;
     }
-    if (item.trail) { wrap.appendChild(gapTrailEl(item.trail)); continue; }
-    if (item.gap) { wrap.appendChild(gapRowEl(item.gap, item.key, item.idx, item.val)); continue; }
+    if (item.trail) {
+      const t = gapTrailEl(item.trail);
+      if (item.folded) t.classList.add("pinFoldedRow");
+      wrap.appendChild(t); continue;
+    }
+    if (item.gap) {
+      const gr = gapRowEl(item.gap, item.key, item.idx, item.val);
+      if (item.folded) gr.classList.add("pinFoldedRow");
+      wrap.appendChild(gr); continue;
+    }
     const pin = item.pin;
     const card = document.createElement("div"); card.className = "pinCard"; card.dataset.n = pin.n;
     card.dataset.group = item.key;
@@ -3064,6 +3152,7 @@ function buildPins() {
       funcWrap.appendChild(tools);
       rowsWrap.appendChild(rowEl);
     });
+    if (item.folded) card.classList.add("pinFoldedRow");
     wrap.appendChild(card);
   }
   if (dupLabels.size) {
