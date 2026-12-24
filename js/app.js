@@ -76,6 +76,55 @@ const stepFieldBy = (input, dir) => {
   input.dispatchEvent(new Event("input", { bubbles: true }));
   input.dispatchEvent(new Event("change", { bubbles: true }));
 };
+/* ---------- state→DOM sync: ONE mechanism (duplication audit
+   #14) ---------- The editor's sync functions (syncColorZones,
+   syncUndoButtons, syncEpControls, syncRemapControl,
+   syncCleanupBtn, syncCustomPkg with its cpAuto switches,
+   syncImgFields, syncLayoutChart, syncThemePicker, syncHeaderCfg,
+   syncImageCfg) each hand-wrote the same pattern — write state
+   into a control, never fight the focused field, toggle
+   disabled / hidden / on — with per-copy variations. Every
+   per-control write in them now goes through syncCtl; a spec
+   names only the facets the control has:
+     value (+ format, + guardFocus): the el.value write.
+       guardFocus skips the write while the field is focused, so
+       a sync never rewrites text the user is typing (the field
+       resyncs on commit, or on any later sync once focus has
+       left) — the guard syncCustomPkg's private put() used to
+       own alone, now shared by the header and image syncs too.
+     disabled / hidden: the boolean properties, verbatim.
+     on (+ cls, + aria): boolean control state — the class toggle
+       (cls, default "on"; null = no class) and the aria state
+       attribute ("pressed" / "checked" / "selected") written
+       together as "true"/"false", so class and aria can never
+       disagree.
+     text / tip / label / data: textContent, dataset.tip,
+       aria-label, and extra dataset keys.
+   Facets apply in the order above for every control, so two
+   syncs cannot disagree about write order. What a spec cannot
+   express stays a direct write inside its sync function, by
+   design: content rebuilds (a colour zone's innerHTML, the
+   theme swatch's outerHTML), style geometry (the Layout
+   diagram's grid / flex writes), and #pkgAutoWrap's inline
+   display (a stylesheet display:none would override the ""
+   show value — see the pinning test). */
+function syncCtl(el, spec) {
+  if ("value" in spec &&
+      !(spec.guardFocus && document.activeElement === el))
+    el.value = spec.format ? spec.format(spec.value) : spec.value;
+  if ("disabled" in spec) el.disabled = spec.disabled;
+  if ("hidden" in spec) el.hidden = spec.hidden;
+  if ("on" in spec) {
+    if (spec.cls !== null) el.classList.toggle(spec.cls || "on", !!spec.on);
+    if (spec.aria) el.setAttribute("aria-" + spec.aria, String(!!spec.on));
+  }
+  if ("text" in spec) el.textContent = spec.text;
+  if ("tip" in spec) el.dataset.tip = spec.tip;
+  if ("label" in spec) el.setAttribute("aria-label", spec.label);
+  if ("data" in spec)
+    for (const k of Object.keys(spec.data)) el.dataset[k] = spec.data[k];
+  return el;
+}
 function makeNumCtl(input, unit, tag) {
   const wrap = document.createElement("span"); wrap.className = "numCtl";
   if (tag) { const t = document.createElement("span"); t.className = "tag";
@@ -234,8 +283,7 @@ function syncColorZones() {
     const name = key === "pkgColor" && !state.style?.[key] &&
         state.pkgCustom?.type === "IMG" ? "Transparent"
       : state.style?.[key] || def;
-    btn.dataset.value = name;
-    btn.dataset.tip = `${label}: ${name}`;
+    syncCtl(btn, { data: { value: name }, tip: `${label}: ${name}` });
     btn.innerHTML = `<span class="colorDot" style="background:${dotBg(colors, name)}"></span>` +
       `<span class="colorName">${name}</span><span class="colorCaret ddHandle" aria-hidden="true">${DD_SVG}</span>`;
   }
@@ -333,8 +381,8 @@ function snapshot() {
   syncUndoButtons();
 }
 function syncUndoButtons() {
-  $("undoBtn").disabled = historyIdx <= 0;
-  $("redoBtn").disabled = historyIdx >= history.length - 1;
+  syncCtl($("undoBtn"), { disabled: historyIdx <= 0 });
+  syncCtl($("redoBtn"), { disabled: historyIdx >= history.length - 1 });
 }
 function restore(idx) {
   if (idx < 0 || idx >= history.length) return;
@@ -377,16 +425,15 @@ function syncEpControls() {
   const ep = currentEp(), hasPin0 = state.pins.some(p => p.n === 0);
   // Single merged option; hidden only when there is nothing to show
   // (no EP on the package and no Pin 0 data, e.g. 74HC00 DIP-14).
-  $("epToggle").hidden = !(ep || hasPin0);
-  $("epToggle").setAttribute("aria-pressed", String(!!state.ep));
-  $("epToggle").classList.toggle("on", !!state.ep);
+  syncCtl($("epToggle"),
+    { hidden: !(ep || hasPin0), on: !!state.ep, aria: "pressed" });
 }
 /* Show Remapping Functions greyed out when no remapping function is
    defined anywhere (kind "r" block); toggling would change nothing. */
 function syncRemapControl() {
   const has = state.pins.some(p => p.rows?.flat().some(b => b.kind === "r"));
-  $("noRemapView").disabled = !has;
-  $("noRemapView").dataset.tip = has ? "Show Remapping Functions" : "No remapping functions";
+  syncCtl($("noRemapView"), { disabled: !has,
+    tip: has ? "Show Remapping Functions" : "No remapping functions" });
 }
 // Sides + orientation (design v2 selection, v3 orientation,
 // rollout control). ONE cluster in the Package section, its
@@ -711,12 +758,11 @@ function unusedSets() {
 function syncCleanupBtn() {
   const btn = $("cleanupSetsBtn"); if (!btn || !state.sets) return;
   const n = unusedSets().length;
-  btn.disabled = !n;
   const badge = $("cleanupSetsBadge");
-  badge.hidden = !n; badge.textContent = n;
   const label = n ? `Clean Up ${n} Unused Set${n === 1 ? "" : "s"}`
     : "No Unused Sets";
-  btn.dataset.tip = label; btn.setAttribute("aria-label", label);
+  syncCtl(btn, { disabled: !n, tip: label, label });
+  syncCtl(badge, { hidden: !n, text: n });
 }
 /* One confirm-dialog builder (morning suggestion 3): every modal
    confirm goes through showConfirm, so the backdrop, Esc handling,
@@ -3381,10 +3427,10 @@ function cpAuto() {
   document.querySelectorAll("[data-auto-key]").forEach(b => {
     const k = b.dataset.autoKey, on = c.auto.includes(k);
     b.querySelector(".swTxt").textContent = on ? "Auto" : "Manual";
-    b.setAttribute("aria-checked", String(on));
-    b.disabled = isImg && k !== "pitch";
-    b.dataset.tip = on ? `${k} derived automatically — click for Manual`
-      : `Auto would be ${auto[k]} mm — click to use Auto`;
+    syncCtl(b, { on, cls: null, aria: "checked",
+      disabled: isImg && k !== "pitch",
+      tip: on ? `${k} derived automatically — click for Manual`
+        : `Auto would be ${auto[k]} mm — click to use Auto` });
   });
 }
 function syncCustomPkg() {
@@ -3424,7 +3470,7 @@ function syncCustomPkg() {
   const isHdr = custom && state.pkgCustom?.type === "HDR";
   // USB selected (Connector branch): no geometry designed yet, so
   // the field groups hide — the row is the only thing that changed.
-  $("customPkg").hidden = !custom || isHdr || usbActive();
+  syncCtl($("customPkg"), { hidden: !custom || isHdr || usbActive() });
   // "Auto" (Reset All to Auto) title-bar button: shown exactly
   // when the grouped Custom fields are (never for catalogue
   // packages or headers).
@@ -3457,9 +3503,11 @@ function syncCustomPkg() {
     // model value back mid-type ate the decimal point ("2." -> "2")
     // and jumped the caret, mangling 2.54 into 254. The focused
     // field keeps the user's text; it is resynced on commit
-    // (change) or by any later sync once focus has left.
-    const put = (id, v) => { const el = $(id);
-      if (document.activeElement !== el) el.value = fmtNum(v); };
+    // (change) or by any later sync once focus has left —
+    // syncCtl's guardFocus facet is that guard, shared by every
+    // sync now (it used to be this function's private put()).
+    const put = (id, v) => syncCtl($(id),
+      { value: v, format: fmtNum, guardFocus: true });
     put("cpPins", state.pkgCustom.pins);
     $("cpPins").step = ["QFN","QFP"].includes(state.pkgCustom.type) ? 4 : 2;
     $("cpPins").min = ["QFN","QFP"].includes(state.pkgCustom.type) ? 8 : 4;
@@ -3482,12 +3530,16 @@ function syncCustomPkg() {
 function syncImgFields(isImg) {
   for (const id of ["cpLead", "cpSpan"]) {
     const inp = $(id);
-    inp.disabled = isImg;
-    inp.closest(".numCtl")?.classList.toggle("dimOff", isImg);
-    inp.closest(".numCtl")?.querySelectorAll("button")
-      .forEach(b => b.disabled = isImg);
-    document.querySelector(`[data-auto-key="${id === "cpLead" ? "lead" : "span"}"]`)
-      ?.parentElement?.classList.toggle("dimOff", isImg);
+    syncCtl(inp, { disabled: isImg });
+    const wrap = inp.closest(".numCtl");
+    if (wrap) {
+      syncCtl(wrap, { on: isImg, cls: "dimOff" });
+      wrap.querySelectorAll("button")
+        .forEach(b => syncCtl(b, { disabled: isImg }));
+    }
+    const autoParent = document.querySelector(
+      `[data-auto-key="${id === "cpLead" ? "lead" : "span"}"]`)?.parentElement;
+    if (autoParent) syncCtl(autoParent, { on: isImg, cls: "dimOff" });
   }
 }
 
@@ -3593,8 +3645,8 @@ function syncLayoutChart() {
   }
   // Same direction icons as Legend/Spec: arrow shows where Package moves to.
   const mv = $("footMove");
-  if (mv) { mv.textContent = right ? "⇤" : "⇥";
-    mv.setAttribute("aria-label", right ? "Move Package to the Left" : "Move Package to the Right"); }
+  if (mv) syncCtl(mv, { text: right ? "⇤" : "⇥",
+    label: right ? "Move Package to the Left" : "Move Package to the Right" });
   const align = state.style?.legendPos || "centre";
   // Block labels stay exactly centred (switch floats at the right);
   // alignment buttons move the chart legend/spec, not the block text.
@@ -3605,27 +3657,30 @@ function syncLayoutChart() {
     spec: state.style?.showSpec !== false,
     pinNums: state.pinNums !== "hidden" };
   document.querySelectorAll(".tog[data-show]").forEach(b =>
-    b.setAttribute("aria-checked", String(!!shown[b.dataset.show])));
-  $("pkgSec")?.classList.toggle("hiddenSec", !shown.pkg);
-  $("legendSec")?.classList.toggle("hiddenSec", !shown.legend);
-  $("specSec")?.classList.toggle("hiddenSec", !shown.spec);
+    syncCtl(b, { on: !!shown[b.dataset.show], cls: null, aria: "checked" }));
+  for (const [id, on] of [["pkgSec", shown.pkg], ["legendSec", shown.legend],
+      ["specSec", shown.spec]]) {
+    const el = $(id); if (el) syncCtl(el, { on: !on, cls: "hiddenSec" });
+  }
   // Pinout block never greys: its switch is Pin Bands only, no bands bg.
-  if (mv) mv.disabled = !shown.pkg;
+  if (mv) syncCtl(mv, { disabled: !shown.pkg });
   const sizeRow = $("sizeRow");
-  if (sizeRow) { sizeRow.classList.toggle("disabled", !shown.pkg);
-    sizeRow.querySelectorAll("input,button").forEach(el => el.disabled = !shown.pkg); }
-  $("sizeBlock")?.classList.toggle("disabled", !shown.pkg);
+  if (sizeRow) { syncCtl(sizeRow, { on: !shown.pkg, cls: "disabled" });
+    sizeRow.querySelectorAll("input,button")
+      .forEach(el => syncCtl(el, { disabled: !shown.pkg })); }
+  const sizeBlock = $("sizeBlock");
+  if (sizeBlock) syncCtl(sizeBlock, { on: !shown.pkg, cls: "disabled" });
   // Layout diagram matches the chart: empty subtitle = no Subtitle
   // bar and no 12pt gap row (zero extra height).
   const hasSub = !!state.subtitle?.trim();
-  if ($("subtitleSec")) $("subtitleSec").hidden = !hasSub;
-  if ($("subtitleGapWrap")) $("subtitleGapWrap").hidden = !hasSub;
+  if ($("subtitleSec")) syncCtl($("subtitleSec"), { hidden: !hasSub });
+  if ($("subtitleGapWrap")) syncCtl($("subtitleGapWrap"), { hidden: !hasSub });
   document.querySelectorAll("[data-lpos]").forEach(b =>
-    b.disabled = !(shown.legend || shown.spec));
+    syncCtl(b, { disabled: !(shown.legend || shown.spec) }));
   const gapInp = document.querySelector('[data-sp="legendSpecGap"]');
-  if (gapInp) { gapInp.disabled = !(shown.legend && shown.spec);
+  if (gapInp) { syncCtl(gapInp, { disabled: !(shown.legend && shown.spec) });
     gapInp.closest(".layCtl")?.querySelectorAll(".layStack button")
-      .forEach(b => b.disabled = gapInp.disabled); }
+      .forEach(b => syncCtl(b, { disabled: gapInp.disabled })); }
   const gap = $("legendGap");
   if (gap) gap.style.justifyContent = align === "left" ? "flex-start" : align === "right" ? "flex-end" : "center";
 }
@@ -3691,12 +3746,10 @@ function syncThemePicker() {
   const t = THEMES[cur];
   $("themeSelectSw").outerHTML =
     themeSwatch(t).replace('class="themeSw"', 'id="themeSelectSw" class="themeSw"');
-  $("themeSelectName").textContent = t.name;
-  $("hdrThemeChip").textContent = t.name;
-  document.querySelectorAll(".themeOption").forEach(o => {
-    const on = +o.dataset.theme === cur;
-    o.classList.toggle("on", on);
-    o.setAttribute("aria-selected", String(on)); });
+  syncCtl($("themeSelectName"), { text: t.name });
+  syncCtl($("hdrThemeChip"), { text: t.name });
+  document.querySelectorAll(".themeOption").forEach(o =>
+    syncCtl(o, { on: +o.dataset.theme === cur, aria: "selected" }));
 }
 function selectTheme(i) {
   (state.style = state.style || {}).chartTheme = i;
@@ -5012,36 +5065,36 @@ function syncHeaderCfg() {
   const h = state.pkgCustom?.header;
   // USB selected: the header field group hides with the rest —
   // choosing USB changed only the row, never the state.
-  $("headerCfg").hidden = usbActive() ||
-    !(state.pkg === "Custom" && state.pkgCustom?.type === "HDR" && h);
+  syncCtl($("headerCfg"), { hidden: usbActive() ||
+    !(state.pkg === "Custom" && state.pkgCustom?.type === "HDR" && h) });
   const hdrFamily = pkgBranch === "connector";
   // The live header's kind is authoritative for the Kind select —
   // except in USB placeholder mode, where the select keeps USB.
   if (hdrFamily && h && connKind !== "usb") {
     connKind = h.kind;
-    $("hdrKindSel").value = connKind;
+    syncCtl($("hdrKindSel"), { value: connKind });
   }
   const mk = $("markingColor");
-  mk.disabled = hdrFamily; mk.classList.toggle("off", hdrFamily);
-  $("marking").disabled = hdrFamily;
-  $("silkRotate").disabled = hdrFamily;
+  syncCtl(mk, { disabled: hdrFamily, on: hdrFamily, cls: "off" });
+  syncCtl($("marking"), { disabled: hdrFamily });
+  syncCtl($("silkRotate"), { disabled: hdrFamily });
   if (!h) return;
   document.querySelectorAll("[data-hdr-rows]").forEach(b =>
-    b.classList.toggle("on", +b.dataset.hdrRows === h.rows));
-  $("hdrCountCell").hidden = !hdrCustomMode;
-  $("hdrCountLabel").hidden = !hdrCustomMode;
-  $("hdrPinsSeg").classList.toggle("fixed", !hdrCustomMode);
-  $("hdrPinsLabels").classList.toggle("fixed", !hdrCustomMode);
-  if (hdrCustomMode && document.activeElement !== $("hdrPerRow"))
-    $("hdrPerRow").value = h.positions;
-  if (document.activeElement !== $("hdrPitchMm")) $("hdrPitchMm").value = h.pitch;
-  if (document.activeElement !== $("hdrLead"))
-    $("hdrLead").value = h.kind === "socket" ? h.slot : h.head;
+    syncCtl(b, { on: +b.dataset.hdrRows === h.rows }));
+  syncCtl($("hdrCountCell"), { hidden: !hdrCustomMode });
+  syncCtl($("hdrCountLabel"), { hidden: !hdrCustomMode });
+  syncCtl($("hdrPinsSeg"), { on: !hdrCustomMode, cls: "fixed" });
+  syncCtl($("hdrPinsLabels"), { on: !hdrCustomMode, cls: "fixed" });
+  if (hdrCustomMode)
+    syncCtl($("hdrPerRow"), { value: h.positions, guardFocus: true });
+  syncCtl($("hdrPitchMm"), { value: h.pitch, guardFocus: true });
+  syncCtl($("hdrLead"),
+    { value: h.kind === "socket" ? h.slot : h.head, guardFocus: true });
   document.querySelectorAll("[data-hdr-numbering]").forEach(b =>
-    b.classList.toggle("on", b.dataset.hdrNumbering === h.numbering));
-  $("hdrDerived").textContent = "Derived from pitch — " +
+    syncCtl(b, { on: b.dataset.hdrNumbering === h.numbering }));
+  syncCtl($("hdrDerived"), { text: "Derived from pitch — " +
     `Strip ${h.stripW} × ${h.stripH} mm · ` +
-    (h.kind === "socket" ? `Socket height ${h.socketH} mm` : `Post ${h.post} mm`);
+    (h.kind === "socket" ? `Socket height ${h.socketH} mm` : `Post ${h.post} mm`) });
 }
 function updateHeader(patch, refillDims = false) {
   const c = state.pkgCustom; if (!c?.header) return;
@@ -5111,52 +5164,48 @@ document.querySelectorAll("[data-hdr-numbering]").forEach(b =>
    there is no missing/error state anywhere. */
 function syncImageCfg() {
   const im = state.image;
-  $("imgControls").hidden = !im;
-  $("imgName").value = im?.name || "";
-  $("imgRemoveBtn").disabled = !im;
-  $("hdrImgChip").textContent = !im ? "No Image"
-    : state.pkgCustom?.type === "IMG" ? "Image Area" : "Overlay";
+  syncCtl($("imgControls"), { hidden: !im });
+  syncCtl($("imgName"), { value: im?.name || "" });
+  syncCtl($("imgRemoveBtn"), { disabled: !im });
+  syncCtl($("hdrImgChip"), { text: !im ? "No Image"
+    : state.pkgCustom?.type === "IMG" ? "Image Area" : "Overlay" });
   if (!im) { // title-bar image buttons have nothing to act on
-    for (const id of ["imgFlipXBtn", "imgFlipYBtn", "imgCentreBtn"]) {
-      $(id).disabled = true; $(id).classList.remove("on");
-      $(id).setAttribute("aria-pressed", "false");
-    }
+    for (const id of ["imgFlipXBtn", "imgFlipYBtn", "imgCentreBtn"])
+      syncCtl($(id), { disabled: true, on: false, aria: "pressed" });
     return;
   }
   document.querySelectorAll("[data-img-fit]").forEach(b =>
-    b.classList.toggle("on", b.dataset.imgFit === im.fit));
+    syncCtl(b, { on: b.dataset.imgFit === im.fit }));
   // Scale + Move only take effect in Custom fit (the renderer
   // ignores them in Fit/Stretch), so their rows show only there.
   // Values stay in state, untouched, while the rows are hidden.
   const custom = im.fit === "custom";
-  $("imgScaleRow").hidden = !custom;
-  $("imgStretchRow").hidden = !custom;
-  $("imgMoveRow").hidden = !custom;
-  $("imgMarking").value = im.marking;
-  $("imgRotate").value = String(im.rotate || 0);
-  if (document.activeElement !== $("imgOpacity"))
-    $("imgOpacity").value = Math.round((im.opacity ?? 1) * 1000) / 10;
-  $("imgOpacityRange").value = Math.round((im.opacity ?? 1) * 100);
-  if (document.activeElement !== $("imgScalePct"))
-    $("imgScalePct").value = Math.round((im.scale || 1) * 1000) / 10;
-  $("imgScaleRange").value = Math.round((im.scale || 1) * 100);
-  if (document.activeElement !== $("imgScaleYPct"))
-    $("imgScaleYPct").value = Math.round((im.scaleY ?? im.scale ?? 1) * 1000) / 10;
-  $("imgScaleYRange").value = Math.round((im.scaleY ?? im.scale ?? 1) * 100);
-  if (document.activeElement !== $("imgPtX")) $("imgPtX").value = Math.round(im.ptX || 0);
-  if (document.activeElement !== $("imgPtY")) $("imgPtY").value = Math.round(im.ptY || 0);
+  syncCtl($("imgScaleRow"), { hidden: !custom });
+  syncCtl($("imgStretchRow"), { hidden: !custom });
+  syncCtl($("imgMoveRow"), { hidden: !custom });
+  syncCtl($("imgMarking"), { value: im.marking });
+  syncCtl($("imgRotate"), { value: String(im.rotate || 0) });
+  syncCtl($("imgOpacity"),
+    { value: Math.round((im.opacity ?? 1) * 1000) / 10, guardFocus: true });
+  syncCtl($("imgOpacityRange"), { value: Math.round((im.opacity ?? 1) * 100) });
+  syncCtl($("imgScalePct"),
+    { value: Math.round((im.scale || 1) * 1000) / 10, guardFocus: true });
+  syncCtl($("imgScaleRange"), { value: Math.round((im.scale || 1) * 100) });
+  syncCtl($("imgScaleYPct"), { value: Math.round((im.scaleY ?? im.scale ?? 1) * 1000) / 10,
+    guardFocus: true });
+  syncCtl($("imgScaleYRange"),
+    { value: Math.round((im.scaleY ?? im.scale ?? 1) * 100) });
+  syncCtl($("imgPtX"), { value: Math.round(im.ptX || 0), guardFocus: true });
+  syncCtl($("imgPtY"), { value: Math.round(im.ptY || 0), guardFocus: true });
   // Title-bar toggles (Flip X / Flip Y live in the section title
   // bar, the established expanded-only hdrOpts pattern): stateful
   // .on + aria-pressed, disabled without an image. Centre is part
   // of the Move control row (Item E) and is disabled the same way.
-  for (const [id, on] of [["imgFlipXBtn", im.flipX], ["imgFlipYBtn", im.flipY]]) {
-    $(id).classList.toggle("on", !!on);
-    $(id).setAttribute("aria-pressed", on ? "true" : "false");
-    $(id).disabled = false;
-  }
-  $("imgCentreBtn").disabled = false;
-  $("imgNote").textContent = im.data
-    ? `Image loaded (${Math.round(im.data.length / 1024)} KB in JSON).` : "";
+  for (const [id, on] of [["imgFlipXBtn", im.flipX], ["imgFlipYBtn", im.flipY]])
+    syncCtl($(id), { on: !!on, aria: "pressed", disabled: false });
+  syncCtl($("imgCentreBtn"), { disabled: false });
+  syncCtl($("imgNote"), { text: im.data
+    ? `Image loaded (${Math.round(im.data.length / 1024)} KB in JSON).` : "" });
 }
 function updateImage(patch) {
   if (!state.image) return;

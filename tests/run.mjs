@@ -2666,7 +2666,7 @@ await test("bundle: Image Overlay is its own section (out of Package)", () => {
   assert(!html.includes("imgModeSeg") && !js.includes("data-img-mode"),
     "Mode control removed — image mode is implicit (IC = overlay, Image type = area)");
   assert(js.includes('"Image Overlay": "<b>Image Overlay</b>') &&
-    js.includes('$("hdrImgChip").textContent'),
+    js.includes('syncCtl($("hdrImgChip"), { text:'),
     "help text + chip sync for the new section");
 });
 
@@ -2678,9 +2678,9 @@ await test("bundle: overlay Scale/Move rows only in Custom fit; move hint remove
   assert(imgSec.includes('id="imgScaleRow"') && imgSec.includes('id="imgStretchRow"') &&
     imgSec.includes('id="imgMoveRow"'),
     "Scale row, Stretch Y row and Move row carry ids for mode toggling");
-  assert(js.includes('$("imgScaleRow").hidden = !custom') &&
-    js.includes('$("imgStretchRow").hidden = !custom') &&
-    js.includes('$("imgMoveRow").hidden = !custom') &&
+  assert(js.includes('syncCtl($("imgScaleRow"), { hidden: !custom })') &&
+    js.includes('syncCtl($("imgStretchRow"), { hidden: !custom })') &&
+    js.includes('syncCtl($("imgMoveRow"), { hidden: !custom })') &&
     js.includes('const custom = im.fit === "custom"'),
     "syncImageCfg shows Scale/Move only when fit is Custom (values stay in state)");
   assert(!imgSec.includes("No mode to pick"),
@@ -2706,8 +2706,8 @@ await test("bundle: header fields show ONLY for Header packages", () => {
     "shape conversion runs before the isHdr decision in syncCustomPkg");
   // headerCfg visibility itself stays gated on Custom + HDR + header
   // data (plus the USB placeholder override: USB hides the groups)
-  assert(js.includes('$("headerCfg").hidden = usbActive() ||') &&
-    js.includes('!(state.pkg === "Custom" && state.pkgCustom?.type === "HDR" && h);'),
+  assert(js.includes('syncCtl($("headerCfg"), { hidden: usbActive() ||') &&
+    js.includes('!(state.pkg === "Custom" && state.pkgCustom?.type === "HDR" && h) });'),
     "headerCfg gated on Custom/HDR only");
   // Image custom uses the standard grouped fields (not header fields):
   // syncCustomPkg hides customPkg only for HDR, and IMG has a CP_FAMILY
@@ -2753,8 +2753,8 @@ await test("bundle: simplified header config (squeezed row, one Pins group, deri
     js.includes("HDR_VARIANT_KEYS.includes("),
     "fixed/custom header mode tracking");
   // Headers have no body: marking colour greyed, silkscreen disabled.
-  assert(js.includes('$("marking").disabled = hdrFamily') &&
-    js.includes('mk.classList.toggle("off", hdrFamily)') &&
+  assert(js.includes('syncCtl($("marking"), { disabled: hdrFamily })') &&
+    js.includes('syncCtl(mk, { disabled: hdrFamily, on: hdrFamily, cls: "off" })') &&
     css.includes(".colorZone.off{"),
     "marking greyed + silkscreen disabled for headers");
   // Pin 1 marker always on: a stored pin1:false upgrades in canon.
@@ -3173,7 +3173,7 @@ await test("bundle: Image type mm area + no leads, implicit mode, fit/flip rewor
   // board's real dimensions — the pt experiment was replaced the
   // same day by the one-mm-scale model), Auto in the Package title
   // bar (label "Auto", Mingjie's pick over "Reset")
-  assert(js.includes("function syncImgFields") && js.includes('inp.disabled = isImg') &&
+  assert(js.includes("function syncImgFields") && js.includes('syncCtl(inp, { disabled: isImg })') &&
     !js.includes('isImg ? "pt" : "mm"'),
     "Lead/Span disabled for IMG; Length/Width stay mm (no pt unit switch)");
   const pkgSummary = html.slice(html.indexOf('stepTitle">Package'),
@@ -3252,7 +3252,7 @@ await test("bundle: Image type mm area + no leads, implicit mode, fit/flip rewor
   // filename: kept in JSON, shown in the editor, not in links
   assert.equal(parseJsonV1(jsonV1Text(imgState)).image.name, "board.webp",
     "image name round-trips JSON");
-  assert(js.includes('$("imgName").value') && js.includes("imgBrowseBtn") &&
+  assert(js.includes('syncCtl($("imgName"), { value: im?.name || "" })') && js.includes("imgBrowseBtn") &&
     js.includes("name: file.name"), "filename field + Browse wiring");
   // no missing state anywhere
   assert(!rend.includes("Image missing") && !js.includes("Image missing") &&
@@ -3417,8 +3417,9 @@ await test("bundle: float number inputs — tolerant parse, no mid-type rewrite"
   assert(!app.includes("input.stepUp()") && !app.includes("input.stepDown()"),
     "steppers no longer use native stepUp/stepDown");
   assert(app.includes("stepNumText(input.value"), "numCtl steppers step the text decimal-exactly");
-  assert(app.includes("if (document.activeElement !== el) el.value = fmtNum(v);"),
-    "syncCustomPkg never rewrites the focused field");
+  assert(app.includes("!(spec.guardFocus && document.activeElement === el)") &&
+    app.includes("{ value: v, format: fmtNum, guardFocus: true }"),
+    "the shared sync (syncCtl guardFocus) never rewrites the focused field");
   assert(app.includes("if (v === null) return; // intermediate text: hold"),
     "the one number-field helper holds on intermediate text");
   assert(app.includes('bindNumField($("imgOpacity")'), "opacity is wired through the one helper");
@@ -3915,7 +3916,7 @@ await test("bundle: one on/off control — the .tog switch everywhere", () => {
   assert(!html.includes('id="remapCheck"') && !html.includes('id="epCheck"'),
     "old .togWrap header wraps gone");
   assert(app.includes('$(\"noRemapView\").setAttribute("aria-pressed", String(view === "full"))') &&
-    app.includes('$(\"epToggle\").setAttribute("aria-pressed", String(!!state.ep))'),
+    app.includes('{ hidden: !(ep || hasPin0), on: !!state.ep, aria: "pressed" }'),
     "header icons sync via aria-pressed, never .checked");
   assert(!app.includes('noRemapView").checked') && !app.includes('epToggle").checked') &&
     !app.includes('addEventListener("change", e => {\n  state.ep'),
@@ -3925,7 +3926,7 @@ await test("bundle: one on/off control — the .tog switch everywhere", () => {
   for (const k of ["pitch", "lead", "bodyL", "bodyW", "span"])
     assert(html.includes(`class="tog autoSw" data-auto-key="${k}" role="switch"`), "autoSw " + k);
   assert(app.includes('b.querySelector(".swTxt").textContent = on ? "Auto" : "Manual"') &&
-    app.includes('b.setAttribute("aria-checked", String(on))') &&
+    app.includes('syncCtl(b, { on, cls: null, aria: "checked",') &&
     !app.includes('b.classList.toggle("manual"'), "Auto switches sync text + aria-checked");
   // Package Width Auto: a switch in the footSeg zone, bidirectional —
   // off freezes the effective width, on returns to Auto.
@@ -4693,7 +4694,7 @@ await test("bundle: overlay opacity control set + Move-row cleanup (Mingjie 2026
     app.includes('$("imgOpacityRange").addEventListener("input"') &&
     app.includes('bindPctSteppers("imgOpacityMinus", "imgOpacityPlus"') &&
     app.includes('updateImage({ opacity: v / 100 }), 0, 100);') &&
-    app.includes('$("imgOpacityRange").value = Math.round((im.opacity ?? 1) * 100)'),
+    app.includes('syncCtl($("imgOpacityRange"), { value: Math.round((im.opacity ?? 1) * 100) }'),
     "opacity field / slider / steppers all wired on the shared patterns, model stays 0..1, steppers clamp 0..100");
   // 2. Move unit appears exactly once: in the fields (the helper's
   // pt suffix); the column headers are plain X / Y.
@@ -4959,9 +4960,9 @@ await test("bundle: pins header icons — sort toggle (123 / Sides) + Remap/EP i
   assert(html.includes('<path d="M9.25 3.9v2.6M14.75 3.9v2.6M9.25 17.5v2.6M14.75 17.5v2.6M3.9 9.25h2.6M3.9 14.75h2.6M17.5 9.25h2.6M17.5 14.75h2.6"/><rect x="6.5" y="6.5" width="11" height="11" rx="1.5"/><rect x="9.7" y="9.7" width="4.6" height="4.6" fill="currentColor" stroke="none"/>'),
     "EP glyph: 2 lead ticks per side + package outline + filled centre pad");
   assert(app.includes('$("noRemapView").classList.toggle("on", view === "full")') &&
-    app.includes('$("epToggle").classList.toggle("on", !!state.ep)'),
-    "icon state = .on + aria-pressed (the hdrCircle treatment)");
-  assert(app.includes('$("epToggle").hidden = !(ep || hasPin0);'),
+    app.includes('syncCtl($("epToggle"),'),
+    "icon state = .on + aria-pressed (the hdrCircle treatment; EP via the one sync mechanism)");
+  assert(app.includes('{ hidden: !(ep || hasPin0), on: !!state.ep, aria: "pressed" }'),
     "EP icon hides itself (no wrap span) when there is nothing to show");
   assert(app.includes('state.ep = $("epToggle").getAttribute("aria-pressed") !== "true";'),
     "EP click handler reads aria-pressed");
@@ -5962,6 +5963,96 @@ await test("bundle: unified side model — one four-side assignment for every pa
   assert(app.includes('new Set(o.k % 2 ? ["top", "bottom"] : ["left", "right"])') &&
     app.includes("(offered && !offered.has(key)) ||"),
     "Orientation offers exactly the part's own sides, rotated into chart position");
+});
+
+await test("bundle: duplication audit #14 — one state→DOM sync mechanism (syncCtl)", () => {
+  const app = fs.readFileSync(new URL("../js/app.js", import.meta.url), "utf8");
+  // The mechanism exists exactly once.
+  assert.equal(app.split("function syncCtl(el, spec)").length - 1, 1,
+    "syncCtl is defined once");
+  // Behaviour of the mechanism itself, driven against fake elements
+  // with a stub document (app.js is browser code and cannot be
+  // imported here; the function is extracted verbatim).
+  const start = app.indexOf("function syncCtl(el, spec)");
+  const src = app.slice(start, app.indexOf("\n}", start) + 2);
+  const doc = { activeElement: null };
+  const syncCtl = new Function("document", src + "\nreturn syncCtl;")(doc);
+  const mkEl = () => {
+    const el = { value: "unset", disabled: false, hidden: false, textContent: "",
+      dataset: {}, attrs: {}, classes: new Set(),
+      classList: { toggle: (c, on) => on ? el.classes.add(c) : el.classes.delete(c) },
+      setAttribute: (k, v) => { el.attrs[k] = v; } };
+    return el;
+  };
+  { // value + format, unfocused: written through the format
+    const el = mkEl();
+    syncCtl(el, { value: 2.5, format: v => "#" + v, guardFocus: true });
+    assert.equal(el.value, "#2.5", "value facet applies the format");
+  }
+  { // guardFocus while focused: never written (the old put() guard);
+    // without guardFocus the write is verbatim.
+    const el = mkEl(); doc.activeElement = el;
+    syncCtl(el, { value: 9, guardFocus: true });
+    assert.equal(el.value, "unset", "guardFocus never rewrites the focused field");
+    doc.activeElement = null;
+    const el2 = mkEl();
+    syncCtl(el2, { value: 9 });
+    assert.equal(el2.value, 9, "unguarded value facet writes verbatim");
+  }
+  { // disabled / hidden verbatim, both polarities
+    const el = mkEl();
+    syncCtl(el, { disabled: true, hidden: true });
+    assert(el.disabled && el.hidden, "disabled/hidden facets set true");
+    syncCtl(el, { disabled: false, hidden: false });
+    assert(!el.disabled && !el.hidden, "disabled/hidden facets set false");
+  }
+  { // on facet: class + aria written together; cls names the class;
+    // cls:null is the aria-only switch form.
+    const el = mkEl();
+    syncCtl(el, { on: true, aria: "pressed" });
+    assert(el.classes.has("on") && el.attrs["aria-pressed"] === "true",
+      "on facet: default class 'on' + aria written together");
+    syncCtl(el, { on: false, aria: "pressed" });
+    assert(!el.classes.has("on") && el.attrs["aria-pressed"] === "false",
+      "on facet: off clears class + aria together");
+    const el2 = mkEl();
+    syncCtl(el2, { on: true, cls: null, aria: "checked" });
+    assert(el2.classes.size === 0 && el2.attrs["aria-checked"] === "true",
+      "cls:null = aria only (the .tog switch form)");
+    const el3 = mkEl();
+    syncCtl(el3, { on: true, cls: "dimOff" });
+    assert(el3.classes.has("dimOff") && !("aria-pressed" in el3.attrs),
+      "cls names a non-default class; no aria without the aria facet");
+  }
+  { // text / tip / label / data facets
+    const el = mkEl();
+    syncCtl(el, { text: "hi", tip: "tip!", label: "Lab", data: { value: "V" } });
+    assert.equal(el.textContent, "hi"); assert.equal(el.dataset.tip, "tip!");
+    assert.equal(el.attrs["aria-label"], "Lab"); assert.equal(el.dataset.value, "V");
+  }
+  // Every audit sync routes its control writes through the
+  // mechanism (slices run to the next top-level declaration).
+  const slice = name => {
+    const s = app.indexOf(`function ${name}(`);
+    assert(s >= 0, name + " exists");
+    const rest = app.slice(s + 10);
+    const m = rest.search(/\n(function|const|let|var) [A-Za-z_$]/);
+    return m < 0 ? rest : rest.slice(0, m);
+  };
+  for (const name of ["syncColorZones", "syncUndoButtons", "syncEpControls",
+      "syncRemapControl", "syncCleanupBtn", "syncCustomPkg", "syncImgFields",
+      "syncLayoutChart", "syncThemePicker", "syncHeaderCfg", "syncImageCfg",
+      "cpAuto"])
+    assert(slice(name).includes("syncCtl("), name + " routes through syncCtl");
+  // The retired per-copy forms are gone (each string was unique to
+  // one of the eleven hand-written copies).
+  assert(!app.includes("if (document.activeElement !== el) el.value = fmtNum(v);"),
+    "syncCustomPkg's private put() body is gone — the guard lives in syncCtl");
+  assert(!app.includes('$("epToggle").hidden = !(ep || hasPin0);') &&
+    !app.includes('$("undoBtn").disabled =') &&
+    !app.includes('$("headerCfg").hidden =') &&
+    !app.includes('$("imgControls").hidden ='),
+    "no hand-written hidden/disabled writes left from the eleven syncs");
 });
 
 console.log(`\n${passed} passed, ${failed} failed`);
