@@ -2291,12 +2291,16 @@ await test("rollout: EP placement — bottom-band rule: Pin 0 first in a populat
   assert(Math.abs(+band[1] + +band[3] / 2 - (e2vx + e2vw / 2)) < 1, "ESP32 {L,R}: pin-0 band centred on the chart");
 });
 
-await test("rollout: one-sided body alignment — no space kept, body packs to the populated side", () => {
+await test("rollout: one-sided body alignment — band centring supersedes flush packing (2026-12-24)", () => {
   const vb = svg => svg.match(/<svg[^>]*viewBox="(-?[\d.]+) (-?[\d.]+) ([\d.]+) ([\d.]+)"/).slice(1).map(Number);
   // USB proof (amendment 6): an Image/Custom part, sides {Right},
   // body aligned LEFT — the area's left edge sits exactly one
   // side margin (50) inside the crop; {Left} mirrors; {L,R}
-  // stays centred.
+  // stays centred. (Band centring, 2026-12-24: in this fixture
+  // the pinout group spans the full content width, so the ink
+  // is centred with the area still at the margin — the ruling
+  // changes nothing here; the header fixture below is where
+  // the superseded flush packing actually moved.)
   const usbPins = Array.from({ length: 16 }, (_, i) => ({ n: i + 1, rows: [[{ label: "P" + (i + 1), cat: "Power" }]] }));
   // The assignment spans both edges (the one-sided cases below
   // fan it onto the single selected side); the pinned behaviour
@@ -2313,7 +2317,13 @@ await test("rollout: one-sided body alignment — no space kept, body packs to t
   assert(Math.abs(lvx + lvw - (lArea.x + lArea.w) - 50) < 0.6, "USB {Left}: body flush RIGHT");
   const bSvg = renderSVG(usb(["left", "right"])), [bvx, , bvw] = vb(bSvg), bArea = areaOf(bSvg);
   assert(Math.abs(bArea.x + bArea.w / 2 - (bvx + bvw / 2)) < 1, "USB {L,R}: body centred (symmetric selection unchanged)");
-  // 1-row header, single-choice side: the strip packs the same way.
+  // 1-row header, single-choice side: the strip NO LONGER packs
+  // flush to the populated side's edge — band centring
+  // (Mingjie 2026-12-24 10:41) places the pinout group
+  // horizontally centred in the wider canvas instead (the
+  // measured margins below replace the flush 50s; the group's
+  // ink offset is ~0, pinned in the band-centring test at the
+  // end of this file).
   const labels = ["VCC", "GND", "TX", "RX", "SCL", "SDA", "MOSI", "MISO"];
   const hdr = sides => canonicalizeState({ part: "HDR-1x8", pkg: "Custom", keepRatio: false,
     pkgCustom: { bodyL: 20.32, bodyW: 2.54, header: { kind: "header", pitch: 2.54, positions: 8, rows: 1 },
@@ -2321,9 +2331,9 @@ await test("rollout: one-sided body alignment — no space kept, body packs to t
     pins: labels.map((l, i) => ({ n: i + 1, rows: [[{ label: l, cat: "Signal" }]] })), sets: [], sides });
   const stripOf = svg => { const s = svg.match(/<rect x="(-?[\d.]+)" y="163" width="120" height="([\d.]+)"/); return { x: +s[1], w: 120 }; };
   const hrSvg = renderSVG(hdr(["right"])), [hvx, , hvw] = vb(hrSvg), hStrip = stripOf(hrSvg);
-  assert(Math.abs(hStrip.x - hvx - 50) < 0.6, "HDR-1x8 {Right}: strip flush LEFT, empty sides keep no space");
+  assert(Math.abs(hStrip.x - hvx - 186.3) < 1, "HDR-1x8 {Right}: strip centred, not flush (margin 186.3, was 50)");
   const hlSvg = renderSVG(hdr(["left"])), [hlx, , hlw] = vb(hlSvg), hlStrip = stripOf(hlSvg);
-  assert(Math.abs(hlx + hlw - (hlStrip.x + hlStrip.w) - 50) < 0.6, "HDR-1x8 {Left}: strip flush RIGHT");
+  assert(Math.abs(hlx + hlw - (hlStrip.x + hlStrip.w) - 212.3) < 1, "HDR-1x8 {Left}: strip centred, not flush (margin 212.3, was 50)");
 });
 
 await test("rollout: square-default gaps + all-4 fanout is crossing-free", () => {
@@ -3438,5 +3448,312 @@ await test("bug fix: pinout-to-footer gap is pose-invariant — the footer reads
   for (const name of ["74HC00", "CH552/4E", "Raspberry Pi Pico"]) {
     const { gap } = gapAt(byPart(name), 3);
     assert(Math.abs(gap - 50) <= 3, `${name} at 270°: gap ${gap.toFixed(1)} == 50`);
+  }
+});
+// The pinout ink's x-extent and centre offset, measured by an
+// INDEPENDENT walker over the SVG string (own transform stack,
+// own path walker; render.js internals are never read). The
+// classification is the approved prototype's: the pinout ink is
+// every painted element EXCEPT defs, the background rect, the
+// brand group, the red seals, the title/subtitle texts, theme
+// decor rules, and the footer (the footprint group — the <g>
+// translated to data-foot-y — plus anything painting at or
+// below data-foot-y). The canvas is the viewBox (the crop).
+// Text counts as its anchor point +-1 in x (the walker's
+// convention; the y convention matches paintedBottomOf above).
+const inkBoxesOf = svg => {
+  const vb = svg.match(/viewBox="([\d.-]+) ([\d.-]+) ([\d.-]+) ([\d.-]+)"/);
+  const [vbX, vbY, vbW, vbH] = vb.slice(1).map(Number);
+  const footY = +svg.match(/data-foot-y="([\d.-]+)"/)[1];
+  const mul = (m, n) => [
+    m[0] * n[0] + m[2] * n[1], m[1] * n[0] + m[3] * n[1],
+    m[0] * n[2] + m[2] * n[3], m[1] * n[2] + m[3] * n[3],
+    m[0] * n[4] + m[2] * n[5] + m[4], m[1] * n[4] + m[3] * n[5] + m[5]];
+  const TT = (x, y) => [1, 0, 0, 1, x, y];
+  const RR = (deg, cx = 0, cy = 0) => {
+    const r = deg * Math.PI / 180, c = Math.cos(r), s = Math.sin(r);
+    return mul(mul(TT(cx, cy), [c, s, -s, c, 0, 0]), TT(-cx, -cy));
+  };
+  const parseTf = str => {
+    let m = [1, 0, 0, 1, 0, 0];
+    if (!str) return m;
+    for (const t of str.matchAll(/(translate|rotate|scale)\(([^)]*)\)/g)) {
+      const a = t[2].split(/[\s,]+/).filter(Boolean).map(Number);
+      if (t[1] === "translate") m = mul(m, TT(a[0] || 0, a[1] || 0));
+      else if (t[1] === "rotate") m = mul(m, RR(a[0] || 0, a[1] || 0, a[2] || 0));
+      else if (t[1] === "scale") m = mul(m, [a[0] ?? 1, 0, 0, a[1] ?? a[0] ?? 1, 0, 0]);
+    }
+    return m;
+  };
+  const apply = (m, x, y) => [m[0] * x + m[2] * y + m[4], m[1] * x + m[3] * y + m[5]];
+  const boxOf = (m, x0, y0, x1, y1) => {
+    const cs = [[x0, y0], [x1, y0], [x0, y1], [x1, y1]].map(([x, y]) => apply(m, x, y));
+    return [Math.min(...cs.map(c => c[0])), Math.min(...cs.map(c => c[1])),
+            Math.max(...cs.map(c => c[0])), Math.max(...cs.map(c => c[1]))];
+  };
+  const attr = (tag, name) => {
+    const m = tag.match(new RegExp(name + '="([\\d.eE+-]+)"'));
+    return m ? +m[1] : 0;
+  };
+  const pathBox = (m, d) => {
+    let cx = 0, cy = 0, sx = 0, sy = 0, box = null;
+    const toks = d.match(/[MLHVCSQTAZmlhvcsqtaz]|-?[\d.]+(?:e[+-]?\d+)?/gi) || [];
+    let i = 0, cmd = "";
+    const num = () => +toks[i++];
+    const pt = (x, y) => { const [X, Y] = apply(m, x, y);
+      box = box ? [Math.min(box[0], X), Math.min(box[1], Y), Math.max(box[2], X), Math.max(box[3], Y)] : [X, Y, X, Y]; };
+    while (i < toks.length) {
+      if (/[a-z]/i.test(toks[i])) cmd = toks[i++];
+      const rel = /[a-z]/.test(cmd);
+      const C = cmd.toUpperCase();
+      const X = v => rel ? cx + v : v, Y = v => rel ? cy + v : v;
+      if (C === "Z") { cx = sx; cy = sy; pt(cx, cy); cmd = ""; }
+      else if (C === "M") { cx = X(num()); cy = Y(num()); sx = cx; sy = cy; pt(cx, cy); cmd = rel ? "l" : "L"; }
+      else if (C === "L") { cx = X(num()); cy = Y(num()); pt(cx, cy); }
+      else if (C === "H") { cx = X(num()); pt(cx, cy); }
+      else if (C === "V") { cy = Y(num()); pt(cx, cy); }
+      else if (C === "C") { pt(X(toks[i]), Y(toks[i + 1])); pt(X(toks[i + 2]), Y(toks[i + 3])); cx = X(toks[i + 4]); cy = Y(toks[i + 5]); i += 6; pt(cx, cy); }
+      else if (C === "S" || C === "Q") { pt(X(toks[i]), Y(toks[i + 1])); cx = X(toks[i + 2]); cy = Y(toks[i + 3]); i += 4; pt(cx, cy); }
+      else if (C === "T") { cx = X(num()); cy = Y(num()); pt(cx, cy); }
+      else if (C === "A") { i += 5; cx = X(num()); cy = Y(num()); pt(cx, cy); }
+      else break;
+    }
+    return box;
+  };
+  const out = [];
+  const stack = [{ m: [1, 0, 0, 1, 0, 0], brand: false, seals: false, foot: false }];
+  let inDefs = 0;
+  for (const tag of svg.match(/<[^>]+>/g) || []) {
+    if (tag.startsWith("</")) {
+      const name = tag.slice(2, -1).trim();
+      if (name === "defs") inDefs--;
+      else if (name === "g" || name === "svg") stack.pop();
+      continue;
+    }
+    const name = (tag.match(/^<([\w:-]+)/) || [])[1];
+    if (!name) continue;
+    const selfClose = tag.endsWith("/>");
+    if (name === "defs") { if (!selfClose) inDefs++; continue; }
+    if (inDefs) continue;
+    const parent = stack[stack.length - 1];
+    if (name === "svg" || name === "g") {
+      const tf = tag.match(/transform="([^"]*)"/)?.[1];
+      const ty = tf?.match(/translate\([\d.-]+[ ,]([\d.-]+)\)/)?.[1];
+      stack.push({ m: mul(parent.m, parseTf(tf)),
+        brand: parent.brand || tag.includes("data-brand=\""),
+        seals: parent.seals || tag.includes("data-red-seals=\""),
+        foot: parent.foot || (ty !== undefined && Math.abs(+ty - footY) < 2) });
+      if (selfClose) stack.pop();
+      continue;
+    }
+    const ctx = stack[stack.length - 1];
+    const m = mul(ctx.m, parseTf(tag.match(/transform="([^"]*)"/)?.[1]));
+    let b = null, kind = "ink";
+    if (ctx.brand || ctx.seals) kind = "decor";
+    else if (name === "title" || name === "desc") kind = "decor";
+    else if (tag.includes("data-rule")) kind = "decor";
+    else if (name === "text" && (tag.includes('letter-spacing="-3"') || tag.includes("data-subtitle"))) kind = "decor";
+    if (name === "rect" || name === "image") {
+      const x = attr(tag, "x"), y = attr(tag, "y"), w = attr(tag, "width"), h = attr(tag, "height");
+      if (name === "rect" && x <= vbX + 0.6 && y <= vbY + 0.6 && x + w >= vbX + vbW - 0.6 && y + h >= vbY + vbH - 0.6) kind = "bg";
+      else b = boxOf(m, x, y, x + w, y + h);
+    }
+    else if (name === "circle") b = boxOf(m, attr(tag, "cx") - attr(tag, "r"), attr(tag, "cy") - attr(tag, "r"), attr(tag, "cx") + attr(tag, "r"), attr(tag, "cy") + attr(tag, "r"));
+    else if (name === "ellipse") b = boxOf(m, attr(tag, "cx") - attr(tag, "rx"), attr(tag, "cy") - attr(tag, "ry"), attr(tag, "cx") + attr(tag, "rx"), attr(tag, "cy") + attr(tag, "ry"));
+    else if (name === "line") b = boxOf(m, Math.min(attr(tag, "x1"), attr(tag, "x2")), Math.min(attr(tag, "y1"), attr(tag, "y2")), Math.max(attr(tag, "x1"), attr(tag, "x2")), Math.max(attr(tag, "y1"), attr(tag, "y2")));
+    else if (name === "polygon" || name === "polyline") {
+      const pts = (tag.match(/points="([^"]*)"/)?.[1] || "").trim().split(/[\s,]+/).filter(Boolean).map(Number);
+      const xs = [], ys = [];
+      for (let j = 0; j + 1 < pts.length; j += 2) { xs.push(pts[j]); ys.push(pts[j + 1]); }
+      if (xs.length) b = boxOf(m, Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys));
+    }
+    else if (name === "path") b = pathBox(m, tag.match(/d="([^"]*)"/)?.[1] || "");
+    else if (name === "text") {
+      const fsv = attr(tag, "font-size") || 30;
+      b = boxOf(m, attr(tag, "x") - 1, attr(tag, "y") - 0.85 * fsv, attr(tag, "x") + 1, attr(tag, "y") + 0.3 * fsv);
+    }
+    if (!b) continue;
+    if (kind === "ink" && (ctx.foot || b[1] >= footY - 0.5)) kind = "footer";
+    if (kind === "ink") out.push({ box: b, tag: name });
+  }
+  return { boxes: out, vbX, vbW };
+};
+const inkOffsetOf = svg => {
+  const { boxes, vbX, vbW } = inkBoxesOf(svg);
+  const inkL = Math.min(...boxes.map(e => e.box[0])), inkR = Math.max(...boxes.map(e => e.box[2]));
+  return (inkL + inkR) / 2 - (vbX + vbW / 2);
+};
+
+await test("band centring: bands extend only for symmetry, pinout centred when the canvas is wider (2026-12-24)", () => {
+  // Mingjie 2026-12-24 10:41 (74HC00 charted on a 1x8 header,
+  // pinout pushed off-centre, its one band stretched to the
+  // canvas edge): "Extend bands only for symmetry. If the canvas
+  // is wider, always place the pinout chart horizontally
+  // center." One-sided reading ruled 11:17: NO band on the empty
+  // side (no phantom strip). R1: an L/R strip's length is its
+  // side's natural content length, raised to the pair max when
+  // both sides are populated — extension == the pair difference,
+  // never a fill to the content edge. R2: when the crop is wider
+  // than the pinout ink, the pinout group is translated so its
+  // ink centres in the crop; the title/brand/footer composition
+  // is untouched and the canvas size never changes. The ink
+  // extent is ESTIMATED from the layout anchors, so a few
+  // renders keep a small residual offset — pinned below with
+  // its tolerance, not rounded to zero: the two multi-row CH32
+  // parts sit at -4 (a multi-row leader overhang the estimate
+  // does not model) and the ESP32 at +4 at its half-turns; his
+  // header's rotated silk text is likewise outside the estimate
+  // (browser-measured residual 4.2 at the prototype; this
+  // walker's text convention reads it as ~0). Notebook is
+  // EXEMPT from R2 (its crop carries a dedicated left page
+  // margin); how the notebook crop should centre is an OPEN
+  // question — no behaviour is invented for it here.
+  const rjs = fs.readFileSync(new URL("../js/render.js", import.meta.url), "utf8");
+  assert(rjs.includes("bandEndL - stripLen"), "R1: the L strip spans stripLen");
+  assert(rjs.includes('THEME.id !== "notebook"'), "R2: notebook exempt");
+  assert(rjs.indexOf("Band centring R2") > -1 &&
+         rjs.indexOf("Band centring R2") < rjs.indexOf("EP squeeze (footer-share)"),
+    "R2 shift runs BEFORE the EP squeeze, so its overlap test reads shifted geometry");
+
+  // Corpus sweep (the prototype's 288: every part x orient 0..7
+  // x numbers shown/hidden): the pinout is centred whenever the
+  // canvas is wider, exactly 0 (walker tolerance 1) when the
+  // pinout is itself the widest row, with the three named
+  // anchor-estimate residuals pinned at their measured values.
+  for (const part of CATALOGUE) {
+    for (let k = 0; k < 8; k++) for (const nums of ["shown", "hidden"]) {
+      const s = canonicalizeState(structuredClone(part));
+      s.orient = k; s.pinNums = nums;
+      const off = inkOffsetOf(renderSVG(s, { view: "full" }));
+      const at = `${part.part} k${k} ${nums}`;
+      assert(Math.abs(off) <= 5.5, `${at}: |offset| ${off.toFixed(1)} <= 5.5 (estimate tolerance)`);
+      if (part.part === "CH32V003F4P6" || part.part === "CH32V003J4M6") {
+        if (k % 2 === 0) assert(off >= -5.5 && off <= -2.5, `${at}: residual pinned ~-4, got ${off.toFixed(1)}`);
+        else assert(Math.abs(off) <= 1, `${at}: centred, got ${off.toFixed(1)}`);
+      } else if (part.part === "ESP32-WROOM-32") {
+        if (k === 0 || k === 4) assert(off >= 2.5 && off <= 5.5, `${at}: residual pinned ~+4, got ${off.toFixed(1)}`);
+        else assert(Math.abs(off) <= 1, `${at}: centred, got ${off.toFixed(1)}`);
+      } else {
+        assert(Math.abs(off) <= 1, `${at}: centred, got ${off.toFixed(1)}`);
+      }
+    }
+  }
+
+  // His reported state (the test-suite construction: 74HC00
+  // data on the Custom HDR-1x8 package, footprint + legend +
+  // spec on, numbers shown). Before the fix the vertical poses
+  // sat +185.5 / -159 off centre (walker measure) with the band
+  // stretched 185 past its content; the horizontal poses were
+  // already centred and must not move.
+  const hisState = () => {
+    const s = structuredClone(byPart("74HC00"));
+    s.pkg = "Custom";
+    s.pkgCustom = { pins: 8, bodyW: 2.54, bodyL: 20.32, span: 2.54,
+      pitch: 2.54, lead: 0.64, type: "HDR", auto: [],
+      header: { rows: 1, positions: 8, pitch: 2.54, kind: "header",
+        numbering: "sequential", head: 0.64, slot: 0.7, stripW: 2.54,
+        stripH: 2.5, post: 6, socketH: 8.5, rowSpacing: 2.54, pin1: true } };
+    const st = canonicalizeState(s);
+    st.showFootprint = true; st.showLegend = true;
+    st.style.showSpec = true; st.pinNums = "shown";
+    return st;
+  };
+  for (const [k, tol] of [[0, 1], [1, 5], [2, 1], [3, 5]]) {
+    const st = hisState(); st.orient = k;
+    const off = inkOffsetOf(renderSVG(st, { view: "full" }));
+    assert(Math.abs(off) <= tol, `his HDR-1x8 step ${k}: |offset| ${off.toFixed(1)} <= ${tol}`);
+  }
+  { // step 1 (pins on the right only): every strip on the one
+    // populated side at the one x (no phantom strip mirrored to
+    // the empty side), ending 7 past its own last chip.
+    const st = hisState(); st.orient = 1;
+    const svg = renderSVG(st, { view: "full" });
+    const theme = THEMES[0];
+    const strips = [...svg.matchAll(/<rect x="([\d.-]+)" y="([\d.-]+)" width="([\d.-]+)" height="([\d.-]+)" fill="([^"]*)"/g)]
+      .filter(m => m[5] === theme.band || m[5] === theme.bandAlt)
+      .map(m => ({ x: +m[1], w: +m[3] }));
+    assert.equal(strips.length, 8, "one strip per pin row");
+    assert(strips.every(s2 => Math.abs(s2.x - strips[0].x) <= 1),
+      "all strips on the populated side (one x) — no band on the empty side");
+    const chips = inkBoxesOf(svg).boxes.filter(e => e.tag === "rect" && Math.abs(e.box[3] - e.box[1] - 50) < 1);
+    const ext = Math.max(...strips.map(s2 => s2.x + s2.w)) - Math.max(...chips.map(c => c.box[2])) - 7;
+    assert(Math.abs(ext) <= 3, `one-sided extension beyond own content ~0, got ${ext.toFixed(1)}`);
+  }
+
+  // R1 measured on real parts (signature theme): the strip
+  // length is the pair max of the two sides' naturals, so the
+  // extension beyond a side's OWN content (strip edge minus
+  // outermost chip edge minus the 7 end padding) is 0 on the
+  // longer side and exactly the pair difference on the shorter.
+  const extOf = svg => {
+    const theme = THEMES[0];
+    const strips = [...svg.matchAll(/<rect x="([\d.-]+)" y="([\d.-]+)" width="([\d.-]+)" height="([\d.-]+)" fill="([^"]*)"/g)]
+      .filter(m => m[5] === theme.band || m[5] === theme.bandAlt)
+      .map(m => ({ x: +m[1], w: +m[3] }));
+    const chips = inkBoxesOf(svg).boxes.filter(e => e.tag === "rect" && Math.abs(e.box[3] - e.box[1] - 50) < 1)
+      .map(e => ({ x0: e.box[0], x1: e.box[2] }));
+    const mid = (Math.min(...chips.map(c => c.x0)) + Math.max(...chips.map(c => c.x1))) / 2;
+    const sideOf = (strips2, chips2, left) => {
+      const ss = strips2.filter(s2 => (s2.x + s2.w / 2 < mid) === left);
+      const cc = chips2.filter(c => ((c.x0 + c.x1) / 2 < mid) === left);
+      return { w: ss[0].w,
+        ext: left ? Math.min(...cc.map(c => c.x0)) - Math.min(...ss.map(s2 => s2.x)) - 7
+                  : Math.max(...ss.map(s2 => s2.x + s2.w)) - Math.max(...cc.map(c => c.x1)) - 7 };
+    };
+    return { L: sideOf(strips, chips, true), R: sideOf(strips, chips, false) };
+  };
+  const withFooter = raw => {
+    const st = canonicalizeState(structuredClone(raw));
+    st.showFootprint = true; st.showLegend = true; st.style.showSpec = true;
+    return st;
+  };
+  { // NE555: reaches L 304 / R 468 in prototype units — the L
+    // strip keeps exactly the pair difference (164), R keeps 0.
+    const e = extOf(renderSVG(withFooter(byPart("NE555")), { view: "full" }));
+    assert(Math.abs(e.L.w - e.R.w) <= 1, `NE555 strips pair-equal (${e.L.w} == ${e.R.w})`);
+    assert(Math.abs(e.L.ext - 164) <= 6, `NE555 L extension == pair difference 164, got ${e.L.ext.toFixed(1)}`);
+    assert(Math.abs(e.R.ext) <= 3, `NE555 R extension == 0, got ${e.R.ext.toFixed(1)}`);
+  }
+  { // LM358: equal reaches — no extension on either side.
+    const e = extOf(renderSVG(withFooter(byPart("LM358")), { view: "full" }));
+    assert(Math.abs(e.L.w - e.R.w) <= 1, "LM358 strips pair-equal");
+    assert(Math.abs(e.L.ext) <= 3 && Math.abs(e.R.ext) <= 3,
+      `LM358 extensions == 0, got ${e.L.ext.toFixed(1)} / ${e.R.ext.toFixed(1)}`);
+  }
+
+  // Notebook exemption: the Pico {right} state centres under
+  // the signature theme but keeps its unshifted placement
+  // (offset ~+11.5, the pre-fix value) under notebook — the
+  // exemption is deliberate and the question stays open.
+  {
+    const nbIdx = THEMES.findIndex(t => t.id === "notebook");
+    const mk = () => canonicalizeState({ ...structuredClone(byPart("Raspberry Pi Pico")), sides: ["right"] });
+    const sig = inkOffsetOf(renderSVG(mk(), { view: "full" }));
+    assert(Math.abs(sig) <= 1, `Pico {right} signature: centred, got ${sig.toFixed(1)}`);
+    const nb = mk(); nb.style = { ...(nb.style || {}), chartTheme: nbIdx };
+    const off = inkOffsetOf(renderSVG(nb, { view: "full" }));
+    assert(off >= 9 && off <= 14, `Pico {right} notebook: exempt, keeps ~+11.5, got ${off.toFixed(1)}`);
+  }
+
+  // EP squeeze on SHIFTED geometry: an EP part whose pinout
+  // ink is asymmetric (bands hidden, pin 1 widened) shifts by
+  // ~118 under R2; at footW 900 the footprint clears the band
+  // only at its SHIFTED position, so the squeeze applies
+  // (footY == GND band top). Read on the unshifted anchors (the
+  // prototype's placement of R2), the same state falls back to
+  // the dedicated rows (footY = band top + 118).
+  {
+    const s = canonicalizeState({ ...structuredClone(byPart("LM358")), keepRatio: false });
+    s.ep = true;
+    s.pins.push({ n: 0, rows: [[{ label: "GND", cat: "Ground" }]] });
+    s.pins.find(p => p.n === 1).rows[0].push({ label: "X2", cat: "Input" });
+    s.showPinBands = false;
+    s.showFootprint = true; s.showLegend = true; s.style.showSpec = true;
+    s.style = { ...s.style, footW: 900 };
+    const svg = renderSVG(canonicalizeState(s));
+    const footY = +svg.match(/data-foot-y="([\d.-]+)"/)[1];
+    const bandTop = +svg.match(/data-pin0-band-top="([\d.-]+)"/)[1];
+    assert(Math.abs(footY - bandTop) <= 0.6,
+      `squeeze on shifted geometry: footY ${footY} == GND band top ${bandTop} (unshifted test: ${bandTop + 118})`);
   }
 });

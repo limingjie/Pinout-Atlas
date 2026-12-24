@@ -1596,6 +1596,32 @@ export function renderSVG(state, opts = {}) {
     const commentCols = ln.comment ? Math.max(1, Math.ceil((CHIP_W + GAP) / PITCH())) : 0;
     maxExtent = Math.max(maxExtent, cols + commentCols);
   } }
+  // Band centring R1 (Mingjie 2026-12-24 10:41: "Extend bands only
+  // for symmetry. If the canvas is wider, always place the pinout
+  // chart horizontally center."; one-sided reading ruled 11:17 —
+  // no band on the empty side): a band strip's NATURAL length is
+  // its own side's content (the fn0 anchor span + that side's
+  // widest line + the standard 7 end padding — the same terms
+  // pinoutHalf is built from). The strip length both sides draw
+  // is the pair max of the two naturals when both sides are
+  // populated (extension for symmetry only), or the populated
+  // side's own natural when only one side is populated.
+  // (bandEndL - fn0) is invariant under every re-basing below
+  // (anchors always shift together), so this is computed once,
+  // here. The T/B bands already follow this rule (lay.ext is the
+  // A2 pair max); the L/R strips are the ones that stretched to
+  // the content edge.
+  const sideMaxExt = arr => { let m = 1;
+    for (const pin of arr) { if (!pin || pin.n === 0) continue;
+      for (const ln of linesOf(pin)) {
+        const cols = ln.fns.reduce((mm, f) => Math.max(mm, f.col + 1), 0);
+        const cc = ln.comment ? Math.max(1, Math.ceil((CHIP_W + GAP) / PITCH())) : 0;
+        m = Math.max(m, cols + cc);
+      } } return m; };
+  const natStrip = arr => (bandEndL - fn0) + (sideMaxExt(arr) - 1) * PITCH() + 7;
+  const stripLen = left.length && right.length
+    ? Math.max(natStrip(left), natStrip(right))
+    : left.length ? natStrip(left) : right.length ? natStrip(right) : 0;
   // content edge = pin-band edge; title/spec wider than the pinout widen
   // the content (bands/footer stretch), never just the crop
   const titleHalf = Math.max(String(state.part).length * titleFs * 0.30,
@@ -1870,6 +1896,88 @@ export function renderSVG(state, opts = {}) {
   // whenever legend+spec is the taller column)
   const lpos = state.style?.legendPos || "centre";
   let legendSpecY = footY + (footerH - legendSpecH) / 2;
+  // Band centring R2 (Mingjie 2026-12-24 10:41): when the final
+  // canvas (the crop) is wider than the pinout group, translate
+  // the pinout group horizontally so its ink is CENTRED in the
+  // canvas. The title/brand row and the footer row keep their
+  // current composition — every quantity they read (contentX,
+  // contentW, cropLeft/cropRight, footX, areaL/areaR, brandX,
+  // titleCx) is already snapshotted above and is NOT touched.
+  // The pinout assembly is mirror-built about W/2, so shifting
+  // W by 2s and the anchors by s translates the whole group
+  // rigidly by s (the one-sided-collapse idiom). The ink extent
+  // is estimated from the same anchors the painters use: body,
+  // the R1 strip (or the bare block edge when bands are hidden),
+  // the T/B bands' axis extents, the Pin 0 band, and an image
+  // part's turned photo box. Notebook is skipped: its crop
+  // carries a dedicated page margin on the left by design (the
+  // centring question for that theme is OPEN — no behaviour is
+  // invented for it here). This block sits BEFORE the EP squeeze
+  // below on purpose: the squeeze's overlap test compares the
+  // footer against the GND band's x-extent, and the band paints
+  // at the SHIFTED position — the test must read the shifted
+  // geometry, not the unshifted anchors.
+  if (THEME.id !== "notebook") {
+    let inkL = pkgX, inkR = pkgX + pkgW;
+    if (left.length) inkL = Math.min(inkL, state.showPinBands !== false
+      ? bandEndL - stripLen : fn0 - (sideMaxExt(left) - 1) * PITCH());
+    if (right.length) inkR = Math.max(inkR, state.showPinBands !== false
+      ? W - bandEndL + stripLen : W - fn0 + (sideMaxExt(right) - 1) * PITCH());
+    if (tbLayout) for (const [lay, isB] of
+        [[tbLayout.top, false], [tbLayout.bottom, true]]) {
+      if (!lay) continue;
+      const oxB = isQFN ? W / 2 - lay.len / 2
+        : useRatio ? pkgX + (pkgW - lay.len) / 2
+        : pkgX - (isB ? epSlotB : 0);
+      inkL = Math.min(inkL, oxB); inkR = Math.max(inkR, oxB + lay.len);
+    }
+    if (gndBottom) {
+      const tw = gndChips.length * PITCH() - GAP +
+        (state.showPinBands !== false ? 28 : 0);
+      inkL = Math.min(inkL, W / 2 - tw / 2);
+      inkR = Math.max(inkR, W / 2 + tw / 2);
+    }
+    if (isImg && img?.data) {
+      // The photo's turned x-extent: imagePlacement's box (the
+      // one source imageEl paints from), first transposed by the
+      // image's own rotate about its centre (as the footer's
+      // bottom computation does), then carried by the chart
+      // wrapper's transform — the same mixed-centre form the
+      // turned-bottom table in the layout uses.
+      const pfW = state.pkgCustom.bodyW * imgK,
+            pfH = state.pkgCustom.bodyL * imgK;
+      const pl = imagePlacement(img, pkgX, pkgTop, pfW, pfH, true);
+      const rot = ((img.rotate || 0) % 360 + 360) % 360;
+      let x0 = pl.ex, y0 = pl.ey, x1 = pl.ex + pl.ew, y1 = pl.ey + pl.eh;
+      const bcx = pl.ex + pl.ew / 2, bcy = pl.ey + pl.eh / 2;
+      if (rot % 180 === 90) {
+        x0 = bcx - pl.eh / 2; x1 = bcx + pl.eh / 2;
+        y0 = bcy - pl.ew / 2; y1 = bcy + pl.ew / 2;
+      } else if (rot % 90 !== 0) {
+        const r = rot * Math.PI / 180,
+              c = Math.abs(Math.cos(r)), s2 = Math.abs(Math.sin(r)),
+              bw = pl.ew * c + pl.eh * s2, bh = pl.ew * s2 + pl.eh * c;
+        x0 = bcx - bw / 2; x1 = bcx + bw / 2;
+        y0 = bcy - bh / 2; y1 = bcy + bh / 2;
+      }
+      // The chart wrapper's exact transform (imgElChart):
+      // offsets are taken from the PART-frame centre pc, the
+      // result is anchored at the chart area centre cc —
+      // p' = cc + R(p - pc). (The layout's turned-bottom table
+      // uses the same mixed form: ccy + (x1 - pcx).)
+      const pcx = pkgX + pfW / 2, pcy = pkgTop + pfH / 2;
+      const ccx = pkgX + pkgW / 2, ccy = pkgTop + imgAreaH / 2, k = ORIENT.k % 4;
+      const turn = (x, y) => { const dx = x - pcx, dy = y - pcy;
+        return k === 1 ? [ccx - dy, ccy + dx] : k === 2 ? [ccx - dx, ccy - dy]
+             : k === 3 ? [ccx + dy, ccy - dx] : [x, y]; };
+      const xs = [[x0, y0], [x1, y0], [x0, y1], [x1, y1]].map(([x, y]) => turn(x, y)[0]);
+      inkL = Math.min(inkL, ...xs); inkR = Math.max(inkR, ...xs);
+    }
+    const s = ((cropLeft + cropRight) - (inkL + inkR)) / 2;
+    if (Math.abs(s) >= 0.5) {
+      W += 2 * s; pkgX += s; bandEndL += s; badge0 += s; fn0 += s;
+    }
+  }
   // EP squeeze (footer-share): the GND band row shares the footer top
   // row when nothing overlaps it. Footprint starts at the GND band
   // top (left or right); legend/spec stays centred beside it and is
@@ -1971,7 +2079,12 @@ export function renderSVG(state, opts = {}) {
       const cols = Math.max(1, ln.fns.reduce((m,f)=>Math.max(m,f.col+1),0));
       const cw = ln.comment ? CHIP_W + 14 : 0;
       const ext = Math.max((bandEndL - fn0 - CHIP_W) + CHIP_W + (cols - 1) * PITCH() + cw + 14, badgeReserve * BP + 60);
-      const ex0 = bx0, ex1 = bx1; // all pin bands same width: longest extent
+      // Band centring R1: the strip spans the symmetrised
+      // natural length (stripLen), NOT the full content width —
+      // a wider title/spec/brand row no longer stretches the
+      // bands.
+      const ex0 = side === "L" ? bandEndL - stripLen : W - bandEndL,
+            ex1 = side === "L" ? bandEndL : W - bandEndL + stripLen;
       if (state.showPinBands !== false) out.push(`<rect x="${ex0.toFixed(0)}" y="${(top+li*LINE_H).toFixed(0)}" width="${(ex1-ex0).toFixed(0)}" height="${LINE_H}" fill="${fill}"${THEME.bandStroke ? ` stroke="${THEME.bandStroke}" stroke-width="2"` : ""}/>`);
       const cy = top + li * LINE_H + LINE_H / 2;
       ln.badges.forEach((b, j) => { if (b.badgeSpacer) return; out.push(badge(
