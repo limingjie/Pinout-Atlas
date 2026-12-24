@@ -1228,6 +1228,29 @@ function positionPopup() {
     popupEl.style.overflowY = "auto";
   }
   const r = popupEl._anchor.getBoundingClientRect();
+  // Narrow screens (<= 600px, the phone layout breakpoint): the
+  // popup centres STRICTLY on the visual viewport — both axes —
+  // instead of anchoring to its trigger (an anchored popup hugs an
+  // edge, and any visual-viewport shift on a phone — iOS focus
+  // zoom, pinch — cuts its far side). The box is first capped to
+  // the visual viewport minus the shell's 8px margins; a popup
+  // taller than that ends up top-anchored at the margin by the
+  // centring math itself and scrolls internally. Above 600px the
+  // anchored placement below is byte-for-byte the old behaviour.
+  const vv = window.visualViewport;
+  const vw = vv?.width ?? innerWidth, vh = vv?.height ?? innerHeight;
+  if (vw <= 600) {
+    const capH = vh - 16, curH = parseFloat(popupEl.style.maxHeight);
+    popupEl.style.maxHeight =
+      (Number.isFinite(curH) ? Math.min(curH, capH) : capH) + "px";
+    popupEl.style.maxWidth = (vw - 16) + "px";
+    popupEl.style.overflowY = "auto";
+    const w = popupEl.offsetWidth, h = popupEl.offsetHeight;
+    const vx = vv?.offsetLeft ?? 0, vy = vv?.offsetTop ?? 0;
+    popupEl.style.left = (vx + Math.max(8, (vw - w) / 2)) + "px";
+    popupEl.style.top = (vy + Math.max(8, (vh - h) / 2)) + "px";
+    return;
+  }
   const w = popupEl.offsetWidth, h = popupEl.offsetHeight;
   // centred on the clicked block (menus align an edge instead),
   // clamped into the viewport
@@ -1480,6 +1503,18 @@ function openBlockPopup(pin, ri, ci, block, anchor, startType, initLabel) {
     };
     foot.append(styleRow);
     if (block) {
+      // Duplicate lives in this popup too (mobile popups bundle):
+      // on touch the badge ears never render, so every action a
+      // badge or block has must be reachable inside this one
+      // existing popup — no separate actions menu. It clones the
+      // saved block, exactly like the desktop ear's duplicate.
+      const dup = document.createElement("button"); dup.type = "button";
+      dup.className = "popDup"; dup.textContent = "Duplicate";
+      dup.addEventListener("click", () => {
+        pin.rows[ri].splice(ci + 1, 0, structuredClone(block));
+        caret = { pin: pin.n, ri, ci: ci + 2 };
+        closePopup(); buildPins(); render(); });
+      foot.appendChild(dup);
       const del = document.createElement("button"); del.type = "button";
       del.className = "popDel popDelRight"; del.textContent = "Delete";
       del.addEventListener("click", () => {
@@ -3894,7 +3929,8 @@ $("copyReadOnly").addEventListener("click", copyReadOnlyLink);
 {
   const main = document.querySelector("main"), sp = $("splitter");
   const saved = localStorage.getItem("panelW");
-  if (saved) main.style.setProperty("--panelW", saved + "px");
+  if (saved) main.style.setProperty("--panelW",
+    Math.max(350, Math.min(1000, +saved || 460)) + "px");
   let dragging = false;
   sp.addEventListener("pointerdown", e => {
     if (e.button !== 0) return;
@@ -3904,7 +3940,7 @@ $("copyReadOnly").addEventListener("click", copyReadOnlyLink);
   });
   sp.addEventListener("pointermove", e => {
     if (!dragging || !(e.buttons & 1)) return; // hover never moves it
-    const w = Math.min(1000, Math.max(320, innerWidth - e.clientX - 18));
+    const w = Math.min(1000, Math.max(350, innerWidth - e.clientX - 18));
     main.style.setProperty("--panelW", w + "px");
     localStorage.setItem("panelW", w);
   });

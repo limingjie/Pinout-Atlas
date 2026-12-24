@@ -3930,5 +3930,58 @@ await test("bundle: pins header icons — sort toggle (123 / L/R) + Remap/EP ico
     "EP click handler reads aria-pressed");
 });
 
+await test("bundle: mobile popups — ears pointer-only, actions in the one popup, strict centring, 350 floor", () => {
+  const app = fs.readFileSync(new URL("../js/app.js", import.meta.url), "utf8");
+  const css = fs.readFileSync(new URL("../css/style.css", import.meta.url), "utf8");
+  // A. Root cause: the hover:none rule forced EVERY badge's ears
+  // to display:flex permanently on any phone (present since before
+  // the 2026-12-23 queue run — not a regression). Badge ears are
+  // now a hover-capable-pointer affordance only; function-block
+  // touch zones (.stripBlock) keep their always-shown design.
+  assert(css.includes("@media(hover:none){.stripBlock .blkZone{display:flex}}"),
+    "hover:none shows function-block zones only — badge ears removed from it");
+  assert(!css.includes(",.badgeEars .blkZone{display:flex}"),
+    "badge ears are never forced on by the hover:none rule");
+  assert(css.includes("@media(hover:hover){.badgeEars:hover{z-index:6}\n.badgeEars:hover .blkZone,.badgeEars:focus-visible .blkZone{display:flex}}"),
+    "badge ear reveal gated to hover-capable pointers");
+  // No new popup (Mingjie 2026-12-23): the prototype's badge
+  // actions menu is NOT shipped — no menu function, no menu CSS,
+  // no touch routing hook.
+  assert(!app.includes("openBadgeMenu") && !app.includes("touchActions") &&
+    !app.includes("badgeMenuPopup") && !css.includes("badgeMenuPopup"),
+    "no badge actions menu — the existing block popup does all actions");
+  // Duplicate joins Delete inside the existing block popup foot
+  // (badges and function blocks share that popup), cloning the
+  // saved block exactly like the desktop ear.
+  assert(app.includes('dup.className = "popDup"; dup.textContent = "Duplicate";') &&
+    app.includes("pin.rows[ri].splice(ci + 1, 0, structuredClone(block))"),
+    "block popup foot gains Duplicate beside Delete");
+  assert(css.includes(".popDup{background:var(--card);color:var(--ink);border-color:var(--line)}"),
+    "Duplicate is the neutral card button in the popup foot");
+  // B. Strict centring at <=600px: positionPopup centres on BOTH
+  // axes of the visual viewport; the box is capped to the visual
+  // viewport minus the 8px margins (taller -> top-anchored at the
+  // margin by the centring math, internal scroll).
+  assert(app.includes("const vw = vv?.width ?? innerWidth, vh = vv?.height ?? innerHeight;") &&
+    app.includes("if (vw <= 600) {") &&
+    app.includes('popupEl.style.maxWidth = (vw - 16) + "px";') &&
+    app.includes('popupEl.style.left = (vx + Math.max(8, (vw - w) / 2)) + "px";') &&
+    app.includes('popupEl.style.top = (vy + Math.max(8, (vh - h) / 2)) + "px";'),
+    "positionPopup centres strictly on both axes of the visual viewport at <=600px");
+  // C. Section floor 350 (Mingjie: not the prototype's 344):
+  // panel min-width, splitter clamp, saved-width re-clamp; phone
+  // main side padding 5px so a 360px phone shows 350 whole.
+  assert(css.includes("#panel{overflow:visible;min-width:350px}"),
+    "panel floor is 350px in the single-column layout");
+  assert(css.includes("@media(max-width:600px){main{padding-left:5px;padding-right:5px}}"),
+    "phone main side padding compresses to 5px per side");
+  assert(app.includes("Math.max(350, Math.min(1000, +saved || 460))") &&
+    app.includes("Math.max(350, innerWidth - e.clientX - 18)"),
+    "splitter clamp and saved-width re-clamp use the 350 floor");
+  assert(!app.includes("Math.max(320, innerWidth - e.clientX - 18)") &&
+    !css.includes("min-width:344px"),
+    "the old 320 clamp and the prototype's 344 floor are gone");
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
