@@ -11,8 +11,7 @@ const dist = path.join(root, "dist"), SITE = "https://limingjie.github.io/Pinout
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c =>
   ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]));
 fs.rmSync(dist, { recursive: true, force: true }); fs.mkdirSync(dist, { recursive: true });
-for (const p of ["index.html","css","js","library","favicon.svg",
-                 "favicon-32.png","apple-touch-icon.png","LICENSE","README.md"])
+for (const p of ["index.html","css","js","library","images","LICENSE","README.md"])
   fs.cpSync(path.join(root,p), path.join(dist,p), { recursive: true });
 // Entries come from the shared shaping module — the same entries the
 // committed library/index.json carries. Category is the first folder
@@ -37,7 +36,7 @@ for (const e of entries) {
 <meta property="og:title" content="${esc(title)}"><meta property="og:description" content="${esc(desc)}">
 <meta property="og:type" content="website"><meta property="og:url" content="${SITE}/${page}">
 <meta property="og:image" content="${SITE}/${page}og.svg">
-<link rel="icon" href="../../favicon.svg">
+<link rel="icon" href="../../images/favicon.svg">
 <style>body{font-family:system-ui,sans-serif;max-width:1100px;margin:auto;padding:24px}svg{max-width:100%;height:auto}table{border-collapse:collapse}td,th{border:1px solid #ccc;padding:6px 10px;text-align:left}</style>
 </head><body><p><a href="../../">Pinout Atlas</a> · <a href="../../catalogue/">Library</a> · ${esc(layer)}</p>
 <h1>${esc(state.part)} ${esc(state.pkg)} Pinout</h1>
@@ -55,7 +54,7 @@ fs.mkdirSync(path.join(dist,"catalogue"),{recursive:true});
 fs.writeFileSync(path.join(dist,"catalogue","index.html"),
 `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Pinout Library — Pinout Atlas</title>
 <meta name="description" content="Curated IC and MCU pinout charts: Verified and Community layers.">
-<link rel="canonical" href="${SITE}/catalogue/"><link rel="icon" href="../favicon.svg">
+<link rel="canonical" href="${SITE}/catalogue/"><link rel="icon" href="../images/favicon.svg">
 <style>body{font-family:system-ui,sans-serif;max-width:900px;margin:auto;padding:24px}li{margin:8px 0}input{width:100%;padding:10px}</style></head>
 <body><p><a href="../">Pinout Atlas</a></p><h1>Pinout Library</h1>
 <p>Layers: Verified (checked against datasheet) · Community (PR reviewed). Your own share links are never published.</p>

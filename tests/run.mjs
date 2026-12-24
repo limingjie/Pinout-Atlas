@@ -565,9 +565,9 @@ await test("nav, favicon, unified controls statics", () => {
     .map(id => html.indexOf(`id="${id}"`));
   assert(order.every((v,i) => v >= 0 && (i === 0 || v > order[i-1])), "nav order Examples Highlight Theme ReadOnly");
   assert(html.includes('id="brandMark"'), "B2 brand mark in nav");
-  assert(html.includes('rel="icon" href="favicon.svg"'), "favicon svg link");
-  assert(html.includes('rel="apple-touch-icon" href="apple-touch-icon.png"'), "apple touch icon");
-  const fav = fs.readFileSync(new URL("../favicon.svg", import.meta.url), "utf8");
+  assert(html.includes('rel="icon" href="images/favicon.svg"'), "favicon svg link");
+  assert(html.includes('rel="apple-touch-icon" href="images/touch-icon.png"'), "apple touch icon");
+  const fav = fs.readFileSync(new URL("../images/favicon.svg", import.meta.url), "utf8");
   assert(fav.includes("<circle") && !fav.includes('width="64" height="64" rx'), "favicon round O chip, no square bg");
   assert(!html.includes('data-show="brand"') && !html.includes("Chart Brand"),
     "no Chart Brand option: brand is IP, always on");
@@ -607,7 +607,7 @@ await test("nav, favicon, unified controls statics", () => {
   assert(!html.includes("densityBtn") && !css.includes("comfortable"),
     "Compact only, no Comfortable mode or density button");
   assert(!html.includes("navGlyph"), "theme icon is fixed-size SVG, not a text glyph");
-  for (const f of ["favicon.svg","favicon-32.png","apple-touch-icon.png"])
+  for (const f of ["images/favicon.svg","images/favicon-32.png","images/touch-icon.png"])
     assert(fs.existsSync(new URL("../" + f, import.meta.url)), f + " exists");
 });
 await test("unified section headers statics: collapsed summary, expanded controls, info popup", () => {
