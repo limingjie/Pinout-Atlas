@@ -639,7 +639,15 @@ $("sideSel").addEventListener("click", e => {
   const ordered = SIDE_KEYS.filter(k => partSel.has(k));
   if (ordered.join() === defaultSidesOf(pkg, state).join()) delete state.sides;
   else state.sides = ordered;
-  delete state.sideOrder4;
+  // Disabled-side exception (2026-12-24, Mingjie): on an IMAGE
+  // package the sideOrder4 override is the assignment the
+  // disabled-side feature keeps as data — a pin dragged out of a
+  // greyed side lives there, and re-enabling the side must
+  // restore the assignment exactly, not the physical default.
+  // The toggle does not change the orientation, so the override's
+  // chart frame stays valid; other packages keep the blanket
+  // clear above (the frame note at the head of this section).
+  if (!pkg?.img) delete state.sideOrder4;
   buildPins(); render();
 });
 export function render() {

@@ -1122,6 +1122,23 @@ export function renderSVG(state, opts = {}) {
   // Other packages never cross: their body bottom IS the stack
   // bottom. bodyBot gives image parts the same construction.
   const bodyBot = () => isImg ? Math.max(pkgBot, pkgTop + imgAreaH) : pkgBot;
+  // Disabled side (2026-12-24): the fallback Pin 0
+  // band hangs from the same bodyBot() anchor the populated
+  // bottom band uses — for an image part that is the IMAGE
+  // bottom when the board runs past the L/R stacks. Before this,
+  // gndBandTop derived from bandBottom (the L/R stack bottom
+  // only), so with the bottom side deselected the ESP32's EP
+  // band sat 90.1 units too high and cut across the photo's
+  // bottom edge (band top 1877.7 vs photo bottom 1899.8).
+  if (isImg && gndBottom) {
+    const want = bodyBot() - 8 + LINE_H;
+    if (want > gndBandTop) {
+      const d = want - gndBandTop;
+      gndBandTop += d; gndCy += d;
+      pinoutBottom = Math.max(pinoutBottom, gndBandTop + gndBandH);
+      footY = pinoutBottom + SP.footerGap;
+    }
+  }
   // Flat rotation at an ODD quarter turn (design v3): the body
   // box transposes — the package's length runs along the chart's
   // x axis and its width across it, at the same mm scale the gap
@@ -2581,7 +2598,7 @@ export function renderSVG(state, opts = {}) {
       numGlyphs.push(`<circle data-pin0-circle="1" cx="${epX}" cy="${midY0.toFixed(1)}" r="24" fill="${THEME.bg}" stroke="${THEME.muted}" stroke-width="2"/>` +
         `<text x="${epX}" y="${(midY0 + lfs0*.36).toFixed(1)}" text-anchor="middle" font-family="${FONT}" font-size="${lfs0}" fill="${THEME.ink}">${esc(lbl0)}</text>`);
     if (!bands4) // four-side: the line was pushed under the bottom band
-      out.push(`<line data-pin0-line="1" x1="${W/2}" y1="${pkgBot}" x2="${W/2}" y2="${gndBandTop.toFixed(0)}" stroke="${THEME.muted}" stroke-width="2.5"/>`);
+      out.push(`<line data-pin0-line="1" x1="${W/2}" y1="${bodyBot().toFixed(1)}" x2="${W/2}" y2="${gndBandTop.toFixed(0)}" stroke="${THEME.muted}" stroke-width="2.5"/>`);
   }
   out.push(...numGlyphs);
   if (showFoot)

@@ -642,8 +642,16 @@ export function chartBands(pkg, numbered, state) {
     const { taken } = takeByNumber(numbered,
       [state.sideOrder4.top, state.sideOrder4.left,
        state.sideOrder4.right, state.sideOrder4.bottom]);
-    return withEP({ top: taken[0], left: taken[1],
-      right: taken[2], bottom: taken[3] });
+    const bands = { top: taken[0], left: taken[1],
+      right: taken[2], bottom: taken[3] };
+    // Disabled side on an image part (2026-12-24, Mingjie): a
+    // DESELECTED side's stored assignment is kept as data but
+    // never drawn — its pins are omitted, not fanned out.
+    if (pkg.img) {
+      const selP = partSelOf(state, pkg, numbered);
+      for (const k of SIDE_KEYS) if (!selP.has(k)) bands[k] = [];
+    }
+    return withEP(bands);
   }
   // 1-row header: exactly one side, living in the part frame —
   // the stored Left/Right pick chose the physical edge (flip1 in
@@ -662,6 +670,26 @@ export function chartBands(pkg, numbered, state) {
   const sel = selSidesOf(state, pkg);
   const stored = Array.isArray(state?.sides) && state.sides.length > 0;
   const capable = pkg.sides === 4 || !!pkg.sidePins4;
+  // Disabled side (2026-12-24, Mingjie): on an image
+  // part, a side the selection leaves out keeps its pins as
+  // ASSIGNMENT ONLY — the chart draws no band for them and they
+  // do NOT fan out to a selected side (fanoutBands' claimant
+  // walk is bypassed). The Pins editor shows the side greyed
+  // with its pins still draggable (editor/pins.js). This path
+  // also fires at the classic pose, where the fanout world
+  // otherwise collapses to the two-band path and the deselected
+  // side's pins vanish from the editor's groups entirely.
+  if (pkg.img) {
+    const selP = partSelOf(state, pkg, numbered);
+    const dropped = SIDE_KEYS.filter(k =>
+      physicalPart[k].length && !selP.has(k));
+    if (dropped.length) {
+      const kept = { top: [], left: [], right: [], bottom: [] };
+      for (const k of SIDE_KEYS)
+        if (selP.has(k)) kept[k] = physicalPart[k];
+      return withEP(rotateSides(kept, o.k));
+    }
+  }
   // The fanout runs in the PART frame, under the part-frame
   // effective selection (partSelOf — selSidesOf's union rule in
   // its own frame), and the finished bands are turned by k:

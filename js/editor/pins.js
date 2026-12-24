@@ -1,7 +1,7 @@
 // Pins editor: pin builder rows, side groups, gaps, drag,
 // caret and the block popup (repo-structure Phase 2, split from app.js).
 import { activePins, pkgPinCount } from "../data.js";
-import { SIDE_KEYS, chartBands, chartSides, gapKFor, gapMM, pitchMmOf, quadSides, selSidesOf } from "../model.js";
+import { SIDE_KEYS, chartBands, chartSides, gapKFor, gapMM, orientOf, physicalBands, pitchMmOf, quadSides, rotateSides, selSidesOf } from "../model.js";
 import { editorBands, editorSides, pkgOf } from "../render.js";
 import { $, DD_SVG, bindNumField, caretHistory, historyIdx, pruneEmptyPin0, render, restore, setOf, state, view } from "../app.js";
 import { closePopup, phoneView, popupEl, positionPopup, showPopup } from "./popups.js";
@@ -402,10 +402,26 @@ function pinGroups() {
       ? new Set(SIDE_KEYS.filter(k => bands[k].length))
       : selSidesOf(state, pkg);
     const keyOf = { top: "T", left: "L", right: "R", bottom: "B" };
+    // Disabled side (2026-12-24, Mingjie): on an image
+    // part, a DESELECTED side that physically carries pins keeps
+    // its group — greyed (off), pins shown from the physical
+    // assignment (chart frame), grips live so a pin can be
+    // dragged out to an enabled side. Before this, a deselected
+    // side got no group and its pins fanned into other groups.
+    const physChart = pkg?.img
+      ? rotateSides(physicalBands(pkg, numbered), orientOf(pkg, state).k)
+      : null;
     const groups = sortGroupsFixed([{ name: "Top", key: "T", pins: once(bands.top) },
                     { name: "Left", key: "L", pins: once(bands.left) },
                     { name: "Right", key: "R", pins: once(bands.right) },
                     { name: "Bottom", key: "B", pins: once(bands.bottom) }]
+      .map(g => {
+        const side = SIDE_KEYS.find(k => keyOf[k] === g.key);
+        if (!g.pins.length && physChart && physChart[side].length &&
+            !sel.has(side))
+          return { ...g, pins: once(physChart[side]), off: true };
+        return g;
+      })
       .filter(g => g.pins.length || (assignmentEditable() &&
         sel.has(SIDE_KEYS.find(k => keyOf[k] === g.key)))));
     return withExtra(groups);
@@ -1305,9 +1321,10 @@ export function buildPins() {
     ? [{ name: null, key: "N",
          pins: pinGroups().flatMap(g => g.pins).sort((a, b) => a.n - b.n) }]
     : pinGroups();
+  const offKeys = new Set(viewGroups.filter(g => g.off).map(g => g.key));
   for (const g of viewGroups) {
     const folded = !!g.name && sideFolded(g.key);
-    if (g.name) orderedItems.push({ hdr: g.name, key: g.key, pins: g.pins, folded });
+    if (g.name) orderedItems.push({ hdr: g.name, key: g.key, pins: g.pins, folded, off: !!g.off });
     const items = [];
     for (const pin of g.pins) {
       if (pin.n !== 0)
@@ -1356,7 +1373,8 @@ export function buildPins() {
     }
     if (item.hdr) {
       const h = document.createElement("div");
-      h.className = "pinSideHdr" + (item.folded ? " folded" : "");
+      h.className = "pinSideHdr" + (item.folded ? " folded" : "") +
+        (item.off ? " sideOff" : "");
       h.dataset.group = item.key;
       // Header layout (2026-12-24 side-order bundle, Mingjie's
       // spec): [fold chevron | side name | SVG direction toggle |
@@ -1381,6 +1399,12 @@ export function buildPins() {
       const lbl = document.createElement("span");
       lbl.className = "pinSideName"; lbl.textContent = item.hdr;
       h.appendChild(lbl);
+      if (item.off) {
+        const tag = document.createElement("span");
+        tag.className = "pinSideOffTag";
+        tag.textContent = "Side disabled — not on chart · drag a pin out to move it";
+        h.appendChild(tag);
+      }
       if (item.pins && item.pins.length >= 2) {
         // Per-side direction toggle: the arrow points the way
         // the displayed list's numbers run along that side on
@@ -1476,6 +1500,11 @@ export function buildPins() {
     const pin = item.pin;
     const card = document.createElement("div"); card.className = "pinCard"; card.dataset.n = pin.n;
     card.dataset.group = item.key;
+    // Disabled side: a disabled side's pins grey out
+    // like beyond-count pins (.pinInactive) but their grips stay
+    // LIVE (the armCardDrag branch below does not check this
+    // class) — greyed, excluded from the chart, still draggable.
+    if (offKeys.has(item.key)) card.classList.add("pinInactive");
     const pkgPins = pkgPinCount(state);
     if (pin.n > pkgPins) card.classList.add("pinInactive");
     // Pin 0 with a function but EP option off: grey like beyond-count

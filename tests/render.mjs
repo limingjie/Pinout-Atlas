@@ -3757,3 +3757,101 @@ await test("band centring: bands extend only for symmetry, pinout centred when t
       `squeeze on shifted geometry: footY ${footY} == GND band top ${bandTop} (unshifted test: ${bandTop + 118})`);
   }
 });
+
+await test("disabled side on an image part: pins omitted, never fanned out; EP hangs from the image bottom (2026-12-24)", () => {
+  // Mingjie 2026-12-24 12:06: "In the ESP32-WROOM-32 pinout, if
+  // I disable bottom, the bottom pins will be assigned to another
+  // side. This may need some improvement. — If a side is disabled,
+  // grey out the side and all pins but allow dragging. — After
+  // disabled bottom, the EP was not showing at a correct position,
+  // and the space below the bottom is not correctly calculated,
+  // seems the bottom is calculated as the bottom of left and right
+  // bands not the bottom of image." Approved as prototyped 12:20
+  // ("Ship it as prototyped": label only, move by dragging, no
+  // Move-to action; re-enable restores exactly; every side alike).
+  const modelSrc = fs.readFileSync(new URL("../js/model.js", import.meta.url), "utf8");
+  const renderSrc = fs.readFileSync(new URL("../js/render.js", import.meta.url), "utf8");
+  assert(modelSrc.includes("never drawn — its pins are omitted, not fanned out"),
+    "model: the sideOrder4 branch omits a deselected image side's pins");
+  assert(modelSrc.includes("ASSIGNMENT ONLY"),
+    "model: the fanout path is bypassed for a deselected image side");
+  assert(renderSrc.includes("if (isImg && gndBottom)"),
+    "render: the fallback Pin 0 band re-anchors to bodyBot() for image parts");
+  assert(renderSrc.includes('y1="${bodyBot().toFixed(1)}"'),
+    "render: the two-band Pin 0 connector starts at bodyBot(), not the L/R stack bottom");
+  const pinsSrc = fs.readFileSync(new URL("../js/editor/pins.js", import.meta.url), "utf8");
+  assert(pinsSrc.includes("pinSideOffTag") && pinsSrc.includes("Side disabled — not on chart"),
+    "editor: a deselected pinned side keeps its group, greyed, with the disabled tag");
+  assert(!/grip\.dataset\.tip|dataset\.tip = "Drag/.test(pinsSrc),
+    "editor: the greyed group's grips carry no tip (dragging-tooltip removal bd8e532 intact)");
+  assert(editorSource().includes("if (!pkg?.img) delete state.sideOrder4;"),
+    "editor: the sides toggle preserves sideOrder4 on image packages, so re-enabling a side restores the dragged assignment exactly (other packages keep the blanket clear)");
+
+  const bandNums = bands => SIDE_KEYS.flatMap(k => (bands?.[k] || []).map(p => p.n));
+  // ESP32, Bottom deselected: pins 15-24 are in NO band at any
+  // pose; the drawn pins are exactly the L/R assignment.
+  const esp = canonicalizeState(structuredClone(byPart("ESP32-WROOM-32")));
+  const espPkg = pkgOf(esp);
+  const espNum = activePins(esp).filter(p => p.n !== 0);
+  const kept = [...Array.from({ length: 14 }, (_, i) => i + 1),
+                ...Array.from({ length: 14 }, (_, i) => 25 + i)];
+  for (let s = 0; s < 4; s++) {
+    const st = structuredClone(esp); st.sides = ["left", "right"];
+    if (s === 1) delete st.orient; else st.orient = s;
+    const nums = bandNums(chartBands(espPkg, espNum, st)).filter(n => n !== 0);
+    assert.deepEqual([...nums].sort((a, b) => a - b), kept,
+      `ESP32 bottom-off step ${s}: exactly the L/R pins are drawn — 15-24 omitted, not fanned out`);
+  }
+  // The sideOrder4 branch (the drag-commit storage): the stored
+  // bottom assignment survives as data while the chart omits it.
+  {
+    const st = structuredClone(esp); st.sides = ["left", "right"];
+    st.sideOrder4 = { top: [], left: Array.from({ length: 14 }, (_, i) => i + 1),
+      right: Array.from({ length: 14 }, (_, i) => 38 - i),
+      bottom: Array.from({ length: 10 }, (_, i) => 15 + i) };
+    const nums = bandNums(chartBands(espPkg, espNum, st)).filter(n => n !== 0);
+    assert.deepEqual([...nums].sort((a, b) => a - b), kept,
+      "ESP32 bottom-off with sideOrder4: bottom pins omitted from the chart");
+    assert.deepEqual(st.sideOrder4.bottom, Array.from({ length: 10 }, (_, i) => 15 + i),
+      "the deselected side's sideOrder4 assignment is kept as data, untouched");
+  }
+  // Pico, Bottom (debug edge) deselected: 41-43 in no band at
+  // any pose — every side treated alike.
+  const pico = canonicalizeState(structuredClone(byPart("Raspberry Pi Pico")));
+  const picoPkg = pkgOf(pico);
+  const picoNum = activePins(pico).filter(p => p.n !== 0);
+  for (let s = 0; s < 4; s++) {
+    const st = structuredClone(pico); st.sides = ["left", "right"];
+    if (s === 1) delete st.orient; else st.orient = s;
+    const nums = bandNums(chartBands(picoPkg, picoNum, st)).filter(n => n !== 0);
+    assert.deepEqual([...nums].sort((a, b) => a - b),
+      Array.from({ length: 40 }, (_, i) => i + 1),
+      `Pico bottom-off step ${s}: debug pins 41-43 omitted, not fanned out`);
+  }
+  // EP geometry, ESP32 bottom-off at the classic pose: the
+  // fallback Pin 0 band hangs from the IMAGE bottom (the pin0
+  // connector starts at bodyBot() = 1900, the photo bottom) and
+  // the footer sits one footerGap below the band. Pre-fix: band
+  // top 1877.7 (overlapping the photo), connector from the L/R
+  // stack bottom, footer pulled up 200.2.
+  {
+    const st = structuredClone(esp); st.sides = ["left", "right"]; delete st.orient;
+    const svg = renderSVG(st, { view: "full" });
+    const band = svg.match(/<rect data-pin0-band="1" x="([\d.-]+)" y="([\d.-]+)" width="([\d.-]+)" height="([\d.-]+)"/);
+    assert(band, "ESP32 bottom-off: the fallback Pin 0 band is drawn");
+    const line = svg.match(/data-pin0-line="1" x1="([\d.-]+)" y1="([\d.-]+)"/);
+    assert(line && Math.abs(+line[2] - 1900) <= 1,
+      `ESP32 bottom-off: Pin 0 connector starts at the image bottom (y1 ${line?.[2]}, want ~1900)`);
+    assert(+band[2] > +line[2], "ESP32 bottom-off: the EP band hangs below the image bottom, not across it");
+    const footY = +svg.match(/data-foot-y="([\d.-]+)"/)[1];
+    const gap = footY - (+band[2] + +band[4]);
+    assert(Math.abs(gap - 50) <= 1,
+      `ESP32 bottom-off: footer gap ${gap.toFixed(1)} == footerGap 50 (pre-fix: negative, footer inside the pinout)`);
+  }
+  // Control: a KNOWN (non-image) package is untouched by the
+  // rule — STM32 keeps all four bands at its default.
+  const stm = canonicalizeState(structuredClone(byPart("STM32F103C8T6")));
+  const stmNums = bandNums(chartBands(pkgOf(stm),
+    activePins(stm).filter(p => p.n !== 0), stm)).filter(n => n !== 0);
+  assert.equal(new Set(stmNums).size, 48, "STM32 (known package): all 48 pins still banded");
+});
