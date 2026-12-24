@@ -215,8 +215,8 @@ $("imgOpacityRange").addEventListener("input", e =>
   updateImage({ opacity: Math.min(1, Math.max(0, (+e.target.value || 0) / 100)) }));
 /* Precise image controls: Scale % (slider + field) and Move X/Y in
    pt (chart units, math coordinates: +X right, +Y up). Steppers
-   step 1 (the field's step), Shift+arrow steps 10. Drag on the
-   photo and wheel-over-photo write back here. */
+   step 1 (the field's step), Shift+arrow steps 10. Wheel-over-
+   photo writes back here; the chart image itself is not draggable. */
 $("imgScaleRange").addEventListener("input", e =>
   updateImage({ scale: Math.min(4, Math.max(0.1, (+e.target.value || 100) / 100)) }));
 /* Stretch Y: the independent Y scale (Custom only). Scale % is the
@@ -266,29 +266,13 @@ $("imgFlipYBtn").addEventListener("click", () => {
   if (state.image) updateImage({ flipY: !state.image.flipY }); });
 $("imgCentreBtn").addEventListener("click", () => {
   if (state.image) updateImage({ offsetX: 0, offsetY: 0, ptX: 0, ptY: 0 }); });
-// Drag the photo itself = coarse move in pt; wheel over it = scale.
-// Both write back into the precise Scale/Move fields (updateImage
-// syncs them), so precision is never lost. Dragging implies the
-// user is placing the image by hand, so it switches Fit to Custom
-// (in Fit/Stretch the transform is ignored by the renderer).
-// Move uses math coordinates: dragging up increases Y.
-$("chart").addEventListener("pointerdown", e => {
-  if (!e.target.closest?.("[data-ic-image]") || !state.image?.data) return;
-  e.preventDefault();
-  if (state.image.fit !== "custom") updateImage(customEntryPatch());
-  const svg = $("chart").querySelector("svg");
-  const toSvg = ev => new DOMPoint(ev.clientX, ev.clientY)
-    .matrixTransform(svg.getScreenCTM().inverse());
-  const start = toSvg(e), ptX0 = state.image.ptX || 0, ptY0 = state.image.ptY || 0;
-  const move = ev => {
-    const p = toSvg(ev);
-    updateImage({ ptX: Math.round(ptX0 + p.x - start.x),
-                  ptY: Math.round(ptY0 - (p.y - start.y)) });
-  };
-  const up = () => { removeEventListener("pointermove", move);
-                     removeEventListener("pointerup", up); };
-  addEventListener("pointermove", move); addEventListener("pointerup", up);
-});
+// Wheel over the photo = scale, written back into the precise
+// Scale fields (updateImage syncs them), so precision is never
+// lost. It switches Fit to Custom (in Fit/Stretch the transform
+// is ignored by the renderer).
+// (Direct drag on the chart image removed 2026-12-24, Mingjie:
+// the image is positioned only through the Move fields, never by
+// dragging the chart.)
 $("chart").addEventListener("wheel", e => {
   if (!e.target.closest?.("[data-ic-image]") || !state.image?.data) return;
   e.preventDefault();

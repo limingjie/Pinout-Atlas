@@ -1691,7 +1691,9 @@ await test("bundle: overlay 45-degree Fit bbox + Custom stretch ratio + title-ba
   // row, title-bar buttons; the body controls are gone.
   assert(app.includes("function customEntryPatch()") &&
     app.includes("updateImage(customEntryPatch())"),
-    "entering Custom (seg control, drag, wheel) initialises from the current geometry");
+    "entering Custom (seg control, wheel) initialises from the current geometry");
+  assert(!app.includes('$("chart").addEventListener("pointerdown"'),
+    "chart image is not draggable (drag removed 2026-12-24; Move fields only)");
   const imgSec = html.slice(html.indexOf('stepTitle">Image Overlay'),
     html.indexOf('stepTitle">Function Sets'));
   assert(imgSec.includes('id="imgStretchRow"') && imgSec.includes('id="imgScaleYPct"'),
