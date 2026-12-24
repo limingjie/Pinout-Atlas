@@ -1456,3 +1456,46 @@ give reasonable defaults."
   restores that work, a no-hash visit restores the draft, a fresh
   visit lands on LM358, zero page errors. The same harness on the
   pre-fix tree fails the two link checks (the part stays DRAFTAAA).
+## Library: CD4000, 74HC, analog classics and classic MCUs — 35 new DIP parts (2026-12-24, Mingjie 14:28)
+- The Library gains 35 curated DIP parts, all built through
+  the state -> JSON canonical pipeline from the 74HC00 file
+  shape (DIP defaults, silkRot 0): CD4000 x14 (CD4001,
+  CD4011, CD4013, CD4017, CD4027, CD4040, CD4049, CD4051,
+  CD4066, CD4069, CD4071, CD4081, CD4093, CD40106), 74HC x12
+  (74HC04, 74HC08, 74HC14, 74HC32, 74HC74, 74HC86, 74HC138,
+  74HC164, 74HC165, 74HC245, 74HC273, 74HC393), analog x5
+  (LM324, LM339, LM741, TL072, LM386) and classic MCUs x4
+  (ATmega328P DIP-28, ATtiny85 DIP-8, PIC16F84A DIP-18,
+  AT89S52 DIP-40). New folders: logic/cd4000, analog/audio,
+  mcu/atmega, mcu/attiny, mcu/pic16, mcu/8051. Library count
+  18 -> 53 (the curated-count test follows).
+- Pin data comes from the manufacturers' datasheets only:
+  TI for every CD4000 / 74HC / LM / TL part (the scanned
+  Harris-era CD4000 functional diagrams were read pin by
+  pin; the CD4000 quad-gate arrangement — outputs at pins
+  3, 4, 10, 11 — is NOT the 7400 arrangement and is pinned
+  per part from its own diagram), Microchip for the four
+  MCUs (DS40002061B pinout figure for ATmega328P, the
+  ATtiny25/45/85 datasheet figure, PIC16F84A Table 1-1,
+  AT89S52 doc1919 PDIP figure). MCU alternate functions ride
+  as extra function blocks in the STM32/CH32 style (GPIO
+  block first with the IO badge, then ADC / USART / SPI /
+  I2C / Timer / XTAL blocks in the established palette);
+  ATmega328P omits the PCINT labels for readability.
+- Marking direction (Mingjie 14:31): the DIP notch is drawn
+  by the package renderer, not per part — at orientation
+  k = 0 the notch arc sits on the body's top edge, the end
+  between pin 1 (top of the left band) and pin N (top of
+  the right band), and format.js defaults DIP marking text
+  horizontal (silkRot 0). Verified for all 35 new parts and
+  the existing 74HC00 / LM358 as controls: rendered-SVG
+  check (notch arc on the top edge; pin 1 top-left, pin N
+  top-right) 37/37, plus Playwright screenshots.
+- Verified: check.sh 152/152; Playwright loaded all 35 new
+  parts (plus the 74HC00 control) through the real Library
+  UI — part name and pin-row count correct, zero page
+  errors; power-pin spot checks against the datasheets
+  (CD4011 VDD 14 / VSS 7, 74HC04 VCC 14 / GND 7, LM324
+  V+ 4 / V- 11, LM741 V+ 7, ATmega328P VCC 7 / AVCC 20 /
+  GND 8+22, ATtiny85 VCC 8 / GND 4, PIC16F84A VDD 14 /
+  VSS 5, AT89S52 VCC 40 / GND 20) all pass.

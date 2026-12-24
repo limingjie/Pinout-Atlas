@@ -11,6 +11,138 @@
     "spec": "Quad 2-input NAND / 2-6V / 4 gates"
   },
   {
+    "part": "74HC04",
+    "pkg": "DIP-14",
+    "layer": "Community",
+    "vendor": "generic",
+    "family": "74xx",
+    "category": "logic",
+    "url": "library/logic/74xx/74HC04--DIP-14.json",
+    "page": "part/74HC04/",
+    "spec": "Hex inverter / 2-6V / 6 gates"
+  },
+  {
+    "part": "74HC08",
+    "pkg": "DIP-14",
+    "layer": "Community",
+    "vendor": "generic",
+    "family": "74xx",
+    "category": "logic",
+    "url": "library/logic/74xx/74HC08--DIP-14.json",
+    "page": "part/74HC08/",
+    "spec": "Quad 2-input AND / 2-6V / 4 gates"
+  },
+  {
+    "part": "74HC14",
+    "pkg": "DIP-14",
+    "layer": "Community",
+    "vendor": "generic",
+    "family": "74xx",
+    "category": "logic",
+    "url": "library/logic/74xx/74HC14--DIP-14.json",
+    "page": "part/74HC14/",
+    "spec": "Hex Schmitt inverter / 2-6V / 6 gates"
+  },
+  {
+    "part": "74HC32",
+    "pkg": "DIP-14",
+    "layer": "Community",
+    "vendor": "generic",
+    "family": "74xx",
+    "category": "logic",
+    "url": "library/logic/74xx/74HC32--DIP-14.json",
+    "page": "part/74HC32/",
+    "spec": "Quad 2-input OR / 2-6V / 4 gates"
+  },
+  {
+    "part": "74HC74",
+    "pkg": "DIP-14",
+    "layer": "Community",
+    "vendor": "generic",
+    "family": "74xx",
+    "category": "logic",
+    "url": "library/logic/74xx/74HC74--DIP-14.json",
+    "page": "part/74HC74/",
+    "spec": "Dual D flip-flop / Preset + Clear / 2-6V"
+  },
+  {
+    "part": "74HC86",
+    "pkg": "DIP-14",
+    "layer": "Community",
+    "vendor": "generic",
+    "family": "74xx",
+    "category": "logic",
+    "url": "library/logic/74xx/74HC86--DIP-14.json",
+    "page": "part/74HC86/",
+    "spec": "Quad 2-input XOR / 2-6V / 4 gates"
+  },
+  {
+    "part": "74HC138",
+    "pkg": "DIP-16",
+    "layer": "Community",
+    "vendor": "generic",
+    "family": "74xx",
+    "category": "logic",
+    "url": "library/logic/74xx/74HC138--DIP-16.json",
+    "page": "part/74HC138/",
+    "spec": "3-to-8 line decoder / Demultiplexer / 2-6V"
+  },
+  {
+    "part": "74HC164",
+    "pkg": "DIP-14",
+    "layer": "Community",
+    "vendor": "generic",
+    "family": "74xx",
+    "category": "logic",
+    "url": "library/logic/74xx/74HC164--DIP-14.json",
+    "page": "part/74HC164/",
+    "spec": "8-bit serial-in parallel-out shift register / 2-6V"
+  },
+  {
+    "part": "74HC165",
+    "pkg": "DIP-16",
+    "layer": "Community",
+    "vendor": "generic",
+    "family": "74xx",
+    "category": "logic",
+    "url": "library/logic/74xx/74HC165--DIP-16.json",
+    "page": "part/74HC165/",
+    "spec": "8-bit parallel-in serial-out shift register / 2-6V"
+  },
+  {
+    "part": "74HC245",
+    "pkg": "DIP-20",
+    "layer": "Community",
+    "vendor": "generic",
+    "family": "74xx",
+    "category": "logic",
+    "url": "library/logic/74xx/74HC245--DIP-20.json",
+    "page": "part/74HC245/",
+    "spec": "Octal bus transceiver / 3-state outputs / 2-6V"
+  },
+  {
+    "part": "74HC273",
+    "pkg": "DIP-20",
+    "layer": "Community",
+    "vendor": "generic",
+    "family": "74xx",
+    "category": "logic",
+    "url": "library/logic/74xx/74HC273--DIP-20.json",
+    "page": "part/74HC273/",
+    "spec": "Octal D flip-flop / Clear / 2-6V"
+  },
+  {
+    "part": "74HC393",
+    "pkg": "DIP-14",
+    "layer": "Community",
+    "vendor": "generic",
+    "family": "74xx",
+    "category": "logic",
+    "url": "library/logic/74xx/74HC393--DIP-14.json",
+    "page": "part/74HC393/",
+    "spec": "Dual 4-bit binary ripple counter / 2-6V"
+  },
+  {
     "part": "74HC595",
     "pkg": "DIP-16",
     "layer": "Community",
@@ -31,6 +163,193 @@
     "url": "library/board/arduino/Arduino-Uno--Custom.json",
     "page": "part/Arduino-Uno/",
     "spec": "ATmega328P / Digital + Power + Analog headers / Photo: user-supplied"
+  },
+  {
+    "part": "AT89S52",
+    "pkg": "DIP-40",
+    "layer": "Community",
+    "vendor": "microchip",
+    "family": "8051",
+    "category": "mcu",
+    "url": "library/mcu/8051/AT89S52--DIP-40.json",
+    "page": "part/AT89S52/",
+    "spec": "8-bit 8051 / 8kB ISP Flash / 256B RAM / 32 I/O / 3 timers / 4-5.5V"
+  },
+  {
+    "part": "ATmega328P",
+    "pkg": "DIP-28",
+    "layer": "Community",
+    "vendor": "microchip",
+    "family": "atmega",
+    "category": "mcu",
+    "url": "library/mcu/atmega/ATmega328P--DIP-28.json",
+    "page": "part/ATmega328P/",
+    "spec": "8-bit AVR / 32kB Flash / 2kB SRAM / 23 GPIO / ADC / USART / SPI / I2C / 2.7-5.5V"
+  },
+  {
+    "part": "ATtiny85",
+    "pkg": "DIP-8",
+    "layer": "Community",
+    "vendor": "microchip",
+    "family": "attiny",
+    "category": "mcu",
+    "url": "library/mcu/attiny/ATtiny85--DIP-8.json",
+    "page": "part/ATtiny85/",
+    "spec": "8-bit AVR / 8kB Flash / 512B SRAM / 512B EEPROM / ADC / 2.7-5.5V"
+  },
+  {
+    "part": "CD4001",
+    "pkg": "DIP-14",
+    "layer": "Community",
+    "vendor": "generic",
+    "family": "cd4000",
+    "category": "logic",
+    "url": "library/logic/cd4000/CD4001--DIP-14.json",
+    "page": "part/CD4001/",
+    "spec": "Quad 2-input NOR / 3-18V / 4 gates"
+  },
+  {
+    "part": "CD4011",
+    "pkg": "DIP-14",
+    "layer": "Community",
+    "vendor": "generic",
+    "family": "cd4000",
+    "category": "logic",
+    "url": "library/logic/cd4000/CD4011--DIP-14.json",
+    "page": "part/CD4011/",
+    "spec": "Quad 2-input NAND / 3-18V / 4 gates"
+  },
+  {
+    "part": "CD4013",
+    "pkg": "DIP-14",
+    "layer": "Community",
+    "vendor": "generic",
+    "family": "cd4000",
+    "category": "logic",
+    "url": "library/logic/cd4000/CD4013--DIP-14.json",
+    "page": "part/CD4013/",
+    "spec": "Dual D-type flip-flop / Set + Reset / 3-18V"
+  },
+  {
+    "part": "CD4017",
+    "pkg": "DIP-16",
+    "layer": "Community",
+    "vendor": "generic",
+    "family": "cd4000",
+    "category": "logic",
+    "url": "library/logic/cd4000/CD4017--DIP-16.json",
+    "page": "part/CD4017/",
+    "spec": "Decade counter / 10 decoded outputs / 3-18V"
+  },
+  {
+    "part": "CD4027",
+    "pkg": "DIP-16",
+    "layer": "Community",
+    "vendor": "generic",
+    "family": "cd4000",
+    "category": "logic",
+    "url": "library/logic/cd4000/CD4027--DIP-16.json",
+    "page": "part/CD4027/",
+    "spec": "Dual JK flip-flop / Set + Reset / 3-18V"
+  },
+  {
+    "part": "CD4040",
+    "pkg": "DIP-16",
+    "layer": "Community",
+    "vendor": "generic",
+    "family": "cd4000",
+    "category": "logic",
+    "url": "library/logic/cd4000/CD4040--DIP-16.json",
+    "page": "part/CD4040/",
+    "spec": "12-stage binary ripple counter / 3-18V"
+  },
+  {
+    "part": "CD4049",
+    "pkg": "DIP-16",
+    "layer": "Community",
+    "vendor": "generic",
+    "family": "cd4000",
+    "category": "logic",
+    "url": "library/logic/cd4000/CD4049--DIP-16.json",
+    "page": "part/CD4049/",
+    "spec": "Hex inverting buffer / Down level shifter / 3-18V"
+  },
+  {
+    "part": "CD4051",
+    "pkg": "DIP-16",
+    "layer": "Community",
+    "vendor": "generic",
+    "family": "cd4000",
+    "category": "logic",
+    "url": "library/logic/cd4000/CD4051--DIP-16.json",
+    "page": "part/CD4051/",
+    "spec": "Single 8-channel analog mux / 3-18V"
+  },
+  {
+    "part": "CD4066",
+    "pkg": "DIP-14",
+    "layer": "Community",
+    "vendor": "generic",
+    "family": "cd4000",
+    "category": "logic",
+    "url": "library/logic/cd4000/CD4066--DIP-14.json",
+    "page": "part/CD4066/",
+    "spec": "Quad analog switch / 3-18V"
+  },
+  {
+    "part": "CD4069",
+    "pkg": "DIP-14",
+    "layer": "Community",
+    "vendor": "generic",
+    "family": "cd4000",
+    "category": "logic",
+    "url": "library/logic/cd4000/CD4069--DIP-14.json",
+    "page": "part/CD4069/",
+    "spec": "Hex inverter / 3-18V / 6 gates"
+  },
+  {
+    "part": "CD4071",
+    "pkg": "DIP-14",
+    "layer": "Community",
+    "vendor": "generic",
+    "family": "cd4000",
+    "category": "logic",
+    "url": "library/logic/cd4000/CD4071--DIP-14.json",
+    "page": "part/CD4071/",
+    "spec": "Quad 2-input OR / 3-18V / 4 gates"
+  },
+  {
+    "part": "CD4081",
+    "pkg": "DIP-14",
+    "layer": "Community",
+    "vendor": "generic",
+    "family": "cd4000",
+    "category": "logic",
+    "url": "library/logic/cd4000/CD4081--DIP-14.json",
+    "page": "part/CD4081/",
+    "spec": "Quad 2-input AND / 3-18V / 4 gates"
+  },
+  {
+    "part": "CD4093",
+    "pkg": "DIP-14",
+    "layer": "Community",
+    "vendor": "generic",
+    "family": "cd4000",
+    "category": "logic",
+    "url": "library/logic/cd4000/CD4093--DIP-14.json",
+    "page": "part/CD4093/",
+    "spec": "Quad 2-input NAND / Schmitt-trigger inputs / 3-18V"
+  },
+  {
+    "part": "CD40106",
+    "pkg": "DIP-14",
+    "layer": "Community",
+    "vendor": "generic",
+    "family": "cd4000",
+    "category": "logic",
+    "url": "library/logic/cd4000/CD40106--DIP-14.json",
+    "page": "part/CD40106/",
+    "spec": "Hex Schmitt-trigger inverter / 3-18V"
   },
   {
     "part": "CH32V003F4P6",
@@ -132,6 +451,28 @@
     "spec": "ESP32-D0WD / Wi-Fi + BT/BLE / 4MB Flash / 3.0-3.6V"
   },
   {
+    "part": "LM324",
+    "pkg": "DIP-14",
+    "layer": "Community",
+    "vendor": "generic",
+    "family": "opamp",
+    "category": "analog",
+    "url": "library/analog/opamp/LM324--DIP-14.json",
+    "page": "part/LM324/",
+    "spec": "Quad operational amplifier / 3-32V / DIP-14"
+  },
+  {
+    "part": "LM339",
+    "pkg": "DIP-14",
+    "layer": "Community",
+    "vendor": "generic",
+    "family": "comparator",
+    "category": "analog",
+    "url": "library/analog/comparator/LM339--DIP-14.json",
+    "page": "part/LM339/",
+    "spec": "Quad comparator / Open-collector outputs / 2-30V"
+  },
+  {
     "part": "LM358",
     "pkg": "DIP-8",
     "layer": "Community",
@@ -143,6 +484,17 @@
     "spec": "Dual operational amplifier / 3-32V / DIP-8"
   },
   {
+    "part": "LM386",
+    "pkg": "DIP-8",
+    "layer": "Community",
+    "vendor": "generic",
+    "family": "audio",
+    "category": "analog",
+    "url": "library/analog/audio/LM386--DIP-8.json",
+    "page": "part/LM386/",
+    "spec": "Low-voltage audio power amplifier / 4-12V / DIP-8"
+  },
+  {
     "part": "LM393",
     "pkg": "DIP-8",
     "layer": "Community",
@@ -152,6 +504,17 @@
     "url": "library/analog/comparator/LM393--DIP-8.json",
     "page": "part/LM393/",
     "spec": "Dual comparator / Open-collector outputs / 2-30V"
+  },
+  {
+    "part": "LM741",
+    "pkg": "DIP-8",
+    "layer": "Community",
+    "vendor": "generic",
+    "family": "opamp",
+    "category": "analog",
+    "url": "library/analog/opamp/LM741--DIP-8.json",
+    "page": "part/LM741/",
+    "spec": "Operational amplifier / ±5-±18V / DIP-8"
   },
   {
     "part": "Micro-B Receptacle (USB 2.0)",
@@ -198,6 +561,17 @@
     "spec": "Precision timer / Astable & monostable / 4.5-16V"
   },
   {
+    "part": "PIC16F84A",
+    "pkg": "DIP-18",
+    "layer": "Community",
+    "vendor": "microchip",
+    "family": "pic16",
+    "category": "mcu",
+    "url": "library/mcu/pic16/PIC16F84A--DIP-18.json",
+    "page": "part/PIC16F84A/",
+    "spec": "8-bit PIC / 1K words Flash / 68B RAM / 64B EEPROM / 13 I/O / 4-5.5V"
+  },
+  {
     "part": "Raspberry Pi GPIO Pinout",
     "pkg": "Custom",
     "layer": "Community",
@@ -229,6 +603,17 @@
     "url": "library/mcu/stm32f1/STM32F103C8T6--LQFP-48.json",
     "page": "part/STM32F103C8T6/",
     "spec": "ARM Cortex-M3 72MHz / 64kB Flash / 20kB SRAM / 2.0-3.6V"
+  },
+  {
+    "part": "TL072",
+    "pkg": "DIP-8",
+    "layer": "Community",
+    "vendor": "generic",
+    "family": "opamp",
+    "category": "analog",
+    "url": "library/analog/opamp/TL072--DIP-8.json",
+    "page": "part/TL072/",
+    "spec": "Dual JFET-input operational amplifier / ±5-±15V / DIP-8"
   },
   {
     "part": "USB-A Receptacle (USB 2.0)",
