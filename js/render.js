@@ -1037,6 +1037,20 @@ export function renderSVG(state, opts = {}) {
   const imgOdd = isImg && ORIENT.k % 2 === 1;
   const imgAreaH = isImg
     ? (imgOdd ? state.pkgCustom.bodyW : state.pkgCustom.bodyL) * imgK : 0;
+  // The body bottom the horizontal bands hang from, for EVERY
+  // package: the stack-driven body bottom (pkgBot), extended for
+  // Image parts to the area bottom when the board runs past the
+  // stacks — ONE anchor, read live (pkgTop/pkgBot shift with the
+  // band geometry below). Before this, the image path anchored
+  // its bottom band at the area bottom alone, so a turned pose
+  // whose rotated side stack runs past the transposed area
+  // (ESP32 at 270°: the 14-pin stack ends 406 below the area)
+  // drew the bottom band ACROSS the stack's last rows — pin 38's
+  // row stuck out under the band and its number landed inside
+  // the EP's column, reading as a stray band and a second EP.
+  // Other packages never cross: their body bottom IS the stack
+  // bottom. bodyBot gives image parts the same construction.
+  const bodyBot = () => isImg ? Math.max(pkgBot, pkgTop + imgAreaH) : pkgBot;
   // Flat rotation at an ODD quarter turn (design v3): the body
   // box transposes — the package's length runs along the chart's
   // x axis and its width across it, at the same mm scale the gap
@@ -1309,11 +1323,12 @@ export function renderSVG(state, opts = {}) {
       pinoutBottom += sh;
     }
     if (tbLayout.bottom) {
-      // The band hangs off the BODY's bottom edge: the band box
-      // bottom (pkgBot) generally, the AREA bottom for Image parts
-      // (their body is the area, which can extend past the stacks).
-      const base = (isImg ? pkgTop + imgAreaH : pkgBot)
-        + tbLayout.bottom.ext;
+      // The band hangs off the BODY's bottom edge (bodyBot —
+      // the one anchor every package shares; for Image parts it
+      // extends to the area bottom when the board runs past the
+      // stacks, and to the stack bottom when a turned pose's
+      // rotated stacks run past the board).
+      const base = bodyBot() + tbLayout.bottom.ext;
       if (gndBottom) {
         gndBandTop = Math.max(bandBottom, base) + LINE_H;
         gndCy = gndBandTop + gndBandH / 2;
@@ -1816,7 +1831,7 @@ export function renderSVG(state, opts = {}) {
   const drawBandTB = (lay, side) => {
     const band = side === "B" ? bands4.bottom : bands4.top;
     const edgeY = side === "B"
-      ? (isImg ? pkgTop + imgAreaH : pkgBot) : pkgTop;
+      ? bodyBot() : pkgTop;
     // Edge-anchored bands shift left by Pin 0's slot when the
     // bottom-band rule seats it in the bottom band, so every
     // numbered pin keeps its exact axis position; centred (QFN)
@@ -2084,10 +2099,10 @@ export function renderSVG(state, opts = {}) {
   const epX = W / 2;
   if (bands4) {
     // Pin 0 connector first (under the bottom band): from the body
-    // bottom edge — for Image parts the AREA bottom — to the
-    // re-anchored GND band.
+    // bottom edge (bodyBot — the one anchor every package shares)
+    // to the re-anchored GND band.
     if (gndBottom) {
-      const y0 = isImg ? pkgTop + imgAreaH : pkgBot;
+      const y0 = bodyBot();
       out.push(`<line data-pin0-line="1" x1="${epX}" y1="${y0.toFixed(0)}" x2="${epX}" y2="${gndBandTop.toFixed(0)}" stroke="${THEME.muted}" stroke-width="2.5"/>`);
     }
     if (tbLayout.bottom) out.push(bandGroupB);

@@ -2691,3 +2691,93 @@ await test("side capability: one model, per-family matrix (2026-12-24)", () => {
     "Custom DIP follows its style's nature: exactly two capable sides");
   agree(cdip);
 });
+
+await test("bug fix: image packages rotate through the one body-bottom anchor — no crossed bands, one Pin 0 (2026-12-24)", () => {
+  // Mingjie 2026-12-24 09:05 (ESP32 at 270°): "Image package
+  // rotate, the pins are not rotating as other packages... also
+  // there are duplicate eps after rotation." Root cause: the
+  // bottom band of an image part hung from the AREA bottom alone
+  // (pkgTop + imgAreaH) while every other package hangs it from
+  // the stack-driven body bottom (pkgBot). At a turned pose the
+  // rotated side stack runs past the transposed area (ESP32
+  // 270°: the 14-pin left stack ends 406 below the area), so the
+  // band crossed the stack's last rows — pin 38's row stuck out
+  // under the band and its number landed inside the EP's column.
+  // The fix is one shared anchor (bodyBot in render.js): the
+  // band hangs below BOTH the stacks and the area, exactly like
+  // any other package's.
+  const src = fs.readFileSync(new URL("../js/render.js", import.meta.url), "utf8");
+  assert(src.includes("const bodyBot = () =>"), "render.js: the shared bodyBot anchor exists");
+  assert(!src.includes("isImg ? pkgTop + imgAreaH : pkgBot"),
+    "render.js: no per-site image band anchor remains beside bodyBot");
+  const bandGroups = (svg, side) => {
+    const out = [];
+    let idx = 0;
+    while (true) {
+      const i = svg.indexOf(`<g data-band4="${side}"`, idx);
+      if (i < 0) break;
+      const tr = svg.slice(i).match(/transform="translate\(([-\d.]+) ([-\d.]+)\) rotate\(-90\)"/);
+      let depth = 0, j = i;
+      while (j < svg.length) {
+        if (svg.startsWith("<g ", j) || svg.startsWith("<g>", j)) depth++;
+        else if (svg.startsWith("</g>", j)) { depth--; if (!depth) break; }
+        j++;
+      }
+      out.push({ ox: +tr[1], oy: +tr[2], body: svg.slice(i, j + 4) });
+      idx = j + 4;
+    }
+    return out;
+  };
+  const glyphNums = g => [...g.body.matchAll(/<circle[^>]*r="24"[^>]*\/><text[^>]*>([^<]*)<\/text>/g)]
+    .map(m => m[1]).filter(t => /^\d+$/.test(t)).map(Number);
+  for (const part of ["ESP32-WROOM-32", "Raspberry Pi Pico", "Arduino Uno"]) {
+    for (const step of [0, 1, 2, 3]) {
+      const st = canonicalizeState(structuredClone(byPart(part)));
+      st.orient = step;
+      const pkg = pkgOf(st);
+      const numbered = activePins(st).filter(p => p.n !== 0);
+      const bands = chartBands(pkg, numbered, st);
+      const svg = renderSVG(st);
+      // (1) Band membership + sequences equal the unified model.
+      const leadY = (svg.match(/data-lead-y="([^"]*)"/) || [])[1] || "";
+      const lr = leadY ? leadY.split(",").map(s => +s.split(":")[0]) : [];
+      const mLeft = bands ? bands.left.map(p => p.n) : lr.slice(0, Math.ceil(lr.length / 2));
+      const mRight = bands ? bands.right.map(p => p.n) : lr.slice(Math.ceil(lr.length / 2));
+      assert.deepEqual(lr, [...mLeft, ...mRight],
+        `${part} step ${step}: drawn L/R sequences equal chartBands`);
+      if (bands) {
+        const [, bGlyphs] = bandGroups(svg, "B");
+        const [, tGlyphs] = bandGroups(svg, "T");
+        assert.deepEqual(bGlyphs ? glyphNums(bGlyphs) : [], bands.bottom.map(p => p.n),
+          `${part} step ${step}: drawn bottom band equals chartBands`);
+        assert.deepEqual(tGlyphs ? glyphNums(tGlyphs) : [], bands.top.map(p => p.n),
+          `${part} step ${step}: drawn top band equals chartBands`);
+      }
+      // (2) Exactly one Pin 0 when the EP is shown, none otherwise:
+      // the in-band entry and the centred fallback never both draw.
+      const zeroGlyphs = (svg.match(/<circle[^>]*r="24"[^>]*\/><text[^>]*>0<\/text>/g) || []).length;
+      const epShown = !!st.ep && !!(activePins(st).find(p => p.n === 0) || pkg.ep);
+      assert.equal(zeroGlyphs, epShown ? 1 : 0,
+        `${part} step ${step}: exactly ${epShown ? "one" : "no"} Pin 0 glyph`);
+      assert((svg.match(/data-pin0-circle/g) || []).length <= 1,
+        `${part} step ${step}: at most one fallback Pin 0 circle`);
+      if (epShown && bands && bands.bottom.length)
+        assert(!(svg.includes("data-pin0-circle") || svg.includes("data-pin0-band")),
+          `${part} step ${step}: populated bottom band suppresses the EP fallback`);
+      // (3) No crossed bands: when a bottom band exists, its edge
+      // sits at or below every L/R row rect (the band's 8-unit
+      // tuck under the body bottom edge is the shared geometry).
+      const [bGrp] = bandGroups(svg, "B");
+      if (bGrp) {
+        let stackBot = 0;
+        for (const ln of svg.split("\n")) {
+          if (ln.includes("data-band4")) continue;
+          for (const m of ln.matchAll(/<rect x="([\d.-]+)" y="([\d.-]+)" width="([\d.-]+)" height="([\d.-]+)" fill="#e6e6e6"\/>/g))
+            stackBot = Math.max(stackBot, +m[2] + +m[4]);
+        }
+        assert(stackBot <= bGrp.oy + 8.5,
+          `${part} step ${step}: bottom band edge (${bGrp.oy}) at/below the side stacks (${stackBot})`);
+      }
+    }
+  }
+});
