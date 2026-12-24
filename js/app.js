@@ -1,4 +1,4 @@
-import { PACKAGES, pkgById, epOf, DEFAULT_SETS, fallbackSet, blankPart, activePins, pkgPinCount, pinHasContent, gapMM, gapKFor, pitchMmOf, chartSides, selSidesOf, defaultSidesOf, SIDE_KEYS, orientOf, orientDefault, bodyDimsOf, physicalBands, rotateSides } from "./data.js";
+import { PACKAGES, pkgById, CP_FAMILY, epOf, DEFAULT_SETS, fallbackSet, blankPart, activePins, pkgPinCount, pinHasContent, gapMM, gapKFor, pitchMmOf, chartSides, selSidesOf, defaultSidesOf, SIDE_KEYS, orientOf, orientDefault, bodyDimsOf, physicalBands, rotateSides } from "./data.js";
 import { renderSVG, renderPackagePreview, editorSides, editorBands, pkgOf, LEAD_COLORS, PKG_COLORS, MARKING_COLORS } from "./render.js";
 import { encodeState, decodeState } from "./codec.js";
 import { canonicalizeState, jsonV1Text, parseJsonV1, migrateLegacyState, DEFAULT_SPACING, headerPreset, parseNumText, fmtNum, stepNumText, CUSTOM_AUTO_KEYS, svgViewBoxSize } from "./format.js";
@@ -3348,18 +3348,9 @@ function resizePins(count) {
   pins = pins.filter(p => p.n <= count || pinHasContent(p));
   state.pins = gnd ? [...pins, gnd] : pins;
 }
-const CP_FAMILY = { SOIC:{bodyW:3.9,span:6.0,margin:0.3,pitch:1.27,lead:0.45},
-  DIP:{bodyW:6.35,span:7.62,margin:1.2,pitch:2.54,lead:0.5},
-  QFN:{bodyW:4,span:4,margin:0.6,pitch:0.4,lead:0.2},
-  SOT:{bodyW:1.6,span:2.8,margin:0.5,pitch:0.95,lead:0.4},
-  QFP:{bodyW:10,span:12,margin:0.3,pitch:0.5,lead:0.22},
-  // Image type: bodyW/bodyL/pitch are the board's real dimensions
-  // in mm (Width x Length, pitch = the real pin pitch). The chart
-  // scales them by one factor k = pair pitch / pitch, so pitch
-  // defines the pin row height and the area follows the same
-  // scale. Span mirrors bodyW (unused — no leads), lead unused.
-  // Defaults: a 50 x 70 mm board at the standard 2.54 pitch.
-  IMG:{bodyW:50,bodyL:70,span:50,margin:2.5,pitch:2.54,lead:0.64} };
+// CP_FAMILY (the Custom Auto derivation constants) is imported
+// from data.js: it is derived there from the catalogue's reference
+// part per type (duplication audit #11) — never restate it here.
 const snapPins = (n, type) => ["QFN","QFP"].includes(type)
   ? Math.max(8, Math.round(n / 4) * 4) : Math.max(4, Math.round(n / 2) * 2);
 function cpAutoValues() { // one-direction derivation, no reverse-solving

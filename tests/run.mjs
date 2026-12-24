@@ -1,7 +1,7 @@
 // Test harness: node tests/run.mjs  (no dependencies, Node >= 18)
 import assert from "node:assert";
 import fs from "node:fs";
-import { PACKAGES, DEFAULT_SETS, DEFAULT_SET_COLORS, fallbackSet, blankPart, epOf, pkgById, chartSides, chartBands, physicalBands, takeByNumber, SIDE_KEYS, effGap, gapMM, defaultRightOrder, effectiveRightOrder, activePins, pinHasContent, lineHeightPt, pairPitchPt, gapKFor, orientOf, orientDefault, selSidesOf } from "../js/data.js";
+import { PACKAGES, DEFAULT_SETS, DEFAULT_SET_COLORS, fallbackSet, blankPart, epOf, pkgById, CP_FAMILY, CP_REFERENCE, chartSides, chartBands, physicalBands, takeByNumber, SIDE_KEYS, effGap, gapMM, defaultRightOrder, effectiveRightOrder, activePins, pinHasContent, lineHeightPt, pairPitchPt, gapKFor, orientOf, orientDefault, selSidesOf } from "../js/data.js";
 import { canonicalizeState, toJsonV1, jsonV1Text, parseJsonV1, fromJsonV1, migrateLegacyState, parseNumText, fmtNum, stepNumText, CUSTOM_AUTO_KEYS, CUSTOM_PKG_TYPES, SPACING_KEYS, DEFAULT_SPACING, STYLE_DEFAULTS, LINK_SPACING_KEYS, legacyDefaultOrder, svgViewBoxSize } from "../js/format.js";
 
 /* The retired built-in EXAMPLE state, kept as a local fixture (the
@@ -1442,6 +1442,45 @@ await test("SVG natural size: one viewBox parser in format.js (audit #10)", () =
   assert(app.includes("match(/<svg[^>]*\\swidth"), "the editor keeps its width/height-attr fallback");
 });
 
+await test("Custom Auto geometry: derived from the catalogue, once (audit #11)", () => {
+  // The values the derivation must reproduce — the constants the
+  // editor carried as literals before the consolidation. Any drift
+  // between the catalogue's reference parts and these numbers fails
+  // here, loudly, instead of silently changing Custom Auto values.
+  assert.deepEqual(CP_FAMILY, {
+    SOIC: { bodyW: 3.9, span: 6, margin: 0.3, pitch: 1.27, lead: 0.45 },
+    DIP: { bodyW: 6.35, span: 7.62, margin: 1.2, pitch: 2.54, lead: 0.5 },
+    QFN: { bodyW: 4, span: 4, margin: 0.6, pitch: 0.4, lead: 0.2 },
+    SOT: { bodyW: 1.6, span: 2.8, margin: 0.5, pitch: 0.95, lead: 0.4 },
+    QFP: { bodyW: 10, span: 12, margin: 0.3, pitch: 0.5, lead: 0.22 },
+    IMG: { bodyW: 50, bodyL: 70, span: 50, margin: 2.5, pitch: 2.54, lead: 0.64 },
+  }, "CP_FAMILY equals the historic constants, derived not restated");
+  // Each catalogue-backed entry IS its reference part's parsed
+  // geometry (first-number parse, the codebase's pattern): bodyW is
+  // the body string's first number, the rest are the plain fields.
+  const n1 = s => parseFloat(String(s).match(/[\d.]+/)?.[0] || 0);
+  for (const [type, id] of Object.entries(CP_REFERENCE)) {
+    const p = pkgById(id), f = CP_FAMILY[type];
+    assert.equal(p.id, id, `${type}: reference part ${id} exists in the catalogue`);
+    assert.deepEqual({ bodyW: f.bodyW, span: f.span, pitch: f.pitch, lead: f.lead },
+      { bodyW: n1(p.body), span: n1(p.span), pitch: n1(p.pitch), lead: n1(p.lead) },
+      `${type}: family geometry is ${id}'s catalogue geometry`);
+  }
+  assert.deepEqual(CP_REFERENCE, { SOIC: "SOP-8", DIP: "DIP-8", QFN: "QFN-28",
+    SOT: "SOT-23-6", QFP: "LQFP-64-10x10" }, "the reference part per type is pinned");
+  // One source: the editor imports the family; no literal copy of
+  // the geometry survives in app.js.
+  const app = fs.readFileSync(new URL("../js/app.js", import.meta.url), "utf8");
+  const data = fs.readFileSync(new URL("../js/data.js", import.meta.url), "utf8");
+  assert(app.includes("CP_FAMILY,") || app.includes("CP_FAMILY }") ||
+    app.includes("CP_FAMILY,"), "app.js imports CP_FAMILY from data.js");
+  assert(!app.includes("const CP_FAMILY"), "app.js holds no CP_FAMILY definition");
+  for (const lit of ["bodyW:3.9,span:6.0", "bodyW:6.35,span:7.62", "bodyW:4,span:4",
+      "bodyW:1.6,span:2.8", "bodyW:10,span:12"])
+    assert(!app.includes(lit), `app.js no longer restates the geometry (${lit})`);
+  assert(data.includes("export const CP_FAMILY"), "CP_FAMILY is exported from data.js");
+});
+
 await test("Pin 0 row carries a greyed-out grip for column alignment", () => {
   const app = fs.readFileSync(new URL("../js/app.js", import.meta.url), "utf8");
   const css = fs.readFileSync(new URL("../css/style.css", import.meta.url), "utf8");
@@ -2184,12 +2223,14 @@ await test("bundle: Image package type + built-in gaps surface in the editor", (
   const js = fs.readFileSync(new URL("../js/app.js", import.meta.url), "utf8");
   const html = fs.readFileSync(new URL("../index.html", import.meta.url), "utf8");
   const rend = fs.readFileSync(new URL("../js/render.js", import.meta.url), "utf8");
+  const data = fs.readFileSync(new URL("../js/data.js", import.meta.url), "utf8");
   // (A) Image is a package branch whose only variant is Custom
   // (taxonomy layer 2026-12-23: engineType() reports "Image" for
-  // the branch; the shape/seed maps translate it to the IMG shape)
+  // the branch; the shape/seed maps translate it to the IMG shape;
+  // the IMG family entry itself lives in data.js since audit #11)
   assert(js.includes('["Image", "image"]') && js.includes('pkgBranch === "image"') &&
     js.includes('engineType()') && js.includes('Image:"IMG"') &&
-    js.includes("IMG:{bodyW:50,bodyL:70,span:50"), "Image type plumbing (branch, variants, maps, auto family)");
+    data.includes("IMG:{bodyW:50,bodyL:70,span:50"), "Image type plumbing (branch, variants, maps, auto family)");
   assert(rend.includes('const isImg = state.pkg === "Custom" && state.pkgCustom?.type === "IMG"') &&
     rend.includes("const imgK = isImg ? (LINE_H + 16) / Math.max(state.pkgCustom.pitch") &&
     rend.includes("let pkgW = isImg ? (imgOdd ? state.pkgCustom.bodyL : state.pkgCustom.bodyW) * imgK") &&
@@ -2406,7 +2447,10 @@ await test("bundle: header fields show ONLY for Header packages", () => {
     "headerCfg gated on Custom/HDR only");
   // Image custom uses the standard grouped fields (not header fields):
   // syncCustomPkg hides customPkg only for HDR, and IMG has a CP_FAMILY
-  assert(js.includes("IMG:{bodyW:50,bodyL:70,span:50,margin:2.5,pitch:2.54,lead:0.64}"),
+  // entry (the literal lives in data.js since audit #11 derived the
+  // rest of CP_FAMILY there from the catalogue).
+  const data = fs.readFileSync(new URL("../js/data.js", import.meta.url), "utf8");
+  assert(data.includes("IMG:{bodyW:50,bodyL:70,span:50,margin:2.5,pitch:2.54,lead:0.64}"),
     "IMG has standard custom-package fields (Length/Width in mm, Lead/Span greyed)");
 });
 
@@ -4564,7 +4608,7 @@ await test("bundle: empty-pin cleanup — beyond-count pins dropped only when em
   // funnel) applies the same rule, so the drop holds live in the
   // editor, not only on load/save.
   const app = fs.readFileSync(new URL("../js/app.js", import.meta.url), "utf8");
-  const rz = app.slice(app.indexOf("function resizePins"), app.indexOf("const CP_FAMILY"));
+  const rz = app.slice(app.indexOf("function resizePins"), app.indexOf("const snapPins"));
   assert(rz.includes("pinHasContent(p)") && rz.includes("p.n <= count"),
     "resizePins drops beyond-count empty pins on a switch");
 });

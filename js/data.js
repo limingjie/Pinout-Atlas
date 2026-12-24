@@ -149,6 +149,38 @@ export const epPinOf = (pkg, state) => {
   return pkg?.ep ? { n: 0, rows: [[{ label: "GND", cat: "Ground" }]] } : null;
 };
 export const pkgById = id => PACKAGES.find(p => p.id === id) || PACKAGES[0];
+// Custom-package Auto geometry (duplication audit #11): ONE source
+// of truth. The editor's per-type derivation constants used to
+// restate these dimensions as numbers in app.js — a second copy of
+// the catalogue's facts, free to drift (correct a dimension above
+// and Custom's Auto values kept the old number). Now each type's
+// bodyW/span/pitch/lead is PARSED from its reference catalogue part
+// (CP_REFERENCE) at load, with the codebase's number pattern (the
+// first [\d.]+ run, as in pitchMmOf and the editor's seed parse);
+// correcting a dimension in PACKAGES corrects the Auto values with
+// it. The reference parts are the catalogue entries whose geometry
+// the Custom defaults have always carried — note QFN's is QFN-28,
+// not the first QFN entry (QFN-16 differs on all four values), and
+// QFP's is LQFP-64-10x10 (TQFP-64-10x10 carries identical geometry).
+// Only the type-specific extras are stated here: margin (the
+// body-length derivation fudge, not a catalogue dimension) and the
+// IMG entry (board defaults — no catalogue part exists).
+export const CP_REFERENCE = { SOIC: "SOP-8", DIP: "DIP-8", QFN: "QFN-28",
+  SOT: "SOT-23-6", QFP: "LQFP-64-10x10" };
+const CP_MARGIN = { SOIC: 0.3, DIP: 1.2, QFN: 0.6, SOT: 0.5, QFP: 0.3 };
+const cpNum = s => parseFloat(String(s).match(/[\d.]+/)?.[0] || 0);
+const cpEntry = type => { const p = pkgById(CP_REFERENCE[type]);
+  return { bodyW: cpNum(p.body), span: cpNum(p.span), margin: CP_MARGIN[type],
+    pitch: cpNum(p.pitch), lead: cpNum(p.lead) }; };
+export const CP_FAMILY = { SOIC: cpEntry("SOIC"), DIP: cpEntry("DIP"),
+  QFN: cpEntry("QFN"), SOT: cpEntry("SOT"), QFP: cpEntry("QFP"),
+  // Image type: bodyW/bodyL/pitch are the board's real dimensions
+  // in mm (Width x Length, pitch = the real pin pitch). The chart
+  // scales them by one factor k = pair pitch / pitch, so pitch
+  // defines the pin row height and the area follows the same
+  // scale. Span mirrors bodyW (unused — no leads), lead unused.
+  // Defaults: a 50 x 70 mm board at the standard 2.54 pitch.
+  IMG:{bodyW:50,bodyL:70,span:50,margin:2.5,pitch:2.54,lead:0.64} };
 // Pins beyond the package count WITH user content are kept greyed
 // out in the editor in case the user reverts to a bigger package;
 // they must not affect the chart. Beyond-count pins with NO content
