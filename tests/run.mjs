@@ -3203,12 +3203,30 @@ await test("bundle: overlay 45-degree Fit bbox + Custom stretch ratio + title-ba
   const [bw45, bh45] = rotBBox(f45.w, f45.h, 45);
   assert(bw45 <= AW + 0.3 && bh45 <= AH + 0.3, "Fit 45: rotated bbox inside the area");
   assert(Math.abs(bw45 - AW) < 1.5, "Fit 45: bbox touches the limiting dimension exactly");
-  // Fit at 90/180/270: legacy geometry byte-identical (box dims and
-  // centre unchanged from 0).
-  for (const deg of [90, 180, 270]) {
-    const f = imgEl(renderSVG(mk({ data: DATA, fit: "fit", iw: 530, ih: 680, rotate: deg })));
+  // Fit at 180: geometry unchanged from 0. Fit at 90/270
+  // (verification fix 2026-12-24): the fit is computed for the
+  // TURNED content — the displayed box is the contain of the
+  // swapped-dims image in the area (here width-limited, touching
+  // the area width exactly), the element is that box transposed
+  // about the area centre, ratio-exact (par none). The legacy
+  // assertion (element box unchanged from 0) pinned the bug
+  // Mingjie reported: the unrotated box merely turned, its
+  // bounding box transposing past the area.
+  {
+    const f = imgEl(renderSVG(mk({ data: DATA, fit: "fit", iw: 530, ih: 680, rotate: 180 })));
     assert(Math.abs(f.w - f0.w) < 0.05 && Math.abs(f.h - f0.h) < 0.05 &&
-      Math.abs(f.x + f.w / 2 - (f0.x + f0.w / 2)) < 0.05, "Fit " + deg + ": unchanged geometry");
+      Math.abs(f.x + f.w / 2 - (f0.x + f0.w / 2)) < 0.05, "Fit 180: unchanged geometry");
+  }
+  for (const deg of [90, 270]) {
+    const f = imgEl(renderSVG(mk({ data: DATA, fit: "fit", iw: 530, ih: 680, rotate: deg })));
+    const s = Math.min(AW / 680, AH / 530), dw = 680 * s, dh = 530 * s;
+    assert(Math.abs(f.w - dh) < 0.15 && Math.abs(f.h - dw) < 0.15 && f.par === "none",
+      "Fit " + deg + ": element = transposed contain of the turned image");
+    assert(Math.abs(f.x + f.w / 2 - (f0.x + f0.w / 2)) < 0.11 &&
+      Math.abs(f.y + f.h / 2 - (f0.y + f0.h / 2)) < 0.11,
+      "Fit " + deg + ": centre = area centre");
+    assert(Math.abs(dw - AW) < 0.15 && dh <= AH + 0.15,
+      "Fit " + deg + ": displayed box inside the area, touching the limiting dimension");
   }
   // Stretch at 45: the element box IS the area box (fills exactly
   // in the local frame), rotation about the area centre.

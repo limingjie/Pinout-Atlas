@@ -522,12 +522,44 @@ function imageEl(im, x, y, w, h, area = false, fill = null) {
       ex = x + (w - ew) / 2; ey = y; par = "none";
     }
   }
+  const rot = ((im.rotate || 0) % 360 + 360) % 360;
+  if (rot === 90 || rot === 270) {
+    // Cardinal Fit/Stretch/Custom (verification fix, 2026-12-24):
+    // a quarter-turned image is fitted as the TURNED content, never
+    // as the unrotated box merely turned — the legacy path sized
+    // the content from the unrotated box and rotated the element,
+    // so at 90/270 the content's bounding box transposed and it
+    // overflowed (or underfilled) its area. The element box below
+    // is the transpose, about the same centre, of the box the
+    // turned content must DISPLAY in, so the existing rotate
+    // transform lands it exactly there:
+    // - area Fit with known dims: the displayed box is the contain
+    //   of the turned image (dims swapped) in the target; the
+    //   element is its transpose, ratio-exact, so "none" is right.
+    // - every other mode: the displayed box is the unrotated
+    //   placement itself (contain target / fill box / the Custom
+    //   placement the user solved), so the element is that box
+    //   transposed about its own centre and the photo turns
+    //   inside the same region it occupied unrotated.
+    const fitMode = im.fit === "stretch" ? "stretch"
+      : im.fit === "custom" ? "custom" : "fit";
+    const dims = fitMode === "fit" && area ? imageDims(im) : null;
+    if (dims) {
+      const s = Math.min(w / dims[1], h / dims[0]);
+      const dw = dims[1] * s, dh = dims[0] * s;
+      ex = x + (w - dh) / 2; ey = y + (h - dw) / 2; ew = dh; eh = dw;
+      par = "none";
+    } else {
+      const ccx = ex + ew / 2, ccy = ey + eh / 2;
+      ex = ccx - eh / 2; ey = ccy - ew / 2;
+      const t = ew; ew = eh; eh = t;
+    }
+  }
   if (im.fit === "fit") {
     // Diagonal Fit: shrink about the box centre by the exact
     // rotated-bounding-box factor (see the note above). Content
     // size first: the element box for Stretch/Custom IS the
     // content; for Fit it is the contain / height-driven result.
-    const rot = ((im.rotate || 0) % 360 + 360) % 360;
     if (rot % 90 !== 0) {
       const dims = imageDims(im);
       let cw = ew, ch = eh;
@@ -865,7 +897,13 @@ export function renderSVG(state, opts = {}) {
   const specLines = state.style?.showSpec === false ? [] : REDACT() ? ["SPECIFICATION WITHHELD PENDING CLEARANCE"] : String(state.spec || "").split("\n").filter(s => s.trim());
   const specFs = Math.round(Math.min(state.style?.specFs || 36, 1500 / Math.max(1, ...specLines.map(s=>s.length), 1) / .30) * TS);
   const specLineH = Math.max(52, Math.ceil(specFs * 1.35));
-  const specTotalW = Math.max(0, ...specLines.map(s => s.length)) * specFs * 0.52;
+  // Spec width factor 0.60 (verification fix, 2026-12-24): 0.52
+  // underestimated the Sans spec font — worst measured string is
+  // 0.525 in Chromium's system-ui and macOS SF Pro runs wider — so
+  // a spec-sized canvas clipped the line at both edges (Mingjie's
+  // STM32 chart). 0.60 matches the codebase's other Sans estimates
+  // (dimTextW, comment text) and covers the measured range.
+  const specTotalW = Math.max(0, ...specLines.map(s => s.length)) * specFs * 0.60;
   const leadIdxOf = p => Math.max(0, linesOf(p).findIndex(l => l.badges.length));
   const chipInset = 8 + (LINE_H - CHIP_H) / 2; // pin top -> first chip top
   // ONE side geometry for EVERY package family (2026-12-23, Item C
@@ -960,7 +998,12 @@ export function renderSVG(state, opts = {}) {
   let footY = pinoutBottom + SP.footerGap;
   const _n = s => parseFloat(String(s).match(/[\d.]+/)?.[0] || 0);
   const _bw = _n(pkg.body), _bl = parseFloat(String(pkg.body).match(/[\d.]+/g)?.[1] || _bw);
-  const footTurns = footTurnsOf(pkg, state);
+  // The chart footprint is the part's top view in its CLASSIC
+  // pose, always (Mingjie 2026-12-24: "the package preview on the
+  // pinout chart is rotating with the IC body, always keep it
+  // upright") — it no longer follows the orientation. The panel
+  // preview (renderPackagePreview) keeps its own footTurnsOf.
+  const footTurns = 0;
   const box = footprintBox(pkg, pkg.id || state.pkg, footTurns);
   // package body aligns with the pin-band edges, width even for exact centre
   let pkgTop = bandTop, pkgBot = bandBottom;
@@ -1002,14 +1045,50 @@ export function renderSVG(state, opts = {}) {
   // photo rotates as a pure transform); headers take no
   // orientation at all (orientOf reports k = 0 for them).
   const flatOdd = ORIENT.family === "flat" && ORIENT.k % 2 === 1 && !isImg;
+  // Rotated two-side body (verification fix, 2026-12-24): the body
+  // in the turned pose is the CLASSIC body turned, on both axes —
+  // its long axis is the classic stack length, computed with the
+  // exact per-side stack arithmetic the unrotated pose's
+  // bodyBottom uses (per-pin gaps, multi-line heights, the side's
+  // gapEnd trail), and its cross axis is the classic width formula
+  // on that length. The old mm formula (_bl at pitch scale) was a
+  // second, unrelated construction: it overshot the DIP-14 stack
+  // by 56 (628 vs 572), undershot DIP-16 by 28, and put the cross
+  // axis at 210 where the classic pose draws 192 (Mingjie: "the
+  // body is longer than expected").
+  const flatStackLen = band => { let y = 0, pinBot = 0;
+    for (const p of band || []) {
+      if (p) { const g = effGap(pkg, p, gapK); y += g.rows * (LINE_H + 16) + g.pt; }
+      y += (LINE_H + 16) + (p ? linesOf(p).length - 1 : 0) * LINE_H;
+      if (p) pinBot = y;
+    } return pinBot; };
+  const flatTrailOf = band => { // the gapEnd trail of the physical
+    // side this band came from (gapEnd is indexed by physical side)
+    if (!band?.length) return 0;
+    const phys = physicalBands(pkg, numbered);
+    const side = phys.left.includes(band[0]) ? 0
+      : phys.right.includes(band[0]) ? 1 : -1;
+    const t = side >= 0 ? state.gapEnd?.[side] : null;
+    return t ? (t.rows || 0) * (LINE_H + 16) + (t.mm || 0) * gapK : 0;
+  };
+  const flatLen = flatOdd ? Math.max(
+    flatStackLen(bands4?.top) + flatTrailOf(bands4?.top),
+    flatStackLen(bands4?.bottom) + flatTrailOf(bands4?.bottom)) : 0;
   let pkgW = isImg ? (imgOdd ? state.pkgCustom.bodyL : state.pkgCustom.bodyW) * imgK
     : 2 * Math.round((isQFN ? Math.max(420, qfnSd * 95)
     : hdr ? Math.max(120, Math.min(260, (pkgBot - pkgTop) * (_bw / Math.max(_bl, .1))))
     : flatOdd ? _bl * ((LINE_H + 16) / pitchMmOf(pkg))
     : Math.max(150, Math.min(300, (pkgBot - pkgTop) * (_bw / Math.max(_bl, .1))))) / 2);
+  // NOT through the even-rounding above: the classic body length is
+  // an unrounded stack sum (fractional gap offsets included), and
+  // the turned pose must reproduce it exactly.
+  if (flatOdd && flatLen > 0) pkgW = flatLen - 16;
   let pkgX = W/2 - pkgW/2;
   if (flatOdd) {
-    pkgBot = pkgTop + _bw * ((LINE_H + 16) / pitchMmOf(pkg));
+    pkgBot = pkgTop + (flatLen > 0
+      ? 2 * Math.round(Math.max(150, Math.min(300,
+          (flatLen - 16) * (_bw / Math.max(_bl, .1)))) / 2)
+      : _bw * ((LINE_H + 16) / pitchMmOf(pkg)));
     pinoutBottom = Math.max(pinoutBottom, pkgBot);
   }
   // Diamond body geometry (rotation fix D4): the diamond is the
@@ -1145,14 +1224,18 @@ export function renderSVG(state, opts = {}) {
     };
     tbLayout = { top: bands4.top.length ? layoutBand(bands4.top) : null,
                  bottom: bands4.bottom.length ? layoutBand(bands4.bottom) : null };
-    // Rotation fix (A2 symmetry, quad parts): opposite bands
-    // share ONE extent — the pair max — so the two horizontal
-    // bands' strips are mirror-deep. (The vertical bands already
-    // share a single extent by construction: both derive from
-    // pkgX - fn0.) Band contents anchor at the body edge and do
-    // not move; only the shallower strip's outer edge, and the
-    // layout space the extent reserves below, follow.
-    if (isQFN && tbLayout.top && tbLayout.bottom) {
+    // Symmetry (A2, every band path — verification fix
+    // 2026-12-24): opposite bands share ONE extent — the pair
+    // max — so the two horizontal bands' strips are mirror-deep.
+    // The rule was built for quad bands and gated on isQFN, so a
+    // rotated two-side part kept independent extents and its top
+    // and bottom bands came out asymmetric (74HC00 at 0°: 475 vs
+    // 311 — one PITCH deeper on the commented side). (The vertical
+    // bands already share a single extent by construction: both
+    // derive from pkgX - fn0.) Band contents anchor at the body
+    // edge and do not move; only the shallower strip's outer
+    // edge, and the layout space the extent reserves below, follow.
+    if (tbLayout.top && tbLayout.bottom) {
       const ex = Math.max(tbLayout.top.ext, tbLayout.bottom.ext);
       tbLayout.top.ext = ex; tbLayout.bottom.ext = ex;
     }
@@ -1358,19 +1441,10 @@ export function renderSVG(state, opts = {}) {
     footX = state.style?.footPos === "right"
       ? cropRight - sideMargin - footW : cropLeft + sideMargin;
   }
-  // Orientation (design v3): the footprint is the part's top view,
-  // so it turns with the part — the group below rotates 90° x k
-  // about the box centre. At an odd quarter turn the box's axes
-  // swap: the same slot width then scales the box's HEIGHT, and
-  // the displayed height becomes box.width at that scale (footH
-  // is recomputed here so the footer layout sees the truth).
-  // Image parts keep their footprint unrotated in this prototype
-  // (their photo does not rotate either — DESIGN.md v3).
-  const footRot = ORIENT.k > 0 && !isImg;
-  if (footRot && ORIENT.k % 2 === 1) {
-    footK = footW / box.height;
-    footH = showFoot ? box.width * footK : 0;
-  }
+  // (The footprint group below is emitted unrotated at every
+  // orientation — the classic-pose rule at footTurns above; the
+  // design-v3 block that turned it with the part is gone, so
+  // footK / footH here are already the classic values.)
   // legend/spec live beside the package, vertically centred in the footer
   const usedCats = new Set();
   for (const pin of active) for (const ln of linesOf(pin))
@@ -1992,9 +2066,7 @@ export function renderSVG(state, opts = {}) {
   }
   out.push(...numGlyphs);
   if (showFoot)
-    out.push((footRot
-      ? `<g transform="translate(${(footX + footW / 2).toFixed(1)} ${(footY + footH / 2).toFixed(1)}) rotate(${90 * ORIENT.k}) scale(${footK}) translate(${(-box.width / 2).toFixed(1)} ${(-box.height / 2).toFixed(1)})">`
-      : `<g transform="translate(${footX} ${footY.toFixed(1)}) scale(${footK})">`) +
+    out.push(`<g transform="translate(${footX} ${footY.toFixed(1)}) scale(${footK})">` +
       footprintGroup(pkg, pkg.id || state.pkg, Math.max(1, Math.ceil((pkg.pins || half * 2) / 2)),
         box.left, box.top, box.S,
         { lead:THEME.lead || leadFill(state), pkg:THEME.body || (pkg.img ? imgFill(state) : pkgFill(state)), silk:THEME.body ? "#ffffff" : silkFill(state), dim:THEME.dim || undefined }, footTurns) +
