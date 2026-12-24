@@ -3,7 +3,7 @@
 // anchored on one sub-row, rich-text chips, badges, dimension inset, legend.
 import { pkgById, DEFAULT_SETS, fallbackSet, LEAD_COLORS, PKG_COLORS, MARKING_COLORS, activePins, chartSides, chartBands, twoBandSides, physicalBands, rotateSides, orientOf, bodyDimsOf, effGap, pitchMmOf, lineHeightPt, gapKFor } from "./data.js";
 export { headerColumns } from "./data.js";
-import { DEFAULT_SPACING } from "./format.js";
+import { DEFAULT_SPACING, svgViewBoxSize } from "./format.js";
 import { themeByIndex, themeSetColor, mix } from "./themes.js";
 import { brandGroup, brandWidth } from "./brand.js";
 export { THEMES } from "./themes.js";
@@ -444,9 +444,8 @@ function imageDims(im) {
   if (typeof im.data === "string" && im.data.startsWith("data:image/svg+xml")) {
     try {
       const svg = decodeURIComponent(im.data.slice(im.data.indexOf(",") + 1));
-      const m = svg.match(/viewBox\s*=\s*"([\d.\s-]+)"/);
-      if (m) { const p = m[1].trim().split(/\s+/).map(Number);
-        if (p.length === 4 && p[2] > 0 && p[3] > 0) return [p[2], p[3]]; }
+      const size = svgViewBoxSize(svg);
+      if (size) return size;
     } catch {}
   }
   return null;

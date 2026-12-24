@@ -2,7 +2,7 @@
 import assert from "node:assert";
 import fs from "node:fs";
 import { PACKAGES, DEFAULT_SETS, DEFAULT_SET_COLORS, fallbackSet, blankPart, epOf, pkgById, chartSides, chartBands, physicalBands, takeByNumber, SIDE_KEYS, effGap, gapMM, defaultRightOrder, effectiveRightOrder, activePins, pinHasContent, lineHeightPt, pairPitchPt, gapKFor, orientOf, orientDefault, selSidesOf } from "../js/data.js";
-import { canonicalizeState, toJsonV1, jsonV1Text, parseJsonV1, fromJsonV1, migrateLegacyState, parseNumText, fmtNum, stepNumText, CUSTOM_AUTO_KEYS, CUSTOM_PKG_TYPES, SPACING_KEYS, DEFAULT_SPACING, STYLE_DEFAULTS, LINK_SPACING_KEYS, legacyDefaultOrder } from "../js/format.js";
+import { canonicalizeState, toJsonV1, jsonV1Text, parseJsonV1, fromJsonV1, migrateLegacyState, parseNumText, fmtNum, stepNumText, CUSTOM_AUTO_KEYS, CUSTOM_PKG_TYPES, SPACING_KEYS, DEFAULT_SPACING, STYLE_DEFAULTS, LINK_SPACING_KEYS, legacyDefaultOrder, svgViewBoxSize } from "../js/format.js";
 
 /* The retired built-in EXAMPLE state, kept as a local fixture (the
    editor no longer ships it — first load lands on the LM358 library
@@ -1408,6 +1408,38 @@ await test("unknown-set fallback: one factory in data.js (audit #9)", () => {
     "both setOf copies fall back through the factory");
   assert(format.includes("fallbackSet(b.cat)") && format.includes("DEFAULT_SET_COLORS.bg"),
     "format.js auto-add + per-field fallback route through data.js");
+});
+
+await test("SVG natural size: one viewBox parser in format.js (audit #10)", () => {
+  // Shared semantics, exactly as both former copies behaved: raw
+  // (unrounded) [w, h] from a 4-number viewBox with positive size;
+  // anything else is null.
+  assert.deepEqual(svgViewBoxSize('<svg viewBox="0 0 100 50"></svg>'), [100, 50]);
+  assert.deepEqual(svgViewBoxSize('<svg viewBox="-10.5 -20 100.6 50.4"></svg>'), [100.6, 50.4],
+    "fractional sizes and negative origins pass through unrounded");
+  assert.deepEqual(svgViewBoxSize('<svg viewBox = "0  0   24 24"></svg>'), [24, 24],
+    "loose whitespace around = and between numbers parses");
+  assert.equal(svgViewBoxSize('<svg viewBox="0 0 -100 50"></svg>'), null, "negative width rejected");
+  assert.equal(svgViewBoxSize('<svg viewBox="0 0 100 0"></svg>'), null, "zero height rejected");
+  assert.equal(svgViewBoxSize('<svg viewBox="0 0 100"></svg>'), null, "three numbers rejected");
+  assert.equal(svgViewBoxSize('<svg viewBox="0,0,100,50"></svg>'), null, "comma form rejected");
+  assert.equal(svgViewBoxSize("<svg viewBox='0 0 100 50'></svg>"), null, "single quotes rejected");
+  assert.equal(svgViewBoxSize('<svg width="100" height="50"></svg>'), null,
+    "no width/height fallback in the shared parser (that fallback is editor-only)");
+  // The parse lives in exactly one place; both call sites route
+  // through it, each keeping its own behaviour around it: the
+  // renderer consumes the raw size, the editor rounds it into the
+  // stored iw/ih and keeps its width/height-attr fallback.
+  const render = fs.readFileSync(new URL("../js/render.js", import.meta.url), "utf8");
+  const app = fs.readFileSync(new URL("../js/app.js", import.meta.url), "utf8");
+  const format = fs.readFileSync(new URL("../js/format.js", import.meta.url), "utf8");
+  assert(format.includes("export function svgViewBoxSize"), "parser exported from format.js");
+  for (const [name, src] of [["render.js", render], ["app.js", app]])
+    assert(!src.includes("viewBox\\s*="), `${name} holds no private viewBox regex`);
+  assert(render.includes("svgViewBoxSize(svg)"), "imageDims routes through the shared parser");
+  assert(app.includes("svgViewBoxSize(text)"), "svgNaturalDims routes through the shared parser");
+  assert(app.includes("Math.round(size[0])"), "the editor still rounds into stored iw/ih");
+  assert(app.includes("match(/<svg[^>]*\\swidth"), "the editor keeps its width/height-attr fallback");
 });
 
 await test("Pin 0 row carries a greyed-out grip for column alignment", () => {

@@ -140,6 +140,18 @@ export function stepNumText(text, step, dir, fallback = 0) {
   const f = 10 ** Math.max(dec(base), dec(step));
   return fmtNum(Math.round((base + dir * step) * f) / f);
 }
+// Natural size of an SVG from its viewBox: [w, h] exactly as
+// written (unrounded), or null when the text carries no usable
+// viewBox. ONE parser (audit #10) for both the renderer —
+// imageDims' fallback for SVG bytes without stored iw/ih — and
+// the editor's svgNaturalDims, which rounds the result into the
+// stored iw/ih and adds its own width/height-attr fallback.
+export function svgViewBoxSize(text) {
+  const m = String(text).match(/viewBox\s*=\s*"([\d.\s-]+)"/);
+  if (!m) return null;
+  const p = m[1].trim().split(/\s+/).map(Number);
+  return p.length === 4 && p[2] > 0 && p[3] > 0 ? [p[2], p[3]] : null;
+}
 const FONT_KEYS = ["title", "subtitle", "block", "spec", "silk"];
 const META_KEYS = ["author", "source", "license", "notes"];
 const BADGE_CAT = { IO: "GPIO", A: "ADC", "5V": "Power", P: "Power", G: "Ground" };

@@ -1,7 +1,7 @@
 import { PACKAGES, pkgById, epOf, DEFAULT_SETS, fallbackSet, blankPart, activePins, pkgPinCount, pinHasContent, gapMM, gapKFor, pitchMmOf, chartSides, selSidesOf, defaultSidesOf, SIDE_KEYS, orientOf, orientDefault, bodyDimsOf, physicalBands, rotateSides } from "./data.js";
 import { renderSVG, renderPackagePreview, editorSides, editorBands, pkgOf, LEAD_COLORS, PKG_COLORS, MARKING_COLORS } from "./render.js";
 import { encodeState, decodeState } from "./codec.js";
-import { canonicalizeState, jsonV1Text, parseJsonV1, migrateLegacyState, DEFAULT_SPACING, headerPreset, parseNumText, fmtNum, stepNumText, CUSTOM_AUTO_KEYS } from "./format.js";
+import { canonicalizeState, jsonV1Text, parseJsonV1, migrateLegacyState, DEFAULT_SPACING, headerPreset, parseNumText, fmtNum, stepNumText, CUSTOM_AUTO_KEYS, svgViewBoxSize } from "./format.js";
 import { THEMES } from "./themes.js";
 import { brandGroup, brandStackedGroup, brandStackW, brandStackH, brandWidth } from "./brand.js";
 
@@ -5229,12 +5229,14 @@ $("imgRemoveBtn").addEventListener("click", () => {
 $("imgBrowseBtn").addEventListener("click", () => $("imgFile").click());
 // Natural size of an SVG from its viewBox (or width/height attrs):
 // the aspect is all the renderer needs (Image-area height-driven
-// Fit); raster uploads take the canvas size instead.
+// Fit); raster uploads take the canvas size instead. The viewBox
+// parse itself is format.js' svgViewBoxSize (audit #10); what is
+// editor-only here is ROUNDING the size into the stored iw/ih and
+// the width/height-attr fallback for viewBox-less files — the
+// renderer's own fallback deliberately has neither.
 function svgNaturalDims(text) {
-  const vb = String(text).match(/viewBox\s*=\s*"([\d.\s-]+)"/);
-  if (vb) { const p = vb[1].trim().split(/\s+/).map(Number);
-    if (p.length === 4 && p[2] > 0 && p[3] > 0)
-      return { iw: Math.round(p[2]), ih: Math.round(p[3]) }; }
+  const size = svgViewBoxSize(text);
+  if (size) return { iw: Math.round(size[0]), ih: Math.round(size[1]) };
   const w = String(text).match(/<svg[^>]*\swidth\s*=\s*"([\d.]+)"/),
         h = String(text).match(/<svg[^>]*\sheight\s*=\s*"([\d.]+)"/);
   if (w && h) return { iw: Math.round(+w[1]), ih: Math.round(+h[1]) };
