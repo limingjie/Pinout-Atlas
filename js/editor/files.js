@@ -3,7 +3,7 @@
 import { jsonV1Text, parseJsonV1 } from "../format.js";
 import { encodeState } from "../codec.js";
 import { renderSVG } from "../render.js";
-import { $, history, load, render, setSkipStatusOnce, skipStatusOnce, startupResolved, state, view } from "../app.js";
+import { $, draftEdited, history, load, render, setSkipStatusOnce, skipStatusOnce, startupResolved, state, view } from "../app.js";
 import { closePopup, popupEl, showPopup } from "./popups.js";
 import { syncLayoutChart } from "./layout.js";
 
@@ -247,7 +247,7 @@ export async function updateShareLink() {
   catch (e) { $("status").textContent = e.message; return; }
   if (seq !== linkSeq) return; // a newer update superseded this one
   window.history.replaceState(null, "", "#" + frag);
-  if (startupResolved) {
+  if (startupResolved && draftEdited) { // audit #3: the link refresh is not an edit
     try { localStorage.setItem("draftV3", JSON.stringify({ version: 3, frag, state, view })); } catch {}
   }
   if (skipStatusOnce) setSkipStatusOnce(false); // keep the link warning visible

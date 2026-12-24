@@ -328,6 +328,16 @@ export let prevPkg = state.pkg; // editor-only: seeds Custom package, never save
 export const setState = s => { state = s; };
 export const setPrevPkg = p => { prevPkg = p; };
 export let startupResolved = false; // draft writes wait until startup load decides
+/* Audit #3: a draft is written only after the first user edit.
+   load() clears this; snapshot() sets it when a render records a
+   state change beyond the load's baseline snapshot (every editor
+   mutation funnels through render -> snapshot, so that diff IS the
+   edit signal — caret moves and unchanged renders record nothing).
+   restore() (undo/redo) and the Remap view toggle set it directly:
+   both are user actions on the current design whose change load /
+   the restoring flag would otherwise hide from snapshot(). */
+export let draftEdited = false;
+let draftArmSuspend = 0; // programmatic post-load renders (image-dims backfill) must not arm
 export let view = "full", query = "", linkTimer = null, skipStatusOnce = false;
 export const setSkipStatusOnce = v => { skipStatusOnce = v; };
 export const layoutPct = 30; // Package column fixed 30% of Layout diagram (never dynamic)
@@ -402,6 +412,9 @@ function snapshot() {
   if (restoring) return;
   const json = JSON.stringify(state), now = Date.now();
   if (history[historyIdx] === json) return;
+  // The first snapshot after a load (empty history) is the loaded
+  // state itself, not an edit; anything recorded past it is one.
+  if (history.length && !draftArmSuspend) draftEdited = true;
   if (now - lastSnapAt < 700 && historyIdx === history.length - 1 && historyIdx > 0)
   { history[historyIdx] = json; caretHistory[historyIdx] = caret ? {...caret} : null; }
   else {
@@ -420,6 +433,7 @@ function syncUndoButtons() {
 export function restore(idx) {
   if (idx < 0 || idx >= history.length) return;
   historyIdx = idx; restoring = true;
+  draftEdited = true; // undo/redo is a user edit (audit #3): the restored state is the draft now
   state = canonicalizeState(JSON.parse(history[idx])); setCaret(caretHistory[idx] ? {...caretHistory[idx]} : caret);
   closePopup(); buildEditor();
   restoring = false; syncUndoButtons();
@@ -733,7 +747,7 @@ export function render() {
       `<div><dt>${k}</dt><dd>${v}</dd></div>`).join(""); }
   syncEpControls(); syncRemapControl(); syncCleanupBtn();
   const saveDraft = frag => {
-    if (!startupResolved) return;
+    if (!startupResolved || !draftEdited) return; // audit #3: render alone never saves
     try { localStorage.setItem("draftV3", JSON.stringify({ version: 3, frag, state, view })); } catch {}
   };
   saveDraft(location.hash.replace(/^#/, ""));
@@ -778,6 +792,7 @@ function buildEditor() {
 }
 export function load(newState) {
   history = []; historyIdx = -1; lastSnapAt = 0;
+  draftEdited = false; // audit #3: a loaded state is not the user's draft until they edit it
   state = canonicalizeState(structuredClone(newState));
   prevPkg = state.pkg;
   view = state.view || "full";
@@ -792,15 +807,17 @@ export function load(newState) {
 }
 // Files written before image iw/ih existed carry no natural size;
 // the Image-area Fit (height-driven) needs the aspect, so measure
-// the bytes once on load and store them (render() persists them
-// into the draft). SVG bytes resolve synchronously from viewBox.
+// the bytes once on load and store them (they ride into the draft
+// with the user's first edit; until then they are re-measured on
+// each load — audit #3: this programmatic render must not arm the
+// draft). SVG bytes resolve synchronously from viewBox.
 function backfillImageDims() {
   const im = state.image;
   if (!im?.data || (im.iw > 0 && im.ih > 0)) return;
   if (im.data.startsWith("data:image/svg+xml")) {
     try { Object.assign(im, svgNaturalDims(
       decodeURIComponent(im.data.slice(im.data.indexOf(",") + 1)))); } catch {}
-    if (im.iw > 0 && im.ih > 0) render();
+    if (im.iw > 0 && im.ih > 0) { draftArmSuspend++; render(); draftArmSuspend--; }
     return;
   }
   const probe = new Image();
@@ -808,13 +825,17 @@ function backfillImageDims() {
     if (state.image?.data === im.data && probe.naturalWidth > 0) {
       state.image.iw = probe.naturalWidth;
       state.image.ih = probe.naturalHeight;
-      render();
+      draftArmSuspend++; render(); draftArmSuspend--;
     }
   };
   probe.src = im.data;
 }
-$("noRemapView").addEventListener("click", () =>
-  load({ ...state, view: view === "full" ? "no-remap" : "full" }));
+$("noRemapView").addEventListener("click", () => {
+  load({ ...state, view: view === "full" ? "no-remap" : "full" });
+  // The toggle is a user action on the current design, not a fresh
+  // load: re-arm the draft and persist the new view (audit #3).
+  draftEdited = true; render();
+});
 $("query").addEventListener("input", e => { query = e.target.value; render(); });
 { const q = $("query"), qb = $("queryBtn");
   qb.addEventListener("click", () => { q.hidden = false; qb.hidden = true; q.focus(); });
@@ -898,8 +919,9 @@ $("epToggle").addEventListener("click", () => {
    refresh already restored it) and an emptied hash leaves the work
    alone. A damaged link reports its error and keeps the current
    chart — unlike at startup there is work on screen worth keeping.
-   Known interaction: load() still persists the loaded link over the
-   draft (render saves on load) — that is audit #3, a separate bundle. */
+   Audit #3: load() no longer persists the loaded link over the
+   saved draft — the draft is written only after the first user
+   edit, so following a link here leaves the old draft intact. */
 let hashNavSeq = 0;
 window.addEventListener("hashchange", async () => {
   if (!startupResolved) return; // startup itself decides the first hash

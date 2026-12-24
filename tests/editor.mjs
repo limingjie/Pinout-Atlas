@@ -2712,3 +2712,31 @@ await test("audit #2: a differing share link wins in a used tab; hashchange load
   assert(app.includes("Keeping your current chart."),
     "a damaged link on hashchange reports and keeps the current chart");
 });
+
+await test("audit #3: opening a link does not replace the draft; save only after the first edit (2026-12-24)", () => {
+  // Pre-fix, render() saved on every load: merely opening someone's
+  // share link (startup decode or the #2 hashchange path) persisted
+  // the loaded state over the saved draftV3, and files.js's
+  // updateShareLink wrote it a second time with the fresh frag —
+  // the user's own work was gone without a single edit. The rule
+  // now: load() disarms the draft; the first state-changing
+  // snapshot past the load baseline (snapshot() is where every
+  // editor mutation lands, via render) arms it; both write sites
+  // check the flag.
+  const app = fs.readFileSync(new URL("../js/app.js", import.meta.url), "utf8");
+  const files = fs.readFileSync(new URL("../js/editor/files.js", import.meta.url), "utf8");
+  assert(app.includes("export let draftEdited = false;"),
+    "app.js carries the draftEdited flag");
+  assert(app.includes("draftEdited = false; // audit #3: a loaded state is not the user's draft until they edit it"),
+    "load() disarms the draft");
+  assert(app.includes("if (history.length && !draftArmSuspend) draftEdited = true;"),
+    "snapshot() arms the draft on the first change past the load baseline");
+  assert(app.includes("if (!startupResolved || !draftEdited) return; // audit #3: render alone never saves"),
+    "render()'s saveDraft is gated on the first user edit");
+  assert(files.includes("if (startupResolved && draftEdited) { // audit #3: the link refresh is not an edit"),
+    "updateShareLink's draft write is gated the same way");
+  assert(app.includes("draftEdited = true; // undo/redo is a user edit (audit #3): the restored state is the draft now"),
+    "undo/redo arms the draft (restore hides its change from snapshot)");
+  assert(app.includes("draftArmSuspend++; render(); draftArmSuspend--;"),
+    "the image-dims backfill render cannot arm the draft");
+});
