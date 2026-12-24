@@ -1986,8 +1986,8 @@ await test("bundle: gap is a type in the block popup (row 2, inserts on click)",
     !js.includes("gapMini"),
     "popup gap settings row + dashed ↕ gap sample, miniature gone");
   assert(css.includes(".popSample.tGap{width:80px;height:22px") &&
-    css.includes(".popGapRow input{width:44px"),
-    "gap sample 80x22 dashed block; popup fields match gap row fields");
+    css.includes(".gapSeg{grid-template-columns:minmax(0,1fr) 22px minmax(0,1.2fr)"),
+    "gap sample 80x22 dashed block; popup + list share the one combined gap cluster (Design 2 supersedes the 44px loose fields)");
   // one entry point: the hover Gap action is gone from source + CSS
   assert(!js.includes("gapHover") && !css.includes(".gapHover"),
     "hover Gap action removed from app.js and style.css");
@@ -2414,12 +2414,15 @@ await test("bundle: gap row UI (+ sign, right-edge actions, duplicate), trailing
   const js = fs.readFileSync(new URL("../js/app.js", import.meta.url), "utf8");
   const css = fs.readFileSync(new URL("../css/style.css", import.meta.url), "utf8");
   const rend = fs.readFileSync(new URL("../js/render.js", import.meta.url), "utf8");
-  // (1) "+" between rows and mm — now built once by the shared
-  // gap-field builder (bundle 2) and appended by all three sites.
+  // (1) "+" between rows and mm — built once by the shared
+  // gap-field builder as ONE combined cluster (Design 2) and
+  // placed by all three sites; the list cards put the label in
+  // the pin-number column first.
   assert(js.includes('plus.textContent = "+"') &&
-    js.includes("parts: [lbl, r.inp, rowsLbl, plus, m.inp, mmLbl]") &&
-    js.includes("row.append(...gapF.parts);"),
-    "gap displays rows + mm with a visible +");
+    js.includes("parts: [lbl, seg]") &&
+    js.includes("seg.append(r.wrap, plus, m.wrap)") &&
+    js.includes("row.append(numCol, gapF.seg);"),
+    "gap displays rows + mm as one combined cluster with a visible +");
   // (2) actions at the right edge: [duplicate] [x] in .rowTools language
   assert(js.includes('tools.className = "rowTools gapTools"') &&
     js.includes("tools.append(dup, rm)") &&
@@ -3193,8 +3196,10 @@ await test("bundle: gap fields built once — one shared builder for all three s
   assert(app.includes('events: "none",') && app.includes("const rows = gapF.readRows();") &&
     app.includes("const mm = gapF.readMm();"),
     "popup: events none + readRows/readMm commit");
-  assert.equal(app.split("row.append(...gapF.parts);").length - 1, 2,
-    "both Pins-list cards append the builder's parts");
+  assert.equal(app.split("row.append(numCol, gapF.seg);").length - 1, 2,
+    "both Pins-list cards place the number column + cluster");
+  assert.equal(app.split('numCol.className = "gapNumCol";').length - 1, 2,
+    "both Pins-list cards build the pin-number label column");
   assert(app.includes("gapRow.append(...gapF.parts);"), "popup appends the builder's parts");
   // Conversion, clamping and warning live only in the builder.
   assert.equal(app.split('className = "gapWarn"').length - 1, 1,
@@ -3213,6 +3218,50 @@ await test("bundle: gap fields built once — one shared builder for all three s
   // Every site appends the shared warning identically.
   assert.equal(app.split("if (gapF.warn) ").length - 1, 3,
     "all three sites append gapF.warn the same way");
+});
+
+await test("bundle: gap control — combined cluster, steppers on the unit, label in the number column", () => {
+  const app = fs.readFileSync(new URL("../js/app.js", import.meta.url), "utf8");
+  const css = fs.readFileSync(new URL("../css/style.css", import.meta.url), "utf8");
+  // ONE combined .segCtl cluster from the single builder:
+  // [rows numCtl | "+" divider cell | mm numCtl].
+  assert(app.includes('seg.className = "segCtl gapSeg"') &&
+    app.includes("seg.append(r.wrap, plus, m.wrap)") &&
+    app.includes('plus.className = "gapPlus"'),
+    "buildGapFields assembles one .segCtl.gapSeg cluster with a + divider cell");
+  // Each half is the STANDARD unit-wrapped numCtl (bindNumField's
+  // unit option), so its steppers come from makeNumCtl — overlaid
+  // on the unit cell, never a gap-specific docked arrangement
+  // (the prototype's docked-left steppers were rejected by
+  // Mingjie: "the +/- should lay on top of unit").
+  assert(app.includes("bindNumField(inp, { events, unit,") &&
+    app.includes('"rows");') && app.includes('"mm");'),
+    "gap halves are unit-wrapped numCtls (rows / mm)");
+  assert(!css.includes(".gapSeg .arrows{left") && !css.includes("dock"),
+    "no docked-left stepper variant exists in the gap CSS");
+  // The unit cell is widened to 34px so "rows" fits beneath the
+  // steppers, and the steppers widen by the same amount — they
+  // still cover the unit exactly (the standard overlay at gap
+  // scale).
+  assert(css.includes(".gapSeg .numCtl .unit{width:34px}") &&
+    css.includes(".gapSeg .numCtl .arrows{width:34px}") &&
+    css.includes(".gapSeg .numCtl .arrows button{width:34px}"),
+    "gap unit cell 34px, steppers overlaid on it at the same 34px");
+  // The "Gap" label lives in the pin-number column at both list
+  // sites: a .gapNumCol box with .pinNum's metrics (43px column
+  // = 34px pill + 8px padding + 1px divider).
+  assert(css.includes(".gapNumCol{flex:none;width:43px"),
+    "label column box = the pin-number column's 43px");
+  assert(!css.includes("padding-left:44px"),
+    "the old past-the-column label offset is gone");
+  // The loose-field styling is gone with the loose fields.
+  assert(!css.includes(".gapCard input{") && !css.includes(".popGapRow input{"),
+    "loose gap-field CSS removed (the fields live in numCtls now)");
+  // Cluster scale per site: the standard 32px .segCtl in the
+  // popup; 28px inside the 35px gap rows.
+  assert(css.includes(".gapCard .gapSeg{height:28px}") &&
+    css.includes(".gapCard .gapSeg .numCtl{height:26px}"),
+    "gap-row cluster runs at 28px; the popup keeps the standard 32px");
 });
 
 await test("bundle: one confirm-dialog builder for both modals", () => {
@@ -4736,12 +4785,16 @@ await test("bundle: text centring inside Pins-editor chips — controlled line-h
   assert(css.includes("#pinBuilder .pinNumInput{line-height:20px}"),
     "pin-number input: line-height = its 20px content height");
   // The gap row's number fields were already centred — the fix
-  // must not disturb them: their rule keeps no line-height and no
-  // scoped override may add one.
-  assert(css.includes(".gapCard input{width:44px;height:20px"),
-    "gap number fields: original rule intact");
+  // must not disturb them. On current main they are the combined
+  // gap cluster's shared .numCtl inputs (gap-UI Design 2): that
+  // construction stays intact and no rule — this fix included —
+  // sets a line-height on them.
+  assert(css.includes(".gapCard .gapSeg .numCtl{height:26px}"),
+    "gap cluster: the gap bundle's numCtl construction intact");
+  assert(!/\.numCtl input\{[^}]*line-height/.test(css),
+    "gap number fields: no line-height set on numCtl inputs");
   assert(!/#pinBuilder \.gapCard input\{[^}]*line-height/.test(css),
-    "gap number fields: no line-height override");
+    "gap number fields: no scoped line-height override");
 });
 
 console.log(`\n${passed} passed, ${failed} failed`);

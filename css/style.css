@@ -1201,19 +1201,45 @@ button.tog.autoSw{gap:3px;vertical-align:-5px}
 .pinGripOff{cursor:default;opacity:.35}
 .pinGripOff:active{cursor:default}
 .pinCard.dragging{opacity:.45}
-/* Gap row = a normal pin row holding settings, not blocks */
-.gapCard{align-items:center;gap:6px;font-size:12px;color:var(--muted);
+/* Gap row = a normal pin row holding settings, not blocks.
+   gap:0 like .pinCard, so grip / number column / content land
+   on the pin rows' column grid exactly. */
+.gapCard{align-items:center;gap:0;font-size:12px;color:var(--muted);
   height:35px;box-sizing:border-box}
-.gapCard .gapLbl{font-weight:600;color:var(--ink);padding-left:44px}
-.gapCard input{width:44px;height:20px;border:1px solid var(--line);border-radius:4px;text-align:center;
-  font:12px ui-monospace,Menlo,monospace;padding:0;background:var(--card);color:var(--ink)}
-.gapCard button{border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:4px;width:20px;height:20px;cursor:pointer;line-height:1;padding:0}
+.gapCard .gapLbl{font-weight:600;color:var(--ink)}
 /* Gap row actions sit at the row's RIGHT edge in the pin rows'
    action language: [duplicate] [x], 28px borderless like .rowTools */
 .gapCard .gapTools{margin-left:auto;flex:none;opacity:1}
 .gapCard .gapTools button{width:28px;height:28px;min-width:28px;padding:0;border:none;background:transparent;color:var(--ink);border-radius:6px;display:inline-grid;place-items:center;font-size:16px;line-height:1;cursor:pointer}
 .gapCard .gapTools button:hover{background:var(--hover)}
-.gapCard .gapWarn{color:#b26a00}
+.gapCard .gapWarn{color:#b26a00;margin-left:8px}
+/* "Gap" label in the pin-number column (Mingjie 2026-12-23):
+   the box mirrors .pinNum's metrics — the 34px number pill,
+   its 8px right padding and the 1px divider make a 43px
+   column — so the label occupies exactly the column a pin
+   number occupies and the combined control starts at the
+   content edge, aligned with the pin rows' blocks. */
+.gapNumCol{flex:none;width:43px;align-self:stretch;display:flex;
+  align-items:center;justify-content:center;
+  padding:0 8px 0 0;border-right:1px solid var(--line2)}
+/* Combined gap control (gap-UI Design 2, shipped 2026-12-23):
+   one .segCtl cluster [rows | + | mm]. Each half is the
+   standard numCtl — the +/- steppers overlay the unit cell,
+   as in every other control (Mingjie: "the +/- should lay on
+   top of unit"); the unit cell is 34px instead of the stock
+   22px so "rows" fits beneath the steppers, and the steppers
+   widen with the cell so they still cover it exactly. */
+.gapSeg{grid-template-columns:minmax(0,1fr) 22px minmax(0,1.2fr);
+  flex:1 1 auto;min-width:0}
+.gapSeg .gapPlus{display:grid;place-items:center;
+  border-left:1px solid var(--line);color:var(--muted);font-size:13px}
+.gapSeg>.numCtl~.numCtl{border-left:1px solid var(--line)}
+.gapSeg .numCtl .unit{width:34px}
+.gapSeg .numCtl .arrows{width:34px}
+.gapSeg .numCtl .arrows button{width:34px}
+/* In the 35px gap rows the cluster runs at the row's own scale */
+.gapCard .gapSeg{height:28px}
+.gapCard .gapSeg .numCtl{height:26px}
 .dupHint{color:#b26a00;font-size:12px;padding:4px 2px}
 .imgScaleWrap{display:flex;align-items:center;gap:8px;max-width:calc(var(--ctlMax) + 68px)}
 .imgScaleWrap input[type=range]{flex:1;min-width:0}
@@ -1315,13 +1341,11 @@ button.tog.autoSw{gap:3px;vertical-align:-5px}
   border:1.5px dashed #9aa6b2;color:#5b6774;font-size:12px;letter-spacing:2px}
 /* Unavailable type (Gap with no pin below in the side): greyed, inert */
 .blockPopup .popType.popTypeOff{opacity:.35;cursor:default}
-/* Gap settings inside the block popup: the same controls as the
-   Pins-list gap row (label, 44px number fields, unit words). */
+/* Gap settings inside the block popup: the same combined
+   control as the Pins-list gap row (label + [rows + mm]
+   cluster), at the standard 32px .segCtl height. */
 .popGapRow{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--muted)}
 .popGapRow .gapLbl{font-weight:600;color:var(--ink)}
-.popGapRow input{width:44px;height:20px;border:1px solid var(--line);border-radius:4px;
-  text-align:center;font:12px ui-monospace,Menlo,monospace;padding:0;
-  background:var(--card);color:var(--ink)}
 .popField{display:flex;flex-direction:column;gap:4px}
 .popField.grow{flex:1;min-width:0}
 .popField>label{font-size:10px;letter-spacing:.05em;text-transform:uppercase;
