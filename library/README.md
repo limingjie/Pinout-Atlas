@@ -2,7 +2,7 @@
 
 Organisation: `library/<category>/<family>/<PART>--<PKG>.json`.
 Category is the first folder, from a frozen list: `mcu`, `logic`,
-`analog`, `board`. Adding a category needs an entry in
+`analog`, `board`, `connector`. Adding a category needs an entry in
 `docs/decisions.md` first. Vendor is not a folder: it lives in
 `meta.vendor` and acts as a filter (Browse Library's By vendor view).
 Trust layers in `meta.layer`: Verified / Community.

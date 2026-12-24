@@ -1,0 +1,328 @@
+{
+  "format": "pinout-atlas",
+  "version": 1,
+  "meta": {
+    "author": "",
+    "source": "https://commons.wikimedia.org/wiki/File:USB_connector_illustration,_to_scale,_front_view,_Type-A,_USB_3_receptacle.svg",
+    "license": "CC BY-SA 4.0 (photo)",
+    "notes": "",
+    "family": "usb",
+    "layer": "Community",
+    "vendor": ""
+  },
+  "part": "USB-A Receptacle (USB 3.0)",
+  "subtitle": "USB 3.0 Type-A Receptacle",
+  "pkg": "Custom",
+  "pkgCustom": {
+    "pins": 9,
+    "bodyW": 13.312,
+    "bodyL": 5.934,
+    "span": 13.312,
+    "pitch": 2,
+    "lead": 0,
+    "type": "IMG",
+    "sidePins4": {
+      "top": [
+        9,
+        8,
+        7,
+        6,
+        5
+      ],
+      "left": [],
+      "right": [],
+      "bottom": [
+        1,
+        2,
+        3,
+        4
+      ]
+    }
+  },
+  "marking": [],
+  "logo": "",
+  "spec": "USB 3.0 Type-A receptacle, mating face. 9 contacts + shell (Pin 0): USB 2.0 row (1-4) below, SuperSpeed row (5-9) above; TX/RX named from the host perspective per the USB 3.1 legacy connector spec (StdA_SSTX on 8/9, StdA_SSRX on 5/6). Drawing: Matthew Wynn, CC BY-SA 4.0, via Wikimedia Commons.",
+  "view": "full",
+  "ep": true,
+  "display": {
+    "footprint": true,
+    "legend": true,
+    "spec": true,
+    "pinBands": true,
+    "showBadges": true,
+    "pinNums": "shown",
+    "keepRatio": false
+  },
+  "style": {
+    "chipW": 150,
+    "chipH": 50,
+    "leadColor": "Silver",
+    "pkgColor": "Transparent",
+    "markingColor": "Auto",
+    "silkRot": 90,
+    "fonts": {
+      "title": "Sans",
+      "subtitle": "Sans",
+      "block": "Mono",
+      "spec": "Sans",
+      "silk": "Mono"
+    },
+    "fontSizes": {
+      "title": 100,
+      "subtitle": 42,
+      "block": 36,
+      "spec": 36,
+      "silk": null
+    },
+    "bold": {
+      "title": true,
+      "subtitle": false,
+      "block": true,
+      "spec": true,
+      "silk": false
+    },
+    "italic": {
+      "title": false,
+      "subtitle": false,
+      "block": false,
+      "spec": false,
+      "silk": false
+    },
+    "footPos": "left",
+    "legendPos": "centre",
+    "footW": null,
+    "spacing": {
+      "top": 50,
+      "bottom": 50,
+      "side": 50,
+      "titleGap": 50,
+      "footerGap": 50,
+      "legendSpecGap": 25,
+      "subtitleGap": 20
+    },
+    "chartTheme": 0
+  },
+  "sets": [
+    {
+      "name": "GPIO",
+      "bg": "#1e9bf0",
+      "fg": "#ffffff"
+    },
+    {
+      "name": "Power",
+      "bg": "#ff0000",
+      "fg": "#ffffff"
+    },
+    {
+      "name": "Ground",
+      "bg": "#424242",
+      "fg": "#ffffff"
+    },
+    {
+      "name": "ADC",
+      "bg": "#ffc400",
+      "fg": "#111111"
+    },
+    {
+      "name": "DAC",
+      "bg": "#7cb342",
+      "fg": "#ffffff"
+    },
+    {
+      "name": "Touch",
+      "bg": "#26a69a",
+      "fg": "#ffffff"
+    },
+    {
+      "name": "SPI",
+      "bg": "#0d2a6b",
+      "fg": "#ffffff"
+    },
+    {
+      "name": "UART",
+      "bg": "#ec008c",
+      "fg": "#ffffff"
+    },
+    {
+      "name": "SD",
+      "bg": "#6a1b9a",
+      "fg": "#ffffff"
+    },
+    {
+      "name": "Debug",
+      "bg": "#ff7043",
+      "fg": "#ffffff"
+    },
+    {
+      "name": "EMAC",
+      "bg": "#546e7a",
+      "fg": "#ffffff"
+    },
+    {
+      "name": "XTAL",
+      "bg": "#bbdefb",
+      "fg": "#0d2a6b"
+    },
+    {
+      "name": "System",
+      "bg": "#78909c",
+      "fg": "#ffffff"
+    },
+    {
+      "name": "USB",
+      "bg": "#90a4ae",
+      "fg": "#ffffff"
+    }
+  ],
+  "pins": [
+    {
+      "n": 0,
+      "rows": [
+        [
+          {
+            "label": "SHELL",
+            "cat": "Ground"
+          }
+        ]
+      ]
+    },
+    {
+      "n": 1,
+      "rows": [
+        [
+          {
+            "label": "VBUS",
+            "cat": "Power"
+          }
+        ]
+      ],
+      "gap": {
+        "rows": 0,
+        "mm": 2.152
+      }
+    },
+    {
+      "n": 2,
+      "rows": [
+        [
+          {
+            "label": "D−",
+            "cat": "USB"
+          }
+        ]
+      ],
+      "gap": {
+        "rows": 0,
+        "mm": 0.5
+      }
+    },
+    {
+      "n": 3,
+      "rows": [
+        [
+          {
+            "label": "D+",
+            "cat": "USB"
+          }
+        ]
+      ]
+    },
+    {
+      "n": 4,
+      "rows": [
+        [
+          {
+            "label": "GND",
+            "cat": "Ground"
+          }
+        ]
+      ],
+      "gap": {
+        "rows": 0,
+        "mm": 0.5
+      }
+    },
+    {
+      "n": 5,
+      "rows": [
+        [
+          {
+            "label": "SSRX−",
+            "cat": "USB"
+          }
+        ]
+      ]
+    },
+    {
+      "n": 6,
+      "rows": [
+        [
+          {
+            "label": "SSRX+",
+            "cat": "USB"
+          }
+        ]
+      ]
+    },
+    {
+      "n": 7,
+      "rows": [
+        [
+          {
+            "label": "GND_DRAIN",
+            "cat": "Ground"
+          }
+        ]
+      ]
+    },
+    {
+      "n": 8,
+      "rows": [
+        [
+          {
+            "label": "SSTX−",
+            "cat": "USB"
+          }
+        ]
+      ]
+    },
+    {
+      "n": 9,
+      "rows": [
+        [
+          {
+            "label": "SSTX+",
+            "cat": "USB"
+          }
+        ]
+      ],
+      "gap": {
+        "rows": 0,
+        "mm": 1.652
+      }
+    }
+  ],
+  "sides": [
+    "top",
+    "bottom"
+  ],
+  "image": {
+    "mode": "replace",
+    "data": "data:image/webp;base64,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",
+    "name": "USB-A-USB3.webp",
+    "fit": "fit",
+    "opacity": 1,
+    "scale": 1,
+    "offsetX": 0,
+    "offsetY": 0,
+    "ptX": 0,
+    "ptY": 0,
+    "iw": 1272,
+    "ih": 567,
+    "link": null,
+    "rotate": 0,
+    "flipX": false,
+    "flipY": false,
+    "marking": "hidden"
+  }
+}

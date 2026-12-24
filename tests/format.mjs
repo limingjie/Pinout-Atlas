@@ -906,8 +906,9 @@ await test("bundle: Keep Ratio — default on, coercion, JSON + codec slot 27, r
   assert.throws(() => unpack(damaged), /keep ratio/,
     "a damaged slot 27 value is rejected");
   // ratioCapable verdicts across the whole library, from DATA:
-  // exactly the two multi-row CH32V003 parts and the three Image
-  // parts are incapable; everything else is capable.
+  // exactly the two multi-row CH32V003 parts and the eleven Image
+  // parts (three boards + the eight USB connectors) are incapable;
+  // everything else is capable.
   const incapable = [];
   for (const part of CATALOGUE) {
     const st = canonicalizeState(structuredClone(part));
@@ -918,8 +919,12 @@ await test("bundle: Keep Ratio — default on, coercion, JSON + codec slot 27, r
   }
   assert.deepEqual(incapable.sort(), [
     "Arduino Uno", "CH32V003F4P6", "CH32V003J4M6",
-    "ESP32-WROOM-32", "Raspberry Pi Pico"].sort(),
-    "incapable = the two multi-row parts + the three Image parts");
+    "ESP32-WROOM-32", "Micro-B Receptacle (USB 2.0)",
+    "Micro-B Receptacle (USB 3.0)", "Mini-B Receptacle",
+    "Raspberry Pi Pico", "USB-A Receptacle (USB 2.0)",
+    "USB-A Receptacle (USB 3.0)", "USB-B Receptacle (USB 2.0)",
+    "USB-B Receptacle (USB 3.0)", "USB-C Receptacle"].sort(),
+    "incapable = the two multi-row parts + the eleven Image parts");
   // The verdict is data-driven, not a name list: the SAME part
   // with its multi-row pins flattened becomes capable, and a
   // capable part given a multi-row pin becomes incapable.

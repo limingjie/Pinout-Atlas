@@ -171,8 +171,13 @@ await test("alignment geometry: margins, package width, legend area, vertical ce
         // legend+spec block centre = footer centre
         assert(Math.abs((lsY + lsH / 2) - (footY + footerH / 2)) < 1,
           tag + " legend+spec vertically centred in footer");
+        // Candidates are the legend+spec block's own rows: the
+        // block's span, not the whole footer zone — a squeezed
+        // footer can share its top row with the Pin 0 band, whose
+        // chip is the same 150-wide rect but is not a legend row
+        // (USB-B library parts, 2026-12-24).
         const legendY = Math.min(...[...svg.matchAll(/<rect x="[\d.]+" y="([\d.]+)" width="150"/g)]
-          .map(m => +m[1]).filter(y => y >= footY - 1));
+          .map(m => +m[1]).filter(y => y >= lsY - 1));
         assert(Math.abs(legendY - lsY) < 1, tag + " first legend row at block top");
       }
 });

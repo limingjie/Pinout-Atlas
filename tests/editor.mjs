@@ -789,9 +789,11 @@ await test("bundle: header fields show ONLY for Header packages", () => {
     sync.indexOf("state.pkgCustom.type !== shape") < sync.indexOf("const isHdr"),
     "shape conversion runs before the isHdr decision in syncCustomPkg");
   // headerCfg visibility itself stays gated on Custom + HDR + header
-  // data (plus the USB placeholder override: USB hides the groups)
-  assert(js.includes('syncCtl($("headerCfg"), { hidden: usbActive() ||') &&
-    js.includes('!(state.pkg === "Custom" && state.pkgCustom?.type === "HDR" && h) });'),
+  // data (the USB placeholder override went away with the branch:
+  // removed 2026-12-24, USB connectors live in the Library instead)
+  assert(js.includes('syncCtl($("headerCfg"), { hidden:') &&
+    js.includes('!(state.pkg === "Custom" && state.pkgCustom?.type === "HDR" && h) });') &&
+    !js.includes("usbActive"),
     "headerCfg gated on Custom/HDR only");
   // Image custom uses the standard grouped fields (not header fields):
   // syncCustomPkg hides customPkg only for HDR, and IMG has a CP_FAMILY
@@ -926,18 +928,19 @@ await test("bundle: package taxonomy — unified row, type/family layers, DFN fa
     js.includes('connKind = state.pkgCustom.header?.kind === "socket" ? "socket" : "header"'),
     "branch classification on load + engineType translator");
   // Middle select: Families for ICs (filtered Package list), Kinds
-  // for Connector (USB placeholder is row-only and disabled).
+  // for Connector (Pin Header / Pin Socket only — the USB placeholder
+  // branch was removed 2026-12-24; USB connectors are Library parts).
   assert(js.includes("function fillMidSel()") &&
     js.includes('new Option("Pin Header", "header")') &&
     js.includes('new Option("Pin Socket", "socket")') &&
-    js.includes('new Option("USB", "usb")') &&
+    !js.includes('new Option("USB", "usb")') &&
     js.includes('lab.textContent = "Family"') && js.includes('lab.textContent = "Kind"'),
     "middle select carries Family (ICs) / Kind (Connector)");
   assert(js.includes("PACKAGES.filter(p => p.type === pkgFamily)"),
     "Package list filtered to the chosen family");
-  assert(js.includes('new Option("Not designed yet", "")') &&
-    js.includes("sel.disabled = true"),
-    "USB package slot is a disabled placeholder");
+  assert(!js.includes('new Option("Not designed yet", "")') &&
+    !js.includes('connKind === "usb"'),
+    "no USB placeholder branch remains in the Connector taxonomy");
   // One labelled-row grammar: labels above each select, 48px row in
   // every branch (Playwright-verified), hdrTopLabels gone.
   assert(html.includes('class="customLabels pkgLabels" id="pkgLabels"') &&

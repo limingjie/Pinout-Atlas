@@ -1320,3 +1320,49 @@ give reasonable defaults."
   (4 pins, single band), HDR-2x5 (10 pins, two bands),
   HDR-2x25 (50 pins) render with correct counts and header
   spec rows; the same-count family switch is unaffected.
+## USB connectors: Library Image parts + the Connector USB branch removed (2026-12-24, Mingjie 14:13–14:20)
+- USB is EXCLUDED from the drawn Connector packages: the
+  Connectors → USB "Not designed yet" placeholder branch is
+  removed (Kind select offers Pin Header / Pin Socket only;
+  `usbActive()` and every reader deleted from
+  js/editor/package.js; the taxonomy comment in
+  js/editor/theme-picker.js updated). The branch never wrote
+  state (pkgBranch/connKind are session-only), so no codec or
+  saved-state compatibility is affected.
+- The common USB connectors live in the Library as Image parts
+  under the NEW category `connector` (this entry is the
+  category-freeze exception library/README.md requires):
+  library/connector/usb/ holds 8 parts — USB-A (USB 2.0 / 3.0),
+  USB-B (USB 2.0 / 3.0), Mini-B, Micro-B (USB 2.0 / 3.0) and
+  the Full-Featured USB-C — bringing the library to 26 parts.
+- Artwork: Matthew Wynn's plain (unnumbered) to-scale
+  front-view drawings, CC BY-SA 4.0 via Wikimedia Commons
+  (credit line in each part's spec; meta.license uses the
+  existing "CC BY-SA 4.0 (photo)" vocabulary). Rasterized at
+  1440 px wide, trimmed to the artwork's alpha bounds, kept
+  TRANSPARENT (lossless WebP) so each image frame is exactly
+  its connector; body W/L carry the drawing's own scale and
+  aspect, and per-pin mm gaps place every band anchor on its
+  drawn contact (verified ≤ 0.5 pt on all 66 contacts).
+- Bands follow the mating face: A 2.0 = one bottom band;
+  A 3.0 = SuperSpeed row on Top [9,8,7,6,5], legacy on Bottom;
+  B 2.0 = the 2x2 grid by columns (Left [2,3], Right [1,4]);
+  B 3.0 = SuperSpeed Top [5,6,7,8,9] + the same two columns;
+  Mini-B / Micro-B 2.0 = one bottom band (Micro-B in drawn
+  order 5,4,3,2,1); Micro-B 3.0 = ONE bottom band with a gap
+  row between the SuperSpeed section (10..6) and the legacy
+  section (5..1); USB-C = Top A1–A12 (pins 1–12), Bottom
+  B12–B1 (pins 13–24), the A/B designator riding as each
+  pin's comment (pinLabel renders n only). A 3.0 TX/RX are
+  named from the host perspective per the USB 3.1 legacy
+  connector spec (StdA_SSTX on 8/9, StdA_SSRX on 5/6), as
+  drawn by Wynn.
+- Every part also carries the unnumbered SHELL entry through
+  the existing Pin 0 mechanism (ep: true + a pin-0 entry whose
+  block reads SHELL, category Ground — the band reads the
+  entry's own blocks; GND is only the empty-entry fallback):
+  overlay at the head of the bottom band where one is
+  populated, the centred Rule-1 row where it is not (USB-B).
+  Stated pin counts are unchanged (USB-C stays 24, USB-A 4).
+- Function sets use the existing vocabulary: VBUS → Power,
+  GND / GND_DRAIN / SHELL → Ground, signals → USB.

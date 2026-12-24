@@ -121,9 +121,9 @@ $("themeSelectBtn").addEventListener("keydown", e => {
    the Type select, and every engine read goes through it. The
    middle select (#hdrKindSel) carries package Families for ICs
    (the presets' `type` field) and connector Kinds for Connector
-   (USB / Pin Header / Pin Socket over the engine kind values
-   header/socket). USB has no package geometry designed yet:
-   choosing it changes only the row. */
+   (Pin Header / Pin Socket over the engine kind values
+   header/socket). Common USB connectors live in the Library as
+   Image parts, not as drawn Connector packages. */
 /* ---------- Editor theme: Light / Dark / Auto ----------
    Viewer preference only: localStorage, never in the share link or JSON.
    The chart SVG stays light; only editor chrome follows the theme.

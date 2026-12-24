@@ -2069,6 +2069,17 @@ export function renderSVG(state, opts = {}) {
         : useRatio ? pkgX + (pkgW - lay.len) / 2
         : pkgX - (isB ? epSlotB : 0);
       inkL = Math.min(inkL, oxB); inkR = Math.max(inkR, oxB + lay.len);
+      // The bottom band's Pin 0 OVERLAY paints before the band's
+      // first numbered pin: parked in that pin's leading gap when
+      // it fits, overhanging the band origin when it does not
+      // (layoutBand sets its top negative). The overhang is real
+      // ink — a band whose first pin carries no leading gap (the
+      // rotated A 3.0 / USB-C bottom bands at k3/k7) centres 38
+      // off without it. Its painted start is top + 8, the band
+      // rect's own inset.
+      const epOv = lay.entries.find(e => e.overlay);
+      if (epOv && epOv.top < 0)
+        inkL = Math.min(inkL, oxB + epOv.top + 8);
     }
     if (gndBottom) {
       const tw = gndChips.length * PITCH() - GAP + 28;

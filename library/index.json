@@ -154,6 +154,39 @@
     "spec": "Dual comparator / Open-collector outputs / 2-30V"
   },
   {
+    "part": "Micro-B Receptacle (USB 2.0)",
+    "pkg": "Custom",
+    "layer": "Community",
+    "vendor": "",
+    "family": "usb",
+    "category": "connector",
+    "url": "library/connector/usb/Micro-B-USB2--Custom.json",
+    "page": "part/Micro-B-Receptacle-USB-2-0/",
+    "spec": "USB 2.0 Micro-B receptacle, mating face. 5 contacts + shell (Pin 0), numbered right to left as drawn (5 at the left); pin 4 is the ID pin. Drawing: Matthew Wynn, CC BY-SA 4.0, via Wikimedia Commons."
+  },
+  {
+    "part": "Micro-B Receptacle (USB 3.0)",
+    "pkg": "Custom",
+    "layer": "Community",
+    "vendor": "",
+    "family": "usb",
+    "category": "connector",
+    "url": "library/connector/usb/Micro-B-USB3--Custom.json",
+    "page": "part/Micro-B-Receptacle-USB-3-0/",
+    "spec": "USB 3.0 Micro-B receptacle, mating face. 10 contacts + shell (Pin 0) in one band: SuperSpeed section (6-10) at the left as drawn, USB 2.0 section (1-5) at the right, separated by a gap row. Drawing: Matthew Wynn, CC BY-SA 4.0, via Wikimedia Commons."
+  },
+  {
+    "part": "Mini-B Receptacle",
+    "pkg": "Custom",
+    "layer": "Community",
+    "vendor": "",
+    "family": "usb",
+    "category": "connector",
+    "url": "library/connector/usb/Mini-B--Custom.json",
+    "page": "part/Mini-B-Receptacle/",
+    "spec": "USB 2.0 Mini-B receptacle, mating face. 5 contacts + shell (Pin 0); pin 4 is the ID pin. Drawing: Matthew Wynn, CC BY-SA 4.0, via Wikimedia Commons."
+  },
+  {
     "part": "NE555",
     "pkg": "DIP-8",
     "layer": "Community",
@@ -196,5 +229,60 @@
     "url": "library/mcu/stm32f1/STM32F103C8T6--LQFP-48.json",
     "page": "part/STM32F103C8T6/",
     "spec": "ARM Cortex-M3 72MHz / 64kB Flash / 20kB SRAM / 2.0-3.6V"
+  },
+  {
+    "part": "USB-A Receptacle (USB 2.0)",
+    "pkg": "Custom",
+    "layer": "Community",
+    "vendor": "",
+    "family": "usb",
+    "category": "connector",
+    "url": "library/connector/usb/USB-A-USB2--Custom.json",
+    "page": "part/USB-A-Receptacle-USB-2-0/",
+    "spec": "USB 2.0 Type-A receptacle, mating face. 4 contacts + shell (Pin 0). Drawing: Matthew Wynn, CC BY-SA 4.0, via Wikimedia Commons."
+  },
+  {
+    "part": "USB-A Receptacle (USB 3.0)",
+    "pkg": "Custom",
+    "layer": "Community",
+    "vendor": "",
+    "family": "usb",
+    "category": "connector",
+    "url": "library/connector/usb/USB-A-USB3--Custom.json",
+    "page": "part/USB-A-Receptacle-USB-3-0/",
+    "spec": "USB 3.0 Type-A receptacle, mating face. 9 contacts + shell (Pin 0): USB 2.0 row (1-4) below, SuperSpeed row (5-9) above; TX/RX named from the host perspective per the USB 3.1 legacy connector spec (StdA_SSTX on 8/9, StdA_SSRX on 5/6). Drawing: Matthew Wynn, CC BY-SA 4.0, via Wikimedia Commons."
+  },
+  {
+    "part": "USB-B Receptacle (USB 2.0)",
+    "pkg": "Custom",
+    "layer": "Community",
+    "vendor": "",
+    "family": "usb",
+    "category": "connector",
+    "url": "library/connector/usb/USB-B-USB2--Custom.json",
+    "page": "part/USB-B-Receptacle-USB-2-0/",
+    "spec": "USB 2.0 Type-B receptacle, mating face. 4 contacts in a 2x2 grid + shell (Pin 0); bands follow the columns (left: 2, 3; right: 1, 4). Drawing: Matthew Wynn, CC BY-SA 4.0, via Wikimedia Commons."
+  },
+  {
+    "part": "USB-B Receptacle (USB 3.0)",
+    "pkg": "Custom",
+    "layer": "Community",
+    "vendor": "",
+    "family": "usb",
+    "category": "connector",
+    "url": "library/connector/usb/USB-B-USB3--Custom.json",
+    "page": "part/USB-B-Receptacle-USB-3-0/",
+    "spec": "USB 3.0 Type-B receptacle, mating face. 9 contacts + shell (Pin 0): SuperSpeed row (5-9) on top, USB 2.0 block (1-4) below in two columns (left: 2, 3; right: 1, 4). Drawing: Matthew Wynn, CC BY-SA 4.0, via Wikimedia Commons."
+  },
+  {
+    "part": "USB-C Receptacle",
+    "pkg": "Custom",
+    "layer": "Community",
+    "vendor": "",
+    "family": "usb",
+    "category": "connector",
+    "url": "library/connector/usb/USB-C--Custom.json",
+    "page": "part/USB-C-Receptacle/",
+    "spec": "USB Type-C receptacle (Full-Featured), mating face. 24 contacts + shell (Pin 0): top band A1-A12 (pins 1-12), bottom band B12-B1 (pins 13-24); each pin's contact designator (A1, B12, ...) rides as its comment. Drawing: Matthew Wynn, CC BY-SA 4.0, via Wikimedia Commons."
   }
 ]
