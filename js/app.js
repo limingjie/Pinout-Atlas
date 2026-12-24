@@ -438,7 +438,7 @@ function render() {
          [p.header.kind === "socket" ? "Socket H" : "Post",
           `${p.header.kind === "socket" ? p.header.socketH : p.header.post} mm`]]
       : state.pkgCustom?.type === "IMG"
-      ? [["Image area", p.body], ["Pitch", p.pitch]]
+      ? [["Dimensions", p.body], ["Pitch", p.pitch]]
       : [["Body", p.body], ["Incl. leads", p.span], ["Pitch", p.pitch],
       ["Lead", p.lead],
       ...(ep ? [["EP", ep.size || (ep.inherent ? "inherent" : "available")]] : []),
