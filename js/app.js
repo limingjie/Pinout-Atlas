@@ -665,7 +665,23 @@ export function render() {
   $("navSubtitle").textContent = state.subtitle?.trim()
     ? `· ${state.subtitle.trim()}` : "";
   $("hdrPartChip").textContent = state.part || "Untitled";
-  $("hdrPkgChip").textContent = `${state.pkg} · ${pkgPinCount(state)} pins`;
+  { // Package chip = the Package row's three selects as displayed,
+    // joined with " · " (Type · Kind · Package): one composition at
+    // this one site, read from the selects themselves — no taxonomy
+    // derivation, no pin count (the Pins chip carries the count).
+    // A hidden select (Kind on the Image branch) drops its segment;
+    // the Package text loses its "(N pins)" suffix and the Custom
+    // entry's "…" so it reads as the plain package name.
+    const selText = id => { const s = $(id);
+      if (!s || s.hidden) return "";
+      const o = s.options[s.selectedIndex];
+      return o ? o.textContent.trim() : ""; };
+    const pkgText = selText("pkg")
+      .replace(/\s*\(\d+ pins?\)$/, "").replace(/…$/, "");
+    $("hdrPkgChip").textContent =
+      [selText("pkgType"), selText("hdrKindSel"), pkgText]
+        .filter(Boolean).join(" · ");
+  }
   $("hdrPinsChip").textContent = `${pkgPinCount(state)} pins` +
     (state.ep ? " · EP on" : "");
   { const n = state.sets.length; // always show all function sets

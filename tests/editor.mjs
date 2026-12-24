@@ -169,6 +169,22 @@ await test("unified section headers statics: collapsed summary, expanded control
     "info popup logic + header click isolation");
 });
 
+await test("header chips: Package = Type · Kind · Package from the selects; Image = the image name", () => {
+  const js = editorSource();
+  // Package chip: ONE composition in render() reading the three
+  // selects' displayed text — no state.pkg / pin-count derivation.
+  assert(js.includes('[selText("pkgType"), selText("hdrKindSel"), pkgText]') &&
+    js.includes('.filter(Boolean).join(" · ")') &&
+    js.includes('replace(/\\s*\\(\\d+ pins?\\)$/, "")'),
+    "pkg chip composed from pkgType/hdrKindSel/pkg select texts, empty segments dropped");
+  assert(!js.includes("hdrPkgChip\").textContent = `${state.pkg}"),
+    "old pkg chip derivation (state.pkg + pin count) is gone");
+  // Image Overlay chip: the loaded image's stored name, "No Image"
+  // when there is none — same name source as the #imgName field.
+  assert(js.includes(': im.name || (state.pkgCustom?.type === "IMG" ? "Image Area" : "Overlay")'),
+    "img chip shows state.image.name when an image is loaded");
+});
+
 await test("unified block interaction statics: strips, Mickey ears, drag threshold", () => {
   const js = editorSource();
   const css = fs.readFileSync(new URL("../css/style.css", import.meta.url), "utf8");

@@ -1258,3 +1258,40 @@ give reasonable defaults."
   DIP-14 -> SOIC lands SOP-14 (spec = SOP-14's), LM358
   DIP-8 -> SOP-8, round trip SOP-14 -> DIP returns DIP-14,
   plus the fallback, first-of-several and Custom cases above.
+
+## Header chips restored (union repair, 2026-12-24)
+
+- The header-chip bundle `bf751df` (Package chip = Type · Kind ·
+  Package; Image Overlay chip = the loaded image's name) was
+  silently reverted in the tree by the very next bundle,
+  `b39265c` (Auto/Manual removal): that bundle's js/app.js,
+  js/editor/image.js, tests/editor.mjs and docs/decisions.md
+  blobs were built from a pre-bf751df base, so both chip changes,
+  their pinning test and the entry below vanished from the tree
+  while the commit ancestry stayed intact. Tests stayed green
+  because the test was reverted with the code. Cause, plainly:
+  a stale-base tree, not a deliberate change — Mingjie had
+  approved the chips and was told they shipped.
+- Restored exactly, from the chip bundle's staged tree
+  (`~/workspace/pa-chip-simple/`), three-way onto `ee58f0c`:
+  (1) #hdrPkgChip is ONE composition at the one sync site
+  (render() in js/app.js): the Package row's three selects'
+  displayed texts joined with " · " — Type (#pkgType) · Kind
+  (#hdrKindSel, segment dropped when hidden — the Image branch)
+  · Package (#pkg, "(N pins)" suffix and trailing "…" stripped).
+  No classifyPkg/taxonomy output feeds the chip; the old
+  derivation `${state.pkg} · ${pkgPinCount(state)} pins` is gone.
+  A library Image board reads "Image · Custom": its Package
+  select itself offers only "Custom…", and the board name lives
+  in the Part field, not in any select. (2) #hdrImgChip at its
+  existing sync site in syncImageCfg (js/editor/image.js) shows
+  state.image.name — the same stored name the section's #imgName
+  field displays; no image → "No Image"; a loaded image with an
+  empty stored name keeps the "Image Area"/"Overlay" fallback.
+  The editor-suite test pinning both compositions (and the old
+  derivation's absence) is restored with them.
+- Everything main gained in those files since bf751df is
+  preserved: the Auto removal (cpAuto import + syncImgFields
+  autoParent block gone), the leadOff gate in syncColorZones,
+  the package-switch cleanup and the same-count family switch
+  were re-verified on the merged tree.
