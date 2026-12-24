@@ -1204,9 +1204,11 @@ button.tog.autoSw{gap:3px;vertical-align:-5px}
    (fixed set dropdown, type row variant D segmented, set Delete
    beside Done). Appended as one block to avoid specificity wars. */
 .pinNum{display:flex;flex-direction:column;align-items:flex-end;gap:2px}
+/* The number is plain static text, deliberately unboxed: a border /
+   pill / field background reads as editable (2026-12-24, Mingjie).
+   The 34x22 box stays so the column width and centring are unchanged. */
 .pinNumVal{width:34px;height:22px;display:inline-flex;align-items:center;justify-content:center;
-  font:700 12px ui-monospace,Menlo,monospace;
-  border:1px solid var(--line);border-radius:11px;background:var(--card);color:var(--ink);padding:0}
+  font:700 12px ui-monospace,Menlo,monospace;color:var(--ink)}
 /* Side group headers in the Pins list: quiet, no box. One fixed
    box for every group header (Left/Right, every package type):
    the height is set explicitly and the label is flex-centred, so
@@ -1503,9 +1505,9 @@ button.tog.autoSw{gap:3px;vertical-align:-5px}
    the browser, are untouched). A controlled line-height makes each
    label's line box a known quantity that the chips' existing flex
    centring centres exactly: line-height:1 (the .pinSideHdr
-   construction) for the chip labels and the gap label, and the
-   content height (20px) for the pin-number input. Text only — no
-   box, row-height or gap geometry changes. */
+   construction) for the chip labels and the gap label, and a 20px
+   line box for the pin-number value (flex-centred in its 22px
+   cell). Text only — no box, row-height or gap geometry changes. */
 #pinBuilder .chipLabel{line-height:1}
 #pinBuilder .gapCard .gapLbl{line-height:1}
 #pinBuilder .pinNumVal{line-height:20px}

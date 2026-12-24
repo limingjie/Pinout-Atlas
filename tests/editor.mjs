@@ -2094,13 +2094,15 @@ await test("bundle: text centring inside Pins-editor chips — controlled line-h
   // the text carriers Mingjie measured off-centre in his Chrome:
   // chip labels (function blocks, badge circles incl. the dashed
   // slot, comment chips), the Pins-list gap label, and the
-  // pin-number value (its 20px content height).
+  // pin-number value (a 20px line box, flex-centred in its 22px cell).
   assert(css.includes("#pinBuilder .chipLabel{line-height:1}"),
     "chip labels: line-height:1 (em-box line box, flex-centred)");
   assert(css.includes("#pinBuilder .gapCard .gapLbl{line-height:1}"),
     "gap label: line-height:1");
   assert(css.includes("#pinBuilder .pinNumVal{line-height:20px}"),
-    "pin-number value: line-height = its 20px content height");
+    "pin-number value: 20px line box, flex-centred in the 22px cell");
+  assert(!/\.pinNumVal\{[^}]*border/.test(css) && !/\.pinNumVal\{[^}]*background/.test(css),
+    "pin-number value: no border/pill/background — plain static text, not a field");
   // The gap row's number fields were already centred — the fix
   // must not disturb them. On current main they are the combined
   // gap cluster's shared .numCtl inputs (gap-UI Design 2): that
