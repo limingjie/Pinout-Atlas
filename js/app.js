@@ -527,7 +527,7 @@ function render() {
   const ep = currentEp();
   { const rows = p.header
       ? [["Body", p.body], ["Pitch", p.pitch],
-         [p.header.kind === "socket" ? "Slot □" : "Head □", p.lead],
+         [p.header.kind === "socket" ? "Slot" : "Head", p.lead],
          ["Strip", `${p.header.stripW} mm/row`],
          [p.header.kind === "socket" ? "Socket H" : "Post",
           `${p.header.kind === "socket" ? p.header.socketH : p.header.post} mm`]]

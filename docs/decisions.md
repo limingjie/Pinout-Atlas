@@ -686,3 +686,8 @@ Recorded 2026-12-21, summary updated 2026-12-22. Check this file before changing
 - REBASE NOTE: main moved three times while this bundle was in flight — 682bbf1 -> c702433 (ESP32 pin-15 gap) -> ec296da (footprint dimensions) -> 78cfb08 (quad default all-4). Merged three-way each time (app.js/tests clean, this file's appends ordered by landing); the full gate + Playwright suite were re-run on the final merged tree before pushing.
 - VERIFIED: check.sh green on the merged tree (107/107 at push: 104 base + footprint + quad tests + the bundle test pinning the nav position, grid order, anchor + guide, CONTRIBUTING repoint, bar cap, 448, and the full-res branches behaviourally at the format layer: ESP32's real 29,779-char original encodes and round-trips, the cap boundary is exactly 60,000, the Arduino's 92,663-char original is rejected). Playwright on the real page + live checks in the shipping report. Editor/nav chrome + one docs page only — chart renders byte-identical.
 
+
+## Header preview readout: "□" shape symbol removed (2026-12-23, Mingjie)
+
+- ASK (Mingjie, on the header Package preview): "What's the square after head?" — on learning it was the square-post shape symbol: "Remove it."
+- CHANGE (js/app.js, one line): the header parameter readout beside the package preview read "Head □" / "Slot □" (one shared ternary, socket vs header kind). The glyph is gone from both branches — it was the identical construction, and leaving it on Slot alone would keep the same unexplained symbol in the same list position. The rows now read "Head — 0.64 mm" / "Slot — …" exactly like Body / Pitch / Strip / Post, which carry no symbol. Value, layout and everything else unchanged; chart renders byte-identical (editor readout text only).
