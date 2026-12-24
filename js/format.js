@@ -152,8 +152,9 @@ export function svgViewBoxSize(text) {
   const p = m[1].trim().split(/\s+/).map(Number);
   return p.length === 4 && p[2] > 0 && p[3] > 0 ? [p[2], p[3]] : null;
 }
-const FONT_KEYS = ["title", "subtitle", "block", "spec", "silk"];
-const META_KEYS = ["author", "source", "license", "notes"];
+export const FONT_KEYS = ["title", "subtitle", "block", "spec", "silk"];
+export const VIEW_VALUES = ["full", "no-remap"];
+export const META_KEYS = ["author", "source", "license", "notes"];
 const BADGE_CAT = { IO: "GPIO", A: "ADC", "5V": "Power", P: "Power", G: "Ground" };
 
 const isObj = v => v !== null && typeof v === "object" && !Array.isArray(v);
@@ -242,7 +243,7 @@ export function canonicalizeState(input) {
        Object.entries(input.sideDir).some(([k, v]) =>
          !SIDE_DIR_KEYS.includes(k) || v !== "desc")))
     errs.push('"sideDir" must be an object mapping a side ("top", "left", "right", "bottom") to "desc" (flipped sides only).');
-  if (input.view != null && !["full", "no-remap"].includes(input.view))
+  if (input.view != null && !VIEW_VALUES.includes(input.view))
     errs.push('"view" must be "full" or "no-remap".');
 
   // meta: preserved verbatim (JSON only; share links do not carry it)
@@ -935,6 +936,24 @@ const unknownKeys = (obj, allowed, where, errs) => {
   for (const k of Object.keys(obj))
     if (!allowed.includes(k)) errs.push(`${where}: unknown field "${k}" (typo?).`);
 };
+// The JSON v1 key tables (duplication audit #8): the ONE statement
+// of the fields each object in a JSON v1 file may carry, enforced
+// by fromJsonV1 below. docs/pinout-atlas-v1.schema.json states the
+// same lists for external builders; tests/run.mjs walks these
+// tables and asserts the schema's properties match them, so the
+// published schema can no longer drift from the loader silently.
+export const JSON_TOP_KEYS = ["format", "version", "meta", "part", "subtitle", "pkg", "pkgCustom",
+  "marking", "logo", "spec", "view", "ep", "display", "style", "sets", "pins", "sideOrder", "sideOrder4", "sides", "orient", "sideDir", "rightOrder", "gapEnd", "image"];
+export const JSON_DISPLAY_KEYS = ["footprint", "legend", "spec", "pinBands", "pinNums", "gndPad", "brand"];
+export const JSON_STYLE_KEYS = ["chipW", "chipH", "leadColor", "pkgColor", "markingColor", "silkRot",
+  "fonts", "fontSizes", "bold", "italic", "underline", "footPos", "legendPos", "footW", "spacing", "chartTheme"];
+export const JSON_PKG_CUSTOM_KEYS = ["pins", "bodyW", "bodyL", "span", "pitch", "lead", "type", "auto", "header", "sidePins", "sidePins4"];
+export const JSON_HEADER_KEYS = ["rows", "positions", "pitch", "kind", "numbering", "head", "slot", "stripW", "stripH", "post", "socketH", "rowSpacing", "pin1"];
+export const JSON_IMAGE_KEYS = ["mode", "data", "missing", "name", "fit", "opacity", "scale", "scaleY", "offsetX", "offsetY", "ptX", "ptY", "iw", "ih", "link", "rotate", "flip", "flipX", "flipY", "marking", "showNumbers", "leaders", "anchors"];
+export const JSON_SET_KEYS = ["name", "bg", "fg"];
+export const JSON_PIN_KEYS = ["n", "rows", "gap", "num", "gapSet", "gapList"];
+export const JSON_GAP_KEYS = ["rows", "mm", "pt"];
+export const JSON_BLOCK_KEYS = ["label", "cat", "kind", "badge", "comment", "spacer", "badgeSpacer"];
 export function fromJsonV1(obj) {
   const errs = [];
   if (!isObj(obj)) fail(["This file is not a Pinout Atlas JSON object."]);
@@ -944,33 +963,31 @@ export function fromJsonV1(obj) {
       "re-download it from a current share link, or add the v1 header (see docs/data-format.md)."]);
   if (obj.version !== 1)
     fail([`Unsupported Pinout Atlas JSON version ${obj.version}. This version of the site opens version 1.`]);
-  unknownKeys(obj, ["format", "version", "meta", "part", "subtitle", "pkg", "pkgCustom",
-    "marking", "logo", "spec", "view", "ep", "display", "style", "sets", "pins", "sideOrder", "sideOrder4", "sides", "orient", "sideDir", "rightOrder", "gapEnd", "image"], "JSON", errs);
-  unknownKeys(obj.display, ["footprint", "legend", "spec", "pinBands", "pinNums", "gndPad", "brand"], "display", errs);
-  unknownKeys(obj.style, ["chipW", "chipH", "leadColor", "pkgColor", "markingColor", "silkRot",
-    "fonts", "fontSizes", "bold", "italic", "underline", "footPos", "legendPos", "footW", "spacing", "chartTheme"], "style", errs);
+  unknownKeys(obj, JSON_TOP_KEYS, "JSON", errs);
+  unknownKeys(obj.display, JSON_DISPLAY_KEYS, "display", errs);
+  unknownKeys(obj.style, JSON_STYLE_KEYS, "style", errs);
   unknownKeys(obj.style?.fonts, FONT_KEYS, "style.fonts", errs);
   unknownKeys(obj.style?.fontSizes, FONT_KEYS, "style.fontSizes", errs);
   unknownKeys(obj.style?.bold, FONT_KEYS, "style.bold", errs);
   unknownKeys(obj.style?.italic, FONT_KEYS, "style.italic", errs);
   unknownKeys(obj.style?.underline, FONT_KEYS, "style.underline", errs);
   unknownKeys(obj.style?.spacing, SPACING_KEYS, "style.spacing", errs);
-  unknownKeys(obj.pkgCustom, ["pins", "bodyW", "bodyL", "span", "pitch", "lead", "type", "auto", "header", "sidePins", "sidePins4"], "pkgCustom", errs);
-  unknownKeys(obj.pkgCustom?.header, ["rows","positions","pitch","kind","numbering","head","slot","stripW","stripH","post","socketH","rowSpacing","pin1"], "pkgCustom.header", errs);
-  unknownKeys(obj.image, ["mode","data","missing","name","fit","opacity","scale","scaleY","offsetX","offsetY","ptX","ptY","iw","ih","link","rotate","flip","flipX","flipY","marking","showNumbers","leaders","anchors"], "image", errs);
+  unknownKeys(obj.pkgCustom, JSON_PKG_CUSTOM_KEYS, "pkgCustom", errs);
+  unknownKeys(obj.pkgCustom?.header, JSON_HEADER_KEYS, "pkgCustom.header", errs);
+  unknownKeys(obj.image, JSON_IMAGE_KEYS, "image", errs);
   if (Array.isArray(obj.sets)) obj.sets.forEach((s, i) =>
-    unknownKeys(s, ["name", "bg", "fg"], `sets[${i}]`, errs));
+    unknownKeys(s, JSON_SET_KEYS, `sets[${i}]`, errs));
   if (Array.isArray(obj.pins)) obj.pins.forEach((pin, pi) => {
-    unknownKeys(pin, ["n", "rows", "gap", "num", "gapSet", "gapList"], `pins[${pi}]`, errs);
+    unknownKeys(pin, JSON_PIN_KEYS, `pins[${pi}]`, errs);
     // "pt" stays an accepted input key: it is the legacy gap unit,
     // converted to mm by canonicalizeState (never emitted).
-    unknownKeys(pin?.gap, ["rows", "mm", "pt"], `pins[${pi}].gap`, errs);
-    unknownKeys(pin?.gapSet, ["rows", "mm", "pt"], `pins[${pi}].gapSet`, errs);
+    unknownKeys(pin?.gap, JSON_GAP_KEYS, `pins[${pi}].gap`, errs);
+    unknownKeys(pin?.gapSet, JSON_GAP_KEYS, `pins[${pi}].gapSet`, errs);
     (pin?.gapList || []).forEach((g, gi) =>
-      unknownKeys(g, ["rows", "mm", "pt"], `pins[${pi}].gapList[${gi}]`, errs));
+      unknownKeys(g, JSON_GAP_KEYS, `pins[${pi}].gapList[${gi}]`, errs));
     if (Array.isArray(pin?.rows)) pin.rows.forEach((row, ri) => {
       if (Array.isArray(row)) row.forEach((b, bi) => {
-        unknownKeys(b, ["label", "cat", "kind", "badge", "comment", "spacer", "badgeSpacer"],
+        unknownKeys(b, JSON_BLOCK_KEYS,
           `pin ${pin.n} row ${ri + 1} block ${bi + 1}`, errs);
         if (isObj(b) && (b.label || b.badge) && typeof b.cat !== "string")
           errs.push(`Pin ${pin.n} row ${ri + 1} block ${bi + 1}: "${b.label || b.badge}" needs a function set ("cat").`);

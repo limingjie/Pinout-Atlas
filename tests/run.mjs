@@ -1,8 +1,8 @@
 // Test harness: node tests/run.mjs  (no dependencies, Node >= 18)
 import assert from "node:assert";
 import fs from "node:fs";
-import { PACKAGES, DEFAULT_SETS, DEFAULT_SET_COLORS, fallbackSet, blankPart, epOf, pkgById, CP_FAMILY, CP_REFERENCE, chartSides, chartBands, physicalBands, takeByNumber, SIDE_KEYS, effGap, gapMM, defaultRightOrder, effectiveRightOrder, activePins, pinHasContent, lineHeightPt, pairPitchPt, gapKFor, orientOf, orientDefault, selSidesOf } from "../js/data.js";
-import { canonicalizeState, toJsonV1, jsonV1Text, parseJsonV1, fromJsonV1, migrateLegacyState, parseNumText, fmtNum, stepNumText, CUSTOM_AUTO_KEYS, CUSTOM_PKG_TYPES, SPACING_KEYS, DEFAULT_SPACING, STYLE_DEFAULTS, LINK_SPACING_KEYS, legacyDefaultOrder, svgViewBoxSize } from "../js/format.js";
+import { PACKAGES, DEFAULT_SETS, DEFAULT_SET_COLORS, fallbackSet, blankPart, epOf, pkgById, CP_FAMILY, CP_REFERENCE, LEAD_COLORS, PKG_COLORS, MARKING_COLORS, chartSides, chartBands, physicalBands, takeByNumber, SIDE_KEYS, effGap, gapMM, defaultRightOrder, effectiveRightOrder, activePins, pinHasContent, lineHeightPt, pairPitchPt, gapKFor, orientOf, orientDefault, selSidesOf } from "../js/data.js";
+import { canonicalizeState, toJsonV1, jsonV1Text, parseJsonV1, fromJsonV1, migrateLegacyState, parseNumText, fmtNum, stepNumText, CUSTOM_AUTO_KEYS, CUSTOM_PKG_TYPES, SPACING_KEYS, DEFAULT_SPACING, STYLE_DEFAULTS, LINK_SPACING_KEYS, legacyDefaultOrder, svgViewBoxSize, FONT_KEYS, VIEW_VALUES, META_KEYS, PIN_NUM_STYLES, RIGHT_ORDERS, SIDE_DIR_KEYS, JSON_TOP_KEYS, JSON_DISPLAY_KEYS, JSON_STYLE_KEYS, JSON_PKG_CUSTOM_KEYS, JSON_HEADER_KEYS, JSON_IMAGE_KEYS, JSON_SET_KEYS, JSON_PIN_KEYS, JSON_GAP_KEYS, JSON_BLOCK_KEYS } from "../js/format.js";
 
 /* The retired built-in EXAMPLE state, kept as a local fixture (the
    editor no longer ships it — first load lands on the LM358 library
@@ -1169,6 +1169,141 @@ await test("MIT license present; schema doc present", () => {
     new URL("../docs/pinout-atlas-v1.schema.json", import.meta.url), "utf8"));
   assert.equal(schema.properties.format.const, "pinout-atlas");
   assert.equal(schema.properties.version.const, 1);
+});
+
+await test("JSON v1 schema states format.js's key tables + enums (audit #8)", () => {
+  const schema = JSON.parse(fs.readFileSync(
+    new URL("../docs/pinout-atlas-v1.schema.json", import.meta.url), "utf8"));
+  const P = o => Object.keys(o?.properties || {});
+  const eqSet = (a, b, what) =>
+    assert.deepEqual([...a].sort(), [...b].sort(), `${what}: schema != format.js`);
+  // Key lists: the schema's properties at every object level are
+  // exactly the key tables fromJsonV1 enforces (format.js) — the
+  // format had two specifications (audit #8: the schema still
+  // carried the retired pinNums enum and rejected every file the
+  // writer emits); now any drift fails here.
+  eqSet(P(schema), JSON_TOP_KEYS, "top level");
+  assert.equal(schema.additionalProperties, false, "top level closed");
+  eqSet(P(schema.properties.display), JSON_DISPLAY_KEYS, "display");
+  eqSet(P(schema.properties.style), JSON_STYLE_KEYS, "style");
+  eqSet(P(schema.$defs.fontMap), FONT_KEYS, "style.fonts");
+  eqSet(P(schema.properties.style.properties.fontSizes), FONT_KEYS, "style.fontSizes");
+  eqSet(P(schema.properties.style.properties.bold), FONT_KEYS, "style.bold");
+  eqSet(P(schema.properties.style.properties.italic), FONT_KEYS, "style.italic");
+  eqSet(P(schema.properties.style.properties.underline), FONT_KEYS, "style.underline");
+  eqSet(P(schema.properties.style.properties.spacing), SPACING_KEYS, "style.spacing");
+  eqSet(P(schema.properties.pkgCustom), JSON_PKG_CUSTOM_KEYS, "pkgCustom");
+  eqSet(P(schema.properties.pkgCustom.properties.header), JSON_HEADER_KEYS, "pkgCustom.header");
+  eqSet(P(schema.properties.image), JSON_IMAGE_KEYS, "image");
+  eqSet(P(schema.properties.sets.items), JSON_SET_KEYS, "sets[]");
+  eqSet(P(schema.properties.pins.items), JSON_PIN_KEYS, "pins[]");
+  eqSet(P(schema.$defs.gap), JSON_GAP_KEYS, "gap objects");
+  eqSet(P(schema.$defs.block), JSON_BLOCK_KEYS, "blocks");
+  eqSet(P(schema.properties.pkgCustom.properties.sidePins4), SIDE_DIR_KEYS, "sidePins4 sides");
+  eqSet(P(schema.properties.sideOrder4), SIDE_DIR_KEYS, "sideOrder4 sides");
+  eqSet(P(schema.properties.sideDir), SIDE_DIR_KEYS, "sideDir sides");
+  // meta is the one open object: known keys pinned, extras allowed
+  // (the loader preserves them verbatim).
+  eqSet(P(schema.properties.meta), META_KEYS, "meta known keys");
+  assert(schema.properties.meta.additionalProperties !== false, "meta stays open");
+  // Enums the code carries as tables:
+  eqSet(schema.properties.pkgCustom.properties.type.enum, CUSTOM_PKG_TYPES, "pkgCustom.type enum");
+  eqSet(schema.properties.pkgCustom.properties.auto.items.enum, CUSTOM_AUTO_KEYS, "pkgCustom.auto enum");
+  eqSet(schema.properties.style.properties.leadColor.enum, Object.keys(LEAD_COLORS), "leadColor enum");
+  eqSet(schema.properties.style.properties.pkgColor.enum, Object.keys(PKG_COLORS), "pkgColor enum");
+  eqSet(schema.properties.style.properties.markingColor.enum, Object.keys(MARKING_COLORS), "markingColor enum");
+  eqSet(schema.properties.view.enum, VIEW_VALUES, "view enum");
+  eqSet(schema.properties.rightOrder.enum, RIGHT_ORDERS, "rightOrder enum");
+  // pinNums: the canonical pair plus the retired four-style values
+  // the loader still migrates (docs/data-format.md).
+  eqSet(schema.properties.display.properties.pinNums.enum,
+    [...PIN_NUM_STYLES, "circled", "none", "dots", "plain"], "pinNums enum");
+  for (const k of SIDE_DIR_KEYS)
+    assert.equal(schema.properties.sideDir.properties[k].const, "desc", `sideDir.${k} is "desc"`);
+  // chartTheme: the schema's stated maximum + name list track the
+  // theme table (append-only).
+  const ct = schema.properties.style.properties.chartTheme;
+  assert.equal(ct.maximum, THEMES.length - 1, "chartTheme maximum tracks THEMES");
+  for (const t of THEMES)
+    assert(ct.description.includes(t.name), `chartTheme description names ${t.name}`);
+  // The loader's remaining stated vocabularies (inline in
+  // canonicalizeState; pinned literally here against the schema):
+  eqSet(schema.properties.image.properties.fit.enum,
+    ["fit", "stretch", "custom", "contain", "cover"], "image.fit enum");
+  eqSet(schema.properties.image.properties.marking.enum,
+    ["over", "under", "hidden"], "image.marking enum");
+  eqSet(schema.properties.image.properties.rotate.enum,
+    [0, 45, 90, 135, 180, 225, 270, 315], "image.rotate enum");
+  eqSet(schema.properties.image.properties.mode.enum,
+    ["overlay", "replace"], "image.mode enum");
+  eqSet(schema.properties.pkgCustom.properties.header.properties.kind.enum,
+    ["header", "socket"], "header.kind enum");
+  eqSet(schema.properties.pkgCustom.properties.header.properties.numbering.enum,
+    ["odd-even", "sequential"], "header.numbering enum");
+  // Writer coverage: every key toJsonV1 can emit exists in the
+  // schema at its level, so the site's own downloads always
+  // satisfy the published schema's property lists.
+  const covered = (keys, props, what) => {
+    for (const k of keys) assert(k in props, `${what}: writer emits "${k}", schema lacks it`);
+  };
+  const walk = j => {
+    covered(Object.keys(j), schema.properties, "top");
+    covered(Object.keys(j.display), schema.properties.display.properties, "display");
+    covered(Object.keys(j.style), schema.properties.style.properties, "style");
+    covered(Object.keys(j.style.fonts), schema.$defs.fontMap.properties, "style.fonts");
+    covered(Object.keys(j.style.fontSizes), schema.properties.style.properties.fontSizes.properties, "style.fontSizes");
+    covered(Object.keys(j.style.bold), schema.properties.style.properties.bold.properties, "style.bold");
+    covered(Object.keys(j.style.italic), schema.properties.style.properties.italic.properties, "style.italic");
+    covered(Object.keys(j.style.spacing), schema.properties.style.properties.spacing.properties, "style.spacing");
+    covered(Object.keys(j.meta), schema.properties.meta.properties, "meta");
+    if (j.pkgCustom) {
+      covered(Object.keys(j.pkgCustom), schema.properties.pkgCustom.properties, "pkgCustom");
+      if (j.pkgCustom.header)
+        covered(Object.keys(j.pkgCustom.header), schema.properties.pkgCustom.properties.header.properties, "pkgCustom.header");
+      if (j.pkgCustom.sidePins4)
+        covered(Object.keys(j.pkgCustom.sidePins4), schema.properties.pkgCustom.properties.sidePins4.properties, "sidePins4");
+    }
+    if (j.image) covered(Object.keys(j.image), schema.properties.image.properties, "image");
+    for (const s of j.sets) covered(Object.keys(s), schema.properties.sets.items.properties, "sets[]");
+    for (const p of j.pins) {
+      covered(Object.keys(p), schema.properties.pins.items.properties, "pins[]");
+      for (const g of [p.gap, p.gapSet, ...(p.gapList || [])])
+        if (g) covered(Object.keys(g), schema.$defs.gap.properties, "pin gap");
+      for (const row of p.rows) for (const b of row)
+        covered(Object.keys(b), schema.$defs.block.properties, "blocks");
+    }
+    if (j.sideOrder4) covered(Object.keys(j.sideOrder4), schema.properties.sideOrder4.properties, "sideOrder4");
+    if (j.sideDir) covered(Object.keys(j.sideDir), schema.properties.sideDir.properties, "sideDir");
+    if (j.gapEnd) for (const g of j.gapEnd)
+      if (g) covered(Object.keys(g), schema.$defs.gap.properties, "gapEnd");
+  };
+  walk(toJsonV1(canonicalizeState({
+    part: "Rich", pkg: "Custom",
+    pkgCustom: { pins: 8, bodyW: 5, bodyL: 5, span: 7, pitch: 1.27, lead: 0.4, type: "SOIC",
+      sidePins4: { top: [], left: [1, 2, 3, 4], right: [5, 6, 7, 8], bottom: [] } },
+    pins: [{ n: 1, rows: [[{ badge: "IO" }, { label: "A", cat: "GPIO", kind: "r" },
+              { spacer: true }, { badgeSpacer: true }, { comment: "note" }]],
+             gap: { rows: 1, mm: 0.5 }, gapSet: { rows: 0, mm: 0 }, gapList: [{ rows: 2, mm: 0 }] },
+           ...[2, 3, 4, 5, 6, 7, 8].map(n => ({ n, rows: [[]] }))],
+    sideDir: { right: "desc" }, gapEnd: [{ rows: 1, mm: 0 }, null],
+    image: { data: "", fit: "custom", rotate: 45, anchors: { "1": [0.5, 0.5, "L"] } },
+  })));
+  walk(toJsonV1(canonicalizeState({
+    part: "Hdr", pkg: "Custom",
+    pkgCustom: { pins: 16, bodyW: 5.08, bodyL: 20.32, span: 5.08, pitch: 2.54, lead: 0.64,
+      type: "HDR", header: { rows: 2, positions: 8, pitch: 2.54, kind: "socket", numbering: "sequential" } },
+    pins: Array.from({ length: 16 }, (_, k) => ({ n: k + 1, rows: [[]] })),
+    sideOrder: [[1, 3, 5, 7, 9, 11, 13, 15], [2, 4, 6, 8, 10, 12, 14, 16]],
+  })));
+  const imgJson = toJsonV1(canonicalizeState({
+    part: "Img", pkg: "Custom",
+    pkgCustom: { pins: 4, bodyW: 20, bodyL: 30, span: 20, pitch: 2.54, lead: 0.64, type: "IMG",
+      sidePins4: { top: [], left: [1, 2], right: [3, 4], bottom: [] } },
+    pins: [1, 2, 3, 4].map(n => ({ n, rows: [[]] })),
+    image: { data: "data:image/png;base64,iVBORw0KGgo=", iw: 100, ih: 50 },
+  }));
+  walk(imgJson);
+  assert.equal(imgJson.style.pkgColor, "Transparent", "IMG canonical colour is the schema-listed Transparent");
 });
 
 await test("chart themes: all 25 render distinct, codec/JSON round-trip, contrast", async () => {

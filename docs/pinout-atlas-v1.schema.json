@@ -33,6 +33,25 @@
       },
       "type": "object"
     },
+    "gap": {
+      "additionalProperties": false,
+      "description": "A gap value: whole skipped rows plus an mm fine trim (the trim converts to chart pt at the part's pitch scale; its chart size stays within ±400 pt). Legacy {rows, pt} inputs are accepted by the loader and converted to mm; pt is never written.",
+      "properties": {
+        "mm": {
+          "type": "number"
+        },
+        "pt": {
+          "description": "Legacy chart-pt offset, accepted on input only; converted to mm on load.",
+          "type": "number"
+        },
+        "rows": {
+          "maximum": 99,
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "type": "object"
+    },
     "fontMap": {
       "additionalProperties": false,
       "properties": {
@@ -58,12 +77,20 @@
   "$id": "pinout-atlas-v1.schema.json",
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "additionalProperties": false,
-  "description": "Sparse files are accepted (omitted fields take v1 defaults); the site's Download JSON writer emits the full canonical form. See docs/data-format.md. The site validator is stricter than this schema in places (duplicate set names / pin numbers, unknown package, unknown fields).",
+  "description": "Sparse files are accepted (omitted fields take v1 defaults); the site's Download JSON writer emits the full canonical form. See docs/data-format.md. The site validator is stricter than this schema in places (duplicate set names / pin numbers, unknown package ids, value ranges stated only in prose). This file's key lists and enums are machine-checked against js/format.js by tests/run.mjs (duplication audit #8).",
   "properties": {
     "display": {
       "additionalProperties": false,
       "properties": {
+        "brand": {
+          "description": "Legacy: the brand mark is always on; accepted on input and ignored.",
+          "type": "boolean"
+        },
         "footprint": {
+          "type": "boolean"
+        },
+        "gndPad": {
+          "description": "Legacy: merges into the top-level ep option on load (a false here forces ep off, a true shows Pin 0 when it has data).",
           "type": "boolean"
         },
         "legend": {
@@ -73,8 +100,8 @@
           "type": "boolean"
         },
         "pinNums": {
-          "description": "Pin number style for every package type: circled (default; on the lead where a lead exists, circle + leader where not), none, dots or plain. Non-circled styles reclaim the number slot in the layout.",
-          "enum": ["circled", "none", "dots", "plain"],
+          "description": "Pin numbers for every package type: \"shown\" (default; on the lead where a lead exists, circle + leader where not) or \"hidden\" (no numbers, and the number slot is reclaimed for the function blocks). Legacy values from the retired four-style control are accepted and migrate on load: \"circled\" / \"dots\" / \"plain\" read as \"shown\", \"none\" as \"hidden\".",
+          "enum": ["shown", "hidden", "circled", "none", "dots", "plain"],
           "type": "string"
         },
         "spec": {
@@ -89,6 +116,18 @@
     },
     "format": {
       "const": "pinout-atlas"
+    },
+    "gapEnd": {
+      "description": "Trailing gap below the last pin of a side: [left, right], each a gap object or null. Omitted when neither side has one.",
+      "items": {
+        "anyOf": [
+          { "$ref": "#/$defs/gap" },
+          { "type": "null" }
+        ]
+      },
+      "maxItems": 2,
+      "minItems": 2,
+      "type": "array"
     },
     "logo": {
       "type": "string"
@@ -145,19 +184,17 @@
             "type": "array"
           },
           "gap": {
-            "description": "Gap before this pin in the two-sided arrangement: whole rows + mm trim, cumulative down its side. The mm trim converts to chart pt at the part's pitch scale (k = pair pitch / pitch); its chart size stays within ±400 pt. Legacy {rows, pt} inputs are accepted by the loader and converted to mm.",
-            "type": "object",
-            "additionalProperties": false,
-            "properties": {
-              "rows": {
-                "type": "integer",
-                "minimum": 0,
-                "maximum": 99
-              },
-              "mm": {
-                "type": "number"
-              }
-            }
+            "$ref": "#/$defs/gap",
+            "description": "Gap before this pin in the two-sided arrangement: whole rows + mm trim, cumulative down its side. The mm trim converts to chart pt at the part's pitch scale (k = pair pitch / pitch); its chart size stays within ±400 pt. Legacy {rows, pt} inputs are accepted by the loader and converted to mm."
+          },
+          "gapSet": {
+            "$ref": "#/$defs/gap",
+            "description": "Total gap override for this pin (the editor's single-total model): replaces the package built-in gap plus the user gap. Kept even at {rows: 0, mm: 0} — zero is how a built-in gap is suppressed per pin."
+          },
+          "gapList": {
+            "description": "Independent extra gaps before this pin (duplicated gap cards); the chart sums them with the main gap above.",
+            "items": { "$ref": "#/$defs/gap" },
+            "type": "array"
           },
           "num": {
             "description": "Custom display number, free text up to 3 chars; empty string = unnumbered; omitted = show n. Duplicates allowed.",
@@ -260,7 +297,8 @@
             "QFN",
             "SOT",
             "QFP",
-            "HDR"
+            "HDR",
+            "IMG"
           ]
         },
         "header": {
@@ -326,9 +364,7 @@
         "bodyL",
         "span",
         "pitch",
-        "lead",
-        "type",
-        "auto"
+        "lead"
       ],
       "type": [
         "object",
@@ -359,6 +395,31 @@
         ],
         "type": "object"
       },
+      "type": "array"
+    },
+    "rightOrder": {
+      "description": "Legacy RIGHT-group order pick, accepted on input and migrated to sideDir (\"reverse\" is sideDir.right = \"desc\"); never written — new files carry sideDir instead.",
+      "enum": ["natural", "reverse"]
+    },
+    "sideDir": {
+      "additionalProperties": false,
+      "description": "Per-side Pins-editor direction: only flipped sides are stored, each mapped to \"desc\"; absence = every side's list reads ascending. Editor/readout display only — the chart never reads it.",
+      "properties": {
+        "bottom": { "const": "desc" },
+        "left": { "const": "desc" },
+        "right": { "const": "desc" },
+        "top": { "const": "desc" }
+      },
+      "type": "object"
+    },
+    "sideOrder": {
+      "description": "User side-order override for two-side packages (Pins editor row drags): [[left pin numbers in chart order], [right pin numbers in chart order]]. Package defaults are unchanged; this only records the user's order.",
+      "items": {
+        "items": { "minimum": 1, "type": "integer" },
+        "type": "array"
+      },
+      "maxItems": 2,
+      "minItems": 2,
       "type": "array"
     },
     "sideOrder4": {
@@ -536,7 +597,8 @@
             "Charcoal",
             "Dark blue",
             "Dark green",
-            "White"
+            "White",
+            "Transparent"
           ]
         },
         "silkRot": {
@@ -575,6 +637,28 @@
             }
           },
           "type": "object"
+        },
+        "underline": {
+          "additionalProperties": false,
+          "description": "Legacy per-font underline flags (the control was removed); accepted on input and stripped on load.",
+          "properties": {
+            "block": {
+              "type": "boolean"
+            },
+            "silk": {
+              "type": "boolean"
+            },
+            "spec": {
+              "type": "boolean"
+            },
+            "subtitle": {
+              "type": "boolean"
+            },
+            "title": {
+              "type": "boolean"
+            }
+          },
+          "type": "object"
         }
       },
       "type": "object"
@@ -609,15 +693,22 @@
         "data": {
           "type": "string"
         },
+        "missing": {
+          "description": "Legacy flag, accepted on input and ignored: an image whose bytes are absent simply renders as no image.",
+          "type": "boolean"
+        },
         "name": {
           "description": "Loaded file name, editor display only.",
           "type": "string"
         },
         "fit": {
+          "description": "\"fit\" keeps the ratio, \"stretch\" fills the area, \"custom\" applies the user's scale/offsets. Legacy \"contain\" and \"cover\" are accepted on input and migrate on load (contain -> fit when untransformed, custom when transformed; cover -> custom).",
           "enum": [
             "fit",
             "stretch",
-            "custom"
+            "custom",
+            "contain",
+            "cover"
           ]
         },
         "opacity": {
@@ -660,11 +751,16 @@
           ]
         },
         "rotate": {
+          "description": "Rotation in degrees; the loader keeps multiples of 45 (any other value loads as 0).",
           "enum": [
             0,
+            45,
             90,
+            135,
             180,
-            270
+            225,
+            270,
+            315
           ]
         },
         "flip": {
