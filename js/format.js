@@ -6,7 +6,7 @@
 // compatibility shim is migrateLegacyState(), used once to rescue a
 // pre-cleanup localStorage draft so work in progress is not lost; it
 // is not a file/link format and can be deleted next release.
-import { PACKAGES, DEFAULT_SETS, LEAD_COLORS, PKG_COLORS, MARKING_COLORS, pkgById, epOf, pitchMmOf, pkgPinCount, pinHasContent } from "./data.js";
+import { PACKAGES, DEFAULT_SETS, LEAD_COLORS, PKG_COLORS, MARKING_COLORS, pkgById, epOf, pitchMmOf, pkgPinCount, pinHasContent, gapKFor } from "./data.js";
 import { THEMES } from "./themes.js";
 
 // subtitleGap appended (wire order in codec spacing6 is the first six;
@@ -454,16 +454,16 @@ export function canonicalizeState(input) {
   // conversion — only the gap offset changed units; page/layout
   // values stay pt, font sizes stay pt). The load-time scale
   // gapK (pt per mm) converts a LEGACY {rows, pt} gap value to
-  // mm: gapK = pair pitch (LINE_H + 16 at THIS state's block
-  // height, LINE_H = max(68, chipH + 14)) / pitch (mm) — the same
-  // scale the renderer applies in reverse (gapK in render.js),
-  // so a migrated chart renders identically at its own settings.
+  // mm: gapKFor(style.chipH, pitch) from data.js — the ONE shared
+  // definition of the pair-pitch scale, the same scale the
+  // renderer applies in reverse, so a migrated chart renders
+  // identically at its own settings.
   // The pitch is the part's own: pkgCustom.pitch for custom parts
   // (the header pitch for HDR, set above), the catalogue pitch
   // otherwise — one rule for 2-sided, perimeter and header parts.
   const gapPitchMm = pkgCustom ? pkgCustom.pitch
     : pitchMmOf(pkgById(input.pkg));
-  const gapK = (Math.max(68, style.chipH + 14) + 16) / gapPitchMm;
+  const gapK = gapKFor(style.chipH, gapPitchMm);
   // One gap value {rows, pt|mm} -> canonical {rows, mm}. "mm"
   // wins when both are present; a legacy "pt" converts at gapK.
   // The offset bound is the historical ±400 pt, expressed at this

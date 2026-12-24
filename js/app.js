@@ -1,4 +1,4 @@
-import { PACKAGES, pkgById, epOf, DEFAULT_SETS, blankPart, activePins, pkgPinCount, pinHasContent, gapMM, pitchMmOf, effectiveRightOrder, chartSides } from "./data.js";
+import { PACKAGES, pkgById, epOf, DEFAULT_SETS, blankPart, activePins, pkgPinCount, pinHasContent, gapMM, gapKFor, pitchMmOf, effectiveRightOrder, chartSides } from "./data.js";
 import { renderSVG, renderPackagePreview, editorSides, pkgOf, LEAD_COLORS, PKG_COLORS, MARKING_COLORS } from "./render.js";
 import { encodeState, decodeState } from "./codec.js";
 import { canonicalizeState, jsonV1Text, parseJsonV1, migrateLegacyState, DEFAULT_SPACING, headerPreset, parseNumText, fmtNum, stepNumText, CUSTOM_AUTO_KEYS } from "./format.js";
@@ -1710,11 +1710,11 @@ function pkgDefinedSides() {
 // it rounded to 2 decimals, but the stored value keeps its full
 // precision until the user edits the field. The entry limit
 // mirrors the canonical ±400 pt bound at the CURRENT scale
-// (pair pitch pt / pitch mm, the renderer's gapK).
+// (gapKFor from data.js — the one shared pair-pitch scale).
 const gapTotalOf = pin => gapMM(pkgOf(state), pin);
 const fmtGapMM = v => Math.round((v || 0) * 100) / 100;
-const gapKOf = () => (Math.max(68, (state.style?.chipH || 50) + 14) + 16) /
-  pitchMmOf(pkgOf(state));
+const gapKOf = () => gapKFor(state.style?.chipH || 50,
+  pitchMmOf(pkgOf(state)));
 const clampGapMM = v => { const lim = 400 / gapKOf();
   return Math.max(-lim, Math.min(lim, +v || 0)); };
 const clampGapRows = v => Math.max(0, Math.min(99, Math.round(v)));

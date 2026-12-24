@@ -1,7 +1,7 @@
 // Test harness: node tests/run.mjs  (no dependencies, Node >= 18)
 import assert from "node:assert";
 import fs from "node:fs";
-import { PACKAGES, DEFAULT_SETS, blankPart, epOf, pkgById, chartSides, effGap, gapMM, defaultRightOrder, effectiveRightOrder, activePins, pinHasContent } from "../js/data.js";
+import { PACKAGES, DEFAULT_SETS, blankPart, epOf, pkgById, chartSides, effGap, gapMM, defaultRightOrder, effectiveRightOrder, activePins, pinHasContent, lineHeightPt, pairPitchPt, gapKFor } from "../js/data.js";
 import { canonicalizeState, toJsonV1, jsonV1Text, parseJsonV1, fromJsonV1, migrateLegacyState, parseNumText, fmtNum, stepNumText, CUSTOM_AUTO_KEYS, CUSTOM_PKG_TYPES, SPACING_KEYS, DEFAULT_SPACING, STYLE_DEFAULTS, LINK_SPACING_KEYS } from "../js/format.js";
 
 /* The retired built-in EXAMPLE state, kept as a local fixture (the
@@ -914,6 +914,46 @@ await test("style defaults: one canonical definition (format.js STYLE_DEFAULTS)"
   const mig = migrateLegacyState(legacy);
   for (const k of LINK_SPACING_KEYS)
     assert.equal(mig.style.spacing[k], DEFAULT_SPACING[k], `legacy spacing default for ${k}`);
+});
+await test("gap scale: one canonical definition (data.js gapKFor), frozen values", async () => {
+  // Duplication audit #4: the pair-pitch scale behind gapK was derived
+  // three times — render.js (LINE_H and gapK), format.js (the load-time
+  // legacy pt -> mm conversion) and app.js (gapKOf, the editor's gap
+  // clamp). The scale is behaviour-visible: it positions every gap in
+  // the chart, converts legacy pt gaps on load, and bounds the
+  // editor's mm field — so the values below are frozen.
+  assert.equal(lineHeightPt(50), 68, "line height floors at 68");
+  assert.equal(lineHeightPt(54), 68, "floor holds up to chipH 54");
+  assert.equal(lineHeightPt(64), 78, "line height = chipH + 14 above the floor");
+  assert.equal(pairPitchPt(50), 84, "pair pitch = line height + 16");
+  assert.equal(gapKFor(50, 2.54), 84 / 2.54, "gapK at the default block height");
+  assert.equal(gapKFor(72, 1.27), (Math.max(68, 72 + 14) + 16) / 1.27,
+    "gapK matches the historical formula");
+  // One definition: the arithmetic lives in data.js only; the three
+  // former sites import and call it.
+  const data = fs.readFileSync(new URL("../js/data.js", import.meta.url), "utf8");
+  assert(data.includes("export const gapKFor"), "data.js defines gapKFor");
+  for (const [file, name] of [["render.js", "renderer"], ["format.js", "format"], ["app.js", "editor"]]) {
+    const src = fs.readFileSync(new URL("../js/" + file, import.meta.url), "utf8");
+    assert(new RegExp(`import \\{[^}]*gapKFor[^}]*\\} from "\\./data\\.js"`).test(src),
+      `${name} imports gapKFor from data.js`);
+    assert(!src.includes("Math.max(68"), `${name} must not restate the line-height formula`);
+  }
+  const render = fs.readFileSync(new URL("../js/render.js", import.meta.url), "utf8");
+  assert(render.includes("LINE_H = lineHeightPt(CHIP_H)"),
+    "renderer derives LINE_H from lineHeightPt");
+  const app = fs.readFileSync(new URL("../js/app.js", import.meta.url), "utf8");
+  assert(app.includes("gapKOf = () => gapKFor("), "editor gapKOf delegates to gapKFor");
+  // Behaviour pin: a legacy pt gap converts at the shared scale —
+  // chipH 72 on the LM358 (DIP-8, pitch 2.54): gapK = 102/2.54, so a
+  // pt 20 gap lands on exactly 20/gapK mm.
+  const obj = JSON.parse(fs.readFileSync(
+    new URL("../library/analog/opamp/LM358--DIP-8.json", import.meta.url), "utf8"));
+  obj.style = { ...(obj.style || {}), chipH: 72 };
+  obj.pins.find(p => p.n === 2).gapSet = { rows: 1, pt: 20 };
+  const conv = parseJsonV1(JSON.stringify(obj));
+  assert.equal(conv.pins.find(p => p.n === 2).gapSet.mm, 20 / gapKFor(72, 2.54),
+    "legacy pt gap converts at gapKFor");
 });
 await test("pins round-trip: Pin 0 first/last, greyed, gaps, empty rows, all block types, unicode", async () => {
   const s = canonicalizeState(structuredClone(GENERIC_EXAMPLE));

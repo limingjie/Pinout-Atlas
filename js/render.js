@@ -1,7 +1,7 @@
 // SVG renderer simulating the WCH-MCU-Pinouts PNG design language:
 // category columns, overflow wrap lines, shared-pad sub-rows with the lead
 // anchored on one sub-row, rich-text chips, badges, dimension inset, legend.
-import { pkgById, DEFAULT_SETS, LEAD_COLORS, PKG_COLORS, MARKING_COLORS, activePins, chartSides, effGap, pitchMmOf } from "./data.js";
+import { pkgById, DEFAULT_SETS, LEAD_COLORS, PKG_COLORS, MARKING_COLORS, activePins, chartSides, effGap, pitchMmOf, lineHeightPt, gapKFor } from "./data.js";
 export { headerColumns } from "./data.js";
 import { DEFAULT_SPACING } from "./format.js";
 import { themeByIndex, themeSetColor, mix } from "./themes.js";
@@ -712,7 +712,7 @@ export function renderSVG(state, opts = {}) {
   SETS = state.sets?.length ? state.sets : DEFAULT_SETS;
   CHIP_W = Math.max(60, Math.min(260, state.style?.chipW || 150));
   CHIP_H = Math.max(36, Math.min(80, state.style?.chipH || 50));
-  LINE_H = Math.max(68, CHIP_H + 14);          // rows never overlap tall blocks
+  LINE_H = lineHeightPt(CHIP_H);               // rows never overlap tall blocks
   BADGE_R = Math.min(27, CHIP_H / 2);          // badges never exceed block height
   const titleFs = Math.round(Math.min(state.style?.titleFs || 100, 1500 / Math.max(1, String(state.part).length) / .52) * TS);
   // Chart subtitle (e.g. CH552 / Advanced 8051 MCU): Sans 42 regular
@@ -775,7 +775,7 @@ export function renderSVG(state, opts = {}) {
   // pt per mm for gap fine offsets: the pair pitch spans exactly
   // one pitch (mm) of the part, for every package type (2-sided,
   // perimeter and header parts alike).
-  const gapK = (LINE_H + 16) / pitchMmOf(pkg);
+  const gapK = gapKFor(CHIP_H, pitchMmOf(pkg));
   const sideTop = { L: [], R: [] }, sideLead = { L: [], R: [] };
   const gridTop = SP.top + titleFs * 0.72 + subtitleExtra + SP.titleGap - chipInset;
   let bodyBottom = gridTop;

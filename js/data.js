@@ -302,3 +302,14 @@ export const pitchMmOf = pkg => {
   const v = parseFloat(String(pkg?.pitch ?? "").match(/[\d.]+/)?.[0]);
   return v > 0 ? v : 2.54;
 };
+// Row-pitch scale (duplication-audit #4): the ONE definition of the
+// gap scale every layer shares. A pin-pair row is lineHeightPt tall
+// (block height + 14, floored at 68 so rows never overlap tall
+// blocks); the pair pitch adds 16. gapKFor converts gap millimetres
+// to chart points at a part's pitch: pair pitch (pt) / pitch (mm).
+// The renderer (render.js LINE_H + gapK), the load-time legacy
+// pt -> mm conversion (format.js) and the editor's gap clamp
+// (app.js gapKOf) all call these — never restate the arithmetic.
+export const lineHeightPt = chipH => Math.max(68, chipH + 14);
+export const pairPitchPt = chipH => lineHeightPt(chipH) + 16;
+export const gapKFor = (chipH, pitchMm) => pairPitchPt(chipH) / pitchMm;
