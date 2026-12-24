@@ -4339,6 +4339,13 @@ await test("bundle: pins header icons — sort toggle (123 / L/R) + Remap/EP ico
     "gap-card grips inert in Number mode");
   assert(app.includes("Trailing gap cannot be dragged in numeric order"),
     "trailing-gap grip inert in Number mode");
+  // Number mode hides the grips outright (Mingjie 2026-12-23):
+  // one mode class on the wrap, one CSS rule — no per-card
+  // conditionals, and L/R grip geometry untouched.
+  assert(app.includes('wrap.classList.toggle("pinsNumber", pinSortSorted())'),
+    "Number mode: one mode class on the pinBuilder wrap");
+  assert(css.includes("#pinBuilder.pinsNumber .pinGrip{display:none}"),
+    "Number mode: grips hidden by one CSS rule");
   // --- Remap / EP icon faces (glyphs per the prototype NOTE).
   assert(html.includes('<path d="M4 7h12.5"/><path d="M13.8 4.3 16.5 7l-2.7 2.7"/>'),
     "Remap glyph: two opposing swap arrows");

@@ -2249,6 +2249,11 @@ function armCardDrag(wrap, card, grip) {
 function buildPins() {
   pruneEmptyPin0(); // empty Pin 0 + EP off: row hidden/pruned
   const wrap = $("pinBuilder"); wrap.innerHTML = "";
+  // Number order (pinSort): every grip in the list is hidden by
+  // one CSS rule keyed off this class — a sort is not a sequence,
+  // so the inert greyed grips are pure noise there. L/R mode
+  // removes the class and grips render exactly as before.
+  wrap.classList.toggle("pinsNumber", pinSortSorted());
   // Custom display numbers: duplicates allowed but flagged (hint
   // below the list), never blocked — multi-connector boards repeat.
   const dispOf = p => p.num != null ? p.num : String(p.n);

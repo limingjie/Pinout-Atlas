@@ -1214,6 +1214,12 @@ button.tog.autoSw{gap:3px;vertical-align:-5px}
 /* Pin 0's grip: present for column alignment, greyed + inert */
 .pinGripOff{cursor:default;opacity:.35}
 .pinGripOff:active{cursor:default}
+/* Number order (pinSort): grips hidden outright — one rule on
+   the wrap's mode class (app.js buildPins). The whole list is
+   in one mode at a time, so every row loses the grip column
+   together and the number columns stay aligned across pin
+   rows, gap rows and the trailing gap alike. */
+#pinBuilder.pinsNumber .pinGrip{display:none}
 .pinCard.dragging{opacity:.45}
 /* Gap row = a normal pin row holding settings, not blocks.
    gap:0 like .pinCard, so grip / number column / content land
