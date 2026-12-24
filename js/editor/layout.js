@@ -114,6 +114,7 @@ export function syncLayoutChart() {
   for (const id of ["pinoutSec","legendSec","specSec"]) { const el = $(id); if (el) el.style.textAlign = "center"; }
   // Show/hide switches + hidden blocks + disabled dependents.
   const shown = { bands: state.showPinBands !== false,
+    badges: state.showBadges !== false,
     pkg: state.showFootprint !== false, legend: state.showLegend !== false,
     spec: state.style?.showSpec !== false,
     keepRatio: state.keepRatio !== false,
@@ -151,8 +152,6 @@ export function syncLayoutChart() {
   if (gapInp) { syncCtl(gapInp, { disabled: !(shown.legend && shown.spec) });
     gapInp.closest(".layCtl")?.querySelectorAll(".layStack button")
       .forEach(b => syncCtl(b, { disabled: gapInp.disabled })); }
-  const gap = $("legendGap");
-  if (gap) gap.style.justifyContent = align === "left" ? "flex-start" : align === "right" ? "flex-end" : "center";
 }
 /* Narrow panel / small Package column: vertical "Pkg" instead of truncation. */
 if (typeof ResizeObserver !== "undefined") {

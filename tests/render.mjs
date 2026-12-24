@@ -43,6 +43,37 @@ await test("badge reserve from real badges only", () => {
   assert(chipX(noBadges) >= chipX(withBadges), "reserve kept");
 });
 
+await test("Show Badges off reclaims the badge column, like hidden pin numbers (2026-12-24)", () => {
+  // Mingjie 2026-12-24 13:37: "Reclaim space like pin numbers."
+  // The reserve collapses at its one definition (badgeReserve
+  // in render.js), so a badges-off chart is EXACTLY the chart
+  // of the same part with the badge blocks removed from the
+  // data — discs gone, bands narrowed by the reserve, every
+  // other element reflowed through the shared geometry.
+  for (const name of ["Raspberry Pi Pico", "ESP32-WROOM-32"]) {
+    const base = canonicalizeState(structuredClone(byPart(name)));
+    const off = structuredClone(base); off.showBadges = false;
+    const stripped = structuredClone(base);
+    for (const pin of stripped.pins)
+      pin.rows = pin.rows.map(r => r.filter(b => !b.badge && !b.badgeSpacer));
+    assert.equal(renderSVG(off, { view: "full" }), renderSVG(stripped, { view: "full" }),
+      name + ": badges-off render == badges-removed-from-data render");
+    // The reclaimed width: one badge column is BP = 64 units
+    // per side at the default chip size (disc 50 + gap 14),
+    // taken off BOTH sides — Pico carries 1 column, ESP32 2.
+    const reserve = Math.max(0, ...base.pins.filter(p => p.n !== 0)
+      .flatMap(p => p.rows.map(r => r.filter(b => b.badge || b.badgeSpacer).length)));
+    const wOn = +renderSVG(base, { view: "full" }).match(/width="(\d+)"/)[1];
+    const wOff = +renderSVG(off, { view: "full" }).match(/width="(\d+)"/)[1];
+    assert.equal(wOn - wOff, reserve * 128,
+      `${name}: canvas narrows by ${reserve} badge column(s) on both sides`);
+    // Editor pin rows are NOT the chart: the state keeps its
+    // badge blocks untouched (only the chart reads showBadges).
+    assert.equal(JSON.stringify(off.pins), JSON.stringify(base.pins),
+      name + ": pin data (and so the editor rows) keep their badges");
+  }
+});
+
 await test("chart canvas crops to content with a boundary", () => {
   const s = canonicalizeState(structuredClone(byPart("74HC00"))); // 1-2 cols
   const svg = renderSVG(s, { view: "full" });

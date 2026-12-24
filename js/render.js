@@ -91,7 +91,7 @@ function badge(cx, cy, b) {
 function pinLines(pin, view) {
   return pin.rows.map(row => ({
     lead: !!row.lead,
-    badges: row.filter(b => b.badge || b.badgeSpacer),
+    badges: STATE?.showBadges === false ? [] : row.filter(b => b.badge || b.badgeSpacer),
     comment: row.find(b => b.comment)?.comment,
     fns: row.filter(b => !b.badge && !b.badgeSpacer && !b.comment)
             .map((b, col) => ({ ...b, col, _src: b }))
@@ -1319,7 +1319,17 @@ export function renderSVG(state, opts = {}) {
   const silkFs = Math.max(16, Math.min(state.style?.silkFs || 54,
     ((vertical ? pkgBot - pkgTop : pkgW) - 24) / Math.max(1, ...silk.map(s => s.length)) / 0.58,
     ((vertical ? pkgW : pkgBot - pkgTop) - 40) / Math.max(1, silk.length) / 1.25));
-  const badgeReserve = Math.max(0, ...active.filter(p => p.n !== 0).flatMap(p =>
+  // The badge column reserve: the longest badge run anywhere.
+  // Show Badges off collapses it to 0 at this one definition —
+  // the same reclaim discipline as hidden pin numbers collapsing
+  // stubW below — so the bands narrow by the reserve and every
+  // consumer of badgeReserve (fn0 on L/R and the rotated steps,
+  // the T/B extent, the side ink estimate) reflows through the
+  // one value (Mingjie 2026-12-24 13:37: "Reclaim space like pin
+  // numbers"). Chart only: pinLines above drops the badge discs
+  // themselves; the editor's pin rows keep theirs.
+  const badgeReserve = state.showBadges === false ? 0
+    : Math.max(0, ...active.filter(p => p.n !== 0).flatMap(p =>
     p.rows.map(row => row.filter(b => b.badge || b.badgeSpacer).length)));
   const GAP = PITCH() - CHIP_W, BP = BADGE_R * 2 + GAP;
   // The stub / number slot: ONE standard width (76) for every

@@ -100,6 +100,10 @@
         "legend": {
           "type": "boolean"
         },
+        "showBadges": {
+          "description": "Show Badges (Layout \u2192 Pinout switch): true (default) draws each pin's badge discs in the chart; false hides them in the chart only (editor pin rows keep theirs) and the badge column reserve goes with them.",
+          "type": "boolean"
+        },
         "pinBands": {
           "type": "boolean"
         },

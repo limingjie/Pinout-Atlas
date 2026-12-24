@@ -1345,7 +1345,7 @@ await test("bundle: one on/off control — the .tog switch everywhere", () => {
     "popup Remapping (dashed) is a switch");
   // The Layout show/hide switches are untouched canonical uses —
   // five since Pin Numbers joined them (2026-12-24).
-  assert.equal(html.split('class="tog" data-show=').length - 1, 6, "six layout switches kept");
+  assert.equal(html.split('class="tog" data-show=').length - 1, 7, "seven layout switches kept");
   // Documented exception: the Package header Auto is a one-shot reset
   // ACTION (no on/off state), so it stays a plain button.
   assert(!html.includes('id="cpResetAuto"') && !html.includes('id="pkgAutoWrap"'),
@@ -2192,13 +2192,14 @@ await test("pin numbers: one Layout toggle, the segmented control is gone (Mingj
   // bb75c13) is replaced by ONE show/hide switch in the Layout
   // diagram, in the same .tog construction as Package / Legend /
   // Spec / Pin Bands. Since Mingjie 2026-12-24 09:18 the Pinout
-  // block is a label rail + two-column toggle grid: "Pinout" at
-  // the left, vertically centred; its own switches on the right
-  // with full labels — "Show Pin Numbers" / "Show Pin Bands" (Keep
-  // Body Ratio joins the same grid when it lands). The numbers
-  // label was renamed "Show Numbers" -> "Show Pin Numbers"
-  // (Mingjie 2026-12-24 12:36) so both Pinout toggles carry the
-  // pin qualifier.
+  // block is a label rail + toggle grid: "Pinout" at the left,
+  // vertically centred; its own switches on the right with full
+  // labels. Mingjie 2026-12-24 12:43 put the (now four) toggles
+  // in ONE column — Show Pin Numbers / Show Pin Bands / Show
+  // Badges / Keep Body Ratio, labels beside switches, all
+  // switches on one x. The numbers label was renamed
+  // "Show Numbers" -> "Show Pin Numbers" (Mingjie 2026-12-24
+  // 12:36) so both Pinout toggles carry the pin qualifier.
   assert(!html.includes("pinNumsSeg") && !html.includes("data-pin-nums"),
     "segmented pin-numbers control removed from the Display section");
   assert(!css.includes(".pinNumsSeg"), "pinNumsSeg CSS rule removed");
@@ -2207,10 +2208,12 @@ await test("pin numbers: one Layout toggle, the segmented control is gone (Mingj
     "Layout Pinout block carries the Pin Numbers switch, full label \"Show Pin Numbers\"");
   assert(html.includes('<button type="button" class="tog" data-show="bands" role="switch" aria-checked="true" aria-label="Show/Hide Pin Bands"><span class="capTxt">Show Pin Bands</span><span class="sw"></span></button>'),
     "Layout Pinout block carries the Pin Bands switch, full label");
+  assert(html.includes('<button type="button" class="tog" data-show="badges" role="switch" aria-checked="true" aria-label="Show/Hide Badges"><span class="capTxt">Show Badges</span><span class="sw"></span></button>'),
+    "Layout Pinout block carries the Show Badges switch, full label");
   assert(css.includes('#pinoutSec{display:flex;align-items:center;gap:12px}'),
     "Pinout block: label rail left, vertically centred");
-  assert(css.includes('grid-template-columns:1fr 1fr'),
-    "Pinout toggles: two columns on the right");
+  assert(css.includes('grid-template-columns:1fr;gap:3px 16px'),
+    "Pinout toggles: one column on the right");
   assert(!css.includes('#pinoutSec button.tog[data-show="pinNums"]{right:auto;left:8px}') &&
     !css.includes('.tog .cap{'),
     "the mirrored bar placement and its .cap construction are gone");
@@ -2220,6 +2223,21 @@ await test("pin numbers: one Layout toggle, the segmented control is gone (Mingj
     "syncLayoutChart syncs the Pin Numbers switch");
   assert(!app.includes("syncPinNumsSeg") && !app.includes("data-pin-nums"),
     "segmented-control wiring removed from app.js");
+  // Show Badges joins the same wiring (2026-12-24): toggle-table
+  // entry + Layout sync facet, chart-only like its siblings.
+  assert(app.includes('badges: [() => state.showBadges !== false,'),
+    "SHOW_TOGGLES wires the Show Badges switch");
+  assert(app.includes('badges: state.showBadges !== false,'),
+    "syncLayoutChart syncs the Show Badges switch");
+  // The legend-gap trio (⇤ · gap field · ⇥) never slides: its
+  // container is centred by CSS alone, and syncLayoutChart no
+  // longer derives the trio's justifyContent from the legend
+  // alignment it just changed (Mingjie 2026-12-24 12:43 — the
+  // trio used to slide 130px across alignments).
+  assert(css.includes('.sharedRow .lsBtns{display:flex;gap:4px;flex:1;min-width:0;align-items:center;justify-content:center}'),
+    "legend-gap trio: container centred by CSS");
+  assert(!app.includes('gap.style.justifyContent') && !app.includes('$("legendGap")'),
+    "syncLayoutChart does not touch the trio's alignment");
 });
 
 await test("bundle: duplication audit #14 — one state→DOM sync mechanism (syncCtl)", () => {

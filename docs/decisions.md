@@ -1117,3 +1117,38 @@ give reasonable defaults."
   renders (every part × step × EP on/off × numbers
   shown/hidden) — 0 changed; vs the previous main, changes
   confined to EP renders (168/336, all EP-on).
+
+## Pinout block: Show Badges toggle, one-column switches, legend-gap trio pinned to centre (2026-12-24, Mingjie 12:43; reclaim ruling 13:37)
+
+- **Show Badges** joins Layout → Pinout as the fourth switch
+  (`state.showBadges`, JSON `display.showBadges`, codec slot 28
+  written only when off — the default, on, never grows a link;
+  slots before it padded with the slot-27 discipline). Chart
+  only: the editor's pin rows keep their badges regardless.
+  All 18 library files carry `"showBadges": true` in their
+  display block (canonical form).
+- **Badges off RECLAIMS the badge column** (Mingjie 13:37:
+  "Reclaim space like pin numbers") — supersedes the
+  prototype's paint-only badges. The reserve collapses at its
+  one definition in render.js (`badgeReserve` → 0, the same
+  discipline as hidden pin numbers collapsing `stubW`), so
+  every consumer (fn0 on L/R and the rotated steps, the T/B
+  extent, the side ink estimate) reflows through the one
+  value; pinLines drops the discs themselves. A badges-off
+  render is byte-identical to the same part with badge blocks
+  removed from the data. Measured reclaim at the default chip
+  size: one badge column = BP 64 per side — Pico (1 column)
+  canvas 2400 → 2272, ESP32 (2 columns) 4336 → 4080. Badges-on
+  renders are byte-identical to before (304-render sweep: every
+  part × step × view, 0 changed).
+- **One column:** the Pinout block's four switches (Show Pin
+  Numbers · Show Pin Bands · Show Badges · Keep Body Ratio)
+  sit in a single column on the right, labels beside switches,
+  all switches on one x; the "Pinout" left rail stays. Keep
+  Ratio's disabled state (ratioCapable) is unchanged.
+- **Legend-gap trio pinned:** the #legendGap trio (⇤ · gap
+  field · ⇥) no longer slides with the legend alignment —
+  `syncLayoutChart` no longer sets the trio container's
+  justifyContent from the alignment; the container is centred
+  by CSS alone. Measured movement across alignments: 0.0
+  (was 130.2px).

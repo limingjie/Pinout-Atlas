@@ -901,6 +901,7 @@ export function canonicalizeState(input) {
     showFootprint: bool(input.showFootprint, "showFootprint", true),
     showLegend: bool(input.showLegend, "showLegend", true),
     showPinBands: bool(input.showPinBands, "showPinBands", true),
+    showBadges: bool(input.showBadges, "showBadges", true),
     pinNums: pinNumsOf(input.pinNums),
     keepRatio: bool(input.keepRatio, "keepRatio", true),
     ...(sideDir ? { sideDir } : {}),
@@ -973,7 +974,7 @@ export function toJsonV1(input) {
     part: s.part, subtitle: s.subtitle, pkg: s.pkg, pkgCustom: s.pkgCustom ?? null,
     marking: s.marking, logo: s.logo, spec: s.spec, view: s.view, ep: s.ep,
     display: { footprint: s.showFootprint, legend: s.showLegend,
-      spec: s.style.showSpec, pinBands: s.showPinBands, pinNums: s.pinNums,
+      spec: s.style.showSpec, pinBands: s.showPinBands, showBadges: s.showBadges, pinNums: s.pinNums,
       keepRatio: s.keepRatio },
     style: {
       chipW: s.style.chipW, chipH: s.style.chipH,
@@ -1012,7 +1013,7 @@ const unknownKeys = (obj, allowed, where, errs) => {
 // published schema can no longer drift from the loader silently.
 export const JSON_TOP_KEYS = ["format", "version", "meta", "part", "subtitle", "pkg", "pkgCustom",
   "marking", "logo", "spec", "view", "ep", "display", "style", "sets", "pins", "sideOrder", "sideOrder4", "sides", "orient", "sideDir", "rightOrder", "gapEnd", "image"];
-export const JSON_DISPLAY_KEYS = ["footprint", "legend", "spec", "pinBands", "pinNums", "keepRatio", "gndPad", "brand"];
+export const JSON_DISPLAY_KEYS = ["footprint", "legend", "spec", "pinBands", "showBadges", "pinNums", "keepRatio", "gndPad", "brand"];
 export const JSON_STYLE_KEYS = ["chipW", "chipH", "leadColor", "pkgColor", "markingColor", "silkRot",
   "fonts", "fontSizes", "bold", "italic", "underline", "footPos", "legendPos", "footW", "spacing", "chartTheme"];
 export const JSON_PKG_CUSTOM_KEYS = ["pins", "bodyW", "bodyL", "span", "pitch", "lead", "type", "auto", "header", "sidePins", "sidePins4"];
@@ -1073,6 +1074,7 @@ export function fromJsonV1(obj) {
     marking: obj.marking, logo: obj.logo, spec: obj.spec, view: obj.view,
     ep: obj.ep, meta: obj.meta,
     showFootprint: d.footprint, showLegend: d.legend, showPinBands: d.pinBands,
+    showBadges: d.showBadges,
     pinNums: d.pinNums, keepRatio: d.keepRatio,
     showGndPad: d.gndPad, // legacy gndPad merges into ep; legacy brand ignored (always on)
     style: {

@@ -951,3 +951,36 @@ await test("bundle: Keep Ratio — default on, coercion, JSON + codec slot 27, r
     "Layout sync mirrors the state and disables the switch by the one verdict");
 
 });
+
+await test("bundle: Show Badges — default on, JSON + codec slot 28 (written only when off)", () => {
+  // Mingjie 2026-12-24 12:43 (prototype) + 13:37 (ship ruling):
+  // a Show Badges switch in Layout -> Pinout; badges off hides
+  // the discs in the chart only and RECLAIMS the badge column
+  // (see the render suite). Default ON: a state without the
+  // field canonicalizes ON, and a legacy link (tuple shorter
+  // than slot 28) decodes ON.
+  const stm = canonicalizeState(structuredClone(byPart("STM32F103C8T6")));
+  assert.equal(stm.showBadges, true, "default is ON when the field is absent");
+  assert.equal(pack(stm)[28], undefined,
+    "the default never grows a link (no slot 28 for an ON state)");
+  assert.equal(unpack(pack(stm).slice(0, 28)).showBadges, true,
+    "legacy tuple without slot 28 loads with badges shown");
+  // JSON: always emitted, round-trips both ways.
+  assert.equal(toJsonV1(stm).display.showBadges, true, "JSON emits display.showBadges");
+  const off = canonicalizeState({ ...structuredClone(byPart("STM32F103C8T6")), showBadges: false });
+  assert.equal(off.showBadges, false, "explicit OFF survives canonicalize");
+  assert.equal(parseJsonV1(jsonV1Text(off)).showBadges, false, "JSON round-trip of OFF");
+  assert.equal(parseJsonV1(jsonV1Text(stm)).showBadges, true, "JSON round-trip of ON");
+  // Codec slot 28: OFF writes 1 at index 28 (slots before it
+  // padded exactly as slot 27's discipline: slot 27 padded 0,
+  // which reads back as Keep Ratio's default ON) and decodes
+  // back to false.
+  const t = pack(off);
+  assert.equal(t.length, 29, "OFF appends slot 28");
+  assert.equal(t[27], 0, "slot 27 padded with 0 (Keep Ratio default) on the way to slot 28");
+  assert.equal(t[28], 1, "slot 28 carries OFF as 1");
+  assert.equal(unpack(t).showBadges, false, "slot 28 round-trip");
+  const damaged = pack(off); damaged[28] = 7;
+  assert.throws(() => unpack(damaged), /show badges/,
+    "a damaged slot 28 value is rejected");
+});

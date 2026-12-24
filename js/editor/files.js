@@ -9,6 +9,7 @@ import { syncLayoutChart } from "./layout.js";
 
 const SHOW_TOGGLES = {
   bands: [() => state.showPinBands !== false, v => state.showPinBands = v],
+  badges: [() => state.showBadges !== false, v => state.showBadges = v],
   pkg:   [() => state.showFootprint !== false, v => state.showFootprint = v],
   legend:[() => state.showLegend !== false, v => state.showLegend = v],
   spec:  [() => state.style?.showSpec !== false,

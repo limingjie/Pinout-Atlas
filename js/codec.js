@@ -379,6 +379,22 @@ export function pack(input) {
     if (tuple.length === 26) tuple.push(0);
     tuple.push(1);
   }
+  // Slot 28: Show Badges off. Written only when off (the
+  // default, on, never grows a link), with the same slot
+  // padding discipline as slot 27: slots 24/25 padded with
+  // the class defaults, slot 26 with 0, slot 27 with 0 (badges
+  // off says nothing about Keep Ratio, and 0 there reads back
+  // as its default, on).
+  if (state.showBadges === false) {
+    while (tuple.length < 24) tuple.push(tuple.length === 12 ? "" : 0);
+    if (tuple.length === 24)
+      tuple.push(isQuadPkg(state.pkg, state.pkgCustom) ? 15 : 6);
+    if (tuple.length === 25)
+      tuple.push(isQuadPkg(state.pkg, state.pkgCustom) ? 0 : 1);
+    if (tuple.length === 26) tuple.push(0);
+    if (tuple.length === 27) tuple.push(0);
+    tuple.push(1);
+  }
   return tuple;
 }
 
@@ -386,8 +402,8 @@ const bad = msg => { throw new Error(`This share link is damaged or uses unsuppo
 const isNum = v => typeof v === "number" && Number.isFinite(v);
 
 export function unpack(a) {
-  if (!Array.isArray(a) || a.length < 11 || a.length > 28) bad("tuple length");
-  const [part, pkg, marking, logo, spec, view, style, flags, setsRaw, pkgCustomRaw, pinsRaw, pinNumbers, subtitle, imageRaw, pinExtras, imageExt, sideOrderRaw, gapSetRaw, gapEndRaw, gapListRaw, gapMmRaw, pinNumsRaw, rightOrderRaw, sideOrder4Raw, sidesRaw, orientRaw, sideDirRaw, keepRatioRaw] = a;
+  if (!Array.isArray(a) || a.length < 11 || a.length > 29) bad("tuple length");
+  const [part, pkg, marking, logo, spec, view, style, flags, setsRaw, pkgCustomRaw, pinsRaw, pinNumbers, subtitle, imageRaw, pinExtras, imageExt, sideOrderRaw, gapSetRaw, gapEndRaw, gapListRaw, gapMmRaw, pinNumsRaw, rightOrderRaw, sideOrder4Raw, sidesRaw, orientRaw, sideDirRaw, keepRatioRaw, showBadgesRaw] = a;
   if (pinNumsRaw != null && ![0, 1, 2, 3].includes(pinNumsRaw)) bad("pin number style");
   // Slot 22 may be 0 in a slot-23/24 link: the writers zero-pad up
   // to their slot when no rightOrder was stored. Old links never
@@ -401,6 +417,7 @@ export function unpack(a) {
   // Slot 27: Keep Ratio — 1 = off; absent (or a future writer's
   // 0 padding) = the default, on.
   if (keepRatioRaw != null && ![0, 1].includes(keepRatioRaw)) bad("keep ratio");
+  if (showBadgesRaw != null && ![0, 1].includes(showBadgesRaw)) bad("show badges");
   const sideDirFromSlot = sideDirRaw
     ? Object.fromEntries(SIDE_DIR_KEYS.filter((_, i) => sideDirRaw & (1 << i))
         .map(k => [k, "desc"]))
@@ -736,6 +753,7 @@ export function unpack(a) {
     ep: !!(flags & 16), // bit 32 (old hideBrand) ignored: brand always on
     pinNums: PIN_NUMS_FROM_SLOT[pinNumsRaw || 0],
     keepRatio: keepRatioRaw ? false : undefined,
+    showBadges: showBadgesRaw ? false : undefined,
     rightOrder: rightOrderRaw ? ["natural", "reverse"][rightOrderRaw - 1] : undefined,
     sideDir: sideDirFromSlot,
     sets, pkgCustom, pins, image, sideOrder, sideOrder4, sides,

@@ -28,6 +28,7 @@
     "legend": true,
     "spec": true,
     "pinBands": true,
+    "showBadges": true,
     "pinNums": "shown",
     "keepRatio": true
   },

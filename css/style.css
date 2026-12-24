@@ -783,7 +783,7 @@ body.blockDragging #tip{display:none!important}
 .pkgSec.mini .abbr{display:block;writing-mode:vertical-rl;transform:rotate(180deg);letter-spacing:.5px}
 .sharedRow{grid-column:1/3;grid-row:2;display:flex;align-items:center;gap:6px;padding:3px 0;position:relative;z-index:2}
 .sharedRow .pkgBtnWrap{display:flex;justify-content:center;flex:0 0 auto;min-width:0}
-.sharedRow .lsBtns{display:flex;gap:4px;flex:1;min-width:0;align-items:center}
+.sharedRow .lsBtns{display:flex;gap:4px;flex:1;min-width:0;align-items:center;justify-content:center}
 .layoutChart.narrow input.sp,.layoutChart.narrow button{width:36px!important}
 .sizeRow{display:flex;align-items:center;gap:8px;margin:10px 0;flex-wrap:wrap}
 .sizeRow label{font-weight:700;white-space:nowrap}
@@ -840,19 +840,20 @@ button.tog:disabled{opacity:.45;cursor:not-allowed}
 .layoutChart.narrow #pinoutSec .capTxt{display:none}
 /* Pinout block (2026-12-24, Mingjie 09:18): the "Pinout" label is a
    left rail, vertically centred; the block's own switches sit in
-   TWO columns on the right with full, clear labels — Show Pin
-   Numbers / Show Pin Bands today; Keep Body Ratio joins the same
-   grid as its third cell. The switches leave the absolute bar placement of the
-   other Layout blocks: static flex items inside their grid cell,
-   label on the left, switch at the cell's right edge, so the two
-   switch columns align. Same button.tog construction and wiring;
-   only the placement and the label wording change. */
+   ONE column on the right with full, clear labels — Show Pin
+   Numbers / Show Pin Bands / Show Badges / Keep Body Ratio
+   (Mingjie 2026-12-24 12:43: one column, labels beside switches,
+   all switches on one x). The switches leave the absolute bar
+   placement of the other Layout blocks: static flex items inside
+   their grid cell, label on the left, switch at the cell's right
+   edge, so the switches align. Same button.tog construction and
+   wiring; only the placement and the label wording change. */
 #pinoutSec{display:flex;align-items:center;gap:12px}
 #pinoutSec .lsecLabel{text-align:left}
 #pinoutSec .pinTogs{flex:1 1 auto;min-width:0;display:grid;
-  grid-template-columns:1fr 1fr;gap:3px 16px}
+  grid-template-columns:1fr;gap:3px 16px}
 #pinoutSec button.tog{position:static;transform:none;width:auto!important;
-  height:auto!important;justify-content:space-between;z-index:auto;padding:1px 0}
+  height:auto!important;justify-content:flex-end;gap:8px;z-index:auto;padding:1px 0}
 #pinoutSec .capTxt{font-size:11px;color:#245}
 
 button:disabled,input:disabled{cursor:not-allowed}
