@@ -1180,3 +1180,44 @@ give reasonable defaults."
   118) with bands hidden, exactly as with bands shown; the
   fixture now also asserts the bands-on twin lands identically.
 - Notebook theme keeps its R2 exemption (unchanged).
+
+## EP squeeze unified: one gate for every package family (2026-12-24, Mingjie 13:41; ship approved 13:51)
+
+- The footer-share squeeze around the Rule-1 EP band (EP on,
+  no bottom pins) had three different behaviours by code path:
+  the gate `if (gndBottom && footerH && !bands4 &&
+  !quadDiamond)` squeezed only a two-band part at its classic
+  pose; the same part at 180°, every quad diamond and every
+  image part took dedicated rows instead — purely because a
+  different code path produced the bands, never because the
+  footer genuinely overlapped (the overlap fallback never
+  fires at library footprints). The gate is now
+  `if (gndBottom && footerH)` — one logic for all families;
+  the two overlap tests (footprint vs the band extent,
+  legend/spec extent vs the band) are the only arbiters, and
+  a genuinely overlapping footer still falls back to the
+  dedicated rows (the footW-900 fixture passes unchanged).
+- Effect: all 25 reachable Rule-1 states squeeze — the footer
+  shares the EP band's row, saving exactly 118 (band row 68 +
+  footerGap 50) in the states that flipped: the six two-band
+  MCUs at 180°, CH591F/CH592F/STM32 at all diamond steps,
+  ESP32 at 180° and with Bottom disabled. Gap accounting is
+  uniform: at footerGap 150, footY − bandTop == 82 on a
+  classic two-band part, a diamond QFN and the ESP32 alike
+  (before: 82 only at the classic pose, 218 elsewhere).
+- Two test re-pins (render.mjs), both flagged at prototype
+  time and covered by the 13:51 approval: the pose-invariant
+  gap test now pins Rule-1 states to the squeezed placement
+  (footY == bandTop + max(0, footerGap − 68), uniform across
+  poses) instead of gap == footerGap; the disabled-side test's
+  ESP32 bottom-off footer gap 49.9 → the squeezed −68
+  (footY == band top).
+- Verified: 672-render sweep vs the previous main — 76
+  changed, every one an EP-on Rule-1 state (zero EP-off,
+  zero Rule-2, zero classic-pose two-band); the bands-hidden
+  invariant holds in the new squeezed states (576/576 canvas
+  + box equivalence). Playwright 12/12 on the real page:
+  STM32 diamond footY 2231 == band top, H 2902 (prototype
+  values); ESP32 bottom-off footY == band top; footerGap-150
+  accounting 82 on diamond / ESP32 / classic; CH552/4E
+  classic chart identical to the previous main's page.

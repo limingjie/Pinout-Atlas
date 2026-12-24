@@ -2125,10 +2125,16 @@ export function renderSVG(state, opts = {}) {
   // from the last pin band), so the user can always add space.
   // Footprint overlapping the band (wide multi-chip EP, huge footW)
   // falls back to the dedicated rows above.
-  if (gndBottom && footerH && !bands4 && !quadDiamond) {
-    // (EP rule-1 horizontal row: the flat fallback row shares
-    // the footer row under the same conditions as before — it
-    // is one plain band row, not a full band.)
+  if (gndBottom && footerH) {
+    // (EP squeeze, UNIFIED 2026-12-24, Mingjie: ONE gate for
+    // every package family. The old gate's !bands4 &&
+    // !quadDiamond exclusions made the same Rule-1 EP state
+    // squeeze at a two-band part's classic pose but take
+    // dedicated rows at its 180° pose, on every quad diamond
+    // and on image parts, purely because a different code path
+    // produced the bands. The overlap tests below are the only
+    // arbiters now: a footer that genuinely overlaps the EP
+    // band still falls back to the dedicated rows.)
     const gndTotalW = gndChips.length * PITCH() - GAP;
     const bandPad = 14; // bands-hidden is paint only (see R2 note above)
     const gL = W / 2 - gndTotalW / 2 - bandPad, gR = W / 2 + gndTotalW / 2 + bandPad;

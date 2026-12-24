@@ -3473,26 +3473,58 @@ await test("bug fix: pinout-to-footer gap is pose-invariant — the footer reads
   // render minus the painted bottom of the same state with the
   // footer suppressed (suppressing the footer cannot move the
   // pinout — footY never feeds back into pinout geometry).
+  // Carve-out (2026-12-24, the UNIFIED EP squeeze, Mingjie):
+  // in a Rule-1 EP state (a Pin 0 band below the body, no
+  // bottom pins) the footer SHARES the EP band's row whenever
+  // the overlap tests allow it, on every package family — so
+  // the measured "gap" against the band's bottom is negative
+  // by design: footY == bandTop + max(0, footerGap - LINE_H),
+  // i.e. gap == -(band height) at the default footerGap 50.
+  // Those states pin the squeezed placement itself, and their
+  // uniformity across poses, instead of gap == footerGap.
+  const EP_LINE_H = 68; // the EP band row height (LINE_H)
   const gapAt = (part, step) => {
     const s = canonicalizeState(structuredClone(part));
     s.orient = step;
-    const footY = +renderSVG(s).match(/data-foot-y="([\d.-]+)"/)[1];
+    const svg = renderSVG(s);
+    const footY = +svg.match(/data-foot-y="([\d.-]+)"/)[1];
+    const band = svg.match(/<rect data-pin0-band="1" x="([\d.-]+)" y="([\d.-]+)" width="([\d.-]+)" height="([\d.-]+)"/);
     const supp = structuredClone(s);
     supp.showLegend = false; supp.showFootprint = false; supp.spec = "";
     return { gap: footY - paintedBottomOf(renderSVG(supp)),
-             footerGap: s.spacing?.footerGap ?? DEFAULT_SPACING.footerGap };
+             footerGap: s.spacing?.footerGap ?? DEFAULT_SPACING.footerGap,
+             footY,
+             bandTop: band ? +band[2] : null,
+             bandBot: band ? +band[2] + +band[4] : null };
+  };
+  const squeezed = r => r.bandTop !== null && r.footY < r.bandBot - 1;
+  const assertSqueezed = (r, label) => {
+    assert(Math.abs(r.footY - (r.bandTop + Math.max(0, r.footerGap - EP_LINE_H))) <= 1.5,
+      `${label}: footY ${r.footY} == EP band top ${r.bandTop} + max(0, footerGap ${r.footerGap} - ${EP_LINE_H}) (unified squeeze)`);
+    assert(Math.abs(r.gap - (r.footY - r.bandBot)) <= 3,
+      `${label}: gap ${r.gap.toFixed(1)} == footY - EP band bottom (the band is the pinout bottom)`);
   };
   for (const part of CATALOGUE) {
     const steps = pkgOf(part).sides === 4 ? 8 : 4;
     const classic = gapAt(part, orientDefault(pkgOf(part)));
-    assert(Math.abs(classic.gap - classic.footerGap) <= 3,
+    if (squeezed(classic)) assertSqueezed(classic, `${part.part} classic`);
+    else assert(Math.abs(classic.gap - classic.footerGap) <= 3,
       `${part.part} classic: gap ${classic.gap.toFixed(1)} == footerGap ${classic.footerGap}`);
+    let squeezedGap = null;
     for (let step = 0; step < steps; step++) {
-      const { gap, footerGap } = gapAt(part, step);
+      const r = gapAt(part, step);
+      const { gap, footerGap } = r;
+      if (squeezed(r)) {
+        assertSqueezed(r, `${part.part} step ${step}`);
+        if (squeezedGap === null) squeezedGap = gap;
+        assert(Math.abs(gap - squeezedGap) <= 3,
+          `${part.part} step ${step}: squeezed gap ${gap.toFixed(1)} == first squeezed gap ${squeezedGap.toFixed(1)} (uniform across Rule-1 poses)`);
+        continue;
+      }
       assert(gap > 0, `${part.part} step ${step}: no pinout element crosses into the footer zone (gap ${gap.toFixed(1)})`);
       assert(Math.abs(gap - footerGap) <= 3,
         `${part.part} step ${step}: gap ${gap.toFixed(1)} == footerGap ${footerGap}`);
-      assert(Math.abs(gap - classic.gap) <= 3,
+      if (!squeezed(classic)) assert(Math.abs(gap - classic.gap) <= 3,
         `${part.part} step ${step}: gap ${gap.toFixed(1)} == classic gap ${classic.gap.toFixed(1)} (pose-invariant)`);
     }
   }
@@ -3897,9 +3929,14 @@ await test("disabled side on an image part: pins omitted, never fanned out; EP h
   }
   // EP geometry, ESP32 bottom-off at the classic pose: the
   // fallback Pin 0 band hangs from the IMAGE bottom (the pin0
-  // connector starts at bodyBot() = 1900, the photo bottom) and
-  // the footer sits one footerGap below the band. Pre-fix: band
-  // top 1877.7 (overlapping the photo), connector from the L/R
+  // connector starts at bodyBot() = 1900, the photo bottom).
+  // The footer SHARES the band's row under the UNIFIED EP
+  // squeeze (2026-12-24, Mingjie — one gate for every family;
+  // image parts included): footY == band top, so the gap
+  // against the band's bottom is -(band height). Before the
+  // unification this state took dedicated rows (gap ==
+  // footerGap 50); before the disabled-side fix: band top
+  // 1877.7 (overlapping the photo), connector from the L/R
   // stack bottom, footer pulled up 200.2.
   {
     const st = structuredClone(esp); st.sides = ["left", "right"]; delete st.orient;
@@ -3912,8 +3949,10 @@ await test("disabled side on an image part: pins omitted, never fanned out; EP h
     assert(+band[2] > +line[2], "ESP32 bottom-off: the EP band hangs below the image bottom, not across it");
     const footY = +svg.match(/data-foot-y="([\d.-]+)"/)[1];
     const gap = footY - (+band[2] + +band[4]);
-    assert(Math.abs(gap - 50) <= 1,
-      `ESP32 bottom-off: footer gap ${gap.toFixed(1)} == footerGap 50 (pre-fix: negative, footer inside the pinout)`);
+    assert(Math.abs(footY - +band[2]) <= 1,
+      `ESP32 bottom-off: footY ${footY} == EP band top ${band[2]} (unified squeeze: the footer shares the band row)`);
+    assert(Math.abs(gap - -68) <= 1.5,
+      `ESP32 bottom-off: footer gap ${gap.toFixed(1)} == -68 (squeezed; was footerGap 50 before the 2026-12-24 unification)`);
   }
   // Control: a KNOWN (non-image) package is untouched by the
   // rule — STM32 keeps all four bands at its default.
