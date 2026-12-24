@@ -4,6 +4,7 @@ import { jsonV1Text, parseJsonV1 } from "../format.js";
 import { encodeState } from "../codec.js";
 import { renderSVG } from "../render.js";
 import { $, confirmReplace, draftEdited, history, load, render, setSkipStatusOnce, skipStatusOnce, startupResolved, state, view } from "../app.js";
+import { storeGet, storeSet } from "../storage.js";
 import { closePopup, popupEl, showConfirm, showPopup } from "./popups.js";
 import { syncLayoutChart } from "./layout.js";
 
@@ -118,7 +119,7 @@ const linkFor = readOnly => {
 const LINK_LIMIT = 16000;
 const LINK_IMAGE_CAP = 60000;
 let linkImgChoice = "auto", linkSeq = 0, linkImgSeq = 0;
-try { linkImgChoice = localStorage.getItem("linkImgChoice") || "auto"; } catch {}
+linkImgChoice = storeGet("linkImgChoice") || "auto";
 let linkCopyCache = { key: "", copies: {} };
 async function makeLinkCopy(data, targetW) {
   const img = new Image();
@@ -267,14 +268,14 @@ export async function updateShareLink() {
   if (seq !== linkSeq) return; // a newer update superseded this one
   window.history.replaceState(null, "", "#" + frag);
   if (startupResolved && draftEdited) { // audit #3: the link refresh is not an edit
-    try { localStorage.setItem("draftV3", JSON.stringify({ version: 3, frag, state, view })); } catch {}
+    storeSet("draftV3", JSON.stringify({ version: 3, frag, state, view }));
   }
   if (skipStatusOnce) setSkipStatusOnce(false); // keep the link warning visible
   else $("status").textContent = `Share link ready (${frag.length} chars) — nothing is stored on a server.`;
 }
 $("imgLinkSize").addEventListener("change", e => {
   linkImgChoice = e.target.value;
-  try { localStorage.setItem("linkImgChoice", linkImgChoice); } catch {}
+  storeSet("linkImgChoice", linkImgChoice);
   updateShareLink();
 });
 /* Copy Link (audit #6): the clipboard write must START inside

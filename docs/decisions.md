@@ -1671,3 +1671,38 @@ give reasonable defaults."
   Copied check, while its unstubbed copy still checks. The same
   harness on the pre-fix tree passes 9/12 — every refusal case
   is silent, surfacing only as an unhandled rejection.
+
+## Audit Batch A #7: blocked storage cannot strand the page on "Loading…" (2026-12-24)
+
+- The splitter's panelW read, the Read-Only startup read and
+  the theme picker's first apply touched localStorage unguarded
+  at module/startup time. Where storage access throws (blocked
+  cookies, some private modes, sandboxed embeds) the module
+  graph died before first render and the page sat on
+  "Loading…" forever.
+- The rule now: js/storage.js is the ONLY place that touches
+  Web Storage. storeGet reads as null and storeSet/storeRemove
+  are silent no-ops when blocked, so the site loads and works
+  in-session; persistence simply does not happen. Every former
+  call site routes through it (app.js: panelW, readOnly +
+  panelHidden, draftV3 save/restore/migration, hashchange draft
+  read, openSection; files.js: linkImgChoice + the draftV3
+  write; package.js: libGroupBy; pins.js: pinSort,
+  pinFoldedSides, density cleanup; theme-picker.js: uiTheme).
+  The #3 draftEdited gate and the #4 persist gate are unchanged
+  — only the storage calls under them moved. The pre-paint boot
+  script in index.html cannot import modules and keeps its own
+  single try/catch.
+- Verified: check.sh 159/159 on the staged tree (new
+  editor-suite regression test pins the helper, the absence of
+  direct storage calls in every other module, and the key
+  call-site routings; it fails on the pre-fix tree, as do the
+  seven older assertions re-pinned to the store* spellings).
+  Playwright on the real page 11/11, zero page errors: with
+  Storage.prototype's methods stubbed to throw, the page loads,
+  the chart renders, an edit holds, the splitter drags and a
+  Library part loads; with storage normal, draft restore,
+  Read-Only persist both ways and panel-width persistence all
+  still work. The same harness on the pre-fix tree passes only
+  the normal-storage cases — every blocked case fails with the
+  page stuck on "Loading…". This completes audit Batch A.

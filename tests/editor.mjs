@@ -78,8 +78,8 @@ await test("nav, favicon, unified controls statics", () => {
   assert(css.includes("calc(100% - 18px) 4px") && js.includes("d.baseContentW"),
     "slider track inset by thumb; max from base width, thumb reaches both ends");
   assert(!css.includes(".setChip.sel"), "no selected border on set blocks");
-  assert(js.includes('localStorage.getItem("openSection")') &&
-    js.includes('localStorage.setItem("openSection"'),
+  assert(js.includes('storeGet("openSection")') &&
+    js.includes('storeSet("openSection"'),
     "refresh keeps the opened section");
   assert(!html.includes("densityBtn") && !css.includes("comfortable"),
     "Compact only, no Comfortable mode or density button");
@@ -283,7 +283,7 @@ await test("bundle: sorted colors, hex in row labels top, Enter closes popup", (
   assert(!html.includes('id="browseLibrary"') && html.includes('>Library <svg') && !html.includes('href="catalogue/"'),
     "Library opens from the nav only; no Share-step Browse Library button, no catalogue/ 404 link");
   assert(js.includes("LIB_CAT_LABELS") && js.includes("libOpen") &&
-    js.includes('localStorage.getItem("libGroupBy")') && js.includes("Multi-vendor"),
+    js.includes('storeGet("libGroupBy")') && js.includes("Multi-vendor"),
     "Library panel: collapsible two-view tree, persisted grouping, Multi-vendor rule");
   assert(js.includes("External URLs always open in a new tab") &&
     js.includes('a.target = "_blank"'), "external URLs new tab");
@@ -1536,8 +1536,8 @@ await test("side-group folding: viewer-preference state, chevron header, codec/c
   const format = fs.readFileSync(new URL("../js/format.js", import.meta.url), "utf8");
   // The folded set follows the pinSort viewer-preference pattern:
   // localStorage, keyed by side key, default all expanded.
-  assert(js.includes('localStorage.getItem("pinFoldedSides")') &&
-    js.includes('localStorage.setItem("pinFoldedSides", JSON.stringify([...foldedSides]))') &&
+  assert(js.includes('storeGet("pinFoldedSides")') &&
+    js.includes('storeSet("pinFoldedSides", JSON.stringify([...foldedSides]))') &&
     js.includes("const sideFolded = key => foldedSides.has(key);") &&
     js.includes("function setSideFolded(key, folded)"),
     "folded sides persist as a localStorage viewer preference keyed by side");
@@ -1657,8 +1657,8 @@ await test("bundle: Library panel on the shared popup shell, viewport-clamped (P
   assert(js.includes('board: "Dev Boards"') && js.includes('"Multi-vendor"') &&
     js.includes('"Generic"') && js.includes("sortLast: (c.vendor"),
     "plan labels: Dev Boards; generic reads Generic in category view, Multi-vendor (last) in vendor view");
-  assert(js.includes('localStorage.getItem("libGroupBy")') &&
-    js.includes('localStorage.setItem("libGroupBy", mode)') &&
+  assert(js.includes('storeGet("libGroupBy")') &&
+    js.includes('storeSet("libGroupBy", mode)') &&
     js.includes("const libOpen = new Set()"),
     "grouping persists in localStorage; tree collapsed by default");
   assert(!html.includes('id="browseLibrary"') && !js.includes('$("browseLibrary")'),
@@ -1977,12 +1977,13 @@ await test("bundle: pins header icons — sort toggle (123 / Sides) + Remap/EP i
     app.includes('num ? "by pin number" : "grouped by side, top to down"'),
     "aria-pressed marks Number; tooltip names the current order + the tap");
   assert(css.includes(".hdrOpts .pinSortBtn{"), "pill styling in the header species");
-  // Viewer preference only: localStorage pinSort in try/catch (the
-  // openSection / panelW pattern); the word pinSort exists nowhere
+  // Viewer preference only: localStorage pinSort via the
+  // safe-storage helper (audit #7; the openSection / panelW
+  // pattern); the word pinSort exists nowhere
   // in the state pipeline or the renderer, so it can never leak
   // into state, the JSON or a share link.
-  assert(app.includes('localStorage.getItem("pinSort")') &&
-    app.includes('localStorage.setItem("pinSort", pinSort)'),
+  assert(app.includes('storeGet("pinSort")') &&
+    app.includes('storeSet("pinSort", pinSort)'),
     "pinSort persists as a viewer preference");
   for (const f of ["data", "format", "codec", "render"]) {
     const src = fs.readFileSync(new URL(`../js/${f}.js`, import.meta.url), "utf8");
@@ -2703,7 +2704,7 @@ await test("audit #2: a differing share link wins in a used tab; hashchange load
     "a hashchange listener loads links navigated to in the same tab");
   assert(app.includes("if (!startupResolved) return;"),
     "the listener defers to startup for the first hash");
-  assert(app.includes('JSON.parse(localStorage.getItem("draftV3"))?.frag') &&
+  assert(app.includes('JSON.parse(storeGet("draftV3"))?.frag') &&
     app.includes("if (frag === cur) return;"),
     "the listener ignores the frag the current draft was saved under");
   assert(app.includes("const next = await decodeState(location.hash);") &&
@@ -2754,9 +2755,9 @@ await test("audit #4: a read-only link applies for one visit; only toggles persi
   const app = fs.readFileSync(new URL("../js/app.js", import.meta.url), "utf8");
   assert(app.includes("const apply = (ro, persist = false) => {"),
     "apply() takes a persist flag, defaulting to not persisting");
-  assert(app.includes('if (persist) { try { localStorage.setItem("readOnly", ro ? "1" : "0");'),
+  assert(app.includes('if (persist) { storeSet("readOnly", ro ? "1" : "0");'),
     "the stored preference is written only when persist is set");
-  assert.equal(app.split('localStorage.setItem("readOnly"').length - 1, 1,
+  assert.equal(app.split('storeSet("readOnly"').length - 1, 1,
     "exactly one readOnly write site in app.js (inside the persist gate)");
   assert(app.includes('apply(new URLSearchParams(location.search).get("view") === "readonly" ||'),
     "startup still applies the URL parameter for the visit");
@@ -2843,4 +2844,57 @@ await test("audit #6: Copy Link starts the clipboard write inside the tap and ne
     "the fallback presents the full link in a selected field in the one confirm dialog");
   assert(files.includes("if (!await copyReadOnlyLink(btn)) return;"),
     "the nav icon shows its Copied check only on a copy that really happened");
+});
+
+await test("audit #7: blocked storage cannot strand the page on Loading…; one safe-storage helper (2026-12-24)", () => {
+  // Pre-fix, the splitter's panelW read, the Read-Only startup
+  // read and the theme picker's first apply all touched
+  // localStorage unguarded at module/startup time. In a context
+  // where storage access throws (blocked cookies, sandboxed
+  // embeds), the module graph died before first render and the
+  // page sat on "Loading…" forever. The rule now: js/storage.js
+  // is the ONLY place that touches Web Storage — storeGet reads
+  // as null, storeSet/storeRemove are silent no-ops when blocked
+  // — and every call site routes through it. (The pre-paint boot
+  // script in index.html cannot import modules; it keeps its own
+  // single try/catch around its reads, pinned below.)
+  const read = rel => fs.readFileSync(new URL("../" + rel, import.meta.url), "utf8");
+  const storage = read("js/storage.js");
+  assert(storage.includes("export const storeGet = (key, session = false)") &&
+    storage.includes("export const storeSet = (key, value, session = false)") &&
+    storage.includes("export const storeRemove = (key, session = false)"),
+    "storage.js exports the one storeGet/storeSet/storeRemove helper");
+  assert(storage.includes("window.sessionStorage : window.localStorage") &&
+    (storage.match(/catch/g) || []).length >= 4,
+    "the helper covers both storage areas and guards every access");
+  const direct = /(?:localStorage|sessionStorage)\.(?:getItem|setItem|removeItem)/;
+  for (const rel of moduleFiles(fileURLToPath(new URL("../", import.meta.url)))) {
+    if (rel === "js/storage.js") continue;
+    assert(!direct.test(read(rel)), `${rel} touches Web Storage only through the helper`);
+  }
+  const app = read("js/app.js");
+  assert(app.includes('const saved = storeGet("panelW");') &&
+    app.includes('storeSet("panelW", w);'),
+    "the splitter reads and writes its width through the helper");
+  assert(app.includes('(storeGet("readOnly") ??') && app.includes('storeGet("panelHidden")) === "1");'),
+    "the Read-Only startup read goes through the helper");
+  assert(app.includes('storeSet("draftV3", JSON.stringify({ version: 3, frag, state, view }));') &&
+    app.includes('JSON.parse(storeGet("draftV3"))'),
+    "the draft save (#3 gate) and restore go through the helper");
+  const theme = read("js/editor/theme-picker.js");
+  assert(theme.includes('apply(storeGet("uiTheme") || "auto");') &&
+    theme.includes('storeSet("uiTheme", pref);'),
+    "the theme picker's first apply reads through the helper");
+  const pins = read("js/editor/pins.js");
+  assert(pins.includes('if (storeGet("pinSort") === "number") pinSort = "number";') &&
+    pins.includes('JSON.parse(storeGet("pinFoldedSides") || "[]")'),
+    "the Pins viewer preferences read through the helper");
+  const files = read("js/editor/files.js");
+  assert(files.includes('linkImgChoice = storeGet("linkImgChoice") || "auto";') &&
+    files.includes('storeSet("draftV3", JSON.stringify({ version: 3, frag, state, view }));'),
+    "files.js storage (link choice + the #3 draft write) goes through the helper");
+  const index = read("index.html");
+  assert(index.includes("try{var t=localStorage.getItem(\"uiTheme\");") &&
+    index.includes("catch(e){document.documentElement.dataset.theme=\"light\";"),
+    "the pre-paint boot script keeps its own guarded try/catch (it cannot import the helper)");
 });

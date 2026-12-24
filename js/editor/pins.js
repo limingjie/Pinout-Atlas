@@ -7,6 +7,7 @@ import { $, DD_SVG, bindNumField, caretHistory, historyIdx, pruneEmptyPin0, rend
 import { closePopup, phoneView, popupEl, positionPopup, showPopup } from "./popups.js";
 import { attachBlockInteraction, chipLabel, makeDropPlaceholder, movePlaceholder, placeholderCovered } from "./blockint.js";
 import { selectedSet, setSelectedSet } from "./sets.js";
+import { storeGet, storeRemove, storeSet } from "../storage.js";
 
 export let lastUsedSet = null; // sticky: last set committed on a function/badge block
 export let caret = null;
@@ -482,7 +483,7 @@ function sideDisplayFlipped(chartPins, key) {
 // mode every grip renders inert — a sort is not a sequence, so
 // dragging cannot rewrite the band order from the numeric view.
 let pinSort = "lr";
-try { if (localStorage.getItem("pinSort") === "number") pinSort = "number"; } catch {}
+if (storeGet("pinSort") === "number") pinSort = "number";
 const pinSortSorted = () => pinSort === "number";
 // Side-group folding (2026-12-24, Mingjie: "Make each side
 // expandable"): every named side group collapses from a chevron
@@ -501,14 +502,14 @@ const pinSortSorted = () => pinSort === "number";
 // losing its pins. Default: every group expanded.
 let foldedSides = new Set();
 try {
-  const saved = JSON.parse(localStorage.getItem("pinFoldedSides") || "[]");
+  const saved = JSON.parse(storeGet("pinFoldedSides") || "[]");
   if (Array.isArray(saved))
     foldedSides = new Set(saved.filter(k => ["L", "B", "R", "T"].includes(k)));
 } catch {}
 const sideFolded = key => foldedSides.has(key);
 function setSideFolded(key, folded) {
   if (folded) foldedSides.add(key); else foldedSides.delete(key);
-  try { localStorage.setItem("pinFoldedSides", JSON.stringify([...foldedSides])); } catch {}
+  storeSet("pinFoldedSides", JSON.stringify([...foldedSides]));
 }
 function displayGroups() {
   if (pinSortSorted()) {
@@ -1871,7 +1872,7 @@ document.addEventListener("keydown", e => {
 /* ---------- Editor sync ---------- */
 /* Pin keyboard navigation (Compact is the only density) */
 {
-  try { localStorage.removeItem("density"); } catch {}
+  storeRemove("density");
   $("pinBuilder").addEventListener("keydown", e => {
     if (e.target.matches("input,textarea,select")) return;
     const cards = [...$("pinBuilder").querySelectorAll(".pinCard")];
@@ -1923,7 +1924,7 @@ export function syncPinSortBtn() {
 $("pinSortBtn").addEventListener("click", e => {
   e.preventDefault(); // a header control, not the section toggle
   pinSort = pinSortSorted() ? "lr" : "number";
-  try { localStorage.setItem("pinSort", pinSort); } catch {}
+  storeSet("pinSort", pinSort);
   syncPinSortBtn();
   buildPins();
 });

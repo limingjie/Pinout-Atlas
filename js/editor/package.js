@@ -8,6 +8,7 @@ import { buildPins, caret } from "./pins.js";
 import { syncImgFields } from "./image.js";
 import { growSpec, growText, syncLayoutChart } from "./layout.js";
 import { download } from "./files.js";
+import { storeGet, storeSet } from "../storage.js";
 
 export let hdrCustomMode = false; // editor-only: header shows the Custom fields
   // ([1|2] x [N] count) vs the fixed-variant fields (Pitch/Lead only);
@@ -338,10 +339,8 @@ const libVendorLabel = (key, view) => key === "generic"
 const libNat = (a, b) => a.localeCompare(b, undefined,
   { numeric: true, sensitivity: "base" });
 let libMode = "category";
-try {
-  const m = localStorage.getItem("libGroupBy");
-  if (m === "vendor" || m === "category") libMode = m;
-} catch {}
+{ const m = storeGet("libGroupBy");
+  if (m === "vendor" || m === "category") libMode = m; }
 const libOpen = new Set(); // open group paths; empty = all collapsed
 /* Group entries through a sequence of levels. A level maps an entry
    to {key, label, sortLast?} or null — null skips the level for that
@@ -444,7 +443,7 @@ function openLibraryPanel() {
       b.addEventListener("click", () => {
         if (libMode === mode) return;
         libMode = mode;
-        try { localStorage.setItem("libGroupBy", mode); } catch {}
+        storeSet("libGroupBy", mode);
         paint();
       });
       modeBtns[mode] = b; modes.appendChild(b);

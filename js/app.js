@@ -2,6 +2,7 @@ import { DEFAULT_SETS, LEAD_COLORS, MARKING_COLORS, PKG_COLORS, blankPart, epOf,
 import { SIDE_KEYS, bodyDimsOf, defaultSidesOf, orientDefault, orientOf, rotateSideKeys, selSidesOf, sideCapability } from "./model.js";
 import { DEFAULT_SPACING, canonicalizeState, migrateLegacyState, parseNumText, stepNumText } from "./format.js";
 import { decodeState } from "./codec.js";
+import { storeGet, storeRemove, storeSet } from "./storage.js";
 import { pkgOf, renderPackagePreview, renderSVG } from "./render.js";
 import { brandGroup, brandStackH, brandStackW, brandStackedGroup, brandWidth } from "./brand.js";
 import { closePopup, openColorMenu, popupEl, positionPopup, showConfirm, showPopup } from "./editor/popups.js";
@@ -748,7 +749,7 @@ export function render() {
   syncEpControls(); syncRemapControl(); syncCleanupBtn();
   const saveDraft = frag => {
     if (!startupResolved || !draftEdited) return; // audit #3: render alone never saves
-    try { localStorage.setItem("draftV3", JSON.stringify({ version: 3, frag, state, view })); } catch {}
+    storeSet("draftV3", JSON.stringify({ version: 3, frag, state, view }));
   };
   saveDraft(location.hash.replace(/^#/, ""));
   clearTimeout(linkTimer);
@@ -872,7 +873,7 @@ $("epToggle").addEventListener("click", () => {
 /* ---------- Splitter: click-and-drag only ---------- */
 {
   const main = document.querySelector("main"), sp = $("splitter");
-  const saved = localStorage.getItem("panelW");
+  const saved = storeGet("panelW");
   if (saved) main.style.setProperty("--panelW",
     Math.max(350, Math.min(1000, +saved || 460)) + "px");
   let dragging = false;
@@ -886,7 +887,7 @@ $("epToggle").addEventListener("click", () => {
     if (!dragging || !(e.buttons & 1)) return; // hover never moves it
     const w = Math.min(1000, Math.max(350, innerWidth - e.clientX - 18));
     main.style.setProperty("--panelW", w + "px");
-    localStorage.setItem("panelW", w);
+    storeSet("panelW", w);
   });
   const end = () => { dragging = false; sp.classList.remove("drag"); };
   sp.addEventListener("pointerup", end);
@@ -914,16 +915,16 @@ $("epToggle").addEventListener("click", () => {
     document.body.classList.toggle("readOnly", ro);
     document.documentElement.dataset.readOnly = ro ? "1" : "0";
     btn.setAttribute("aria-pressed", String(ro));
-    if (persist) { try { localStorage.setItem("readOnly", ro ? "1" : "0");
-          localStorage.removeItem("panelHidden"); } catch {} }
+    if (persist) { storeSet("readOnly", ro ? "1" : "0");
+          storeRemove("panelHidden"); }
     if (!ro && new URLSearchParams(location.search).get("view") === "readonly") {
       const url = new URL(location.href); url.searchParams.delete("view");
       window.history.replaceState(null, "", url.pathname + url.search + url.hash);
     }
   };
   apply(new URLSearchParams(location.search).get("view") === "readonly" ||
-        (localStorage.getItem("readOnly") ??
-         localStorage.getItem("panelHidden")) === "1");
+        (storeGet("readOnly") ??
+         storeGet("panelHidden")) === "1");
   btn.addEventListener("click", () => apply(true, true));
   edit.addEventListener("click", () => apply(false, true));
   document.addEventListener("keydown", e => {
@@ -955,7 +956,7 @@ window.addEventListener("hashchange", async () => {
   const frag = location.hash.replace(/^#/, "");
   if (!frag || location.hash.length <= 4) return;
   let cur = "";
-  try { cur = JSON.parse(localStorage.getItem("draftV3"))?.frag || ""; } catch {}
+  try { cur = JSON.parse(storeGet("draftV3"))?.frag || ""; } catch {}
   if (frag === cur) return;
   const seq = ++hashNavSeq;
   try {
@@ -975,16 +976,16 @@ window.addEventListener("hashchange", async () => {
   // draftV3, and the old key removed — work in progress is not lost.
   // If migration fails the old draft is left untouched for rescue.
   let draft = null, draftError = null;
-  try { draft = JSON.parse(localStorage.getItem("draftV3")); } catch {}
+  try { draft = JSON.parse(storeGet("draftV3")); } catch {}
   if (!draft?.state) {
     let old = null;
-    try { old = JSON.parse(localStorage.getItem("draft")); } catch {}
+    try { old = JSON.parse(storeGet("draft")); } catch {}
     if (old?.state) {
       try {
         draft = { version: 3, frag: old.frag || "",
           state: migrateLegacyState(old.state), view: old.view || "full" };
-        localStorage.setItem("draftV3", JSON.stringify(draft));
-        localStorage.removeItem("draft");
+        storeSet("draftV3", JSON.stringify(draft));
+        storeRemove("draft");
       } catch (e) { draftError = e; }
     }
   } else {
@@ -1099,13 +1100,13 @@ window.addEventListener("hashchange", async () => {
   const steps = [...document.querySelectorAll("details.step")];
   const titleOf = st => st.querySelector(".stepTitle").textContent.trim();
   let saved = null;
-  try { saved = localStorage.getItem("openSection"); } catch {}
+  saved = storeGet("openSection");
   if (saved && steps.some(st => titleOf(st) === saved))
     steps.forEach(st => { st.open = titleOf(st) === saved; });
   steps.forEach(step => {
     step.addEventListener("toggle", () => {
       if (!step.open) return;
-      try { localStorage.setItem("openSection", titleOf(step)); } catch {}
+      storeSet("openSection", titleOf(step));
       steps.forEach(other => { if (other !== step) other.open = false; });
     });
   });

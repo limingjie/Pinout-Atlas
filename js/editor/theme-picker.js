@@ -4,6 +4,7 @@ import { THEMES } from "../themes.js";
 import { $, render, state, syncCtl } from "../app.js";
 import { closePopup, popupEl, showPopup } from "./popups.js";
 import { engineType } from "./package.js";
+import { storeGet, storeSet } from "../storage.js";
 
 const themeSwatch = t =>
   `<span class="themeSw" aria-hidden="true" style="background:${t.bg}">` +
@@ -152,9 +153,9 @@ $("themeSelectBtn").addEventListener("keydown", e => {
     btn.setAttribute("aria-pressed", String(pref !== "auto"));
     btn.setAttribute("aria-label", `Editor Theme: ${pref[0].toUpperCase() + pref.slice(1)}` +
       (pref === "auto" ? `, currently ${effective}` : ""));
-    try { localStorage.setItem("uiTheme", pref); } catch {}
+    storeSet("uiTheme", pref);
   };
-  apply(localStorage.getItem("uiTheme") || "auto");
+  apply(storeGet("uiTheme") || "auto");
   btn.addEventListener("click", () =>
     apply(order[(order.indexOf(document.documentElement.dataset.themePref) + 1) % 3]));
   mq.addEventListener?.("change", () => {
