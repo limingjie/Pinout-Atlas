@@ -1221,3 +1221,40 @@ give reasonable defaults."
   values); ESP32 bottom-off footY == band top; footerGap-150
   accounting 82 on diamond / ESP32 / classic; CH552/4E
   classic chart identical to the previous main's page.
+
+## Family switch lands on the same pin count (2026-12-24, Mingjie 13:50)
+
+- Mingjie: "when switch from one package to another package,
+  try select the package with the same number of pins, such as
+  74HC00 from DIP 14 to SOIC 14." The rule sits at the one
+  selection point: `fillPkgVariants`' no-keep fallback (the
+  Family switch's rebuild; a Type switch landing back on ICs
+  passes through the same fill). The rebuilt list keeps the
+  current package when it still contains it, else selects the
+  new family's package carrying the CURRENT package's pin
+  count — the count reads `pkgPinCount`, the same PACKAGES
+  `pins` the option labels are built from (one source; no
+  parallel count logic). Several packages sharing the count:
+  first in the select's list order (SOP-24W -> DIP lands
+  DIP-24, not DIP-24N). No match: the historic first-preset
+  landing stands (DIP-18 -> QFN lands QFN-16).
+- The selection only chooses WHICH package the switch lands
+  on; the normal #pkg change path then runs (resizePins,
+  syncCustomPkg, rederiveSides — the a6a6878 cleanup + reload
+  discipline untouched). An explicit Package-select choice is
+  never overridden: the rule fires only inside a rebuild the
+  switch itself performs.
+- A Custom selection is never hijacked into a preset: the
+  Family switch passes it as the keep, it stays Custom, and
+  syncCustomPkg converts its shape to the new family at the
+  frozen cpDefaults (Custom DIP-14 -> SOIC stays a 14-pin
+  SOIC Custom, 1.27/0.45/3.9x8.7/6). The Type switch's own
+  selection point (the pkgType handler, which passes no keep)
+  is unchanged: landing on ICs from a Header/Image Custom
+  still takes the first preset, exactly as before.
+- Verified: check.sh 150/150 (new editor-suite test pins the
+  fallback, the Custom gate, the Custom keep, and the
+  computed picks). Playwright 18/18, zero page errors: 74HC00
+  DIP-14 -> SOIC lands SOP-14 (spec = SOP-14's), LM358
+  DIP-8 -> SOP-8, round trip SOP-14 -> DIP returns DIP-14,
+  plus the fallback, first-of-several and Custom cases above.

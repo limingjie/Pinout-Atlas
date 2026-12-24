@@ -1,6 +1,6 @@
 // Package section: taxonomy, library browser, custom-package
 // and header field sync (repo-structure Phase 2, split from app.js).
-import { CP_FAMILY, PACKAGES, blankPart, pinHasContent, pkgById } from "../data.js";
+import { CP_FAMILY, PACKAGES, blankPart, pinHasContent, pkgById, pkgPinCount } from "../data.js";
 import { CUSTOM_PKG_TYPES, canonicalizeState, fmtNum, headerPreset, parseJsonV1, rederiveSides } from "../format.js";
 import { $, bindNumField, currentEp, history, load, migrateOrientLW, prevPkg, render, restoring, setPrevPkg, setState, state, syncColorZones, syncCtl, syncEpControls, view } from "../app.js";
 import { closePopup, popupEl, showConfirm, showPopup } from "./popups.js";
@@ -228,10 +228,32 @@ export function fillPkgVariants(keep) {
     return;
   }
   sel.disabled = false;
-  for (const p of PACKAGES.filter(p => p.type === pkgFamily).sort((x,y)=>x.id.localeCompare(y.id,undefined,{numeric:true})))
+  const famPkgs = PACKAGES.filter(p => p.type === pkgFamily)
+    .sort((x,y)=>x.id.localeCompare(y.id,undefined,{numeric:true}));
+  for (const p of famPkgs)
     sel.add(new Option(`${p.id} (${p.pins} pins)`, p.id));
   sel.add(new Option("Custom…", "Custom"));
   if (keep && [...sel.options].some(o => o.value === keep)) sel.value = keep;
+  else if (state.pkg !== "Custom") {
+    // Same-count landing (2026-12-24, Mingjie: "when switch from
+    // one package to another package, try select the package with
+    // the same number of pins, such as 74HC00 from DIP 14 to
+    // SOIC 14"): a rebuild without a keep (the Family switch, a
+    // Type switch landing back on ICs) keeps the current package
+    // when the rebuilt list still contains it, else selects the
+    // family's package carrying the CURRENT package's pin count —
+    // the count reads pkgPinCount, the same PACKAGES pins the
+    // option labels above are built from; first in list order
+    // when several packages share the count. No match keeps the
+    // historic first-preset landing. A Custom selection never
+    // lands here: the Family switch passes it as the keep (it
+    // stays Custom and syncCustomPkg converts its shape), and
+    // any other Custom rebuild keeps today's first-preset
+    // landing — this rule never hijacks a Custom into a preset.
+    const same = famPkgs.find(p => p.id === state.pkg) ||
+      famPkgs.find(p => p.pins === pkgPinCount(state));
+    if (same) sel.value = same.id;
+  }
 }
 $("pkgType").addEventListener("change", e => {
   pkgBranch = e.target.value;
@@ -660,8 +682,13 @@ document.querySelectorAll("[data-hdr-rows]").forEach(b =>
 $("hdrKindSel").addEventListener("change", e => {
   if (pkgBranch === "ics") {
     // Family: the Package list narrows to the family's presets.
+    // A Custom selection rides the switch as the keep: it stays
+    // Custom and the dispatched change lets syncCustomPkg convert
+    // its shape to the new family (the a6a6878 cleanup + reload
+    // discipline) — the same-count landing in fillPkgVariants is
+    // for catalogue selections only, never a Custom.
     pkgFamily = e.target.value;
-    fillPkgVariants();
+    fillPkgVariants(state.pkg === "Custom" ? "Custom" : undefined);
     $("pkg").dispatchEvent(new Event("change"));
     return;
   }

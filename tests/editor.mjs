@@ -931,6 +931,41 @@ await test("bundle: package taxonomy — unified row, type/family layers, DFN fa
     "unified labelled row, per-branch grid templates");
 });
 
+await test("bundle: family switch lands on the same pin count (2026-12-24)", () => {
+  const js = editorSource();
+  // The rule lives at the one selection point: fillPkgVariants'
+  // no-keep fallback, gated on a catalogue (non-Custom) current
+  // selection, reading the count through pkgPinCount — the same
+  // PACKAGES pins the option labels are built from (package.js
+  // imports it from data.js; no parallel count logic anywhere).
+  const pkg = fs.readFileSync(new URL("../js/editor/package.js", import.meta.url), "utf8");
+  assert(pkg.includes("pkgById, pkgPinCount } from \"../data.js\""),
+    "package.js imports pkgPinCount from data.js (one count source)");
+  assert(pkg.includes("else if (state.pkg !== \"Custom\")") &&
+    pkg.includes("famPkgs.find(p => p.pins === pkgPinCount(state))"),
+    "same-count fallback in fillPkgVariants, catalogue selections only");
+  assert(pkg.includes("fillPkgVariants(state.pkg === \"Custom\" ? \"Custom\" : undefined)"),
+    "family switch passes a Custom selection as the keep (never hijacked)");
+  const data = fs.readFileSync(new URL("../js/data.js", import.meta.url), "utf8");
+  assert(data.includes("pkgPinCount = state => state.pkg === \"Custom\"") &&
+    data.includes("? state.pkgCustom?.pins : pkgById(state.pkg)?.pins"),
+    "pkgPinCount is the data.js count source the rule reads");
+  // The picks the rule computes, in the select's own list order
+  // (family filtered from PACKAGES, ids sorted as the options are):
+  const pick = (family, count) => PACKAGES.filter(p => p.type === family)
+    .sort((x, y) => x.id.localeCompare(y.id, undefined, { numeric: true }))
+    .find(p => p.pins === count)?.id;
+  assert.equal(pkgById("DIP-14").pins, 14, "74HC00's DIP-14 carries 14 pins");
+  assert.equal(pick("SOIC", pkgById("DIP-14").pins), "SOP-14",
+    "DIP-14 -> SOIC lands the 14-pin SOIC (SOP-14)");
+  assert.equal(pick("SOIC", pkgById("DIP-8").pins), "SOP-8",
+    "DIP-8 -> SOIC lands the 8-pin SOIC (SOP-8)");
+  assert.equal(pick("QFN", pkgById("DIP-18").pins), undefined,
+    "no 18-pin QFN: no match, the first-preset fallback stands");
+  assert.equal(pick("DIP", pkgById("SOP-24W").pins), "DIP-24",
+    "several share the count (DIP-24 / DIP-24N): first in list order wins");
+});
+
 await test("bundle: gap row UI (+ sign, right-edge actions, duplicate), trailing gap, Shift+Enter, cross-side drag", () => {
   const js = editorSource();
   const css = fs.readFileSync(new URL("../css/style.css", import.meta.url), "utf8");
