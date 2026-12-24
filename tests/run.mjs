@@ -2,7 +2,7 @@
 import assert from "node:assert";
 import fs from "node:fs";
 import { PACKAGES, DEFAULT_SETS, blankPart, epOf, pkgById, chartSides, chartBands, physicalBands, SIDE_KEYS, effGap, gapMM, defaultRightOrder, effectiveRightOrder, activePins, pinHasContent, lineHeightPt, pairPitchPt, gapKFor, orientOf, orientDefault, selSidesOf } from "../js/data.js";
-import { canonicalizeState, toJsonV1, jsonV1Text, parseJsonV1, fromJsonV1, migrateLegacyState, parseNumText, fmtNum, stepNumText, CUSTOM_AUTO_KEYS, CUSTOM_PKG_TYPES, SPACING_KEYS, DEFAULT_SPACING, STYLE_DEFAULTS, LINK_SPACING_KEYS } from "../js/format.js";
+import { canonicalizeState, toJsonV1, jsonV1Text, parseJsonV1, fromJsonV1, migrateLegacyState, parseNumText, fmtNum, stepNumText, CUSTOM_AUTO_KEYS, CUSTOM_PKG_TYPES, SPACING_KEYS, DEFAULT_SPACING, STYLE_DEFAULTS, LINK_SPACING_KEYS, legacyDefaultOrder } from "../js/format.js";
 
 /* The retired built-in EXAMPLE state, kept as a local fixture (the
    editor no longer ships it — first load lands on the LM358 library
@@ -3835,10 +3835,12 @@ await test("item 9: block popup shrunk to its content minimum (330px)", () => {
     "download menu keeps its auto width");
 });
 
-await test("item A: right-side order control (defaults, persistence, chart untouched)", async () => {
+await test("item A: per-side direction — sideDir model, legacy migration, chart untouched", async () => {
   const js = fs.readFileSync(new URL("../js/app.js", import.meta.url), "utf8");
   const css = fs.readFileSync(new URL("../css/style.css", import.meta.url), "utf8");
-  // Defaults by package (data.js helpers, pkg objects as pkgOf builds them)
+  // The retired model's helpers stay as the MIGRATION vocabulary:
+  // the old package defaults decide what a pre-sideDir state with
+  // no explicit pick meant (legacyDefaultOrder, format.js).
   assert.equal(defaultRightOrder({}), "natural", "normal package defaults Natural");
   assert.equal(defaultRightOrder({ img: true }), "reverse", "Image package defaults Reverse");
   assert.equal(defaultRightOrder({ header: { numbering: "odd-even" } }), "reverse",
@@ -3848,51 +3850,107 @@ await test("item A: right-side order control (defaults, persistence, chart untou
   assert.equal(effectiveRightOrder({ img: true }, "natural"), "natural",
     "an explicit user pick overrides the package default");
   assert.equal(effectiveRightOrder({}, undefined), "natural");
-  // Real examples resolve to the stated defaults
+  // Real examples resolve to the stated legacy defaults
   const ch32 = canonicalizeState(structuredClone(byPart("CH32V003F4P6")));
-  assert.equal(effectiveRightOrder(pkgOf(ch32), ch32.rightOrder), "natural", "CH32 example Natural");
+  assert.equal(legacyDefaultOrder(ch32), "natural", "CH32 example legacy default Natural");
   const ard = canonicalizeState(structuredClone(byPart("Arduino Uno")));
-  assert.equal(effectiveRightOrder(pkgOf(ard), ard.rightOrder), "reverse", "Arduino Image example Reverse");
+  assert.equal(legacyDefaultOrder(ard), "reverse", "Arduino Image example legacy default Reverse");
   const pi = canonicalizeState(structuredClone(byPart("Raspberry Pi GPIO Pinout")));
-  assert.equal(effectiveRightOrder(pkgOf(pi), pi.rightOrder), "reverse", "Pi odd/even header Reverse");
-  // Persistence: canonical keeps a valid pick, rejects a bogus one;
-  // JSON v1 + codec slot 22 round-trip it; absent stays absent so
-  // default states/links are byte-identical to before.
+  assert.equal(legacyDefaultOrder(pi), "reverse", "Pi odd/even header legacy default Reverse");
+  assert.equal(ch32.sideDir, undefined, "no flips -> canonical carries no sideDir");
+  assert.equal(ard.sideDir, undefined,
+    "JSON/files never bake the Reverse default into sideDir");
+  // Legacy migration through canonicalizeState: an explicit old
+  // pick converts (reverse -> { right: "desc" }); the field retires.
   const picked = canonicalizeState({ ...structuredClone(ch32), rightOrder: "reverse" });
-  assert.equal(picked.rightOrder, "reverse");
-  assert.equal(parseJsonV1(jsonV1Text(picked)).rightOrder, "reverse", "rightOrder JSON round-trip");
-  assert.equal(unpack(pack(picked)).rightOrder, "reverse", "rightOrder codec round-trip (slot 22)");
-  assert.equal(pack(picked).length, 23, "slot 22 is the appended tuple slot");
-  assert.equal(pack(ch32)[22], undefined, "no pick -> no slot 22 written");
-  assert.equal(ch32.rightOrder, undefined, "no pick -> canonical carries no rightOrder");
+  assert.deepEqual(picked.sideDir, { right: "desc" }, "legacy reverse migrates to sideDir");
+  assert.equal(picked.rightOrder, undefined, "rightOrder never survives canonicalize");
+  assert.equal(canonicalizeState({ ...structuredClone(ch32), rightOrder: "natural" }).sideDir,
+    undefined, "legacy natural migrates to no sideDir");
   assert.throws(() => canonicalizeState({ ...structuredClone(ch32), rightOrder: "sideways" }),
-    /rightOrder/, "bogus rightOrder rejected");
-  // It is NOT sideOrder (slot 16): the chart order model is separate
-  // and the renderer never reads rightOrder — toggling the editor
-  // preference renders byte-identical charts for every example.
+    /rightOrder/, "bogus rightOrder still rejected");
+  assert.throws(() => canonicalizeState({ ...structuredClone(ch32), sideDir: { right: "up" } }),
+    /sideDir/, "bogus sideDir value rejected");
+  assert.throws(() => canonicalizeState({ ...structuredClone(ch32), sideDir: { middle: "desc" } }),
+    /sideDir/, "bogus sideDir side rejected");
+  // sideDir persistence: JSON v1 round-trip; an explicit sideDir in
+  // a JSON file wins over a legacy rightOrder in the same file.
+  assert.deepEqual(parseJsonV1(jsonV1Text(picked)).sideDir, { right: "desc" },
+    "sideDir JSON round-trip");
+  assert.deepEqual(canonicalizeState({ ...structuredClone(ch32),
+    sideDir: { left: "desc", top: "desc" }, rightOrder: "natural" }).sideDir,
+    { left: "desc", top: "desc" }, "explicit sideDir beats legacy rightOrder");
+  // Codec: slot 26 bitmask (top 1, left 2, right 4, bottom 8).
+  const flipped = pack(picked);
+  assert.equal(flipped.length, 27, "slot 26 is the appended tuple slot");
+  assert.equal(flipped[26], 4, "{ right: desc } packs to bit 4");
+  assert.deepEqual(unpack(flipped).sideDir, { right: "desc" }, "slot 26 round-trip");
+  const multi = pack(canonicalizeState({ ...structuredClone(ch32),
+    sideDir: { top: "desc", bottom: "desc" } }));
+  assert.equal(multi[26], 9, "{ top, bottom: desc } packs to bits 1+8");
+  assert.equal(pack(ch32)[26], undefined,
+    "Natural-default state, no flips -> no slot 26 written (link unchanged)");
+  // Legacy links: slot 22 (decode-only now) still migrates — and
+  // a present slot 22 suppresses the Reverse-default bake below,
+  // so an explicit legacy pick always wins. (Built on the Arduino
+  // tuple: slots <= 22 encode identically in both codec eras, and
+  // a Reverse-default part is exactly where the bake could bite.)
+  const legacy22 = pack(ard).slice(0, 23);
+  legacy22[22] = 2;
+  assert.deepEqual(unpack(legacy22).sideDir, { right: "desc" },
+    "legacy slot 22 = reverse migrates to sideDir");
+  legacy22[22] = 1;
+  assert.equal(unpack(legacy22).sideDir, undefined,
+    "legacy slot 22 = natural migrates to no sideDir (no bake over an explicit pick)");
+  // Legacy links with NO order slots at all: a Reverse-default
+  // package's old links baked the package trend (the editor used
+  // to show it unflipped), so unpack bakes { right: "desc" }...
+  assert.deepEqual(unpack(pack(ard).slice(0, 26)).sideDir, { right: "desc" },
+    "slot-less Arduino link bakes the Reverse default");
+  assert.equal(unpack(pack(ch32).slice(0, 26)).sideDir, undefined,
+    "slot-less Natural-default link bakes nothing");
+  // ...and a Reverse-default state WRITTEN by the new codec
+  // carries slot 26 = 0 as the new-semantics marker, so its own
+  // link round-trips to "no flips" instead of baking.
+  const ardPacked = pack(ard);
+  assert.equal(ardPacked.length, 27, "Reverse-default state writes the slot-26 marker");
+  assert.equal(ardPacked[26], 0, "marker value 0 = no flips under the new semantics");
+  assert.equal(unpack(ardPacked).sideDir, undefined, "marker prevents the legacy bake");
+  // sideDir never reaches the chart: byte-identical renders, and
+  // sideOrder (the chart order model, slot 16) is untouched.
   for (const base of [ch32, ard, pi]) {
-    const nat = renderSVG(canonicalizeState({ ...structuredClone(base), rightOrder: "natural" }));
-    const rev = renderSVG(canonicalizeState({ ...structuredClone(base), rightOrder: "reverse" }));
-    assert.equal(nat, rev, base.part + ": chart byte-identical in both orders");
-    assert.equal(canonicalizeState({ ...structuredClone(base), rightOrder: "reverse" }).sideOrder,
-      base.sideOrder, base.part + ": sideOrder untouched by the preference");
+    const plain = renderSVG(canonicalizeState(structuredClone(base)));
+    const desc = renderSVG(canonicalizeState({ ...structuredClone(base),
+      sideDir: { right: "desc", top: "desc" } }));
+    assert.equal(plain, desc, base.part + ": chart byte-identical with sideDir set");
+    assert.equal(canonicalizeState({ ...structuredClone(base),
+      sideDir: { right: "desc" } }).sideOrder, base.sideOrder,
+      base.part + ": sideOrder untouched by sideDir");
   }
   // Editor wiring (source guards; behaviour Playwright-verified):
-  // control on the RIGHT header only, display flip in one place,
-  // drag commit translates displayed -> chart order at the boundary.
-  assert(js.includes('seg.className = "rowPick rightOrderCtl"') &&
-    js.includes('if (item.key === "R")') &&
-    js.includes('state.rightOrder = val;') &&
-    js.includes('b.dataset.rightOrder = val') || js.includes('b.dataset.rightOrder = val'),
-    "order control built on the RIGHT group header");
+  // the toggle header on every named group, the display flip in
+  // one helper, drag commits translating displayed -> chart order.
+  assert(js.includes('lbl.className = "pinSideName"') &&
+    js.includes('btn.className = "pinDirBtn"') &&
+    js.includes('txt.className = "pinDirText"') &&
+    !js.includes("rightOrderCtl"),
+    "toggle header built: fixed-width name cell, SVG toggle, direction text");
   assert(js.includes("function displayGroups()") &&
-    js.includes("function rightDisplayFlipped(chartRightPins)") &&
-    js.includes("R = [...R].reverse();"),
-    "display flip is one helper; commitRowDrag flips the right DOM sequence back to chart order");
-  assert(js.includes("if (g.key === \"R\" && rightDisplayFlipped(g.pins)) items.reverse();"),
-    "buildPins flips the right item sequence whole (gap cards travel with their pins)");
-  assert(css.includes(".pinSideHdr .rightOrderCtl{margin-left:auto}"),
-    "order control sits at the right edge of the group header");
+    js.includes("function sideDisplayFlipped(chartPins, key)") &&
+    js.includes('R = [...R].reverse();') &&
+    js.includes("sideDisplayFlipped(groups.find(g => g.key === key)?.pins, key)"),
+    "display flip is one helper; both drag commits flip DOM sequences back to chart order");
+  assert(js.includes("if (sideDisplayFlipped(g.pins, g.key)) items.reverse();"),
+    "buildPins flips a flipped group's item sequence whole (gap cards travel with their pins)");
+  // Fixed group order (Mingjie's ruling): Left -> Bottom ->
+  // Right -> Top, in the editor groups AND the Orientation readout.
+  assert(js.includes("const GROUP_ORDER = { L: 0, B: 1, R: 2, T: 3 };") &&
+    js.includes('["left", "bottom", "right", "top"].filter(k => eff.has(k))'),
+    "groups and readout share the fixed Left -> Bottom -> Right -> Top order");
+  assert(css.includes(".pinSideHdr .pinSideName{flex:0 0 54px}") &&
+    css.includes(".pinSideHdr .pinDirBtn.on{background:var(--ink)") &&
+    !css.includes("rightOrderCtl"),
+    "toggle column alignment + filled flipped state in CSS");
 });
 
 await test("item B: cross-side pin drag (unequal split via sideOrder, gaps travel with the pin)", () => {
@@ -3953,7 +4011,7 @@ await test("item B: cross-side pin drag (unequal split via sideOrder, gaps trave
   // adopt the drop group, so its gap lands on it in the new side.
   assert(js.includes("let bundle = [drag];") &&
     js.includes("s.dataset.gapFor === drag.dataset.n") &&
-    js.includes("const destFlipped = destGrp === \"R\" &&") &&
+    js.includes("const destFlipped = sideDisplayFlipped(") &&
     js.includes("bundle = destFlipped ? [drag, ...gaps.reverse()] : [...gaps, drag];") &&
     js.includes("for (const el of bundle) el.dataset.group = destGrp;") &&
     js.includes("if (bundle.includes(card)) return;"),
@@ -4415,7 +4473,7 @@ await test("bundle: pins header icons — sort toggle (123 / Sides) + Remap/EP i
   // rightOrder applies only in Sides order: the flip lives in the grouped
   // branch of displayGroups; the Number branch never consults it.
   assert(app.includes("function displayGroups()") &&
-    app.includes('return pinGroups().map(g => g.key !== "R" || !rightDisplayFlipped(g.pins)'),
+    app.includes('return pinGroups().map(g => !sideDisplayFlipped(g.pins, g.key)'),
     "right-side flip is L/R-only");
   // Grips: pin rows and gap cards arm only for L/R rows outside
   // Number mode; the trailing gap renders its inert grip when sorted.

@@ -317,14 +317,27 @@ Rules:
   selection, slot 24 carries the class-default mask — 15 (all
   four) for a square-family four-side package, 6 (left + right)
   otherwise — which decodes back to the `sides` absence.
-- `rightOrder` (optional, top level): `"natural"` or `"reverse"` —
-  the user's order pick for the Pins editor's RIGHT group (Natural
-  = pin numbers ascending top-to-bottom, Reverse = descending).
-  Editor display only: it never changes the chart, the pin data or
-  `sideOrder`. Absent = the package default (Natural for normal
-  packages, Reverse for Image packages and Header packages with
-  odd/even numbering). Share links carry it in codec slot 22
-  (1 = natural, 2 = reverse; omitted when absent).
+- `sideDir` (optional, top level): an object mapping a side name
+  (`"top"`, `"left"`, `"right"`, `"bottom"`) to `"desc"` — the
+  sides whose Pins-editor group the user flipped to read
+  descending. Only flipped sides are listed; absent = every side
+  reads ascending. Editor/readout display only: it never changes
+  the chart, the pin data or `sideOrder`. Share links carry it in
+  codec slot 26 (a bitmask: top 1, left 2, right 4, bottom 8;
+  omitted when no side is flipped — except that a state whose
+  retired-model default was Reverse writes the slot as 0, a
+  new-semantics marker, see below).
+- `rightOrder` (RETIRED, decode-only): `"natural"` or `"reverse"`
+  — the pre-2026-12-24 model's order pick for the editor's RIGHT
+  group, carried in codec slot 22 (1 = natural, 2 = reverse).
+  Loading migrates it losslessly: `"reverse"` becomes
+  `sideDir: { right: "desc" }`, `"natural"` becomes no `sideDir`,
+  and the field itself is dropped. A legacy share link with
+  neither slot 22 nor slot 26 for a package whose retired default
+  was Reverse (Image packages, odd/even headers) decodes with
+  `sideDir: { right: "desc" }` baked in, reproducing the editor
+  order the old site showed for it; JSON files never bake (the
+  file format carries no such default).
 - `gapEnd` (optional, top level): `[{rows, mm} | null, {rows, mm} | null]`
   — the trailing gap at the END of the Left / Right side: a gap
   BELOW the side's last pin (created by Shift+Enter on the side's

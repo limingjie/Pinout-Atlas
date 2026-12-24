@@ -6,7 +6,7 @@
 // compatibility shim is migrateLegacyState(), used once to rescue a
 // pre-cleanup localStorage draft so work in progress is not lost; it
 // is not a file/link format and can be deleted next release.
-import { PACKAGES, DEFAULT_SETS, LEAD_COLORS, PKG_COLORS, MARKING_COLORS, pkgById, epOf, pitchMmOf, pkgPinCount, pinHasContent, gapKFor } from "./data.js";
+import { PACKAGES, DEFAULT_SETS, LEAD_COLORS, PKG_COLORS, MARKING_COLORS, pkgById, epOf, pitchMmOf, pkgPinCount, pinHasContent, gapKFor, defaultRightOrder } from "./data.js";
 import { THEMES } from "./themes.js";
 
 // subtitleGap appended (wire order in codec spacing6 is the first six;
@@ -79,10 +79,34 @@ export const PIN_NUM_STYLES = ["shown", "hidden"];
 export const PIN_NUMS_FROM_SLOT = ["shown", "hidden", "shown", "shown"];
 export const pinNumsOf = v =>
   (v === "hidden" || v === "none" || v === false) ? "hidden" : "shown";
-// Right-side editor order preference (state.rightOrder): see
-// defaultRightOrder/effectiveRightOrder in data.js. Absent = the
-// package default; present only when the user picked an order.
+// Per-side editor direction (state.sideDir, 2026-12-24
+// side-order bundle): { top|left|right|bottom: "desc" } — only
+// flipped sides are stored; absence = every side's Pins list
+// reads ascending. Editor/readout display only: it never reaches
+// the chart renderer. The retired rightOrder pick (the RIGHT
+// group's Natural/Reverse preference, 2026-12-23) is still
+// accepted on read and migrated in canonicalizeState — "reverse"
+// named the old descending RIGHT display, which is exactly
+// sideDir.right under the shared trend rule — but it is never
+// written any more. RIGHT_ORDERS stays as that migration's
+// vocabulary.
 export const RIGHT_ORDERS = ["natural", "reverse"];
+export const SIDE_DIR_KEYS = ["top", "left", "right", "bottom"];
+// The retired rightOrder model's PACKAGE default for a state —
+// migration vocabulary for codec.js (legacy-link bake + the
+// slot-26 new-semantics marker). Mirrors defaultRightOrder in
+// data.js on the signals a canonical state carries: an Image
+// package (pkgCustom type IMG, or a catalogue image package) and
+// odd/even headers defaulted Reverse; everything else Natural.
+export function legacyDefaultOrder(state) {
+  const c = state?.pkgCustom;
+  if (c) {
+    if (c.type === "IMG") return "reverse";
+    if (c.header) return c.header.numbering === "sequential" ? "natural" : "reverse";
+    return "natural";
+  }
+  return defaultRightOrder(pkgById(state?.pkg));
+}
 // Number-field text handling (2026-12-23): ONE tolerant parser for
 // every decimal input in the editor. The old handlers parsed with
 // +value || 0 on every keystroke and the sync functions rewrote the
@@ -201,6 +225,11 @@ export function canonicalizeState(input) {
   };
   if (input.rightOrder != null && !RIGHT_ORDERS.includes(input.rightOrder))
     errs.push('"rightOrder" must be "natural" or "reverse".');
+  if (input.sideDir != null &&
+      (!isObj(input.sideDir) ||
+       Object.entries(input.sideDir).some(([k, v]) =>
+         !SIDE_DIR_KEYS.includes(k) || v !== "desc")))
+    errs.push('"sideDir" must be an object mapping a side ("top", "left", "right", "bottom") to "desc" (flipped sides only).');
   if (input.view != null && !["full", "no-remap"].includes(input.view))
     errs.push('"view" must be "full" or "no-remap".');
 
@@ -770,6 +799,27 @@ export function canonicalizeState(input) {
     }
   }
 
+  // Per-side editor direction (see SIDE_DIR_KEYS above): keep
+  // only well-formed "desc" entries, in canonical side order. An
+  // explicit sideDir wins; otherwise a legacy rightOrder pick
+  // migrates — "reverse" is sideDir.right, "natural" is the
+  // absence — because the editor's trend rule (flip a side's list
+  // iff its band trend disagrees with the desired reading) is the
+  // same formula the retired control used, so the migrated state
+  // shows the identical list. The package DEFAULT is deliberately
+  // not baked here: a JSON file with no pick follows the current
+  // default (ascending everywhere). Legacy share links get their
+  // default baked in codec.js instead, where "legacy" is knowable.
+  let sideDir;
+  if (isObj(input.sideDir)) {
+    const sd = {};
+    for (const k of SIDE_DIR_KEYS)
+      if (input.sideDir[k] === "desc") sd[k] = "desc";
+    if (Object.keys(sd).length) sideDir = sd;
+  }
+  if (!sideDir && input.rightOrder === "reverse")
+    sideDir = { right: "desc" };
+
   const state = {
     part: typeof input.part === "string" ? input.part : "",
     subtitle: str(input.subtitle, "subtitle"),
@@ -786,7 +836,7 @@ export function canonicalizeState(input) {
     showLegend: bool(input.showLegend, "showLegend", true),
     showPinBands: bool(input.showPinBands, "showPinBands", true),
     pinNums: pinNumsOf(input.pinNums),
-    ...(RIGHT_ORDERS.includes(input.rightOrder) ? { rightOrder: input.rightOrder } : {}),
+    ...(sideDir ? { sideDir } : {}),
     ...(sides ? { sides } : {}),
     style, sets, pins, meta, image,
   };
@@ -861,7 +911,7 @@ export function toJsonV1(input) {
     ...(s.sideOrder4 ? { sideOrder4: s.sideOrder4 } : {}),
     ...(s.sides ? { sides: s.sides } : {}),
     ...(s.orient != null ? { orient: s.orient } : {}),
-    ...(s.rightOrder ? { rightOrder: s.rightOrder } : {}),
+    ...(s.sideDir ? { sideDir: s.sideDir } : {}),
     ...(s.gapEnd ? { gapEnd: s.gapEnd } : {}),
     ...(s.image ? { image: s.image } : {}),
   };
@@ -883,7 +933,7 @@ export function fromJsonV1(obj) {
   if (obj.version !== 1)
     fail([`Unsupported Pinout Atlas JSON version ${obj.version}. This version of the site opens version 1.`]);
   unknownKeys(obj, ["format", "version", "meta", "part", "subtitle", "pkg", "pkgCustom",
-    "marking", "logo", "spec", "view", "ep", "display", "style", "sets", "pins", "sideOrder", "sideOrder4", "sides", "orient", "rightOrder", "gapEnd", "image"], "JSON", errs);
+    "marking", "logo", "spec", "view", "ep", "display", "style", "sets", "pins", "sideOrder", "sideOrder4", "sides", "orient", "sideDir", "rightOrder", "gapEnd", "image"], "JSON", errs);
   unknownKeys(obj.display, ["footprint", "legend", "spec", "pinBands", "pinNums", "gndPad", "brand"], "display", errs);
   unknownKeys(obj.style, ["chipW", "chipH", "leadColor", "pkgColor", "markingColor", "silkRot",
     "fonts", "fontSizes", "bold", "italic", "underline", "footPos", "legendPos", "footW", "spacing", "chartTheme"], "style", errs);
@@ -942,6 +992,7 @@ export function fromJsonV1(obj) {
     sideOrder4: obj.sideOrder4 ?? undefined,
     sides: obj.sides ?? undefined,
     orient: obj.orient ?? undefined,
+    sideDir: obj.sideDir ?? undefined,
     rightOrder: obj.rightOrder ?? undefined,
     gapEnd: obj.gapEnd ?? undefined,
     image: obj.image ?? null,

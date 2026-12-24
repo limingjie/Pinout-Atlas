@@ -1209,15 +1209,28 @@ button.tog.autoSw{gap:3px;vertical-align:-5px}
    height"). */
 .pinSideHdr{font-size:11px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;
   color:var(--muted);background:var(--card);
-  height:24px;line-height:1;padding:0 8px;display:flex;align-items:center}
+  height:24px;line-height:1;padding:0 8px;display:flex;align-items:center;gap:6px}
+/* Side name in a fixed-width cell, so the direction toggles of
+   all four groups form one aligned column regardless of name
+   length (2026-12-24 side-order bundle, Mingjie's spec). */
+.pinSideHdr .pinSideName{flex:0 0 54px}
+/* Per-side direction toggle: a 20px button with an inline SVG
+   arrow, immediately beside the side name; a flipped side fills
+   (the .rowPick "on" species: ink fill, white glyph). */
+.pinSideHdr .pinDirBtn{width:20px;height:20px;padding:0;flex:none;
+  border:1px solid var(--line);background:transparent;color:var(--muted);
+  border-radius:5px;display:inline-grid;place-items:center;cursor:pointer}
+.pinSideHdr .pinDirBtn:hover{background:var(--hover);color:var(--ink)}
+.pinSideHdr .pinDirBtn.on{background:var(--ink);color:#fff;border-color:var(--ink)}
+/* The side's actual direction, first -> last pin labels of the
+   displayed order, beside the toggle. */
+.pinSideHdr .pinDirText{flex:none;letter-spacing:0;text-transform:none}
 /* Side-group Add-pin button (Custom parts own their pin list):
-   a quiet square at the header's right edge; when the Right
-   header also carries the order control, the two cluster. */
+   a quiet square at the header's right edge. */
 .pinSideHdr .pinSideAdd{margin-left:auto;width:20px;height:20px;padding:0;
   border:none;background:transparent;color:var(--muted);border-radius:5px;
   display:inline-grid;place-items:center;font-size:14px;line-height:1;cursor:pointer}
 .pinSideHdr .pinSideAdd:hover{background:var(--hover);color:var(--ink)}
-.pinSideHdr .pinSideAdd + .rightOrderCtl{margin-left:6px}
 /* Drop zone under a selected side group that carries no pins:
    same row rhythm as the pin list, muted one-liner. */
 .pinGroupEmpty{font-size:11px;color:var(--muted);padding:7px 8px;
@@ -1428,12 +1441,6 @@ button.tog.autoSw{gap:3px;vertical-align:-5px}
 .blockPopup .popDel{border-color:var(--line)}
 .popDone{background:var(--btn);color:var(--btnInk);border-color:var(--btn);font-weight:600}
 .colorCtl{border-radius:7px}
-/* Right-side order control on the RIGHT Pins group header
-   (2026-12-23, Item A): the existing .rowPick segmented species at
-   the header's right edge; the header box itself stays the fixed
-   24px shared by Left/Right. */
-.pinSideHdr .rightOrderCtl{margin-left:auto}
-.pinSideHdr .rightOrderCtl>button{text-transform:none;letter-spacing:0}
 /* Unified Pins rows (2026-12-23, unify-move bundle): one row
    geometry for every package family. (1) Left inset: pin rows get
    the panel's standard 8px on the left too (the padding was

@@ -696,14 +696,19 @@ export const effGap = (pkg, pin, k = 1) => {
 // Numeric pitch (mm) of an effective package object: pkgOf always
 // exposes pitch as a "N.NN mm" string (catalogue data, custom dims
 // and header pitch alike). Falls back to 2.54 when unparseable.
-// Right-side editor order (2026-12-23, Item A): the Pins editor's
-// RIGHT group can list pins in Natural order (pin numbers ascending
-// top-to-bottom, the same reading direction as LEFT) or Reverse
-// order (descending). The default is package-derived: Natural for
-// normal packages, Reverse for Image packages and for Header
-// packages with odd/even numbering. This is an EDITOR display
-// preference only (state.rightOrder, persisted per part) — it never
-// changes chartSides, pin data or the chart.
+// Right-side editor order (2026-12-23, Item A; RETIRED as a state
+// field by the 2026-12-24 side-order bundle): the Pins editor's
+// RIGHT group could list pins in Natural order (pin numbers
+// ascending top-to-bottom) or Reverse order (descending), with a
+// package-derived default — Natural for normal packages, Reverse
+// for Image packages and for Header packages with odd/even
+// numbering. The per-side direction model (state.sideDir) replaced
+// it: every side reads ascending by default, flipped sides are
+// stored per side. These helpers remain ONLY as migration
+// vocabulary — format.js/codec.js use the package default to
+// migrate legacy rightOrder picks and legacy links (see
+// legacyDefaultOrder in format.js). Nothing in the editor or the
+// renderer reads them any more.
 export const RIGHT_ORDERS = ["natural", "reverse"];
 export function defaultRightOrder(pkg) {
   if (pkg?.img) return "reverse";

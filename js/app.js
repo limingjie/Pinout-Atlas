@@ -1,4 +1,4 @@
-import { PACKAGES, pkgById, epOf, DEFAULT_SETS, blankPart, activePins, pkgPinCount, pinHasContent, gapMM, gapKFor, pitchMmOf, effectiveRightOrder, chartSides, selSidesOf, defaultSidesOf, SIDE_KEYS, orientOf, orientDefault, bodyDimsOf, physicalBands, rotateSides } from "./data.js";
+import { PACKAGES, pkgById, epOf, DEFAULT_SETS, blankPart, activePins, pkgPinCount, pinHasContent, gapMM, gapKFor, pitchMmOf, chartSides, selSidesOf, defaultSidesOf, SIDE_KEYS, orientOf, orientDefault, bodyDimsOf, physicalBands, rotateSides } from "./data.js";
 import { renderSVG, renderPackagePreview, editorSides, editorBands, pkgOf, LEAD_COLORS, PKG_COLORS, MARKING_COLORS } from "./render.js";
 import { encodeState, decodeState } from "./codec.js";
 import { canonicalizeState, jsonV1Text, parseJsonV1, migrateLegacyState, DEFAULT_SPACING, headerPreset, parseNumText, fmtNum, stepNumText, CUSTOM_AUTO_KEYS } from "./format.js";
@@ -473,10 +473,14 @@ function syncSidesRow() {
       (offered && !offered.has(key)) ||
       (pinned && pinned.has(key));
   });
+  // The readout lists the selected sides in the FIXED sequence
+  // Left -> Bottom -> Right -> Top (2026-12-24 side-order
+  // bundle, Mingjie's ruling) — the same order the Pins editor's
+  // groups appear in (sortGroupsFixed).
   $("sideSelText").textContent = o.family === "diamond"
     ? "Left + Right"
     : hdr1 ? `${eff.has("left") ? "Left" : "Right"} only`
-    : SIDE_KEYS.filter(k => eff.has(k)).map(cap).join(" + ");
+    : ["left", "bottom", "right", "top"].filter(k => eff.has(k)).map(cap).join(" + ");
 }
 // Rotation fix (L=W rule): a live body edit that makes a quad
 // part rectangular migrates a stored diamond step DOWN to the
@@ -1742,13 +1746,25 @@ function moveBlock(fromPin, fromRi, fromCi, toPin, toRi, toCi) {
 // (buildPins, caret ArrowUp/Down) must use this, not state order —
 // otherwise Down from the top Pin 0 row clamps and Up jumps to the
 // last pin.
-// Pins grouped by side (unified side model): Left group in chart
-// order, then Right group in chart order (perimeter parts run in
-// reverse number order on the right). Pin numbers travel with pins.
-// Every package groups this way — quad parts included (their pins
-// fan out to the same left/right bands); only pins the sides do
-// not claim (beyond the package count) fall into an ungrouped
-// trailing group.
+// Pins grouped by side (unified side model): each group in chart
+// order (perimeter parts run in reverse number order on the
+// right). Pin numbers travel with pins. Every package groups this
+// way — quad parts included (their pins fan out to the same
+// left/right bands); only pins the sides do not claim (beyond
+// the package count) fall into an ungrouped trailing group.
+// Fixed group order (2026-12-24 side-order bundle, Mingjie's
+// ruling): the named groups always appear Left -> Bottom ->
+// Right -> Top, showing only the sides the part actually has in
+// its effective selection — the Orientation readout lists the
+// sides in the same fixed sequence. (The prototype's
+// pin-journey order — groups sorted by their smallest pin
+// number — was superseded by this ruling before it ever
+// shipped; see decisions.md.)
+const GROUP_ORDER = { L: 0, B: 1, R: 2, T: 3 };
+function sortGroupsFixed(groups) {
+  groups.sort((a, b) => GROUP_ORDER[a.key] - GROUP_ORDER[b.key]);
+  return groups;
+}
 function pinGroups() {
   const numbered = state.pins.filter(p => p.n !== 0);
   // Parts on the four-band path (a side selection other than
@@ -1775,12 +1791,12 @@ function pinGroups() {
           ? state.sides[0] : "right"])
       : selSidesOf(state, pkg);
     const keyOf = { top: "T", left: "L", right: "R", bottom: "B" };
-    const groups = [{ name: "Top", key: "T", pins: once(bands.top) },
+    const groups = sortGroupsFixed([{ name: "Top", key: "T", pins: once(bands.top) },
                     { name: "Left", key: "L", pins: once(bands.left) },
                     { name: "Right", key: "R", pins: once(bands.right) },
                     { name: "Bottom", key: "B", pins: once(bands.bottom) }]
       .filter(g => g.pins.length || (assignmentEditable() &&
-        sel.has(SIDE_KEYS.find(k => keyOf[k] === g.key))));
+        sel.has(SIDE_KEYS.find(k => keyOf[k] === g.key)))));
     const extra = numbered.filter(p => !seen.has(p));
     if (extra.length) groups.push({ name: null, key: "X", pins: extra });
     return groups;
@@ -1792,8 +1808,8 @@ function pinGroups() {
   // Null slots (a 1-row header's empty left column) are not pins.
   const seen = new Set();
   const once = pins => pins.filter(p => p && !seen.has(p) && seen.add(p));
-  const groups = [{ name: "Left", key: "L", pins: once(sides.left) },
-                  { name: "Right", key: "R", pins: once(sides.right) }];
+  const groups = sortGroupsFixed([{ name: "Left", key: "L", pins: once(sides.left) },
+                  { name: "Right", key: "R", pins: once(sides.right) }]);
   const extra = numbered.filter(p => !seen.has(p));
   if (extra.length) groups.push({ name: null, key: "X", pins: extra });
   return groups;
@@ -1802,34 +1818,41 @@ function displayPins() {
   return [...state.pins.filter(p => p.n === 0),
           ...displayGroups().flatMap(g => g.pins)];
 }
-// Right-side order control (2026-12-23, Item A): the RIGHT group's
-// editor list order is a DISPLAY preference (state.rightOrder,
-// persisted per part in JSON + codec slot 22 — deliberately NOT
-// slot 16 sideOrder, which is the chart side order written by row
-// drags and read by the renderer). Effective order = the user's
-// pick, else the package default (Natural for normal packages,
-// Reverse for Image packages and odd/even headers — see
-// defaultRightOrder in data.js). pinGroups() above stays in CHART
-// order and remains the internal model for gaps/drag commits;
-// displayGroups() is the one place the right list is flipped for
-// display: the chart pins are flipped exactly when their numeric
-// trend disagrees with the desired reading direction, so a
-// monotonic right side reads ascending in Natural and descending
-// in Reverse, and a user-dragged (non-monotonic) chart order is
-// shown either as-is or flipped whole. Re-sorting the view never
-// rewrites state.pins, state.sideOrder or the chart.
-const rightOrderEff = () => effectiveRightOrder(pkgOf(state), state.rightOrder);
-function rightDisplayFlipped(chartRightPins) {
-  if (!chartRightPins || chartRightPins.length < 2) return false;
-  const ascTrend = chartRightPins[0].n < chartRightPins[chartRightPins.length - 1].n;
-  return ascTrend !== (rightOrderEff() === "natural");
+// Per-side editor direction (2026-12-24 side-order bundle,
+// Mingjie's rule): EVERY side group's list reads ASCENDING by
+// default; the user can flip any one side to descending with the
+// arrow toggle on its group header. The picks live in
+// state.sideDir ({ side: "desc" } — flipped sides only),
+// persisted per part in JSON + codec slot 26 — deliberately NOT
+// slot 16 sideOrder, which is the chart side order written by
+// row drags and read by the renderer. This replaces the retired
+// rightOrder control (2026-12-23 Item A: a Natural/Reverse
+// segment on the Right header, with package-derived defaults);
+// legacy picks and links migrate in format.js/codec.js, and the
+// trend formula below is the same one the old control used, so a
+// migrated state shows the identical list. pinGroups() above
+// stays in CHART order and remains the internal model for
+// gaps/drag commits; displayGroups() is the one place a side's
+// list is flipped for display: the chart pins are flipped
+// exactly when their numeric trend disagrees with the desired
+// reading direction, so a monotonic side reads ascending (or
+// descending, when flipped) and a user-dragged (non-monotonic)
+// chart order is shown either as-is or flipped whole.
+// Re-sorting the view never rewrites state.pins, state.sideOrder
+// or the chart — sideDir never reaches the renderer.
+const SIDE_OF_KEY = { T: "top", L: "left", R: "right", B: "bottom" };
+const sideFlipped = key => state.sideDir?.[SIDE_OF_KEY[key]] === "desc";
+function sideDisplayFlipped(chartPins, key) {
+  if (!SIDE_OF_KEY[key] || !chartPins || chartPins.length < 2) return false;
+  const ascTrend = chartPins[0].n < chartPins[chartPins.length - 1].n;
+  return ascTrend === sideFlipped(key);
 }
 // Pin list order (2026-12-23, Mingjie's 2-mode ruling): ONE toggle
 // button in the Pins header switches between TWO orders. "lr"
 // (default) is the grouped band view exactly as drawn today — each
 // side's band sequence read top to down (a quad part's Left reads
 // 22–28 then 1–7; a DIP's right side stays mirrored), with the
-// rightOrder Natural/Reverse preference applying in this mode only.
+// per-side direction picks (state.sideDir) applying in this mode only.
 // "number" is ONE ungrouped list, pins ascending 1→N top to down.
 // The mode is a viewer preference (localStorage pinSort, the same
 // pattern as openSection / panelW): never part of the part's state,
@@ -1844,7 +1867,7 @@ function displayGroups() {
     const all = pinGroups().flatMap(g => g.pins);
     return [{ name: null, key: "N", pins: all.sort((a, b) => a.n - b.n) }];
   }
-  return pinGroups().map(g => g.key !== "R" || !rightDisplayFlipped(g.pins)
+  return pinGroups().map(g => !sideDisplayFlipped(g.pins, g.key)
     ? g : { ...g, pins: [...g.pins].reverse() });
 }
 // Row drag: EVERY grouped pin row on EVERY package type carries
@@ -2064,11 +2087,11 @@ function commitBandDrag(wrap) {
       : { n: +c.dataset.n });
   const byN = n => state.pins.find(p => p.n === n);
   const groups = pinGroups();
-  const flipped = rightDisplayFlipped(groups.find(g => g.key === "R")?.pins);
   const seqs = {};
   for (const [key, name] of [["T", "top"], ["L", "left"], ["R", "right"], ["B", "bottom"]]) {
     let items = itemsOf(key);
-    if (key === "R" && flipped) items = [...items].reverse();
+    if (sideDisplayFlipped(groups.find(g => g.key === key)?.pins, key))
+      items = [...items].reverse();
     const pkg = pkgOf(state);
     const builtInOf = p => pkg?.pkgGap?.[p.n] || 0;
     const settings = new Map();
@@ -2130,13 +2153,15 @@ function commitRowDrag(wrap) {
       : { n: +c.dataset.n });
   let L = itemsOf("L"), R = itemsOf("R");
   if (!L.length && !R.length) return;
-  // The DOM is in DISPLAY order (displayGroups): when the right
+  // The DOM is in DISPLAY order (displayGroups): when a side's
   // list is flipped for display, the drop positions were measured
-  // in displayed order, so flip the right item sequence back to
+  // in displayed order, so flip that side's item sequence back to
   // chart order before the chart-order commit below runs — one
   // translation at the boundary, the rest of the commit (gaps,
   // sideOrder, state.pins split) is unchanged and unified.
-  if (rightDisplayFlipped(pinGroups().find(g => g.key === "R")?.pins))
+  if (sideDisplayFlipped(pinGroups().find(g => g.key === "L")?.pins, "L"))
+    L = [...L].reverse();
+  if (sideDisplayFlipped(pinGroups().find(g => g.key === "R")?.pins, "R"))
     R = [...R].reverse();
   const byN = n => state.pins.find(p => p.n === n);
   // Gaps first, as SEQUENCES (gapSeqOf): each gap card transports
@@ -2327,8 +2352,8 @@ function dragBundleFor(drag, destGrp) {
            s.dataset.gapFor === drag.dataset.n) {
       gaps.push(s); s = s.nextElementSibling; }
     gaps.sort((a, b) => (+a.dataset.gapIdx || 0) - (+b.dataset.gapIdx || 0));
-    const destFlipped = destGrp === "R" &&
-      rightDisplayFlipped(pinGroups().find(g => g.key === "R")?.pins);
+    const destFlipped = sideDisplayFlipped(
+      pinGroups().find(g => g.key === destGrp)?.pins, destGrp);
     bundle = destFlipped ? [drag, ...gaps.reverse()] : [...gaps, drag];
   }
   return bundle;
@@ -2616,17 +2641,18 @@ function buildPins() {
   const badgeReserve = Math.max(0, ...activePins(state).flatMap(p =>
     p.rows.map(r => r.filter(b => b.badge || b.badgeSpacer).length)));
   // Build order: Pin 0 first (no header), then side groups with
-  // quiet Left / Right headers, gap row directly above its pin.
+  // quiet headers (fixed Left -> Bottom -> Right -> Top order),
+  // gap row directly above its pin.
   const orderedItems = [];
   for (const pin of state.pins.filter(p => p.n === 0))
     orderedItems.push({ pin, key: "0" });
   // Per group, items are built in CHART order first (one gap item
   // per gap-sequence entry, directly before its pin; the trailing
-  // gap last), then the RIGHT group's item sequence is flipped
-  // whole when its display is flipped — gap cards travel with
-  // their pins (a gap stays adjacent to its pin, on the chart side
-  // of it in displayed sequence) and the trailing gap lands at the
-  // displayed start of a flipped right group, which is its chart
+  // gap last), then a group's item sequence is flipped whole when
+  // its display is flipped (sideDisplayFlipped) — gap cards travel
+  // with their pins (a gap stays adjacent to its pin, on the chart
+  // side of it in displayed sequence) and the trailing gap lands at
+  // the displayed start of a flipped group, which is its chart
   // end. One unified row/gap path for both orders.
   // Number order (pinSort): the groups merge into ONE list sorted
   // ascending by pin number — no side headers; per-side trailing
@@ -2637,7 +2663,7 @@ function buildPins() {
          pins: pinGroups().flatMap(g => g.pins).sort((a, b) => a.n - b.n) }]
     : pinGroups();
   for (const g of viewGroups) {
-    if (g.name) orderedItems.push({ hdr: g.name, key: g.key });
+    if (g.name) orderedItems.push({ hdr: g.name, key: g.key, pins: g.pins });
     const items = [];
     for (const pin of g.pins) {
       if (pin.n !== 0)
@@ -2651,7 +2677,7 @@ function buildPins() {
       if (gapEndOf("R")) items.push({ trail: "R" });
     } else if ((g.key === "L" || g.key === "R") && gapEndOf(g.key))
       items.push({ trail: g.key });
-    if (g.key === "R" && rightDisplayFlipped(g.pins)) items.reverse();
+    if (sideDisplayFlipped(g.pins, g.key)) items.reverse();
     orderedItems.push(...items);
     // A selected side with nothing in it still gets a presence:
     // a drop zone under its header, so a pin can be dragged or
@@ -2682,8 +2708,54 @@ function buildPins() {
     if (item.hdr) {
       const h = document.createElement("div");
       h.className = "pinSideHdr";
-      const lbl = document.createElement("span"); lbl.textContent = item.hdr;
+      // Header layout (2026-12-24 side-order bundle, Mingjie's
+      // spec): [side name | SVG direction toggle | direction
+      // text] — the name sits in a fixed-width cell so the four
+      // toggles form one aligned column, and the toggle sits
+      // beside the name, never floated to the header's right edge.
+      const lbl = document.createElement("span");
+      lbl.className = "pinSideName"; lbl.textContent = item.hdr;
       h.appendChild(lbl);
+      if (item.pins && item.pins.length >= 2) {
+        // Per-side direction toggle: the arrow points the way
+        // the displayed list's numbers run along that side on
+        // the chart (the list travels toward the side's axis end
+        // — bottom for Left/Right, right for Top/Bottom — unless
+        // the display is flipped, when it runs the other way);
+        // on a quad the four arrows trace the numbering around
+        // the part (Bottom →, Right ↑, Top ←, Left ↓). The text
+        // beside it shows the side's actual direction as the
+        // first -> last pin labels of the displayed order.
+        // Clicking flips THIS side only (state.sideDir) and
+        // rebuilds the list — pin data and the chart are
+        // untouched (render is byte-identical). A group with
+        // fewer than 2 pins has no direction to show: name only.
+        const flippedNow = sideDisplayFlipped(item.pins, item.key);
+        const shown = flippedNow ? [...item.pins].reverse() : item.pins;
+        const range = `${dispOf(shown[0])} → ${dispOf(shown[shown.length - 1])}`;
+        const vertical = item.key === "L" || item.key === "R";
+        const deg = vertical ? (flippedNow ? 180 : 0) : (flippedNow ? 90 : 270);
+        const btn = document.createElement("button"); btn.type = "button";
+        btn.className = "pinDirBtn" + (sideFlipped(item.key) ? " on" : "");
+        btn.setAttribute("aria-pressed", String(sideFlipped(item.key)));
+        btn.setAttribute("aria-label",
+          `${item.hdr} pins read ${range} — tap to reverse this side only`);
+        btn.dataset.tip =
+          `${item.hdr} pins read ${range} — tap to reverse this side only`;
+        btn.innerHTML = `<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><g transform="rotate(${deg} 12 12)"><path d="M12 4v14"/><path d="m6 13 6 6 6-6"/></g></svg>`;
+        btn.addEventListener("click", () => {
+          const sd = { ...(state.sideDir || {}) };
+          const side = SIDE_OF_KEY[item.key];
+          if (sd[side] === "desc") delete sd[side]; else sd[side] = "desc";
+          if (Object.keys(sd).length) state.sideDir = sd;
+          else delete state.sideDir;
+          buildPins(); render();
+        });
+        h.appendChild(btn);
+        const txt = document.createElement("span");
+        txt.className = "pinDirText"; txt.textContent = range;
+        h.appendChild(txt);
+      }
       if (assignmentEditable()) {
         // Editable parts (assignmentEditable: image packages
         // from any origin, the user's own Custom parts) own
@@ -2696,33 +2768,6 @@ function buildPins() {
         add.dataset.tip = `Add a pin to the ${item.hdr} side`;
         add.addEventListener("click", () => addPinToSide(item.key));
         h.appendChild(add);
-      }
-      if (item.key === "R") {
-        // Right-side order control: Natural / Reverse segmented
-        // buttons (the existing .rowPick species) on the RIGHT
-        // group header. Picking one only persists the preference
-        // (state.rightOrder) and rebuilds the list — pin data and
-        // the chart are untouched (render is byte-identical).
-        const seg = document.createElement("span");
-        seg.className = "rowPick rightOrderCtl";
-        seg.setAttribute("role", "group");
-        seg.setAttribute("aria-label", "Right side order");
-        for (const [val, label] of [["natural", "Natural"], ["reverse", "Reverse"]]) {
-          const b = document.createElement("button"); b.type = "button";
-          b.textContent = label; b.dataset.rightOrder = val;
-          b.classList.toggle("on", rightOrderEff() === val);
-          b.setAttribute("aria-pressed", String(rightOrderEff() === val));
-          b.dataset.tip = val === "natural"
-            ? "Right pins ascending top to bottom"
-            : "Right pins descending top to bottom";
-          b.addEventListener("click", () => {
-            if (state.rightOrder === val) return;
-            state.rightOrder = val;
-            buildPins(); render();
-          });
-          seg.appendChild(b);
-        }
-        h.appendChild(seg);
       }
       wrap.appendChild(h); continue;
     }
@@ -4574,7 +4619,7 @@ $("copyReadOnly").addEventListener("click", copyReadOnlyLink);
     Package: "<b>Package</b> — type + package, preview, then Lead / Package / Marking colors (Marking Auto = white, black on White). The Orientation row shows for every package: the LRTB selector chooses which chart sides carry bands and the degree list turns the part (headers have no orientation, so no degree list). On a defined IC package or connector, which pin sits on which side is the package's own and fixed; on an Image package — library boards included — and on your own Custom parts, the assignment starts from the package data and is yours to change in Pins. Custom = your own Pins / Body sizes in mm; the title-bar Auto button resets every custom field to its derived value. The Image type: Length / Width are the board's real size in mm and Pitch (mm) defines the pin row height — one scale for the rows and the image area — while Lead / Span are greyed out (an image area has no leads) and the body is Transparent unless you pick a colour (the photo is the body). Pin Header / Socket: the top row squeezes Type / Kind / Package into one row; the only size fields are Pitch and Lead Size (a named variant) or [1 | 2] × [N], Pitch and Lead Size (Custom), with Numbering under Pins — strip, post and socket sizes derive from the pitch, the pin 1 marker is always shown, and headers have no marking. Exposed pad is toggled in Pins (EP).",
     "Image Overlay": "<b>Image Overlay</b> — an image on the part; there is no mode to pick: on an IC package it is an overlay clipped inside the body (transparent artwork — own marking / internal structure); on the Image package type it fills the area defined by Length × Width (mm, scaled by the pitch) in the Package section. Fit = on an IC package, largest size inside the body keeping the ratio; on the Image type, the image height fills the area height exactly (width follows the ratio), so a board photo cropped to the board outline aligns at the entered Length × Width and Pitch. Stretch = fill both axes, Custom = your Scale % (X), Stretch Y % and Move X/Y in pt (math coordinates: +X right, +Y up; steppers ±1, Shift+arrow ±10, drag/wheel on the chart for coarse moves — dragging switches to Custom, which starts from the current Fit/Stretch geometry with Move at 0). At a diagonal Rotate angle, Fit shrinks the image by the exact factor that keeps its rotated outline inside the body/area. Opacity is a percent slider with the same control set as Scale and Stretch Y. The title-bar buttons mirror the image (Flip X / Flip Y, highlighted when on); the Centre button in the Move row centres it (Move back to 0, keeping Scale/Stretch). The − / + buttons at the ends of the Scale, Stretch Y and Opacity sliders step by 1%. Pin gaps in the Pins section line the rows up with a board photo's contacts.",
     "Function Sets": "<b>Function Sets</b> — colour groups you define; legend is built from sets actually used. Click centre to edit, drag to reorder legend, left ⧉ duplicate, right × remove. A set in use shows a plain lock and cannot be removed until its blocks are gone; the broom in the title bar cleans up all unused sets at once (asks first).",
-    Pins: "<b>Pins</b> — one row per pin, blocks in definition order.<br>Centre click edit · drag move · left ⧉ duplicate · right × remove.<br>Click empty row for cursor · Space = spacer · type = new function.<br>+ add block · ↵ new row (× joins next row) · double-click empty space to add.<br>Badge ears duplicate/remove. Greyed pins exceed the package or have EP off; data is kept.<br>The number cell is the pin's display number — type any text (≤3 chars, empty = unnumbered); duplicates are flagged, not blocked. Pins are grouped by side (Top / Left / Right / Bottom) in chart order, mirroring Orientation in Package — the groups are exactly the sides the part has; on an Image package or your own Custom part, a selected side with no pins yet also shows, as a drop zone. In the + add-block popup, the Gap type (after Newline) adds a gap below that pin's row — it lands on the next pin in the side (a normal row holding Rows + mm settings; cumulative down its side) to line blocks up with a photo's contacts. Shift+Enter on a pin row adds a gap below it too — on the last row of a side it adds a trailing gap at that side's end. Drag a row by its ⠿ grip to reorder within its side. On an Image package or your own Custom part you can also drag a pin row into another side group to move the pin to that side, add a pin with the + in a side header, and remove one with the × at a row's right edge; on a defined IC package or connector the assignment is fixed, so rows stay in their side. The RIGHT group header carries the right side's order control: Natural lists its pins ascending top to bottom, Reverse descending; the default is Natural for normal packages and Reverse for Image packages and odd/even headers, and your pick is saved with the part. It changes only the editor list order — the chart and the pin data never move.",
+    Pins: "<b>Pins</b> — one row per pin, blocks in definition order.<br>Centre click edit · drag move · left ⧉ duplicate · right × remove.<br>Click empty row for cursor · Space = spacer · type = new function.<br>+ add block · ↵ new row (× joins next row) · double-click empty space to add.<br>Badge ears duplicate/remove. Greyed pins exceed the package or have EP off; data is kept.<br>The number cell is the pin's display number — type any text (≤3 chars, empty = unnumbered); duplicates are flagged, not blocked. Pins are grouped by side in chart order, mirroring Orientation in Package — groups appear in a fixed order (Left, Bottom, Right, Top) and are exactly the sides the part has; on an Image package or your own Custom part, a selected side with no pins yet also shows, as a drop zone. In the + add-block popup, the Gap type (after Newline) adds a gap below that pin's row — it lands on the next pin in the side (a normal row holding Rows + mm settings; cumulative down its side) to line blocks up with a photo's contacts. Shift+Enter on a pin row adds a gap below it too — on the last row of a side it adds a trailing gap at that side's end. Drag a row by its ⠿ grip to reorder within its side. On an Image package or your own Custom part you can also drag a pin row into another side group to move the pin to that side, add a pin with the + in a side header, and remove one with the × at a row's right edge; on a defined IC package or connector the assignment is fixed, so rows stay in their side. Every group header carries a direction toggle beside the side name: the arrow shows the way the list's numbers run along that side on the chart, and the text beside it gives the side's first → last pin numbers — tap it to reverse that side only. Every side reads ascending until you flip it, and your flips are saved with the part. It changes only the editor list order — the chart and the pin data never move.",
     Display: "<b>Display</b> — chart theme, Package Width, fonts (B/I/U), Block Dimension. Layout diagram = chart areas in pt: margins and gaps are the small number boxes, switches show/hide Package, Legend, Spec, Pin Bands and Pin Numbers, ⇤/⇥ move Package and Legend/Spec. Pin Numbers is one switch for every package: on, each number sits on the lead where the package has leads, and in a circle with a leader line where it has none (perimeter pads, connectors, images); off, no numbers anywhere and the space goes to the function blocks. Brand sits in the title row.",
     Share: "<b>Share</b> — the link is the file; nothing is stored on a server. Editor link opens editable, read-only link opens distraction-free. JSON reopens with Import (nav bar) or drag-drop. With an IC image, a downscaled copy rides in the link while the whole link stays under 16,000 characters (Auto picks the largest that fits); when it cannot fit, a warning shows and the link goes out without the image — the JSON always keeps the full image. Verify against the datasheet.",
   };

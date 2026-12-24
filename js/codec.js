@@ -28,12 +28,30 @@
 // PIN_NUMS_FROM_SLOT — 0/2/3 -> "shown", 1 -> "hidden" — so old
 // links keep the visual result they had, and new links only ever
 // write 1 (hidden).
-// Slot 22 (appended 2026-12-23 right-side order control, omitted
-// when absent so default links stay byte-identical): rightOrder
-// index — 1 natural, 2 reverse. This is the editor-only display
-// preference for the RIGHT Pins group (state.rightOrder); it is
-// NOT slot 16 sideOrder, which records the chart side order from
-// row drags and drives the renderer.
+// Slot 22 (appended 2026-12-23 right-side order control;
+// DECODE-ONLY since the 2026-12-24 side-order bundle): rightOrder
+// index — 1 natural, 2 reverse, the retired editor-only display
+// preference for the RIGHT Pins group. unpack passes it through
+// canonicalizeState, which migrates it to state.sideDir (reverse
+// -> { right: "desc" }); pack never writes it any more. It was
+// never slot 16 sideOrder, which records the chart side order
+// from row drags and drives the renderer.
+// Slot 26 (appended 2026-12-24 side-order bundle, omitted when
+// nothing is flipped and no marker is owed): per-side editor
+// direction (state.sideDir) as a bitmask — top 1, left 2,
+// right 4, bottom 8; a set bit means that side's Pins list reads
+// descending. Editor/readout display only; the renderer never
+// reads it. A state whose package default was Reverse in the
+// retired model (Image packages, odd/even headers) writes slot
+// 26 = 0 even when nothing is flipped — a new-semantics marker,
+// so a link created after the change is never mistaken for a
+// legacy one (a legacy link for such a package, carrying neither
+// slot 22 nor slot 26, bakes the old descending default on
+// decode; see unpack). When slot 26 forces slots 24/25 to
+// exist, they are padded with the class defaults (mask 6, or 15
+// for a square-family quad; the class-default orientation
+// step) — padding slot 25 with 0 would decode a non-quad part
+// as rotated to 0°.
 // Slot 23 (appended 2026-12-23 four-side design v2, omitted when
 // absent): sideOrder4, the Pins editor's band order under a
 // non-{L,R} side selection, as positional [top, left, right,
@@ -100,7 +118,7 @@
 // DEFAULT_SETS order, package ids, color names and custom-package
 // type order are frozen wire vocabulary — append only (see data.js).
 import { DEFAULT_SETS } from "./data.js";
-import { canonicalizeState, DEFAULT_SPACING, STYLE_DEFAULTS, LINK_SPACING_KEYS, CUSTOM_PKG_TYPES, CUSTOM_AUTO_KEYS, PIN_NUM_STYLES, PIN_NUMS_FROM_SLOT, isQuadPkg } from "./format.js";
+import { canonicalizeState, DEFAULT_SPACING, STYLE_DEFAULTS, LINK_SPACING_KEYS, CUSTOM_PKG_TYPES, CUSTOM_AUTO_KEYS, PIN_NUM_STYLES, PIN_NUMS_FROM_SLOT, isQuadPkg, legacyDefaultOrder, SIDE_DIR_KEYS } from "./format.js";
 import { THEMES } from "./themes.js";
 
 const b64url = buf => {
@@ -268,12 +286,12 @@ export function pack(input) {
     while (tuple.length < 21) tuple.push(tuple.length === 12 ? "" : 0);
     tuple.push(PIN_NUM_STYLES.indexOf(state.pinNums));
   }
-  // Slot 22: right-side editor order (omitted when the user never
-  // picked one — the package default then applies on decode).
-  if (state.rightOrder) {
-    while (tuple.length < 22) tuple.push(tuple.length === 12 ? "" : 0);
-    tuple.push(state.rightOrder === "reverse" ? 2 : 1);
-  }
+  // Slot 22 is decode-only legacy now (see header): the retired
+  // rightOrder pick is never written — per-side direction rides
+  // in slot 26 below. Nothing to emit here; the slot stays 0 in
+  // any tuple long enough to reach it, which unpack reads as
+  // "absent", exactly as the slot-23/24 writers have always
+  // zero-padded it.
   // Slot 23: four-band editor override (sideOrder4) as positional
   // [top, left, right, bottom] pin-number arrays. Appended last,
   // so every link written before this slot existed decodes
@@ -310,6 +328,25 @@ export function pack(input) {
         ? 15 : 6);
     tuple.push(state.orient);
   }
+  // Slot 26: per-side editor direction bitmask (see header).
+  // Written when any side is flipped, and as a 0 marker for a
+  // state whose package default was Reverse in the retired
+  // model — such a package's unflipped link must not be read
+  // back as a legacy link (which would bake the old descending
+  // default). Slots 24/25, when forced to exist, are padded
+  // with the class defaults exactly as the slot-25 writer pads
+  // slot 24.
+  const sdMask = state.sideDir
+    ? SIDE_DIR_KEYS.reduce((m, k, i) =>
+        m | (state.sideDir[k] === "desc" ? 1 << i : 0), 0) : 0;
+  if (sdMask || legacyDefaultOrder(state) === "reverse") {
+    while (tuple.length < 24) tuple.push(tuple.length === 12 ? "" : 0);
+    if (tuple.length === 24)
+      tuple.push(isQuadPkg(state.pkg, state.pkgCustom) ? 15 : 6);
+    if (tuple.length === 25)
+      tuple.push(isQuadPkg(state.pkg, state.pkgCustom) ? 0 : 1);
+    tuple.push(sdMask);
+  }
   return tuple;
 }
 
@@ -317,14 +354,22 @@ const bad = msg => { throw new Error(`This share link is damaged or uses unsuppo
 const isNum = v => typeof v === "number" && Number.isFinite(v);
 
 export function unpack(a) {
-  if (!Array.isArray(a) || a.length < 11 || a.length > 26) bad("tuple length");
-  const [part, pkg, marking, logo, spec, view, style, flags, setsRaw, pkgCustomRaw, pinsRaw, pinNumbers, subtitle, imageRaw, pinExtras, imageExt, sideOrderRaw, gapSetRaw, gapEndRaw, gapListRaw, gapMmRaw, pinNumsRaw, rightOrderRaw, sideOrder4Raw, sidesRaw, orientRaw] = a;
+  if (!Array.isArray(a) || a.length < 11 || a.length > 27) bad("tuple length");
+  const [part, pkg, marking, logo, spec, view, style, flags, setsRaw, pkgCustomRaw, pinsRaw, pinNumbers, subtitle, imageRaw, pinExtras, imageExt, sideOrderRaw, gapSetRaw, gapEndRaw, gapListRaw, gapMmRaw, pinNumsRaw, rightOrderRaw, sideOrder4Raw, sidesRaw, orientRaw, sideDirRaw] = a;
   if (pinNumsRaw != null && ![0, 1, 2, 3].includes(pinNumsRaw)) bad("pin number style");
   // Slot 22 may be 0 in a slot-23/24 link: the writers zero-pad up
   // to their slot when no rightOrder was stored. Old links never
   // carry 0 here (slot 22 was only ever written with 1/2), so
   // reading 0 as "absent" changes no old link's meaning.
   if (rightOrderRaw != null && rightOrderRaw !== 0 && ![1, 2].includes(rightOrderRaw)) bad("right order");
+  // Slot 26: per-side direction bitmask; 0 is the new-semantics
+  // marker (present, nothing flipped) — distinct from absent.
+  if (sideDirRaw != null && (!Number.isInteger(sideDirRaw) ||
+      sideDirRaw < 0 || sideDirRaw > 15)) bad("side direction");
+  const sideDirFromSlot = sideDirRaw
+    ? Object.fromEntries(SIDE_DIR_KEYS.filter((_, i) => sideDirRaw & (1 << i))
+        .map(k => [k, "desc"]))
+    : undefined;
   if (sidesRaw != null && (!Number.isInteger(sidesRaw) || sidesRaw < 1 || sidesRaw > 15))
     bad("side selection");
   if (orientRaw != null && (!Number.isInteger(orientRaw) || orientRaw < 0 || orientRaw > 7))
@@ -625,7 +670,7 @@ export function unpack(a) {
   } else if (imgLink || imgPt.ptX || imgPt.ptY || imgDims.iw) bad("image extension without image");
   const maskObj = m => ({ title: !!(m & 1), subtitle: !!(m & 2),
     block: !!(m & 4), spec: !!(m & 8), silk: !!(m & 16) });
-  return canonicalizeState({
+  const out = canonicalizeState({
     part, subtitle: subtitle || "", pkg, marking, logo, spec, view: view ? "no-remap" : "full",
     style: { chipW: chipW || STYLE_DEFAULTS.chipW, chipH: chipH || STYLE_DEFAULTS.chipH,
       leadColor: leadColor || STYLE_DEFAULTS.leadColor, pkgColor: pkgColor || STYLE_DEFAULTS.pkgColor,
@@ -654,9 +699,24 @@ export function unpack(a) {
     ep: !!(flags & 16), // bit 32 (old hideBrand) ignored: brand always on
     pinNums: PIN_NUMS_FROM_SLOT[pinNumsRaw || 0],
     rightOrder: rightOrderRaw ? ["natural", "reverse"][rightOrderRaw - 1] : undefined,
+    sideDir: sideDirFromSlot,
     sets, pkgCustom, pins, image, sideOrder, sideOrder4, sides,
     orient: orientRaw ?? undefined, gapEnd,
   });
+  // Legacy link (no slot 26) with NO explicit slot 22, for a
+  // package whose retired-model default was Reverse (Image
+  // packages, odd/even headers): the old site opened such a
+  // link with the RIGHT group descending, so bake that side —
+  // the link opens with the editor order it was created with.
+  // An explicit slot 22 was already migrated by
+  // canonicalizeState above, and a current link for such a
+  // package always carries the slot-26 marker, so neither
+  // reaches this branch. (JSON files deliberately never bake:
+  // canonicalizeState alone handles them.)
+  if (sideDirRaw == null && !rightOrderRaw && !out.sideDir &&
+      legacyDefaultOrder(out) === "reverse")
+    out.sideDir = { right: "desc" };
+  return out;
 }
 
 export async function encodeState(state) {
