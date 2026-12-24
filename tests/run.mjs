@@ -2093,8 +2093,10 @@ await test("bundle: Image package type + built-in gaps surface in the editor", (
     js.includes("IMG:{bodyW:50,bodyL:70,span:50"), "Image type plumbing (branch, variants, maps, auto family)");
   assert(rend.includes('const isImg = state.pkg === "Custom" && state.pkgCustom?.type === "IMG"') &&
     rend.includes("const imgK = isImg ? (LINE_H + 16) / Math.max(state.pkgCustom.pitch") &&
-    rend.includes("let pkgW = isImg ? state.pkgCustom.bodyW * imgK") &&
+    rend.includes("let pkgW = isImg ? (imgOdd ? state.pkgCustom.bodyL : state.pkgCustom.bodyW) * imgK") &&
+    rend.includes("const imgAreaH = isImg") &&
     rend.includes("imageEl(img, pkgX, pkgTop, pkgW, areaH, true)") &&
+    rend.includes("rotate(${90 * ORIENT.k}") &&
     rend.includes("pkg.img") && !rend.includes("data-image-missing"),
     "IMG render: one mm scale (k = pair pitch / pitch), area = Width x k by Length x k, image inside it, leads hidden (pkg.img), no missing placeholder");
   assert(html.includes('id="imgCentreBtn"') &&
@@ -3084,16 +3086,22 @@ await test("bundle: pin numbers — one toggle, placement follows the edge's lea
     for (const [raw, want] of [[0, "shown"], [1, "hidden"], [2, "shown"], [3, "shown"]]) {
       const t = structuredClone(base); t[21] = raw;
       assert.equal(unpack(t).pinNums, want, "slot 21 legacy index " + raw + " -> " + want); } }
-  // On-lead (DIP, L/R bands): the number sits on the stub; hidden
-  // drops the glyph and changes NOTHING else (the number never
-  // took extra space on a lead).
+  // On-lead (DIP, L/R bands): the number sits on the stub. Hidden
+  // drops the glyph AND the leads and reclaims the slot — 62
+  // (76 - 14) per side — exactly like the T/B path below (the
+  // no-number-no-lead ruling, 2026-12-24; before it, hidden on
+  // the L/R path dropped only the glyph and kept the bare lead).
   const cropW = svg => +svg.match(/<rect x="-?[\d.]+" y="0" width="([\d.]+)"/)[1];
   const stubTexts = svg => (svg.match(/<text[^>]*fill="#111"[^>]*>\d+<\/text>/g) || []).length;
+  const stubRects = svg => (svg.match(/height="40" fill="#[0-9a-fA-F]+"/g) || []).length;
   const dipSvg = st => { const s = canonicalizeState(structuredClone(byPart("74HC00")));
     s.pinNums = st; return renderSVG(s); };
   assert.equal(stubTexts(dipSvg("shown")), 14, "DIP shown: one number per lead");
   assert.equal(stubTexts(dipSvg("hidden")), 0, "DIP hidden: no numbers");
-  assert.equal(cropW(dipSvg("hidden")), cropW(dipSvg("shown")), "DIP hidden: L/R layout unchanged");
+  assert.equal(stubRects(dipSvg("shown")), 14, "DIP shown: one lead stub per pin");
+  assert.equal(stubRects(dipSvg("hidden")), 0, "DIP hidden: no leads");
+  assert.equal(cropW(dipSvg("shown")) - cropW(dipSvg("hidden")), 124,
+    "DIP hidden: L/R slot reclaimed, 62 per side");
   // The DIP fix: rotated to top/bottom bands (orient 2 = k 1), a
   // leaded part keeps on-lead numbers — lead stubs inside the band
   // groups, ZERO circles, ZERO leader polylines — in every
@@ -5172,14 +5180,14 @@ await test("bundle: unified side model — one four-side assignment for every pa
   assert.deepEqual([...selSidesOf(picoDesel, pkgOf(picoDesel))].sort(), ["left", "right"],
     "Pico (image): bottom stays deselected — the image-only freedom");
   assert(app.includes("(pinned && pinned.has(key));"),
-    "Sides & Orientation disables the toggle of a pinned side on known packages");
-  // (7) Editor wiring (source guards): the Sides & Orientation
+    "Orientation disables the toggle of a pinned side on known packages");
+  // (7) Editor wiring (source guards): the Orientation
   // row shows for every part; editability is the IMG / own-Custom
   // rule; add/remove pin helpers exist; the old hidden-row gating
   // is gone.
-  assert(app.includes('$("sidesLab").textContent = "Sides & Orientation";') &&
-    html.includes('id="sidesLab">Sides &amp; Orientation</span>'),
-    "one row name for every package: Sides & Orientation");
+  assert(app.includes('$("sidesLab").textContent = "Orientation";') &&
+    html.includes('id="sidesLab">Orientation</span>'),
+    "one row name for every package: Orientation");
   assert(!app.includes("(!pkg?.header && !pkg?.img)"), "no metadata-gated hidden Sides row");
   assert(app.includes('state.pkgCustom.type === "IMG"') &&
     app.includes("function addPinToSide(key)") &&
@@ -5188,7 +5196,7 @@ await test("bundle: unified side model — one four-side assignment for every pa
     "assignment editability: IMG + own Custom editable, catalogue fixed");
   assert(app.includes('new Set(o.k % 2 ? ["top", "bottom"] : ["left", "right"])') &&
     app.includes("(offered && !offered.has(key)) ||"),
-    "Sides & Orientation offers exactly the part's own sides, rotated into chart position");
+    "Orientation offers exactly the part's own sides, rotated into chart position");
 });
 
 console.log(`\n${passed} passed, ${failed} failed`);

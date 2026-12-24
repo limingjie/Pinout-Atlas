@@ -950,7 +950,7 @@ export function renderSVG(state, opts = {}) {
   // board like below any other package body.
   let pinoutBottom = Math.max(
     gndBottom ? gndBandTop + gndBandH : bandBottom,
-    isImg ? bandTop + state.pkgCustom.bodyL *
+    isImg ? bandTop + (ORIENT.k % 2 === 1 ? state.pkgCustom.bodyW : state.pkgCustom.bodyL) *
       (LINE_H + 16) / Math.max(state.pkgCustom.pitch || 2.54, 0.01) : 0);
   const gndChips = gndBottom
     ? (linesOf(gndBottom).flatMap(ln => ln.fns).filter(f => !f.spacer).length
@@ -973,18 +973,36 @@ export function renderSVG(state, opts = {}) {
   // construction. Pins anchor at the area TOP (pkgTop = first band
   // top); Length beyond the pin span is empty board below.
   const imgK = isImg ? (LINE_H + 16) / Math.max(state.pkgCustom.pitch || 2.54, 0.01) : 0;
+  // Image area under orientation (Mingjie 2026-12-24, the fit
+  // invariant): the area IS the part's body, so it turns WITH
+  // the part — at an odd quarter turn (k odd) the chart area
+  // transposes, Width and Length swapping at the same imgK, and
+  // the photo is fitted in the part's own frame and rotated
+  // into the transposed area as a pure transform (see the isImg
+  // body branch below). Before this, the area stayed in the
+  // stored orientation at every step ("Image parts are NOT
+  // transposed in this prototype"), so a user who rotated the
+  // part and the photo together got a fit computed off the
+  // screen-frame box — a different scale and placement, not the
+  // 0° fit turned. imgAreaH is the area's height in the CHART
+  // frame (the stored Length at even k, the stored Width at
+  // odd k); every area-bottom anchor below uses it.
+  const imgOdd = isImg && ORIENT.k % 2 === 1;
+  const imgAreaH = isImg
+    ? (imgOdd ? state.pkgCustom.bodyW : state.pkgCustom.bodyL) * imgK : 0;
   // Flat rotation at an ODD quarter turn (design v3): the body
   // box transposes — the package's length runs along the chart's
   // x axis and its width across it, at the same mm scale the gap
   // offsets use (pair pitch per pitch-mm). The L/R stacks are
   // empty in this pose (every pin rotated to the top/bottom
   // bands), so the box cannot come from the stack height the way
-  // the unrotated ratio formula derives it. Image parts are NOT
-  // transposed in this prototype (their photo/area stay in the
-  // stored orientation — see DESIGN.md v3); headers take no
+  // the unrotated ratio formula derives it. Image parts
+  // transpose through their own construction instead (imgOdd /
+  // imgAreaH above: the area swaps Width/Length at imgK and the
+  // photo rotates as a pure transform); headers take no
   // orientation at all (orientOf reports k = 0 for them).
   const flatOdd = ORIENT.family === "flat" && ORIENT.k % 2 === 1 && !isImg;
-  let pkgW = isImg ? state.pkgCustom.bodyW * imgK
+  let pkgW = isImg ? (imgOdd ? state.pkgCustom.bodyL : state.pkgCustom.bodyW) * imgK
     : 2 * Math.round((isQFN ? Math.max(420, qfnSd * 95)
     : hdr ? Math.max(120, Math.min(260, (pkgBot - pkgTop) * (_bw / Math.max(_bl, .1))))
     : flatOdd ? _bl * ((LINE_H + 16) / pitchMmOf(pkg))
@@ -1043,12 +1061,16 @@ export function renderSVG(state, opts = {}) {
   // GROW this slot with a clearance solver (discs landed 142–226
   // from the body edge on dense parts — the long leader lines he
   // objected to); the solver is gone, the slot is 76 everywhere.
-  // Hidden numbers reclaim the slot on the leadless families:
-  // it collapses to one gap (14) and bands/body close up.
-  // On-lead 2-sided packages keep 76 either way: the stub IS
-  // the lead, and the number never took extra space there.
+  // Hidden numbers reclaim the slot on EVERY family: it
+  // collapses to one gap (14) and bands/body close up — and
+  // the lead itself is not drawn (Mingjie 2026-12-24: "no pin
+  // number no lead, reclaim the space for band and func
+  // block"). Before this ruling the leadless families reclaimed
+  // through this slot while on-lead packages kept their 76
+  // stub with the number gone, so a DIP reclaimed at 0° (T/B
+  // path) but not at 90° (L/R path); now the rule is one.
   let stubW = 76;
-  if (!pinShown && (isQFN || hdr || isImg)) stubW = 14;
+  if (!pinShown) stubW = 14;
   let bandEndL = pkgX - stubW;
   let badge0 = bandEndL - BADGE_R - GAP; // badge-to-stub gap = every other gap
   let fn0 = badgeReserve
@@ -1070,19 +1092,37 @@ export function renderSVG(state, opts = {}) {
   // squeeze is skipped for bands4 parts further down).
   let tbLayout = null;
   let diaGrow = 0; // set by the diamond containment in the block below
-  // The T/B bands' own number-slot geometry (the DIP fix): the
-  // slot rule follows the EDGE's lead, exactly as drawPin's branch
-  // signal decides for the L/R bands — tbLeaded is that signal
-  // (no header, no QFN-style fanout, no Image area). A leaded
-  // part's T/B slot holds its lead (drawBandTB draws the stub +
-  // on-lead number there); hidden numbers reclaim the slot to
-  // one gap (14) so the T/B function blocks close up to the body,
-  // the same reclaim the leadless families get through stubW.
-  // Leadless bands share the L/R geometry untouched (tbFn0 = fn0).
+  // The T/B bands' number-slot geometry IS the L/R geometry —
+  // one slot source for both paths. tbLeaded is drawPin's branch
+  // signal (no header, no QFN-style fanout, no Image area): a
+  // leaded part's T/B slot holds its lead (drawBandTB draws the
+  // stub + on-lead number there). Since the no-number-no-lead
+  // ruling (above), hidden reclaims the slot identically on
+  // both paths through stubW itself, so the T/B aliases are
+  // exact — the delta construction the DIP fix introduced is
+  // gone, and a rotated band is congruent with the vertical
+  // bands in the hidden state too, not just when shown.
   const tbLeaded = !isQFN && !isImg && !hdr;
-  const tbStubW = tbLeaded && !pinShown ? 14 : stubW;
-  const tbFn0 = fn0 + (stubW - tbStubW);
-  const tbBadge0 = badge0 + (stubW - tbStubW);
+  const tbStubW = stubW;
+  const tbFn0 = fn0;
+  const tbBadge0 = badge0;
+  // The T/B bands anchor by DISTANCE from the body edge, never
+  // by absolute anchor: fn0 / badge0 / pkgX are all re-based
+  // further down (the A2 quad margin rule recomputes them, the
+  // canvas-widening branch shifts them), and drawBandTB runs
+  // after those moves. The DIP fix's tbFn0 / tbBadge0 snapshot
+  // froze the anchors at this line while pkgX kept moving, so
+  // on any part whose canvas widened (or whose quad body was
+  // re-margined) the T/B badges and function blocks sat one
+  // shift too far out — the band background, positioned by the
+  // distances lay.ext / tbStubW, stayed correct (Mingjie
+  // 2026-12-24: "the band is at the right position, but badges
+  // and blocks pushed away"; ESP32 bottom band: +776). The two
+  // differences below are taken at the same moment layoutBand
+  // takes (pkgX - tbFn0) for lay.ext, so chips, badges and the
+  // band strip all read one invariant geometry.
+  const tbFnDist = pkgX - tbFn0;
+  const tbBadgeDist = pkgX - tbBadge0;
   if (bands4) {
     const layoutBand = band => {
       const entries = [];
@@ -1158,7 +1198,7 @@ export function renderSVG(state, opts = {}) {
       // The band hangs off the BODY's bottom edge: the band box
       // bottom (pkgBot) generally, the AREA bottom for Image parts
       // (their body is the area, which can extend past the stacks).
-      const base = (isImg ? pkgTop + state.pkgCustom.bodyL * imgK : pkgBot)
+      const base = (isImg ? pkgTop + imgAreaH : pkgBot)
         + tbLayout.bottom.ext;
       if (gndBottom) {
         gndBandTop = Math.max(bandBottom, base) + LINE_H;
@@ -1575,15 +1615,20 @@ export function renderSVG(state, opts = {}) {
     }
     // Normal packages: stub + number drawn with the pin (the
     // Image-type branch above already returned). The number sits
-    // ON the lead (a lead has no circle); hidden leaves the bare
-    // lead, same layout — the number never took extra space here.
-    const sink = out;
-    const stubGlyph = !pinShown ? ""
-      : `<text x="${(side === "L" ? bandEndL + stubW / 2 : pkgX + pkgW + stubW / 2).toFixed(0)}" y="${(ly+lfs*.36).toFixed(1)}" text-anchor="middle" font-family="${FONT}" font-size="${lfs}" fill="#111">${esc(lbl)}</text>`;
-    if (side === "L")
-      sink.push(`<rect x="${bandEndL.toFixed(0)}" y="${ly-stubH/2}" width="${stubW}" height="${stubH}" fill="${THEME.lead || leadFill(state)}"/>` + stubGlyph);
-    else
-      sink.push(`<rect x="${(pkgX+pkgW).toFixed(0)}" y="${ly-stubH/2}" width="${stubW}" height="${stubH}" fill="${THEME.lead || leadFill(state)}"/>` + stubGlyph); }
+    // ON the lead (a lead has no circle). Hidden: NO lead at
+    // all — the stub is not drawn and the slot above has
+    // already collapsed to one gap, so the band and function
+    // blocks close up to the body (Mingjie 2026-12-24: "no pin
+    // number no lead"). The stub rect itself collects in
+    // pinStubs (flushed before the body — the shared paint
+    // order), its number glyph rides with it.
+    const stubGlyph = `<text x="${(side === "L" ? bandEndL + stubW / 2 : pkgX + pkgW + stubW / 2).toFixed(0)}" y="${(ly+lfs*.36).toFixed(1)}" text-anchor="middle" font-family="${FONT}" font-size="${lfs}" fill="#111">${esc(lbl)}</text>`;
+    if (pinShown) {
+      if (side === "L")
+        pinStubs.push(`<rect x="${bandEndL.toFixed(0)}" y="${ly-stubH/2}" width="${stubW}" height="${stubH}" fill="${THEME.lead || leadFill(state)}"/>` + stubGlyph);
+      else
+        pinStubs.push(`<rect x="${(pkgX+pkgW).toFixed(0)}" y="${ly-stubH/2}" width="${stubW}" height="${stubH}" fill="${THEME.lead || leadFill(state)}"/>` + stubGlyph);
+    } }
     return { top, lines };
   };
   // Paint order for the circle + leader construction (Mingjie
@@ -1596,7 +1641,19 @@ export function renderSVG(state, opts = {}) {
   // their circles, which read as inconsistent line lengths.)
   // One shared rule for every call site: drawPin's header / QFN /
   // Image branches, drawBandTB, and the Pin 0 glyph.
-  const leaderLines = [], numGlyphs = [];
+  // The same discipline one layer down (Mingjie 2026-12-24,
+  // body-layer fix): pin STUBS collect in pinStubs — drawPin's
+  // L/R stubs and drawBandTB's T/B stubs alike — and flush
+  // immediately BEFORE the body, so the body paints ABOVE the
+  // pins on every side at every step. Before this, the L/R
+  // stubs happened to precede the body (drawPin runs first)
+  // while the T/B stubs rode inside the band groups emitted
+  // after it, so at 0°/180° the body lay UNDER the pins and at
+  // 90°/270° above them; now the order is one construction,
+  // not an accident of call order. (drawBandTB is therefore
+  // invoked before the body below, and its band groups are
+  // emitted at their usual place after it.)
+  const leaderLines = [], numGlyphs = [], pinStubs = [];
   const drawn = {};
   left.forEach((p,i) => { if (p) drawn[p.n] = drawPin(p,i,"L"); });
   right.forEach((p,i) => { if (p) drawn[p.n] = drawPin(p,i,"R"); });
@@ -1611,6 +1668,140 @@ export function renderSVG(state, opts = {}) {
     // No lead: solid connector body bottom -> band top (below),
     // circled 0 centred in the connector row.
   }
+  // ---- rotated top/bottom bands (design v2) ----
+  // Each horizontal band is drawn in the canonical local frame
+  // of the vertical band it rotates from — the bottom band in
+  // LEFT-band form (body edge at local x = 0, outward = -x, axis
+  // = +y from the band start), the top band in RIGHT-band form
+  // (outward = +x) — using the T/B slot geometry (tbFnDist /
+  // tbBadgeDist / tbStubW: the body-edge DISTANCES of the fn0 /
+  // badge0 / stubW geometry of the vertical bands, so later
+  // re-basing of the absolute anchors cannot move the band's
+  // contents), then the whole group is rotated -90 (90° CCW)
+  // into place: local (x, y) -> (ox + y, edgeY - x).
+  // Blocks come out vertical, text reads bottom-to-top, exactly
+  // the rigid rotation of the L/R assembly. Leaders are the one
+  // exception: their far endpoint is the pin's physical point in
+  // chart coordinates (a diamond pad for quad parts; the edge
+  // point at the pin's own axis position for module parts, where
+  // the pair pitch IS the physical pitch), so they are drawn in
+  // chart space with the rotated leader construction — a
+  // perpendicular run out of the number circle, then a 45°
+  // diagonal onto the point.
+  const drawBandTB = (lay, side) => {
+    const band = side === "B" ? bands4.bottom : bands4.top;
+    const edgeY = side === "B"
+      ? (isImg ? pkgTop + imgAreaH : pkgBot) : pkgTop;
+    const ox = isQFN ? Math.round(W / 2 - lay.len / 2) : pkgX;
+    const sgn = side === "B" ? -1 : 1; // local outward sign
+    const chipX = col => sgn < 0
+      ? -tbFnDist - col * PITCH()
+      : tbFnDist - CHIP_W + col * PITCH();
+    const badgeCx = j => sgn < 0
+      ? -tbBadgeDist - j * BP : tbBadgeDist + j * BP;
+    const circCx = sgn < 0 ? 38 - tbStubW : tbStubW - 38;
+    const parts = [], glyphs = [];
+    for (const e of lay.entries) {
+      const pin = e.pin, lines = e.lines;
+      lines.forEach((ln, li) => {
+        const fill = lines.length > 1 && li % 2 === 0 ? THEME.bandAlt : THEME.band;
+        if (state.showPinBands !== false)
+          parts.push(`<rect x="${(sgn < 0 ? -lay.ext : tbStubW).toFixed(0)}" y="${(e.top + 8 + li * LINE_H).toFixed(0)}" width="${(lay.ext - tbStubW).toFixed(0)}" height="${LINE_H}" fill="${fill}"${THEME.bandStroke ? ` stroke="${THEME.bandStroke}" stroke-width="2"` : ""}/>`);
+        const cy = e.top + 8 + li * LINE_H + LINE_H / 2;
+        ln.badges.forEach((b, j) => { if (b.badgeSpacer) return;
+          parts.push(badge(badgeCx(j), cy, b)); });
+        let lastCol = -1;
+        for (const fn of ln.fns) {
+          lastCol = Math.max(lastCol, fn.col);
+          if (fn.spacer) continue;
+          usedCats.add(fn.cat);
+          parts.push(chip(chipX(fn.col), cy, fn,
+            query && !(fn.label.toLowerCase().includes(query) || (fn.cat || "").toLowerCase().includes(query))));
+        }
+        if (ln.comment) {
+          const w = CHIP_W;
+          const x = sgn < 0 ? chipX(lastCol + 1) : chipX(lastCol + 1);
+          const cRedact = REDACT() && pin.n % 2 === 0;
+          const cLabel = cRedact ? "REDACTED" : ln.comment;
+          const cFs = Math.min(BFS, Math.floor((w - 14) / (cLabel.length * .62)));
+          parts.push(`<rect x="${x}" y="${cy - CHIP_H / 2}" width="${w}" height="${CHIP_H}" rx="${THEME.rx === "pill" ? CHIP_H / 2 : Math.min(THEME.rx, 10)}" fill="${cRedact ? "#111" : THEME.bg}" stroke="${THEME.muted}" stroke-width="2"/>` +
+            `<text x="${x + w / 2}" y="${(cy + cFs * .36).toFixed(1)}" text-anchor="middle" font-family="${BFONT}" ${textAttrs(state, 'block')} font-size="${cFs}" fill="${cRedact ? "#fff" : THEME.muted}">${esc(cLabel)}</text>`);
+        }
+      });
+      // number (+ leader, leadless only) for the pin's lead line
+      const lbl = REDACT() && pin.n % 2 === 0 ? "█" : pinLabel(pin);
+      const ccx = ox + e.lead;
+      const ccy = side === "B" ? edgeY + tbStubW - 38 : pkgTop - tbStubW + 38;
+      let px, py;
+      if (isQFN) {
+        // Square family (design v3): the pad sits on the
+        // straight body edge, from the rotated physical
+        // assignment — the corner walk (top-left -> bottom-left
+        // -> bottom-right -> top-right) is the diamond vertex
+        // walk mapped onto the axis-aligned body.
+        const C = [[pkgX, pkgTop], [pkgX, pkgBot],
+                   [pkgX + pkgW, pkgBot], [pkgX + pkgW, pkgTop]];
+        [px, py] = padPoint(pin, C);
+        // Rotation fix D3: a pin whose pad sits on this band's
+        // own edge takes the pad exactly on the band's lead
+        // axis (px = ccx, py = edgeY), so the leader below is
+        // one straight segment. Fanned pins (pad on another
+        // edge) keep the corner-walk point and its 45° jog.
+        const pe = padMap?.get(pin.n);
+        if (pe && pe.edge === (side === "B" ? "bottom" : "top")) { px = ccx; py = edgeY; }
+      } else { px = ccx; py = edgeY; }
+      // Rotation fix: pin numbers read UPRIGHT on every side —
+      // the band group's -90° rotation would otherwise turn the
+      // number text sideways, so the text counter-rotates +90°
+      // about its own centre (the glyph centre lands exactly on
+      // the number centre, verified geometrically).
+      if (tbLeaded) {
+        // The DIP fix: this edge HAS leads, so the T/B band
+        // draws the same construction as the L/R bands — the
+        // lead stub in the slot (local x from the body edge to
+        // tbStubW, 40 tall on the pin's lead axis, the L/R
+        // stub's exact dimensions) with the number ON it, in
+        // #111 like every on-lead number. No circle, no leader.
+        // The stub itself collects in pinStubs, wrapped in this
+        // band's own group transform, and flushes BEFORE the
+        // body (the shared paint order); its glyph stays in
+        // parts, above the body like every pin number. Hidden:
+        // no lead at all (the no-number-no-lead ruling) — no
+        // stub, no glyph, the slot already collapsed to 14.
+        if (pinShown) {
+          const lx = sgn < 0 ? -tbStubW : 0;
+          pinStubs.push(`<g transform="translate(${ox} ${edgeY}) rotate(-90)"><rect x="${lx}" y="${(e.lead - 20).toFixed(1)}" width="${tbStubW}" height="40" fill="${THEME.lead || leadFill(state)}"/></g>`);
+          if (lbl) {
+            const ncx = sgn < 0 ? -tbStubW / 2 : tbStubW / 2;
+            parts.push(`<text x="${ncx}" y="${(e.lead + labelFs(lbl, 30) * .36).toFixed(1)}" text-anchor="middle" font-family="${FONT}" font-size="${labelFs(lbl, 30)}" fill="#111" transform="rotate(90 ${ncx} ${e.lead})">${esc(lbl)}</text>`);
+          }
+        }
+      } else if (pinShown) {
+        // Leadless edge: circle + leader, the circle in the
+        // standard slot (centre 38 from the body edge). Circle +
+        // text go to the glyph collector (paint above every
+        // leader line); the leader goes to the line collector.
+        const numRot = ` transform="rotate(90 ${circCx} ${e.lead})"`;
+        glyphs.push(`<circle cx="${circCx}" cy="${e.lead}" r="24" fill="${REDACT() && pin.n % 2 === 0 ? "#111" : THEME.bg}" stroke="${THEME.muted}" stroke-width="2"/>` +
+          `<text x="${circCx}" y="${(e.lead + labelFs(lbl, 28) * .36).toFixed(1)}" text-anchor="middle" font-family="${FONT}" font-size="${labelFs(lbl, 28)}" fill="${REDACT() && pin.n % 2 === 0 ? "#fff" : THEME.ink}"${numRot}>${esc(lbl)}</text>`);
+        const bendY = side === "B"
+          ? Math.min(ccy, py + Math.abs(px - ccx))
+          : Math.max(ccy, py - Math.abs(px - ccx));
+        leaderLines.push(`<polyline points="${ccx.toFixed(0)},${ccy.toFixed(0)} ${ccx.toFixed(0)},${bendY.toFixed(0)} ${px.toFixed(0)},${py.toFixed(0)}" fill="none" stroke="${THEME.muted}" stroke-width="2.5"/>`);
+      }
+    }
+    if (glyphs.length)
+      numGlyphs.push(`<g data-band4="${side}" transform="translate(${ox} ${edgeY}) rotate(-90)">${glyphs.join("")}</g>`);
+    return `<g data-band4="${side}" transform="translate(${ox} ${edgeY}) rotate(-90)">${parts.join("")}</g>`;
+  };
+  let bandGroupB = "", bandGroupT = "";
+  if (bands4) {
+    if (tbLayout.bottom) bandGroupB = drawBandTB(tbLayout.bottom, "B");
+    if (tbLayout.top) bandGroupT = drawBandTB(tbLayout.top, "T");
+  }
+  // Pin stubs flush HERE — pins first, the body paints above
+  // them (the shared paint order; see pinStubs above).
+  out.push(...pinStubs);
   // package body (+ IC image overlay/replace, header/socket cells)
   const midY = (pkgTop + pkgBot) / 2;
   const bodyShape = quadDiamond
@@ -1683,14 +1874,38 @@ export function renderSVG(state, opts = {}) {
     // forces a body colour. The image renders inside it per its
     // fit mode (Fit = height-driven here, see imageEl); marking
     // centres on the area.
-    const areaH = state.pkgCustom.bodyL * imgK, areaCy = pkgTop + areaH / 2;
+    const areaH = imgAreaH, areaCy = pkgTop + areaH / 2;
     const areaRect = `<rect x="${pkgX}" y="${pkgTop}" width="${pkgW}" height="${areaH}" fill="${THEME.body || imgFill(state)}"${state.style?.pkgColor === "White" && !THEME.body ? ` stroke="${THEME.muted}" stroke-width="2.5"` : ""}/>`;
     const silkArea = img?.marking === "hidden" ? "" :
       `<g transform="rotate(${silkRot} ${W/2} ${areaCy})">` +
       silk.map((m,i) => `<text x="${W/2}" y="${(areaCy + (i-(silk.length-1)/2)*silkFs*1.25 + silkFs*.36).toFixed(0)}" text-anchor="middle" font-family="${fontOf(state,'silk','Mono')}" ${textAttrs(state,'silk')} font-size="${silkFs.toFixed(0)}" fill="${THEME.body ? "#ffffff" : silkFill(state)}">${esc(m)}</text>`).join("") +
       `</g>`;
-    out.push(areaRect +
-      (img ? imageEl(img, pkgX, pkgTop, pkgW, areaH, true) : "") + silkArea);
+    // The photo (fit invariant, see imgOdd above): imageEl
+    // fits it in the PART's own frame — the unrotated area,
+    // Width x Length at imgK — which is exactly the call the
+    // classic pose (k = 0) makes, byte-identical there. At
+    // k != 0 the part-frame element is then turned by the
+    // orientation as a PURE TRANSFORM: rotated 90 x k about the
+    // part-frame area centre and translated onto the chart
+    // area's centre, so the displayed box is the exact
+    // transpose (odd k) or half-turn (k = 2) of the classic
+    // pose's box — same scale factor, same displayed pitch,
+    // never re-measured off the screen-frame box. (The
+    // footprint photo, footprintPhoto, uses the same
+    // rotate-never-re-measure construction for its frame
+    // change.)
+    const imgElChart = !img ? ""
+      : ORIENT.k === 0 ? imageEl(img, pkgX, pkgTop, pkgW, areaH, true)
+      : (() => {
+          const fw = state.pkgCustom.bodyW * imgK,
+                fh = state.pkgCustom.bodyL * imgK;
+          const el = imageEl(img, pkgX, pkgTop, fw, fh, true);
+          if (!el) return "";
+          const pcx = pkgX + fw / 2, pcy = pkgTop + fh / 2;
+          const ccx = pkgX + pkgW / 2, ccy = pkgTop + areaH / 2;
+          return `<g transform="translate(${(ccx - pcx).toFixed(1)} ${(ccy - pcy).toFixed(1)}) rotate(${90 * ORIENT.k} ${pcx.toFixed(1)} ${pcy.toFixed(1)})">${el}</g>`;
+        })();
+    out.push(areaRect + imgElChart + silkArea);
   } else if (img) {
     // Transparent artwork ON the drawn body (own marking /
     // internal structure); body colour shows through, clipped to
@@ -1723,134 +1938,15 @@ export function renderSVG(state, opts = {}) {
       + tbLayout.bottom.len + (LINE_H + 16) / 2
     : W / 2;
   if (bands4) {
-    // ---- rotated top/bottom bands (design v2) ----
-    // Each horizontal band is drawn in the canonical local frame
-    // of the vertical band it rotates from — the bottom band in
-    // LEFT-band form (body edge at local x = 0, outward = -x, axis
-    // = +y from the band start), the top band in RIGHT-band form
-    // (outward = +x) — using the T/B slot geometry (tbFn0 /
-    // tbBadge0 / tbStubW, the fn0 / badge0 / stubW of the vertical
-    // bands with the T/B number slot applied), then the whole
-    // group is rotated -90 (90° CCW) into place: local
-    // (x, y) -> (ox + y, edgeY - x).
-    // Blocks come out vertical, text reads bottom-to-top, exactly
-    // the rigid rotation of the L/R assembly. Leaders are the one
-    // exception: their far endpoint is the pin's physical point in
-    // chart coordinates (a diamond pad for quad parts; the edge
-    // point at the pin's own axis position for module parts, where
-    // the pair pitch IS the physical pitch), so they are drawn in
-    // chart space with the rotated leader construction — a
-    // perpendicular run out of the number circle, then a 45°
-    // diagonal onto the point.
-    const drawBandTB = (lay, side) => {
-      const band = side === "B" ? bands4.bottom : bands4.top;
-      const edgeY = side === "B"
-        ? (isImg ? pkgTop + state.pkgCustom.bodyL * imgK : pkgBot) : pkgTop;
-      const ox = isQFN ? Math.round(W / 2 - lay.len / 2) : pkgX;
-      const sgn = side === "B" ? -1 : 1; // local outward sign
-      const chipX = col => sgn < 0
-        ? (tbFn0 - pkgX) - col * PITCH()
-        : -(tbFn0 - pkgX) - CHIP_W + col * PITCH();
-      const badgeCx = j => sgn < 0
-        ? (tbBadge0 - pkgX) - j * BP : (pkgX - tbBadge0) + j * BP;
-      const circCx = sgn < 0 ? 38 - tbStubW : tbStubW - 38;
-      const parts = [], glyphs = [];
-      for (const e of lay.entries) {
-        const pin = e.pin, lines = e.lines;
-        lines.forEach((ln, li) => {
-          const fill = lines.length > 1 && li % 2 === 0 ? THEME.bandAlt : THEME.band;
-          if (state.showPinBands !== false)
-            parts.push(`<rect x="${(sgn < 0 ? -lay.ext : tbStubW).toFixed(0)}" y="${(e.top + 8 + li * LINE_H).toFixed(0)}" width="${(lay.ext - tbStubW).toFixed(0)}" height="${LINE_H}" fill="${fill}"${THEME.bandStroke ? ` stroke="${THEME.bandStroke}" stroke-width="2"` : ""}/>`);
-          const cy = e.top + 8 + li * LINE_H + LINE_H / 2;
-          ln.badges.forEach((b, j) => { if (b.badgeSpacer) return;
-            parts.push(badge(badgeCx(j), cy, b)); });
-          let lastCol = -1;
-          for (const fn of ln.fns) {
-            lastCol = Math.max(lastCol, fn.col);
-            if (fn.spacer) continue;
-            usedCats.add(fn.cat);
-            parts.push(chip(chipX(fn.col), cy, fn,
-              query && !(fn.label.toLowerCase().includes(query) || (fn.cat || "").toLowerCase().includes(query))));
-          }
-          if (ln.comment) {
-            const w = CHIP_W;
-            const x = sgn < 0 ? chipX(lastCol + 1) : chipX(lastCol + 1);
-            const cRedact = REDACT() && pin.n % 2 === 0;
-            const cLabel = cRedact ? "REDACTED" : ln.comment;
-            const cFs = Math.min(BFS, Math.floor((w - 14) / (cLabel.length * .62)));
-            parts.push(`<rect x="${x}" y="${cy - CHIP_H / 2}" width="${w}" height="${CHIP_H}" rx="${THEME.rx === "pill" ? CHIP_H / 2 : Math.min(THEME.rx, 10)}" fill="${cRedact ? "#111" : THEME.bg}" stroke="${THEME.muted}" stroke-width="2"/>` +
-              `<text x="${x + w / 2}" y="${(cy + cFs * .36).toFixed(1)}" text-anchor="middle" font-family="${BFONT}" ${textAttrs(state, 'block')} font-size="${cFs}" fill="${cRedact ? "#fff" : THEME.muted}">${esc(cLabel)}</text>`);
-          }
-        });
-        // number (+ leader, leadless only) for the pin's lead line
-        const lbl = REDACT() && pin.n % 2 === 0 ? "█" : pinLabel(pin);
-        const ccx = ox + e.lead;
-        const ccy = side === "B" ? edgeY + tbStubW - 38 : pkgTop - tbStubW + 38;
-        let px, py;
-        if (isQFN) {
-          // Square family (design v3): the pad sits on the
-          // straight body edge, from the rotated physical
-          // assignment — the corner walk (top-left -> bottom-left
-          // -> bottom-right -> top-right) is the diamond vertex
-          // walk mapped onto the axis-aligned body.
-          const C = [[pkgX, pkgTop], [pkgX, pkgBot],
-                     [pkgX + pkgW, pkgBot], [pkgX + pkgW, pkgTop]];
-          [px, py] = padPoint(pin, C);
-          // Rotation fix D3: a pin whose pad sits on this band's
-          // own edge takes the pad exactly on the band's lead
-          // axis (px = ccx, py = edgeY), so the leader below is
-          // one straight segment. Fanned pins (pad on another
-          // edge) keep the corner-walk point and its 45° jog.
-          const pe = padMap?.get(pin.n);
-          if (pe && pe.edge === (side === "B" ? "bottom" : "top")) { px = ccx; py = edgeY; }
-        } else { px = ccx; py = edgeY; }
-        // Rotation fix: pin numbers read UPRIGHT on every side —
-        // the band group's -90° rotation would otherwise turn the
-        // number text sideways, so the text counter-rotates +90°
-        // about its own centre (the glyph centre lands exactly on
-        // the number centre, verified geometrically).
-        if (tbLeaded) {
-          // The DIP fix: this edge HAS leads, so the T/B band
-          // draws the same construction as the L/R bands — the
-          // lead stub in the slot (local x from the body edge to
-          // tbStubW, 40 tall on the pin's lead axis, the L/R
-          // stub's exact dimensions) with the number ON it, in
-          // #111 like every on-lead number. No circle, no leader.
-          // Hidden: the slot is already reclaimed (tbStubW = 14)
-          // and the glyph drops, the stub stays.
-          const lx = sgn < 0 ? -tbStubW : 0;
-          parts.push(`<rect x="${lx}" y="${(e.lead - 20).toFixed(1)}" width="${tbStubW}" height="40" fill="${THEME.lead || leadFill(state)}"/>`);
-          if (pinShown && lbl) {
-            const ncx = sgn < 0 ? -tbStubW / 2 : tbStubW / 2;
-            parts.push(`<text x="${ncx}" y="${(e.lead + labelFs(lbl, 30) * .36).toFixed(1)}" text-anchor="middle" font-family="${FONT}" font-size="${labelFs(lbl, 30)}" fill="#111" transform="rotate(90 ${ncx} ${e.lead})">${esc(lbl)}</text>`);
-          }
-        } else if (pinShown) {
-          // Leadless edge: circle + leader, the circle in the
-          // standard slot (centre 38 from the body edge). Circle +
-          // text go to the glyph collector (paint above every
-          // leader line); the leader goes to the line collector.
-          const numRot = ` transform="rotate(90 ${circCx} ${e.lead})"`;
-          glyphs.push(`<circle cx="${circCx}" cy="${e.lead}" r="24" fill="${REDACT() && pin.n % 2 === 0 ? "#111" : THEME.bg}" stroke="${THEME.muted}" stroke-width="2"/>` +
-            `<text x="${circCx}" y="${(e.lead + labelFs(lbl, 28) * .36).toFixed(1)}" text-anchor="middle" font-family="${FONT}" font-size="${labelFs(lbl, 28)}" fill="${REDACT() && pin.n % 2 === 0 ? "#fff" : THEME.ink}"${numRot}>${esc(lbl)}</text>`);
-          const bendY = side === "B"
-            ? Math.min(ccy, py + Math.abs(px - ccx))
-            : Math.max(ccy, py - Math.abs(px - ccx));
-          leaderLines.push(`<polyline points="${ccx.toFixed(0)},${ccy.toFixed(0)} ${ccx.toFixed(0)},${bendY.toFixed(0)} ${px.toFixed(0)},${py.toFixed(0)}" fill="none" stroke="${THEME.muted}" stroke-width="2.5"/>`);
-        }
-      }
-      if (glyphs.length)
-        numGlyphs.push(`<g data-band4="${side}" transform="translate(${ox} ${edgeY}) rotate(-90)">${glyphs.join("")}</g>`);
-      return `<g data-band4="${side}" transform="translate(${ox} ${edgeY}) rotate(-90)">${parts.join("")}</g>`;
-    };
     // Pin 0 connector first (under the bottom band): from the body
     // bottom edge — for Image parts the AREA bottom — to the
     // re-anchored GND band.
     if (gndBottom) {
-      const y0 = isImg ? pkgTop + state.pkgCustom.bodyL * imgK : pkgBot;
+      const y0 = isImg ? pkgTop + imgAreaH : pkgBot;
       out.push(`<line data-pin0-line="1" x1="${epX}" y1="${y0.toFixed(0)}" x2="${epX}" y2="${gndBandTop.toFixed(0)}" stroke="${THEME.muted}" stroke-width="2.5"/>`);
     }
-    if (tbLayout.bottom) out.push(drawBandTB(tbLayout.bottom, "B"));
-    if (tbLayout.top) out.push(drawBandTB(tbLayout.top, "T"));
+    if (tbLayout.bottom) out.push(bandGroupB);
+    if (tbLayout.top) out.push(bandGroupT);
     if (gndBottom) { // GND band chips, below the bottom band
       const chips = gndChips;
       if (epVert) {
