@@ -4753,6 +4753,190 @@ await test("rollout: quad default is square with pin 1 on the bottom; LM358 degr
   assert.notEqual(renderSVG({ ...structuredClone(lm), orient: 2 }), classic, "LM358 at 180° turns the part");
 });
 
+await test("unification completion: headers rotate like every other part (2026-12-24)", async () => {
+  // Mingjie (2026-12-24 01:04): "connector cannot rotate, it
+  // doesn't have the degree dropdown. I thought it's part of the
+  // unification." It is now: a header is a flat part in the ONE
+  // orientation system — orientOf gives it the 90° steps, the
+  // class default (absence) is step 1 (90°, k = 0, the classic
+  // pose every existing header file/link renders), and the
+  // degree list shows for it. The two carve-outs are gone.
+  const dataSrc = fs.readFileSync(new URL("../js/data.js", import.meta.url), "utf8");
+  const appSrc = fs.readFileSync(new URL("../js/app.js", import.meta.url), "utf8");
+  assert(!dataSrc.includes("if (pkg?.header) return { steps: 0"),
+    "orientOf no longer fixes headers at k = 0");
+  assert(!appSrc.includes("degSel.hidden = !!pkg?.header"),
+    "the degree list no longer hides for headers");
+  assert(appSrc.includes("new Set(SIDE_KEYS.filter(k => bands[k].length))"),
+    "pinGroups takes a 1-row header's group selection from the resolved bands, not the stored pick");
+  const pi = canonicalizeState(structuredClone(byPart("Raspberry Pi GPIO Pinout")));
+  const piPkg = pkgOf(pi);
+  assert.equal(piPkg.header.rows, 2, "Pi GPIO is a 2-row header");
+  assert.deepEqual(orientOf(piPkg, {}),
+    { steps: 1, deg: 90, quad: false, family: "flat", k: 0 },
+    "header absence = step 1 (90°), k = 0 — the classic pose");
+  assert.deepEqual([0, 1, 2, 3].map(s => orientOf(piPkg, { orient: s }).k), [3, 0, 1, 2],
+    "header steps map to k exactly like every flat part");
+  assert.equal(orientDefault(piPkg), 1, "header default step is 1");
+  // Fixtures: a 2x8 odd-even header, its sequential twin, a 1x8
+  // header (sequential), and a 2x8 socket — all derived from the
+  // Pi part's header config, the suite's usual header source.
+  const mkHdr = (rows, positions, extra = {}) => {
+    const s = structuredClone(pi); s.part = "HDRT";
+    s.pkgCustom.header = { ...s.pkgCustom.header, rows, positions, ...extra };
+    s.pkgCustom.pins = rows * positions; s.pins = s.pins.slice(0, rows * positions);
+    return canonicalizeState(s);
+  };
+  const hdr2 = mkHdr(2, 8), hdr2seq = mkHdr(2, 8, { numbering: "sequential" }),
+    hdr1 = mkHdr(1, 8, { numbering: "sequential" }),
+    sock2 = mkHdr(2, 8, { kind: "socket" });
+  // ---- Migration: legacy header states render byte-identical.
+  // A legacy state is one the pre-change site could write: no
+  // orient field (headers could not store one), for a 1-row
+  // header possibly the single Left/Right pick. Absence decodes
+  // to step 1 and renders the classic pose; the codec and JSON
+  // round-trips of those states are render-preserving.
+  const hdr1L = structuredClone(hdr1); hdr1L.sides = ["left"];
+  const hdr1R = structuredClone(hdr1); hdr1R.sides = ["right"];
+  for (const [nm, s] of [["pi", pi], ["hdr2", hdr2], ["hdr2seq", hdr2seq],
+      ["hdr1", hdr1], ["hdr1L", canonicalizeState(hdr1L)],
+      ["hdr1R", canonicalizeState(hdr1R)], ["sock2", sock2]]) {
+    assert.equal(s.orient, undefined, nm + ": fixture carries no orient field");
+    const classic = renderSVG(s);
+    assert.equal(renderSVG({ ...structuredClone(s), orient: 1 }), classic,
+      nm + ": explicit step 1 = the absence pose, byte-identical");
+    assert.equal(renderSVG(unpack(pack(s))), classic, nm + ": codec round-trip renders identical");
+    assert.equal(renderSVG(parseJsonV1(jsonV1Text(s))), classic, nm + ": JSON round-trip renders identical");
+    const back = await decodeState(await encodeState(s));
+    assert.equal(back.orient, undefined, nm + ": legacy link decodes with no orient");
+    assert.equal(renderSVG(back), classic, nm + ": legacy link renders the classic pose");
+  }
+  assert.notEqual(renderSVG(canonicalizeState(hdr1L)), renderSVG(hdr1),
+    "the 1-row Left pick is a different pose from the Right default");
+  // A stored non-default step survives every round-trip.
+  for (const step of [0, 2, 3]) {
+    const s = { ...structuredClone(hdr2), orient: step };
+    assert.equal(unpack(pack(s)).orient, step, "codec keeps header orient " + step);
+    assert.equal(parseJsonV1(jsonV1Text(canonicalizeState(s))).orient, step,
+      "JSON keeps header orient " + step);
+    assert.equal(renderSVG(unpack(pack(s))), renderSVG(s),
+      "rotated header renders identical after codec round-trip, step " + step);
+  }
+  // ---- Band assignments: the columns turn with the part.
+  const bandsOf = s => { const b = chartBands(pkgOf(s),
+    activePins(s).filter(p => p.n !== 0), s);
+    return b && Object.fromEntries(SIDE_KEYS.map(k => [k, b[k].map(p => p.n)])); };
+  const seq = (a, b) => Array.from({ length: Math.abs(b - a) + 1 },
+    (_, i) => a + Math.sign(b - a) * i);
+  assert.equal(bandsOf(hdr2), null, "hdr2 at the default step stays on the two-band path");
+  assert.deepEqual(bandsOf({ ...hdr2, orient: 2 }),
+    { top: seq(15, 1).filter(n => n % 2), left: [], right: [], bottom: seq(16, 2).filter(n => !(n % 2)) },
+    "hdr2 at 180°: top band = left column reversed, bottom = right column reversed");
+  assert.deepEqual(bandsOf({ ...hdr2, orient: 0 }),
+    { top: seq(2, 16).filter(n => !(n % 2)), left: [], right: [], bottom: seq(1, 15).filter(n => n % 2) },
+    "hdr2 at 0°: bottom band = left column forward (pin 1 on the bottom edge)");
+  assert.deepEqual(bandsOf({ ...hdr2, orient: 3 }),
+    { top: [], left: seq(16, 2).filter(n => !(n % 2)), right: seq(15, 1).filter(n => n % 2), bottom: [] },
+    "hdr2 at 270°: the columns swap sides end for end");
+  // 1-row: the single part-frame side (the stored pick) turns
+  // with the part — one occupied chart side per step, its order
+  // following the turn.
+  const hdr1At = (pick, step) => {
+    const s = structuredClone(hdr1); if (pick) s.sides = [pick];
+    if (step !== 1) s.orient = step; return bandsOf(canonicalizeState(s)); };
+  const one = (side, arr) => Object.fromEntries(SIDE_KEYS.map(k => [k, k === side ? arr : []]));
+  assert.deepEqual(hdr1At(null, 1), one("right", seq(1, 8)), "1-row default: row on the right, 1-8 down");
+  assert.deepEqual(hdr1At("left", 1), one("left", seq(1, 8)), "1-row Left pick: row on the left, 1-8 down");
+  assert.deepEqual(hdr1At(null, 0), one("top", seq(1, 8)), "1-row default at 0°: row across the top, 1-8");
+  assert.deepEqual(hdr1At(null, 2), one("bottom", seq(8, 1)), "1-row default at 180°: row across the bottom, reversed");
+  assert.deepEqual(hdr1At("left", 0), one("bottom", seq(1, 8)), "1-row Left pick at 0°: row across the bottom, 1-8");
+  assert.deepEqual(hdr1At("left", 3), one("right", seq(8, 1)), "1-row Left pick at 270°: row on the right, reversed");
+  // The effective selection of a rotated 2-row header names the
+  // pair its columns sit on — never phantom sides.
+  assert.deepEqual([...selSidesOf({ ...hdr2, orient: 2 }, piPkg)].sort(), ["bottom", "top"],
+    "selSidesOf clamps a rotated 2-row header to the top/bottom pair");
+  // Editor groups follow the same bands (fixed L->B->R->T order
+  // is the editor's own sort; membership is chartBands').
+  assert(editorBands({ ...hdr2, orient: 2 }).top.length === 8 &&
+    editorBands({ ...hdr2, orient: 2 }).bottom.length === 8,
+    "editor groups at 180° are the top/bottom bands");
+  assert.equal(editorBands(hdr2), null, "editor groups at the default step use the two-band grouping");
+  // ---- Rendered geometry: posts, leaders, pin 1, per step.
+  const postsOf = svg => [...svg.matchAll(/<rect x="([\d.-]+)" y="([\d.-]+)" width="([\d.-]+)" height="([\d.-]+)" fill="[^"]*" stroke="#8a6d1f" stroke-width="2"\/>/g)]
+    .map(m => ({ cx: +m[1] + +m[3] / 2, cy: +m[2] + +m[4] / 2 }));
+  const circlesOf = svg => {
+    const plain = svg.replace(/<g data-band4="[TB]"[^>]*>[\s\S]*?<\/g>/g, "");
+    const out = [...plain.matchAll(/<circle cx="([\d.-]+)" cy="([\d.-]+)" r="24"[^>]*\/><text x="[\d.-]+" y="[\d.-]+"[^>]*>(\d+)<\/text>/g)]
+      .map(m => ({ cx: +m[1], cy: +m[2], n: +m[3] }));
+    for (const g of svg.matchAll(/<g data-band4="[TB]" transform="translate\(([\d.-]+) ([\d.-]+)\) rotate\(-90\)">([\s\S]*?)<\/g>/g))
+      for (const m of g[3].matchAll(/<circle cx="([\d.-]+)" cy="([\d.-]+)" r="24"[^>]*\/><text[^>]*>(\d+)<\/text>/g))
+        out.push({ cx: +g[1] + +m[2], cy: +g[2] - +m[1], n: +m[3] });
+    return out;
+  };
+  const leadersOf = svg => [...svg.matchAll(/<polyline points="([^"]+)" fill="none" stroke="[^"]*" stroke-width="2\.5"\/>/g)]
+    .map(m => m[1].trim().split(/\s+/).map(p => p.split(",").map(Number)));
+  const bodyOf = (svg, posts) => {
+    let best = null;
+    for (const m of svg.matchAll(/<rect x="([\d.-]+)" y="([\d.-]+)" width="([\d.-]+)" height="([\d.-]+)" fill="[^"]*"[^>]*\/>/g)) {
+      const r = { x: +m[1], y: +m[2], w: +m[3], h: +m[4] };
+      if (posts.every(p => p.cx >= r.x - 1 && p.cx <= r.x + r.w + 1 &&
+          p.cy >= r.y - 1 && p.cy <= r.y + r.h + 1) &&
+          (!best || r.w * r.h < best.w * best.h)) best = r;
+    }
+    return best;
+  };
+  // The pin-1 marker's corner, clockwise from the classic pose:
+  // step 1 TL, step 2 TR, step 3 BR, step 0 BL.
+  const cornerAt = { 0: "BL", 1: "TL", 2: "TR", 3: "BR" };
+  for (const [nm, mk] of [["hdr2", hdr2], ["pi", pi], ["hdr1", hdr1]]) {
+    for (const step of [0, 1, 2, 3]) {
+      const s = step === 1 ? mk : { ...structuredClone(mk), orient: step };
+      const svg = renderSVG(s), posts = postsOf(svg),
+        circles = circlesOf(svg), leaders = leadersOf(svg), body = bodyOf(svg, posts);
+      const n = s.pkgCustom.header.rows * s.pkgCustom.header.positions;
+      assert.equal(posts.length, n, `${nm} step ${step}: one post per pin`);
+      assert.equal(leaders.length, n, `${nm} step ${step}: one leader per pin`);
+      for (const pts of leaders) {
+        const circ = circles.find(c => Math.abs(c.cx - pts[0][0]) < 0.6 && Math.abs(c.cy - pts[0][1]) < 0.6);
+        assert(circ, `${nm} step ${step}: leader starts on its number circle`);
+        const [ex, ey] = pts[pts.length - 1];
+        if (step === 1 || step === 3)
+          assert(posts.some(p => Math.abs(p.cx - ex) < 0.6 && Math.abs(p.cy - ey) < 0.6),
+            `${nm} step ${step}: pin ${circ.n}'s leader ends on its post`);
+        else {
+          assert(Math.abs(ey - body.y) < 0.6 || Math.abs(ey - (body.y + body.h)) < 0.6,
+            `${nm} step ${step}: pin ${circ.n}'s leader ends on the body edge`);
+          assert(posts.some(p => Math.abs(p.cx - ex) < 0.6),
+            `${nm} step ${step}: pin ${circ.n} has its post at its band position`);
+        }
+      }
+      const mkM = svg.match(/<path d="M([\d.-]+) ([\d.-]+) h-?26 l-?26 -?26 Z|<path d="M([\d.-]+) ([\d.-]+) h-?26 l-?26 26 Z|<path d="M([\d.-]+) ([\d.-]+) h26 l-26 -?26 Z|<path d="M([\d.-]+) ([\d.-]+) h26 l-26 26 Z/);
+      assert(mkM, `${nm} step ${step}: pin-1 marker drawn`);
+      const [mx, my] = [+(mkM[1] || mkM[3] || mkM[5] || mkM[7]), +(mkM[2] || mkM[4] || mkM[6] || mkM[8])];
+      const corner = (my < body.y + body.h / 2 ? "T" : "B") + (mx < body.x + body.w / 2 ? "L" : "R");
+      assert.equal(corner, cornerAt[step], `${nm} step ${step}: pin-1 marker in the ${cornerAt[step]} corner`);
+      // Pin 1's post is the post nearest that corner.
+      const bands = bandsOf(s), side = SIDE_KEYS.find(k => bands?.[k]?.includes(1)) ||
+        (editorSides(s).left.some(p => p?.n === 1) ? "left" : "right");
+      const idx = (bands ? bands[side] : editorSides(s)[side].filter(Boolean).map(p => p.n)).indexOf(1);
+      const p1 = step === 1 || step === 3
+        ? posts.find(p => { const c1 = circles.find(c => c.n === 1);
+            const l1 = leaders.find(q => Math.abs(q[0][0] - c1.cx) < 0.6 && Math.abs(q[0][1] - c1.cy) < 0.6);
+            return Math.abs(p.cx - l1[l1.length - 1][0]) < 0.6 && Math.abs(p.cy - l1[l1.length - 1][1]) < 0.6; })
+        : posts[(side === "bottom" ? bands.top.length : 0) + idx];
+      const dMin = Math.min(...posts.map(p => Math.hypot(p.cx - mx, p.cy - my)));
+      assert(Math.abs(Math.hypot(p1.cx - mx, p1.cy - my) - dMin) < 0.6,
+        `${nm} step ${step}: pin 1's post is nearest the marker corner`);
+    }
+    // The body transposes: wider than tall at 0°/180°, taller
+    // than wide at 90°/270°.
+    const b1 = bodyOf(renderSVG(mk), postsOf(renderSVG(mk)));
+    const b0 = bodyOf(renderSVG({ ...structuredClone(mk), orient: 0 }), postsOf(renderSVG({ ...structuredClone(mk), orient: 0 })));
+    assert(b1.h > b1.w && b0.w > b0.h, nm + ": body transposes with the orientation");
+  }
+});
+
+
 await test("rollout: EP placement — band end on a pinned side, centred on a pin-less side", () => {
   const vb = svg => svg.match(/<svg[^>]*viewBox="(-?[\d.]+) (-?[\d.]+) ([\d.]+) ([\d.]+)"/).slice(1).map(Number);
   // ESP32: the bottom band HAS pins (15-24) -> the EP hangs as a

@@ -1042,8 +1042,11 @@ export function renderSVG(state, opts = {}) {
   // the unrotated ratio formula derives it. Image parts
   // transpose through their own construction instead (imgOdd /
   // imgAreaH above: the area swaps Width/Length at imgK and the
-  // photo rotates as a pure transform); headers take no
-  // orientation at all (orientOf reports k = 0 for them).
+  // photo rotates as a pure transform). Headers transpose here
+  // too (unification completion, 2026-12-24): their columns are
+  // the part's two part-frame sides, so at an odd step their
+  // pins sit in the T/B bands the flatLen construction below
+  // measures, like every two-side part's.
   const flatOdd = ORIENT.family === "flat" && ORIENT.k % 2 === 1 && !isImg;
   // Rotated two-side body (verification fix, 2026-12-24): the body
   // in the turned pose is the CLASSIC body turned, on both axes —
@@ -1074,11 +1077,23 @@ export function renderSVG(state, opts = {}) {
   const flatLen = flatOdd ? Math.max(
     flatStackLen(bands4?.top) + flatTrailOf(bands4?.top),
     flatStackLen(bands4?.bottom) + flatTrailOf(bands4?.bottom)) : 0;
+  // The classic width formula, shared by the unrotated pose
+  // (on the stack length) and the turned pose (on flatLen):
+  // each package class's own clamp — a header's [120, 260],
+  // every other flat part's [150, 300] — so a turned part's
+  // cross axis is its classic width, headers included
+  // (unification completion, 2026-12-24: the turned-pose
+  // formula as landed carried only the generic clamp, which
+  // put a 1-row header's cross axis at 150 where its classic
+  // pose draws 120).
+  const widthFor = len => hdr
+    ? Math.max(120, Math.min(260, len * (_bw / Math.max(_bl, .1))))
+    : Math.max(150, Math.min(300, len * (_bw / Math.max(_bl, .1))));
   let pkgW = isImg ? (imgOdd ? state.pkgCustom.bodyL : state.pkgCustom.bodyW) * imgK
     : 2 * Math.round((isQFN ? Math.max(420, qfnSd * 95)
-    : hdr ? Math.max(120, Math.min(260, (pkgBot - pkgTop) * (_bw / Math.max(_bl, .1))))
+    : hdr ? widthFor(pkgBot - pkgTop)
     : flatOdd ? _bl * ((LINE_H + 16) / pitchMmOf(pkg))
-    : Math.max(150, Math.min(300, (pkgBot - pkgTop) * (_bw / Math.max(_bl, .1))))) / 2);
+    : widthFor(pkgBot - pkgTop)) / 2);
   // NOT through the even-rounding above: the classic body length is
   // an unrounded stack sum (fractional gap offsets included), and
   // the turned pose must reproduce it exactly.
@@ -1086,8 +1101,7 @@ export function renderSVG(state, opts = {}) {
   let pkgX = W/2 - pkgW/2;
   if (flatOdd) {
     pkgBot = pkgTop + (flatLen > 0
-      ? 2 * Math.round(Math.max(150, Math.min(300,
-          (flatLen - 16) * (_bw / Math.max(_bl, .1)))) / 2)
+      ? 2 * Math.round(widthFor(flatLen - 16) / 2)
       : _bw * ((LINE_H + 16) / pitchMmOf(pkg)));
     pinoutBottom = Math.max(pinoutBottom, pkgBot);
   }
@@ -1558,6 +1572,22 @@ export function renderSVG(state, opts = {}) {
       out.push(`<text data-subtitle="1" x="${left ? (cropFlush ? cropLeft + sideMargin : contentX) : titleCx}" y="${(titleY + subtitleExtra).toFixed(1)}" text-anchor="${left ? "start" : "middle"}" font-family="${subFam}" ${textAttrs(state,'subtitle')} font-size="${subtitleFs}" fill="${THEME.muted}">${esc(subtitle)}</text>`);
     } }
   const leadMap = []; // [pin n, lead Y] for the editor alignment readout
+  // Header post geometry (unification completion, 2026-12-24):
+  // a pin's post sits in its PHYSICAL column — headerColumns'
+  // left list is column 0, its right list column 1 (sequential
+  // numbering: pins 1..positions in column 0, the rest in column
+  // 1; a 1-row header's single column is column 0, centred) —
+  // drawn at that column's cell of the body across-axis, mirrored
+  // at k >= 2 (the half-turn steps), where the part's own
+  // left-right axis points back across the chart body. ONE helper
+  // serves drawPin's leader anchor, the L/R body cells and the
+  // T/B body cells, so a post and its pin's leader can never
+  // disagree about where the post is, at any orientation.
+  const hdrColOf = pin => !hdr || hdr.rows === 1 ? 0
+    : hdr.numbering === "sequential" ? (pin.n <= hdr.positions ? 0 : 1)
+    : (pin.n % 2 === 1 ? 0 : 1);
+  const hdrDrawColOf = pin => ORIENT.k >= 2
+    ? (hdr.rows - 1 - hdrColOf(pin)) : hdrColOf(pin);
   const drawPin = (pin, i, side) => {
     const lines = linesOf(pin);
     const leadIdx = Math.max(0, lines.findIndex(l => l.badges.length));
@@ -1609,8 +1639,11 @@ export function renderSVG(state, opts = {}) {
       // with a short leader to the cell. (Image Replace mode is NOT
       // here any more: it draws the normal stub + number below, and
       // no anchor dots or leader lines anywhere.)
-      const ax = hdr.rows === 1 ? W / 2
-        : pkgX + pkgW * (side === "L" ? 0.25 : 0.75), ay = ly;
+      // The leader lands on the pin's own post: its drawn
+      // column's fraction of the body — at k = 0 the historic
+      // 0.25 / 0.75 column centres, at the half-turn step the
+      // mirrored fractions the turned posts occupy.
+      const ax = pkgX + pkgW * (hdrDrawColOf(pin) + 0.5) / hdr.rows, ay = ly;
       if (!pinShown) return { top, lines }; // slot already reclaimed above
       const nx = side === "L" ? bandEndL + 38 : W - bandEndL - 38;
       const bendX = side === "L" ? Math.min(ax, nx + Math.abs(ly - ay))
@@ -1919,23 +1952,40 @@ export function renderSVG(state, opts = {}) {
     // gold post (header) or dark slot opening (socket) centred in
     // each cell. Female = Pin Socket; slot = the opening only.
     let cells = "";
-    const cellW = pkgW / hdr.rows, post = Math.min(cellW, LINE_H) * 0.42;
-    // Cells are per pin, not a rigid grid: each post/slot sits in
-    // its column at the pin's own lead Y from the unified side
-    // geometry (sideLead = that side's own stack + its cumulative
-    // gap offset) — the same Y the pin's leader line lands on, so a
-    // gap in either header column moves its cells with its pins.
-    for (let r = 0; r < hdr.positions; r++) for (let c = 0; c < hdr.rows; c++) {
-      const side = hdr.rows === 1 ? (hdr.flip1 ? "L" : "R") : c === 1 ? "R" : "L";
-      if (!(side === "L" ? left : right)[r]) continue; // no pin, no post
-      const cx = pkgX + cellW * (c + 0.5),
-            cy = sideLead[side][r];
-      cells += hdr.kind === "socket"
-        ? `<rect x="${cx-post/2}" y="${cy-post/2}" width="${post}" height="${post}" fill="#111" stroke="${THEME.lead || leadFill(state)}" stroke-width="4"/>`
-        : `<rect x="${cx-post/2}" y="${cy-post/2}" width="${post}" height="${post}" fill="${THEME.lead || leadFill(state)}" stroke="#8a6d1f" stroke-width="2"/>`;
-    }
+    const cellW = pkgW / hdr.rows, cellH = (pkgBot - pkgTop) / hdr.rows,
+      post = Math.min(flatOdd ? cellH : cellW, LINE_H) * 0.42;
+    // Cells are per pin, not a rigid grid: each post/slot sits at
+    // its pin's own position from the unified geometry — beside
+    // its band row on the L/R bands (sideLead = that side's own
+    // stack + its cumulative gap offset, the same Y the pin's
+    // leader line lands on) and at its band axis position on the
+    // T/B bands (the tbLayout lead, the same X the band's number
+    // circle sits on) — across the body in the pin's drawn column
+    // (hdrDrawColOf). A gap in either header column moves its
+    // cells with its pins, at every orientation.
+    const cellAt = (cx, cy) => hdr.kind === "socket"
+      ? `<rect x="${cx-post/2}" y="${cy-post/2}" width="${post}" height="${post}" fill="#111" stroke="${THEME.lead || leadFill(state)}" stroke-width="4"/>`
+      : `<rect x="${cx-post/2}" y="${cy-post/2}" width="${post}" height="${post}" fill="${THEME.lead || leadFill(state)}" stroke="#8a6d1f" stroke-width="2"/>`;
+    for (let r = 0; r < Math.max(left.length, right.length); r++)
+      for (const side of ["L", "R"]) {
+        const p = (side === "L" ? left : right)[r];
+        if (p) cells += cellAt(pkgX + cellW * (hdrDrawColOf(p) + 0.5),
+          sideLead[side][r]);
+      }
+    if (bands4) for (const lay of [tbLayout?.top, tbLayout?.bottom])
+      if (lay) for (const e of lay.entries) cells += cellAt(
+        pkgX + e.lead, pkgTop + cellH * (hdrDrawColOf(e.pin) + 0.5));
+    // The pin-1 marker turns with the part (unification
+    // completion): the same corner triangle, in the corner pin
+    // 1's cell occupies at this step — top-left at k = 0, then
+    // clockwise (top-right, bottom-right, bottom-left), the
+    // pin1Dot corner cycle every other package follows.
+    const mc = [[pkgX + 6, pkgTop + 6, "h26 l-26 26"],
+                [pkgX + pkgW - 6, pkgTop + 6, "h-26 l26 26"],
+                [pkgX + pkgW - 6, pkgBot - 6, "h-26 l26 -26"],
+                [pkgX + 6, pkgBot - 6, "h26 l-26 -26"]][ORIENT.k % 4];
     const marker = hdr.pin1
-      ? `<path d="M${pkgX+6} ${pkgTop+6} h26 l-26 26 Z" fill="${silkFill(state)}"/>` : "";
+      ? `<path d="M${mc[0]} ${mc[1]} ${mc[2]} Z" fill="${silkFill(state)}"/>` : "";
     out.push(bodyShape + cells + marker +
       (img ? imageEl(img, pkgX, pkgTop, pkgW, pkgBot - pkgTop) : "") +
       (img?.marking === "hidden" ? "" : silkText));

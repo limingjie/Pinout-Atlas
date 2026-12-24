@@ -311,10 +311,13 @@ export function selSidesOf(state, pkg) {
   // and rotation maps them to chart sides, so the selectable
   // pair is { left, right } at 90°/270° and { top, bottom } at
   // 0°/180° — a stored selection naming any other chart side is
-  // clamped to the pair (never a phantom side). Quad packages,
-  // image parts (user-defined sides) and headers (their own
-  // single-side rule) are not clamped.
-  if (pkg && !(pkg.sides === 4) && !pkg.img && !pkg.header) {
+  // clamped to the pair (never a phantom side). Quad packages
+  // and image parts (user-defined sides) are not clamped; a
+  // 2-row header's columns are a two-side pair like any other
+  // and clamp the same way, while a 1-row header is not clamped
+  // (its stored selection is the part-frame single-side pick,
+  // not a chart-side selection).
+  if (pkg && !(pkg.sides === 4) && !pkg.img && pkg.header?.rows !== 1) {
     const pair = orientOf(pkg, state).k % 2 ? ["top", "bottom"] : ["left", "right"];
     const clamped = new Set([...sel].filter(k => pair.includes(k)));
     sel = clamped.size ? clamped : new Set(pair);
@@ -496,9 +499,14 @@ export function fanoutBands(physical, sel) {
 // fanout machinery runs (rotateSides below): the LRTB selector
 // and the editor groups always name CHART edges, so fanout,
 // collapse and drag downstream never see the rotation. Headers
-// take no orientation (a 1-row header has its fixed single side
-// instead; 2-row columns are fixed) — orientOf reports k = 0
-// for them.
+// and connectors are flat parts like any other (unification
+// completion, 2026-12-24): their columns are the part's two
+// part-frame sides, and a 1-row header's single side — chosen in
+// the part frame by the stored Left/Right pick (flip1 in
+// headerColumns) — turns with the part exactly as a two-side
+// package's sides do. Before this, orientOf reported k = 0 for
+// headers and the degree list hid for them, the one family the
+// rollout had left out.
 //
 // THE L=W RULE (rotation fix, Mingjie): the 45° steps exist only
 // for a SQUARE body — a rectangle has no 45° symmetry. A quad
@@ -508,7 +516,6 @@ export function fanoutBands(physical, sel) {
 // 315° -> 270°), in canonicalizeState on load and in orientOf
 // below for states built or edited in memory.
 export function orientOf(pkg, state) {
-  if (pkg?.header) return { steps: 0, deg: 0, family: "flat", k: 0, quad: false };
   const raw = Number.isInteger(state?.orient) ? state.orient : null;
   if (pkg?.sides === 4) {
     const s = raw == null ? 0 : ((raw % 8) + 8) % 8;
@@ -644,12 +651,18 @@ export function chartBands(pkg, numbered, state) {
       right: take(state.sideOrder4.right),
       bottom: take(state.sideOrder4.bottom) };
   }
-  // 1-row header: exactly one fixed side (default Right, or the
-  // stored single choice); the fanout under a one-side selection
-  // is the identity on the physical assignment.
+  // 1-row header: exactly one side, living in the part frame —
+  // the stored Left/Right pick chose the physical edge (flip1 in
+  // headerColumns, baked by pkgOf), and the rotation above has
+  // already mapped that edge to its chart side. The fanout under
+  // that side is the identity on the assignment, at every step.
+  // (Before headers took orientation this read the stored pick
+  // directly — the same side at k = 0, where every legacy state
+  // lives; a stored pick naming a side the part does not have,
+  // e.g. ["top"] from a hand-written file, now resolves to the
+  // physical side instead of fanning the row onto it.)
   if (pkg.header?.rows === 1) {
-    const side = Array.isArray(state?.sides) && state.sides.length === 1
-      ? state.sides[0] : "right";
+    const side = SIDE_KEYS.find(k => physical[k].length) || "right";
     return fanoutBands(physical, new Set([side]));
   }
   const sel = selSidesOf(state, pkg);
