@@ -210,6 +210,17 @@ export function svgViewBoxSize(text) {
   return p.length === 4 && p[2] > 0 && p[3] > 0 ? [p[2], p[3]] : null;
 }
 export const FONT_KEYS = ["title", "subtitle", "block", "spec", "silk"];
+// Font-name whitelist (audit #1, 2026-12-24): a stored font name is
+// a single family name, never markup or a CSS list. It may start with
+// a letter or digit and then use the characters real family names use
+// (letters/digits incl. non-Latin scripts, space, dot, hyphen,
+// underscore, +, &, parentheses, apostrophes) — but never a double
+// quote, angle bracket, semicolon, slash or other character that
+// could break out of the SVG font-family attribute the name lands in.
+// canonicalizeState rejects anything else; render.js additionally
+// esc()s the family it emits (defence in depth for names that reach
+// the renderer without canonicalizing, e.g. a live editor edit).
+export const FONT_NAME_RE = /^(?=.{1,100}$)[\p{L}\p{N}][\p{L}\p{N} .+&()'’_-]*$/u;
 export const VIEW_VALUES = ["full", "no-remap"];
 export const META_KEYS = ["author", "source", "license", "notes"];
 const BADGE_CAT = { IO: "GPIO", A: "ADC", "5V": "Power", P: "Power", G: "Ground" };
@@ -327,6 +338,8 @@ export function canonicalizeState(input) {
   for (const k of FONT_KEYS) {
     if (fontsIn[k] == null) continue;
     if (typeof fontsIn[k] !== "string" || !fontsIn[k]) errs.push(`Font "${k}" must be a font name.`);
+    else if (!FONT_NAME_RE.test(fontsIn[k]))
+      errs.push(`Font "${k}" contains characters that are not allowed in a font name.`);
     else fonts[k] = fontsIn[k];
   }
   const boldIn = isObj(st.bold) ? st.bold : {};

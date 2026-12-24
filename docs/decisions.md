@@ -1366,3 +1366,50 @@ give reasonable defaults."
   Stated pin counts are unchanged (USB-C stays 24, USB-A 4).
 - Function sets use the existing vocabulary: VBUS → Power,
   GND / GND_DRAIN / SHELL → Ground, signals → USB.
+
+## Audit Batch A #1: font names cannot inject script into the SVG (2026-12-24)
+- The code/UI audit's item #1, confirmed on main `19fbf3c`
+  before fixing: a stored font name such as
+  `x"/><script>alert(1)</script>` was accepted by
+  canonicalizeState and emitted raw by fontFamily() into the
+  double-quoted `font-family="…"` attribute, breaking out of the
+  attribute and injecting a literal script element into the SVG
+  the page sets via innerHTML — via a share link, an imported
+  JSON file, or an exported SVG alike.
+- Two lines of defence, one place each. (1) Whitelist:
+  canonicalizeState now validates every stored font name against
+  `FONT_NAME_RE` in js/format.js — a single family name of at most
+  100 characters, starting with a letter or digit, then only
+  letters/digits (any script), space, dot, hyphen, underscore, +,
+  &, parentheses and apostrophes. A double quote, angle bracket,
+  semicolon, slash, backslash or `=` is a human-readable load
+  error, the same treatment as other unrecoverable bad fields.
+  Every editor preset (Arial Narrow, Avenir Next Condensed,
+  JetBrains Mono, …) and representative local-font shapes
+  (Noto Sans JP, M PLUS 1, 0xProto) pass unchanged; no library
+  part's stored fonts change. (2) Escape: fontFamily() in
+  js/render.js returns esc() of its whole result, so a name that
+  reaches the renderer without canonicalizing (a live editor
+  edit) lands in the attribute only as entity-escaped text; the
+  entities decode before the CSS font parser runs, so legitimate
+  names render exactly as before.
+- Same sink, editor side: buildFontRows in js/editor/layout.js
+  no longer builds its font `<option>`s as an innerHTML string —
+  options are DOM nodes (textContent + style.fontFamily), so a
+  stored, preset or OS-supplied name is text there too.
+- Verified: check.sh 153/153 on the staged tree (new render-suite
+  regression test pins the rejection of the crafted name in all
+  five font slots, the other break-out characters, the legitimate
+  names kept, the uncanonicalized render carrying the payload
+  only entity-escaped, and the three source sites; the same test
+  fails on the pre-fix tree). Playwright on the real page 17/17:
+  normal load renders with zero page errors; a hand-crafted share
+  link carrying the payload in its tuple (the codec itself now
+  refuses to encode it) executes nothing and creates no script
+  element; importing a JSON file with the crafted name is rejected
+  with the whitelist message and leaves the previous chart
+  untouched; selecting Georgia in the Fonts row renders the chart
+  in Georgia (the attribute decodes to 'Georgia',sans-serif). The
+  same harness on the pre-fix tree fails 3 checks — the evil JSON
+  is accepted, a script element lands in the chart DOM, and the
+  chart is replaced.

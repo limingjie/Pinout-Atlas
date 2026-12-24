@@ -659,6 +659,56 @@ await test("esc + slug: one definition each (audit #13)", () => {
   }
 });
 
+await test("audit #1: crafted font name cannot inject into the SVG; canonicalize rejects it", () => {
+  // The audit's crafted name: a double quote breaks out of the
+  // font-family="…" attribute and the angle brackets open a script
+  // element in the SVG string the page sets via innerHTML (and in
+  // every exported SVG). Pre-fix this test's render contained a
+  // literal <script> element and canonicalizeState accepted the name.
+  const evil = 'x"/><script>alert(1)</script>';
+  const base = canonicalizeState(structuredClone(GENERIC_EXAMPLE));
+  for (const key of ["title", "subtitle", "block", "spec", "silk"]) {
+    const bad = structuredClone(base); bad.style.fonts[key] = evil;
+    assert.throws(() => canonicalizeState(bad), /not allowed in a font name/,
+      `canonicalizeState rejects the crafted ${key} font name`);
+  }
+  // Other attribute/CSS break-out characters are rejected too.
+  for (const name of ['a"b', "a<b", "a>b", "a;b", "a\\b", "a/b", "a=b", "a{b", " lead", ""]) {
+    const bad = structuredClone(base); bad.style.fonts.title = name;
+    assert.throws(() => canonicalizeState(bad), /font/i,
+      `canonicalizeState rejects font name ${JSON.stringify(name)}`);
+  }
+  // Real family names survive the whitelist unchanged: every preset
+  // the editor offers, plus representative local-font shapes.
+  for (const name of ["Sans", "Mono", "Serif", "Condensed", "Arial Narrow",
+    "Avenir Next Condensed", "Helvetica Neue", "Times New Roman",
+    "Courier New", "SF Mono", "IBM Plex Sans", "JetBrains Mono",
+    "Noto Sans JP", "M PLUS 1", "0xProto", "PT Sans (Web)"]) {
+    const ok = structuredClone(base); ok.style.fonts.title = name;
+    assert.equal(canonicalizeState(ok).style.fonts.title, name,
+      `legitimate font name ${JSON.stringify(name)} is kept`);
+  }
+  // Defence in depth: a name that reaches the renderer WITHOUT
+  // canonicalizing (a live editor edit) is esc()d by fontFamily, so
+  // the SVG carries the payload only as inert attribute text.
+  const raw = structuredClone(base);
+  raw.style.fonts = { title: evil, subtitle: evil, block: evil, spec: evil, silk: evil };
+  const svg = renderSVG(raw);
+  assert(!svg.includes("<script>"), "no script element in the rendered SVG");
+  assert(!svg.includes('font-family="\'x"/>'), "font-family attribute is not broken out of");
+  assert(svg.includes("&lt;script&gt;"), "the crafted name survives only entity-escaped");
+  // Source pins: the escape lives at fontFamily's one definition and
+  // the whitelist at canonicalizeState's one font loop.
+  const render = fs.readFileSync(new URL("../js/render.js", import.meta.url), "utf8");
+  assert(/const fontFamily = name => esc\(\(\{/.test(render),
+    "fontFamily esc()s its result in render.js");
+  const format = fs.readFileSync(new URL("../js/format.js", import.meta.url), "utf8");
+  assert(format.includes("FONT_NAME_RE") && format.includes("not allowed in a font name"),
+    "canonicalizeState whitelists font-name characters in format.js");
+  const layout = fs.readFileSync(new URL("../js/editor/layout.js", import.meta.url), "utf8");
+  assert(!layout.includes("font.innerHTML"), "font select options are not built as innerHTML");
+});
+
 await test("bundle: subtitle, marking color, B/I, segmented controls", async () => {
   const base = canonicalizeState(structuredClone(GENERIC_EXAMPLE));
   const emptySvg = renderSVG(base);

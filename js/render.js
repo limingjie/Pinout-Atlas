@@ -646,9 +646,19 @@ export function renderPackagePreview(state) {
       { lead:leadFill(state), pkg:pkg.img ? imgFill(state) : pkgFill(state), silk:silkFill(state) }, footTurns) + photo + "</svg>";
 }
 
-const fontFamily = name => ({ mono:"ui-monospace,Menlo,Consolas,monospace",
+// The result always lands inside a double-quoted SVG attribute, so
+// it is esc()d as a whole (audit #1, 2026-12-24): a crafted family
+// name carrying a double quote or angle bracket can no longer break
+// out of font-family="…" into the SVG that is set via innerHTML and
+// exported. canonicalizeState's FONT_NAME_RE whitelist is the first
+// line of defence; this escape covers names that reach the renderer
+// without canonicalizing. The single quotes fontFamily adds itself
+// are encoded too — attribute entity decoding restores them before
+// the CSS font parser sees the value, so legitimate names render
+// exactly as before.
+const fontFamily = name => esc(({ mono:"ui-monospace,Menlo,Consolas,monospace",
   condensed:FONT, sans:"system-ui,sans-serif", serif:"Georgia,serif" }
-  [String(name||"").toLowerCase()] || `'${String(name).replace(/'/g,"")}',sans-serif`);
+  [String(name||"").toLowerCase()] || `'${String(name).replace(/'/g,"")}',sans-serif`));
 const fontOf = (st, key, def="Sans") => fontFamily(st?.style?.fonts?.[key] || def);
 // Bold is the default for every text row; explicit false = regular 400.
 // (Block text used to default to 600, so Bold 700 looked almost identical.)

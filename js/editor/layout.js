@@ -27,8 +27,16 @@ export function buildFontRows() {
     const cur = state.style?.fonts?.[key] ||
       (key === "block" || key === "silk" ? "Mono" : "Sans");
     const names = FONT_PRESETS.includes(cur) ? FONT_PRESETS : [cur, ...FONT_PRESETS];
-    font.innerHTML = names.map(f =>
-      `<option ${f===cur?"selected":""} style="font-family:'${f.replace(/'/g,"")}'">${f}</option>`).join("");
+    // Options are built as DOM nodes, never an innerHTML string
+    // (audit #1, 2026-12-24): a family name is text, not markup, so
+    // no name — stored, preset or OS-supplied — can inject elements
+    // through this select.
+    font.replaceChildren(...names.map(f => {
+      const opt = document.createElement("option");
+      opt.textContent = f; opt.selected = f === cur;
+      opt.style.fontFamily = f;
+      return opt;
+    }));
     font.setAttribute("aria-label", label + " font");
     font.addEventListener("change", () => {
       state.style = state.style || {}; state.style.fonts = state.style.fonts || {};
