@@ -4032,15 +4032,27 @@ await test("bundle: unify-move — one Pins-editor row-move model for every pack
   assert.notEqual(renderSVG(withOrder), renderSVG(qfn),
     "chart follows a quad sideOrder (drag is visible on the chart)");
   // Row geometry: one construction for every family — 8px left
-  // inset on pin rows, pill/first-block centres coincident by
-  // construction (flex-start rows, uniform 22px function chips,
-  // no top padding on the number column).
+  // inset on pin rows, uniform 22px function chips, no top
+  // padding on the number column, and every row element centred
+  // on the row's centre line by construction (centred row/wrap,
+  // number column justify-content:center, grip a centred flex
+  // box with the smaller left inset). The builder carries no
+  // top padding (it made the top row's band taller than the
+  // rhythm); a first-child row's badge ears flip to the bottom
+  // corners, and the last row trades its bottom border for 1px
+  // of padding so its height matches the other rows.
   assert(css.includes(".pinCard{padding-left:8px}") &&
     css.includes(".pinNum{padding-top:0}") &&
-    css.includes(".fnRow{align-items:flex-start}") &&
-    css.includes(".funcWrap{align-items:flex-start}") &&
-    css.includes(".pinRows .fnRow .funcWrap .fnChip{height:22px;min-height:22px}"),
-    "pin row geometry: left inset + pill alignment construction");
+    css.includes(".fnRow{align-items:center}") &&
+    css.includes(".funcWrap{align-items:center}") &&
+    css.includes(".pinRows .fnRow .funcWrap .fnChip{height:22px;min-height:22px}") &&
+    css.includes("flex-direction:column;align-items:flex-end;justify-content:center") &&
+    css.includes(".pinGrip{cursor:grab;color:var(--muted);font-size:13px;line-height:1;padding:0 4px 0 2px;") &&
+    css.includes("align-self:stretch;display:flex;align-items:center;justify-content:center}") &&
+    !css.includes("#pinBuilder{padding-top:7px}") &&
+    css.includes("#pinBuilder>.pinCard:first-child .badgeEars .blkZone{top:auto;bottom:-8px}") &&
+    css.includes(".pinCard:last-child{border-bottom:none;padding-bottom:4px}"),
+    "pin row geometry: left inset + centred row construction");
 });
 
 await test("bundle: empty-pin cleanup — beyond-count pins dropped only when empty (Mingjie 2026-12-23)", async () => {

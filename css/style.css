@@ -353,7 +353,10 @@ button,.fileBtn{font-size:12.5px;padding:5px 10px;border-radius:5px}
 .pinCard{border:none;border-bottom:1px solid var(--line2);border-radius:0;margin:0;
   padding:3px 8px 3px 0;gap:0}
 .pinCard:nth-child(even){background:var(--zebra)}
-.pinCard:last-child{border-bottom:none}
+/* Last row: no bottom border (the builder's own border closes
+   the table), but padding-bottom grows by the border's 1px so
+   the row keeps the same total height as every other row. */
+.pinCard:last-child{border-bottom:none;padding-bottom:4px}
 .pinCard:hover{box-shadow:inset 2px 0 0 var(--accent)}
 .pinNum{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:13px;
   min-width:36px;padding:5px 8px 0 0;border-right:1px solid var(--line2);align-self:stretch}
@@ -691,8 +694,10 @@ body.blockDragging .blkZone,body.blockDragging .rowCaret,
 body.blockDragging #tip{display:none!important}
 .dropBefore{box-shadow:-3px 0 0 0 var(--accent)}
 .dropAfter{box-shadow:3px 0 0 0 var(--accent)}
-/* room for badge ears on the first pin row (pinBuilder clips its corners) */
-#pinBuilder{padding-top:7px}
+/* (No padding-top on the builder: it made the top row's band
+   taller than the row rhythm. Badge ears on a first-child row
+   flip to the bottom corners instead — see the row-geometry
+   block at the end of this file.) */
 @media(hover:none){.stripBlock .blkZone{display:flex}}
 .layoutChart{background:#90a4ae;border-radius:10px;position:relative;padding:40px 46px}
 .layoutInner{background:#cfd8dc;border-radius:10px;padding:8px}
@@ -1168,7 +1173,7 @@ button.tog.autoSw{gap:3px;vertical-align:-5px}
    precise image controls, share-link image copy, block popup fixes
    (fixed set dropdown, type row variant D segmented, set Delete
    beside Done). Appended as one block to avoid specificity wars. */
-.pinNum{display:flex;flex-direction:column;align-items:flex-end;gap:2px}
+.pinNum{display:flex;flex-direction:column;align-items:flex-end;justify-content:center;gap:2px}
 .pinNumInput{width:34px;height:22px;text-align:center;font:700 12px ui-monospace,Menlo,monospace;
   border:1px solid var(--line);border-radius:11px;background:var(--card);color:var(--ink);padding:0}
 .pinNumInput.dup{border-color:#ef6c00;background:#fff3e0;color:#b26a00}
@@ -1184,9 +1189,13 @@ button.tog.autoSw{gap:3px;vertical-align:-5px}
   height:24px;line-height:1;padding:0 8px;display:flex;align-items:center}
 /* (No hover "Gap" insert action: gaps are added from the row's
    Add (+) block popup, Gap type — one entry point, 2026-12-22.) */
-/* Grip handle: the only row-drag source */
-.pinGrip{cursor:grab;color:var(--muted);font-size:13px;line-height:1;padding:6px 2px 0 6px;
-  user-select:none;align-self:stretch}
+/* Grip handle: the only row-drag source. A centred flex box in a
+   stretched column, so the glyph sits on the row's centre line
+   (the old padding-top:6px top-anchored it); the left inset is
+   smaller than the right (Mingjie, 2026-12-23: the handle had
+   uneven space on its left and right — make the left smaller). */
+.pinGrip{cursor:grab;color:var(--muted);font-size:13px;line-height:1;padding:0 4px 0 2px;
+  user-select:none;align-self:stretch;display:flex;align-items:center;justify-content:center}
 .pinGrip:active{cursor:grabbing}
 /* Pin 0's grip: present for column alignment, greyed + inert */
 .pinGripOff{cursor:default;opacity:.35}
@@ -1346,18 +1355,29 @@ button.tog.autoSw{gap:3px;vertical-align:-5px}
    geometry for every package family. (1) Left inset: pin rows get
    the panel's standard 8px on the left too (the padding was
    3px 8px 3px 0 — the grip/number sat flush on the builder edge,
-   worst on quad parts whose rows had no grip at all). (2) Pin
-   number alignment by construction: the number pill (22px) and
-   the pin's first function block share one top anchor — rows and
-   function wraps align to flex-start, every function-wrap chip is
-   exactly 22px tall (spacer/comment chips included; they were
-   26px), and the number column loses its 5px top padding — so
-   pill centre and first-block centre coincide at 11px from the
-   row top on every pin, instead of drifting 2-5px with the pin's
-   badge/wrap layout. Badge chips (26px, in their own column) are
-   not function blocks and keep their size. */
+   worst on quad parts whose rows had no grip at all). (2) Vertical
+   centring by construction (2026-12-23, row-alignment fix,
+   superseding the same-day top-anchor construction): the row's
+   content box is 28px (3px card padding each side, 1px bottom
+   border), every function-wrap chip is exactly 22px tall
+   (spacer/comment chips included; they were 26px), badge chips
+   are 26px in their own column, and the row, the function wrap,
+   the number column (justify-content:center in its stretched
+   column) and the grip (a centred flex box) all centre their
+   contents — so the grip glyph, the number pill, the badges and
+   the blocks share the row's centre line on every pin, instead
+   of hugging the top with the slack pooled at the bottom. */
 .pinCard{padding-left:8px}
 .pinNum{padding-top:0}
-.fnRow{align-items:flex-start}
-.funcWrap{align-items:flex-start}
+.fnRow{align-items:center}
+.funcWrap{align-items:center}
 .pinRows .fnRow .funcWrap .fnChip{height:22px;min-height:22px}
+/* Badge ears straddle a badge's top corners and reach ~4px above
+   the row's top edge. Inside the builder that overlap is harmless
+   (the ears paint over the row/header above) except when the row
+   is the builder's FIRST child — there the builder's own top
+   border would clip them. Those ears flip to the badge's bottom
+   corners instead. (The builder used to carry padding-top:7px
+   for this; it made the top row's band taller than every other
+   row — Mingjie, 2026-12-23.) */
+#pinBuilder>.pinCard:first-child .badgeEars .blkZone{top:auto;bottom:-8px}
