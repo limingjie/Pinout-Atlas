@@ -1480,9 +1480,9 @@ function openBlockPopup(pin, ri, ci, block, anchor, startType, initLabel) {
       dashed = !dashed;
       styleSw.setAttribute("aria-checked", String(dashed)); paint(); });
     styleRow.append(styleLbl, styleSw);
-    // Gap settings row: the SAME combined control as the gap row
-    // in the Pins list (Gap label + the [rows + mm] cluster, same
-    // clamps), prefilled from the following pin's
+    // Gap settings row: the SAME controls as the gap row in the Pins
+    // list (Gap label, Rows number input, mm number input — native
+    // steppers, same clamps), prefilled from the following pin's
     // EFFECTIVE total gap when there is one (built-in + user, or
     // its override — so the popup also edits built-in gaps).
     const gapRow = document.createElement("div"); gapRow.className = "popGapRow";
@@ -1843,48 +1843,39 @@ const clampGapRows = v => Math.max(0, Math.min(99, Math.round(v)));
    displays fmtGapMM (2 decimals) with step 0.01 and commits
    through clampGapMM (the ±400 pt bound at the current scale),
    and the .gapWarn warning ("mm beyond ±½ pitch") is computed
-   once, from the same half-pitch threshold. The two fields are
-   returned as ONE combined .segCtl cluster (gap-UI Design 2,
-   shipped 2026-12-23): [rows numCtl | "+" divider | mm numCtl],
-   each half the STANDARD unit-wrapped numCtl (bindNumField's
-   unit wrap — the +/- steppers overlay the unit cell exactly as
-   in every other control; the gap unit cell is simply wider,
-   34px in CSS, so "rows" fits beneath them). Returns the label,
-   the cluster (parts = [label, cluster]), the two inputs, the
-   warning element (or null) and the clamped read-backs for
-   manual-commit callers. */
+   once, from the same half-pitch threshold. Returns the ordered
+   parts [Gap label, rows input, "rows", "+", mm input, "mm"],
+   the two inputs, the warning element (or null) and the clamped
+   read-backs for manual-commit callers. */
 function buildGapFields({ rows = 0, mm = 0, rowsLabel, mmLabel,
     labelTip, events = "change", onRows, onMm, onKeydown } = {}) {
   const lbl = document.createElement("span"); lbl.className = "gapLbl";
   lbl.textContent = "Gap";
   if (labelTip) lbl.dataset.tip = labelTip;
-  const mk = (val, label, step, apply, unit) => {
+  const mk = (val, label, step, apply) => {
     const inp = document.createElement("input");
     inp.type = "number"; inp.value = val;
     inp.setAttribute("aria-label", label);
-    const ctl = bindNumField(inp, { events, unit,
+    const ctl = bindNumField(inp, { events,
       ...(step != null ? { step } : {}),
       ...(apply ? { set: v => apply(v) } : {}) });
     inp.readValue = ctl.read;
     if (onKeydown) inp.addEventListener("keydown", onKeydown);
-    return { inp, ctl, wrap: ctl.wrap }; };
+    return { inp, ctl }; };
   const r = mk(rows || 0, rowsLabel, null,
-    v => onRows && onRows(clampGapRows(v)), "rows");
+    v => onRows && onRows(clampGapRows(v)));
   const m = mk(fmtGapMM(mm || 0), mmLabel, "0.01",
-    v => onMm && onMm(clampGapMM(v)), "mm");
-  // rows PLUS mm — the "+" is a fixed divider cell between the
-  // two halves of the cluster, not implied.
-  const seg = document.createElement("div");
-  seg.className = "segCtl gapSeg";
-  const plus = document.createElement("span"); plus.className = "gapPlus";
-  plus.textContent = "+"; plus.setAttribute("aria-hidden", "true");
-  seg.append(r.wrap, plus, m.wrap);
+    v => onMm && onMm(clampGapMM(v)));
+  const rowsLbl = document.createElement("span"); rowsLbl.textContent = "rows";
+  // rows PLUS mm — the "+" is shown between the fields, not implied.
+  const plus = document.createElement("span"); plus.textContent = "+";
+  const mmLbl = document.createElement("span"); mmLbl.textContent = "mm";
   let warn = null;
   if (Math.abs(mm || 0) > pitchMmOf(pkgOf(state)) / 2) {
     warn = document.createElement("span"); warn.className = "gapWarn";
     warn.textContent = "mm beyond ±½ pitch — convert to rows";
   }
-  return { parts: [lbl, seg], label: lbl, seg,
+  return { parts: [lbl, r.inp, rowsLbl, plus, m.inp, mmLbl],
     rowsInp: r.inp, mmInp: m.inp, warn,
     readRows: () => clampGapRows(r.ctl.read()),
     readMm: () => clampGapMM(m.ctl.read()) };
@@ -2338,14 +2329,7 @@ function buildPins() {
       setGapSeq(pin, seq);
       buildPins(); render(); });
     tools.append(dup, rm);
-    // The "Gap" label sits in the pin-number column (Mingjie
-    // 2026-12-23): a .gapNumCol box with the .pinNum column's own
-    // metrics, so the combined control starts where a pin row's
-    // content starts and gap rows share the pin rows' column grid.
-    const numCol = document.createElement("div");
-    numCol.className = "gapNumCol";
-    numCol.appendChild(gapF.label);
-    row.append(numCol, gapF.seg);
+    row.append(...gapF.parts);
     if (gapF.warn) row.appendChild(gapF.warn);
     row.appendChild(tools);
     return row;
@@ -2398,12 +2382,7 @@ function buildPins() {
     rm.setAttribute("aria-label", "Remove trailing gap");
     rm.addEventListener("click", () => { setGapEnd(key, null); buildPins(); render(); });
     tools.append(rm);
-    // Label in the pin-number column, exactly as the gap card
-    // above (one column grid for every row kind).
-    const numCol = document.createElement("div");
-    numCol.className = "gapNumCol";
-    numCol.appendChild(gapF.label);
-    row.append(numCol, gapF.seg);
+    row.append(...gapF.parts);
     if (gapF.warn) row.appendChild(gapF.warn);
     row.appendChild(tools);
     return row;
