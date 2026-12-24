@@ -226,7 +226,7 @@ await test("show/hide switches geometry: all Package/Legend/Spec/Bands combos", 
   }
 });
 
-await test("No Remapping badge removed; GND pad is Pin 0 (bottom-band rule at 0°, centre row at 135°, 2-sided bottom)", () => {
+await test("No Remapping badge removed; GND pad is Pin 0 (bottom-band overlay at 0°, horizontal EP below at 135°, 2-sided bottom)", () => {
   const q = canonicalizeState(structuredClone(byPart("CH592F")));
   for (const view of ["full", "no-remap"]) {
     const svg = renderSVG(q, { view });
@@ -246,11 +246,25 @@ await test("No Remapping badge removed; GND pad is Pin 0 (bottom-band rule at 0�
     assert.deepEqual(bNums.slice(0, 2), ["0", "1"],
       view + ": pin 0 is the bottom band's first entry, left of pin 1");
   }
-  // Diamond step (orient 3 = 135°): the pre-rollout presentation.
+  // Diamond step (orient 3 = 135°): EP Rule 1 (Mingjie
+  // 2026-12-24, EP bundle) — the diamond pose has no bottom
+  // pins, so Pin 0 leaves the old centre row and renders as
+  // the horizontal EP BELOW the body: band present, the line
+  // touching the diamond's lower vertex (gap 0) and ending
+  // at the circled 0's centre. (The circle keeps its stack
+  // row's midpoint — the approved diamond exception.)
   const qd = canonicalizeState(structuredClone(byPart("CH592F")));
   qd.orient = 3;
   const dsvg = renderSVG(qd, { view: "full" });
-  assert(!dsvg.includes("data-pin0-band"), "diamond: QFN keeps centre row, no bottom band");
+  assert(dsvg.includes('data-pin0-band="1"'), "diamond: Pin 0 band below the diamond (EP Rule 1), no centre row");
+  const dLine = dsvg.match(/<line data-pin0-line="1" x1="([\d.]+)" y1="([\d.]+)" x2="([\d.]+)" y2="([\d.]+)"/);
+  const dPoly = dsvg.match(/<polygon points="([^"]+)"/)[1].split(/\s+/).map(p => p.split(",").map(Number));
+  const vertexY = Math.max(...dPoly.map(p => p[1]));
+  assert(dLine && Math.abs(+dLine[2] - vertexY) <= 0.5,
+    "diamond: EP line touches the lower vertex (gap 0)");
+  const dCirc = dsvg.match(/data-pin0-circle="1" cx="([\d.]+)" cy="([\d.]+)"/);
+  assert(dCirc && Math.abs(+dLine[4] - +dCirc[2]) < 0.05,
+    "diamond: EP line ends at the circle centre");
   assert(renderSVG(q, { view: "full" }).includes(">Remap</text>"), "legend Remap chip remains");
   const s = canonicalizeState({ ...structuredClone(GENERIC_EXAMPLE), keepRatio: false }); // SOP-8 + EP data; the exact-integer row arithmetic below pins the stack-built body (the true SOP-8 body is fractional at k = 84/1.27)
   s.ep = true;
@@ -268,20 +282,21 @@ await test("No Remapping badge removed; GND pad is Pin 0 (bottom-band rule at 0�
   const line = svg.match(/<line data-pin0-line="1" x1="([\d.]+)" y1="([\d.]+)" x2="([\d.]+)" y2="([\d.]+)"([^>]*)\/>/);
   assert(line, "connector present");
   assert(!line[5].includes("stroke-dasharray"), "connector solid (dashed = remapping only)");
-  assert.equal(+line[4], +band[2], "line stops at band top, no band overlap");
+  assert(+line[4] < +band[2], "line ends above the band (at the circle centre), no band overlap");
   const circle = svg.match(/data-pin0-circle="1" cx="([\d.]+)" cy="([\d.]+)" r="24"/);
   assert(circle && +circle[1] === +line[1], "circled 0 on the line");
-  assert.equal(+circle[2] - 24 - +line[2], 10, "circle 10 clear of body (centred in 68 row)");
-  assert.equal(+band[2] - (+circle[2] + 24), 10, "circle 10 clear of band");
-  assert.equal(+svg.match(/data-pin0-band-top="([\d.]+)"/)[1] - +line[2], 68,
-    "connector row = one band height (LINE_H), GND band = next row");
+  assert.equal(+line[4], +circle[2], "line ends at the circle centre (Mingjie 2026-12-24 13:07)");
+  assert.equal(+circle[2] - 24 - +line[2], 14, "circle 14 clear of body (centred 38 into the 76 slot)");
+  assert.equal(+band[2] - (+circle[2] + 24), 14, "circle 14 clear of band");
+  assert.equal(+svg.match(/data-pin0-band-top="([\d.]+)"/)[1] - +line[2], 76,
+    "connector row = the standard 76 number slot (the L/R stubW), GND band = next row");
   // footer-share squeeze: footprint starts at GND band top, legend
-  // pushed below GND band, chart height 893 (prototype B; was 894
-  // before the DIM_TEXT 36 clearance grew the footprint box aspect)
+  // pushed below GND band, chart height 901 (the EP bundle's 76
+  // connector slot in place of the old 68 row adds 8; was 893)
   assert.equal(+svg.match(/data-foot-y="([\d.]+)"/)[1], +band[2], "squeeze: footY = GND band top");
   assert.equal(+svg.match(/data-legend-spec-y="([\d.]+)"/)[1], +band[2] + 68 + 25,
     "legend pushed to GND bottom + 25 when it would collide");
-  assert.equal(+svg.match(/height="([\d.]+)"/)[1], 893, "squeezed height");
+  assert.equal(+svg.match(/height="([\d.]+)"/)[1], 901, "squeezed height");
   // enlarging footerGap past LINE_H pushes footer down 1:1
   const gap = structuredClone(s);
   gap.style = { ...(gap.style || {}), spacing: { ...(gap.style?.spacing || {}), footerGap: 150 } };
@@ -1440,8 +1455,17 @@ await test("bundle: QFN/LQFP/TQFP fanout — minimized horizontal straights, ang
   checkFanout("LQFP-64", mk("LQFP-64-10x10", 64), 520, 820);
   checkFanout("QFN-64", mk("QFN-64", 64), 430, 700);
   checkFanout("QFN-48", mk("QFN-48", 48), 355, 560);
-  checkFanout("CH592F (real example)", dia("CH592F"), 275, 405);
-  checkFanout("CH591F (real example)", dia("CH591F"), 275, 405);
+  // EP bundle re-pin (2026-12-24): at the diamond pose Pin 0
+  // left the centre row (Rule 1: horizontal EP below the
+  // body), so its own 38 straight leaves this average and the
+  // fanout zone redistributes around the empty centre —
+  // outer straights +42, inner ones −42 — on both real
+  // examples: avg 274.7 -> 292.4, max 400 -> 442. Bounds
+  // re-pinned to the measured values with the usual headroom;
+  // the 45° / landings / no-crossing / no-go-back invariants
+  // are unchanged.
+  checkFanout("CH592F (real example)", dia("CH592F"), 300, 450);
+  checkFanout("CH591F (real example)", dia("CH591F"), 300, 450);
   // Square family (rollout default): the same bend construction
   // lands on the straight edges. Pinned invariants: every leader
   // present, diagonal exactly 45°, landing exactly on the body
@@ -1598,14 +1622,18 @@ await test("bundle: pin numbers — one toggle, placement follows the edge's lea
     assert(firsts.length >= 48, "STM32: leaders present on all four sides");
     assert(firsts.every(v => Math.abs(v - 38) < 0.6),
       "STM32: every first segment is 38 (visible leader 14)"); }
-  // Pin 0 follows the toggle: shown = circled 0 on the connector
-  // line; hidden = the line only.
+  // Pin 0 follows the toggle: shown = circled 0 with the line
+  // ending at its centre; hidden = NO circle and NO line — the
+  // slot reclaims to 14 exactly like the L/R pins, whose
+  // leaders are not drawn when numbers are off (Mingjie
+  // 2026-12-24 13:12, EP bundle; supersedes the earlier
+  // line-stays reading and the 12:47 always-circle rule).
   const ep = canonicalizeState(structuredClone(GENERIC_EXAMPLE));
   ep.ep = true;
   const epSvg = st => { const s = structuredClone(ep); s.pinNums = st; return renderSVG(canonicalizeState(s)); };
   assert(epSvg("shown").includes('data-pin0-circle="1"'), "pin 0 shown: circled");
   assert(!epSvg("hidden").includes('data-pin0-circle="1"'), "pin 0 hidden: no circle");
-  assert(epSvg("hidden").includes('data-pin0-line="1"'), "pin 0 hidden: connector line stays");
+  assert(!epSvg("hidden").includes('data-pin0-line="1"'), "pin 0 hidden: no connector line (slot reclaimed)");
   // No unnumbered pins remain (pin-number removal, 2026-12-24):
   // a legacy blank num ("") in the input is dropped by
   // canonicalize and the pin prints its true number.
@@ -3596,7 +3624,9 @@ await test("band centring: bands extend only for symmetry, pinout centred when t
   // renders keep a small residual offset — pinned below with
   // its tolerance, not rounded to zero: the two multi-row CH32
   // parts sit at -4 (a multi-row leader overhang the estimate
-  // does not model) and the ESP32 at +4 at its half-turns; his
+  // does not model); the ESP32's former +4 at its half-turns
+  // was the estimate's Pin-0 ink term, removed by the EP
+  // bundle (2026-12-24) — it centres exactly now. His
   // header's rotated silk text is likewise outside the estimate
   // (browser-measured residual 4.2 at the prototype; this
   // walker's text convention reads it as ~0). Notebook is
@@ -3626,8 +3656,11 @@ await test("band centring: bands extend only for symmetry, pinout centred when t
         if (k % 2 === 0) assert(off >= -5.5 && off <= -2.5, `${at}: residual pinned ~-4, got ${off.toFixed(1)}`);
         else assert(Math.abs(off) <= 1, `${at}: centred, got ${off.toFixed(1)}`);
       } else if (part.part === "ESP32-WROOM-32") {
-        if (k === 0 || k === 4) assert(off >= 2.5 && off <= 5.5, `${at}: residual pinned ~+4, got ${off.toFixed(1)}`);
-        else assert(Math.abs(off) <= 1, `${at}: centred, got ${off.toFixed(1)}`);
+        // EP bundle (2026-12-24): the R2 estimate's Pin-0 ink
+        // term is gone (EP hiding is paint-only), so the +4
+        // residual the half-turns carried is 0.0 — the ESP32
+        // now centres exactly at every step, like the corpus.
+        assert(Math.abs(off) <= 1, `${at}: centred, got ${off.toFixed(1)}`);
       } else {
         assert(Math.abs(off) <= 1, `${at}: centred, got ${off.toFixed(1)}`);
       }
@@ -3771,9 +3804,10 @@ await test("disabled side on an image part: pins omitted, never fanned out; EP h
   assert(modelSrc.includes("ASSIGNMENT ONLY"),
     "model: the fanout path is bypassed for a deselected image side");
   assert(renderSrc.includes("if (isImg && gndBottom)"),
-    "render: the fallback Pin 0 band re-anchors to bodyBot() for image parts");
-  assert(renderSrc.includes('y1="${bodyBot().toFixed(1)}"'),
-    "render: the two-band Pin 0 connector starts at bodyBot(), not the L/R stack bottom");
+    "render: the image fallback Pin 0 band re-anchors toward bodyBot() ahead of the EP unification point");
+  assert(renderSrc.includes('y1="${epAnchorY().toFixed(1)}"') &&
+    renderSrc.includes('y2="${midY0.toFixed(1)}"'),
+    "render: the two-band Pin 0 connector starts at epAnchorY() (= bodyBot() off-diamond, not the L/R stack bottom) and ends at the circled 0's centre (EP bundle 2026-12-24)");
   const pinsSrc = fs.readFileSync(new URL("../js/editor/pins.js", import.meta.url), "utf8");
   assert(pinsSrc.includes("pinSideOffTag") && pinsSrc.includes("Side disabled — not on chart"),
     "editor: a deselected pinned side keeps its group, greyed, with the disabled tag");

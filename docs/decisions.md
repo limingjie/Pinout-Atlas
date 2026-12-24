@@ -1057,3 +1057,63 @@ give reasonable defaults."
 - FIX (one discipline at the one funnel): in syncCustomPkg, immediately after the type conversion settles pkgCustom.type, `if (state.pkgCustom.type !== "HDR") delete state.pkgCustom.header;` — kind-specific sub-state belongs to its kind only, dropped at the same moment the type is reloaded with the new kind's defaults. syncCustomPkg is called by every package-change path (Type switch and Family/Kind switch both dispatch the #pkg change; the #pkg handler calls it directly on both branches; buildEditor/load call it), and the remaining state paths are clean by construction: the header branch rebuilds pkgCustom wholesale + canonicalizes, catalogue/library loads and undo/redo pass through canonicalizeState, which attaches `header` only for type HDR. No reader changed — under the invariant they all read the settled kind.
 - AUDIT (Playwright, real page; each switch result compared against a fresh page reaching the same target directly — pkgCustom, spec-row labels, sides readout, capability edges, Pins-editor groups, footprint preview and the full chart SVG all compared): HDR-1x8 → SOIC Custom == fresh SOIC Custom (chart byte-identical); the dormant trap HDR-1x8 → catalogue preset → SOIC Custom == fresh; SOIC Custom → HDR Custom == fresh HDR Custom (header fields shown, standard fields hidden); SOIC → Image Custom == fresh Image (16-pin IMG defaults); Image → SOIC Custom at 16 pins (cpDefaults bodyL 9.9, Left + Right, two groups of 8); catalogue DIP-8 → Custom seed clean; SOIC Custom → SOP-8 → Custom round trip == fresh; socket-kind HDR-1x8 → SOIC Custom == fresh. The 1-row header itself is unchanged (Head/Strip/Post rows, "Right only"). 58/58 checks, zero page errors.
 - TESTS: check.sh 147/147. New editor-suite test pins the cleanup line's place in syncCustomPkg (after the cpDefaults conversion, before the isHdr decision) and the canonicalize half of the discipline (stale header dropped from a SOIC custom, pkgOf resolves the SOIC; a real HDR header kept).
+## EP (Pin 0): two behaviours — horizontal below when no bottom pins, overlay on a populated bottom band (2026-12-24, Mingjie 12:24 + 12:28; refined 12:47, 13:07, 13:12; approved "Ship the EP prototype as it now stands" 13:17)
+- **Rule 1 (no bottom pins):** the EP renders as ONE horizontal
+  row below the body, in the unified glyph geometry of a
+  leadless L/R pin: the connector line starts at the body
+  anchor (`epAnchorY()` — `bodyBot()`, for image parts the
+  photo bottom; for a diamond, the polygon's lower boundary
+  at the EP's x, so the line TOUCHES the body, gap 0), the
+  circled 0 centres exactly 38 below the anchor in the
+  standard 76 number slot, and the band row starts at
+  anchor + 76, so the circle (r 24) clears body and band by
+  14 each. Enforced at ONE late layout point (after every
+  gndBandTop assignment/shift, before the R2 estimate and
+  the footer squeeze), replacing the per-family stack anchors
+  whose slots measured 18–81.6. This supersedes the
+  bottom-band prepend's fallback AND the disabled-side
+  bundle's image re-anchor as the final word on the fallback
+  band's position (that bundle's omission/greying behaviour
+  is untouched). Diamond is the stated exception: position
+  below, but the circle keeps its stack row's midpoint
+  (STM32 202.4 below the vertex; CH592F 27.1).
+- **Line ends at the circle's centre** (13:07): the Rule-1
+  line terminates at the circled 0's centre; it does not run
+  on to the band.
+- **Numbers off (13:07 + 13:12):** the slot reclaims 76 → 14
+  exactly like the L/R pins (band moves up into it) and NO
+  line and NO circle are drawn — the EP matches the L/R
+  pins, whose leaders are not drawn when numbers are off.
+  This supersedes the 12:47 "Rule 1 always keeps circle +
+  line" rule for the numbers-off state.
+- **Rule 2 (bottom pins exist):** the EP overlays
+  immediately left of the leftmost bottom pin as the bottom
+  band's first glyph; it does NOT advance the other pins or
+  their gaps (supersedes the shipped `8aa2a85` prepend,
+  which shifted numbered pins — STM32 measured +42 before,
+  0.0 now). On gap-less parts the overlay overhangs one
+  pitch past the body edge (STM32/CH592F; no collision,
+  accepted at the prototype).
+- Footer gap stays footerGap (50; 49.9 on the ESP32's
+  rounded photo bottom) below the EP block in every pose;
+  EP-off renders are byte-identical to before.
+- Tests re-pinned (render.mjs only): the Pin-0 test's
+  diamond block (centre row → Rule 1 below: band present,
+  line touches the vertex, ends at the circle centre) and
+  its 2-sided geometry (line ends at the circle centre;
+  clearances 10 → 14; connector row 68 → 76; squeezed
+  height 893 → 901); "pin 0 hidden: connector line stays"
+  → no line, no circle (13:12); the CH591F/CH592F diamond
+  fanout bounds 275/405 → 300/450 (Pin 0's own 38 straight
+  leaves the average and the zone redistributes around the
+  empty centre: avg 274.7 → 292.4, max 400 → 442 — a
+  diamond Rule-1 consequence; Rule 2 geometry is unchanged
+  from the approved prototype, byte-identical renders); the
+  band-centring corpus's ESP32 half-turn residual ~+4 →
+  centred 0.0 (the R2 estimate's Pin-0 ink term is gone);
+  the disabled-side test's two-band line source pin
+  (`bodyBot()` form → `epAnchorY()` start, centre end).
+  Sweep: merged tree vs the approved prototype tree, 336
+  renders (every part × step × EP on/off × numbers
+  shown/hidden) — 0 changed; vs the previous main, changes
+  confined to EP renders (168/336, all EP-on).
