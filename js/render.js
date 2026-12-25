@@ -65,13 +65,26 @@ function chip(x, cy, fn, dim, legend = false) {
   return `<g opacity="${dim ? .18 : 1}"${tilt}>${THEME.form === "glow" ? extra + shape : shape + extra}` +
     `<text x="${(x+CHIP_W/2).toFixed(0)}" y="${(cy+fs*.36).toFixed(0)}" text-anchor="middle" font-family="${BFONT}" ${textAttrs(STATE,'block')} font-size="${fs}" fill="${textFill}">${esc(label)}</text></g>`;
 }
-function badge(cx, cy, b) {
+function badge(cx, cy, b, counterRot = 0) {
   const set = setOf(b.cat);
   const { bg:fill, fg } = themeSetColor(THEME, set);
   const redacted = REDACT() && Math.round((cx + cy) / 10) % 2 === 0; // ~50%
   const text = redacted ? "█" : b.badge;
   const bfs = BADGE_R * 26 / 27;
-  const label = `<text x="${cx}" y="${(cy+bfs*.36).toFixed(1)}" text-anchor="middle" font-family="${FONT}" font-size="${bfs.toFixed(1)}" font-weight="700" fill="${redacted ? "#fff" : fg}">${esc(text)}</text>`;
+  // Badges always upright (Mingjie 2026-12-25): a caller drawing
+  // in a rotated frame passes the counter-rotation and the GLYPH
+  // (never the shape) rotates back about the badge centre — the
+  // pin-number treatment in drawBandTB, applied to badges. Only
+  // the rotation-invariant forms take it: the circular forms
+  // (circle / tile / ring) and the square — a square turned -90
+  // coincides with itself, so an upright letter inside it is
+  // never wrong. The remaining shaped forms (jam, the redacted
+  // rect) keep the frame's rotation — their shape is not
+  // rotation-invariant, so their glyph rule is separate.
+  const spin = counterRot && !redacted &&
+    (THEME.badgeForm === "circle" || THEME.badgeForm === "tile" || THEME.badgeForm === "ring" || THEME.badgeForm === "square")
+    ? ` transform="rotate(${counterRot} ${cx} ${cy})"` : "";
+  const label = `<text x="${cx}" y="${(cy+bfs*.36).toFixed(1)}" text-anchor="middle" font-family="${FONT}" font-size="${bfs.toFixed(1)}" font-weight="700" fill="${redacted ? "#fff" : fg}"${spin}>${esc(text)}</text>`;
   if (redacted) return `<rect x="${cx-BADGE_R}" y="${cy-BADGE_R}" width="${BADGE_R*2}" height="${BADGE_R*2}" fill="#111"/>` + label;
   if (THEME.badgeForm === "tile") // round 1x1 toy tile + raised stud
     return `<circle cx="${cx}" cy="${cy}" r="${BADGE_R}" fill="${fill}"/>` +
@@ -2929,7 +2942,10 @@ export function renderSVG(state, opts = {}) {
           parts.push(`<rect x="${stripX.toFixed(0)}" y="${(e.top + 8 + li * LINE_H).toFixed(0)}" width="${stripW.toFixed(0)}" height="${LINE_H}" fill="${fill}"${THEME.bandStroke ? ` stroke="${THEME.bandStroke}" stroke-width="2"` : ""}/>`);
         const cy = e.top + 8 + li * LINE_H + LINE_H / 2;
         ln.badges.forEach((b, j) => { if (b.badgeSpacer) return;
-          parts.push(badge(badgeCx(j), cy, b)); });
+          // Badges always upright: the band group below rotates
+          // -90, so the badge glyph counter-rotates +90 about its
+          // own centre (the pin numbers in this band do the same).
+          parts.push(badge(badgeCx(j), cy, b, 90)); });
         let lastCol = -1;
         for (const fn of ln.fns) {
           lastCol = Math.max(lastCol, fn.col);

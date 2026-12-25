@@ -4365,3 +4365,31 @@ await test("footer placement: drawing box centred; TO-220 body off the mark by t
   assert(Math.abs(sot.box) < 1 && Math.abs(sot.body) < 1,
     `AMS1117: both centres on the mark (box ${sot.box.toFixed(2)}, body ${sot.body.toFixed(2)})`);
 });
+
+await test("badges always upright: T/B-band glyphs counter-rotated in circle + square themes, jam untouched (Mingjie 2026-12-25)", () => {
+  // TIP41C at step 0 puts all its badges in a T/B band, drawn in
+  // the -90 band frame. Badge labels are the FONT/font-weight=700
+  // texts (render.js badge() is their only emitter). In the
+  // rotation-invariant themes — circle (Signature) and square
+  // (High-Contrast) — every badge glyph must carry the +90
+  // counter-rotation about its own centre that nets it upright
+  // (the pin-number treatment). The shaped jam form (Bread) is
+  // not rotation-invariant: its glyphs keep the frame rotation.
+  const badgeRe = /<text[^>]*font-family="'Noto Sans','Helvetica Neue',Arial,sans-serif" font-size="[\d.]+" font-weight="700"[^>]*>[^<]*<\/text>/g;
+  const tip = idx => {
+    const s = canonicalizeState(structuredClone(byPart("TIP41C")));
+    s.orient = 0;
+    if (idx != null) s.style = { ...(s.style || {}), chartTheme: idx };
+    return [...renderSVG(s).matchAll(badgeRe)].map(m => m[0]);
+  };
+  const spun = t => /transform="rotate\(90 /.test(t);
+  const sig = tip(null);
+  assert(sig.length === 3 && sig.every(spun),
+    "Signature (circle): every T/B badge glyph counter-rotated upright");
+  const hc = tip(THEMES.findIndex(t => t.id === "high-contrast"));
+  assert(hc.length === 3 && hc.every(spun),
+    "High-Contrast (square): every T/B badge glyph counter-rotated upright");
+  const jam = tip(THEMES.findIndex(t => t.id === "bread"));
+  assert(jam.length === 3 && !jam.some(spun),
+    "Bread (jam): shaped badges keep the frame rotation — none counter-rotated");
+});
