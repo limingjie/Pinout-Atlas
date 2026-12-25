@@ -914,16 +914,22 @@ await test("bundle: package taxonomy — unified row, type/family layers, DFN fa
   // family") — a catalogue family only, like DFN: CUSTOM_PKG_TYPES
   // has no PLCC either. TO joined as the twelfth family 2026-12-24
   // (Mingjie: TO is not part of the SOT family; the part shape is
-  // very different) — catalogue only, same precedent.
+  // very different) — catalogue only, same precedent. QSOP joined
+  // as the thirteenth family 2026-12-25 (Mingjie: "Yes, if QSOP is
+  // very different" — MO-137 vs SSOP's MO-150, verified from the
+  // catalogue dimensions) — but unlike PLCC/TO it is a real custom
+  // type too (see the QSOP assertions below).
   for (const id of ["DFN-6", "DFN-8", "DFN-10", "WSON-8"])
     assert.equal(pkgById(id).type, "DFN", id + " reclassified DFN");
   assert.deepEqual([...new Set(PACKAGES.map(p => p.type))].sort(),
-    ["DFN", "DIP", "LQFP", "MSOP", "PLCC", "QFN", "SOIC", "SOT", "SSOP", "TO", "TQFP", "TSSOP"],
-    "twelve package families");
+    ["DFN", "DIP", "LQFP", "MSOP", "PLCC", "QFN", "QSOP", "SOIC", "SOT", "SSOP", "TO", "TQFP", "TSSOP"],
+    "thirteen package families");
   assert.deepEqual(PACKAGES.filter(p => p.type === "PLCC").map(p => p.id),
     ["PLCC-52"], "PLCC family membership");
   assert.deepEqual(PACKAGES.filter(p => p.type === "TO").map(p => p.id),
     ["TO-220-3", "TO-92-3"], "TO family membership");
+  assert.deepEqual(PACKAGES.filter(p => p.type === "QSOP").map(p => p.id),
+    ["QSOP-24", "QSOP-28"], "QSOP family membership");
   assert.deepEqual(PACKAGES.filter(p => p.type === "DFN").map(p => p.id),
     ["DFN-6", "DFN-8", "DFN-10", "WSON-8"], "DFN family membership");
   // The split is a family label only: DFN/WSON geometry (2-sided,
@@ -933,6 +939,19 @@ await test("bundle: package taxonomy — unified row, type/family layers, DFN fa
   assert.equal(pkgById("DFN-8").ep, "inherent", "DFN EP stays inherent");
   assert.equal((js.match(/DFN:"QFN"/g) || []).length, 2,
     "shape + seed maps preserve DFN -> QFN custom shape");
+  // QSOP customs take the QSOP shape (not the SOIC the SSOP family
+  // default used to give them): both maps carry the key, the codec
+  // vocabulary gains QSOP appended LAST (index 7 — indices 0-6
+  // unmoved, so existing share links decode identically), and the
+  // Custom defaults derive from the QSOP-24 catalogue entry via
+  // CP_REFERENCE/CP_FAMILY, the house pattern for a real type.
+  assert.equal((js.match(/QSOP:"QSOP"/g) || []).length, 2,
+    "shape + seed maps give a QSOP-family Custom the QSOP shape");
+  assert.deepEqual(CP_FAMILY.QSOP,
+    { bodyW: 3.9, span: 6, margin: 0.7, pitch: 0.635, lead: 0.3 },
+    "QSOP Custom defaults derive from QSOP-24 (MO-137)");
+  assert.equal(CUSTOM_PKG_TYPES[CUSTOM_PKG_TYPES.length - 1], "QSOP",
+    "QSOP appended last to CUSTOM_PKG_TYPES");
   // Taxonomy layer: three branches over the untouched engine, all
   // engine reads through engineType(); classification on load.
   assert(js.includes("const engineType = ()") &&
@@ -1035,10 +1054,12 @@ await test("guard: TO and PLCC families offer no Custom… (interim, 2026-12-25)
     ["TO-220-3", "TO-92-3"], "TO catalogue presets still listed");
   assert.deepEqual(PACKAGES.filter(p => p.type === "PLCC").map(p => p.id),
     ["PLCC-52"], "PLCC catalogue presets still listed");
-  // The codec vocabulary is NOT part of the guard: no type is
-  // added, removed or reordered (share-link indices never shift).
-  assert.deepEqual(CUSTOM_PKG_TYPES, ["SOIC", "DIP", "QFN", "SOT", "QFP", "HDR", "IMG"],
-    "CUSTOM_PKG_TYPES unchanged by the guard");
+  // The codec vocabulary is NOT part of the guard: the guard added
+  // no type, and none is removed or reordered (share-link indices
+  // never shift). "QSOP" was appended LAST by the QSOP-family
+  // bundle (2026-12-25) — indices 0-6 are exactly the pre-guard list.
+  assert.deepEqual(CUSTOM_PKG_TYPES, ["SOIC", "DIP", "QFN", "SOT", "QFP", "HDR", "IMG", "QSOP"],
+    "CUSTOM_PKG_TYPES: the guard's list plus the QSOP append, indices unmoved");
 });
 
 await test("bundle: header preset list — 24 sizes sorted by rows then pins (2026-12-24)", () => {

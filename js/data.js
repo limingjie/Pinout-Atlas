@@ -111,10 +111,11 @@ export const PACKAGES = [
   // QFN60x6 6x6/0.35 (CH32H417DS0 V1.9 Ch.4 packages table; the
   // 12.3 body is as printed, not a typo), QSOP-24 3.9x8.7/0.635
   // (CH32V006DS0 V1.8 Ch.4), QSOP-28 3.9x9.9/0.635 (CH32V203DS0
-  // V3.0 Ch.5). QSOP rides the SSOP type (same gull-wing shape;
-  // body/span/pitch carry the true QSOP dimensions, JEDEC MO-137
-  // span 6.0). QFN-60-6x6 is body-suffixed because the RP2350
-  // 7x7 entry holds the plain QFN-60 id.
+  // V3.0 Ch.5). QSOP is its own type since 2026-12-25 (JEDEC
+  // MO-137: 3.9 body / 0.635 pitch / 6.0 span, vs SSOP MO-150
+  // 5.3 / 0.65 / 7.8 — genuinely different; the split changed
+  // no dimension). QFN-60-6x6 is body-suffixed because the
+  // RP2350 7x7 entry holds the plain QFN-60 id.
   { id:"QFN-32-4x4", ep:"inherent", type:"QFN", aliases:["QFN-32 · 4×4"], pins:32, sides:4, body:"4.0 × 4.0 mm", span:"4.0 mm", pitch:"0.4 mm", lead:"0.2 mm" },
   { id:"QFN-48-5x5", ep:"inherent", type:"QFN", aliases:["QFN-48 · 5×5"], pins:48, sides:4, body:"5.0 × 5.0 mm", span:"5.0 mm", pitch:"0.35 mm", lead:"0.18 mm" },
   { id:"QFN-12", ep:"inherent", type:"QFN", aliases:[], pins:12, sides:4, body:"2.0 × 2.0 mm", span:"2.0 mm", pitch:"0.4 mm", lead:"0.2 mm" },
@@ -122,8 +123,8 @@ export const PACKAGES = [
   { id:"QFN-60-6x6", ep:"inherent", type:"QFN", aliases:["QFN-60 · 6×6"], pins:60, sides:4, body:"6.0 × 6.0 mm", span:"6.0 mm", pitch:"0.35 mm", lead:"0.18 mm" },
   { id:"QFN-88", ep:"inherent", type:"QFN", aliases:[], pins:88, sides:4, body:"10.0 × 10.0 mm", span:"10.0 mm", pitch:"0.4 mm", lead:"0.2 mm" },
   { id:"QFN-128", ep:"inherent", type:"QFN", aliases:[], pins:128, sides:4, body:"12.3 × 12.3 mm", span:"12.3 mm", pitch:"0.35 mm", lead:"0.18 mm" },
-  { id:"QSOP-24", type:"SSOP", aliases:[], pins:24, sides:2, body:"3.9 × 8.7 mm", span:"6.0 mm", pitch:"0.635 mm", lead:"0.3 mm" },
-  { id:"QSOP-28", type:"SSOP", aliases:[], pins:28, sides:2, body:"3.9 × 9.9 mm", span:"6.0 mm", pitch:"0.635 mm", lead:"0.3 mm" },
+  { id:"QSOP-24", type:"QSOP", aliases:[], pins:24, sides:2, body:"3.9 × 8.7 mm", span:"6.0 mm", pitch:"0.635 mm", lead:"0.3 mm" },
+  { id:"QSOP-28", type:"QSOP", aliases:[], pins:28, sides:2, body:"3.9 × 9.9 mm", span:"6.0 mm", pitch:"0.635 mm", lead:"0.3 mm" },
 ];
 // Function sets: name -> block/text colors. Fully user-defined in the editor;
 // the renderer makes no assumption about any label (T1, T2, ... treated equal).
@@ -201,14 +202,16 @@ export const pkgById = id => PACKAGES.find(p => p.id === id) || PACKAGES[0];
 // body-length derivation fudge, not a catalogue dimension) and the
 // IMG entry (board defaults — no catalogue part exists).
 export const CP_REFERENCE = { SOIC: "SOP-8", DIP: "DIP-8", QFN: "QFN-28",
-  SOT: "SOT-23-6", QFP: "LQFP-64-10x10" };
-const CP_MARGIN = { SOIC: 0.3, DIP: 1.2, QFN: 0.6, SOT: 0.5, QFP: 0.3 };
+  SOT: "SOT-23-6", QFP: "LQFP-64-10x10", QSOP: "QSOP-24" };
+const CP_MARGIN = { SOIC: 0.3, DIP: 1.2, QFN: 0.6, SOT: 0.5, QFP: 0.3,
+  QSOP: 0.7 };
 const cpNum = s => parseFloat(String(s).match(/[\d.]+/)?.[0] || 0);
 const cpEntry = type => { const p = pkgById(CP_REFERENCE[type]);
   return { bodyW: cpNum(p.body), span: cpNum(p.span), margin: CP_MARGIN[type],
     pitch: cpNum(p.pitch), lead: cpNum(p.lead) }; };
 export const CP_FAMILY = { SOIC: cpEntry("SOIC"), DIP: cpEntry("DIP"),
   QFN: cpEntry("QFN"), SOT: cpEntry("SOT"), QFP: cpEntry("QFP"),
+  QSOP: cpEntry("QSOP"),
   // Image type: bodyW/bodyL/pitch are the board's real dimensions
   // in mm (Width x Length, pitch = the real pin pitch). The chart
   // scales them by one factor k = pair pitch / pitch, so pitch

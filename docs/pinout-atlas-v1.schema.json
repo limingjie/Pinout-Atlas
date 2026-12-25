@@ -308,7 +308,8 @@
             "SOT",
             "QFP",
             "HDR",
-            "IMG"
+            "IMG",
+            "QSOP"
           ]
         },
         "header": {

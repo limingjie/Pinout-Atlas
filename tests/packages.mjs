@@ -273,20 +273,22 @@ await test("packages have sane metadata", () => {
   assert.equal(qfn128.sides, 4); assert.equal(epOf(qfn128)?.inherent, true, "QFN-128 EP inherent");
   assert.equal(qfn128.body, "12.3 × 12.3 mm"); assert.equal(qfn128.span, "12.3 mm");
   assert.equal(qfn128.pitch, "0.35 mm"); assert.equal(qfn128.lead, "0.18 mm");
-  // QSOP-24/-28: true QSOP bodies (JEDEC MO-137 form) riding the
-  // SSOP type — same gull-wing shape, dimensions in the fields.
+  // QSOP-24/-28: true QSOP bodies (JEDEC MO-137 form), their own
+  // type since 2026-12-25 (they rode SSOP before; MO-137 3.9 body /
+  // 0.635 pitch / 6.0 span vs SSOP MO-150 5.3 / 0.65 / 7.8 — the
+  // split changed no dimension).
   // QSOP24 3.9*8.7mm 0.635mm (CH32V006DS0 V1.8 Ch.4); QSOP28
   // 3.9*9.9mm 0.635mm (CH32V203DS0 V3.0 Ch.5); span 6.0 (MO-137).
   const qsop24 = pkgById("QSOP-24");
   assert(qsop24, "QSOP-24 exists (CH32V006E8R6 / CH32V007 QSOP / CH32V005E6R6)");
-  assert.equal(qsop24.type, "SSOP"); assert.equal(qsop24.pins, 24);
+  assert.equal(qsop24.type, "QSOP"); assert.equal(qsop24.pins, 24);
   assert.equal(qsop24.sides, 2); assert.equal(epOf(qsop24), null, "QSOP-24 has no EP");
   assert.equal(qsop24.body, "3.9 × 8.7 mm"); assert.equal(qsop24.span, "6.0 mm");
   assert.equal(qsop24.pitch, "0.635 mm"); assert.equal(qsop24.lead, "0.3 mm");
   const qsop28 = pkgById("QSOP-28");
   assert(qsop28, "QSOP-28 exists (CH32V203G8R6 / CH32X035G8R6 / CH32L103G8R6)");
   assert.equal(PACKAGES[PACKAGES.length - 1].id, "QSOP-28", "QSOP-28 appended LAST (append-only catalogue)");
-  assert.equal(qsop28.type, "SSOP"); assert.equal(qsop28.pins, 28);
+  assert.equal(qsop28.type, "QSOP"); assert.equal(qsop28.pins, 28);
   assert.equal(qsop28.sides, 2); assert.equal(epOf(qsop28), null, "QSOP-28 has no EP");
   assert.equal(qsop28.body, "3.9 × 9.9 mm"); assert.equal(qsop28.span, "6.0 mm");
   assert.equal(qsop28.pitch, "0.635 mm"); assert.equal(qsop28.lead, "0.3 mm");
@@ -419,6 +421,7 @@ await test("Custom Auto geometry: derived from the catalogue, once (audit #11)",
     QFN: { bodyW: 4, span: 4, margin: 0.6, pitch: 0.4, lead: 0.2 },
     SOT: { bodyW: 1.6, span: 2.8, margin: 0.5, pitch: 0.95, lead: 0.4 },
     QFP: { bodyW: 10, span: 12, margin: 0.3, pitch: 0.5, lead: 0.22 },
+    QSOP: { bodyW: 3.9, span: 6, margin: 0.7, pitch: 0.635, lead: 0.3 },
     IMG: { bodyW: 12.7, bodyL: 20.32, span: 12.7, margin: 2.5, pitch: 2.54, lead: 0 },
   }, "CP_FAMILY equals the historic constants, derived not restated");
   // Each catalogue-backed entry IS its reference part's parsed
@@ -433,7 +436,8 @@ await test("Custom Auto geometry: derived from the catalogue, once (audit #11)",
       `${type}: family geometry is ${id}'s catalogue geometry`);
   }
   assert.deepEqual(CP_REFERENCE, { SOIC: "SOP-8", DIP: "DIP-8", QFN: "QFN-28",
-    SOT: "SOT-23-6", QFP: "LQFP-64-10x10" }, "the reference part per type is pinned");
+    SOT: "SOT-23-6", QFP: "LQFP-64-10x10", QSOP: "QSOP-24" },
+    "the reference part per type is pinned (QSOP added 2026-12-25)");
   // One source: the editor imports the family; no literal copy of
   // the geometry survives in app.js.
   const app = editorSource();

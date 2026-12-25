@@ -30,7 +30,7 @@ export const STYLE_DEFAULTS = {
 // (subtitleGap, the seventh, rides in the style extension slot) —
 // named once here; codec pack and unpack both use it.
 export const LINK_SPACING_KEYS = SPACING_KEYS.slice(0, 6);
-export const CUSTOM_PKG_TYPES = ["SOIC", "DIP", "QFN", "SOT", "QFP", "HDR", "IMG"];
+export const CUSTOM_PKG_TYPES = ["SOIC", "DIP", "QFN", "SOT", "QFP", "HDR", "IMG", "QSOP"];
 // Pin header/socket presets by pitch: square post (head), socket slot
 // opening, strip width per row, heights. Since the 2026-12-23
 // simplification these are DERIVED dimensions (shown as a read-only

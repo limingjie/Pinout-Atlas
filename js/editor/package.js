@@ -77,7 +77,7 @@ export function syncCustomPkg() {
     // "QFN" until the 2026-12-23 family split, so a custom seeded
     // from one always took the QFN shape; CUSTOM_PKG_TYPES (the
     // codec vocabulary) has no DFN, so the shape stays QFN.
-    const shape = ({DIP:"DIP",QFN:"QFN",DFN:"QFN",SOT:"SOT",LQFP:"QFP",TQFP:"QFP",Header:"HDR",Image:"IMG"})[engineType()] || "SOIC";
+    const shape = ({DIP:"DIP",QFN:"QFN",DFN:"QFN",SOT:"SOT",LQFP:"QFP",TQFP:"QFP",QSOP:"QSOP",Header:"HDR",Image:"IMG"})[engineType()] || "SOIC";
     if (state.pkgCustom.type !== shape) {
       state.pkgCustom.type = shape;
       // Type switch = re-default (2026-12-24): the new type's
@@ -118,7 +118,7 @@ export function syncCustomPkg() {
   if (custom) {
     if (!state.pkgCustom) { // seed at the previous package's pin count, pin 0 excluded
       const p = pkgById(prevPkg || "SOP-8");
-      const seedType = ({DIP:"DIP",QFN:"QFN",DFN:"QFN",SOT:"SOT",LQFP:"QFP",TQFP:"QFP",Header:"HDR",Image:"IMG"})[engineType()] || "SOIC";
+      const seedType = ({DIP:"DIP",QFN:"QFN",DFN:"QFN",SOT:"SOT",LQFP:"QFP",TQFP:"QFP",QSOP:"QSOP",Header:"HDR",Image:"IMG"})[engineType()] || "SOIC";
       if (seedType === "IMG" &&
           (!state.style?.pkgColor || state.style.pkgColor === "Black")) {
         // Image seed: body Transparent by default (photo = body).
@@ -718,7 +718,7 @@ export function classifyPkg() {
   } else {
     pkgBranch = "ics";
     pkgFamily = state.pkg !== "Custom" ? pkgById(state.pkg).type
-      : ({ SOIC: "SOIC", DIP: "DIP", QFN: "QFN", SOT: "SOT", QFP: "LQFP" })[state.pkgCustom?.type] || "SOIC";
+      : ({ SOIC: "SOIC", DIP: "DIP", QFN: "QFN", SOT: "SOT", QFP: "LQFP", QSOP: "QSOP" })[state.pkgCustom?.type] || "SOIC";
   }
   if (state.pkgCustom?.header)
     hdrCustomMode = !HDR_VARIANT_KEYS.includes(
