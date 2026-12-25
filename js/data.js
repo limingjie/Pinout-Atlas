@@ -102,6 +102,28 @@ export const PACKAGES = [
   { id:"QFN-60", ep:"inherent", type:"QFN", aliases:[], pins:60, sides:4, body:"7.0 × 7.0 mm", span:"7.0 mm", pitch:"0.4 mm", lead:"0.2 mm" },
   { id:"QFN-48-6x6", ep:"inherent", type:"QFN", aliases:["QFN-48 · 6×6"], pins:48, sides:4, body:"6.0 × 6.0 mm", span:"6.0 mm", pitch:"0.4 mm", lead:"0.2 mm" },
   { id:"PLCC-52", type:"PLCC", aliases:["PLCC52"], pins:52, sides:4, body:"19.1 × 19.1 mm", span:"20.07 mm", pitch:"1.27 mm", lead:"0.43 mm" },
+  // ch32fun typicals blockers (WCH datasheets, package chapters):
+  // QFN-32 4x4/0.4 (CH32V006DS0 V1.8 Ch.4; also CH32V203DS0 V3.0
+  // Ch.5 for K8U7), QFN-48 5x5/0.35 (CH583DS1 V1.8 Ch.21 for
+  // CH582M/CH583M; same form as CH32V208DS0's QFN48X5), QFN-12
+  // 2x2/0.4 (CH32V006DS0 V1.8 Ch.4 — pitch is 0.4, not 0.5),
+  // QFN-68 8x8/0.4 + QFN-88 10x10/0.4 + QFN-128 12.3x12.3/0.35 +
+  // QFN60x6 6x6/0.35 (CH32H417DS0 V1.9 Ch.4 packages table; the
+  // 12.3 body is as printed, not a typo), QSOP-24 3.9x8.7/0.635
+  // (CH32V006DS0 V1.8 Ch.4), QSOP-28 3.9x9.9/0.635 (CH32V203DS0
+  // V3.0 Ch.5). QSOP rides the SSOP type (same gull-wing shape;
+  // body/span/pitch carry the true QSOP dimensions, JEDEC MO-137
+  // span 6.0). QFN-60-6x6 is body-suffixed because the RP2350
+  // 7x7 entry holds the plain QFN-60 id.
+  { id:"QFN-32-4x4", ep:"inherent", type:"QFN", aliases:["QFN-32 · 4×4"], pins:32, sides:4, body:"4.0 × 4.0 mm", span:"4.0 mm", pitch:"0.4 mm", lead:"0.2 mm" },
+  { id:"QFN-48-5x5", ep:"inherent", type:"QFN", aliases:["QFN-48 · 5×5"], pins:48, sides:4, body:"5.0 × 5.0 mm", span:"5.0 mm", pitch:"0.35 mm", lead:"0.18 mm" },
+  { id:"QFN-12", ep:"inherent", type:"QFN", aliases:[], pins:12, sides:4, body:"2.0 × 2.0 mm", span:"2.0 mm", pitch:"0.4 mm", lead:"0.2 mm" },
+  { id:"QFN-68", ep:"inherent", type:"QFN", aliases:[], pins:68, sides:4, body:"8.0 × 8.0 mm", span:"8.0 mm", pitch:"0.4 mm", lead:"0.2 mm" },
+  { id:"QFN-60-6x6", ep:"inherent", type:"QFN", aliases:["QFN-60 · 6×6"], pins:60, sides:4, body:"6.0 × 6.0 mm", span:"6.0 mm", pitch:"0.35 mm", lead:"0.18 mm" },
+  { id:"QFN-88", ep:"inherent", type:"QFN", aliases:[], pins:88, sides:4, body:"10.0 × 10.0 mm", span:"10.0 mm", pitch:"0.4 mm", lead:"0.2 mm" },
+  { id:"QFN-128", ep:"inherent", type:"QFN", aliases:[], pins:128, sides:4, body:"12.3 × 12.3 mm", span:"12.3 mm", pitch:"0.35 mm", lead:"0.18 mm" },
+  { id:"QSOP-24", type:"SSOP", aliases:[], pins:24, sides:2, body:"3.9 × 8.7 mm", span:"6.0 mm", pitch:"0.635 mm", lead:"0.3 mm" },
+  { id:"QSOP-28", type:"SSOP", aliases:[], pins:28, sides:2, body:"3.9 × 9.9 mm", span:"6.0 mm", pitch:"0.635 mm", lead:"0.3 mm" },
 ];
 // Function sets: name -> block/text colors. Fully user-defined in the editor;
 // the renderer makes no assumption about any label (T1, T2, ... treated equal).

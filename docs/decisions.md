@@ -2997,3 +2997,168 @@ states on each render cleanly (correct pin counts,
 Pin 0/EP on the QFNs, no NaN); a blank PLCC-52 state
 is screenshotted (full chart + footprint close-up) for
 Mingjie's judgement of the new family's drawing.
+
+## ch32fun typicals package blockers: seven QFN entries appended, QSOP-24/-28 ride the SSOP type; ch32 family labels completed (2026-12-24)
+
+Package additions requested by the Library desk under
+Mingjie's standing "missing packages = urgent delivery"
+instruction, for the approved ch32fun typicals build. All
+entries APPEND-only at the end of PACKAGES (ids are frozen
+wire vocabulary); no existing entry changes by one byte.
+Count 82 -> 91. Every value verified against the WCH
+datasheet package chapter named per entry; where the
+request's research numbers differed from the datasheet,
+the datasheet won (QFN-12 pitch, below).
+
+QFN-32-4x4 — CH32V006K8U6, CH32L103K8U6, CH573X,
+CH32V007. Source: CH32V006DS0 V1.8 Ch.4 packages table
+(QFN32 4*4mm, 0.4mm; corroborated by CH32V203DS0 V3.0
+Ch.5, QFN32 for K8U7). The plain QFN-32 is the 5x5/0.5
+form, so this body takes the suffixed id (QFN-28-5x5
+pattern); QFN-32 itself is untouched (guarded).
+
+  { id:"QFN-32-4x4", ep:"inherent", type:"QFN",
+    aliases:["QFN-32 · 4×4"], pins:32, sides:4,
+    body:"4.0 × 4.0 mm", span:"4.0 mm", pitch:"0.4 mm",
+    lead:"0.2 mm" }
+
+QFN-48-5x5 — CH582M, CH583M. Source: CH583DS1 V1.8
+Ch.21 packages table (QFN48 5*5mm, 0.35mm) — the same
+QFN48X5 form CH32V208DS0 lists at 5x5/0.35. The plain
+QFN-48 (7x7, 0.5) is untouched (guarded by the existing
+pins). Lead 0.18 follows the catalogue's fine-pitch
+step for 0.35 pitch.
+
+  { id:"QFN-48-5x5", ep:"inherent", type:"QFN",
+    aliases:["QFN-48 · 5×5"], pins:48, sides:4,
+    body:"5.0 × 5.0 mm", span:"5.0 mm", pitch:"0.35 mm",
+    lead:"0.18 mm" }
+
+QFN-12 — CH32V002D4U6, CH32X035D8U6, CH32V005 D-suffix.
+Source: CH32V006DS0 V1.8 Ch.4 (QFN12 2*2mm, 0.4mm).
+CORRECTION to the request: the pitch is 0.4 mm, not the
+estimated 0.5 — 12 pins at 0.5 would not fit the 2x2
+body's pin rows; the datasheet table is explicit.
+
+  { id:"QFN-12", ep:"inherent", type:"QFN", aliases:[],
+    pins:12, sides:4, body:"2.0 × 2.0 mm", span:"2.0 mm",
+    pitch:"0.4 mm", lead:"0.2 mm" }
+
+QFN-68 / QFN-88 / QFN-128 / QFN-60-6x6 — Source for all
+four: CH32H417DS0 V1.9 Ch.4 packages table (p.139).
+QFN-68 (CH32V307WCU6, CH32V208WBU6, CH32H417WEU6):
+8x8mm, 0.4mm. QFN-88 (CH32H417MEU6): 10x10mm, 0.4mm.
+QFN-128 (CH32H417QEU6): 12.3 x 12.3 mm, 0.35mm — the
+12.3 body is as printed in V1.9, NOT a typo, and is
+recorded verbatim. QFN60x6 (CH32H416RDU6,
+CH32H415REU6): 6x6mm, 0.35mm.
+
+QFN-60 disambiguation: two 60-pin bodies now exist.
+The RP2350 entry holds the plain id QFN-60 (7x7, 0.4);
+the H41x 6x6/0.35 entry is QFN-60-6x6 with alias
+"QFN-60 · 6×6". Library parts must wire by id:
+RP2350 -> QFN-60; CH32H416RDU6 / CH32H415REU6 ->
+QFN-60-6x6.
+
+  { id:"QFN-68", ep:"inherent", type:"QFN", aliases:[],
+    pins:68, sides:4, body:"8.0 × 8.0 mm", span:"8.0 mm",
+    pitch:"0.4 mm", lead:"0.2 mm" }
+  { id:"QFN-60-6x6", ep:"inherent", type:"QFN",
+    aliases:["QFN-60 · 6×6"], pins:60, sides:4,
+    body:"6.0 × 6.0 mm", span:"6.0 mm", pitch:"0.35 mm",
+    lead:"0.18 mm" }
+  { id:"QFN-88", ep:"inherent", type:"QFN", aliases:[],
+    pins:88, sides:4, body:"10.0 × 10.0 mm",
+    span:"10.0 mm", pitch:"0.4 mm", lead:"0.2 mm" }
+  { id:"QFN-128", ep:"inherent", type:"QFN", aliases:[],
+    pins:128, sides:4, body:"12.3 × 12.3 mm",
+    span:"12.3 mm", pitch:"0.35 mm", lead:"0.18 mm" }
+
+QSOP-24 / QSOP-28 — CH32V006E8R6 + CH32V007 QSOP +
+CH32V005E6R6 (24); CH32V203G8R6, CH32X035G8R6,
+CH32L103G8R6 (28). Sources: CH32V006DS0 V1.8 Ch.4
+(QSOP24 3.9*8.7mm, 0.635mm) and CH32V203DS0 V3.0 Ch.5
+(QSOP28 3.9*9.9mm, 0.635mm). Span 6.0 mm is the JEDEC
+MO-137 tip-to-tip nominal for the 3.9 body (the WCH
+tables print body + pitch only). Lead 0.3 matches the
+SSOP siblings. TYPE OUTCOME: QSOP rides the existing
+SSOP type — QSOP is the same gull-wing shape as SSOP,
+so no renderer/editor plumbing is needed at all; the
+ids carry the QSOP name and the body/span/pitch fields
+carry the true QSOP dimensions (3.9 body width, 0.635
+pitch — both unlike the SSOP entries). No new family
+was added, so the taxonomy family-list pin is
+unchanged; if Mingjie wants QSOP as its own picker
+family (the PLCC precedent), the type split is a
+follow-up decision, not a requirement of these parts.
+
+  { id:"QSOP-24", type:"SSOP", aliases:[], pins:24,
+    sides:2, body:"3.9 × 8.7 mm", span:"6.0 mm",
+    pitch:"0.635 mm", lead:"0.3 mm" }
+  { id:"QSOP-28", type:"SSOP", aliases:[], pins:28,
+    sides:2, body:"3.9 × 9.9 mm", span:"6.0 mm",
+    pitch:"0.635 mm", lead:"0.3 mm" }
+
+LIB_FAM_LABELS (js/editor/package.js): the ch32fun
+ship (library 119) introduced family slugs with no
+label, which fell back to Title-Case (Ch32v002, ...).
+Added, in the map's established style, read from the
+shipped tree's library/index.json family values:
+ch32l103 "CH32L103", ch32v002 "CH32V002", ch32v004
+"CH32V004", ch32v005 "CH32V005", ch32v006 "CH32V006",
+ch32v103 "CH32V103", ch32v208 "CH32V208", ch32v307
+"CH32V307" (the shipped slug is ch32v307, not the
+ch32v30x the request expected), ch32x033 "CH32X033",
+ch32x035 "CH32X035", ch57x "CH57x", ch58x "CH58x",
+ch641 "CH641". After this change ZERO ch32 slugs in
+the shipped tree fall back to Title-Case (verified by
+listing every family in library/index.json against
+the map).
+
+Verification: packages.mjs count pin 82 -> 91 plus
+value pins on all nine entries, guards that QFN-32,
+QFN-48 and QFN-60 are unchanged, and the PLCC-52 /
+append-order pins re-indexed; editor.mjs label pin
+extended with all thirteen slug->label pairs. Test
+status: the suite reads 171 passed / 1 failed with
+this bundle — the one failure is the pre-existing
+USB Mini-B alignment pin (fractional canvas width,
+Library USB rollout data), verified failing
+identically on the pristine base without this bundle;
+this bundle changes no test's status. Render
+sweep over the full library corpus: no existing part's
+render changes (the new entries have no users yet).
+Playwright: the picker lists each new entry with the
+correct readout; blank states render cleanly (pin
+counts, Pin 0 on the QFNs, no NaN); the Library tree
+shows the new CH32 labels with no Title-Case fallbacks.
+
+Addendum (naming audit #2, folded into this same
+prepared tree before the push so one push carries
+everything): the thirteen ch32 pairs above were
+re-verified against the audit verbatim — all match.
+Label-map additions from the audit, all in
+js/editor/package.js, additions only (no existing
+entry changes value): LIB_CAT_LABELS gains cpu
+"CPU" (the famous-MCU build's new category);
+LIB_VENDOR_LABELS gains ti "TI", nxp "NXP",
+mos-technology "MOS Technology"; LIB_FAM_LABELS
+gains the famous-MCU pre-clearance — esp8266
+"ESP8266", mcs48 "MCS-48", msp430 "MSP430", stm8
+"STM8", lpc1100 "LPC1100", tms1000 "TMS1000", pic12
+"PIC12", pic18 "PIC18", pic24 "PIC24", psoc1
+"PSoC 1", efm8 "EFM8", rl78 "RL78" — plus the held
+Tier 2 slugs pre-cleared so they land right: 68hc11
+"68HC11", 68hc805 "68HC805", rp2040 "RP2040",
+rp2350 "RP2350", nrf52 "nRF52" (Nordic's styling),
+dspic33 "dsPIC33" (Microchip's styling). Hygiene
+pins (these slugs already displayed correctly via
+the libLabel fallback; pinning them freezes the
+settled labels against a future slug rename — the
+resolved label for each is byte-identical before
+and after, verified by resolving both trees' maps):
+LIB_FAM_LABELS 8051 "8051", audio "Audio",
+darlington "Darlington", display "Display", flash
+"Flash", motor "Motor", optocoupler "Optocoupler";
+LIB_VENDOR_LABELS winbond "Winbond". The editor.mjs
+label pin is extended to cover every new pair.

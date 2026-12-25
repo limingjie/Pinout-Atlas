@@ -3312,4 +3312,35 @@ await test("library family labels: ch32v203/dac resolve via LIB_FAM_LABELS, not 
     "CH32V203 family label in the map (fallback would read Ch32v203)");
   assert(js.includes('dac: "DAC"'),
     "DAC family label in the map (fallback would read Dac)");
+  // ch32fun ship (library 119) family slugs: every ch32 slug in the
+  // shipped tree resolves via the map — zero Title-Case fallbacks.
+  for (const [slug, label] of [["ch32l103", "CH32L103"], ["ch32v002", "CH32V002"],
+    ["ch32v004", "CH32V004"], ["ch32v005", "CH32V005"], ["ch32v006", "CH32V006"],
+    ["ch32v103", "CH32V103"], ["ch32v208", "CH32V208"], ["ch32v307", "CH32V307"],
+    ["ch32x033", "CH32X033"], ["ch32x035", "CH32X035"], ["ch57x", "CH57x"],
+    ["ch58x", "CH58x"], ["ch641", "CH641"]])
+    assert(js.includes(`${slug}: "${label}"`),
+      `${label} family label in the map (fallback would read ${slug[0].toUpperCase() + slug.slice(1)})`);
+  // Naming audit #2: famous-MCU pre-clearance (the cpu category, the
+  // ti/nxp/mos-technology vendors, 18 families incl. the held Tier 2
+  // slugs) + hygiene pins for slugs that already display correctly by
+  // fallback — pinned so a future slug rename can't silently change a
+  // settled label. Digit-led and hyphenated keys are quoted in source.
+  const pinned = (slug, label) =>
+    js.includes(`${slug}: "${label}"`) || js.includes(`"${slug}": "${label}"`);
+  assert(pinned("cpu", "CPU"),
+    "CPU category label in LIB_CAT_LABELS (fallback would read Cpu)");
+  for (const [slug, label] of [["ti", "TI"], ["nxp", "NXP"],
+    ["mos-technology", "MOS Technology"], ["winbond", "Winbond"]])
+    assert(pinned(slug, label), `${label} vendor label in LIB_VENDOR_LABELS`);
+  for (const [slug, label] of [["esp8266", "ESP8266"], ["mcs48", "MCS-48"],
+    ["msp430", "MSP430"], ["stm8", "STM8"], ["lpc1100", "LPC1100"],
+    ["tms1000", "TMS1000"], ["pic12", "PIC12"], ["pic18", "PIC18"],
+    ["pic24", "PIC24"], ["psoc1", "PSoC 1"], ["efm8", "EFM8"],
+    ["rl78", "RL78"], ["68hc11", "68HC11"], ["68hc805", "68HC805"],
+    ["rp2040", "RP2040"], ["rp2350", "RP2350"], ["nrf52", "nRF52"],
+    ["dspic33", "dsPIC33"], ["8051", "8051"], ["audio", "Audio"],
+    ["darlington", "Darlington"], ["display", "Display"], ["flash", "Flash"],
+    ["motor", "Motor"], ["optocoupler", "Optocoupler"]])
+    assert(pinned(slug, label), `${label} family label in LIB_FAM_LABELS`);
 });

@@ -69,7 +69,7 @@ await test("blankPart SOP-16: + New blank start (no sample content)", () => {
 });
 
 await test("packages have sane metadata", () => {
-  assert.equal(PACKAGES.length, 82, "82 packages (DIP-4, SOP-16W, SOT-23-8, TO-220-3, TO-92-3 added 2026-12-24; DIP-28N added by the package-dimension audit fixes; QFN-28-5x5 appended for the Claude-review fixes; QFN-28-4x4-045 appended for the ATmega328P 28M1 VQFN; QFN-56, QFN-60, QFN-48-6x6 and PLCC-52 appended for the Tier 2 famous-MCU blockers)");
+  assert.equal(PACKAGES.length, 91, "91 packages (DIP-4, SOP-16W, SOT-23-8, TO-220-3, TO-92-3 added 2026-12-24; DIP-28N added by the package-dimension audit fixes; QFN-28-5x5 appended for the Claude-review fixes; QFN-28-4x4-045 appended for the ATmega328P 28M1 VQFN; QFN-56, QFN-60, QFN-48-6x6 and PLCC-52 appended for the Tier 2 famous-MCU blockers; QFN-32-4x4, QFN-48-5x5, QFN-12, QFN-68, QFN-60-6x6, QFN-88, QFN-128, QSOP-24 and QSOP-28 appended for the ch32fun typicals blockers)");
   const ssop36 = pkgById("SSOP-36");
   assert.equal(ssop36.pins, 36); assert.equal(ssop36.body, "7.6 × 10.3 mm");
   assert.equal(ssop36.pitch, "0.5 mm"); assert.equal(ssop36.span, "10.4 mm");
@@ -100,7 +100,7 @@ await test("packages have sane metadata", () => {
   // restore the wrong dimensions.
   const qfn5 = pkgById("QFN-28-5x5");
   assert(qfn5, "C1: QFN-28-5x5 exists (SiLabs CP2102: 28-pin QFN 5x5, 0.5 pitch)");
-  assert.equal(PACKAGES[PACKAGES.length - 6].id, "QFN-28-5x5", "C1: appended at the end in its bundle (append-only catalogue; QFN-28-4x4-045 and the Tier 2 entries appended after it)");
+  assert.equal(PACKAGES[PACKAGES.length - 15].id, "QFN-28-5x5", "C1: appended at the end in its bundle (append-only catalogue; QFN-28-4x4-045, the Tier 2 entries and the ch32fun entries appended after it)");
   assert.equal(qfn5.type, "QFN"); assert.equal(qfn5.pins, 28);
   assert.equal(qfn5.sides, 4);
   assert.equal(qfn5.body, "5.0 × 5.0 mm"); assert.equal(qfn5.span, "5.0 mm");
@@ -120,7 +120,7 @@ await test("packages have sane metadata", () => {
   // by the C1 pins above).
   const vqfn28 = pkgById("QFN-28-4x4-045");
   assert(vqfn28, "QFN-28-4x4-045 exists (ATmega328P 28M1 VQFN-28)");
-  assert.equal(PACKAGES[PACKAGES.length - 5].id, "QFN-28-4x4-045", "QFN-28-4x4-045 appended at the end in its bundle (append-only catalogue; Tier 2 entries appended after it)");
+  assert.equal(PACKAGES[PACKAGES.length - 14].id, "QFN-28-4x4-045", "QFN-28-4x4-045 appended at the end in its bundle (append-only catalogue; Tier 2 and ch32fun entries appended after it)");
   assert.equal(vqfn28.type, "QFN"); assert.equal(vqfn28.pins, 28);
   assert.equal(vqfn28.sides, 4); assert.equal(epOf(vqfn28)?.inherent, true, "QFN-28-4x4-045 EP inherent");
   assert.equal(vqfn28.body, "4.0 × 4.0 mm"); assert.equal(vqfn28.span, "4.0 mm");
@@ -158,7 +158,7 @@ await test("packages have sane metadata", () => {
   // pitch 1.27, lead width 0.43. No EP. Appended LAST.
   const plcc52 = pkgById("PLCC-52");
   assert(plcc52, "PLCC-52 exists (Motorola 68HC11 / MC68HC805B6, JEDEC MS-018)");
-  assert.equal(PACKAGES[PACKAGES.length - 1].id, "PLCC-52", "PLCC-52 appended LAST (append-only catalogue)");
+  assert.equal(PACKAGES[PACKAGES.length - 10].id, "PLCC-52", "PLCC-52 appended at the end in its bundle (append-only catalogue; the ch32fun entries appended after it)");
   assert.equal(plcc52.type, "PLCC"); assert.equal(plcc52.pins, 52);
   assert.equal(plcc52.sides, 4); assert.equal(epOf(plcc52), null, "PLCC-52 has no EP");
   assert.equal(plcc52.body, "19.1 × 19.1 mm"); assert.equal(plcc52.span, "20.07 mm");
@@ -170,6 +170,85 @@ await test("packages have sane metadata", () => {
   const [pW] = plcc52.body.replace(" mm", "").split(" × ").map(Number);
   assert((plcc52.pins / 4 - 1) * parseFloat(plcc52.pitch) < pW, "PLCC-52 pin span fits its body");
   assert((parseFloat(plcc52.span) - pW) / 2 < 0.5, "PLCC-52 J-lead protrusion under 0.5 mm per side");
+  // ch32fun typicals blockers (Library desk request, 2026-12-24):
+  // WCH datasheet package chapters, pinned against stale edits.
+  // QFN-32-4x4: CH32V006DS0 V1.8 Ch.4 (QFN32 4*4mm, 0.4mm) — the
+  // plain QFN-32 is the 5x5/0.5 form, hence the suffixed id.
+  const qfn324 = pkgById("QFN-32-4x4");
+  assert(qfn324, "QFN-32-4x4 exists (CH32V006K8U6 / CH32L103K8U6 / CH573X / CH32V007)");
+  assert.equal(qfn324.type, "QFN"); assert.equal(qfn324.pins, 32);
+  assert.equal(qfn324.sides, 4); assert.equal(epOf(qfn324)?.inherent, true, "QFN-32-4x4 EP inherent");
+  assert.equal(qfn324.body, "4.0 × 4.0 mm"); assert.equal(qfn324.span, "4.0 mm");
+  assert.equal(qfn324.pitch, "0.4 mm"); assert.equal(qfn324.lead, "0.2 mm");
+  const qfn32 = pkgById("QFN-32");
+  assert.equal(qfn32.body, "5.0 × 5.0 mm", "QFN-32 body unchanged");
+  assert.equal(qfn32.pitch, "0.5 mm", "QFN-32 pitch unchanged");
+  // QFN-48-5x5: CH583DS1 V1.8 Ch.21 (QFN48 5*5mm, 0.35mm) for
+  // CH582M/CH583M; the plain QFN-48 (7x7, 0.5) is untouched.
+  const qfn485 = pkgById("QFN-48-5x5");
+  assert(qfn485, "QFN-48-5x5 exists (CH582M / CH583M)");
+  assert.equal(qfn485.type, "QFN"); assert.equal(qfn485.pins, 48);
+  assert.equal(qfn485.sides, 4); assert.equal(epOf(qfn485)?.inherent, true, "QFN-48-5x5 EP inherent");
+  assert.equal(qfn485.body, "5.0 × 5.0 mm"); assert.equal(qfn485.span, "5.0 mm");
+  assert.equal(qfn485.pitch, "0.35 mm"); assert.equal(qfn485.lead, "0.18 mm");
+  // QFN-12: CH32V006DS0 V1.8 Ch.4 (QFN12 2*2mm, 0.4mm — the pitch
+  // is 0.4, not the 0.5 the request estimated).
+  const qfn12 = pkgById("QFN-12");
+  assert(qfn12, "QFN-12 exists (CH32V002D4U6 / CH32X035D8U6 / CH32V005 D-suffix)");
+  assert.equal(qfn12.type, "QFN"); assert.equal(qfn12.pins, 12);
+  assert.equal(qfn12.sides, 4); assert.equal(epOf(qfn12)?.inherent, true, "QFN-12 EP inherent");
+  assert.equal(qfn12.body, "2.0 × 2.0 mm"); assert.equal(qfn12.span, "2.0 mm");
+  assert.equal(qfn12.pitch, "0.4 mm"); assert.equal(qfn12.lead, "0.2 mm");
+  // CH32H417DS0 V1.9 Ch.4 packages table: QFN68 8x8/0.4, QFN88
+  // 10x10/0.4, QFN128 12.3x12.3/0.35 (as printed — not a typo),
+  // QFN60x6 6x6/0.35.
+  const qfn68 = pkgById("QFN-68");
+  assert(qfn68, "QFN-68 exists (CH32V307WCU6 / CH32V208WBU6 / CH32H417WEU6)");
+  assert.equal(qfn68.type, "QFN"); assert.equal(qfn68.pins, 68);
+  assert.equal(qfn68.sides, 4); assert.equal(epOf(qfn68)?.inherent, true, "QFN-68 EP inherent");
+  assert.equal(qfn68.body, "8.0 × 8.0 mm"); assert.equal(qfn68.span, "8.0 mm");
+  assert.equal(qfn68.pitch, "0.4 mm"); assert.equal(qfn68.lead, "0.2 mm");
+  const qfn606 = pkgById("QFN-60-6x6");
+  assert(qfn606, "QFN-60-6x6 exists (CH32H416RDU6 / CH32H415REU6, WCH form QFN60x6)");
+  assert.equal(PACKAGES[PACKAGES.length - 5].id, "QFN-60-6x6", "QFN-60-6x6 in the appended ch32fun block");
+  assert.equal(qfn606.type, "QFN"); assert.equal(qfn606.pins, 60);
+  assert.equal(qfn606.sides, 4); assert.equal(epOf(qfn606)?.inherent, true, "QFN-60-6x6 EP inherent");
+  assert.equal(qfn606.body, "6.0 × 6.0 mm"); assert.equal(qfn606.span, "6.0 mm");
+  assert.equal(qfn606.pitch, "0.35 mm"); assert.equal(qfn606.lead, "0.18 mm");
+  // Guard: the plain QFN-60 stays the RP2350 7x7/0.4 entry — the
+  // two 60-pin bodies are disambiguated by the suffixed id.
+  assert.equal(qfn60.body, "7.0 × 7.0 mm", "QFN-60 (RP2350) body unchanged");
+  assert.equal(qfn60.pitch, "0.4 mm", "QFN-60 (RP2350) pitch unchanged");
+  const qfn88 = pkgById("QFN-88");
+  assert(qfn88, "QFN-88 exists (CH32H417MEU6)");
+  assert.equal(qfn88.type, "QFN"); assert.equal(qfn88.pins, 88);
+  assert.equal(qfn88.sides, 4); assert.equal(epOf(qfn88)?.inherent, true, "QFN-88 EP inherent");
+  assert.equal(qfn88.body, "10.0 × 10.0 mm"); assert.equal(qfn88.span, "10.0 mm");
+  assert.equal(qfn88.pitch, "0.4 mm"); assert.equal(qfn88.lead, "0.2 mm");
+  const qfn128 = pkgById("QFN-128");
+  assert(qfn128, "QFN-128 exists (CH32H417QEU6)");
+  assert.equal(PACKAGES[PACKAGES.length - 3].id, "QFN-128", "QFN-128 in the appended ch32fun block");
+  assert.equal(qfn128.type, "QFN"); assert.equal(qfn128.pins, 128);
+  assert.equal(qfn128.sides, 4); assert.equal(epOf(qfn128)?.inherent, true, "QFN-128 EP inherent");
+  assert.equal(qfn128.body, "12.3 × 12.3 mm"); assert.equal(qfn128.span, "12.3 mm");
+  assert.equal(qfn128.pitch, "0.35 mm"); assert.equal(qfn128.lead, "0.18 mm");
+  // QSOP-24/-28: true QSOP bodies (JEDEC MO-137 form) riding the
+  // SSOP type — same gull-wing shape, dimensions in the fields.
+  // QSOP24 3.9*8.7mm 0.635mm (CH32V006DS0 V1.8 Ch.4); QSOP28
+  // 3.9*9.9mm 0.635mm (CH32V203DS0 V3.0 Ch.5); span 6.0 (MO-137).
+  const qsop24 = pkgById("QSOP-24");
+  assert(qsop24, "QSOP-24 exists (CH32V006E8R6 / CH32V007 QSOP / CH32V005E6R6)");
+  assert.equal(qsop24.type, "SSOP"); assert.equal(qsop24.pins, 24);
+  assert.equal(qsop24.sides, 2); assert.equal(epOf(qsop24), null, "QSOP-24 has no EP");
+  assert.equal(qsop24.body, "3.9 × 8.7 mm"); assert.equal(qsop24.span, "6.0 mm");
+  assert.equal(qsop24.pitch, "0.635 mm"); assert.equal(qsop24.lead, "0.3 mm");
+  const qsop28 = pkgById("QSOP-28");
+  assert(qsop28, "QSOP-28 exists (CH32V203G8R6 / CH32X035G8R6 / CH32L103G8R6)");
+  assert.equal(PACKAGES[PACKAGES.length - 1].id, "QSOP-28", "QSOP-28 appended LAST (append-only catalogue)");
+  assert.equal(qsop28.type, "SSOP"); assert.equal(qsop28.pins, 28);
+  assert.equal(qsop28.sides, 2); assert.equal(epOf(qsop28), null, "QSOP-28 has no EP");
+  assert.equal(qsop28.body, "3.9 × 9.9 mm"); assert.equal(qsop28.span, "6.0 mm");
+  assert.equal(qsop28.pitch, "0.635 mm"); assert.equal(qsop28.lead, "0.3 mm");
   for (const p of PACKAGES) {
     assert(p.pins >= 3, p.id + " pin count");
     assert(parseFloat(p.pitch) > 0 && parseFloat(p.lead) > 0, p.id + " pitch/lead");
