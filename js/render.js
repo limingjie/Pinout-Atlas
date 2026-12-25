@@ -974,16 +974,88 @@ export function renderSVG(state, opts = {}) {
   const subtitleExtra = subtitle
     ? (titleDescends ? titleFs * 0.22 : 0) + SP.subtitleGap + subtitleFs * 0.72
     : 0;
-  const specLines = state.style?.showSpec === false ? [] : REDACT() ? ["SPECIFICATION WITHHELD PENDING CLEARANCE"] : String(state.spec || "").split("\n").filter(s => s.trim());
-  const specFs = Math.round(Math.min(state.style?.specFs || 36, 1500 / Math.max(1, ...specLines.map(s=>s.length), 1) / .30) * TS);
+  // ==== Multi-row spec (2026-12-24, Mingjie: "Multiple row of spec
+  // looks generally better than one long row"; the approved
+  // prototype's rule shipped as-is, no wrap floor) ====
+  // The spec wraps instead of shrinking its font / widening the
+  // canvas. Break priority: the author's own line breaks first
+  // (author lines are never merged), then " / " separators, then
+  // sentence ends, then spaces. Packing is balanced: the line
+  // count comes from the target width and lines aim at
+  // total/count each, so the last line is not a stub. The wrap
+  // target is the wider of the pinout width and the legend width,
+  // estimated here from the same band/line data the exact layout
+  // below consumes. A "Drawing: ..." credit tail leaves the spec
+  // and renders as its own smaller, muted line(s) under it.
+  const authorLines = state.style?.showSpec === false ? [] : REDACT() ? ["SPECIFICATION WITHHELD PENDING CLEARANCE"] : String(state.spec || "").split("\n").filter(s => s.trim());
+  const specCreditRaw = [], specBodyLines = [];
+  for (const line of authorLines) {
+    const ci = line.indexOf("Drawing:");
+    if (ci >= 0) {
+      const rest = line.slice(0, ci).trim();
+      if (rest) specBodyLines.push(rest);
+      specCreditRaw.push(line.slice(ci).trim());
+    } else specBodyLines.push(line);
+  }
+  const specFs = Math.round((state.style?.specFs || 36) * TS);
   const specLineH = Math.max(52, Math.ceil(specFs * 1.35));
+  const creditFs = Math.max(18, Math.round(specFs * 0.62));
+  const creditLineH = Math.max(40, Math.ceil(creditFs * 1.35));
+  const slotH = p => (LINE_H + 16) + (linesOf(p).length - 1) * LINE_H + ((p.gap?.rows || 0) * (LINE_H + 16));
+  const bandLenOf = arr => (arr || []).filter(p => p.n !== 0).reduce((a, p) => a + slotH(p), 0);
+  const depthOf = arr => (arr || []).reduce((mx, p) => Math.max(mx,
+    linesOf(p).reduce((m2, ln) => Math.max(m2,
+      ln.fns.reduce((m3, f) => f.spacer ? m3 : Math.max(m3, (f.col || 0) + 1), 0) + (ln.comment ? 1 : 0)), 0)), 0);
+  const kMm = (LINE_H + 16) / Math.max(pitchMmOf(pkg) || 2.54, 0.01);
+  const bdims = bodyDimsOf(pkg);
+  const bodyWPt = bdims ? (ORIENT.k % 2 === 1 ? bdims[1] : bdims[0]) * kMm : 0;
+  const sideEstW = arr => { const d = depthOf(arr);
+    return d ? d * PITCH() + 230 : 0; }; // cols + badge/stub/number zone
+  const pinoutEstW = Math.max(
+    sideEstW(left) + sideEstW(right) + bodyWPt,
+    bandLenOf(bands4?.top), bandLenOf(bands4?.bottom), CHIP_W);
+  const specCats = new Set();
+  for (const pin of active) for (const ln of linesOf(pin))
+    for (const fn of ln.fns) if (!fn.spacer) specCats.add(fn.cat);
+  const legendCount = SETS.filter(s => specCats.has(s.name) && s.name !== "Ground" && s.name !== "Reset").length;
+  const legendEstW = legendCount ? legendCount * PITCH() - 14 : 0;
+  const specTargetW = Math.max(pinoutEstW, legendEstW);
+  const wrapBalanced = (text, maxChars) => {
+    if (text.length <= maxChars) return [text];
+    const units = [];
+    for (const g of text.split(" / ")) {
+      if (g.length <= maxChars) units.push({ t: g, sep: true });
+      else g.split(" ").forEach((w, wi, ws) =>
+        units.push({ t: w, sep: wi === ws.length - 1 }));
+    }
+    const total = units.reduce((a, u) => a + u.t.length, 0) + (units.length - 1) * 3;
+    const n = Math.max(2, Math.ceil(total / maxChars));
+    const goal = total / n;
+    const lines = [];
+    let cur = "", curSep = false;
+    for (const u of units) {
+      const add = cur ? cur.length + (curSep ? 3 : 1) + u.t.length : u.t.length;
+      if (cur && add > goal * 1.12 && lines.length < n - 1) {
+        lines.push(cur); cur = u.t;
+      } else cur = cur ? cur + (curSep ? " / " : " ") + u.t : u.t;
+      curSep = u.sep;
+    }
+    if (cur) lines.push(cur);
+    return lines;
+  };
+  const maxChars = Math.max(20, Math.floor(specTargetW / (specFs * 0.60)));
+  const creditMaxChars = Math.max(20, Math.floor(specTargetW / (creditFs * 0.60)));
+  const specLines = specBodyLines.flatMap(l => wrapBalanced(l, maxChars));
+  const specCredit = specCreditRaw.flatMap(l => wrapBalanced(l, creditMaxChars));
   // Spec width factor 0.60 (verification fix, 2026-12-24): 0.52
   // underestimated the Sans spec font — worst measured string is
   // 0.525 in Chromium's system-ui and macOS SF Pro runs wider — so
   // a spec-sized canvas clipped the line at both edges (Mingjie's
   // STM32 chart). 0.60 matches the codebase's other Sans estimates
   // (dimTextW, comment text) and covers the measured range.
-  const specTotalW = Math.max(0, ...specLines.map(s => s.length)) * specFs * 0.60;
+  const specTotalW = Math.max(0,
+    ...specLines.map(s => s.length * specFs * 0.60),
+    ...specCredit.map(s => s.length * creditFs * 0.60));
   const leadIdxOf = p => Math.max(0, linesOf(p).findIndex(l => l.badges.length));
   const chipInset = 8 + (LINE_H - CHIP_H) / 2; // pin top -> first chip top
   // ONE side geometry for EVERY package family (2026-12-23, Item C
@@ -2019,7 +2091,8 @@ export function renderSVG(state, opts = {}) {
   const perRow = Math.max(1, Math.floor((areaW + GAP) / PITCH()));
   const legendRows = items.length ? Math.ceil(items.length / perRow) : 0;
   const legendH = legendRows ? legendRows * CHIP_H + (legendRows - 1) * GAP : 0;
-  const specBlockH = specLines.length ? specFs + (specLines.length - 1) * specLineH : 0;
+  const specBlockH = (specLines.length ? specFs + (specLines.length - 1) * specLineH : 0) +
+    (specCredit.length ? (specLines.length ? 14 : 0) + creditFs + (specCredit.length - 1) * creditLineH : 0);
   const legendSpecH = legendH + (legendH && specBlockH ? SP.legendSpecGap : 0) + specBlockH;
   const footerH = Math.max(footH, legendSpecH);
   // Chart brand B (2026-12-22): always on (our IP, no option), B2
@@ -2802,6 +2875,10 @@ export function renderSVG(state, opts = {}) {
   const specAnchor = lpos === "left" ? "start" : lpos === "right" ? "end" : "middle";
   specLines.forEach((line, i) =>
     out.push(`<text x="${specX.toFixed(0)}" y="${(specTop + specFs * 0.72 + i * specLineH).toFixed(1)}" text-anchor="${specAnchor}" font-family="${fontOf(state,'spec')}" ${textAttrs(state,'spec')} font-size="${specFs}" fill="${THEME.ink}">${esc(line)}</text>`));
+  // Multi-row spec: credit line(s), smaller and muted.
+  const creditTop = specTop + (specLines.length ? specFs + (specLines.length - 1) * specLineH + 14 : 0);
+  specCredit.forEach((line, i) =>
+    out.push(`<text x="${specX.toFixed(0)}" y="${(creditTop + creditFs * 0.72 + i * creditLineH).toFixed(1)}" text-anchor="${specAnchor}" font-family="${fontOf(state,'spec')}" font-size="${creditFs}" fill="${THEME.muted}">${esc(line)}</text>`));
   if (REDACT()) { // obvious red seals on top of the chart
     const stamp = (cx, cy, txt, rot) =>
       `<g transform="rotate(${rot} ${cx} ${cy})" opacity=".92"><rect x="${cx-300}" y="${cy-60}" width="600" height="120" fill="#c62828" fill-opacity=".08" stroke="#c62828" stroke-width="9"/><text x="${cx}" y="${cy+23}" text-anchor="middle" font-family="${MONO}" font-weight="700" font-size="66" letter-spacing="4" fill="#c62828">${txt}</text></g>`;

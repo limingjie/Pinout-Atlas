@@ -2138,3 +2138,68 @@ give reasonable defaults."
   the set — both load with UART at #5e35b1/white and render the
   TXD block in violet; the pre-change CH592F link renders
   byte-identical; zero page errors.
+
+## Multi-row spec: the spec wraps instead of shrinking / widening (2026-12-24)
+Mingjie, reviewing the USB rotation + spec prototype in the
+Library chat: "Multiple row of spec looks generally better than
+one long row." The prototyped rule ships AS-IS — no wrap-floor
+variant was requested, and none is added (USB-A 3.0 wrapping to
+10 lines at its narrow pinout width is the accepted consequence).
+Renderer only (js/render.js); part data and the share-link state
+format are untouched — an old link decodes to the identical state
+and simply renders the new layout.
+- The spec wraps so a line never exceeds the wider of the pinout
+  width and the legend width (estimated from the same band/line
+  data the layout consumes); lines are centred and packed
+  balanced — the line count comes from the target width and lines
+  aim at total/count each, so the last line is not a stub. The
+  spec font NO LONGER shrinks to fit: specFs is the user's size,
+  full stop (the old shrink put USB-A 3.0's 294-char line at
+  17pt; it now renders at 36pt on 10 lines).
+- Break priority: the author's existing line breaks first
+  (author lines are never merged), then " / " separators (a
+  break at a separator consumes it, the usual typographic rule),
+  then spaces inside an over-long group.
+- A trailing "Drawing: ..." credit in a spec leaves the body and
+  renders as its own smaller (0.62x), muted line(s) under the
+  spec — split in the renderer; the part data is untouched.
+- Downloads/exports use the same render function, so SVG/PNG
+  carry the wrapped layout (verified: USB-C PNG is exactly 2x
+  the new 2132-wide canvas).
+- Regression sweep over all 93 library parts, pre- vs
+  post-change renderers: 67 byte-identical; the 26 that change
+  are exactly the parts whose one-line spec was widening the
+  canvas (the prototype's set, recomputed on current data —
+  identical). Raspberry Pi GPIO byte-identical (its author line
+  renders whole at its own 30pt); CH592F stays on one line (its
+  spec is narrower than its pinout); USB-C wraps to 3 lines + 1
+  credit line, canvas 3828 -> 2132; USB-A 3.0 to 10 lines + 2
+  credit lines, 3746 -> 2102. Every part's full spec text
+  survives in order (words checked against the rendered page).
+  Parts whose data is unchanged since the prototype render
+  byte-identical to the prototype's own output (59/59).
+- One existing test re-pinned, with the reason recorded here:
+  the alignment-geometry centre assertion now also accepts the
+  EP-squeeze push position (block top == Pin 0 band bottom +
+  25). The wrapped USB-B 3.0 block is taller and its footer
+  shorter, so the settled squeeze rule fires for it in all six
+  alignments — a matrix scan (552 states) shows those 6 are the
+  ONLY non-centred states, each exactly at band bottom + 25,
+  i.e. the designed push, not a centring regression. Without
+  the push the block would genuinely overlap the GND band.
+- The 2026-12-24 09:38 stacked-footer screenshot state (LM358
+  on a 1x8 header, spec clipped at the crop's right edge) is
+  fixed by the wrap: the 42-char spec now takes 3 lines inside
+  the crop, canvas 1256 -> 620 wide.
+- New render-suite test pins the rule (wrap width via beside-area
+  containment over the whole corpus, full-size font, author
+  breaks, " / " preference + balance on ULN2003A, the USB-A 3.0
+  and USB-C line/credit counts, the credit split incl. a
+  mid-line credit, specFs honoured, footer combinations); it
+  fails on the pre-change tree (old shrink renders a footer spec
+  at 25pt). Playwright on the real page 15/15: library loads of
+  USB-C / USB-A 3.0 / RPi GPIO / CH592F with before/after canvas
+  widths, a pre-change CH592F link byte-identical, a pre-change
+  USB-C link rendering the new layout, a spec edit round-trip,
+  SVG + PNG downloads carrying the wrapped layout, zero page
+  errors. check.sh 168/168.

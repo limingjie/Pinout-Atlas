@@ -168,8 +168,18 @@ await test("alignment geometry: margins, package width, legend area, vertical ce
         const footY = attr(svg, "foot-y");
         const footerH = attr(svg, "footer-h"), lsY = attr(svg, "legend-spec-y"),
               lsH = attr(svg, "legend-spec-h");
-        // legend+spec block centre = footer centre
-        assert(Math.abs((lsY + lsH / 2) - (footY + footerH / 2)) < 1,
+        // legend+spec block centre = footer centre — unless the
+        // EP squeeze pushed the block below the Pin 0 band (its
+        // actual extent would have hit the band): then the block
+        // top sits exactly at band bottom + 25, by the squeeze
+        // rule. The multi-row spec (2026-12-24) makes USB-B 3.0's
+        // block tall enough, and its footer short enough, that
+        // the push fires for it in every alignment.
+        const pin0Band = svg.match(/<rect data-pin0-band="1" x="[\d.-]+" y="([\d.-]+)" width="[\d.-]+" height="([\d.-]+)"/);
+        const squeezed = pin0Band &&
+          Math.abs(lsY - (+pin0Band[1] + +pin0Band[2] + 25)) < 1;
+        assert(squeezed ||
+          Math.abs((lsY + lsH / 2) - (footY + footerH / 2)) < 1,
           tag + " legend+spec vertically centred in footer");
         // Candidates are the legend+spec block's own rows: the
         // block's span, not the whole footer zone — a squeezed
@@ -4015,4 +4025,151 @@ await test("disabled side on an image part: pins omitted, never fanned out; EP h
   const stmNums = bandNums(chartBands(pkgOf(stm),
     activePins(stm).filter(p => p.n !== 0), stm)).filter(n => n !== 0);
   assert.equal(new Set(stmNums).size, 48, "STM32 (known package): all 48 pins still banded");
+});
+
+await test("multi-row spec: wraps at full size, balanced, credit split; author lines win (2026-12-24)", () => {
+  // Mingjie (2026-12-24, approving the prototype): "Multiple row
+  // of spec looks generally better than one long row." The spec
+  // no longer shrinks its font or widens the canvas: it wraps so
+  // no line exceeds the wider of the pinout and legend widths,
+  // lines centred, packed balanced (no stub last line). Break
+  // priority: the author's own line breaks first (never merged),
+  // then " / " separators, then spaces. A trailing "Drawing: ..."
+  // credit leaves the spec and renders as its own smaller, muted
+  // line(s) under it. No wrap floor: a narrow pinout wraps deep.
+  const unesc = t => t.replace(/&amp;/g, "&").replace(/&lt;/g, "<")
+    .replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&#39;/g, "'");
+  const attrsOf = tag => Object.fromEntries(
+    [...tag.matchAll(/([\w-]+)="([^"]*)"/g)].map(m => [m[1], m[2]]));
+  // The footer spec block: Sans texts below the footer top, split
+  // by size into spec lines (full specFs) and credit lines.
+  const footerSpec = (svg, specFs) => {
+    const footY = +svg.match(/data-foot-y="([\d.]+)"/)[1];
+    const creditFs = Math.max(18, Math.round(specFs * 0.62));
+    const spec = [], credit = [];
+    for (const m of svg.matchAll(/<text ([^>]*)>([^<]*)<\/text>/g)) {
+      const a = attrsOf(m[1]);
+      if (!/^system-ui/.test(a["font-family"] || "") || +a.y < footY - 1) continue;
+      const row = { text: unesc(m[2]), fs: +a["font-size"], y: +a.y,
+                    x: +a.x, anchor: a["text-anchor"], fill: a.fill };
+      if (row.fs === specFs) spec.push(row);
+      else if (row.fs === creditFs) credit.push(row);
+      else assert.fail(`footer Sans text at unexpected size ${row.fs} (spec ${specFs})`);
+    }
+    return { spec, credit };
+  };
+  const words = s => s.split(/\s+/).filter(w => w && w !== "/");
+  const render = s => renderSVG(s, { view: "full" });
+
+  // Corpus: no spec text lost, no shrink anywhere, every spec
+  // line inside its beside area (the 0.60 width model).
+  for (const part of [...CATALOGUE, GENERIC_EXAMPLE]) {
+    const s = canonicalizeState(structuredClone(part));
+    const svg = render(s);
+    const specFs = Math.round(s.style?.specFs || 36);
+    const { spec } = footerSpec(svg, specFs);
+    const specText = String(s.spec || "");
+    if (s.style?.showSpec !== false && specText.trim()) {
+      const pageWords = [...svg.matchAll(/<text[^>]*>([^<]*)<\/text>/g)]
+        .flatMap(m => words(unesc(m[1])));
+      const want = words(specText.replace(/\n/g, " "));
+      const hit = pageWords.some((_, i) =>
+        want.every((w, j) => pageWords[i + j] === w));
+      assert(hit, s.part + ": full spec text present, in order");
+      assert(spec.length >= 1, s.part + ": spec lines rendered");
+    }
+    const root = attrsOf(svg.match(/<svg[^>]*>/)[0]);
+    const aL = +root["data-area-l"], aR = +root["data-area-r"];
+    for (const row of spec) {
+      const w = row.text.length * row.fs * 0.60;
+      const [l, r] = row.anchor === "start" ? [row.x, row.x + w]
+        : row.anchor === "end" ? [row.x - w, row.x]
+        : [row.x - w / 2, row.x + w / 2];
+      assert(l >= aL - 1.5 && r <= aR + 1.5,
+        `${s.part}: spec line inside its beside area (${row.text.slice(0, 32)}…)`);
+    }
+  }
+
+  // Author breaks win: short author lines are never merged, and
+  // a wrapped line never merges with its neighbour.
+  const lm = canonicalizeState(structuredClone(byPart("LM358")));
+  lm.spec = "First author line\nSecond author line";
+  assert.deepEqual(footerSpec(render(lm), 36).spec.map(r => r.text),
+    ["First author line", "Second author line"], "author lines kept separate");
+  // Raspberry Pi GPIO: its author line renders whole, at the
+  // part's own 30pt — the render is byte-identical to before.
+  const gpio = canonicalizeState(structuredClone(byPart("Raspberry Pi GPIO")));
+  assert.deepEqual(footerSpec(render(gpio), 30).spec.map(r => r.text),
+    ["40-pin header (J8) / BCM numbering / 3.3V logic"], "RPi GPIO author line whole");
+  // CH592F: spec narrower than its pinout — stays on one line.
+  const ch592 = canonicalizeState(structuredClone(byPart("CH592F")));
+  const ch592Spec = footerSpec(render(ch592), 36).spec;
+  assert.equal(ch592Spec.length, 1, "CH592F spec stays one line");
+  assert.equal(ch592Spec[0].text, ch592.spec, "CH592F line is the author line");
+
+  // Breaks prefer " / " and packing is balanced: ULN2003A's two
+  // groups land one per line, the break consuming the separator.
+  const uln = canonicalizeState(structuredClone(byPart("ULN2003A")));
+  const ulnSpec = footerSpec(render(uln), 36).spec;
+  assert.deepEqual(ulnSpec.map(r => r.text),
+    ["7-channel Darlington sink driver", "500mA per channel / Freewheeling diodes"],
+    "ULN2003A breaks at the \" / \" separator");
+  assert(ulnSpec[1].text.length >= ulnSpec[0].text.length * 0.4,
+    "balanced packing: last line is not a stub");
+
+  // No wrap floor + no shrink: USB-A 3.0's 294-char spec wraps
+  // to 10 lines at its narrow pinout width, all at full 36pt
+  // (the old shrink-to-fit put this line at 17pt), plus the
+  // credit wrapped to 2 lines at the smaller credit size.
+  const ua3 = canonicalizeState(structuredClone(
+    byPart("USB Type-A Receptacle (USB 3.0)")));
+  const ua3F = footerSpec(render(ua3), 36);
+  assert.equal(ua3F.spec.length, 10, "USB-A 3.0 wraps to 10 spec lines");
+  assert(ua3F.spec.every(r => r.fs === 36), "USB-A 3.0 spec at full size, no shrink");
+  assert.equal(ua3F.credit.length, 2, "USB-A 3.0 credit wraps to 2 lines");
+
+  // Credit split: USB-C's spec is 3 lines; the "Drawing: ..."
+  // tail is a separate, smaller, muted line under them, and no
+  // body line carries it.
+  const uc = canonicalizeState(structuredClone(
+    byPart("USB Type-C Receptacle (Full-Featured)")));
+  const ucF = footerSpec(render(uc), 36);
+  assert.equal(ucF.spec.length, 3, "USB-C spec wraps to 3 lines");
+  assert(!ucF.spec.some(r => r.text.includes("Drawing:")),
+    "credit removed from the spec body");
+  assert.equal(ucF.credit.length, 1, "USB-C credit is one line");
+  assert(ucF.credit[0].text.startsWith("Drawing: Matthew Wynn"),
+    "credit line carries the Drawing text");
+  assert(ucF.credit[0].fs < 36 && ucF.credit[0].fill !== ucF.spec[0].fill,
+    "credit is smaller and muted");
+  assert(ucF.credit[0].y > ucF.spec[ucF.spec.length - 1].y,
+    "credit sits under the spec");
+
+  // A mid-line credit: text before "Drawing:" stays in the body,
+  // the credit becomes its own line; a chosen specFs is honoured
+  // (no shrink) and the credit scales with it.
+  const fx = canonicalizeState(structuredClone(byPart("LM358")));
+  fx.spec = "Dual operational amplifier / Low power drain / Wide supply range / " +
+    "Internally frequency compensated / Large DC voltage gain. " +
+    "Drawing: Texas Instruments, via the datasheet.";
+  fx.style = { ...(fx.style || {}), specFs: 48 };
+  const fxF = footerSpec(render(fx), 48);
+  assert(fxF.spec.length >= 2 && fxF.spec.every(r => r.fs === 48),
+    "chosen specFs honoured at full size");
+  assert(!fxF.spec.some(r => r.text.includes("Drawing:")), "mid-line credit split out");
+  assert.equal(fxF.credit.length, 1, "mid-line credit is its own line");
+  assert.equal(fxF.credit[0].fs, Math.max(18, Math.round(48 * 0.62)),
+    "credit size follows specFs");
+
+  // Footer combinations: legend off keeps the spec; spec off and
+  // empty spec render no spec block at all.
+  const combo = canonicalizeState(structuredClone(byPart("LM358")));
+  combo.showLegend = false;
+  assert(footerSpec(render(combo), 36).spec.length >= 1, "spec renders without legend");
+  const off = canonicalizeState(structuredClone(byPart("LM358")));
+  off.style = { ...(off.style || {}), showSpec: false };
+  assert.equal(footerSpec(render(off), 36).spec.length, 0, "Show Spec off: no spec lines");
+  const empty = canonicalizeState(structuredClone(byPart("LM358")));
+  empty.spec = "";
+  assert.equal(footerSpec(render(empty), 36).spec.length, 0, "empty spec: no spec lines");
 });
