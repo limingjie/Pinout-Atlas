@@ -3,22 +3,22 @@
   "version": 1,
   "meta": {
     "author": "",
-    "source": "",
+    "source": "https://www.mouser.com/datasheet/2/302/BC847_SER-840619.pdf",
     "license": "CC0-1.0",
-    "notes": "",
-    "family": "mosfet",
+    "notes": "Family part: every member shares this pinout (1 = Base, 2 = Emitter, 3 = Collector). Verified against onsemi MMBT3904/D and the Nexperia BC847 series datasheet (BC847_SER) pinning table.",
+    "family": "bjt",
     "layer": "Community",
     "vendor": "generic"
   },
-  "part": "IRF540N",
-  "subtitle": "N-Channel MOSFET",
-  "pkg": "TO-220-3",
+  "part": "SOT-23 NPN BEC",
+  "subtitle": "NPN Transistor",
+  "pkg": "SOT-23-3",
   "pkgCustom": null,
   "marking": [
-    "IRF540N"
+    "SOT-23 NPN BEC"
   ],
   "logo": "",
-  "spec": "N-channel power MOSFET\n100V / 33A",
+  "spec": "Members: MMBT3904 / BC847\nGeneral-purpose NPN transistors\nVCEO 40-45V / IC 100-200mA",
   "view": "full",
   "ep": false,
   "display": {
@@ -81,17 +81,17 @@
   },
   "sets": [
     {
-      "name": "Gate",
+      "name": "Base",
       "bg": "#1b7a43",
       "fg": "#ffffff"
     },
     {
-      "name": "Drain",
+      "name": "Collector",
       "bg": "#3949ab",
       "fg": "#ffffff"
     },
     {
-      "name": "Source",
+      "name": "Emitter",
       "bg": "#bf360c",
       "fg": "#ffffff"
     }
@@ -102,12 +102,12 @@
       "rows": [
         [
           {
-            "badge": "G",
-            "cat": "Gate"
+            "badge": "B",
+            "cat": "Base"
           },
           {
-            "label": "GATE",
-            "cat": "Gate"
+            "label": "BASE",
+            "cat": "Base"
           }
         ]
       ]
@@ -117,12 +117,12 @@
       "rows": [
         [
           {
-            "badge": "D",
-            "cat": "Drain"
+            "badge": "E",
+            "cat": "Emitter"
           },
           {
-            "label": "DRAIN",
-            "cat": "Drain"
+            "label": "EMITTER",
+            "cat": "Emitter"
           }
         ]
       ]
@@ -132,12 +132,12 @@
       "rows": [
         [
           {
-            "badge": "S",
-            "cat": "Source"
+            "badge": "C",
+            "cat": "Collector"
           },
           {
-            "label": "SOURCE",
-            "cat": "Source"
+            "label": "COLLECTOR",
+            "cat": "Collector"
           }
         ]
       ]

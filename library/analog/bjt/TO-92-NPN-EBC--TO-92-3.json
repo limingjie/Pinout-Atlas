@@ -3,22 +3,22 @@
   "version": 1,
   "meta": {
     "author": "",
-    "source": "",
+    "source": "https://storage.sea.com.ua/tech_info/onsemi/PN2222-D.pdf",
     "license": "CC0-1.0",
-    "notes": "",
+    "notes": "Family part: every member shares this pinout (1 = Emitter, 2 = Base, 3 = Collector). Verified against onsemi 2N3904/D and onsemi PN2222/D (TO-92 Case 29, Style 1). The similar P2N2222A is Style 17 (C-B-E) and is not a member.",
     "family": "bjt",
     "layer": "Community",
     "vendor": "generic"
   },
-  "part": "MMBT3904",
+  "part": "TO-92 NPN EBC",
   "subtitle": "NPN Transistor",
-  "pkg": "SOT-23-3",
+  "pkg": "TO-92-3",
   "pkgCustom": null,
   "marking": [
-    "MMBT3904"
+    "TO-92 NPN EBC"
   ],
   "logo": "",
-  "spec": "General-purpose NPN transistor\n40V / 200mA",
+  "spec": "Members: 2N3904 / PN2222A\nGeneral-purpose NPN transistors\n40V / IC 200-600mA\nPN2222A only — P2N2222A is C-B-E, not covered",
   "view": "full",
   "ep": false,
   "display": {
@@ -102,12 +102,12 @@
       "rows": [
         [
           {
-            "badge": "B",
-            "cat": "Base"
+            "badge": "E",
+            "cat": "Emitter"
           },
           {
-            "label": "BASE",
-            "cat": "Base"
+            "label": "EMITTER",
+            "cat": "Emitter"
           }
         ]
       ]
@@ -117,12 +117,12 @@
       "rows": [
         [
           {
-            "badge": "E",
-            "cat": "Emitter"
+            "badge": "B",
+            "cat": "Base"
           },
           {
-            "label": "EMITTER",
-            "cat": "Emitter"
+            "label": "BASE",
+            "cat": "Base"
           }
         ]
       ]

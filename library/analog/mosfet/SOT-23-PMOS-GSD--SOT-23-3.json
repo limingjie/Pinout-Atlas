@@ -3,22 +3,22 @@
   "version": 1,
   "meta": {
     "author": "",
-    "source": "",
+    "source": "https://www.mouser.tw/datasheet/2/427/si2301cd-1765174.pdf",
     "license": "CC0-1.0",
-    "notes": "",
-    "family": "bjt",
+    "notes": "Family part: every member shares this pinout (1 = Gate, 2 = Source, 3 = Drain). Verified against the AOS AO3401 datasheet and Vishay Si2301CDS (document 68741).",
+    "family": "mosfet",
     "layer": "Community",
     "vendor": "generic"
   },
-  "part": "2N3904",
-  "subtitle": "NPN Transistor",
-  "pkg": "TO-92-3",
+  "part": "SOT-23 PMOS GSD",
+  "subtitle": "P-Channel MOSFET",
+  "pkg": "SOT-23-3",
   "pkgCustom": null,
   "marking": [
-    "2N3904"
+    "SOT-23 PMOS GSD"
   ],
   "logo": "",
-  "spec": "General-purpose NPN transistor\n40V / 200mA",
+  "spec": "Members: AO3401 / SI2301\nP-channel MOSFETs\nVDS 20-30V / ID 3.1-4A",
   "view": "full",
   "ep": false,
   "display": {
@@ -81,17 +81,17 @@
   },
   "sets": [
     {
-      "name": "Base",
+      "name": "Gate",
       "bg": "#1b7a43",
       "fg": "#ffffff"
     },
     {
-      "name": "Collector",
+      "name": "Drain",
       "bg": "#3949ab",
       "fg": "#ffffff"
     },
     {
-      "name": "Emitter",
+      "name": "Source",
       "bg": "#bf360c",
       "fg": "#ffffff"
     }
@@ -102,12 +102,12 @@
       "rows": [
         [
           {
-            "badge": "E",
-            "cat": "Emitter"
+            "badge": "G",
+            "cat": "Gate"
           },
           {
-            "label": "EMITTER",
-            "cat": "Emitter"
+            "label": "GATE",
+            "cat": "Gate"
           }
         ]
       ]
@@ -117,12 +117,12 @@
       "rows": [
         [
           {
-            "badge": "B",
-            "cat": "Base"
+            "badge": "S",
+            "cat": "Source"
           },
           {
-            "label": "BASE",
-            "cat": "Base"
+            "label": "SOURCE",
+            "cat": "Source"
           }
         ]
       ]
@@ -132,12 +132,12 @@
       "rows": [
         [
           {
-            "badge": "C",
-            "cat": "Collector"
+            "badge": "D",
+            "cat": "Drain"
           },
           {
-            "label": "COLLECTOR",
-            "cat": "Collector"
+            "label": "DRAIN",
+            "cat": "Drain"
           }
         ]
       ]

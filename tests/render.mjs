@@ -4314,7 +4314,7 @@ await test("TO-220 chart body: black 9.0 + plate 6.0 = 15.0 at every orientation
     const g = a => +tag.match(new RegExp(`${a}="([0-9.-]+)"`))[1];
     return { w: g("width"), h: g("height") };
   };
-  for (const name of ["78xx", "LM317", "TIP41C", "IRF540N", "IRLZ44N"]) {
+  for (const name of ["78xx", "LM317", "TO-220 NMOS GDS", "TO-220 PMOS GDS", "TO-220 NPN BCE", "TO-220 PNP BCE"]) {
     const base = byPart(name);
     assert(base, `${name}: in the library`);
     const pkg0 = pkgOf(canonicalizeState(structuredClone(base)));
@@ -4395,7 +4395,7 @@ await test("footer placement: drawing box centred; TO-220 body off the mark by t
 });
 
 await test("badges always upright: T/B-band glyphs counter-rotated in circle + square themes, jam untouched (Mingjie 2026-12-25)", () => {
-  // TIP41C at step 0 puts all its badges in a T/B band, drawn in
+  // TO-220 NPN BCE at step 0 puts all its badges in a T/B band, drawn in
   // the -90 band frame. Badge labels are the FONT/font-weight=700
   // texts (render.js badge() is their only emitter). In the
   // rotation-invariant themes — circle (Signature) and square
@@ -4405,7 +4405,7 @@ await test("badges always upright: T/B-band glyphs counter-rotated in circle + s
   // not rotation-invariant: its glyphs keep the frame rotation.
   const badgeRe = /<text[^>]*font-family="'Noto Sans','Helvetica Neue',Arial,sans-serif" font-size="[\d.]+" font-weight="700"[^>]*>[^<]*<\/text>/g;
   const tip = idx => {
-    const s = canonicalizeState(structuredClone(byPart("TIP41C")));
+    const s = canonicalizeState(structuredClone(byPart("TO-220 NPN BCE")));
     s.orient = 0;
     if (idx != null) s.style = { ...(s.style || {}), chartTheme: idx };
     return [...renderSVG(s).matchAll(badgeRe)].map(m => m[0]);

@@ -3,22 +3,22 @@
   "version": 1,
   "meta": {
     "author": "",
-    "source": "",
+    "source": "https://www.mouser.com/datasheet/2/302/BC847_SER-840619.pdf",
     "license": "CC0-1.0",
-    "notes": "",
+    "notes": "Family part: every member shares this pinout (1 = Base, 2 = Emitter, 3 = Collector). Verified against onsemi MMBT3906/D and the Nexperia BC847 series datasheet (BC847_SER), which lists BC857 as the PNP complement with the same pinning.",
     "family": "bjt",
     "layer": "Community",
     "vendor": "generic"
   },
-  "part": "MMBT3906",
+  "part": "SOT-23 PNP BEC",
   "subtitle": "PNP Transistor",
   "pkg": "SOT-23-3",
   "pkgCustom": null,
   "marking": [
-    "MMBT3906"
+    "SOT-23 PNP BEC"
   ],
   "logo": "",
-  "spec": "General-purpose PNP transistor\n40V / 200mA",
+  "spec": "Members: MMBT3906 / BC857\nGeneral-purpose PNP transistors\nVCEO 40-45V / IC 100-200mA",
   "view": "full",
   "ep": false,
   "display": {

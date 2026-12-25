@@ -3,22 +3,22 @@
   "version": 1,
   "meta": {
     "author": "",
-    "source": "",
+    "source": "https://www.mouser.com/datasheet/2/427/si2302cds-240964.pdf",
     "license": "CC0-1.0",
-    "notes": "",
+    "notes": "Family part: every member shares this pinout (1 = Gate, 2 = Source, 3 = Drain). Verified against the onsemi 2N7002 and BSS138 datasheets, the AOS AO3400 datasheet and Vishay Si2302CDS (document 68645).",
     "family": "mosfet",
     "layer": "Community",
     "vendor": "generic"
   },
-  "part": "2N7000",
+  "part": "SOT-23 NMOS GSD",
   "subtitle": "N-Channel MOSFET",
-  "pkg": "TO-92-3",
+  "pkg": "SOT-23-3",
   "pkgCustom": null,
   "marking": [
-    "2N7000"
+    "SOT-23 NMOS GSD"
   ],
   "logo": "",
-  "spec": "N-channel MOSFET\n60V / 200mA",
+  "spec": "Members: 2N7002 / BSS138 / AO3400 / SI2302\nN-channel MOSFETs\nVDS 20-60V / ID 115mA-5.8A",
   "view": "full",
   "ep": false,
   "display": {
@@ -102,12 +102,12 @@
       "rows": [
         [
           {
-            "badge": "S",
-            "cat": "Source"
+            "badge": "G",
+            "cat": "Gate"
           },
           {
-            "label": "SOURCE",
-            "cat": "Source"
+            "label": "GATE",
+            "cat": "Gate"
           }
         ]
       ]
@@ -117,12 +117,12 @@
       "rows": [
         [
           {
-            "badge": "G",
-            "cat": "Gate"
+            "badge": "S",
+            "cat": "Source"
           },
           {
-            "label": "GATE",
-            "cat": "Gate"
+            "label": "SOURCE",
+            "cat": "Source"
           }
         ]
       ]

@@ -3,22 +3,22 @@
   "version": 1,
   "meta": {
     "author": "",
-    "source": "",
+    "source": "https://docs.rs-online.com/337d/0900766b813859d2.pdf",
     "license": "CC0-1.0",
-    "notes": "",
-    "family": "mosfet",
+    "notes": "Family part: every member shares this pinout (1 = Base, 2 = Collector, 3 = Emitter; the tab is the Collector). Verified against onsemi TIP41A/D and TIP120/D (TO-220AB Case 221A, Style 1). TIP122 is a Darlington; TIP41C is a single transistor.",
+    "family": "bjt",
     "layer": "Community",
     "vendor": "generic"
   },
-  "part": "AO3400",
-  "subtitle": "N-Channel MOSFET",
-  "pkg": "SOT-23-3",
+  "part": "TO-220 NPN BCE",
+  "subtitle": "NPN Transistor",
+  "pkg": "TO-220-3",
   "pkgCustom": null,
   "marking": [
-    "AO3400"
+    "TO-220 NPN BCE"
   ],
   "logo": "",
-  "spec": "N-channel MOSFET\n30V / 5.8A",
+  "spec": "Members: TIP41C / TIP122\nNPN power transistors\n100V / IC 5-6A / Tab = Collector\nTIP122 is a Darlington transistor",
   "view": "full",
   "ep": false,
   "display": {
@@ -81,17 +81,17 @@
   },
   "sets": [
     {
-      "name": "Gate",
+      "name": "Base",
       "bg": "#1b7a43",
       "fg": "#ffffff"
     },
     {
-      "name": "Drain",
+      "name": "Collector",
       "bg": "#3949ab",
       "fg": "#ffffff"
     },
     {
-      "name": "Source",
+      "name": "Emitter",
       "bg": "#bf360c",
       "fg": "#ffffff"
     }
@@ -102,12 +102,12 @@
       "rows": [
         [
           {
-            "badge": "G",
-            "cat": "Gate"
+            "badge": "B",
+            "cat": "Base"
           },
           {
-            "label": "GATE",
-            "cat": "Gate"
+            "label": "BASE",
+            "cat": "Base"
           }
         ]
       ]
@@ -117,12 +117,12 @@
       "rows": [
         [
           {
-            "badge": "S",
-            "cat": "Source"
+            "badge": "C",
+            "cat": "Collector"
           },
           {
-            "label": "SOURCE",
-            "cat": "Source"
+            "label": "COLLECTOR",
+            "cat": "Collector"
           }
         ]
       ]
@@ -132,12 +132,12 @@
       "rows": [
         [
           {
-            "badge": "D",
-            "cat": "Drain"
+            "badge": "E",
+            "cat": "Emitter"
           },
           {
-            "label": "DRAIN",
-            "cat": "Drain"
+            "label": "EMITTER",
+            "cat": "Emitter"
           }
         ]
       ]

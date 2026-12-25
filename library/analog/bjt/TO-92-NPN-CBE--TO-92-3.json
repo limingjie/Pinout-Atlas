@@ -3,22 +3,22 @@
   "version": 1,
   "meta": {
     "author": "",
-    "source": "",
+    "source": "https://eu.mouser.com/datasheet/2/308/BC548-1118644.pdf",
     "license": "CC0-1.0",
-    "notes": "",
-    "family": "mosfet",
+    "notes": "Family part: the member follows this pinout (1 = Collector, 2 = Base, 3 = Emitter) — the reverse of the 2N3904 order. Verified against onsemi BC546/D (BC547; TO-92 Case 29, Style 17).",
+    "family": "bjt",
     "layer": "Community",
     "vendor": "generic"
   },
-  "part": "AO3401",
-  "subtitle": "P-Channel MOSFET",
-  "pkg": "SOT-23-3",
+  "part": "TO-92 NPN CBE",
+  "subtitle": "NPN Transistor",
+  "pkg": "TO-92-3",
   "pkgCustom": null,
   "marking": [
-    "AO3401"
+    "TO-92 NPN CBE"
   ],
   "logo": "",
-  "spec": "P-channel MOSFET\n30V / 4A",
+  "spec": "Members: BC547\nGeneral-purpose NPN transistor\n45V / 100mA",
   "view": "full",
   "ep": false,
   "display": {
@@ -81,17 +81,17 @@
   },
   "sets": [
     {
-      "name": "Gate",
+      "name": "Base",
       "bg": "#1b7a43",
       "fg": "#ffffff"
     },
     {
-      "name": "Drain",
+      "name": "Collector",
       "bg": "#3949ab",
       "fg": "#ffffff"
     },
     {
-      "name": "Source",
+      "name": "Emitter",
       "bg": "#bf360c",
       "fg": "#ffffff"
     }
@@ -102,12 +102,12 @@
       "rows": [
         [
           {
-            "badge": "G",
-            "cat": "Gate"
+            "badge": "C",
+            "cat": "Collector"
           },
           {
-            "label": "GATE",
-            "cat": "Gate"
+            "label": "COLLECTOR",
+            "cat": "Collector"
           }
         ]
       ]
@@ -117,12 +117,12 @@
       "rows": [
         [
           {
-            "badge": "S",
-            "cat": "Source"
+            "badge": "B",
+            "cat": "Base"
           },
           {
-            "label": "SOURCE",
-            "cat": "Source"
+            "label": "BASE",
+            "cat": "Base"
           }
         ]
       ]
@@ -132,12 +132,12 @@
       "rows": [
         [
           {
-            "badge": "D",
-            "cat": "Drain"
+            "badge": "E",
+            "cat": "Emitter"
           },
           {
-            "label": "DRAIN",
-            "cat": "Drain"
+            "label": "EMITTER",
+            "cat": "Emitter"
           }
         ]
       ]

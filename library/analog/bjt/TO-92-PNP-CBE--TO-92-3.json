@@ -5,20 +5,20 @@
     "author": "",
     "source": "",
     "license": "CC0-1.0",
-    "notes": "",
+    "notes": "Family part: the member follows this pinout (1 = Collector, 2 = Base, 3 = Emitter) — the reverse of the 2N3906 order. Verified against onsemi BC556/D (BC557; TO-92 Case 29, Style 17).",
     "family": "bjt",
     "layer": "Community",
     "vendor": "generic"
   },
-  "part": "2N3906",
+  "part": "TO-92 PNP CBE",
   "subtitle": "PNP Transistor",
   "pkg": "TO-92-3",
   "pkgCustom": null,
   "marking": [
-    "2N3906"
+    "TO-92 PNP CBE"
   ],
   "logo": "",
-  "spec": "General-purpose PNP transistor\n40V / 200mA",
+  "spec": "Members: BC557\nGeneral-purpose PNP transistor\n45V / 100mA",
   "view": "full",
   "ep": false,
   "display": {
@@ -102,12 +102,12 @@
       "rows": [
         [
           {
-            "badge": "E",
-            "cat": "Emitter"
+            "badge": "C",
+            "cat": "Collector"
           },
           {
-            "label": "EMITTER",
-            "cat": "Emitter"
+            "label": "COLLECTOR",
+            "cat": "Collector"
           }
         ]
       ]
@@ -132,12 +132,12 @@
       "rows": [
         [
           {
-            "badge": "C",
-            "cat": "Collector"
+            "badge": "E",
+            "cat": "Emitter"
           },
           {
-            "label": "COLLECTOR",
-            "cat": "Collector"
+            "label": "EMITTER",
+            "cat": "Emitter"
           }
         ]
       ]

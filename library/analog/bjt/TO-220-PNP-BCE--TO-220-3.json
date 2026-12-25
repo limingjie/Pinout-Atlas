@@ -3,22 +3,22 @@
   "version": 1,
   "meta": {
     "author": "",
-    "source": "",
+    "source": "https://docs.rs-online.com/337d/0900766b813859d2.pdf",
     "license": "CC0-1.0",
-    "notes": "",
+    "notes": "Family part: every member shares this pinout (1 = Base, 2 = Collector, 3 = Emitter; the tab is the Collector). Verified against onsemi TIP41A/D (TIP42C) and TIP120/D (TIP127) (TO-220AB Case 221A, Style 1). TIP127 is a Darlington; TIP42C is a single transistor.",
     "family": "bjt",
     "layer": "Community",
     "vendor": "generic"
   },
-  "part": "TIP41C",
-  "subtitle": "NPN Transistor",
+  "part": "TO-220 PNP BCE",
+  "subtitle": "PNP Transistor",
   "pkg": "TO-220-3",
   "pkgCustom": null,
   "marking": [
-    "TIP41C"
+    "TO-220 PNP BCE"
   ],
   "logo": "",
-  "spec": "NPN power transistor\n100V / 6A",
+  "spec": "Members: TIP42C / TIP127\nPNP power transistors\n100V / IC 5-6A / Tab = Collector\nTIP127 is a Darlington transistor",
   "view": "full",
   "ep": false,
   "display": {

@@ -589,7 +589,7 @@ await test("bundle: LQFP/TQFP, custom defaults (Auto removed), SEO library layer
   (function walk(d){ for (const e of fs.readdirSync(d,{withFileTypes:true}))
     e.isDirectory() ? walk(new URL(e.name+"/",d)) :
       e.name.endsWith(".json") && e.name !== "index.json" && lib.push(new URL(e.name,d)); })(new URL("../library/",import.meta.url));
-  assert.equal(lib.length, 188, "188 curated library files");
+  assert.equal(lib.length, 190, "190 curated library files");
   assert(build.includes("collectEntries") && build.includes('"library"') &&
     !build.includes('"examples"'), "build copies library only, entries carry category");
   assert(js.includes('fetch("library/index.json")') && !js.includes("examples/index.json"),

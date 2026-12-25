@@ -3,22 +3,22 @@
   "version": 1,
   "meta": {
     "author": "",
-    "source": "",
+    "source": "https://www.infineon.com/part/IRF3205",
     "license": "CC0-1.0",
-    "notes": "",
+    "notes": "Family part: every member shares this pinout (1 = Gate, 2 = Drain, 3 = Source; the tab is the Drain). Verified against the Infineon IRF540N, IRLZ44N and IRF3205PbF datasheets.",
     "family": "mosfet",
     "layer": "Community",
     "vendor": "generic"
   },
-  "part": "BSS138",
+  "part": "TO-220 NMOS GDS",
   "subtitle": "N-Channel MOSFET",
-  "pkg": "SOT-23-3",
+  "pkg": "TO-220-3",
   "pkgCustom": null,
   "marking": [
-    "BSS138"
+    "TO-220 NMOS GDS"
   ],
   "logo": "",
-  "spec": "Logic-level N-channel MOSFET\n50V / 220mA",
+  "spec": "Members: IRF540N / IRLZ44N / IRF3205\nN-channel power MOSFETs\nVDS 55-100V / ID 33-110A / Tab = Drain",
   "view": "full",
   "ep": false,
   "display": {
@@ -117,12 +117,12 @@
       "rows": [
         [
           {
-            "badge": "S",
-            "cat": "Source"
+            "badge": "D",
+            "cat": "Drain"
           },
           {
-            "label": "SOURCE",
-            "cat": "Source"
+            "label": "DRAIN",
+            "cat": "Drain"
           }
         ]
       ]
@@ -132,12 +132,12 @@
       "rows": [
         [
           {
-            "badge": "D",
-            "cat": "Drain"
+            "badge": "S",
+            "cat": "Source"
           },
           {
-            "label": "DRAIN",
-            "cat": "Drain"
+            "label": "SOURCE",
+            "cat": "Source"
           }
         ]
       ]

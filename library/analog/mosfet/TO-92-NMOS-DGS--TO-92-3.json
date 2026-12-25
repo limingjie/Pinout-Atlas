@@ -3,22 +3,22 @@
   "version": 1,
   "meta": {
     "author": "",
-    "source": "",
+    "source": "https://www.onsemi.com/download/data-sheet/pdf/bs170-d.pdf",
     "license": "CC0-1.0",
-    "notes": "",
+    "notes": "Family part: pinout 1 = Drain, 2 = Gate, 3 = Source per onsemi BS170/D Rev. 7 (TO-92 Case 29, Style 30). The historical Philips/NXP BS170 used S-G-D instead — check the maker of the part in hand.",
     "family": "mosfet",
     "layer": "Community",
     "vendor": "generic"
   },
-  "part": "IRLZ44N",
+  "part": "TO-92 NMOS DGS",
   "subtitle": "N-Channel MOSFET",
-  "pkg": "TO-220-3",
+  "pkg": "TO-92-3",
   "pkgCustom": null,
   "marking": [
-    "IRLZ44N"
+    "TO-92 NMOS DGS"
   ],
   "logo": "",
-  "spec": "Logic-level N-channel MOSFET\n55V / 47A",
+  "spec": "Members: BS170\nN-channel MOSFET\n60V / 500mA\nPin order per onsemi — other makers may differ",
   "view": "full",
   "ep": false,
   "display": {
@@ -102,12 +102,12 @@
       "rows": [
         [
           {
-            "badge": "G",
-            "cat": "Gate"
+            "badge": "D",
+            "cat": "Drain"
           },
           {
-            "label": "GATE",
-            "cat": "Gate"
+            "label": "DRAIN",
+            "cat": "Drain"
           }
         ]
       ]
@@ -117,12 +117,12 @@
       "rows": [
         [
           {
-            "badge": "D",
-            "cat": "Drain"
+            "badge": "G",
+            "cat": "Gate"
           },
           {
-            "label": "DRAIN",
-            "cat": "Drain"
+            "label": "GATE",
+            "cat": "Gate"
           }
         ]
       ]

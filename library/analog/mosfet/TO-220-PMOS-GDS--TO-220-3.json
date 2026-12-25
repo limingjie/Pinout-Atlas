@@ -3,22 +3,22 @@
   "version": 1,
   "meta": {
     "author": "",
-    "source": "",
+    "source": "https://www.vishay.com/docs/91078/91078.pdf",
     "license": "CC0-1.0",
-    "notes": "",
+    "notes": "Family part: the member shares this pinout (1 = Gate, 2 = Drain, 3 = Source; the tab is the Drain). Verified against the Vishay IRF9540 datasheet (document 91078).",
     "family": "mosfet",
     "layer": "Community",
     "vendor": "generic"
   },
-  "part": "2N7002",
-  "subtitle": "N-Channel MOSFET",
-  "pkg": "SOT-23-3",
+  "part": "TO-220 PMOS GDS",
+  "subtitle": "P-Channel MOSFET",
+  "pkg": "TO-220-3",
   "pkgCustom": null,
   "marking": [
-    "2N7002"
+    "TO-220 PMOS GDS"
   ],
   "logo": "",
-  "spec": "N-channel MOSFET\n60V / 115mA",
+  "spec": "Members: IRF9540\nP-channel power MOSFET\n100V / 23A / Tab = Drain",
   "view": "full",
   "ep": false,
   "display": {
@@ -117,12 +117,12 @@
       "rows": [
         [
           {
-            "badge": "S",
-            "cat": "Source"
+            "badge": "D",
+            "cat": "Drain"
           },
           {
-            "label": "SOURCE",
-            "cat": "Source"
+            "label": "DRAIN",
+            "cat": "Drain"
           }
         ]
       ]
@@ -132,12 +132,12 @@
       "rows": [
         [
           {
-            "badge": "D",
-            "cat": "Drain"
+            "badge": "S",
+            "cat": "Source"
           },
           {
-            "label": "DRAIN",
-            "cat": "Drain"
+            "label": "SOURCE",
+            "cat": "Source"
           }
         ]
       ]
