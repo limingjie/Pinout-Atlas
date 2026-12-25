@@ -147,7 +147,19 @@ await test("alignment geometry: margins, package width, legend area, vertical ce
         const cx = attr(svg, "content-x"), cw = attr(svg, "content-w");
         const fw = attr(svg, "foot-w"), fx = attr(svg, "foot-x");
         const W = 2 * cx + cw, tag = `${s.part} ${footPos}/${legendPos}`;
-        assert.equal(fw, Math.round(cw / 6), tag + " auto footW = content/6");
+        // One-sided (cropFlush) layouts: the footer spans the
+        // crop, so the auto width derives from the CROP width —
+        // the emitted content width plus both side margins (the
+        // renderer's flush rule, cropW/6; the content box itself
+        // is the post-crop box, see the emit site in render.js).
+        // Every other layout derives it from the content width.
+        // The one-sided condition mirrors the renderer's own
+        // (editorBands/editorSides are its grouping helpers).
+        const lr = editorBands(s) || editorSides(s);
+        const oneSide = (lr.left.length === 0) !== (lr.right.length === 0)
+          && THEMES[s.style?.chartTheme || 0].id !== "notebook";
+        assert.equal(fw, Math.round((cw + (oneSide ? 2 * s.style.spacing.side : 0)) / 6),
+          tag + " auto footW = content/6");
         assert.equal(fx, footPos === "right" ? W - cx - fw : cx, tag + " package edge at margin");
         const scale = +svg.match(/scale\(([\d.]+)\)/)[1];
         // Rotation-aware (four-side rollout): at an odd quarter
@@ -180,6 +192,41 @@ await test("alignment geometry: margins, package width, legend area, vertical ce
           .map(m => +m[1]).filter(y => y >= lsY - 1));
         assert(Math.abs(legendY - lsY) < 1, tag + " first legend row at block top");
       }
+});
+
+await test("one-sided content box: data-content-* describe the cropped canvas (2026-12-24)", () => {
+  // A one-sided L/R band (the baked-rotation USB Micro-B shape:
+  // contacts on one edge only) crops the symmetric canvas down
+  // to the body + margins. The emitted content box must
+  // describe that FINAL canvas: before the fix it carried the
+  // pre-crop symmetric width, so data-foot-w (which the flush
+  // footer derives from the crop, cropW/6) disagreed with
+  // data-content-w and the box's far edge sat past the crop —
+  // the latent failure any one-sided library part trips in the
+  // alignment sweep above (its corpus had none). Synthetic
+  // fixtures (no library file): a Custom IMG part with its
+  // assignment on one edge only, in both directions.
+  const pins = [0, 5, 4, 3, 2, 1].map(n => ({ n, rows: [[{ label: n === 0 ? "SHELL" : "P" + n, cat: "Ground" }]] }));
+  const mk = (sidePins4, sides) => canonicalizeState({ part: "ONE-SIDED FIXTURE", pkg: "Custom",
+    pkgCustom: { pins: 5, bodyW: 2.655, bodyL: 7.705, span: 2.655, pitch: 0.65, lead: 0, type: "IMG", sidePins4 },
+    pins, sets: [], sides, ep: true });
+  const attr = (svg, k) => +svg.match(new RegExp(`data-${k}="([\\d.-]+)"`))[1];
+  for (const [sidePins4, sides, tag] of [
+    [{ top: [], left: [5, 4, 3, 2, 1], right: [], bottom: [] }, ["left"], "left band"],
+    [{ top: [], left: [], right: [1, 2, 3, 4, 5], bottom: [] }, ["right"], "right band"],
+  ]) {
+    const s = mk(sidePins4, sides);
+    delete s.style.footW;
+    const svg = renderSVG(s);
+    const [vx, vw] = svg.match(/viewBox="(-?[\d.]+) 0 ([\d.]+)/).slice(1).map(Number);
+    const cx = attr(svg, "content-x"), cw = attr(svg, "content-w"), fw = attr(svg, "foot-w");
+    const side = s.style.spacing.side;
+    assert.equal(cx - vx, side, tag + ": content left edge one margin inside the crop");
+    assert.equal(vx + vw - (cx + cw), side, tag + ": content right edge one margin inside the crop");
+    assert.equal(fw, Math.round((cw + 2 * side) / 6), tag + ": auto footW on the flush (crop) basis");
+    const titleX = +svg.match(/<text x="([\d.-]+)" y="[\d.-]+" text-anchor="middle"[^>]*>ONE-SIDED FIXTURE<\/text>/)[1];
+    assert(Math.abs(titleX - (cx + cw / 2)) < 1, tag + ": title at exact content centre");
+  }
 });
 
 await test("footprint box: per-side reserves, labels inside, preview matches", () => {

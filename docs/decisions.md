@@ -2485,3 +2485,61 @@ certain content smaller, that's not fair for user."
   as DATA: author line breaks in the parts' spec fields (the
   spec strip is a multiple-row control), which the restored
   single-line-per-author-line renderer already honours.
+
+## One-sided content box: data-content-* describe the cropped canvas (2026-12-24)
+Mingjie approved this one app-code fix in the Library chat
+("Ship the Micro-B", 2026-12-24) as the prerequisite to the
+Library desk's baked-rotation Micro-B push: a bug correction
+that moves no rendered geometry, inside his "library change
+only, no feature change" limit.
+- THE BUG (bisected by the Library desk, reproduced here):
+  a one-sided L/R band trips the alignment test's
+  data-foot-w == round(data-content-w/6) — the staged Micro-B
+  (band moved to the left column) failed check.sh 168/169 on
+  exactly that assertion (footW 619 vs round(3657/6) = 610).
+  Root cause: js/render.js wrote data-content-w from the
+  PRE-crop symmetric canvas (contentW = W - 2*contentX), but
+  in a one-sided (cropFlush) layout the crop cuts that canvas
+  down to the body + margins, and the flush footer derives
+  footW from the CROP width (cropW/6). The emitted box's far
+  edge sat past the crop (right inset 7, not 50, on the
+  staged part). Any one-sided band triggers it; the corpus
+  had none whose numbers broke the coincidence, so it stayed
+  latent (28 of 947 swept renders carried a wrong box,
+  incl. the shipping USB connectors at turned orientations
+  and ESP32/Pico at 90/180/270).
+- THE FIX (emit site only, js/render.js): in a cropFlush
+  render, data-content-x = cropLeft + sideMargin and
+  data-content-w = cropW - 2*sideMargin — the post-crop
+  content box, one side margin inside the crop on both
+  sides, so the attributes mean the same thing in every
+  layout (the title-centre identity cx + cw/2 = titleCx
+  now holds for flush parts too). Symmetric layouts never
+  enter cropFlush and the formulas reduce to exactly
+  contentX/contentW there; the Notebook theme never enters
+  cropFlush either. No painted geometry reads these
+  attributes — their only consumers are the test suites.
+  The alignment test's footW assertion states the flush
+  basis explicitly for one-sided states (auto footW =
+  round((cw + 2*side)/6) = cropW/6, the renderer's own
+  flush rule), and a new regression test pins the post-crop
+  box on synthetic one-sided fixtures in both directions
+  (fails on the pre-fix tree at the right-inset assertion).
+- VERIFIED: sweep of 3,781 renders (all 93 library parts +
+  the generic example x views x footPos/legendPos combos x
+  all 25 themes x orientations, plus one-sided/two-sided/
+  quad/image/header fixtures and the staged Micro-B) —
+  ZERO renders differ beyond the data-content-x/w values;
+  post-fix, all 947 invariant-checked renders sit exactly
+  one margin inside the crop on both sides (28 violated
+  before). The Library desk's exact gate — the staged
+  Micro-B part + regenerated index on this tree — passes
+  check.sh in full (the part has since landed as 0ac9293,
+  byte-identical to the staged file and to the gate regen).
+  Playwright on the real page (base vs fixed code, staged
+  part loaded from the Library): chart markup identical
+  apart from the two attributes, chart screenshot
+  byte-identical (32,996 bytes), insets 50/50, zero page
+  errors. Staged Micro-B after the fix: content-x 58
+  (unchanged), content-w 3657 -> 3614, footW 619
+  (unchanged), viewBox 8 0 3714 1728 (unchanged).

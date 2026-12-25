@@ -2826,8 +2826,26 @@ export function renderSVG(state, opts = {}) {
   // Crop: symmetric, side margin exactly spacing.side on both sides
   // (Notebook extends left for its dedicated binding margin, above).
   const cropX = cropLeft, cropW = cropRight - cropLeft;
+  // The emitted content box describes the FINAL canvas. In a
+  // one-sided (cropFlush) layout the crop above cuts the symmetric
+  // canvas down to the body + margins, so the pre-crop
+  // contentX/contentW describe a canvas that no longer exists:
+  // data-content-w (3657 on the one-sided Micro-B shape) then
+  // disagrees with the crop width the flush footer derives
+  // data-foot-w from (cropW/6), and the box's right edge lands
+  // past the crop. Emit the post-crop box instead — left edge
+  // one side margin inside the crop, width the crop less both
+  // margins — so the attributes mean the same thing in every
+  // layout (the title-centre identity cx + cw/2 = titleCx holds
+  // for flush parts too). Symmetric layouts never enter
+  // cropFlush, and there the formulas reduce to exactly
+  // contentX/contentW (cropLeft = contentX - sideMargin);
+  // the Notebook theme never enters cropFlush either.
+  // Accounting only: no painted geometry reads these values.
+  const emitContentX = cropFlush ? cropLeft + sideMargin : contentX;
+  const emitContentW = cropFlush ? cropW - 2 * sideMargin : contentW;
   out[0] = `<svg xmlns="http://www.w3.org/2000/svg" width="${cropW}" height="${H}" viewBox="${cropX} 0 ${cropW} ${H}"` +
-    ` data-content-x="${contentX}" data-content-w="${contentW}" data-foot-w="${footW}"` +
+    ` data-content-x="${emitContentX}" data-content-w="${emitContentW}" data-foot-w="${footW}"` +
     ` data-foot-x="${footX}" data-foot-y="${footY.toFixed(1)}" data-foot-box-w="${box.width.toFixed(1)}"` +
     ` data-area-l="${areaL}" data-area-r="${areaR}" data-silk-fs="${Math.round(silkFs)}"` +
     (gndBottom ? ` data-pin0-cy="${gndCy.toFixed(1)}" data-pin0-band-top="${gndBandTop.toFixed(1)}"` : "") +
