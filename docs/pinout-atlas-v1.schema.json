@@ -300,6 +300,28 @@
           "exclusiveMinimum": 0,
           "type": "number"
         },
+        "tabW": {
+          "exclusiveMinimum": 0,
+          "type": "number"
+        },
+        "tabL": {
+          "exclusiveMinimum": 0,
+          "type": "number"
+        },
+        "tabHole": {
+          "exclusiveMinimum": 0,
+          "type": "number"
+        },
+        "tabHoleQ": {
+          "exclusiveMinimum": 0,
+          "type": "number"
+        },
+        "tabSide": {
+          "enum": ["left", "right", "top", "bottom"]
+        },
+        "tabPlastic": {
+          "type": "boolean"
+        },
         "type": {
           "enum": [
             "SOIC",
@@ -309,7 +331,9 @@
             "QFP",
             "HDR",
             "IMG",
-            "QSOP"
+            "QSOP",
+            "TO",
+            "PLCC"
           ]
         },
         "header": {

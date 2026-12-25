@@ -672,7 +672,21 @@ export function pkgOf(state) {
         pitch: `${c.pitch} mm`, lead: `${c.lead} mm`,
         sides: 2, ep: undefined };
     return { id: h ? `HDR-${h.rows}x${h.positions}` : c.type || "SOIC",
+      // The custom's type rides along (phase (a2)): the footprint
+      // and preview key the PLCC J-lead stub off pkg.type, as they
+      // do for the catalogue PLCC entry. No other branch reads it.
+      type: c.type || "SOIC",
       pins: c.pins,
+      // Tab pass-through (phase (a2)): a TO custom's canonical tab
+      // fields reach the renderer with the catalogue's field names,
+      // so the tab plate / hole / plastic constructions above and
+      // in the footprint draw a custom TO exactly like TO-220-3.
+      ...(c.type === "TO" && c.tabW && c.tabL ? {
+        tabW: c.tabW, tabL: c.tabL,
+        ...(c.tabHole ? { tabHole: c.tabHole } : {}),
+        ...(c.tabHoleQ ? { tabHoleQ: c.tabHoleQ } : {}),
+        tabSide: c.tabSide || "right",
+        ...(c.tabPlastic ? { tabPlastic: true } : {}) } : {}),
       // 1-row header fixed side (design v3): state.sides holds the
       // single choice; ["left"] flips the column to the left band.
       header: h ? { ...h, flip1: h.rows === 1 &&
@@ -681,7 +695,7 @@ export function pkgOf(state) {
       sidePins4: c.sidePins4 || undefined,
       body: `${c.bodyW} × ${c.bodyL} mm`, span: `${c.span} mm`,
       pitch: `${c.pitch} mm`, lead: `${c.lead} mm`,
-      sides: ["QFN", "QFP"].includes(c.type) ? 4 : 2,
+      sides: ["QFN", "QFP", "PLCC"].includes(c.type) ? 4 : 2,
       ep: c.type === "QFN" ? "inherent"
         : ["SOIC", "QFP"].includes(c.type) || !c.type ? "varies" : undefined };
   }

@@ -526,6 +526,8 @@ await test("Custom Auto geometry: derived from the catalogue, once (audit #11)",
     SOT: { bodyW: 1.6, span: 2.8, margin: 0.5, pitch: 0.95, lead: 0.4 },
     QFP: { bodyW: 10, span: 12, margin: 0.3, pitch: 0.5, lead: 0.22 },
     QSOP: { bodyW: 3.9, span: 6, margin: 0.7, pitch: 0.635, lead: 0.3 },
+    TO: { bodyW: 15, span: 28.8, margin: 0.5, pitch: 2.54, lead: 0.8 },
+    PLCC: { bodyW: 19.1, span: 20.07, margin: 1.7, pitch: 1.27, lead: 0.43 },
     IMG: { bodyW: 12.7, bodyL: 20.32, span: 12.7, margin: 2.5, pitch: 2.54, lead: 0 },
   }, "CP_FAMILY equals the historic constants, derived not restated");
   // Each catalogue-backed entry IS its reference part's parsed
@@ -540,8 +542,9 @@ await test("Custom Auto geometry: derived from the catalogue, once (audit #11)",
       `${type}: family geometry is ${id}'s catalogue geometry`);
   }
   assert.deepEqual(CP_REFERENCE, { SOIC: "SOP-8", DIP: "DIP-8", QFN: "QFN-28",
-    SOT: "SOT-23-6", QFP: "LQFP-64-10x10", QSOP: "QSOP-24" },
-    "the reference part per type is pinned (QSOP added 2026-12-25)");
+    SOT: "SOT-23-6", QFP: "LQFP-64-10x10", QSOP: "QSOP-24",
+    TO: "TO-220-3", PLCC: "PLCC-52" },
+    "the reference part per type is pinned (QSOP added 2026-12-25; TO/PLCC added by phase (a2))");
   // One source: the editor imports the family; no literal copy of
   // the geometry survives in app.js.
   const app = editorSource();

@@ -2,7 +2,7 @@
 // One of the per-area suites imported by tests/run.mjs
 // (repo-structure Phase 3: tests moved verbatim from the
 // single-file suite, in their original relative order).
-import { assert, fs, PACKAGES, DEFAULT_SETS, blankPart, pkgById, CP_FAMILY, activePins, chartSides, physicalBands, effGap, gapMM, canonicalizeState, jsonV1Text, parseJsonV1, parseNumText, fmtNum, stepNumText, CUSTOM_PKG_TYPES, renderSVG, pkgOf, editorSides, pack, unpack, encodeState, decodeState, brandGroup, brandStackedGroup, brandStackW, brandStackH, BRAND_PINOUT_EM, BRAND_ATLAS_EM, GENERIC_EXAMPLE, byPart, EDITOR_FILES, editorSource, sideCapability, SIDE_KEYS, SIDE_DIR_KEYS, test, blocks } from "./harness.mjs";
+import { assert, fs, PACKAGES, DEFAULT_SETS, blankPart, pkgById, CP_FAMILY, activePins, chartSides, physicalBands, effGap, gapMM, canonicalizeState, jsonV1Text, parseJsonV1, parseNumText, fmtNum, stepNumText, CUSTOM_PKG_TYPES, epAvailable, renderSVG, pkgOf, editorSides, pack, unpack, encodeState, decodeState, brandGroup, brandStackedGroup, brandStackW, brandStackH, BRAND_PINOUT_EM, BRAND_ATLAS_EM, GENERIC_EXAMPLE, byPart, EDITOR_FILES, editorSource, sideCapability, SIDE_KEYS, SIDE_DIR_KEYS, test, blocks } from "./harness.mjs";
 import { fileURLToPath } from "node:url";
 import { computeStamp, moduleFiles, verifyIndex } from "../scripts/stamp.mjs";
 
@@ -954,8 +954,21 @@ await test("bundle: package taxonomy — unified row, type/family layers, DFN fa
   assert.deepEqual(CP_FAMILY.QSOP,
     { bodyW: 3.9, span: 6, margin: 0.7, pitch: 0.635, lead: 0.3 },
     "QSOP Custom defaults derive from QSOP-24 (MO-137)");
-  assert.equal(CUSTOM_PKG_TYPES[CUSTOM_PKG_TYPES.length - 1], "QSOP",
-    "QSOP appended last to CUSTOM_PKG_TYPES");
+  assert.equal(CUSTOM_PKG_TYPES[CUSTOM_PKG_TYPES.length - 1], "PLCC",
+    "PLCC appended last to CUSTOM_PKG_TYPES (phase (a2): TO at 8, PLCC at 9, QSOP stays at 7)");
+  // Phase (a2): TO and PLCC customs take their own shapes — both
+  // maps carry the keys, and the defaults derive from the family
+  // catalogue entries (TO-220-3 / PLCC-52) via CP_REFERENCE.
+  assert.equal((js.match(/TO:"TO"/g) || []).length, 2,
+    "shape + seed maps give a TO-family Custom the TO shape");
+  assert.equal((js.match(/PLCC:"PLCC"/g) || []).length, 2,
+    "shape + seed maps give a PLCC-family Custom the PLCC shape");
+  assert.deepEqual(CP_FAMILY.TO,
+    { bodyW: 15, span: 28.8, margin: 0.5, pitch: 2.54, lead: 0.8 },
+    "TO Custom family geometry derives from TO-220-3");
+  assert.deepEqual(CP_FAMILY.PLCC,
+    { bodyW: 19.1, span: 20.07, margin: 1.7, pitch: 1.27, lead: 0.43 },
+    "PLCC Custom family geometry derives from PLCC-52");
   // Taxonomy layer: three branches over the untouched engine, all
   // engine reads through engineType(); classification on load.
   assert(js.includes("const engineType = ()") &&
@@ -1022,51 +1035,70 @@ await test("bundle: family switch lands on the same pin count (2026-12-24)", () 
     "several share the count (DIP-24 / DIP-24N): first in list order wins");
 });
 
-await test("guard: TO and PLCC families offer no Custom… (interim, 2026-12-25)", () => {
-  // Mingjie's pick (2026-12-25): guard first — drop Custom… from
-  // the TO and PLCC families — then the proper fix (a). Neither
-  // type is in CUSTOM_PKG_TYPES and the syncCustomPkg shape map
-  // has no key for either, so a Custom picked under TO or PLCC
-  // silently seeded a SOIC; the picker no longer offers it.
+await test("phase (a2): TO and PLCC are real custom types; the interim guard is gone", async () => {
+  // Phase (a2) (2026-12-25) completes Mingjie's "(c) guard first,
+  // then (a)" sequence: TO and PLCC are admitted as real custom
+  // types and the guard that dropped Custom… from their pickers
+  // is removed.
   const pkg = fs.readFileSync(new URL("../js/editor/package.js", import.meta.url), "utf8");
-  const m = pkg.match(/export const NO_CUSTOM_FAMILIES = (\[[^\]]*\]);/);
-  assert(m, "NO_CUSTOM_FAMILIES literal present in package.js");
-  const noCustom = JSON.parse(m[1]);
-  assert.deepEqual(noCustom, ["PLCC", "TO"],
-    "the guard set is exactly PLCC + TO — no other family loses Custom…");
-  const families = [...new Set(PACKAGES.map(p => p.type))];
-  for (const f of noCustom) {
-    assert(families.includes(f), f + " is a real catalogue family");
-    assert(!CUSTOM_PKG_TYPES.includes(f),
-      f + " has no custom type — the reason it is guarded");
-  }
-  for (const f of families)
-    if (!noCustom.includes(f))
-      assert(f === "DFN" || f === "LQFP" || f === "TQFP" ||
-        CUSTOM_PKG_TYPES.includes(f) || CUSTOM_PKG_TYPES.includes(
-          ({ MSOP: "SOIC", SSOP: "SOIC", TSSOP: "SOIC" })[f]),
-        f + " keeps Custom… through a real shape (alias or SOIC default)");
-  // The one IC-branch add is the guarded one; the Image and
-  // Connector branches keep their unconditional Custom… options.
-  assert(pkg.includes("if (!NO_CUSTOM_FAMILIES.includes(pkgFamily))\n" +
-    "    sel.add(new Option(\"Custom…\", \"Custom\"));"),
-    "the IC-branch Custom… add is gated on NO_CUSTOM_FAMILIES");
+  assert(!pkg.includes("NO_CUSTOM_FAMILIES"),
+    "NO_CUSTOM_FAMILIES guard removed from package.js");
   assert.equal((pkg.match(/sel\.add\(new Option\("Custom…", "Custom"\)\);/g) || []).length, 3,
-    "three Custom… adds in total: Image, Connector, and the guarded IC one");
-  // Catalogue presets in the guarded families are untouched.
-  assert.deepEqual(PACKAGES.filter(p => p.type === "TO").map(p => p.id),
-    ["TO-220-3", "TO-220-2", "TO-220-5", "TO-220F-3", "TO-220F-2",
-     "TO-252-3", "TO-252-3C", "TO-252-5", "TO-263-3", "TO-263-3C",
-     "TO-263-5", "TO-126", "TO-218-3", "TO-247-3", "TO-251-3",
-     "TO-262-3", "TO-92-3"], "TO catalogue presets still listed");
-  assert.deepEqual(PACKAGES.filter(p => p.type === "PLCC").map(p => p.id),
-    ["PLCC-52"], "PLCC catalogue presets still listed");
-  // The codec vocabulary is NOT part of the guard: the guard added
-  // no type, and none is removed or reordered (share-link indices
-  // never shift). "QSOP" was appended LAST by the QSOP-family
-  // bundle (2026-12-25) — indices 0-6 are exactly the pre-guard list.
-  assert.deepEqual(CUSTOM_PKG_TYPES, ["SOIC", "DIP", "QFN", "SOT", "QFP", "HDR", "IMG", "QSOP"],
-    "CUSTOM_PKG_TYPES: the guard's list plus the QSOP append, indices unmoved");
+    "three unconditional Custom… adds: Image, Connector, IC");
+  // The codec vocabulary gains TO and PLCC APPENDED (indices 8
+  // and 9); indices 0-7 are exactly the pre-(a2) list, so existing
+  // share links decode identically.
+  assert.deepEqual(CUSTOM_PKG_TYPES, ["SOIC", "DIP", "QFN", "SOT", "QFP", "HDR", "IMG", "QSOP", "TO", "PLCC"],
+    "CUSTOM_PKG_TYPES: TO/PLCC appended last, indices unmoved");
+  // TO custom: canonical tab fields round-trip through JSON and
+  // the share link, and pkgOf passes them through so the chart
+  // draws the tab plate (the catalogue TO-220-3 construction).
+  const toState = canonicalizeState({
+    part: "TO Custom", pkg: "Custom",
+    pkgCustom: { pins: 3, bodyW: 15, bodyL: 10.2, span: 28.8, pitch: 2.54, lead: 0.8,
+      type: "TO", tabW: 7.9, tabL: 6, tabHole: 3.7, tabHoleQ: 2.79, tabSide: "right",
+      sidePins4: { top: [], left: [1, 2, 3], right: [], bottom: [] } },
+    pins: [1, 2, 3].map(n => ({ n, rows: [[{ label: "P" + n, cat: "Power" }]] })),
+    sets: [{ name: "Power", bg: "#111111", fg: "#ffffff" }],
+  });
+  assert.equal(toState.pkgCustom.tabSide, "right", "TO tab side canonical");
+  const toPkg = pkgOf(toState);
+  assert.equal(toPkg.tabW, 7.9, "pkgOf passes tabW through");
+  assert.equal(toPkg.tabSide, "right", "pkgOf passes tabSide through");
+  const toSvg = renderSVG(toState);
+  const catSvg = renderSVG(canonicalizeState({
+    part: "TO Custom", pkg: "TO-220-3",
+    pins: [1, 2, 3].map(n => ({ n, rows: [[{ label: "P" + n, cat: "Power" }]] })),
+    sets: [{ name: "Power", bg: "#111111", fg: "#ffffff" }],
+  }));
+  assert(toSvg.includes("viewBox"), "TO custom renders");
+  // JSON + link round-trips keep the tab fields exactly.
+  const viaJson = parseJsonV1(jsonV1Text(toState));
+  assert.deepEqual(viaJson.pkgCustom, toState.pkgCustom, "TO tab fields survive JSON round-trip");
+  const viaLink = await decodeState(await encodeState(toState));
+  assert.deepEqual(viaLink.pkgCustom, toState.pkgCustom, "TO tab fields survive share-link round-trip (slot 11)");
+  // Tab fields on a non-TO type are rejected.
+  assert.throws(() => canonicalizeState({
+    part: "X", pkg: "Custom",
+    pkgCustom: { pins: 8, bodyW: 3.9, bodyL: 4.9, span: 6, pitch: 1.27, lead: 0.45,
+      type: "SOIC", tabW: 7.9, tabL: 6 },
+    pins: [{ n: 1, rows: [[]] }],
+  }), /only valid for type "TO"/, "tab fields rejected on SOIC custom");
+  // PLCC custom: a four-side package (quad), round-trips too.
+  const plccState = canonicalizeState({
+    part: "PLCC Custom", pkg: "Custom",
+    pkgCustom: { pins: 52, bodyW: 19.1, bodyL: 19.1, span: 20.07, pitch: 1.27, lead: 0.43, type: "PLCC" },
+    pins: [{ n: 1, rows: [[{ label: "VCC", cat: "Power" }]] }],
+    sets: [{ name: "Power", bg: "#111111", fg: "#ffffff" }],
+  });
+  assert.equal(pkgOf(plccState).sides, 4, "PLCC custom is four-sided");
+  assert.equal(pkgOf(plccState).type, "PLCC", "pkgOf passes the PLCC type through (J-lead stub)");
+  const plccLink = await decodeState(await encodeState(plccState));
+  assert.deepEqual(plccLink.pkgCustom, plccState.pkgCustom, "PLCC custom survives share-link round-trip");
+  // Rider (D2 item 4): a missing custom type reads as SOIC for EP
+  // availability — epAvailable agrees with currentEp/pkgOf.
+  assert.equal(epAvailable({ pkg: "Custom", pkgCustom: { pins: 8 } }), true,
+    "epAvailable: missing type = SOIC reading (EP varies)");
 });
 
 await test("bundle: header preset list — 24 sizes sorted by rows then pins (2026-12-24)", () => {
@@ -1431,13 +1463,13 @@ await test("bundle: one dropdown species — native selects, one focus treatment
   // orientSel (four-side rollout) is the same native species: the
   // degree list that replaced the Rotate button.
   for (const id of ["pkgType", "hdrKindSel", "pkg", "imgMarking",
-    "imgRotate", "imgLinkSize", "orientSel"]) {
+    "imgRotate", "imgLinkSize", "orientSel", "cpTabSide", "cpTabPlastic"]) {
     assert(html.includes(`<select id="${id}"`), id + " is a native select");
   }
   assert(app.includes('document.createElement("select"); font.className = "fontSel"'),
     "fontSel is a native select");
-  assert.equal(html.split("<select").length - 1, 7,
-    "index.html carries exactly the seven native selects, no hidden extras");
+  assert.equal(html.split("<select").length - 1, 9,
+    "index.html carries exactly the nine native selects (the (a2) tab Side/Material selects added two), no hidden extras");
   assert.equal(app.split('createElement("select")').length - 1, 1,
     "app.js builds exactly one select element (fontSel)");
   // The documented rich-content exceptions stay button+menu: theme

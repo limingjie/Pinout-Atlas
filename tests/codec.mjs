@@ -64,7 +64,7 @@ await test("malformed p3 payloads rejected with damaged-link errors", async () =
     a => { a[7] = 64; },                               // flags out of range
     a => { a[8] = [999]; },                            // set index
     a => { a[8] = -1 << 25; },                         // set mask bits
-    a => { a[9] = [8, 1, 2, 3, 1, 1, 9, 0]; },         // pkgCustom type
+    a => { a[9] = [8, 1, 2, 3, 1, 1, 10, 0]; },        // pkgCustom type (10 = first invalid index after the (a2) appends)
     a => { a[10][0][0][1][1] = 999; },                 // block set index
     a => { a[11] = [1, 2]; },                          // pin numbers length
     a => { a[5] = 7; },                                // view

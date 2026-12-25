@@ -29,7 +29,7 @@ function resizePins(count) {
 // CP_FAMILY (the Custom Auto derivation constants) is imported
 // from data.js: it is derived there from the catalogue's reference
 // part per type (duplication audit #11) — never restate it here.
-const snapPins = (n, type) => ["QFN","QFP"].includes(type)
+const snapPins = (n, type) => ["QFN","QFP","PLCC"].includes(type)
   ? Math.max(8, Math.round(n / 4) * 4) : Math.max(4, Math.round(n / 2) * 2);
 // Frozen defaults (2026-12-24, Mingjie: "remove auto and manual
 // toggles everywhere, give reasonable defaults"): the values the
@@ -41,7 +41,35 @@ const snapPins = (n, type) => ["QFN","QFP"].includes(type)
 // Nothing derives after that: editing a field or the pin count
 // never rewrites another field. IMG has its own defaults (16
 // pins, 20.32 x 12.7, lead 0 — CP_FAMILY.IMG verbatim).
+// Catalogue-entry seeds (phase (a2)): TO and PLCC customs seed
+// from the family's catalogue entry itself — the generic row
+// derivation cannot express a TO (its pins sit on ONE side, its
+// body length includes the tab) or a PLCC (square quad), so the
+// seed IS the reference entry's dimensions at its pin count,
+// plus, for TO, its tab geometry and one-sided pin assignment.
+export const cpCatalogSeed = type => {
+  const ref = pkgById({ TO: "TO-220-3", PLCC: "PLCC-52" }[type]);
+  if (!ref) return null;
+  const nums = String(ref.body).match(/[\d.]+/g).map(Number);
+  const _n = x => parseFloat(String(x).match(/[\d.]+/)?.[0] || 0);
+  const seed = { pins: ref.pins, bodyW: nums[0], bodyL: nums[1] || nums[0],
+    span: _n(ref.span), pitch: _n(ref.pitch), lead: _n(ref.lead) };
+  if (type === "TO") {
+    seed.tabW = ref.tabW; seed.tabL = ref.tabL;
+    if (ref.tabHole) seed.tabHole = ref.tabHole;
+    if (ref.tabHoleQ) seed.tabHoleQ = ref.tabHoleQ;
+    seed.tabSide = ref.tabSide || "right";
+    if (ref.tabPlastic) seed.tabPlastic = true;
+    seed.sidePins4 = { top: [], left: [...ref.sidePins[0]],
+      right: [...ref.sidePins[1]], bottom: [] };
+  }
+  return seed;
+};
 function cpDefaults(type, pins) {
+  if (type === "TO" || type === "PLCC") {
+    const seed = cpCatalogSeed(type);
+    if (seed) return { ...seed, pins: type === "PLCC" ? pins : seed.pins };
+  }
   const f = CP_FAMILY[type || "SOIC"];
   if (!f) return { pins }; // HDR: no family entry, sizes are its own
   if (type === "IMG") return { pins: 16, bodyW: f.bodyW, bodyL: f.bodyL,
@@ -60,7 +88,7 @@ function cpDefaults(type, pins) {
 // the frozen values.
 function cpWarnSync(c) {
   if (!c || c.type === "IMG") { $("cpWarn").textContent = ""; return; }
-  const quad = ["QFN", "QFP"].includes(c.type);
+  const quad = ["QFN", "QFP", "PLCC"].includes(c.type);
   const per = quad ? Math.ceil(c.pins / 4) : Math.ceil(c.pins / 2);
   const rowLen = (per - 1) * c.pitch + c.lead;
   $("cpWarn").textContent = c.bodyL < rowLen
@@ -77,7 +105,7 @@ export function syncCustomPkg() {
     // "QFN" until the 2026-12-23 family split, so a custom seeded
     // from one always took the QFN shape; CUSTOM_PKG_TYPES (the
     // codec vocabulary) has no DFN, so the shape stays QFN.
-    const shape = ({DIP:"DIP",QFN:"QFN",DFN:"QFN",SOT:"SOT",LQFP:"QFP",TQFP:"QFP",QSOP:"QSOP",Header:"HDR",Image:"IMG"})[engineType()] || "SOIC";
+    const shape = ({DIP:"DIP",QFN:"QFN",DFN:"QFN",SOT:"SOT",LQFP:"QFP",TQFP:"QFP",QSOP:"QSOP",TO:"TO",PLCC:"PLCC",Header:"HDR",Image:"IMG"})[engineType()] || "SOIC";
     if (state.pkgCustom.type !== shape) {
       state.pkgCustom.type = shape;
       // Type switch = re-default (2026-12-24): the new type's
@@ -113,12 +141,19 @@ export function syncCustomPkg() {
     if (state.pkgCustom.type !== "HDR") delete state.pkgCustom.header;
   }
   const isHdr = custom && state.pkgCustom?.type === "HDR";
+  // Tab cleanup (phase (a2)): tab geometry belongs to TO only —
+  // the same kind discipline as header above; a type switched
+  // away from TO must not keep a tab the new shape cannot draw
+  // (canonicalizeState rejects tab fields on other types).
+  if (state.pkgCustom && state.pkgCustom.type !== "TO")
+    for (const k of ["tabW", "tabL", "tabHole", "tabHoleQ", "tabSide", "tabPlastic"])
+      delete state.pkgCustom[k];
   syncCtl($("customPkg"), { hidden: !custom || isHdr });
   if (isHdr) return;
   if (custom) {
     if (!state.pkgCustom) { // seed at the previous package's pin count, pin 0 excluded
       const p = pkgById(prevPkg || "SOP-8");
-      const seedType = ({DIP:"DIP",QFN:"QFN",DFN:"QFN",SOT:"SOT",LQFP:"QFP",TQFP:"QFP",QSOP:"QSOP",Header:"HDR",Image:"IMG"})[engineType()] || "SOIC";
+      const seedType = ({DIP:"DIP",QFN:"QFN",DFN:"QFN",SOT:"SOT",LQFP:"QFP",TQFP:"QFP",QSOP:"QSOP",TO:"TO",PLCC:"PLCC",Header:"HDR",Image:"IMG"})[engineType()] || "SOIC";
       if (seedType === "IMG" &&
           (!state.style?.pkgColor || state.style.pkgColor === "Black")) {
         // Image seed: body Transparent by default (photo = body).
@@ -149,13 +184,28 @@ export function syncCustomPkg() {
     const put = (id, v) => syncCtl($(id),
       { value: v, format: fmtNum, guardFocus: true });
     put("cpPins", state.pkgCustom.pins);
-    $("cpPins").step = ["QFN","QFP"].includes(state.pkgCustom.type) ? 4 : 2;
-    $("cpPins").min = ["QFN","QFP"].includes(state.pkgCustom.type) ? 8 : 4;
+    $("cpPins").step = ["QFN","QFP","PLCC"].includes(state.pkgCustom.type) ? 4 : 2;
+    $("cpPins").min = ["QFN","QFP","PLCC"].includes(state.pkgCustom.type) ? 8 : 4;
     put("cpBodyW", state.pkgCustom.bodyW);
     put("cpBodyL", state.pkgCustom.bodyL);
     put("cpSpan", state.pkgCustom.span);
     put("cpPitch", state.pkgCustom.pitch);
     put("cpLead", state.pkgCustom.lead);
+    // Tab fields (phase (a2)): shown only for a TO custom — the
+    // one custom shape that draws a tab. Values sync like the
+    // other custom fields (focus-guarded); the two selects carry
+    // the tab's side and material.
+    const isTO = state.pkgCustom.type === "TO";
+    syncCtl($("cpTabRow"), { hidden: !isTO });
+    syncCtl($("cpTabRow2"), { hidden: !isTO });
+    if (isTO) {
+      put("cpTabW", state.pkgCustom.tabW);
+      put("cpTabL", state.pkgCustom.tabL);
+      put("cpTabHole", state.pkgCustom.tabHole);
+      put("cpTabHoleQ", state.pkgCustom.tabHoleQ);
+      syncCtl($("cpTabSide"), { value: state.pkgCustom.tabSide || "right", guardFocus: true });
+      syncCtl($("cpTabPlastic"), { value: state.pkgCustom.tabPlastic ? "plastic" : "metal", guardFocus: true });
+    }
     syncImgFields(state.pkgCustom.type === "IMG");
     // Switching to Image may have defaulted the package colour to
     // Transparent above — refresh the colour zones to match.
@@ -204,21 +254,9 @@ const HDR_VARIANTS = [[1,2],[1,3],[1,4],[1,5],[1,6],[1,8],[1,10],[1,12],
   [1,16],[1,20],[1,40],[2,2],[2,3],[2,4],[2,5],[2,6],[2,7],[2,8],
   [2,10],[2,13],[2,17],[2,20],[2,25],[2,40]];
 export const HDR_VARIANT_KEYS = HDR_VARIANTS.map(([r, n]) => `${r}x${n}`);
-// Interim guard (2026-12-25, Mingjie's pick: guard first, the
-// proper fix after): the TO and PLCC families offer no Custom… —
-// neither type is in CUSTOM_PKG_TYPES (format.js) and the
-// syncCustomPkg shape map has no key for either, so a Custom
-// picked under TO or PLCC silently seeded a SOIC (plain two-band
-// chart, footprint body labelled SOIC). The picker does not offer
-// what the custom pipeline cannot express. Catalogue presets in
-// both families are untouched, and every other family keeps
-// Custom… exactly as before (DFN included: its customs take the
-// QFN shape deliberately). A Custom selection switched INTO one
-// of these families lands on the family's first preset — the
-// keep finds no Custom option — instead of converting to a fake
-// SOIC. Phase (a), admitting TO/PLCC as real custom types,
-// removes this guard.
-export const NO_CUSTOM_FAMILIES = ["PLCC", "TO"];
+// Phase (a2) removed the interim TO/PLCC Custom… guard: both
+// families are real custom types now (CUSTOM_PKG_TYPES indices
+// 8/9), seeded from their catalogue entries (cpCatalogSeed).
 export function fillPkgVariants(keep) {
   const sel = $("pkg");
   sel.innerHTML = "";
@@ -242,8 +280,7 @@ export function fillPkgVariants(keep) {
     .sort((x,y)=>x.id.localeCompare(y.id,undefined,{numeric:true}));
   for (const p of famPkgs)
     sel.add(new Option(`${p.id} (${p.pins} pins)`, p.id));
-  if (!NO_CUSTOM_FAMILIES.includes(pkgFamily))
-    sel.add(new Option("Custom…", "Custom"));
+  sel.add(new Option("Custom…", "Custom"));
   if (keep && [...sel.options].some(o => o.value === keep)) sel.value = keep;
   else if (state.pkg !== "Custom") {
     // Same-count landing (2026-12-24, Mingjie: "when switch from
@@ -718,7 +755,7 @@ export function classifyPkg() {
   } else {
     pkgBranch = "ics";
     pkgFamily = state.pkg !== "Custom" ? pkgById(state.pkg).type
-      : ({ SOIC: "SOIC", DIP: "DIP", QFN: "QFN", SOT: "SOT", QFP: "LQFP", QSOP: "QSOP" })[state.pkgCustom?.type] || "SOIC";
+      : ({ SOIC: "SOIC", DIP: "DIP", QFN: "QFN", SOT: "SOT", QFP: "LQFP", QSOP: "QSOP", TO: "TO", PLCC: "PLCC" })[state.pkgCustom?.type] || "SOIC";
   }
   if (state.pkgCustom?.header)
     hdrCustomMode = !HDR_VARIANT_KEYS.includes(
@@ -822,6 +859,28 @@ for (const [id, key] of [["cpBodyW","bodyW"],["cpBodyL","bodyL"],
       syncCustomPkg(); migrateOrientLW(); render();
     },
     commit: () => { syncCustomPkg(); migrateOrientLW(); render(); } });
+for (const [id, key] of [["cpTabW","tabW"],["cpTabL","tabL"],
+                         ["cpTabHole","tabHole"],["cpTabHoleQ","tabHoleQ"]])
+  bindNumField($(id), { unit: "mm",
+    get: () => state.pkgCustom?.[key],
+    set: v => {
+      state.pkgCustom[key] = v;
+      syncCustomPkg(); render();
+    },
+    commit: () => { syncCustomPkg(); render(); } });
+$("cpTabSide").addEventListener("change", e => {
+  if (state.pkgCustom?.type === "TO") {
+    state.pkgCustom.tabSide = e.target.value;
+    syncCustomPkg(); render();
+  }
+});
+$("cpTabPlastic").addEventListener("change", e => {
+  if (state.pkgCustom?.type === "TO") {
+    if (e.target.value === "plastic") state.pkgCustom.tabPlastic = true;
+    else delete state.pkgCustom.tabPlastic;
+    syncCustomPkg(); render();
+  }
+});
 
 bindNumField($("hdrPerRow"), { unit: "",
   get: () => state.pkgCustom?.header?.positions,

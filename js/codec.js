@@ -156,6 +156,29 @@ const headerTuple = h => [h.rows, h.positions, h.pitch,
   h.kind === "socket" ? 1 : 0, h.numbering === "sequential" ? 1 : 0,
   h.head, h.slot, h.stripW, h.stripH, h.post, h.socketH, h.rowSpacing,
   h.pin1 ? 1 : 0];
+// Tab tuple (phase (a2), pkgCustom slot 11): the TO custom's tab
+// geometry in the catalogue's field order — [tabW, tabL, tabHole
+// (0 = none), tabHoleQ (0 = none), tabSide index into SIDE_KEYS,
+// tabPlastic 0/1]. Written only when a tab is declared.
+const tabTuple = c => [c.tabW, c.tabL, c.tabHole || 0, c.tabHoleQ || 0,
+  SIDE_KEYS.indexOf(c.tabSide || "right"), c.tabPlastic ? 1 : 0];
+// The pkgCustom tuple: slots 0-7 are the frozen base (dimensions
+// + type index + the retired Auto slot, written 0); slot 8 header,
+// 9 legacy sidePins, 10 sidePins4, 11 tab — each optional slot is
+// present only up to the last one the custom actually carries,
+// with 0 filling any gap, so every pre-(a2) link keeps its shape.
+const pkgCustomTuple = c => {
+  const t = [c.pins, c.bodyW, c.bodyL, c.span, c.pitch, c.lead,
+    CUSTOM_PKG_TYPES.indexOf(c.type), 0];
+  const extras = [c.header ? headerTuple(c.header) : 0,
+    c.sidePins || 0,
+    c.sidePins4 ? SIDE_KEYS.map(k => [...c.sidePins4[k]]) : 0,
+    c.tabW ? tabTuple(c) : 0];
+  let last = extras.length - 1;
+  while (last >= 0 && !extras[last]) last--;
+  if (last >= 0) t.push(...extras.slice(0, last + 1));
+  return t;
+};
 // Image config tuple (no bytes): [mode, fit, opacity, scale, offsetX,
 // offsetY, rotate, flip, marking, scaleY?] — the optional 10th
 // element carries the Custom fit Y scale, written only when it
@@ -223,23 +246,7 @@ export function pack(input) {
     isDefaultSets ? 0 : libMask !== null && isLibrarySubset ? libMask
       : isLibrarySubset ? libIdx
       : sets.map(s => [s.name, s.bg.slice(1), s.fg.slice(1)]),
-    state.pkgCustom ? [state.pkgCustom.pins, state.pkgCustom.bodyW, state.pkgCustom.bodyL,
-                       state.pkgCustom.span, state.pkgCustom.pitch, state.pkgCustom.lead,
-                       CUSTOM_PKG_TYPES.indexOf(state.pkgCustom.type),
-                       // Slot 7 was the Auto bitmask — retired
-                       // 2026-12-24 (Auto/Manual removed); written
-                       // as 0 to keep the tuple shape, decode-only.
-                       0,
-                       ...(state.pkgCustom.header || state.pkgCustom.sidePins ||
-                           state.pkgCustom.sidePins4
-                         ? [state.pkgCustom.header ? headerTuple(state.pkgCustom.header) : 0,
-                            ...(state.pkgCustom.sidePins || state.pkgCustom.sidePins4
-                              ? [state.pkgCustom.sidePins || 0,
-                                 ...(state.pkgCustom.sidePins4
-                                   ? [SIDE_KEYS.map(
-                                       k => [...state.pkgCustom.sidePins4[k]])] : [])]
-                              : [])]
-                         : [])] : 0,
+    state.pkgCustom ? pkgCustomTuple(state.pkgCustom) : 0,
     state.pins.map(pin => pin.rows.map(row => row.map(b =>
       b.badgeSpacer ? ["", -3] : b.spacer ? 0
       : b.badge ? [b.badge, -1, idx(b.cat)]
@@ -478,7 +485,7 @@ export function unpack(a) {
 
   let pkgCustom;
   if (pkgCustomRaw !== 0) {
-    if (!Array.isArray(pkgCustomRaw) || ![8, 9, 10, 11].includes(pkgCustomRaw.length) ||
+    if (!Array.isArray(pkgCustomRaw) || ![8, 9, 10, 11, 12].includes(pkgCustomRaw.length) ||
         pkgCustomRaw.slice(0, 6).some((v, i) => !isNum(v) ||
           // Slot 5 (lead) may be 0 for IMG only — no leads there.
           (i === 5 && CUSTOM_PKG_TYPES[pkgCustomRaw[6]] === "IMG" ? v < 0 : v <= 0)) ||
@@ -508,6 +515,22 @@ export function unpack(a) {
           new Set(b.flat()).size !== b.flat().length)
         bad("sidePins4");
       pkgCustom.sidePins4 = { top: b[0], left: b[1], right: b[2], bottom: b[3] };
+    }
+    if (pkgCustomRaw[11] != null && pkgCustomRaw[11] !== 0) {
+      // Tab tuple (phase (a2)): [tabW, tabL, tabHole, tabHoleQ,
+      // tabSide index, tabPlastic] — canonicalizeState validates
+      // the values and applies the TO-only rule.
+      const t = pkgCustomRaw[11];
+      if (!Array.isArray(t) || t.length !== 6 ||
+          t.slice(0, 4).some(v => !isNum(v) || v < 0) ||
+          !Number.isInteger(t[4]) || t[4] < 0 || t[4] > 3 ||
+          (t[5] !== 0 && t[5] !== 1))
+        bad("tab");
+      pkgCustom.tabW = t[0]; pkgCustom.tabL = t[1];
+      if (t[2]) pkgCustom.tabHole = t[2];
+      if (t[3]) pkgCustom.tabHoleQ = t[3];
+      pkgCustom.tabSide = SIDE_KEYS[t[4]];
+      if (t[5]) pkgCustom.tabPlastic = true;
     }
     if (pkgCustomRaw[8]) {
       const h = pkgCustomRaw[8];

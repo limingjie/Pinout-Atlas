@@ -30,7 +30,7 @@ export const STYLE_DEFAULTS = {
 // (subtitleGap, the seventh, rides in the style extension slot) —
 // named once here; codec pack and unpack both use it.
 export const LINK_SPACING_KEYS = SPACING_KEYS.slice(0, 6);
-export const CUSTOM_PKG_TYPES = ["SOIC", "DIP", "QFN", "SOT", "QFP", "HDR", "IMG", "QSOP"];
+export const CUSTOM_PKG_TYPES = ["SOIC", "DIP", "QFN", "SOT", "QFP", "HDR", "IMG", "QSOP", "TO", "PLCC"];
 // Pin header/socket presets by pitch: square post (head), socket slot
 // opening, strip width per row, heights. Since the 2026-12-23
 // simplification these are DERIVED dimensions (shown as a read-only
@@ -51,7 +51,7 @@ export const CUSTOM_AUTO_KEYS = ["bodyW", "bodyL", "span", "pitch", "lead"];
 // sides/orient canonical rules below and by codec.js for the
 // slot-24 filler mask.
 export const isQuadPkg = (pkg, pkgCustom) => pkg === "Custom"
-  ? ["QFN", "QFP"].includes(pkgCustom?.type)
+  ? ["QFN", "QFP", "PLCC"].includes(pkgCustom?.type)
   : pkgById(pkg)?.sides === 4;
 // Stored body dimensions [W, L] in mm for a four-side package:
 // the Custom's own bodyW/bodyL fields, else the catalogue body
@@ -246,7 +246,13 @@ const fail = msgs => { throw new Error(msgs.join(" ")); };
 // function/block; empty + unchecked is pruned (nothing to keep).
 export function epAvailable(state) {
   if (state.pkg === "Custom")
-    return ["SOIC","QFN","QFP"].includes(state.pkgCustom?.type);
+    // Missing-type = SOIC reading (D2 item 4, phase (a2)): the
+    // codebase-wide reading currentEp() and pkgOf() already use
+    // (an unset type takes the SOIC shape, whose EP varies) — an
+    // unset type is EP-available here too, so canonicalizeState
+    // no longer clears an ep flag the editor would have shown.
+    return ["SOIC","QFN","QFP"].includes(state.pkgCustom?.type)
+      || !state.pkgCustom?.type;
   return !!epOf(pkgById(state.pkg));
 }
 
@@ -422,6 +428,39 @@ export function canonicalizeState(input) {
       // states and new files never carry it, like pin "num".
       pkgCustom = { pins: c.pins, bodyW: c.bodyW, bodyL: c.bodyL, span: c.span,
         pitch: c.pitch, lead: c.lead, type };
+      // Tab fields (phase (a2)): a TO custom may declare its tab
+      // as drawing geometry, with the catalogue's own field names
+      // (tabW / tabL / tabHole / tabHoleQ / tabSide / tabPlastic)
+      // so pkgOf passes them through untouched and the renderer
+      // draws the plate exactly as it does for a catalogue TO.
+      // tabSide defaults to "right" (the catalogue TO form: pins
+      // on the left, tab on the right) when geometry is present
+      // but no side is named. Tab fields on any other type are
+      // rejected — no other custom shape draws a tab.
+      const tabKeys = ["tabW", "tabL", "tabHole", "tabHoleQ", "tabSide", "tabPlastic"];
+      if (tabKeys.some(k => c[k] != null)) {
+        if (type !== "TO")
+          errs.push('"pkgCustom.tab*" fields are only valid for type "TO".');
+        else {
+          for (const k of ["tabW", "tabL"])
+            if (typeof c[k] !== "number" || !Number.isFinite(c[k]) || c[k] <= 0)
+              errs.push(`"pkgCustom.${k}" must be a number > 0 (mm).`);
+          for (const k of ["tabHole", "tabHoleQ"])
+            if (c[k] != null && (typeof c[k] !== "number" || !Number.isFinite(c[k]) || c[k] <= 0))
+              errs.push(`"pkgCustom.${k}" must be a number > 0 (mm).`);
+          const ts = c.tabSide ?? "right";
+          if (!["left", "right", "top", "bottom"].includes(ts))
+            errs.push('"pkgCustom.tabSide" must be "left", "right", "top" or "bottom".');
+          if (typeof c.tabW === "number" && c.tabW > 0 &&
+              typeof c.tabL === "number" && c.tabL > 0) {
+            pkgCustom.tabW = c.tabW; pkgCustom.tabL = c.tabL;
+            if (c.tabHole != null) pkgCustom.tabHole = c.tabHole;
+            if (c.tabHoleQ != null) pkgCustom.tabHoleQ = c.tabHoleQ;
+            pkgCustom.tabSide = ts;
+            if (c.tabPlastic === true) pkgCustom.tabPlastic = true;
+          }
+        }
+      }
       // The ONE side assignment for custom parts (2026-12-24
       // unification): pkgCustom.sidePins4 below. The legacy
       // two-side form sidePins = [[left pins in chart order],
@@ -1037,7 +1076,7 @@ export const JSON_TOP_KEYS = ["format", "version", "meta", "part", "subtitle", "
 export const JSON_DISPLAY_KEYS = ["footprint", "legend", "spec", "pinBands", "showBadges", "pinNums", "keepRatio", "gndPad", "brand"];
 export const JSON_STYLE_KEYS = ["chipW", "chipH", "leadColor", "pkgColor", "markingColor", "silkRot",
   "fonts", "fontSizes", "bold", "italic", "underline", "footPos", "legendPos", "footW", "spacing", "chartTheme"];
-export const JSON_PKG_CUSTOM_KEYS = ["pins", "bodyW", "bodyL", "span", "pitch", "lead", "type", "auto", "header", "sidePins", "sidePins4"];
+export const JSON_PKG_CUSTOM_KEYS = ["pins", "bodyW", "bodyL", "span", "pitch", "lead", "type", "auto", "header", "sidePins", "sidePins4", "tabW", "tabL", "tabHole", "tabHoleQ", "tabSide", "tabPlastic"];
 export const JSON_HEADER_KEYS = ["rows", "positions", "pitch", "kind", "numbering", "head", "slot", "stripW", "stripH", "post", "socketH", "rowSpacing", "pin1"];
 export const JSON_IMAGE_KEYS = ["mode", "data", "missing", "name", "fit", "opacity", "scale", "scaleY", "offsetX", "offsetY", "ptX", "ptY", "iw", "ih", "link", "rotate", "flip", "flipX", "flipY", "marking", "showNumbers", "leaders", "anchors"];
 export const JSON_SET_KEYS = ["name", "bg", "fg"];

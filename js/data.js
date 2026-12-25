@@ -217,16 +217,17 @@ export const pkgById = id => PACKAGES.find(p => p.id === id) || PACKAGES[0];
 // body-length derivation fudge, not a catalogue dimension) and the
 // IMG entry (board defaults — no catalogue part exists).
 export const CP_REFERENCE = { SOIC: "SOP-8", DIP: "DIP-8", QFN: "QFN-28",
-  SOT: "SOT-23-6", QFP: "LQFP-64-10x10", QSOP: "QSOP-24" };
+  SOT: "SOT-23-6", QFP: "LQFP-64-10x10", QSOP: "QSOP-24",
+  TO: "TO-220-3", PLCC: "PLCC-52" };
 const CP_MARGIN = { SOIC: 0.3, DIP: 1.2, QFN: 0.6, SOT: 0.5, QFP: 0.3,
-  QSOP: 0.7 };
+  QSOP: 0.7, TO: 0.5, PLCC: 1.7 };
 const cpNum = s => parseFloat(String(s).match(/[\d.]+/)?.[0] || 0);
 const cpEntry = type => { const p = pkgById(CP_REFERENCE[type]);
   return { bodyW: cpNum(p.body), span: cpNum(p.span), margin: CP_MARGIN[type],
     pitch: cpNum(p.pitch), lead: cpNum(p.lead) }; };
 export const CP_FAMILY = { SOIC: cpEntry("SOIC"), DIP: cpEntry("DIP"),
   QFN: cpEntry("QFN"), SOT: cpEntry("SOT"), QFP: cpEntry("QFP"),
-  QSOP: cpEntry("QSOP"),
+  QSOP: cpEntry("QSOP"), TO: cpEntry("TO"), PLCC: cpEntry("PLCC"),
   // Image type: bodyW/bodyL/pitch are the board's real dimensions
   // in mm (Width x Length, pitch = the real pin pitch). The chart
   // scales them by one factor k = pair pitch / pitch, so pitch
