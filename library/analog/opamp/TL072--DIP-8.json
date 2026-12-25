@@ -11,7 +11,7 @@
     "vendor": "generic"
   },
   "part": "TL072",
-  "subtitle": "Dual Op-Amp",
+  "subtitle": "Dual OpAmp",
   "pkg": "DIP-8",
   "pkgCustom": null,
   "marking": [

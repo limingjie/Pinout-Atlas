@@ -18,7 +18,7 @@
     "ADS1115"
   ],
   "logo": "",
-  "spec": "16-bit delta-sigma ADC / 4 channels / I2C / PGA",
+  "spec": "16-bit delta-sigma ADC / 4 channels / I²C / PGA",
   "view": "full",
   "ep": false,
   "display": {

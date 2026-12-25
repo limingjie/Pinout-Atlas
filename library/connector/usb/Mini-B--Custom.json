@@ -8,9 +8,9 @@
     "notes": "",
     "family": "usb",
     "layer": "Community",
-    "vendor": ""
+    "vendor": "generic"
   },
-  "part": "Mini-B Receptacle",
+  "part": "USB Mini-B Receptacle (USB 2.0)",
   "subtitle": "USB 2.0 Mini-B Receptacle",
   "pkg": "Custom",
   "pkgCustom": {

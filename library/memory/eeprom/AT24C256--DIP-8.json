@@ -18,7 +18,7 @@
     "AT24C256"
   ],
   "logo": "",
-  "spec": "256Kbit (32K x 8) I2C EEPROM / 64-byte page write",
+  "spec": "256Kbit (32K x 8) I²C EEPROM / 64-byte page write",
   "view": "full",
   "ep": false,
   "display": {

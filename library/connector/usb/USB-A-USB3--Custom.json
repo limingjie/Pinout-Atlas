@@ -8,9 +8,9 @@
     "notes": "",
     "family": "usb",
     "layer": "Community",
-    "vendor": ""
+    "vendor": "generic"
   },
-  "part": "USB-A Receptacle (USB 3.0)",
+  "part": "USB Type-A Receptacle (USB 3.0)",
   "subtitle": "USB 3.0 Type-A Receptacle",
   "pkg": "Custom",
   "pkgCustom": {

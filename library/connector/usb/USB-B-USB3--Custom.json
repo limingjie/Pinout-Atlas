@@ -8,9 +8,9 @@
     "notes": "",
     "family": "usb",
     "layer": "Community",
-    "vendor": ""
+    "vendor": "generic"
   },
-  "part": "USB-B Receptacle (USB 3.0)",
+  "part": "USB Type-B Receptacle (USB 3.0)",
   "subtitle": "USB 3.0 Type-B Receptacle",
   "pkg": "Custom",
   "pkgCustom": {

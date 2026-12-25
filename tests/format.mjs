@@ -652,7 +652,7 @@ await test("item A: per-side direction — sideDir model, legacy migration, char
   assert.equal(legacyDefaultOrder(ch32), "natural", "CH32 example legacy default Natural");
   const ard = canonicalizeState(structuredClone(byPart("Arduino Uno")));
   assert.equal(legacyDefaultOrder(ard), "reverse", "Arduino Image example legacy default Reverse");
-  const pi = canonicalizeState(structuredClone(byPart("Raspberry Pi GPIO Pinout")));
+  const pi = canonicalizeState(structuredClone(byPart("Raspberry Pi GPIO")));
   assert.equal(legacyDefaultOrder(pi), "reverse", "Pi odd/even header legacy default Reverse");
   assert.equal(ch32.sideDir, undefined, "no flips -> canonical carries no sideDir");
   assert.equal(ard.sideDir, undefined,
@@ -919,11 +919,11 @@ await test("bundle: Keep Ratio — default on, coercion, JSON + codec slot 27, r
   }
   assert.deepEqual(incapable.sort(), [
     "Arduino Uno", "CH32V003F4P6", "CH32V003J4M6",
-    "ESP32-WROOM-32", "Micro-B Receptacle (USB 2.0)",
-    "Micro-B Receptacle (USB 3.0)", "Mini-B Receptacle",
-    "Raspberry Pi Pico", "USB-A Receptacle (USB 2.0)",
-    "USB-A Receptacle (USB 3.0)", "USB-B Receptacle (USB 2.0)",
-    "USB-B Receptacle (USB 3.0)", "USB-C Receptacle"].sort(),
+    "ESP32-WROOM-32", "USB Micro-B Receptacle (USB 2.0)",
+    "USB Micro-B Receptacle (USB 3.0)", "USB Mini-B Receptacle (USB 2.0)",
+    "Raspberry Pi Pico", "USB Type-A Receptacle (USB 2.0)",
+    "USB Type-A Receptacle (USB 3.0)", "USB Type-B Receptacle (USB 2.0)",
+    "USB Type-B Receptacle (USB 3.0)", "USB Type-C Receptacle (Full-Featured)"].sort(),
     "incapable = the two multi-row parts + the eleven Image parts");
   // The verdict is data-driven, not a name list: the SAME part
   // with its multi-row pins flattened becomes capable, and a

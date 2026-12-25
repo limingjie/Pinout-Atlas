@@ -19,7 +19,7 @@
     "J4M6  E49"
   ],
   "logo": "WCH",
-  "spec": "32-bit RISC-V 48MHz / 16kB Flash / 2kB SRAM / SWIO / ADC / OPAMP / USART / I2C / SPI",
+  "spec": "32-bit RISC-V 48MHz / 16kB Flash / 2kB SRAM / SWIO / ADC / OpAmp / USART / I²C / SPI",
   "view": "full",
   "ep": false,
   "display": {

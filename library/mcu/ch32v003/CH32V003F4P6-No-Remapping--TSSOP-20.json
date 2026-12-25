@@ -10,7 +10,7 @@
     "layer": "Verified",
     "vendor": "wch"
   },
-  "part": "CH32V003F4P6 No Remapping",
+  "part": "CH32V003F4P6 (No Remapping)",
   "subtitle": "",
   "pkg": "TSSOP-20",
   "pkgCustom": null,
@@ -20,7 +20,7 @@
     "412314E22"
   ],
   "logo": "WCH",
-  "spec": "32-bit RISC-V 48MHz / 16kB Flash / 2kB SRAM / SWIO / ADC / OPAMP / USART / I2C / SPI",
+  "spec": "32-bit RISC-V 48MHz / 16kB Flash / 2kB SRAM / SWIO / ADC / OpAmp / USART / I²C / SPI",
   "view": "full",
   "ep": false,
   "display": {

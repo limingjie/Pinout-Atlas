@@ -883,12 +883,12 @@ await test("bundle: simplified header config (squeezed row, one Pins group, deri
     css.includes(".colorZone.off{"),
     "marking greyed + silkscreen disabled for headers");
   // Pin 1 marker always on: a stored pin1:false upgrades in canon.
-  const pi = canonicalizeState(structuredClone(byPart("Raspberry Pi GPIO Pinout")));
+  const pi = canonicalizeState(structuredClone(byPart("Raspberry Pi GPIO")));
   pi.pkgCustom.header.pin1 = false;
   assert.equal(canonicalizeState(pi).pkgCustom.header.pin1, true,
     "pin1 forced true (marker always shown)");
   // Old header keys still canonicalize (preset dims fill, pins derive).
-  const h = canonicalizeState(structuredClone(byPart("Raspberry Pi GPIO Pinout")));
+  const h = canonicalizeState(structuredClone(byPart("Raspberry Pi GPIO")));
   assert.equal(h.pkgCustom.pins, 40);
   assert.equal(h.pkgCustom.header.rows, 2);
   assert.equal(h.pkgCustom.header.positions, 20);
@@ -1657,6 +1657,18 @@ await test("bundle: Library panel on the shared popup shell, viewport-clamped (P
   assert(js.includes('board: "Dev Boards"') && js.includes('"Multi-vendor"') &&
     js.includes('"Generic"') && js.includes("sortLast: (c.vendor"),
     "plan labels: Dev Boards; generic reads Generic in category view, Multi-vendor (last) in vendor view");
+  assert(js.includes('"74xx": "7400 Series"') && js.includes('cd4000: "CD4000 Series"') &&
+    js.includes('"usb-uart": "USB UART"') && js.includes('adc: "ADC"') &&
+    js.includes('rtc: "RTC"') && js.includes('eeprom: "EEPROM"') &&
+    js.includes('rs232: "RS-232"') && js.includes('rs485: "RS-485"') &&
+    js.includes('i2c: "I²C"') && js.includes('atmega: "ATmega"') &&
+    js.includes('attiny: "ATtiny"') && js.includes('pic16: "PIC16"') &&
+    js.includes('regulator: "Voltage Regulator"') &&
+    js.includes('reference: "Voltage Reference"') &&
+    js.includes('sense: "Power Monitor"') && js.includes('usb: "USB"') &&
+    js.includes('silabs: "Silicon Labs"') && js.includes('microchip: "Microchip"') &&
+    js.includes('connector: "Connector"') && js.includes('memory: "Memory"'),
+    "naming labels: family/vendor maps pin the corrected technical terms (7400 Series, CD4000 Series, USB UART, ADC, Silicon Labs)");
   assert(js.includes('storeGet("libGroupBy")') &&
     js.includes('storeSet("libGroupBy", mode)') &&
     js.includes("const libOpen = new Set()"),
@@ -2000,7 +2012,7 @@ await test("bundle: pins header icons — sort toggle (123 / Sides) + Remap/EP i
   const lm358 = canonicalizeState(structuredClone(byPart("LM358")));
   assert.deepEqual(seq(lm358), { L: [1,2,3,4], R: [8,7,6,5] },
     "Sides (LM358): Left 1-4, Right mirrored 8-5");
-  const pi = canonicalizeState(structuredClone(byPart("Raspberry Pi GPIO Pinout")));
+  const pi = canonicalizeState(structuredClone(byPart("Raspberry Pi GPIO")));
   const piSeq = seq(pi);
   assert.deepEqual(piSeq.L, Array.from({ length: 20 }, (_, i) => 2 * i + 1),
     "Sides (Pi): odd column ascending");

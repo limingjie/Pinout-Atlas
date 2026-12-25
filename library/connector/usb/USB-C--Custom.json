@@ -8,10 +8,10 @@
     "notes": "",
     "family": "usb",
     "layer": "Community",
-    "vendor": ""
+    "vendor": "generic"
   },
-  "part": "USB-C Receptacle",
-  "subtitle": "USB Type-C Receptacle (Full-Featured)",
+  "part": "USB Type-C Receptacle (Full-Featured)",
+  "subtitle": "Full-Featured USB Type-C Receptacle",
   "pkg": "Custom",
   "pkgCustom": {
     "pins": 24,

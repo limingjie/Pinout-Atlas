@@ -11,7 +11,7 @@
     "vendor": "generic"
   },
   "part": "CD4093",
-  "subtitle": "Quad 2-Input NAND Schmitt",
+  "subtitle": "Quad Schmitt NAND",
   "pkg": "DIP-14",
   "pkgCustom": null,
   "marking": [

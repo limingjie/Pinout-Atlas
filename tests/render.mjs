@@ -231,7 +231,7 @@ await test("footprint dims: text clearance 36 on every measure; header extension
   // 8 lines the shared construction gives (length 2, width 2,
   // pitch 2, head 2), the pitch lines running from the body bottom
   // edge to 5 past the dimension line, and pitch text clearance 36.
-  const piState = canonicalizeState(structuredClone(byPart("Raspberry Pi GPIO Pinout")));
+  const piState = canonicalizeState(structuredClone(byPart("Raspberry Pi GPIO")));
   const pi = renderPackagePreview(piState);
   const piExt = extGroupOf(pi);
   assert(piExt, "header ext group present");
@@ -1043,7 +1043,7 @@ await test("bundle: valign, rotate/DIP/QFN silk, QFP dims, asymmetric, image, he
     assert(Math.abs(lm2[9] - lm2[8] - 169.8) <= 1, "arduino power->analog gap");
     assert(Math.abs(lm2[25] - lm2[24] - 136.5) <= 1, "arduino D8->D7 gap");
   }
-  const pi = byPart("Raspberry Pi GPIO Pinout");
+  const pi = byPart("Raspberry Pi GPIO");
   assert.equal(pi.pkgCustom.header.kind, "header");
   assert.equal(pi.pkgCustom.pins, 40);
   const piSvg = renderSVG(pi);
@@ -1255,7 +1255,7 @@ await test("bundle: gaps on headers — header columns use the unified side/gap 
       assert.equal(after[n] - y, affected.has(+n) ? shift : 0,
         `${label}: pin ${n} shifts by its side's gap only`);
   };
-  const pi = () => canonicalizeState({ ...structuredClone(byPart("Raspberry Pi GPIO Pinout")), keepRatio: false });
+  const pi = () => canonicalizeState({ ...structuredClone(byPart("Raspberry Pi GPIO")), keepRatio: false });
   expectShift(pi(), 9, { rows: 1, mm: 17 / (84 / 2.54) }, "HDR-2x20 odd-even, left column gap");
   expectShift(pi(), 20, { rows: 1, mm: 17 / (84 / 2.54) }, "HDR-2x20 odd-even, right column gap");
   expectShift(pi(), 5, { rows: 3, mm: 21 / (84 / 2.54) }, "HDR-2x20, 3 rows + larger gap");
@@ -1331,11 +1331,11 @@ await test("item C: gap unification — quad gaps work, per-side heights kill ph
   // pins on the catalogue TQFP-32; gap on pin 4 = editor gap after
   // pin 3, left sequence [25..32, 1..8].
   const tqfp = () => { const s = canonicalizeState({ ...structuredClone(
-    byPart("CH32V003F4P6 No Remapping")), pkg: "TQFP-32-5x5" }); s.orient = 1; return s; };
+    byPart("CH32V003F4P6 (No Remapping)")), pkg: "TQFP-32-5x5" }); s.orient = 1; return s; };
   expectGap(tqfp(), 4, [...seq(25, 32), ...seq(1, 8)], "TQFP-32 left gap (Case 1)");
   expectGap(tqfp(), 13, [...seq(24, 17), ...seq(16, 9)], "TQFP-32 right gap");
   const lqfp = () => { const s = canonicalizeState({ ...structuredClone(
-    byPart("CH32V003F4P6 No Remapping")), pkg: "LQFP-32" }); s.orient = 1; return s; };
+    byPart("CH32V003F4P6 (No Remapping)")), pkg: "LQFP-32" }); s.orient = 1; return s; };
   expectGap(lqfp(), 4, [...seq(25, 32), ...seq(1, 8)], "LQFP-32 left gap");
   // SOT built-in gaps still exact under the per-side stack
   for (const [id, mid, first] of [["SOT-23-3", 3, 1], ["SOT-89", 2, 1], ["SOT-223", 4, 1]]) {
@@ -1683,7 +1683,7 @@ await test("bundle: pin numbers — one toggle, placement follows the edge's lea
   // and number column alike), and show circle + leader when on.
   const fam = (part, st) => { const s = canonicalizeState(structuredClone(byPart(part)));
     s.pinNums = st; return renderSVG(s); };
-  for (const part of ["CH592F", "Raspberry Pi GPIO Pinout", "Arduino Uno"]) {
+  for (const part of ["CH592F", "Raspberry Pi GPIO", "Arduino Uno"]) {
     assert(cropW(fam(part, "hidden")) < cropW(fam(part, "shown")), part + " hidden reclaims width");
     assert.equal(circles(fam(part, "hidden")), 0, part + " hidden: no number circles");
     assert.equal(leaders(fam(part, "hidden")), 0, part + " hidden: no leaders");
@@ -2142,7 +2142,7 @@ await test("unification completion: headers rotate like every other part (2026-1
     "the degree list no longer hides for headers");
   assert(appSrc.includes("new Set(SIDE_KEYS.filter(k => bands[k].length))"),
     "pinGroups takes a 1-row header's group selection from the resolved bands, not the stored pick");
-  const pi = canonicalizeState(structuredClone(byPart("Raspberry Pi GPIO Pinout")));
+  const pi = canonicalizeState(structuredClone(byPart("Raspberry Pi GPIO")));
   const piPkg = pkgOf(pi);
   assert.equal(piPkg.header.rows, 2, "Pi GPIO is a 2-row header");
   assert.deepEqual(orientOf(piPkg, {}),
@@ -2844,7 +2844,7 @@ await test("side capability: one model, per-family matrix (2026-12-24)", () => {
       `${part}: quad package, all four sides locked on`);
     agree(s);
   }
-  const pi = canonicalizeState(structuredClone(byPart("Raspberry Pi GPIO Pinout")));
+  const pi = canonicalizeState(structuredClone(byPart("Raspberry Pi GPIO")));
   assert.deepEqual(capOf(pi).cap, { top: "off", left: "locked", right: "locked", bottom: "off" },
     "2-row header at 90°: its two columns locked on, short sides disabled off");
   agree(pi);
@@ -2995,7 +2995,7 @@ await test("canvas composition: composed rows fit the crop in every combination 
   // the 2026-12-24 combination sweep found: fanned T/B bands on
   // image parts, one-sided collapse states, the flush header /
   // footer rows of the 1x8-header 74HC00 screenshots, and the
-  // long-name brand floor (CH32V003F4P6 No Remapping).
+  // long-name brand floor (CH32V003F4P6 (No Remapping)).
   const TOL = 1.5;
   const attrsOf = tag => Object.fromEntries(
     [...tag.matchAll(/([\w-]+)="([^"]*)"/g)].map(m => [m[1], m[2]]));
@@ -3081,8 +3081,8 @@ await test("canvas composition: composed rows fit the crop in every combination 
   check(lib("STM32F103C8T6"), "STM32 default");
   const lm = lib("LM358"); lm.orient = 0; check(lm, "LM358 at 0 deg");
   // long-name brand floor
-  check(lib("CH32V003F4P6 No Remapping"), "F4P6 No Remapping default");
-  const f4 = lib("CH32V003F4P6 No Remapping"); f4.orient = 0;
+  check(lib("CH32V003F4P6 (No Remapping)"), "F4P6 No Remapping default");
+  const f4 = lib("CH32V003F4P6 (No Remapping)"); f4.orient = 0;
   check(f4, "F4P6 No Remapping at 0 deg");
   // image parts: fanned T/B selections + one-sided L/R selections
   for (const name of ["Arduino Uno", "ESP32-WROOM-32", "Raspberry Pi Pico"])

@@ -11,7 +11,7 @@
     "vendor": "generic"
   },
   "part": "LM324",
-  "subtitle": "Quad Op-Amp",
+  "subtitle": "Quad OpAmp",
   "pkg": "DIP-14",
   "pkgCustom": null,
   "marking": [

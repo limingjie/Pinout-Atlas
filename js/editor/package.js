@@ -363,13 +363,21 @@ const retryLibrary = () => { loadLibraryIndex(); libraryPaint?.(); };
    forces the matching branches open. A part row carries a Verified
    tag iff its layer is "Verified" — Community parts are unmarked. */
 const LIB_CAT_LABELS = { mcu: "MCU", logic: "Logic",
-  analog: "Analog", board: "Dev Boards" };
+  analog: "Analog", board: "Dev Boards", connector: "Connector",
+  driver: "Driver", interface: "Interface", power: "Power",
+  memory: "Memory" };
 const LIB_VENDOR_LABELS = { wch: "WCH", st: "ST", espressif: "Espressif",
-  arduino: "Arduino", "raspberry-pi": "Raspberry Pi" };
+  arduino: "Arduino", "raspberry-pi": "Raspberry Pi",
+  microchip: "Microchip", silabs: "Silicon Labs" };
 const LIB_FAM_LABELS = { ch32v003: "CH32V003", ch55x: "CH55x",
-  ch59x: "CH59x", stm32f1: "STM32F1", "74xx": "74xx", opamp: "OpAmp",
+  ch59x: "CH59x", stm32f1: "STM32F1", "74xx": "7400 Series",
+  cd4000: "CD4000 Series", opamp: "OpAmp",
   timer: "Timer", comparator: "Comparator", uno: "Uno", gpio: "GPIO",
-  pico: "Pico", esp32: "ESP32" };
+  pico: "Pico", esp32: "ESP32", usb: "USB", "usb-uart": "USB UART",
+  rs232: "RS-232", rs485: "RS-485", i2c: "I²C", adc: "ADC",
+  rtc: "RTC", eeprom: "EEPROM", atmega: "ATmega", attiny: "ATtiny",
+  pic16: "PIC16", regulator: "Voltage Regulator",
+  reference: "Voltage Reference", sense: "Power Monitor" };
 const libLabel = (map, key) => map[key] ||
   key.replace(/(^|-)(\w)/g, (m, sep, ch) => (sep ? " " : "") + ch.toUpperCase());
 const libVendorLabel = (key, view) => key === "generic"

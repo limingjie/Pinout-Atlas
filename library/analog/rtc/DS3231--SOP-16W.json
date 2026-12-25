@@ -18,7 +18,7 @@
     "DS3231"
   ],
   "logo": "",
-  "spec": "Precision I2C real-time clock / TCXO / Battery backup",
+  "spec": "Precision I²C real-time clock / TCXO / Battery backup",
   "view": "full",
   "ep": false,
   "display": {

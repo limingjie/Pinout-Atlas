@@ -11,14 +11,14 @@
     "vendor": "generic"
   },
   "part": "PCF8574",
-  "subtitle": "I2C I/O Expander",
+  "subtitle": "I²C I/O Expander",
   "pkg": "DIP-16",
   "pkgCustom": null,
   "marking": [
     "PCF8574"
   ],
   "logo": "",
-  "spec": "8-bit I2C I/O expander / Interrupt output / 3 address pins",
+  "spec": "8-bit I²C I/O expander / Interrupt output / 3 address pins",
   "view": "full",
   "ep": false,
   "display": {

@@ -2017,3 +2017,39 @@ give reasonable defaults."
   catalogue.json present the parts load via the fallback; with
   both failing the panel shows the B5 failure + Retry and Retry
   recovers.
+
+## Library naming corrections (2026-12-24, Mingjie 17:01)
+
+- Display labels are pinned in the maps in js/editor/package.js
+  rather than left to the Title-Case fallback, which mangled
+  acronyms and family names. Families now read: 7400 Series
+  (74xx), CD4000 Series (cd4000), USB, USB UART, RS-232, RS-485,
+  I²C, ADC, RTC, EEPROM, ATmega, ATtiny, PIC16, Voltage Regulator
+  (regulator), Voltage Reference (reference) and Power Monitor
+  (sense — INA219 measures voltage, current and power; TI's own
+  category name). Vendors: silabs reads Silicon Labs, microchip
+  pinned as Microchip. The five categories that were correct only
+  by fallback accident (Connector, Driver, Interface, Power,
+  Memory) are pinned explicitly — same strings, no visible change.
+- USB connector parts are named in the Type- form (Mingjie's
+  preference): USB Type-A / Type-B / Type-C Receptacle, with
+  Mini-B and Micro-B under the same USB-prefixed pattern (USB
+  Mini-B Receptacle (USB 2.0), USB Micro-B Receptacle
+  (USB 2.0 / 3.0)); USB Type-C carries its qualifier in the name,
+  USB Type-C Receptacle (Full-Featured). The 8 USB parts' vendor
+  is generic (was blank — they grouped under an empty label in
+  the By-vendor view).
+- PC817 moves from Driver to Interface (an optocoupler is an
+  interface device; it drives nothing). DS3231 stays in
+  analog/rtc; 7805 stays bare "7805"; the 8051 family label
+  stays "8051" (no "Series" for architecture families).
+- Part renames: Raspberry Pi GPIO Pinout -> Raspberry Pi GPIO
+  (its 6-line note block moves from spec to the part's notes;
+  the spec is now the house one-liner "40-pin header (J8) / BCM
+  numbering / 3.3V logic"); CH32V003F4P6 No Remapping ->
+  CH32V003F4P6 (No Remapping). Subtitle/spec casing follows the
+  settled forms: OpAmp (not Op-Amp / OPAMP) and I²C (not I2C) in
+  the enumerated subtitles and specs; CD4093's truncated
+  subtitle completed as "Quad Schmitt NAND". Renamed parts'
+  page slugs change with their names — pre-publish, no
+  compatibility shim.

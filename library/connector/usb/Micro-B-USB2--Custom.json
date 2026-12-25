@@ -8,9 +8,9 @@
     "notes": "",
     "family": "usb",
     "layer": "Community",
-    "vendor": ""
+    "vendor": "generic"
   },
-  "part": "Micro-B Receptacle (USB 2.0)",
+  "part": "USB Micro-B Receptacle (USB 2.0)",
   "subtitle": "USB 2.0 Micro-B Receptacle",
   "pkg": "Custom",
   "pkgCustom": {

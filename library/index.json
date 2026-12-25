@@ -261,7 +261,7 @@
     "category": "analog",
     "url": "library/analog/adc/ADS1115--MSOP-10.json",
     "page": "part/ADS1115/",
-    "spec": "16-bit delta-sigma ADC / 4 channels / I2C / PGA"
+    "spec": "16-bit delta-sigma ADC / 4 channels / I²C / PGA"
   },
   {
     "part": "AMS1117",
@@ -294,7 +294,7 @@
     "category": "memory",
     "url": "library/memory/eeprom/AT24C256--DIP-8.json",
     "page": "part/AT24C256/",
-    "spec": "256Kbit (32K x 8) I2C EEPROM / 64-byte page write"
+    "spec": "256Kbit (32K x 8) I²C EEPROM / 64-byte page write"
   },
   {
     "part": "AT89S52",
@@ -316,7 +316,7 @@
     "category": "mcu",
     "url": "library/mcu/atmega/ATmega328P--DIP-28.json",
     "page": "part/ATmega328P/",
-    "spec": "8-bit AVR / 32kB Flash / 2kB SRAM / 23 GPIO / ADC / USART / SPI / I2C / 2.7-5.5V"
+    "spec": "8-bit AVR / 32kB Flash / 2kB SRAM / 23 GPIO / ADC / USART / SPI / I²C / 2.7-5.5V"
   },
   {
     "part": "ATtiny85",
@@ -558,10 +558,10 @@
     "category": "mcu",
     "url": "library/mcu/ch32v003/CH32V003F4P6--TSSOP-20.json",
     "page": "part/CH32V003F4P6/",
-    "spec": "32-bit RISC-V 48MHz / 16kB Flash / 2kB SRAM / SWIO / ADC / OPAMP / USART / I2C / SPI"
+    "spec": "32-bit RISC-V 48MHz / 16kB Flash / 2kB SRAM / SWIO / ADC / OpAmp / USART / I²C / SPI"
   },
   {
-    "part": "CH32V003F4P6 No Remapping",
+    "part": "CH32V003F4P6 (No Remapping)",
     "pkg": "TSSOP-20",
     "layer": "Verified",
     "vendor": "wch",
@@ -569,7 +569,7 @@
     "category": "mcu",
     "url": "library/mcu/ch32v003/CH32V003F4P6-No-Remapping--TSSOP-20.json",
     "page": "part/CH32V003F4P6-No-Remapping/",
-    "spec": "32-bit RISC-V 48MHz / 16kB Flash / 2kB SRAM / SWIO / ADC / OPAMP / USART / I2C / SPI"
+    "spec": "32-bit RISC-V 48MHz / 16kB Flash / 2kB SRAM / SWIO / ADC / OpAmp / USART / I²C / SPI"
   },
   {
     "part": "CH32V003J4M6",
@@ -580,7 +580,7 @@
     "category": "mcu",
     "url": "library/mcu/ch32v003/CH32V003J4M6--SOP-8.json",
     "page": "part/CH32V003J4M6/",
-    "spec": "32-bit RISC-V 48MHz / 16kB Flash / 2kB SRAM / SWIO / ADC / OPAMP / USART / I2C / SPI"
+    "spec": "32-bit RISC-V 48MHz / 16kB Flash / 2kB SRAM / SWIO / ADC / OpAmp / USART / I²C / SPI"
   },
   {
     "part": "CH340C",
@@ -657,7 +657,7 @@
     "category": "mcu",
     "url": "library/mcu/ch59x/CH592F--QFN-28.json",
     "page": "part/CH592F/",
-    "spec": "32-bit RISC-V4C 20MHz / BLE 5.4 / 512kB Flash / 26kB SRAM / USB Host & Device SPI / PWM / I2C / UART / ADC / Segment LCD"
+    "spec": "32-bit RISC-V4C 20MHz / BLE 5.4 / 512kB Flash / 26kB SRAM / USB Host & Device SPI / PWM / I²C / UART / ADC / Segment LCD"
   },
   {
     "part": "CP2102",
@@ -679,7 +679,7 @@
     "category": "analog",
     "url": "library/analog/rtc/DS3231--SOP-16W.json",
     "page": "part/DS3231/",
-    "spec": "Precision I2C real-time clock / TCXO / Battery backup"
+    "spec": "Precision I²C real-time clock / TCXO / Battery backup"
   },
   {
     "part": "ESP32-WROOM-32",
@@ -701,7 +701,7 @@
     "category": "analog",
     "url": "library/analog/sense/INA219--SOT-23-8.json",
     "page": "part/INA219/",
-    "spec": "Bidirectional current/power monitor / I2C / High-side sensing"
+    "spec": "Bidirectional current/power monitor / I²C / High-side sensing"
   },
   {
     "part": "L293D",
@@ -825,39 +825,6 @@
     "spec": "8-digit LED display driver / SPI interface / 7-segment + matrix"
   },
   {
-    "part": "Micro-B Receptacle (USB 2.0)",
-    "pkg": "Custom",
-    "layer": "Community",
-    "vendor": "",
-    "family": "usb",
-    "category": "connector",
-    "url": "library/connector/usb/Micro-B-USB2--Custom.json",
-    "page": "part/Micro-B-Receptacle-USB-2-0/",
-    "spec": "USB 2.0 Micro-B receptacle, mating face. 5 contacts + shell (Pin 0), numbered right to left as drawn (5 at the left); pin 4 is the ID pin. Drawing: Matthew Wynn, CC BY-SA 4.0, via Wikimedia Commons."
-  },
-  {
-    "part": "Micro-B Receptacle (USB 3.0)",
-    "pkg": "Custom",
-    "layer": "Community",
-    "vendor": "",
-    "family": "usb",
-    "category": "connector",
-    "url": "library/connector/usb/Micro-B-USB3--Custom.json",
-    "page": "part/Micro-B-Receptacle-USB-3-0/",
-    "spec": "USB 3.0 Micro-B receptacle, mating face. 10 contacts + shell (Pin 0) in one band: SuperSpeed section (6-10) at the left as drawn, USB 2.0 section (1-5) at the right, separated by a gap row. Drawing: Matthew Wynn, CC BY-SA 4.0, via Wikimedia Commons."
-  },
-  {
-    "part": "Mini-B Receptacle",
-    "pkg": "Custom",
-    "layer": "Community",
-    "vendor": "",
-    "family": "usb",
-    "category": "connector",
-    "url": "library/connector/usb/Mini-B--Custom.json",
-    "page": "part/Mini-B-Receptacle/",
-    "spec": "USB 2.0 Mini-B receptacle, mating face. 5 contacts + shell (Pin 0); pin 4 is the ID pin. Drawing: Matthew Wynn, CC BY-SA 4.0, via Wikimedia Commons."
-  },
-  {
     "part": "NE555",
     "pkg": "DIP-8",
     "layer": "Community",
@@ -874,8 +841,8 @@
     "layer": "Community",
     "vendor": "generic",
     "family": "optocoupler",
-    "category": "driver",
-    "url": "library/driver/optocoupler/PC817--DIP-4.json",
+    "category": "interface",
+    "url": "library/interface/optocoupler/PC817--DIP-4.json",
     "page": "part/PC817/",
     "spec": "Single-channel photocoupler / 5kV isolation / Phototransistor output"
   },
@@ -888,7 +855,7 @@
     "category": "interface",
     "url": "library/interface/i2c/PCF8574--DIP-16.json",
     "page": "part/PCF8574/",
-    "spec": "8-bit I2C I/O expander / Interrupt output / 3 address pins"
+    "spec": "8-bit I²C I/O expander / Interrupt output / 3 address pins"
   },
   {
     "part": "PIC16F84A",
@@ -902,15 +869,15 @@
     "spec": "8-bit PIC / 1K words Flash / 68B RAM / 64B EEPROM / 13 I/O / 4-5.5V"
   },
   {
-    "part": "Raspberry Pi GPIO Pinout",
+    "part": "Raspberry Pi GPIO",
     "pkg": "Custom",
     "layer": "Community",
     "vendor": "raspberry-pi",
     "family": "gpio",
     "category": "board",
     "url": "library/board/raspberry-pi/Raspberry-Pi-GPIO--HDR-2x20.json",
-    "page": "part/Raspberry-Pi-GPIO-Pinout/",
-    "spec": "3.3 V logic, GPIO not 5 V tolerant\n50 mA maximum total across all GPIO pins\nGPIO2 and GPIO3 have fixed 1.8 kΩ pull-ups\nBCM GPIO numbering; circled numbers are physical pins\nSPI, PWM and other alternate functions must be enabled in software\nPWM0 (GPIO12/18) and PWM1 (GPIO13/19) each share one channel between two pins"
+    "page": "part/Raspberry-Pi-GPIO/",
+    "spec": "40-pin header (J8) / BCM numbering / 3.3V logic"
   },
   {
     "part": "Raspberry Pi Pico",
@@ -968,58 +935,91 @@
     "spec": "7-channel Darlington sink driver / 500mA per channel / Freewheeling diodes"
   },
   {
-    "part": "USB-A Receptacle (USB 2.0)",
+    "part": "USB Micro-B Receptacle (USB 2.0)",
     "pkg": "Custom",
     "layer": "Community",
-    "vendor": "",
+    "vendor": "generic",
+    "family": "usb",
+    "category": "connector",
+    "url": "library/connector/usb/Micro-B-USB2--Custom.json",
+    "page": "part/USB-Micro-B-Receptacle-USB-2-0/",
+    "spec": "USB 2.0 Micro-B receptacle, mating face. 5 contacts + shell (Pin 0), numbered right to left as drawn (5 at the left); pin 4 is the ID pin. Drawing: Matthew Wynn, CC BY-SA 4.0, via Wikimedia Commons."
+  },
+  {
+    "part": "USB Micro-B Receptacle (USB 3.0)",
+    "pkg": "Custom",
+    "layer": "Community",
+    "vendor": "generic",
+    "family": "usb",
+    "category": "connector",
+    "url": "library/connector/usb/Micro-B-USB3--Custom.json",
+    "page": "part/USB-Micro-B-Receptacle-USB-3-0/",
+    "spec": "USB 3.0 Micro-B receptacle, mating face. 10 contacts + shell (Pin 0) in one band: SuperSpeed section (6-10) at the left as drawn, USB 2.0 section (1-5) at the right, separated by a gap row. Drawing: Matthew Wynn, CC BY-SA 4.0, via Wikimedia Commons."
+  },
+  {
+    "part": "USB Mini-B Receptacle (USB 2.0)",
+    "pkg": "Custom",
+    "layer": "Community",
+    "vendor": "generic",
+    "family": "usb",
+    "category": "connector",
+    "url": "library/connector/usb/Mini-B--Custom.json",
+    "page": "part/USB-Mini-B-Receptacle-USB-2-0/",
+    "spec": "USB 2.0 Mini-B receptacle, mating face. 5 contacts + shell (Pin 0); pin 4 is the ID pin. Drawing: Matthew Wynn, CC BY-SA 4.0, via Wikimedia Commons."
+  },
+  {
+    "part": "USB Type-A Receptacle (USB 2.0)",
+    "pkg": "Custom",
+    "layer": "Community",
+    "vendor": "generic",
     "family": "usb",
     "category": "connector",
     "url": "library/connector/usb/USB-A-USB2--Custom.json",
-    "page": "part/USB-A-Receptacle-USB-2-0/",
+    "page": "part/USB-Type-A-Receptacle-USB-2-0/",
     "spec": "USB 2.0 Type-A receptacle, mating face. 4 contacts + shell (Pin 0). Drawing: Matthew Wynn, CC BY-SA 4.0, via Wikimedia Commons."
   },
   {
-    "part": "USB-A Receptacle (USB 3.0)",
+    "part": "USB Type-A Receptacle (USB 3.0)",
     "pkg": "Custom",
     "layer": "Community",
-    "vendor": "",
+    "vendor": "generic",
     "family": "usb",
     "category": "connector",
     "url": "library/connector/usb/USB-A-USB3--Custom.json",
-    "page": "part/USB-A-Receptacle-USB-3-0/",
+    "page": "part/USB-Type-A-Receptacle-USB-3-0/",
     "spec": "USB 3.0 Type-A receptacle, mating face. 9 contacts + shell (Pin 0): USB 2.0 row (1-4) below, SuperSpeed row (5-9) above; TX/RX named from the host perspective per the USB 3.1 legacy connector spec (StdA_SSTX on 8/9, StdA_SSRX on 5/6). Drawing: Matthew Wynn, CC BY-SA 4.0, via Wikimedia Commons."
   },
   {
-    "part": "USB-B Receptacle (USB 2.0)",
+    "part": "USB Type-B Receptacle (USB 2.0)",
     "pkg": "Custom",
     "layer": "Community",
-    "vendor": "",
+    "vendor": "generic",
     "family": "usb",
     "category": "connector",
     "url": "library/connector/usb/USB-B-USB2--Custom.json",
-    "page": "part/USB-B-Receptacle-USB-2-0/",
+    "page": "part/USB-Type-B-Receptacle-USB-2-0/",
     "spec": "USB 2.0 Type-B receptacle, mating face. 4 contacts in a 2x2 grid + shell (Pin 0); bands follow the columns (left: 2, 3; right: 1, 4). Drawing: Matthew Wynn, CC BY-SA 4.0, via Wikimedia Commons."
   },
   {
-    "part": "USB-B Receptacle (USB 3.0)",
+    "part": "USB Type-B Receptacle (USB 3.0)",
     "pkg": "Custom",
     "layer": "Community",
-    "vendor": "",
+    "vendor": "generic",
     "family": "usb",
     "category": "connector",
     "url": "library/connector/usb/USB-B-USB3--Custom.json",
-    "page": "part/USB-B-Receptacle-USB-3-0/",
+    "page": "part/USB-Type-B-Receptacle-USB-3-0/",
     "spec": "USB 3.0 Type-B receptacle, mating face. 9 contacts + shell (Pin 0): SuperSpeed row (5-9) on top, USB 2.0 block (1-4) below in two columns (left: 2, 3; right: 1, 4). Drawing: Matthew Wynn, CC BY-SA 4.0, via Wikimedia Commons."
   },
   {
-    "part": "USB-C Receptacle",
+    "part": "USB Type-C Receptacle (Full-Featured)",
     "pkg": "Custom",
     "layer": "Community",
-    "vendor": "",
+    "vendor": "generic",
     "family": "usb",
     "category": "connector",
     "url": "library/connector/usb/USB-C--Custom.json",
-    "page": "part/USB-C-Receptacle/",
+    "page": "part/USB-Type-C-Receptacle-Full-Featured/",
     "spec": "USB Type-C receptacle (Full-Featured), mating face. 24 contacts + shell (Pin 0): top band A1-A12 (pins 1-12), bottom band B12-B1 (pins 13-24); each pin's contact designator (A1, B12, ...) rides as its comment. Drawing: Matthew Wynn, CC BY-SA 4.0, via Wikimedia Commons."
   }
 ]
