@@ -814,6 +814,17 @@
     "spec": "Hex Schmitt-trigger inverter / 3-18V"
   },
   {
+    "part": "CH32H417WEU6",
+    "pkg": "QFN-68",
+    "layer": "Community",
+    "vendor": "wch",
+    "family": "ch32h417",
+    "category": "mcu",
+    "url": "library/mcu/ch32h417/CH32H417WEU6--QFN-68.json",
+    "page": "part/CH32H417WEU6/",
+    "spec": "32-bit RISC-V dual-core 400MHz+160MHz / 512kB Flash / 896kB SRAM / USB 3.2 Gen1 / GbE MAC / 100M PHY / SerDes / Type-C PD / SDMMC / UHSIF / ADC / DAC"
+  },
+  {
     "part": "CH32L103C8T6",
     "pkg": "LQFP-48",
     "layer": "Community",
@@ -990,6 +1001,17 @@
     "spec": "32-bit RISC-V 144MHz / 128kB Flash / BLE / Ethernet PHY / USB FS / CAN / OpAmp / ADC"
   },
   {
+    "part": "CH32V208WBU6",
+    "pkg": "QFN-68",
+    "layer": "Community",
+    "vendor": "wch",
+    "family": "ch32v208",
+    "category": "mcu",
+    "url": "library/mcu/ch32v208/CH32V208WBU6--QFN-68.json",
+    "page": "part/CH32V208WBU6/",
+    "spec": "32-bit RISC-V 144MHz / 128kB Flash / BLE / Ethernet PHY / USB FS / CAN / OpAmp / ADC"
+  },
+  {
     "part": "CH32V307RCT6",
     "pkg": "LQFP-64-10x10",
     "layer": "Community",
@@ -998,6 +1020,17 @@
     "category": "mcu",
     "url": "library/mcu/ch32v307/CH32V307RCT6--LQFP-64-10x10.json",
     "page": "part/CH32V307RCT6/",
+    "spec": "32-bit RISC-V 144MHz / 256kB Flash / 64kB SRAM / Ethernet 10/100 / USB HS / CAN / SDIO / ADC / DAC"
+  },
+  {
+    "part": "CH32V307WCU6",
+    "pkg": "QFN-68",
+    "layer": "Community",
+    "vendor": "wch",
+    "family": "ch32v307",
+    "category": "mcu",
+    "url": "library/mcu/ch32v307/CH32V307WCU6--QFN-68.json",
+    "page": "part/CH32V307WCU6/",
     "spec": "32-bit RISC-V 144MHz / 256kB Flash / 64kB SRAM / Ethernet 10/100 / USB HS / CAN / SDIO / ADC / DAC"
   },
   {
