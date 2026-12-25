@@ -2543,3 +2543,61 @@ only, no feature change" limit.
   errors. Staged Micro-B after the fix: content-x 58
   (unchanged), content-w 3657 -> 3614, footW 619
   (unchanged), viewBox 8 0 3714 1728 (unchanged).
+
+## Audit Batch D #1: dead-code removal + README seven steps (2026-12-24)
+
+NO BEHAVIOUR CHANGE — deletion of provably-dead code and a docs
+correction only; no feature, geometry or visible change of any
+kind. Every candidate was verified individually against current
+main (the audit's counts were taken at 6d98768 and are stale);
+anything load-bearing, dynamic or behaviour-adjacent was KEPT.
+
+- Unused imports: 307 named imports scanned across js/ and
+  js/editor/; 12 candidates, 9 were `$` false positives (the
+  helper IS used — e.g. blockint.js calls $("panel")). Removed
+  exactly 3: `selectedSet` from app.js (sets.js's own binding,
+  unused in app.js; `setSelectedSet` kept), `CUSTOM_AUTO_KEYS`
+  from codec.js (format.js uses its own), `lastSnapAt` from
+  editor/sets.js (only the setter is used there).
+- Unused CSS classes: 312 classes defined, 29 candidates.
+  Removed 27 (63 lines): addFn, badgeGhost, badgeInput,
+  badgePrev, blockDimRow, blockInput, blockSizeRow, chipEditor,
+  cpGrid, customBtn, dashIcon, imgAlign, imgBtnRow, imgChecks,
+  leadTag, markingRow, padRow, paletteWrap, popBadgeColor,
+  popGrid, popPreview, popSetCount, popTitle, remapToggle,
+  setEditRow, setRow, sizeLabel — each with zero references in
+  HTML, JS (incl. classList and template strings), tests,
+  scripts, docs and library data. KEPT: fmtB / fmtI — built
+  dynamically in editor/layout.js ("fmt" + glyph, glyph B/I),
+  exactly the trap the audit flagged.
+- Unused symbols: `pinFns` (js/data.js) and `SIDE_BITS`
+  (js/model.js) removed — zero references anywhere in the repo
+  (code, tests, docs). `effectiveRightOrder` KEPT: it is used
+  by tests/format.mjs for live model behaviour, per the audit
+  note (test-only, flagged, not forced).
+- Identical-branches ternary in render.js: branches verified
+  byte-identical (`sgn < 0 ? chipX(lastCol + 1) :
+  chipX(lastCol + 1)`), collapsed to `chipX(lastCol + 1)`.
+- render.js comment trim: the file's comments are overwhelmingly
+  current-behaviour "why" documentation with history woven in;
+  per the conservative rule (mixed = keep) only pure-history
+  fragments were touched — 1 line removed (a dated parenthetical
+  whose rule is fully stated by the lines above it) and 3 dated
+  clauses trimmed ("(prototype v6)", "36 since 2026-12-23",
+  "(the e262ce8 fix, kept)"); one dated sentence reworded to its
+  current-behaviour half (legacy Underline stripping).
+- README: "Five steps" corrected to the UI's actual seven —
+  Part → Package → Image Overlay → Function Sets → Pins →
+  Display → Share (mirrors index.html step titles 1–7).
+
+VERIFIED: full-corpus sweep (all 93 library parts + generic
+example × views × footPos/legendPos × all 25 themes ×
+orientations + synthetic one-sided/quad/image/header fixtures;
+3,781 renders) — every render BYTE-IDENTICAL pre/post, no
+exceptions. Playwright on the real page, base vs work: landing,
+library load + 74HC00 replace, part-name edit + nav undo/redo,
+Copy Link fallback dialog, image upload (note text identical),
+splitter keyboard (aria-valuenow identical), phone 390 (no
+h-scroll) — all identical, editor screenshot byte-identical,
+zero page errors on both. check.sh 170/170 (count unchanged;
+no test was dead code).

@@ -1,7 +1,7 @@
 // Function sets: chips, set popup, set library popup and
 // unused-set cleanup (repo-structure Phase 2, split from app.js).
 import { DEFAULT_SETS } from "../data.js";
-import { $, DD_SVG, groupedColors, lastSnapAt, render, setLastSnapAt, state, syncCtl, undo } from "../app.js";
+import { $, DD_SVG, groupedColors, render, setLastSnapAt, state, syncCtl, undo } from "../app.js";
 import { closePopup, phoneView, showConfirm, showPopup } from "./popups.js";
 import { attachBlockInteraction, chipLabel, makeDropPlaceholder, movePlaceholder, placeholderCovered } from "./blockint.js";
 import { buildPins, caret, lastUsedSet } from "./pins.js";

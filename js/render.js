@@ -39,7 +39,7 @@ function chip(x, cy, fn, dim, legend = false) {
   if (redacted)
     shape = `<rect x="${x}" y="${y}" width="${CHIP_W}" height="${CHIP_H}" fill="#111"/>`;
   else if (THEME.form === "studs" || THEME.form === "roundStuds") {
-    // Studs + block = one merged silhouette, one border (prototype v6).
+    // Studs + block = one merged silhouette, one border.
     const sw = CHIP_W * .22, sh = 12, x1 = x + CHIP_W * .16, x2 = x + CHIP_W * .62;
     const r = THEME.form === "roundStuds" ? 14 : 0;
     shape = THEME.form === "studs"
@@ -120,7 +120,7 @@ const GRAD = `<defs><linearGradient id="leadGrad" x1="0" y1="0" x2="0" y2="1">` 
 // drawn width always equals the reserved width.
 // DIM_TEXT is the one text-clearance knob: every dimension label's
 // centre sits DIM_TEXT from its dimension line, horizontal and
-// vertical alike (27 crowded the arrowheads; 36 since 2026-12-23).
+// vertical alike (27 crowded the arrowheads).
 const DIM_FS = 60.75, DIM_PAD = 8, DIM_ARROW = 30, DIM_TEXT = 36;
 const dimTextW = s => String(s).length * DIM_FS * 0.60;
 export function footprintBox(pkg, label, turns = 0) {
@@ -665,8 +665,8 @@ const fontOf = (st, key, def="Sans") => fontFamily(st?.style?.fonts?.[key] || de
 const boldOf = (st, key) => (st?.style?.bold?.[key] ??
   (key === "title" || key === "block" || key === "spec")) ? "700" : "400";
 // B/I per font row (Fonts segmented control): subtitle + marking
-// normal by default, Title/Block/Spec bold; italic off. Underline
-// was removed 2026-12-22 (legacy data is stripped on canonicalize).
+// normal by default, Title/Block/Spec bold; italic off (legacy
+// Underline data is stripped on canonicalize).
 const textAttrs = (st, key) =>
   `font-weight="${boldOf(st, key)}"` +
   (st?.style?.italic?.[key] ? ` font-style="italic"` : "");
@@ -1039,7 +1039,7 @@ export function renderSVG(state, opts = {}) {
     // rows x pitch + mm x gapK — it belongs to the side, not to
     // a pin. The side's bottom is its OWN last pin's bottom (not
     // the stack cursor): a side shorter than the grid must not
-    // overshoot into phantom rows (the e262ce8 fix, kept).
+    // overshoot into phantom rows.
     const t = state.gapEnd?.[side === "L" ? 0 : 1];
     const trail = t ? (t.rows || 0) * (LINE_H + 16) + (t.mm || 0) * gapK : 0;
     bodyBottom = Math.max(bodyBottom, pinBot + trail);
@@ -2423,8 +2423,7 @@ export function renderSVG(state, opts = {}) {
     // No lead: solid connector body bottom -> circle centre
     // (below) and circled 0 in the connector row when numbers
     // are shown — hidden numbers reclaim the slot and draw
-    // neither circle nor line, like the L/R pins
-    // (2026-12-24 13:07, line removed 13:12).
+    // neither circle nor line, like the L/R pins.
   }
   // ---- rotated top/bottom bands (design v2) ----
   // Each horizontal band is drawn in the canonical local frame
@@ -2486,7 +2485,7 @@ export function renderSVG(state, opts = {}) {
         }
         if (ln.comment) {
           const w = CHIP_W;
-          const x = sgn < 0 ? chipX(lastCol + 1) : chipX(lastCol + 1);
+          const x = chipX(lastCol + 1);
           const cRedact = REDACT() && pin.n % 2 === 0;
           const cLabel = cRedact ? "REDACTED" : ln.comment;
           const cFs = Math.min(BFS, Math.floor((w - 14) / (cLabel.length * .62)));

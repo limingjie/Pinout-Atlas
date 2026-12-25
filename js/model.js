@@ -146,7 +146,6 @@ export function chartSides(pkg, numbered, sideOrder) {
 // physically pin-less — allocates no band, no strip and no editor
 // group: the layout closes up around the content that exists.
 export const SIDE_KEYS = ["top", "left", "right", "bottom"];
-export const SIDE_BITS = { top: 1, left: 2, right: 4, bottom: 8 };
 // The DEFAULT selection — what an absent state.sides means for a
 // package, in canonical SIDE_KEYS order, in the PART frame like
 // every stored selection (selSidesOf turns it with the rest).

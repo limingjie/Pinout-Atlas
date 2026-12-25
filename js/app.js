@@ -7,7 +7,7 @@ import { pkgOf, renderPackagePreview, renderSVG } from "./render.js";
 import { brandGroup, brandStackH, brandStackW, brandStackedGroup, brandWidth } from "./brand.js";
 import { closePopup, openColorMenu, popupEl, positionPopup, showConfirm, showPopup } from "./editor/popups.js";
 import { buildPins, caret, setCaret, sortGroupsFixed, syncPinSortBtn } from "./editor/pins.js";
-import { buildSets, openCleanupConfirm, openLibraryPopup, selectedSet, setSelectedSet, syncCleanupBtn } from "./editor/sets.js";
+import { buildSets, openCleanupConfirm, openLibraryPopup, setSelectedSet, syncCleanupBtn } from "./editor/sets.js";
 import { classifyPkg, designJson, examplesBtn, fetchLibraryPart, fillMidSel, fillPkgVariants, growMarking, initPackageFields, libraryJsons, libraryReady, pkgBranch, syncCustomPkg, syncHeaderCfg } from "./editor/package.js";
 import { initImageFields, svgNaturalDims, syncImageCfg, syncImgFields } from "./editor/image.js";
 import { buildFontRows, growPartText, growSpec, initLayoutFields, syncLayoutChart } from "./editor/layout.js";

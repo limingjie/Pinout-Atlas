@@ -10,8 +10,9 @@ vanilla JS, no build step. Run locally with any static server, e.g.
 
 ## How it works
 
-- **Five steps**: Part → Package → Function Sets → Pins →
-  Display & Share. Chart and editor side by side, draggable splitter.
+- **Seven steps**: Part → Package → Image Overlay → Function Sets
+  → Pins → Display → Share. Chart and editor side by side,
+  draggable splitter.
 - **Pins are rows of blocks**, like lines in a text editor: functions,
   badges (row beginning), comments (row end) and spacers for alignment.
   Drag to reorder; one popup edits every block type. Dashed border =

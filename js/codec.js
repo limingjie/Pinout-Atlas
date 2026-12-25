@@ -129,7 +129,7 @@
 // type order are frozen wire vocabulary — append only (see data.js).
 import { DEFAULT_SETS, pkgById } from "./data.js";
 import { ratioCapable } from "./model.js";
-import { canonicalizeState, DEFAULT_SPACING, STYLE_DEFAULTS, LINK_SPACING_KEYS, CUSTOM_PKG_TYPES, CUSTOM_AUTO_KEYS, PIN_NUM_STYLES, PIN_NUMS_FROM_SLOT, isQuadPkg, legacyDefaultOrder, SIDE_DIR_KEYS } from "./format.js";
+import { canonicalizeState, DEFAULT_SPACING, STYLE_DEFAULTS, LINK_SPACING_KEYS, CUSTOM_PKG_TYPES, PIN_NUM_STYLES, PIN_NUMS_FROM_SLOT, isQuadPkg, legacyDefaultOrder, SIDE_DIR_KEYS } from "./format.js";
 import { THEMES } from "./themes.js";
 
 const b64url = buf => {

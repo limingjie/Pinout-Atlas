@@ -101,9 +101,6 @@ code{background:var(--hover);border-radius:4px;padding:1px 5px}
 #splitter::after{right:1px}
 #splitter:hover::before,#splitter:hover::after,#splitter:focus::before,#splitter:focus::after,#splitter.drag::before,#splitter.drag::after{background:var(--accent)}
 #splitter:focus{outline:none}
-.setRow{display:flex;gap:8px;align-items:center;margin-bottom:6px}
-.setRow input[type=text]{flex:1}
-.setRow input[type=color]{width:44px;height:36px;padding:2px}
 @media(max-width:1020px){#splitter{display:none}}
 
 details.step{padding:0}
@@ -126,23 +123,13 @@ details.step summary .stepNum{background:var(--accent);color:#fff;border-radius:
 .pinHead label{flex-direction:row;align-items:center;gap:5px;white-space:nowrap}
 .pinHead input[type=number]{width:52px}
 .pinHead button{padding:5px 10px;font-size:13px}
-.padRow{display:grid;grid-template-columns:repeat(6,minmax(64px,1fr)) auto;gap:6px;
-  align-items:center;margin-bottom:6px}
 .fnChip{position:relative;border-radius:8px;padding:8px 4px;text-align:center;font-weight:600;
   font-size:14px;cursor:pointer;user-select:none;white-space:nowrap;overflow:hidden}
 .fnChip.remap{outline:2px dashed #222;outline-offset:-2px}
 .fnChip button{position:absolute;top:0;right:2px;background:none;border:none;color:inherit;
   padding:0 3px;font-size:13px;opacity:.65}
-.addFn{grid-column:1/-1;font-size:13px;padding:6px 9px}
 button.mini{padding:4px 8px;font-size:12px}
 
-.setEditRow{display:flex;gap:8px;align-items:center;margin-bottom:12px}
-.setEditRow #setName{width:110px;flex:none}
-.setEditRow input[type=color]{width:38px;height:34px;padding:2px;flex:none}
-.setEditRow #palette{flex:1;margin:0;flex-wrap:nowrap;overflow-x:auto;padding-bottom:4px}
-.setEditRow .pair i{width:13px;height:20px}
-
-.paletteWrap{position:relative;flex:1}
 #paletteBtn{width:100%;height:34px;display:flex;align-items:center;gap:8px;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:0 10px;cursor:pointer;font-size:14px}
 #paletteBtn .sw{display:inline-flex;overflow:hidden;border:1px solid var(--line);border-radius:5px}
 #paletteBtn .sw i{width:18px;height:18px;display:block}
@@ -150,7 +137,6 @@ button.mini{padding:4px 8px;font-size:12px}
 #paletteMenu{position:absolute;top:38px;left:0;z-index:20;background:var(--card);border:1px solid var(--line);border-radius:10px;box-shadow:0 10px 28px var(--shadow);padding:10px;display:grid;grid-template-columns:repeat(6,auto);gap:6px}
 #paletteMenu[hidden]{display:none}
 #paletteMenu .pair i{width:20px;height:24px}
-#paletteMenu .customBtn{grid-column:1/-1;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:7px;padding:6px;cursor:pointer}
 #customColors{display:flex;gap:8px}
 #customColors[hidden]{display:none}
 
@@ -162,23 +148,9 @@ details.step{margin-bottom:8px}
 .rowTools{display:inline-flex;gap:4px}
 .rowTools button{background:var(--card);color:var(--muted);border:1px solid var(--line);border-radius:7px;padding:4px 8px;font-size:13px;cursor:pointer}
 .rowTools button:hover{color:var(--ink)}
-.chipEditor{display:inline-flex;align-items:stretch;height:38px;border-radius:9px;overflow:hidden;
-  box-shadow:0 0 0 2px var(--ink),0 4px 14px rgba(0,0,0,.18)}
-.chipEditor select{border:none;background:rgba(0,0,0,.16);color:inherit;font-weight:700;font-size:13px;
-  padding:0 4px 0 10px;max-width:112px;cursor:pointer;outline:none}
-.chipEditor input:not([type=checkbox]){border:none;background:transparent;color:inherit;border-radius:0;
-  padding:0 6px;width:84px;font-weight:700;font-size:15px;text-align:center;outline:none;text-transform:none}
-.chipEditor input:not([type=checkbox])::placeholder{color:inherit;opacity:.55}
-.blockInput::placeholder{color:inherit;opacity:.8}
-.chipEditor .remapToggle{display:inline-flex;align-items:center;gap:5px;cursor:pointer;
-  padding:0 10px;background:rgba(0,0,0,.16);font-size:0}
-.chipEditor .remapToggle::after{content:"";width:20px;height:14px;border:2px dashed currentColor;border-radius:3px;opacity:.45}
-.chipEditor .remapToggle:has(input:checked)::after{opacity:1}
-.chipEditor .remapToggle input{appearance:none;width:0;height:0;margin:0;position:absolute;opacity:0}
 .fnRow .fnChip{flex:0 0 92px}
 
 .fnRow.leadRow{background:var(--zebra);border:1px dashed #cfd8dc;border-radius:8px;padding:4px 6px}
-.leadTag{color:var(--muted);font-size:13px;white-space:nowrap}
 .fnRow .fnChip.badgeChip{flex:0 0 auto;border-radius:50%;width:38px;height:38px;padding:0;display:inline-flex;align-items:center;justify-content:center;background:#1e9bf0;color:#fff;font-size:13px}
 .fnRow .fnChip.commentChip{flex:0 0 auto;background:var(--card);border:1.5px solid #b0bec5;color:var(--muted);padding:8px 14px}
 
@@ -186,15 +158,10 @@ details.step{margin-bottom:8px}
 .blockPopup{position:fixed;z-index:50;width:330px;max-width:calc(100vw - 16px);max-height:calc(100vh - 16px);overflow-y:auto;background:var(--card);border:1px solid var(--line);
   border-radius:12px;box-shadow:0 12px 40px var(--shadow);padding:12px;
   display:flex;flex-direction:column;gap:10px}
-.popPreview{border-radius:9px;padding:10px;text-align:center;font-weight:700;font-size:18px;min-height:44px}
-.popPreview.remap{outline:2.5px dashed #222;outline-offset:-2.5px}
 .blockPopup>input{font-size:16px;padding:9px 12px;text-transform:none}
-.popTitle{font-weight:700;font-size:15px}
-.popGrid{display:flex;flex-wrap:wrap;gap:6px}
 .popSet{border:2px solid transparent;border-radius:7px;padding:5px 10px;font-size:13px;font-weight:600}
 .popSet.on{border-color:var(--ink)}
 .popStyle{display:flex;flex-direction:row;align-items:center;gap:9px;font-size:13.5px;color:var(--ink);cursor:pointer}
-.dashIcon{width:26px;height:18px;border:2px dashed var(--muted);border-radius:4px;flex:none}
 .popFoot{display:flex;gap:8px;justify-content:flex-end}
 .popDel{background:var(--card);color:var(--danger);border-color:var(--dangerLine);margin-right:auto}
 .popDel:disabled{opacity:.45;cursor:default}
@@ -205,10 +172,6 @@ details.step{margin-bottom:8px}
 .popTypes{display:flex;gap:6px}
 .popType{flex:1;background:var(--hover);color:var(--ink);border-color:var(--line)}
 .popType.on{background:#16202a;color:#fff;border-color:var(--ink)}
-.popPreview.badgePrev{border-radius:50%;width:52px;height:52px;min-height:52px;margin:0 auto;
-  display:flex;align-items:center;justify-content:center;padding:0;font-size:16px}
-.popBadgeColor{border:2px solid transparent;border-radius:50%;width:34px;height:34px;padding:0;font-weight:700}
-.popBadgeColor.on{border-color:var(--ink)}
 
 .colorWrap{position:relative;flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
 .colorTopLabel{font-size:10px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
@@ -395,8 +358,6 @@ button,.fileBtn{font-size:12.5px;padding:5px 10px;border-radius:5px}
 @media(hover:none){.rowTools,.fnChip button{opacity:1}}
 .rowTools button{border-radius:5px;padding:2px 8px;font-size:12px;height:26px}
 /* Compact popup */
-.popPreview{padding:6px;font-size:15px;min-height:32px;border-radius:6px}
-.popPreview.badgePrev{width:40px;height:40px;min-height:40px}
 .popEditRow>input{font-size:14px;padding:6px 9px}
 .popSetBtn{min-height:32px;font-size:13px;padding:0 10px;border-radius:5px}
 .colorCtl{height:30px;border-radius:5px}
@@ -410,8 +371,6 @@ button,.fileBtn{font-size:12.5px;padding:5px 10px;border-radius:5px}
 .fnRow{width:100%}
 .rowTools{margin-left:auto;flex:none}
 
-.markingRow{align-items:flex-start}
-
 #chartWrap{background:#cfd6de;border:1px solid #aab4c0}
 #chart svg{background:#cfd6de}
 /* Chart sits directly on the grey page: no extra card layer, top aligned,
@@ -422,10 +381,6 @@ button,.fileBtn{font-size:12.5px;padding:5px 10px;border-radius:5px}
 .customSetInput{height:30px;border:none;border-radius:6px;text-align:center;
   font-family:ui-monospace,Menlo,Consolas,monospace;font-weight:600;font-size:14px;width:100%}
 .customSetInput::placeholder{color:inherit;opacity:.85}
-.blockInput{height:30px;border:none;border-radius:6px;text-align:center;flex:1;min-width:0;
-  font-family:ui-monospace,Menlo,Consolas,monospace;font-weight:600;font-size:15px}
-.blockInput.remap{outline:2px dashed #222;outline-offset:-2px}
-.blockInput.badgeInput{border-radius:50%;flex:0 0 52px;width:52px;height:52px}
 #query{flex:none;transition:width .15s}
 .fontRow input[list]{flex:1;min-width:0}
 .fontRow input[type=number]{width:58px}
@@ -435,7 +390,6 @@ button,.fileBtn{font-size:12.5px;padding:5px 10px;border-radius:5px}
 .boldBtn{margin-left:2px}
 .boldBtn.on{background:var(--btn);color:var(--btnInk);border-color:var(--btn)}
 .seg button:disabled{opacity:.35;cursor:not-allowed}
-.badgeGhost{visibility:hidden;pointer-events:none}
 .badgeSpacerChip{background:transparent;border:1.5px dashed #b0bec5}
 .popTypes{align-items:center;justify-content:space-between}
 .popType{flex:none;display:flex;align-items:center;justify-content:center;font:700 12px ui-monospace,Menlo,monospace;padding:0}
@@ -554,7 +508,6 @@ html[data-theme="dark"] #infoPop{background:#0d1117;border:1px solid #30363d}
 .row{display:flex;gap:8px;align-items:end}
 .row:has(.seg){align-items:center}
 .row:has(.seg) .muted{flex:0 0 104px}
-.cpGrid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
 /* Unified controls v9 (2026-12-22, prototype unified-controls-v9,
    user "ship it"): one 32px height; dropdown chevron and unit each in
    a 24px line-divider zone (no background); number = [value | +/-
@@ -570,7 +523,6 @@ select{appearance:none;-webkit-appearance:none;height:var(--ctlH);box-sizing:bor
   background-repeat:no-repeat,no-repeat;background-position:right 5px center,right var(--ctlZone) center;
   background-size:14px 14px,1px 100%}
 select:hover{background-color:var(--hover)}
-.chipEditor select{background-image:none;height:auto}
 .numCtl{display:flex;align-items:stretch;height:var(--ctlH);box-sizing:border-box;width:100%;
   border:1px solid var(--line);border-radius:6px;overflow:hidden;background:var(--card)}
 .numCtl input{flex:1;min-width:0;width:auto!important;border:none!important;border-radius:0;
@@ -591,9 +543,6 @@ select:hover{background-color:var(--hover)}
 .numCtl .arrows button:disabled{opacity:.35;cursor:not-allowed}
 .fontRow .numCtl{width:96px;flex:none}
 .sizeRow .numCtl{width:104px;flex:none}
-.blockSizeRow .numCtl{width:104px;max-width:100%}
-.cpGrid .numCtl{width:min(104px,100%)}
-.cpGrid .numCtl input{padding-left:6px}
 .layoutChart input.sp{-moz-appearance:textfield;appearance:textfield}
 .layoutChart input.sp::-webkit-inner-spin-button,.layoutChart input.sp::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
 .layCtl{position:relative;display:inline-flex;align-items:stretch;width:42px;height:22px;box-sizing:border-box;
@@ -658,8 +607,6 @@ select:hover{background-color:var(--hover)}
 .fnRow .fnChip.newlineChip:not(.badgeChip){flex:0 0 26px;width:26px;min-width:26px;max-width:26px;height:26px}
 .popTypes{align-items:center}
 .fnRow .fnChip.newlineChip:not(.badgeChip){background:transparent;border:1.5px dashed #b0bec5}
-input.badgeInput{border-radius:5px!important;width:auto!important;height:auto!important}
-.popEditRow>input.badgeInput{flex:1 1 auto;width:auto;min-width:0}
 /* flex-wrap (audit C1): the edit-mode foot (Remapping switch +
    Duplicate + Delete + Done = 384px) is wider than the 330px popup
    at EVERY width — nowrap shrank the Remapping label and pushed it
@@ -965,12 +912,10 @@ select:focus-visible,#themeSelectBtn:focus-visible,.popSetBtn:focus-visible{outl
 #customPkg{display:flex;flex-direction:column;gap:var(--rowGap)}
 #customPkg[hidden]{display:none!important}
 .sizeBlock{display:flex;flex-direction:column;gap:2px}
-.sizeLabel{font-weight:700;font-size:13px}
 .sizeRow{flex-wrap:nowrap;margin:0}
 .sizeRow input[type=range]{min-width:40px}
 .sizeRow .numCtl{width:96px;flex:none}
 .sizeRow>button{flex:none}
-.blockDimRow{grid-template-columns:104px minmax(0,1fr);margin-top:10px}
 .blockDimSeg{grid-template-columns:1fr 1fr}
 .blockDimSeg .numCtl .tag{width:20px}
 .blockDimSeg .numCtl .unit{border-left:none;width:20px}
@@ -994,7 +939,6 @@ select:focus-visible,#themeSelectBtn:focus-visible,.popSetBtn:focus-visible{outl
 .fmtBtns .fmtI{font-family:Georgia,serif;font-style:italic}
 @media(max-width:520px){
   .segRow{grid-template-columns:68px minmax(0,1fr)}
-  .blockDimRow{grid-template-columns:88px minmax(0,1fr)}
   .fontRow{grid-template-columns:48px minmax(0,1fr)}
   .fontSeg{grid-template-columns:minmax(0,1fr) 58px 52px}
   .numCtl .tag{width:30px}
@@ -1165,7 +1109,6 @@ html[data-theme="dark"] #tip{background:#0d1117;border:1px solid #30363d}
 /* IC image + pin header/socket config */
 #imageCfg h3{margin:10px 0 6px}
 #imgFitSeg button.on{background:#111;color:#fff}
-.imgChecks{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:6px 0}
 #imgNote:empty{display:none}
 [data-anchor]{cursor:move}
 
@@ -1227,7 +1170,6 @@ html[data-theme="dark"] #tip{background:#0d1117;border:1px solid #30363d}
    custom preview is one 80x22 block. */
 .popSetMenu{width:348px;max-width:94vw;display:grid;grid-template-columns:repeat(4,80px);gap:4px;padding:8px}
 .popSetMenu[hidden]{display:none}
-.popSetCount{grid-column:1/-1;color:var(--muted);font-size:11px;padding:0 2px}
 .popSet{overflow:hidden;display:inline-flex;align-items:center;justify-content:center}
 .popSet.on{box-shadow:inset 0 0 0 2px var(--ink)}
 /* Unified library grid: chips sit in even-highlight boxes on the
@@ -1408,11 +1350,6 @@ html[data-theme="dark"] #tip{background:#0d1117;border:1px solid #30363d}
 .imgMoveWrap{display:flex;align-items:flex-end;gap:8px;min-width:0}
 .imgMoveWrap .customWrap{flex:1;min-width:0}
 .imgMoveWrap #imgCentreBtn{flex:none}
-.imgBtnRow{display:flex;gap:8px;margin:6px 0 0 68px}
-.imgAlign{border-radius:6px;padding:8px 10px;font-size:12.5px;line-height:1.6;
-  background:#f1f8e9;border:1px solid #aed581;margin-top:8px;color:#263238}
-.imgAlign.bad{background:#fdecea;border-color:#ef9a9a}
-.imgAlign[hidden]{display:none}
 #shareImg{margin-top:10px}
 /* The Share message bar + status line follow the shared max control
    size, like the section's grid, meter and field (prototype measured

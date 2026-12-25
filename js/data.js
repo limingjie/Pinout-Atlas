@@ -232,4 +232,3 @@ export function blankPart(pkgId) {
 // state: blankPart("SOP-16") — unnamed, no functions, default sets.
 // First load lands on the LM358 library part instead (see app.js init);
 // the retired embedded EXAMPLE state is gone (2026-12-23 library plan).
-export const pinFns = pin => (pin.rows || []).flat().filter(b => !b.spacer);
