@@ -3137,7 +3137,7 @@ await test("audit B4: SVG upload preserves validated gradients + CSS, warns abou
     image.includes('dropped.add("effects")'),
     "every dropped construct is recorded in a category");
   assert(image.includes("return { clean: new XMLSerializer().serializeToString(root),") &&
-    image.includes("const { clean, dropped } = sanitizeSvg(await file.text());"),
+    image.includes("const { clean, dropped } = sanitizeSvg(text);"),
     "sanitizeSvg returns the dropped list beside the cleaned SVG");
   assert(image.includes("svgUploadWarn = dropped.length ? svgWarnText(dropped) : \"\";") &&
     image.includes("could not be kept") &&
@@ -3151,9 +3151,12 @@ await test("audit B4: SVG upload preserves validated gradients + CSS, warns abou
   assert(!image.includes('setAttribute("style"') &&
     image.includes('a.name === "class" || a.name === "id" || a.name === "style"'),
     "class/id/style attributes are always removed, never copied");
-  assert(format.includes("const svgRefs = svg.replace(/url") &&
-    format.includes("javascript:/i.test(svgRefs)"),
-    "canonicalizeState allows only same-document url(#id) paint references; href/external url()/script stay rejected");
+  assert(format.includes("checkSvgSafety(svg)") &&
+    !format.includes("const svgRefs = svg.replace(/url"),
+    "canonicalizeState gates stored SVGs through the shared svgsafe checker (the byte-regex deny-list is retired)");
+  assert(image.includes("const dangers = svgDanger(text);") &&
+    image.includes("checkSvgSafety(clean)"),
+    "the upload door rejects dangerous input via svgDanger and asserts its cleaned output passes the same checker");
   // Behaviour at the format gate: a preserved-gradient SVG
   // round-trips; hostile references still throw.
   const lm = byPart("LM358");

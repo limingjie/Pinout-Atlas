@@ -1,6 +1,7 @@
 // Image section: overlay controls, upload + SVG sanitize
 // (repo-structure Phase 2, split from app.js).
 import { FONT_NAME_RE, stepNumText, svgViewBoxSize } from "../format.js";
+import { SVG_TAGS, SVG_ATTRS, SVG_GRAD_ATTRS, svgNum, svgLen, svgColor, svgOpacity, svgPaint, svgDanger, checkSvgSafety } from "../svgsafe.js";
 import { $, bindNumField, render, showError, state, syncCtl } from "../app.js";
 
 export function syncImgFields(isImg) {
@@ -164,7 +165,14 @@ export function svgNaturalDims(text) {
      (the CSS text is parsed, never copied).
    Still dropped, and warned about: clips, masks, filters,
    patterns, markers, <use>/<image>/foreignObject, animations,
-   and any declaration or reference that does not validate. */
+   and any declaration or reference that does not validate.
+   SVG safety unification (2026-12-25): ONE rule for both doors,
+   in js/svgsafe.js — input carrying active content (a script,
+   an event handler, an external reference, …) is REJECTED by
+   the upload handler before this sanitizer runs, with the
+   construct named; only the benign class above is cleaned.
+   Stored bytes must satisfy checkSvgSafety, the same checker
+   the JSON import gate applies. */
 let svgUploadWarn = "";
 const SVG_DROP_LABELS = { styles: "CSS styles", gradients: "some gradients",
   effects: "clips, masks, filters, patterns or reused artwork" };
@@ -175,19 +183,11 @@ const svgWarnText = cats => {
     ? list.slice(0, -1).join(", ") + " and " + list[list.length - 1] : list[0];
   return `Some parts of this SVG could not be kept (${joined}) and were removed, so it may look different from the original file.`;
 };
-const SVG_TAGS = new Set(["svg","g","path","circle","rect","line","polyline","polygon","ellipse","text","tspan"]);
-const SVG_ATTRS = /^(d|x|y|x1|y1|x2|y2|cx|cy|r|rx|ry|width|height|viewBox|fill|stroke|stroke-width|stroke-linecap|stroke-linejoin|stroke-dasharray|stroke-dashoffset|stroke-miterlimit|fill-opacity|stroke-opacity|fill-rule|clip-rule|opacity|transform|font-family|font-size|font-weight|font-style|text-anchor|letter-spacing|color|display|visibility|points)$/;
+// The allow-list vocabulary (SVG_TAGS / SVG_ATTRS / the value
+// validators / SVG_GRAD_ATTRS) lives in js/svgsafe.js, shared
+// with the JSON import gate, so the sanitizer that produces
+// stored SVGs and the checker that admits them cannot drift.
 const SVG_DROPPED_TAGS = new Set(["clipPath","mask","pattern","filter","image","use","marker","symbol","foreignObject","textPath","tref","animate","animateTransform","animateColor","set","switch","a"]);
-const svgNum = v => /^-?(?:\d+\.?\d*|\.\d+)$/.test(v);
-const svgLen = v => svgNum(v)
-  || /^-?(?:\d+\.?\d*|\.\d+)(?:px|pt|pc|mm|cm|in|em|ex|%)$/.test(v);
-const svgColor = v => /^(?:none|currentColor)$/i.test(v)
-  || /^#(?:[0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})$/i.test(v)
-  || /^rgba?\(\s*\d{1,3}\s*,\s*\d{1,3}\s*,\s*\d{1,3}\s*(?:,\s*(?:0|1|0?\.\d+)\s*)?\)$/i.test(v)
-  || /^[a-z]+$/i.test(v);
-const svgOpacity = v => svgNum(v) && +v >= 0 && +v <= 1 ? v
-  : /^\d+\.?\d*%$/.test(v) ? String(+v.slice(0, -1) / 100) : null;
-const svgPaint = v => (svgColor(v) || /^url\(#[-\w.]+\)$/i.test(v)) ? v : null;
 /* One declaration block -> validated [attribute, value] pairs,
    or null when any declaration cannot be converted (the caller
    then keeps the element's plain attributes and marks CSS
@@ -268,16 +268,6 @@ function svgClassRules(css, dropped) {
     dropped.add("styles");
   return rules;
 }
-const SVG_GRAD_ATTRS = {
-  x1: v => svgLen(v) ? v : null, y1: v => svgLen(v) ? v : null,
-  x2: v => svgLen(v) ? v : null, y2: v => svgLen(v) ? v : null,
-  cx: v => svgLen(v) ? v : null, cy: v => svgLen(v) ? v : null,
-  r: v => svgLen(v) ? v : null, fx: v => svgLen(v) ? v : null,
-  fy: v => svgLen(v) ? v : null,
-  gradientUnits: v => /^(userSpaceOnUse|objectBoundingBox)$/.test(v) ? v : null,
-  spreadMethod: v => /^(pad|reflect|repeat)$/.test(v) ? v : null,
-  gradientTransform: v => !/url\s*\(|javascript:/i.test(v) ? v : null,
-};
 /* One gradient's own stops, cleaned in place and read back as
    plain records (offset / stop-color / stop-opacity, the last
    two also read from validated style declarations). */
@@ -445,6 +435,8 @@ function sanitizeSvg(text) {
       if (tag === "linearGradient" || tag === "radialGradient")
         continue; // already cleaned by svgGradients
       if (tag === "defs") {
+        cleanAttrs(child); // a <defs> carrying handlers/attrs of
+        // its own must not slip them past the walk (svgsafe)
         walk(child);
         if (!child.children.length) child.remove();
         continue;
@@ -479,9 +471,27 @@ $("imgFile").addEventListener("change", async e => {
   try {
     let data, dims = {};
     if (/svg/.test(file.type) || /\.svg$/i.test(file.name)) {
-      const { clean, dropped } = sanitizeSvg(await file.text());
+      const text = await file.text();
+      // Tier 1 (Mingjie 2026-12-25): active content is REJECTED,
+      // never silently cleaned — the message names what was
+      // found. Tier 2 (benign unsupported artwork) is still
+      // cleaned by sanitizeSvg with the warning below.
+      const dangers = svgDanger(text);
+      if (dangers.length)
+        throw new Error(`This SVG contains ${dangers[0]} and can't be used. Remove the active content and try again.`);
+      const { clean, dropped } = sanitizeSvg(text);
+      // Fail closed if the rebuild ever emits bytes the shared
+      // checker would refuse at the import door.
+      const chk = checkSvgSafety(clean);
+      if (!chk.ok)
+        throw new Error(`This SVG could not be cleaned into a safe form (it contains ${chk.reasons[0]}).`);
       svgUploadWarn = dropped.length ? svgWarnText(dropped) : "";
       data = "data:image/svg+xml," + encodeURIComponent(clean);
+      // The import door caps image.data at ~3 MB; the same cap
+      // here keeps an upload from loading fine and then failing
+      // on its next save/import round-trip.
+      if (data.length > 3000000)
+        throw new Error("This SVG is too large (max ~3 MB data URI); downscale the image.");
       dims = svgNaturalDims(clean);
     } else {
       svgUploadWarn = "";

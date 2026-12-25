@@ -269,7 +269,13 @@ Rules:
   link carries the config only and the chart simply shows no
   image (there is no "image missing" placeholder or error).
   SVG must be sanitized (whitelist, no
-  script/metadata/handlers/href).
+  script/metadata/handlers/href) — one rule at both doors
+  (`js/svgsafe.js`): an upload carrying active content (script,
+  event handlers, external references) is rejected with the
+  construct named, while benign unsupported artwork is removed
+  with a warning; imported bytes must already be in the
+  sanitizer's output language, in the plain URI-encoded form
+  (no base64/charset wrapping).
 - Pin `gap` (optional): `{rows, mm}` — a gap BEFORE this pin in the
   standard two-sided arrangement: whole rows (one row = one pair
   pitch) plus an mm trim, cumulative down its side only; sides are

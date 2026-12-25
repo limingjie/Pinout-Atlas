@@ -9,6 +9,8 @@
 import { PACKAGES, DEFAULT_SETS, DEFAULT_SET_COLORS, fallbackSet, LEAD_COLORS, PKG_COLORS, MARKING_COLORS, pkgById, epOf, pkgPinCount, pinHasContent } from "./data.js";
 import { SIDE_KEYS, pitchMmOf, gapKFor, defaultRightOrder, ratioCapable } from "./model.js";
 import { THEMES } from "./themes.js";
+import { checkSvgSafety, FONT_NAME_RE } from "./svgsafe.js";
+export { FONT_NAME_RE };
 
 // subtitleGap appended (wire order in codec spacing6 is the first six;
 // subtitleGap rides in the style extension slot). titleGap is the gap
@@ -223,7 +225,6 @@ export const FONT_KEYS = ["title", "subtitle", "block", "spec", "silk"];
 // canonicalizeState rejects anything else; render.js additionally
 // esc()s the family it emits (defence in depth for names that reach
 // the renderer without canonicalizing, e.g. a live editor edit).
-export const FONT_NAME_RE = /^(?=.{1,100}$)[\p{L}\p{N}][\p{L}\p{N} .+&()'’_-]*$/u;
 export const VIEW_VALUES = ["full", "no-remap"];
 export const META_KEYS = ["author", "source", "license", "notes"];
 const BADGE_CAT = { IO: "GPIO", A: "ADC", "5V": "Power", P: "Power", G: "Ground" };
@@ -558,16 +559,29 @@ export function canonicalizeState(input) {
         errs.push('"image.data" must be a PNG/JPEG/WebP/SVG data URI.');
       if (data.length > 3000000) errs.push('"image.data" is too large (max ~3 MB data URI); downscale the image.');
       if (data.startsWith("data:image/svg+xml")) {
-        let svg = "";
-        try { svg = decodeURIComponent(data.slice(data.indexOf(",") + 1)); } catch { errs.push('"image.data" SVG is not valid URI encoding.'); }
-        // Internal paint references url(#id) are allowed (audit
-        // B4: the upload sanitizer preserves gradients referenced
-        // that way; a fragment reference is same-document only
-        // and cannot load or run anything). Every other url(),
-        // any href, handlers and scripts stay rejected.
-        const svgRefs = svg.replace(/url\(\s*#[-\w.]+\s*\)/gi, "");
-        if (/<script|<metadata|\son\w+\s*=|href\s*=|url\s*\(|javascript:/i.test(svgRefs))
-          errs.push('"image.data" SVG must be sanitized (no script/metadata/handlers/href).');
+        // ONE shared SVG rule for both doors (js/svgsafe.js,
+        // Mingjie 2026-12-25: reject dangerous, clean+warn benign
+        // at upload): stored bytes must already be in the upload
+        // sanitizer's output language, in the one canonical
+        // encoding the sanitizer produces. The old byte-regex
+        // deny-list is retired — it let a base64-wrapped scripted
+        // SVG, raw <style>, <foreignObject> and DOCTYPE/ENTITY
+        // through untouched, and rejected visible <text> that
+        // merely contained the words "href=" (the checker treats
+        // character data as data). Internal paint references
+        // url(#id) to a gradient present in the same document
+        // stay allowed (audit B4).
+        if (!data.startsWith("data:image/svg+xml,"))
+          errs.push('"image.data" SVG must be sanitized (stored in the plain URI-encoded form, not base64/charset).');
+        else {
+          let svg = "";
+          try { svg = decodeURIComponent(data.slice(data.indexOf(",") + 1)); } catch { errs.push('"image.data" SVG is not valid URI encoding.'); }
+          if (svg) {
+            const chk = checkSvgSafety(svg);
+            if (!chk.ok)
+              errs.push(`"image.data" SVG must be sanitized (it contains ${chk.reasons[0]}).`);
+          }
+        }
       }
       const inum = (v, def, lo, hi) => typeof v === "number" && Number.isFinite(v)
         ? Math.min(hi, Math.max(lo, v)) : def;

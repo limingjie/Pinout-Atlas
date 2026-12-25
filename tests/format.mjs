@@ -1034,3 +1034,65 @@ await test("bundle: Show Badges — default on, JSON + codec slot 28 (written on
   assert.throws(() => unpack(damaged), /show badges/,
     "a damaged slot 28 value is rejected");
 });
+
+await test("SVG safety unification: one svgsafe rule at the import gate (2026-12-25)", async () => {
+  // Mingjie's ruling: reject dangerous, clean+warn benign (the
+  // cleaning half is the upload door's, pinned in editor.mjs).
+  // The gate is no longer a byte-regex deny-list: stored bytes
+  // must be in the sanitizer's output language, checked by the
+  // shared pure checker in js/svgsafe.js. Every case below that
+  // is ACCEPTED by the pre-fix gate (raw <style>, <foreignObject>,
+  // <animate>, DOCTYPE/ENTITY, non-SVG bytes, and a scripted SVG
+  // wrapped in base64) must now throw; the false positive (visible
+  // <text> wording) must now pass.
+  const { checkSvgSafety, svgDanger } = await import("../js/svgsafe.js");
+  const lm = byPart("LM358");
+  const uri = s => "data:image/svg+xml," + encodeURIComponent(s);
+  const gate = data => () => canonicalizeState({ ...structuredClone(lm),
+    image: { mode: "overlay", data } });
+  const good = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><rect width="10" height="10" fill="#f00"/></svg>';
+  assert.equal(canonicalizeState({ ...structuredClone(lm),
+    image: { mode: "overlay", data: uri(good) } }).image.data, uri(good),
+    "a plain clean SVG passes the gate unchanged");
+  assert.throws(gate(uri('<svg><script>alert(1)</script></svg>')),
+    /sanitized.*<script>/, "a scripted SVG is rejected, naming the script");
+  assert.throws(gate(uri('<svg onload="alert(1)"><rect width="1" height="1"/></svg>')),
+    /sanitized.*event-handler/, "an onload handler is rejected, naming the handler");
+  assert.throws(gate(uri('<svg><foreignObject width="10"><body>x</body></foreignObject></svg>')),
+    /sanitized/, "a foreignObject SVG is rejected (accepted pre-fix)");
+  assert.throws(gate(uri('<svg><style>.a{fill:red}</style><rect width="1" height="1"/></svg>')),
+    /sanitized.*<style>/, "a raw <style> element is rejected (accepted pre-fix)");
+  assert.throws(gate(uri('<svg><rect width="1" height="1"><animate attributeName="x" values="0;1"/></rect></svg>')),
+    /sanitized/, "a SMIL <animate> element is rejected (accepted pre-fix)");
+  assert.throws(gate(uri('<!DOCTYPE svg [<!ENTITY x "y">]><svg><rect width="1" height="1"/></svg>')),
+    /sanitized.*DOCTYPE/, "a DOCTYPE/ENTITY SVG is rejected (accepted pre-fix)");
+  assert.throws(gate(uri('<html><body>hi</body></html>')),
+    /sanitized/, "bytes that are not an SVG document are rejected (accepted pre-fix)");
+  // The verified hole: a base64-wrapped scripted SVG sailed
+  // through the old gate (the regex only ever saw base64).
+  const b64 = "data:image/svg+xml;base64,"
+    + Buffer.from('<svg><script>alert(1)</script></svg>').toString("base64");
+  assert.throws(gate(b64), /sanitized.*plain URI-encoded/,
+    "a base64-wrapped scripted SVG is rejected (passed the old gate entirely)");
+  const charset = "data:image/svg+xml;charset=utf-8,"
+    + encodeURIComponent('<svg><script>alert(1)</script></svg>');
+  assert.throws(gate(charset), /sanitized.*plain URI-encoded/,
+    "a charset-wrapped scripted SVG is rejected");
+  // Character data is data: visible words are not markup.
+  const words = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><text x="1" y="2">href= and javascript: notes</text></svg>';
+  assert.equal(canonicalizeState({ ...structuredClone(lm),
+    image: { mode: "overlay", data: uri(words) } }).image.data, uri(words),
+    "a <text> whose visible words read href=/javascript: passes (rejected pre-fix)");
+  // The shared checkers themselves, door-independent.
+  assert.equal(checkSvgSafety(good).ok, true, "checker accepts a clean SVG");
+  assert.equal(svgDanger('<svg><script>x</script></svg>')[0], "a <script> element",
+    "danger scan names a script");
+  assert.equal(svgDanger('<svg><a href="https://evil.example/x"><rect width="1" height="1"/></a></svg>').length, 1,
+    "danger scan names an external href");
+  assert.deepEqual(svgDanger('<svg><metadata>cruft</metadata><rect width="1" height="1"/></svg>'), [],
+    "danger scan leaves benign cruft (metadata) to clean+warn");
+  assert.deepEqual(svgDanger('<svg><style>.a{fill:#f00}</style><rect class="a" width="1" height="1"/></svg>'), [],
+    "danger scan leaves convertible CSS to clean+warn");
+  assert.equal(svgDanger('<svg><style>@import "https://evil.example/x.css";</style></svg>').length, 1,
+    "danger scan names a <style> @import");
+});
