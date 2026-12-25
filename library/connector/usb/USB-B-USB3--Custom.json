@@ -42,7 +42,7 @@
   },
   "marking": [],
   "logo": "",
-  "spec": "USB 3.0 Type-B receptacle, mating face. 9 contacts + shell (Pin 0): SuperSpeed row (5-9) on top, USB 2.0 block (1-4) below in two columns (left: 2, 3; right: 1, 4). Drawing: Matthew Wynn, CC BY-SA 4.0, via Wikimedia Commons.",
+  "spec": "USB 3.0 Type-B receptacle, mating face.\n9 contacts + shell (Pin 0): SuperSpeed row (5-9) on top,\nUSB 2.0 block (1-4) below in two columns (left: 2, 3; right: 1, 4).\nDrawing: Matthew Wynn, CC BY-SA 4.0, via Wikimedia Commons.",
   "view": "full",
   "ep": true,
   "display": {

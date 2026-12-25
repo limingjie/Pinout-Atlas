@@ -18,7 +18,7 @@
     "CD4021"
   ],
   "logo": "",
-  "spec": "8-bit static shift register / Parallel-in serial-out / 3-18V",
+  "spec": "8-bit static shift register\nParallel-in serial-out / 3-18V",
   "view": "full",
   "ep": false,
   "display": {

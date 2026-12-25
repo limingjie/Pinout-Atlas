@@ -18,7 +18,7 @@
     "ULN2003A"
   ],
   "logo": "",
-  "spec": "7-channel Darlington sink driver / 500mA per channel / Freewheeling diodes",
+  "spec": "7-channel Darlington sink driver\n500mA per channel / Freewheeling diodes",
   "view": "full",
   "ep": false,
   "display": {

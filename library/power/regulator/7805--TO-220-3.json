@@ -18,7 +18,7 @@
     "7805"
   ],
   "logo": "",
-  "spec": "Fixed 5V / 1.5A linear regulator / Tab = GND",
+  "spec": "Fixed 5V\n1.5A linear regulator / Tab = GND",
   "view": "full",
   "ep": false,
   "display": {

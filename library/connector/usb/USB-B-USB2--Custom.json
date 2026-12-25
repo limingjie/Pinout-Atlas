@@ -36,7 +36,7 @@
   },
   "marking": [],
   "logo": "",
-  "spec": "USB 2.0 Type-B receptacle, mating face. 4 contacts in a 2x2 grid + shell (Pin 0); bands follow the columns (left: 2, 3; right: 1, 4). Drawing: Matthew Wynn, CC BY-SA 4.0, via Wikimedia Commons.",
+  "spec": "USB 2.0 Type-B receptacle, mating face.\n4 contacts in a 2x2 grid + shell (Pin 0);\nbands follow the columns (left: 2, 3; right: 1, 4).\nDrawing: Matthew Wynn, CC BY-SA 4.0, via Wikimedia Commons.",
   "view": "full",
   "ep": true,
   "display": {

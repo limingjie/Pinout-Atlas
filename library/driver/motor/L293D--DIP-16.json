@@ -18,7 +18,7 @@
     "L293D"
   ],
   "logo": "",
-  "spec": "Quadruple half-H driver / 600mA per channel / Internal clamp diodes",
+  "spec": "Quadruple half-H driver\n600mA per channel / Internal clamp diodes",
   "view": "full",
   "ep": false,
   "display": {

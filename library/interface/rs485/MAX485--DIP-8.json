@@ -18,7 +18,7 @@
     "MAX485"
   ],
   "logo": "",
-  "spec": "Low-power RS-485/RS-422 transceiver / 2.5Mbps / Single 5V supply",
+  "spec": "Low-power RS-485/RS-422 transceiver\n2.5Mbps / Single 5V supply",
   "view": "full",
   "ep": false,
   "display": {

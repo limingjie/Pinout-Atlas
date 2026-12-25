@@ -250,7 +250,7 @@
     "category": "power",
     "url": "library/power/regulator/7805--TO-220-3.json",
     "page": "part/7805/",
-    "spec": "Fixed 5V / 1.5A linear regulator / Tab = GND"
+    "spec": "Fixed 5V\n1.5A linear regulator / Tab = GND"
   },
   {
     "part": "ADS1115",
@@ -272,7 +272,7 @@
     "category": "power",
     "url": "library/power/regulator/AMS1117--SOT-223.json",
     "page": "part/AMS1117/",
-    "spec": "1A low-dropout regulator / Fixed + adjustable versions / Tab = VOUT"
+    "spec": "1A low-dropout regulator\nFixed + adjustable versions / Tab = VOUT"
   },
   {
     "part": "Arduino Uno",
@@ -382,7 +382,7 @@
     "category": "logic",
     "url": "library/logic/cd4000/CD4021--DIP-16.json",
     "page": "part/CD4021/",
-    "spec": "8-bit static shift register / Parallel-in serial-out / 3-18V"
+    "spec": "8-bit static shift register\nParallel-in serial-out / 3-18V"
   },
   {
     "part": "CD4027",
@@ -525,7 +525,7 @@
     "category": "logic",
     "url": "library/logic/cd4000/CD4094--DIP-16.json",
     "page": "part/CD4094/",
-    "spec": "8-bit shift-and-store register / 3-state outputs / 3-18V"
+    "spec": "8-bit shift-and-store register\n3-state outputs / 3-18V"
   },
   {
     "part": "CD4511",
@@ -591,7 +591,7 @@
     "category": "interface",
     "url": "library/interface/usb-uart/CH340C--SOP-16.json",
     "page": "part/CH340C/",
-    "spec": "USB to serial UART / Full modem signals / Built-in clock, no crystal"
+    "spec": "USB to serial UART\nFull modem signals / Built-in clock, no crystal"
   },
   {
     "part": "CH340G",
@@ -602,7 +602,7 @@
     "category": "interface",
     "url": "library/interface/usb-uart/CH340G--SOP-16.json",
     "page": "part/CH340G/",
-    "spec": "USB to serial UART / Full modem signals / External crystal"
+    "spec": "USB to serial UART\nFull modem signals / External crystal"
   },
   {
     "part": "CH552/4E",
@@ -701,7 +701,7 @@
     "category": "analog",
     "url": "library/analog/sense/INA219--SOT-23-8.json",
     "page": "part/INA219/",
-    "spec": "Bidirectional current/power monitor / I²C / High-side sensing"
+    "spec": "Bidirectional current/power monitor\nI²C / High-side sensing"
   },
   {
     "part": "L293D",
@@ -712,7 +712,7 @@
     "category": "driver",
     "url": "library/driver/motor/L293D--DIP-16.json",
     "page": "part/L293D/",
-    "spec": "Quadruple half-H driver / 600mA per channel / Internal clamp diodes"
+    "spec": "Quadruple half-H driver\n600mA per channel / Internal clamp diodes"
   },
   {
     "part": "LM317",
@@ -723,7 +723,7 @@
     "category": "power",
     "url": "library/power/regulator/LM317--TO-220-3.json",
     "page": "part/LM317/",
-    "spec": "Adjustable 1.25-37V / 1.5A linear regulator / Tab = OUTPUT"
+    "spec": "Adjustable 1.25-37V\n1.5A linear regulator / Tab = OUTPUT"
   },
   {
     "part": "LM324",
@@ -800,7 +800,7 @@
     "category": "interface",
     "url": "library/interface/rs232/MAX232--DIP-16.json",
     "page": "part/MAX232/",
-    "spec": "Dual RS-232 driver/receiver / Single 5V supply / Charge-pump caps"
+    "spec": "Dual RS-232 driver/receiver\nSingle 5V supply / Charge-pump caps"
   },
   {
     "part": "MAX485",
@@ -811,7 +811,7 @@
     "category": "interface",
     "url": "library/interface/rs485/MAX485--DIP-8.json",
     "page": "part/MAX485/",
-    "spec": "Low-power RS-485/RS-422 transceiver / 2.5Mbps / Single 5V supply"
+    "spec": "Low-power RS-485/RS-422 transceiver\n2.5Mbps / Single 5V supply"
   },
   {
     "part": "MAX7219",
@@ -822,7 +822,7 @@
     "category": "driver",
     "url": "library/driver/display/MAX7219--DIP-24N.json",
     "page": "part/MAX7219/",
-    "spec": "8-digit LED display driver / SPI interface / 7-segment + matrix"
+    "spec": "8-digit LED display driver\nSPI interface / 7-segment + matrix"
   },
   {
     "part": "NE555",
@@ -844,7 +844,7 @@
     "category": "interface",
     "url": "library/interface/optocoupler/PC817--DIP-4.json",
     "page": "part/PC817/",
-    "spec": "Single-channel photocoupler / 5kV isolation / Phototransistor output"
+    "spec": "Single-channel photocoupler\n5kV isolation / Phototransistor output"
   },
   {
     "part": "PCF8574",
@@ -855,7 +855,7 @@
     "category": "interface",
     "url": "library/interface/i2c/PCF8574--DIP-16.json",
     "page": "part/PCF8574/",
-    "spec": "8-bit I²C I/O expander / Interrupt output / 3 address pins"
+    "spec": "8-bit I²C I/O expander\nInterrupt output / 3 address pins"
   },
   {
     "part": "PIC16F84A",
@@ -866,7 +866,7 @@
     "category": "mcu",
     "url": "library/mcu/pic16/PIC16F84A--DIP-18.json",
     "page": "part/PIC16F84A/",
-    "spec": "8-bit PIC / 1K words Flash / 68B RAM / 64B EEPROM / 13 I/O / 4-5.5V"
+    "spec": "8-bit PIC / 1K words Flash / 68B RAM\n64B EEPROM / 13 I/O / 4-5.5V"
   },
   {
     "part": "Raspberry Pi GPIO",
@@ -910,7 +910,7 @@
     "category": "analog",
     "url": "library/analog/opamp/TL072--DIP-8.json",
     "page": "part/TL072/",
-    "spec": "Dual JFET-input operational amplifier / ±5-±15V / DIP-8"
+    "spec": "Dual JFET-input operational amplifier\n±5-±15V / DIP-8"
   },
   {
     "part": "TL431",
@@ -921,7 +921,7 @@
     "category": "power",
     "url": "library/power/reference/TL431--TO-92-3.json",
     "page": "part/TL431/",
-    "spec": "Precision programmable shunt reference / 2.5V / 1-100mA"
+    "spec": "Precision programmable shunt reference\n2.5V / 1-100mA"
   },
   {
     "part": "ULN2003A",
@@ -932,7 +932,7 @@
     "category": "driver",
     "url": "library/driver/darlington/ULN2003A--DIP-16.json",
     "page": "part/ULN2003A/",
-    "spec": "7-channel Darlington sink driver / 500mA per channel / Freewheeling diodes"
+    "spec": "7-channel Darlington sink driver\n500mA per channel / Freewheeling diodes"
   },
   {
     "part": "USB Micro-B Receptacle (USB 2.0)",
@@ -943,7 +943,7 @@
     "category": "connector",
     "url": "library/connector/usb/Micro-B-USB2--Custom.json",
     "page": "part/USB-Micro-B-Receptacle-USB-2-0/",
-    "spec": "USB 2.0 Micro-B receptacle, mating face. 5 contacts + shell (Pin 0), numbered top to bottom as drawn (5 at the top); pin 4 is the ID pin. Drawing: Matthew Wynn, CC BY-SA 4.0, via Wikimedia Commons."
+    "spec": "USB 2.0 Micro-B receptacle, mating face.\n5 contacts + shell (Pin 0), numbered top to bottom as drawn (5 at the top);\npin 4 is the ID pin.\nDrawing: Matthew Wynn, CC BY-SA 4.0, via Wikimedia Commons."
   },
   {
     "part": "USB Micro-B Receptacle (USB 3.0)",
@@ -954,7 +954,7 @@
     "category": "connector",
     "url": "library/connector/usb/Micro-B-USB3--Custom.json",
     "page": "part/USB-Micro-B-Receptacle-USB-3-0/",
-    "spec": "USB 3.0 Micro-B receptacle, mating face. 10 contacts + shell (Pin 0) in one band: SuperSpeed section (6-10) at the left as drawn, USB 2.0 section (1-5) at the right, separated by a gap row. Drawing: Matthew Wynn, CC BY-SA 4.0, via Wikimedia Commons."
+    "spec": "USB 3.0 Micro-B receptacle, mating face.\n10 contacts + shell (Pin 0) in one band: SuperSpeed section (6-10) at the left as drawn,\nUSB 2.0 section (1-5) at the right, separated by a gap row.\nDrawing: Matthew Wynn, CC BY-SA 4.0, via Wikimedia Commons."
   },
   {
     "part": "USB Mini-B Receptacle (USB 2.0)",
@@ -965,7 +965,7 @@
     "category": "connector",
     "url": "library/connector/usb/Mini-B--Custom.json",
     "page": "part/USB-Mini-B-Receptacle-USB-2-0/",
-    "spec": "USB 2.0 Mini-B receptacle, mating face. 5 contacts + shell (Pin 0); pin 4 is the ID pin. Drawing: Matthew Wynn, CC BY-SA 4.0, via Wikimedia Commons."
+    "spec": "USB 2.0 Mini-B receptacle, mating face.\n5 contacts + shell (Pin 0); pin 4 is the ID pin.\nDrawing: Matthew Wynn, CC BY-SA 4.0, via Wikimedia Commons."
   },
   {
     "part": "USB Type-A Receptacle (USB 2.0)",
@@ -976,7 +976,7 @@
     "category": "connector",
     "url": "library/connector/usb/USB-A-USB2--Custom.json",
     "page": "part/USB-Type-A-Receptacle-USB-2-0/",
-    "spec": "USB 2.0 Type-A receptacle, mating face. 4 contacts + shell (Pin 0). Drawing: Matthew Wynn, CC BY-SA 4.0, via Wikimedia Commons."
+    "spec": "USB 2.0 Type-A receptacle, mating face.\n4 contacts + shell (Pin 0).\nDrawing: Matthew Wynn, CC BY-SA 4.0, via Wikimedia Commons."
   },
   {
     "part": "USB Type-A Receptacle (USB 3.0)",
@@ -987,7 +987,7 @@
     "category": "connector",
     "url": "library/connector/usb/USB-A-USB3--Custom.json",
     "page": "part/USB-Type-A-Receptacle-USB-3-0/",
-    "spec": "USB 3.0 Type-A receptacle, mating face. 9 contacts + shell (Pin 0): USB 2.0 row (1-4) below, SuperSpeed row (5-9) above; TX/RX named from the host perspective per the USB 3.1 legacy connector spec (StdA_SSTX on 8/9, StdA_SSRX on 5/6). Drawing: Matthew Wynn, CC BY-SA 4.0, via Wikimedia Commons."
+    "spec": "USB 3.0 Type-A receptacle, mating face.\n9 contacts + shell (Pin 0): USB 2.0 row (1-4) below, SuperSpeed row (5-9) above;\nTX/RX named from the host perspective per the USB 3.1 legacy connector spec\n(StdA_SSTX on 8/9, StdA_SSRX on 5/6).\nDrawing: Matthew Wynn, CC BY-SA 4.0, via Wikimedia Commons."
   },
   {
     "part": "USB Type-B Receptacle (USB 2.0)",
@@ -998,7 +998,7 @@
     "category": "connector",
     "url": "library/connector/usb/USB-B-USB2--Custom.json",
     "page": "part/USB-Type-B-Receptacle-USB-2-0/",
-    "spec": "USB 2.0 Type-B receptacle, mating face. 4 contacts in a 2x2 grid + shell (Pin 0); bands follow the columns (left: 2, 3; right: 1, 4). Drawing: Matthew Wynn, CC BY-SA 4.0, via Wikimedia Commons."
+    "spec": "USB 2.0 Type-B receptacle, mating face.\n4 contacts in a 2x2 grid + shell (Pin 0);\nbands follow the columns (left: 2, 3; right: 1, 4).\nDrawing: Matthew Wynn, CC BY-SA 4.0, via Wikimedia Commons."
   },
   {
     "part": "USB Type-B Receptacle (USB 3.0)",
@@ -1009,7 +1009,7 @@
     "category": "connector",
     "url": "library/connector/usb/USB-B-USB3--Custom.json",
     "page": "part/USB-Type-B-Receptacle-USB-3-0/",
-    "spec": "USB 3.0 Type-B receptacle, mating face. 9 contacts + shell (Pin 0): SuperSpeed row (5-9) on top, USB 2.0 block (1-4) below in two columns (left: 2, 3; right: 1, 4). Drawing: Matthew Wynn, CC BY-SA 4.0, via Wikimedia Commons."
+    "spec": "USB 3.0 Type-B receptacle, mating face.\n9 contacts + shell (Pin 0): SuperSpeed row (5-9) on top,\nUSB 2.0 block (1-4) below in two columns (left: 2, 3; right: 1, 4).\nDrawing: Matthew Wynn, CC BY-SA 4.0, via Wikimedia Commons."
   },
   {
     "part": "USB Type-C Receptacle (Full-Featured)",
@@ -1020,6 +1020,6 @@
     "category": "connector",
     "url": "library/connector/usb/USB-C--Custom.json",
     "page": "part/USB-Type-C-Receptacle-Full-Featured/",
-    "spec": "USB Type-C receptacle (Full-Featured), mating face. 24 contacts + shell (Pin 0): top band A1-A12 (pins 1-12), bottom band B12-B1 (pins 13-24); each pin's contact designator (A1, B12, ...) rides as its comment. Drawing: Matthew Wynn, CC BY-SA 4.0, via Wikimedia Commons."
+    "spec": "USB Type-C receptacle (Full-Featured), mating face.\n24 contacts + shell (Pin 0): top band A1-A12 (pins 1-12), bottom band B12-B1 (pins 13-24);\neach pin's contact designator (A1, B12, ...) rides as its comment.\nDrawing: Matthew Wynn, CC BY-SA 4.0, via Wikimedia Commons."
   }
 ]

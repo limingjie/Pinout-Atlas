@@ -18,7 +18,7 @@
     "CH340C"
   ],
   "logo": "",
-  "spec": "USB to serial UART / Full modem signals / Built-in clock, no crystal",
+  "spec": "USB to serial UART\nFull modem signals / Built-in clock, no crystal",
   "view": "full",
   "ep": false,
   "display": {

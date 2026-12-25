@@ -18,7 +18,7 @@
     "MAX232"
   ],
   "logo": "",
-  "spec": "Dual RS-232 driver/receiver / Single 5V supply / Charge-pump caps",
+  "spec": "Dual RS-232 driver/receiver\nSingle 5V supply / Charge-pump caps",
   "view": "full",
   "ep": false,
   "display": {

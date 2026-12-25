@@ -18,7 +18,7 @@
     "AMS1117"
   ],
   "logo": "",
-  "spec": "1A low-dropout regulator / Fixed + adjustable versions / Tab = VOUT",
+  "spec": "1A low-dropout regulator\nFixed + adjustable versions / Tab = VOUT",
   "view": "full",
   "ep": false,
   "display": {

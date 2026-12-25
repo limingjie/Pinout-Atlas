@@ -18,7 +18,7 @@
     "PIC16F84A"
   ],
   "logo": "",
-  "spec": "8-bit PIC / 1K words Flash / 68B RAM / 64B EEPROM / 13 I/O / 4-5.5V",
+  "spec": "8-bit PIC / 1K words Flash / 68B RAM\n64B EEPROM / 13 I/O / 4-5.5V",
   "view": "full",
   "ep": false,
   "display": {

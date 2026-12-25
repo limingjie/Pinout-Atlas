@@ -18,7 +18,7 @@
     "INA219"
   ],
   "logo": "",
-  "spec": "Bidirectional current/power monitor / I²C / High-side sensing",
+  "spec": "Bidirectional current/power monitor\nI²C / High-side sensing",
   "view": "full",
   "ep": false,
   "display": {

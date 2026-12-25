@@ -18,7 +18,7 @@
     "TL431"
   ],
   "logo": "",
-  "spec": "Precision programmable shunt reference / 2.5V / 1-100mA",
+  "spec": "Precision programmable shunt reference\n2.5V / 1-100mA",
   "view": "full",
   "ep": false,
   "display": {

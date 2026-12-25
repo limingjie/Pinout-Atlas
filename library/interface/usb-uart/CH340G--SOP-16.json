@@ -18,7 +18,7 @@
     "CH340G"
   ],
   "logo": "",
-  "spec": "USB to serial UART / Full modem signals / External crystal",
+  "spec": "USB to serial UART\nFull modem signals / External crystal",
   "view": "full",
   "ep": false,
   "display": {

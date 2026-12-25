@@ -18,7 +18,7 @@
     "PC817"
   ],
   "logo": "",
-  "spec": "Single-channel photocoupler / 5kV isolation / Phototransistor output",
+  "spec": "Single-channel photocoupler\n5kV isolation / Phototransistor output",
   "view": "full",
   "ep": false,
   "display": {

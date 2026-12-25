@@ -18,7 +18,7 @@
     "PCF8574"
   ],
   "logo": "",
-  "spec": "8-bit I²C I/O expander / Interrupt output / 3 address pins",
+  "spec": "8-bit I²C I/O expander\nInterrupt output / 3 address pins",
   "view": "full",
   "ep": false,
   "display": {

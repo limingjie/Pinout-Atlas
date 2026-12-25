@@ -18,7 +18,7 @@
     "LM317"
   ],
   "logo": "",
-  "spec": "Adjustable 1.25-37V / 1.5A linear regulator / Tab = OUTPUT",
+  "spec": "Adjustable 1.25-37V\n1.5A linear regulator / Tab = OUTPUT",
   "view": "full",
   "ep": false,
   "display": {

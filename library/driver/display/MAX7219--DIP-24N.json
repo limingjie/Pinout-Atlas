@@ -18,7 +18,7 @@
     "MAX7219"
   ],
   "logo": "",
-  "spec": "8-digit LED display driver / SPI interface / 7-segment + matrix",
+  "spec": "8-digit LED display driver\nSPI interface / 7-segment + matrix",
   "view": "full",
   "ep": false,
   "display": {

@@ -41,7 +41,7 @@
   },
   "marking": [],
   "logo": "",
-  "spec": "USB 3.0 Type-A receptacle, mating face. 9 contacts + shell (Pin 0): USB 2.0 row (1-4) below, SuperSpeed row (5-9) above; TX/RX named from the host perspective per the USB 3.1 legacy connector spec (StdA_SSTX on 8/9, StdA_SSRX on 5/6). Drawing: Matthew Wynn, CC BY-SA 4.0, via Wikimedia Commons.",
+  "spec": "USB 3.0 Type-A receptacle, mating face.\n9 contacts + shell (Pin 0): USB 2.0 row (1-4) below, SuperSpeed row (5-9) above;\nTX/RX named from the host perspective per the USB 3.1 legacy connector spec\n(StdA_SSTX on 8/9, StdA_SSRX on 5/6).\nDrawing: Matthew Wynn, CC BY-SA 4.0, via Wikimedia Commons.",
   "view": "full",
   "ep": true,
   "display": {

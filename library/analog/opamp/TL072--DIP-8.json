@@ -18,7 +18,7 @@
     "TL072"
   ],
   "logo": "",
-  "spec": "Dual JFET-input operational amplifier / ±5-±15V / DIP-8",
+  "spec": "Dual JFET-input operational amplifier\n±5-±15V / DIP-8",
   "view": "full",
   "ep": false,
   "display": {

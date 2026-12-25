@@ -18,7 +18,7 @@
     "CD4094"
   ],
   "logo": "",
-  "spec": "8-bit shift-and-store register / 3-state outputs / 3-18V",
+  "spec": "8-bit shift-and-store register\n3-state outputs / 3-18V",
   "view": "full",
   "ep": false,
   "display": {
