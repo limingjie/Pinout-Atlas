@@ -436,8 +436,19 @@
     "family": "atmega",
     "category": "mcu",
     "url": "library/mcu/atmega/ATmega328P--DIP-28.json",
-    "page": "part/ATmega328P/",
+    "page": "part/ATmega328P-DIP-28N/",
     "spec": "8-bit AVR / 32kB Flash / 2kB SRAM / 23 GPIO / ADC / USART / SPI / I²C / 2.7-5.5V"
+  },
+  {
+    "part": "ATmega328P",
+    "pkg": "QFN-28-4x4-045",
+    "layer": "Community",
+    "vendor": "microchip",
+    "family": "atmega",
+    "category": "mcu",
+    "url": "library/mcu/atmega/ATmega328P--QFN-28-4x4-045.json",
+    "page": "part/ATmega328P-QFN-28-4x4-045/",
+    "spec": "8-bit AVR / 32kB Flash / 2kB SRAM / 23 GPIO / ADC / USART / SPI / I²C / 2.7-5.5V / 28M1 VQFN-28"
   },
   {
     "part": "ATtiny85",
