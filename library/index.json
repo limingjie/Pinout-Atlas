@@ -132,6 +132,17 @@
     "spec": "3-to-8 line decoder / Demultiplexer / 2-6V"
   },
   {
+    "part": "74HC154",
+    "pkg": "DIP-24",
+    "layer": "Community",
+    "vendor": "generic",
+    "family": "74xx",
+    "category": "logic",
+    "url": "library/logic/74xx/74HC154--DIP-24.json",
+    "page": "part/74HC154/",
+    "spec": "4-line to 16-line decoder/demultiplexer / Active-low outputs / 2-6V"
+  },
+  {
     "part": "74HC157",
     "pkg": "DIP-16",
     "layer": "Community",
@@ -196,6 +207,17 @@
     "url": "library/logic/74xx/74HC273--DIP-20.json",
     "page": "part/74HC273/",
     "spec": "Octal D flip-flop / Clear / 2-6V"
+  },
+  {
+    "part": "74HC283",
+    "pkg": "DIP-16",
+    "layer": "Community",
+    "vendor": "generic",
+    "family": "74xx",
+    "category": "logic",
+    "url": "library/logic/74xx/74HC283--DIP-16.json",
+    "page": "part/74HC283/",
+    "spec": "4-bit binary full adder / Fast carry lookahead / 2-6V"
   },
   {
     "part": "74HC373",
@@ -308,6 +330,17 @@
     "spec": "8-bit 8051 / 8kB ISP Flash / 256B RAM / 32 I/O / 3 timers / 4-5.5V"
   },
   {
+    "part": "ATmega32U4",
+    "pkg": "TQFP-44",
+    "layer": "Community",
+    "vendor": "microchip",
+    "family": "atmega",
+    "category": "mcu",
+    "url": "library/mcu/atmega/ATmega32U4--TQFP-44.json",
+    "page": "part/ATmega32U4/",
+    "spec": "8-bit AVR / 32kB Flash / 2.5kB SRAM / USB / ADC / USART / SPI / I²C / 2.7-5.5V"
+  },
+  {
     "part": "ATmega328P",
     "pkg": "DIP-28N",
     "layer": "Community",
@@ -363,6 +396,17 @@
     "spec": "Dual D-type flip-flop / Set + Reset / 3-18V"
   },
   {
+    "part": "CD4015",
+    "pkg": "DIP-16",
+    "layer": "Community",
+    "vendor": "generic",
+    "family": "cd4000",
+    "category": "logic",
+    "url": "library/logic/cd4000/CD4015--DIP-16.json",
+    "page": "part/CD4015/",
+    "spec": "Dual 4-bit static shift register / Serial-in parallel-out / 3-18V"
+  },
+  {
     "part": "CD4017",
     "pkg": "DIP-16",
     "layer": "Community",
@@ -394,6 +438,17 @@
     "url": "library/logic/cd4000/CD4027--DIP-16.json",
     "page": "part/CD4027/",
     "spec": "Dual JK flip-flop / Set + Reset / 3-18V"
+  },
+  {
+    "part": "CD4029",
+    "pkg": "DIP-16",
+    "layer": "Community",
+    "vendor": "generic",
+    "family": "cd4000",
+    "category": "logic",
+    "url": "library/logic/cd4000/CD4029--DIP-16.json",
+    "page": "part/CD4029/",
+    "spec": "Presettable binary/decade up/down counter / 3-18V"
   },
   {
     "part": "CD4040",
@@ -438,6 +493,28 @@
     "url": "library/logic/cd4000/CD4051--DIP-16.json",
     "page": "part/CD4051/",
     "spec": "Single 8-channel analog mux / 3-18V"
+  },
+  {
+    "part": "CD4052",
+    "pkg": "DIP-16",
+    "layer": "Community",
+    "vendor": "generic",
+    "family": "cd4000",
+    "category": "logic",
+    "url": "library/logic/cd4000/CD4052--DIP-16.json",
+    "page": "part/CD4052/",
+    "spec": "Dual 4-channel analog mux/demux / 3-18V"
+  },
+  {
+    "part": "CD4053",
+    "pkg": "DIP-16",
+    "layer": "Community",
+    "vendor": "generic",
+    "family": "cd4000",
+    "category": "logic",
+    "url": "library/logic/cd4000/CD4053--DIP-16.json",
+    "page": "part/CD4053/",
+    "spec": "Triple 2-channel analog mux/demux / 3-18V"
   },
   {
     "part": "CD4060",
@@ -583,6 +660,17 @@
     "spec": "32-bit RISC-V 48MHz / 16kB Flash / 2kB SRAM / SWIO / ADC / OpAmp / USART / I²C / SPI"
   },
   {
+    "part": "CH32V203C8T6",
+    "pkg": "LQFP-48",
+    "layer": "Community",
+    "vendor": "wch",
+    "family": "ch32v203",
+    "category": "mcu",
+    "url": "library/mcu/ch32v203/CH32V203C8T6--LQFP-48.json",
+    "page": "part/CH32V203C8T6/",
+    "spec": "RISC-V QingKe V4B 144MHz / 64kB Flash / 20kB SRAM / 2.4-3.6V"
+  },
+  {
     "part": "CH340C",
     "pkg": "SOP-16",
     "layer": "Community",
@@ -691,6 +779,17 @@
     "url": "library/board/espressif/ESP32-WROOM-32--Custom.json",
     "page": "part/ESP32-WROOM-32/",
     "spec": "ESP32-D0WD / Wi-Fi + BT/BLE / 4MB Flash / 3.0-3.6V"
+  },
+  {
+    "part": "HD44780",
+    "pkg": "Custom",
+    "layer": "Community",
+    "vendor": "generic",
+    "family": "display",
+    "category": "driver",
+    "url": "library/driver/display/HD44780--HDR-1x16.json",
+    "page": "part/HD44780/",
+    "spec": "16-pin character LCD module interface / HD44780 controller / 5V"
   },
   {
     "part": "INA219",
@@ -825,6 +924,17 @@
     "spec": "8-digit LED display driver\nSPI interface / 7-segment + matrix"
   },
   {
+    "part": "MCP4725",
+    "pkg": "SOT-23-6",
+    "layer": "Community",
+    "vendor": "microchip",
+    "family": "dac",
+    "category": "analog",
+    "url": "library/analog/dac/MCP4725--SOT-23-6.json",
+    "page": "part/MCP4725/",
+    "spec": "12-bit DAC with EEPROM / I²C interface / 2.7-5.5V"
+  },
+  {
     "part": "NE555",
     "pkg": "DIP-8",
     "layer": "Community",
@@ -834,6 +944,28 @@
     "url": "library/analog/timer/NE555--DIP-8.json",
     "page": "part/NE555/",
     "spec": "Precision timer / Astable & monostable / 4.5-16V"
+  },
+  {
+    "part": "NE556",
+    "pkg": "DIP-14",
+    "layer": "Community",
+    "vendor": "generic",
+    "family": "timer",
+    "category": "analog",
+    "url": "library/analog/timer/NE556--DIP-14.json",
+    "page": "part/NE556/",
+    "spec": "Dual precision timer / Astable & monostable / 4.5-16V"
+  },
+  {
+    "part": "NE5532",
+    "pkg": "DIP-8",
+    "layer": "Community",
+    "vendor": "generic",
+    "family": "opamp",
+    "category": "analog",
+    "url": "library/analog/opamp/NE5532--DIP-8.json",
+    "page": "part/NE5532/",
+    "spec": "Dual low-noise operational amplifier\n±5-±15V / DIP-8"
   },
   {
     "part": "PC817",
@@ -911,6 +1043,17 @@
     "url": "library/analog/opamp/TL072--DIP-8.json",
     "page": "part/TL072/",
     "spec": "Dual JFET-input operational amplifier\n±5-±15V / DIP-8"
+  },
+  {
+    "part": "TL074",
+    "pkg": "DIP-14",
+    "layer": "Community",
+    "vendor": "generic",
+    "family": "opamp",
+    "category": "analog",
+    "url": "library/analog/opamp/TL074--DIP-14.json",
+    "page": "part/TL074/",
+    "spec": "Quad JFET-input operational amplifier\n±5-±15V / DIP-14"
   },
   {
     "part": "TL431",
@@ -1021,5 +1164,16 @@
     "url": "library/connector/usb/USB-C--Custom.json",
     "page": "part/USB-Type-C-Receptacle-Full-Featured/",
     "spec": "USB Type-C receptacle (Full-Featured), mating face.\n24 contacts + shell (Pin 0): top band A1-A12 (pins 1-12), bottom band B12-B1 (pins 13-24);\neach pin's contact designator (A1, B12, ...) rides as its comment.\nDrawing: Matthew Wynn, CC BY-SA 4.0, via Wikimedia Commons."
+  },
+  {
+    "part": "W25Q32",
+    "pkg": "SOP-8",
+    "layer": "Community",
+    "vendor": "winbond",
+    "family": "flash",
+    "category": "memory",
+    "url": "library/memory/flash/W25Q32--SOP-8.json",
+    "page": "part/W25Q32/",
+    "spec": "32M-bit SPI NOR flash / Dual/Quad SPI / 2.7-3.6V"
   }
 ]
