@@ -11,7 +11,7 @@
     "vendor": "generic"
   },
   "part": "74HC138",
-  "subtitle": "",
+  "subtitle": "3-to-8 Line Decoder/Demultiplexer",
   "pkg": "DIP-16",
   "pkgCustom": null,
   "marking": [

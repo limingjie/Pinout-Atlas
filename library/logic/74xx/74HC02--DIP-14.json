@@ -11,7 +11,7 @@
     "vendor": "generic"
   },
   "part": "74HC02",
-  "subtitle": "",
+  "subtitle": "Quad 2-Input NOR Gate",
   "pkg": "DIP-14",
   "pkgCustom": null,
   "marking": [

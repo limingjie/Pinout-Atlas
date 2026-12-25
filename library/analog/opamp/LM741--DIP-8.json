@@ -11,7 +11,7 @@
     "vendor": "generic"
   },
   "part": "LM741",
-  "subtitle": "",
+  "subtitle": "Single OpAmp",
   "pkg": "DIP-8",
   "pkgCustom": null,
   "marking": [

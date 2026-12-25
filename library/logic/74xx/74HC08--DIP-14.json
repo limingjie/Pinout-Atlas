@@ -11,7 +11,7 @@
     "vendor": "generic"
   },
   "part": "74HC08",
-  "subtitle": "",
+  "subtitle": "Quad 2-Input AND Gate",
   "pkg": "DIP-14",
   "pkgCustom": null,
   "marking": [

@@ -11,7 +11,7 @@
     "vendor": "generic"
   },
   "part": "74HC393",
-  "subtitle": "",
+  "subtitle": "Dual 4-Bit Binary Counter",
   "pkg": "DIP-14",
   "pkgCustom": null,
   "marking": [

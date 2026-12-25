@@ -11,7 +11,7 @@
     "vendor": "microchip"
   },
   "part": "PIC16F84A",
-  "subtitle": "",
+  "subtitle": "8-Bit PIC Microcontroller",
   "pkg": "DIP-18",
   "pkgCustom": null,
   "marking": [

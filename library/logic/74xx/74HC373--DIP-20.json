@@ -11,7 +11,7 @@
     "vendor": "generic"
   },
   "part": "74HC373",
-  "subtitle": "",
+  "subtitle": "Octal Transparent Latch",
   "pkg": "DIP-20",
   "pkgCustom": null,
   "marking": [

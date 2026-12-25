@@ -11,7 +11,7 @@
     "vendor": "generic"
   },
   "part": "74HC85",
-  "subtitle": "",
+  "subtitle": "4-Bit Magnitude Comparator",
   "pkg": "DIP-16",
   "pkgCustom": null,
   "marking": [

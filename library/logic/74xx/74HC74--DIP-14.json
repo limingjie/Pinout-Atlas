@@ -11,7 +11,7 @@
     "vendor": "generic"
   },
   "part": "74HC74",
-  "subtitle": "",
+  "subtitle": "Dual D Flip-Flop",
   "pkg": "DIP-14",
   "pkgCustom": null,
   "marking": [

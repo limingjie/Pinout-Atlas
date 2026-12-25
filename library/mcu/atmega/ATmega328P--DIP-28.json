@@ -11,7 +11,7 @@
     "vendor": "microchip"
   },
   "part": "ATmega328P",
-  "subtitle": "",
+  "subtitle": "8-Bit AVR Microcontroller",
   "pkg": "DIP-28N",
   "pkgCustom": null,
   "marking": [

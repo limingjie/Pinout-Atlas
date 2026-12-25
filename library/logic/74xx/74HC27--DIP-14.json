@@ -11,7 +11,7 @@
     "vendor": "generic"
   },
   "part": "74HC27",
-  "subtitle": "",
+  "subtitle": "Triple 3-Input NOR Gate",
   "pkg": "DIP-14",
   "pkgCustom": null,
   "marking": [

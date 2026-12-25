@@ -11,7 +11,7 @@
     "vendor": "generic"
   },
   "part": "74HC125",
-  "subtitle": "",
+  "subtitle": "Quad Bus Buffer",
   "pkg": "DIP-14",
   "pkgCustom": null,
   "marking": [

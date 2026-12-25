@@ -11,7 +11,7 @@
     "vendor": "generic"
   },
   "part": "74HC32",
-  "subtitle": "",
+  "subtitle": "Quad 2-Input OR Gate",
   "pkg": "DIP-14",
   "pkgCustom": null,
   "marking": [

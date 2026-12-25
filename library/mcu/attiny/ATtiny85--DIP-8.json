@@ -11,7 +11,7 @@
     "vendor": "microchip"
   },
   "part": "ATtiny85",
-  "subtitle": "",
+  "subtitle": "8-Bit AVR Microcontroller",
   "pkg": "DIP-8",
   "pkgCustom": null,
   "marking": [

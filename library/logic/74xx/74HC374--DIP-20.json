@@ -11,7 +11,7 @@
     "vendor": "generic"
   },
   "part": "74HC374",
-  "subtitle": "",
+  "subtitle": "Octal D Flip-Flop",
   "pkg": "DIP-20",
   "pkgCustom": null,
   "marking": [

@@ -11,7 +11,7 @@
     "vendor": "generic"
   },
   "part": "74HC164",
-  "subtitle": "",
+  "subtitle": "8-Bit Shift Register",
   "pkg": "DIP-14",
   "pkgCustom": null,
   "marking": [

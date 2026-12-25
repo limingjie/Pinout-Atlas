@@ -11,7 +11,7 @@
     "vendor": "wch"
   },
   "part": "CH32V003F4P6 (No Remapping)",
-  "subtitle": "",
+  "subtitle": "32-Bit RISC-V Microcontroller",
   "pkg": "TSSOP-20",
   "pkgCustom": null,
   "marking": [

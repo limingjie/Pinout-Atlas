@@ -11,7 +11,7 @@
     "vendor": "generic"
   },
   "part": "LM386",
-  "subtitle": "",
+  "subtitle": "Audio Power Amplifier",
   "pkg": "DIP-8",
   "pkgCustom": null,
   "marking": [

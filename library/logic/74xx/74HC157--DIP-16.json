@@ -11,7 +11,7 @@
     "vendor": "generic"
   },
   "part": "74HC157",
-  "subtitle": "",
+  "subtitle": "Quad 2-Input Multiplexer",
   "pkg": "DIP-16",
   "pkgCustom": null,
   "marking": [

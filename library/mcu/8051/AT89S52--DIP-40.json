@@ -11,7 +11,7 @@
     "vendor": "microchip"
   },
   "part": "AT89S52",
-  "subtitle": "",
+  "subtitle": "8-Bit 8051 Microcontroller",
   "pkg": "DIP-40",
   "pkgCustom": null,
   "marking": [
