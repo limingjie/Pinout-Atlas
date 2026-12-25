@@ -2763,3 +2763,67 @@ verified failing IDENTICALLY on the unmodified head
 Micro-B item from the baked-rotation ship, outside this
 bundle's scope; this bundle neither causes nor fixes
 it, and changes no test's status.
+
+## Claude-review package fixes: QFN-28-5x5 appended, DIP-24N / DIP-4 corrected, CH32V203 + DAC family labels (2026-12-24)
+
+From Claude's package-dimension review
+(user/files/Muse_Package_Dimension_Changes.md), each item
+independently verified against a primary source before
+applying (verification in pa-claude-pkg-review/REVIEW.md);
+where the review and the verification differ, the
+verification's value is stored.
+
+- C1: QFN-28-5x5 appended LAST in PACKAGES (append-only;
+  package ids are share-link vocabulary). The CP2102 is a
+  28-pin QFN 5x5 mm, 0.5 mm pitch (Silicon Labs CP2102
+  datasheet), but the catalogue's only QFN-28 was the WCH
+  4x4 / 0.4 entry it shared with CH591F/CH592F. The new
+  entry carries no note (the existing entry's "45° diamond
+  layout" note is a CH59x trait). QFN-28 itself is
+  unchanged, byte for byte. The CP2102 part moves to the
+  new package in a separate Library-desk change (C2),
+  sequenced after this one; until then CP2102 renders
+  exactly as before.
+- C3: DIP-24N body length 30.5 -> 31.75 mm. The review's
+  31.8 was an estimate from a distributor maximum; the
+  Analog Devices drawing N-24-1 (24-lead narrow PDIP,
+  JEDEC MS-001) gives 31.24 / 31.75 / 32.51, and the
+  catalogue stores exact nominals, so 31.75 is stored.
+  The old 30.5 was below the drawing minimum. Width stays
+  6.35 (the drawing nominal). Only user: MAX7219, whose
+  footprint lengthens accordingly.
+- C4: DIP-4 body 6.35 x 5.1 -> 6.5 x 4.6 mm (Sharp
+  PC817X datasheet, Sheet No. D2-A03101EN: 6.5 ± 0.5
+  across the rows, 4.58 ± 0.5 along them). Only user:
+  PC817.
+- Label maps: LIB_FAM_LABELS gains ch32v203: "CH32V203"
+  and dac: "DAC" (the Library desk's Tier 2 families;
+  the tree previously showed the Title-Case fallback
+  "Ch32v203" / "Dac").
+
+Tests: packages count pin 76 -> 77; value pins for
+QFN-28-5x5 (plus a guard that QFN-28 is unchanged),
+DIP-24N 31.75 and DIP-4 6.5 x 4.6; an editor-suite pin
+that both family labels resolve via the map.
+
+VERIFIED: render sweep over the full corpus (all library
+parts + generic example, default + no-remap views +
+orientations) — the ONLY changed renders are MAX7219
+(C3) and PC817 (C4); CP2102 and the QFN-28 users
+CH591F/CH592F are byte-identical. Playwright on the real
+page: the package picker lists QFN-28-5x5 at 5x5 / 0.5,
+a blank QFN-28-5x5 state renders 28 pins + EP, the
+Library tree shows "CH32V203" and "DAC", MAX7219 and
+PC817 footprints show the new body sizes, zero page
+errors. Test-status disclosure: against the base this
+bundle was built on (380ac49), the only failing test
+was the PRE-EXISTING Micro-B alignment pin (USB Micro-B
+Receptacle (USB 2.0), legend+spec footer centring — the
+Library desk's waived item from the baked-rotation
+ship), failing identically with and without this bundle;
+this bundle neither caused nor fixed it. HEAD MOVED
+before the push (380ac49 -> ad9bfd0, Library desk:
+spec-rows data updates, library files only), and that
+ship itself resolved the Micro-B pin — the bundle was
+ported onto ad9bfd0 and the full gate re-run there:
+check.sh fully green, no test changes status.

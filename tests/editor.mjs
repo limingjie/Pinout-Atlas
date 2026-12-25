@@ -3300,3 +3300,11 @@ await test("audit Batch D #2: duplication unification — one draft write, one r
   assert.equal(render.split("commentChip(").length - 1, 3,
     "one definition, one call per band path");
 });
+
+await test("library family labels: ch32v203/dac resolve via LIB_FAM_LABELS, not the Title-Case fallback", () => {
+  const js = editorSource();
+  assert(js.includes('ch32v203: "CH32V203"'),
+    "CH32V203 family label in the map (fallback would read Ch32v203)");
+  assert(js.includes('dac: "DAC"'),
+    "DAC family label in the map (fallback would read Dac)");
+});

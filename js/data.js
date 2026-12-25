@@ -71,8 +71,8 @@ export const PACKAGES = [
   { id:"TSSOP-8", ep:"varies", type:"TSSOP", aliases:[], pins:8, sides:2, body:"4.4 × 3.0 mm", span:"6.4 mm", pitch:"0.65 mm", lead:"0.25 mm" },
   { id:"TSSOP-38", ep:"varies",type:"TSSOP", aliases:[], pins:38, sides:2, body:"4.4 × 9.7 mm", span:"6.4 mm", pitch:"0.5 mm", lead:"0.22 mm" },
   { id:"DIP-6",   type:"DIP", aliases:[], pins:6, sides:2, body:"6.35 × 7.6 mm", span:"7.62 mm rows", pitch:"2.54 mm", lead:"0.5 mm" },
-  { id:"DIP-4",   type:"DIP", aliases:["PDIP-4"], pins:4, sides:2, body:"6.35 × 5.1 mm", span:"7.62 mm rows", pitch:"2.54 mm", lead:"0.5 mm" },
-  { id:"DIP-24N", type:"DIP", aliases:[], pins:24, sides:2, body:"6.35 × 30.5 mm", span:"7.62 mm rows", pitch:"2.54 mm", lead:"0.5 mm" },
+  { id:"DIP-4",   type:"DIP", aliases:["PDIP-4"], pins:4, sides:2, body:"6.5 × 4.6 mm", span:"7.62 mm rows", pitch:"2.54 mm", lead:"0.5 mm" },
+  { id:"DIP-24N", type:"DIP", aliases:[], pins:24, sides:2, body:"6.35 × 31.75 mm", span:"7.62 mm rows", pitch:"2.54 mm", lead:"0.5 mm" },
   { id:"QFN-40", ep:"inherent",  type:"QFN", aliases:[], pins:40, sides:4, body:"5.0 × 5.0 mm", span:"5.0 mm", pitch:"0.4 mm", lead:"0.2 mm" },
   { id:"QFN-64", ep:"inherent",  type:"QFN", aliases:[], pins:64, sides:4, body:"9.0 × 9.0 mm", span:"9.0 mm", pitch:"0.5 mm", lead:"0.25 mm" },
 
@@ -96,6 +96,7 @@ export const PACKAGES = [
   { id:"TQFP-128", ep:"varies", type:"TQFP", aliases:[], pins:128, sides:4, body:"14.0 × 14.0 mm", span:"16.0 mm", pitch:"0.4 mm", lead:"0.18 mm" },
   { id:"TQFP-144", ep:"varies", type:"TQFP", aliases:[], pins:144, sides:4, body:"16.0 × 16.0 mm", span:"18.0 mm", pitch:"0.4 mm", lead:"0.18 mm" },
   { id:"TQFP-176", ep:"varies", type:"TQFP", aliases:[], pins:176, sides:4, body:"20.0 × 20.0 mm", span:"22.0 mm", pitch:"0.4 mm", lead:"0.18 mm" },
+  { id:"QFN-28-5x5", ep:"inherent", type:"QFN", aliases:["QFN-28 · 5×5"], pins:28, sides:4, body:"5.0 × 5.0 mm", span:"5.0 mm", pitch:"0.5 mm", lead:"0.25 mm" },
 ];
 // Function sets: name -> block/text colors. Fully user-defined in the editor;
 // the renderer makes no assumption about any label (T1, T2, ... treated equal).

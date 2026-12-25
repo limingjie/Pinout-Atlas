@@ -69,7 +69,7 @@ await test("blankPart SOP-16: + New blank start (no sample content)", () => {
 });
 
 await test("packages have sane metadata", () => {
-  assert.equal(PACKAGES.length, 76, "76 packages (DIP-4, SOP-16W, SOT-23-8, TO-220-3, TO-92-3 added 2026-12-24; DIP-28N added by the package-dimension audit fixes)");
+  assert.equal(PACKAGES.length, 77, "77 packages (DIP-4, SOP-16W, SOT-23-8, TO-220-3, TO-92-3 added 2026-12-24; DIP-28N added by the package-dimension audit fixes; QFN-28-5x5 appended for the Claude-review fixes)");
   const ssop36 = pkgById("SSOP-36");
   assert.equal(ssop36.pins, 36); assert.equal(ssop36.body, "7.6 × 10.3 mm");
   assert.equal(ssop36.pitch, "0.5 mm"); assert.equal(ssop36.span, "10.4 mm");
@@ -95,6 +95,25 @@ await test("packages have sane metadata", () => {
   assert.equal(to220.span, "8.0 mm", "F4: TO-220-3 span left unchanged (audit: no JEDEC match, drives lead placement)");
   assert.equal(pkgById("DIP-14").body, "6.35 × 19.05 mm", "F5: DIP-14 nominal length");
   assert.equal(pkgById("DIP-16").body, "6.35 × 19.05 mm", "F5: DIP-16 nominal length");
+  // Claude-review package fixes (verified against primary sources,
+  // 2026-12-24): values pinned so a stale edit cannot silently
+  // restore the wrong dimensions.
+  const qfn5 = pkgById("QFN-28-5x5");
+  assert(qfn5, "C1: QFN-28-5x5 exists (SiLabs CP2102: 28-pin QFN 5x5, 0.5 pitch)");
+  assert.equal(PACKAGES[PACKAGES.length - 1].id, "QFN-28-5x5", "C1: appended LAST (append-only catalogue)");
+  assert.equal(qfn5.type, "QFN"); assert.equal(qfn5.pins, 28);
+  assert.equal(qfn5.sides, 4);
+  assert.equal(qfn5.body, "5.0 × 5.0 mm"); assert.equal(qfn5.span, "5.0 mm");
+  assert.equal(qfn5.pitch, "0.5 mm"); assert.equal(qfn5.lead, "0.25 mm");
+  assert.equal(epOf(qfn5)?.inherent, true, "C1: QFN-28-5x5 EP inherent");
+  // C1 guard: the original QFN-28 (WCH 4x4, 0.4 pitch) is untouched.
+  const qfn28 = pkgById("QFN-28");
+  assert.equal(qfn28.body, "4.0 × 4.0 mm", "C1: QFN-28 body unchanged");
+  assert.equal(qfn28.pitch, "0.4 mm", "C1: QFN-28 pitch unchanged");
+  assert.equal(pkgById("DIP-24N").body, "6.35 × 31.75 mm",
+    "C3: DIP-24N length is the ADI N-24-1 drawing nominal 31.75 (31.24/31.75/32.51), not the review's 31.8 estimate");
+  assert.equal(pkgById("DIP-4").body, "6.5 × 4.6 mm",
+    "C4: DIP-4 body (Sharp PC817X outline: 6.5 across the rows, 4.58 along)");
   for (const p of PACKAGES) {
     assert(p.pins >= 3, p.id + " pin count");
     assert(parseFloat(p.pitch) > 0 && parseFloat(p.lead) > 0, p.id + " pitch/lead");
