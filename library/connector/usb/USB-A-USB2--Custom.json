@@ -15,22 +15,22 @@
   "pkg": "Custom",
   "pkgCustom": {
     "pins": 4,
-    "bodyW": 13.312,
-    "bodyL": 5.934,
-    "span": 13.312,
+    "bodyW": 5.934,
+    "bodyL": 13.312,
+    "span": 5.934,
     "pitch": 2,
     "lead": 0,
     "type": "IMG",
     "sidePins4": {
       "top": [],
-      "left": [],
-      "right": [],
-      "bottom": [
+      "left": [
         1,
         2,
         3,
         4
-      ]
+      ],
+      "right": [],
+      "bottom": []
     }
   },
   "marking": [],
@@ -238,7 +238,7 @@
     }
   ],
   "sides": [
-    "bottom"
+    "left"
   ],
   "image": {
     "mode": "replace",
@@ -254,7 +254,7 @@
     "iw": 1272,
     "ih": 567,
     "link": null,
-    "rotate": 0,
+    "rotate": 90,
     "flipX": false,
     "flipY": false,
     "marking": "hidden"

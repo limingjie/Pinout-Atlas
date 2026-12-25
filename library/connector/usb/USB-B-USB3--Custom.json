@@ -15,34 +15,34 @@
   "pkg": "Custom",
   "pkgCustom": {
     "pins": 9,
-    "bodyW": 9.256,
-    "bodyL": 11.61,
-    "span": 9.256,
+    "bodyW": 11.61,
+    "bodyL": 9.256,
+    "span": 11.61,
     "pitch": 1,
     "lead": 0,
     "type": "IMG",
     "sidePins4": {
       "top": [
+        3,
+        2
+      ],
+      "left": [],
+      "right": [
         5,
         6,
         7,
         8,
         9
       ],
-      "left": [
-        2,
-        3
-      ],
-      "right": [
-        1,
-        4
-      ],
-      "bottom": []
+      "bottom": [
+        4,
+        1
+      ]
     }
   },
   "marking": [],
   "logo": "",
-  "spec": "USB 3.0 Type-B receptacle, mating face. 9 contacts + shell (Pin 0): SuperSpeed row (5-9) on top, USB 2.0 block (1-4) below in two columns (left: 2, 3; right: 1, 4).\nDrawing: Matthew Wynn, CC BY-SA 4.0, via Wikimedia Commons.",
+  "spec": "USB 3.0 Type-B receptacle, mating face.\n9 contacts + shell (Pin 0): SuperSpeed row (5-9) at the right,\nUSB 2.0 block (1-4) at the left in two rows (top: 3, 2; bottom: 4, 1).\nDrawing: Matthew Wynn, CC BY-SA 4.0, via Wikimedia Commons.",
   "view": "full",
   "ep": true,
   "display": {
@@ -309,8 +309,8 @@
   ],
   "sides": [
     "top",
-    "left",
-    "right"
+    "right",
+    "bottom"
   ],
   "image": {
     "mode": "replace",
@@ -326,7 +326,7 @@
     "iw": 1211,
     "ih": 1519,
     "link": null,
-    "rotate": 0,
+    "rotate": 90,
     "flipX": false,
     "flipY": false,
     "marking": "hidden"
