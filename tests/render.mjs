@@ -1,5 +1,6 @@
 // Render suite — the side/gap model (js/model.js) and the chart renderer (js/render.js, themes, brand).
 import { brandWidth } from "../js/brand.js";
+import { headerPreset } from "../js/format.js";
 // One of the per-area suites imported by tests/run.mjs
 // (repo-structure Phase 3: tests moved verbatim from the
 // single-file suite, in their original relative order).
@@ -309,6 +310,78 @@ await test("footprint dims: text clearance 36 on every measure; header extension
   const piLines = dimLines(pi);
   const piBot = Math.max(...piLines.filter(l => l.y1 === l.y2).map(l => l.y1));
   assert.equal(textPos(pi, "2.54 mm").y - piBot, 36, "header pitch text clearance 36");
+});
+
+await test("footprint dims: dimension labels never overlap (placement solver)", () => {
+  // Mingjie 2026-12-25: dimension labels ran into each other in
+  // several places, headers included. A measured survey of 391
+  // footprint cases (library, catalogue, synthetic headers) found
+  // 121 text-text collisions in two shapes: the bottom-row pair
+  // (pitch + lead/head) closer than their ink widths — the old
+  // |last - pitchCx| < 120 heuristic compared centres while the
+  // labels are ~250 wide — and rotated side labels (span / body
+  // width) longer than their dimension spilling into the bottom
+  // row at the corners. footprintGroup now runs one generic
+  // placement solver (side labels slide along their axis, the
+  // bottom pair separates in centre space inside the existing
+  // clamps; clean renders keep their historic placement).
+  // Assertions live in the renderer's own estimate space — ink
+  // width = chars x DIM_FS x 0.60 (dimTextW), ink height 46
+  // (DIM_INK_H) — the same space the solver works in.
+  const INK_H = 46, inkW = s => s.length * 60.75 * 0.60;
+  const dimBoxes = svg => [...svg.matchAll(/<text ([^>]*)>([^<]*)<\/text>/g)]
+    .filter(m => /font-size="60\.75"/.test(m[1]))
+    .map(m => {
+      const at = Object.fromEntries([...m[1].matchAll(/([\w-]+)="([^"]*)"/g)].map(x => [x[1], x[2]]));
+      const x = +at.x, y = +at.y, w = inkW(m[2]);
+      if (at.transform) // rotated side label: its ink runs vertically
+        return { s: m[2], x0: x - INK_H / 2, x1: x + INK_H / 2, y0: y - w / 2, y1: y + w / 2 };
+      const cx = at["text-anchor"] === "end" ? x - w / 2
+        : at["text-anchor"] === "start" ? x + w / 2 : x;
+      return { s: m[2], x0: cx - w / 2, x1: cx + w / 2, y0: y - INK_H / 2, y1: y + INK_H / 2 };
+    });
+  const assertClear = (svg, name) => {
+    const bs = dimBoxes(svg);
+    assert(bs.length >= 4, name + ": dim labels found: " + bs.length);
+    for (let i = 0; i < bs.length; i++) for (let j = i + 1; j < bs.length; j++) {
+      const a = bs[i], b = bs[j];
+      const ox = Math.min(a.x1, b.x1) - Math.max(a.x0, b.x0);
+      const oy = Math.min(a.y1, b.y1) - Math.max(a.y0, b.y0);
+      assert(!(ox > 0.01 && oy > 0.01),
+        `${name}: '${a.s}' overlaps '${b.s}' by ${ox.toFixed(1)}x${oy.toFixed(1)}`);
+    }
+  };
+  // Worst bottom-row pair in the survey: a 1x2 header's pitch and
+  // head labels (125 units of estimate-space overlap before).
+  const hdr = blankPart();
+  hdr.part = "HDR-1x2-header-2.54"; hdr.pkg = "Custom";
+  const pre = headerPreset(2.54);
+  hdr.pkgCustom = { type: "HDR", pins: 2, bodyW: pre.stripW, bodyL: 2 * 2.54,
+    span: pre.stripW, pitch: 2.54, lead: pre.head,
+    header: { rows: 1, positions: 2, pitch: 2.54, kind: "header" } };
+  hdr.pins = [1, 2].map(i => ({ n: i, rows: [[{ label: "P" + i, cat: "GPIO" }]] }));
+  assertClear(renderPackagePreview(canonicalizeState(hdr)), "HDR-1x2");
+  // The originally flagged pair: TO-220 pitch x lead.
+  assertClear(renderPackagePreview(canonicalizeState(
+    { ...structuredClone(GENERIC_EXAMPLE), pkg: "TO-220-3" })), "TO-220-3");
+  // Side-label spill at both corners: the DIP-40 span and width
+  // labels reach the bottom row (6502), and MAX7219 likewise.
+  assertClear(renderPackagePreview(canonicalizeState(structuredClone(byPart("6502")))), "6502");
+  assertClear(renderPackagePreview(canonicalizeState(structuredClone(byPart("MAX7219")))), "MAX7219");
+  // A clean case keeps its historic placement exactly: SOP-8's
+  // label centres are the pre-solver values (measured on the
+  // un-fixed tree), so the solver provably does not engage.
+  const sop = renderPackagePreview(canonicalizeState(
+    { ...structuredClone(GENERIC_EXAMPLE), pkg: "SOP-8" }));
+  const pos = (svg, label) => {
+    const m = svg.match(new RegExp(`<text x="([\\d.-]+)" y="([\\d.-]+)"[^>]*>${label.replace(".", "\\.")}</text>`));
+    assert(m, "SOP-8 label " + label); return { x: +m[1], y: +m[2] };
+  };
+  const pitchPos = pos(sop, "1.27 mm"), leadPos = pos(sop, "0.45 mm");
+  assert(Math.abs(pitchPos.x - 232.295) < 0.01 && Math.abs(pitchPos.y - 794.375) < 0.01,
+    "SOP-8 pitch label unmoved: " + pitchPos.x + "," + pitchPos.y);
+  assert(Math.abs(leadPos.x - 562.495) < 0.01 && Math.abs(leadPos.y - 794.375) < 0.01,
+    "SOP-8 lead label unmoved: " + leadPos.x + "," + leadPos.y);
 });
 
 await test("show/hide switches geometry: all Package/Legend/Spec/Bands combos", () => {

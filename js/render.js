@@ -169,6 +169,12 @@ const dimpleDot = (cx, cy, r) =>
 // vertical alike (27 crowded the arrowheads).
 const DIM_FS = 60.75, DIM_PAD = 8, DIM_ARROW = 30, DIM_TEXT = 36;
 const dimTextW = s => String(s).length * DIM_FS * 0.60;
+// Dimension-label ink model for the placement solver in
+// footprintGroup: a label's ink is dimTextW wide and ~0.71 x the
+// font size tall (cap height; raster-measured 43 units at DIM_FS
+// in Noto Sans — DIM_INK_H carries a small margin). Two labels
+// sharing a row keep DIM_LABEL_GAP of clear ink between them.
+const DIM_INK_H = 46, DIM_LABEL_GAP = 12;
 export function footprintBox(pkg, label, turns = 0) {
   const _n = s => parseFloat(String(s).match(/[\d.]+/)?.[0] || 0);
   let bodyW = _n(pkg.body), bodyL = parseFloat(String(pkg.body).match(/[\d.]+/g)?.[1] || bodyW);
@@ -312,15 +318,89 @@ function footprintGroup(pkg, label, per, bx, by, S, colors = {}, turns = 0) {
       return line +
       `<text x="${lx}" y="${below ? y+DIM_TEXT : y-DIM_TEXT}" text-anchor="${anchor}" font-family="${FONT}" font-size="${fs}" fill="${dim}" dominant-baseline="central">${label}</text>`;
     };
-    const vDim = (y1, y2, x, label, left) => {
+    const vDim = (y1, y2, x, label, left, cyOff = 0) => {
       const narrow = y2 - y1 < 34;
       const line = narrow
         ? `<line x1="${x}" y1="${y1-30*k}" x2="${x}" y2="${y2+30*k}" stroke="${dim}" stroke-width="2"/>` +
           `<path d="M${x} ${y1} l-5.5 -10 h11 z M${x} ${y2} l-5.5 10 h11 z" fill="${dim}"/>`
         : `<line x1="${x}" y1="${y1}" x2="${x}" y2="${y2}" stroke="${dim}" stroke-width="2"/>` +
           `<path d="M${x} ${y1} l-5.5 10 h11 z M${x} ${y2} l-5.5 -10 h11 z" fill="${dim}"/>`;
+      const cy = (y1 + y2) / 2 + cyOff, tx = left ? x - DIM_TEXT : x + DIM_TEXT;
       return line +
-      `<text x="${left ? x-DIM_TEXT : x+DIM_TEXT}" y="${(y1+y2)/2}" font-family="${FONT}" font-size="${fs}" fill="${dim}" transform="rotate(-90 ${left ? x-DIM_TEXT : x+DIM_TEXT} ${(y1+y2)/2})" text-anchor="middle" dominant-baseline="central">${label}</text>`;
+      `<text x="${tx}" y="${cy}" font-family="${FONT}" font-size="${fs}" fill="${dim}" transform="rotate(-90 ${tx} ${cy})" text-anchor="middle" dominant-baseline="central">${label}</text>`;
+    };
+    // Dimension-label placement solver (generic; no per-package
+    // cases). Two collision shapes existed: (1) the two labels on
+    // the bottom dimension row (pitch + lead/head) sit closer than
+    // their ink widths — the old |last - pitchCx| < 120 heuristic
+    // compared centres while the labels are ~250 wide; (2) a rotated
+    // side label (span / body width) longer than its dimension
+    // spills past the dimension's ends into the bottom (or top)
+    // label row at the corner. The solver works in estimated ink
+    // space (dimTextW x DIM_INK_H): side labels first slide along
+    // their own axis to clear the row they spill into; whatever
+    // spill remains becomes an obstacle interval for the bottom
+    // row, whose labels are then separated in centre space inside
+    // the existing box clamps. When nothing collides, the callers
+    // emit their historic placement byte-identically (the solver
+    // returns dy 0 / null). No box reserve changes: at footprint
+    // scale bw is always 520 and the widest label pair + gap
+    // (~522) always fits the row the box already reserves (~617+).
+    const inkHalf = DIM_INK_H / 2;
+    // cx/cy0: the side label's text centre; label: its string.
+    // botInk: ink x-ranges of the bottom-row labels; lenInk: the
+    // top (length) label's ink x-range. Returns the slide dy and,
+    // if the label still reaches the bottom row afterwards, the
+    // obstacle interval (its ink column, gap included).
+    const sideLabelSlide = (cx, cy0, label, botBandTop, topBandBot, botInk, lenInk, boxTop, boxBot) => {
+      const half = dimTextW(label) / 2, colL = cx - inkHalf, colR = cx + inkHalf;
+      const hitBot = botInk.some(([l, r]) => colR > l && colL < r);
+      const hitTop = colR > lenInk[0] && colL < lenInk[1];
+      const spillB = hitBot ? (cy0 + half) - (botBandTop - DIM_LABEL_GAP) : 0;
+      const spillT = hitTop ? (topBandBot + DIM_LABEL_GAP) - (cy0 - half) : 0;
+      let dy = 0;
+      if (spillB > 0 && spillT > 0) dy = spillB <= spillT ? -spillB : spillT;
+      else if (spillB > 0) dy = -spillB;
+      else if (spillT > 0) dy = spillT;
+      dy = Math.max(dy, boxTop + 2 - (cy0 - half));
+      dy = Math.min(dy, boxBot - 2 - (cy0 + half));
+      const obstacle = hitBot && (cy0 + dy + half) > botBandTop - DIM_LABEL_GAP
+        ? [colL - DIM_LABEL_GAP, colR + DIM_LABEL_GAP] : null;
+      return { dy, obstacle };
+    };
+    // items: [{c, w}] left-to-right (1 or 2 bottom-row labels) at
+    // their candidate centres; obstacles: side-label intervals or
+    // nulls; lo/hi: the row's existing centre clamps (labelLo /
+    // labelHi). Returns resolved centres, or null when the
+    // candidates already sit clear of each other and the obstacles.
+    const solveBottomRow = (items, obstacles, lo, hi) => {
+      const ink = items.map(it => [it.c - it.w / 2, it.c + it.w / 2]);
+      const clear = (a, b) => a[1] + DIM_LABEL_GAP <= b[0] || b[1] + DIM_LABEL_GAP <= a[0];
+      let engaged = items.length === 2 && !clear(ink[0], ink[1]);
+      for (let i = 0; i < items.length && !engaged; i++)
+        for (const ob of obstacles)
+          if (ob && !clear(ink[i], ob)) { engaged = true; break; }
+      if (!engaged) return null;
+      const cs = items.map(it => it.c);
+      const separate = () => {
+        if (items.length !== 2) return;
+        const deficit = (cs[0] + items[0].w / 2 + DIM_LABEL_GAP) - (cs[1] - items[1].w / 2);
+        if (deficit > 0) { cs[0] -= deficit / 2; cs[1] += deficit / 2; }
+      };
+      separate();
+      for (let i = 0; i < items.length; i++) {
+        for (const ob of obstacles) {
+          if (!ob) continue;
+          const l = cs[i] - items[i].w / 2, r = cs[i] + items[i].w / 2;
+          if (r > ob[0] && l < ob[1])
+            cs[i] = cs[i] <= (ob[0] + ob[1]) / 2 ? ob[0] - items[i].w / 2 : ob[1] + items[i].w / 2;
+        }
+        cs[i] = Math.min(Math.max(cs[i], lo + items[i].w / 2), hi - items[i].w / 2);
+      }
+      separate(); // an obstacle push or clamp may have re-closed the pair
+      for (let i = 0; i < items.length; i++)
+        cs[i] = Math.min(Math.max(cs[i], lo + items[i].w / 2), hi - items[i].w / 2);
+      return cs;
     };
     // Extension lines: ONE shared helper + group for every branch
     // (IC, image, header) — a thin line from the measured feature to
@@ -346,6 +426,20 @@ function footprintGroup(pkg, label, per, bx, by, S, colors = {}, turns = 0) {
       if (h.pin1) g += `<path d="M${bx+4} ${by+4} h26 l-26 26 Z" fill="${colors.silk || "#fff"}"/>`;
       const dimY = by + bh + DIM_ARROW;
       const p0 = bx + cellX / 2, lastCx = bx + cellX * (h.positions - .5);
+      // Bottom row (pitch + head/slot) and the rotated width label
+      // go through the shared placement solver (see above vDim).
+      const pitchLblH = pitch + " mm", headLblH = (h.kind === "socket" ? h.slot : h.head) + " mm";
+      const wpH = dimTextW(pitchLblH), whH = dimTextW(headLblH);
+      const pitchC0H = Math.max(p0 + cellX / 2, DIM_PAD + wpH / 2);
+      const headC0H = Math.min(lastCx, bx + bw + DIM_ARROW + DIM_TEXT + DIM_FS / 2 - dimTextW("0.64 mm") / 2);
+      const sideNeedH = DIM_ARROW + DIM_TEXT + DIM_FS / 2;
+      const wSlideH = sideLabelSlide(bx + bw + DIM_ARROW + DIM_TEXT, by + bh / 2, bodyW + " mm",
+        dimY + DIM_TEXT - inkHalf, by - DIM_ARROW - DIM_TEXT + inkHalf,
+        [[pitchC0H - wpH / 2, pitchC0H + wpH / 2], [headC0H - whH / 2, headC0H + whH / 2]],
+        [bx + bw / 2 - dimTextW(bodyL + " mm") / 2, bx + bw / 2 + dimTextW(bodyL + " mm") / 2],
+        by - (DIM_PAD + stub + sideNeedH), by + bh + (DIM_PAD + stub + sideNeedH));
+      const solvedH = solveBottomRow([{ c: pitchC0H, w: wpH }, { c: headC0H, w: whH }],
+        [wSlideH.obstacle], DIM_PAD, bx + bw + DIM_ARROW + DIM_TEXT + DIM_FS / 2);
       return g +
         extGroup([
           ext(bx, by, bx, by - DIM_ARROW - 5), ext(bx + bw, by, bx + bw, by - DIM_ARROW - 5), // length
@@ -354,12 +448,15 @@ function footprintGroup(pkg, label, per, bx, by, S, colors = {}, turns = 0) {
           ext(lastCx - sz / 2, by + bh, lastCx - sz / 2, dimY + 5),
           ext(lastCx + sz / 2, by + bh, lastCx + sz / 2, dimY + 5)]) + // head/slot width
         hDim(bx, bx+bw, by-DIM_ARROW, bodyL + " mm") +
-        vDim(by, by+bh, bx+bw+DIM_ARROW, bodyW + " mm") +
-        hDim(p0, p0 + cellX, dimY, pitch + " mm", true, "middle",
-             Math.max(p0 + cellX / 2, DIM_PAD + dimTextW(pitch + " mm") / 2)) +
-        hDim(lastCx - sz/2, lastCx + sz/2, dimY,
-             (h.kind === "socket" ? h.slot : h.head) + " mm", true, "middle",
-             Math.min(lastCx, bx + bw + DIM_ARROW + DIM_TEXT + DIM_FS / 2 - dimTextW("0.64 mm") / 2));
+        vDim(by, by+bh, bx+bw+DIM_ARROW, bodyW + " mm", false, wSlideH.dy) +
+        (solvedH
+          ? hDim(p0, p0 + cellX, dimY, pitchLblH, true, "middle", solvedH[0]) +
+            hDim(lastCx - sz/2, lastCx + sz/2, dimY, headLblH, true, "middle", solvedH[1])
+          : hDim(p0, p0 + cellX, dimY, pitch + " mm", true, "middle",
+                 Math.max(p0 + cellX / 2, DIM_PAD + dimTextW(pitch + " mm") / 2)) +
+            hDim(lastCx - sz/2, lastCx + sz/2, dimY,
+                 (h.kind === "socket" ? h.slot : h.head) + " mm", true, "middle",
+                 Math.min(lastCx, bx + bw + DIM_ARROW + DIM_TEXT + DIM_FS / 2 - dimTextW("0.64 mm") / 2)));
     }
     if (pkg.img) { // image area: body rectangle + Length/Width (mm)
       // dimensions only — no leads, no pitch/lead/span dimensions.
@@ -487,8 +584,6 @@ function footprintGroup(pkg, label, per, bx, by, S, colors = {}, turns = 0) {
       ext(lastX+leadW*S/2, by+bh+stubB, lastX+leadW*S/2, dimY) +                                     // lead width
       `</g>`);
     parts.push(hDim(bx, bx+bw, by-stubT-DIM_ARROW, bodyL + " mm"));           // length
-    parts.push(vDim(by, by+bh, bx+bw+sideLead+DIM_ARROW, bodyW + " mm"));             // body width
-    if (!sameSpan) parts.push(vDim(by-stubT, by+bh+stubB, bx-sideLead-DIM_ARROW, span + " mm", true)); // incl. leads
     // pitch on the first pair of bottom leads, lead width on the last one
     const last = lastX, dimLineY = by + bh + stubB + DIM_ARROW;
     const pitchCx = botN > 1 ? (pitchX0 + pitchX1) / 2 : 0;
@@ -496,17 +591,52 @@ function footprintGroup(pkg, label, per, bx, by, S, colors = {}, turns = 0) {
     const pitchLabel = pitchVal.toFixed(2).replace(/0$/, "") + " mm";
     // clamp pitch/lead labels inside the box instead of overflowing it
     const labelLo = DIM_PAD, labelHi = bx + bw + sideLead + DIM_ARROW + DIM_TEXT + DIM_FS / 2;
-    if (botN > 1) parts.push(collide
-      ? hDim(pitchX0, pitchX1, dimLineY, pitchLabel, true, "end",
-             Math.max(pitchX1 - 6, labelLo + dimTextW(pitchLabel)))
-      : hDim(pitchX0, pitchX1, dimLineY, pitchLabel, true, "middle",
-             Math.max(pitchCx, labelLo + dimTextW(pitchLabel) / 2)));
-    const leadDimY = dimLineY, leadLabel = leadW + " mm";
-    parts.push(collide
-      ? hDim(last-leadW*S/2, last+leadW*S/2, leadDimY, leadLabel, true, "start",
-             Math.min(last + leadW*S/2 + 6, labelHi - dimTextW(leadLabel)))
-      : hDim(last-leadW*S/2, last+leadW*S/2, leadDimY, leadLabel, true, "middle",
-             Math.min(last, labelHi - dimTextW(leadLabel) / 2)));
+    const leadLabel = leadW + " mm";
+    // Candidate centres of the historic placements, in centre space
+    // (collide mode anchors end/start at the dimension edges; the
+    // centre follows from the estimated ink width).
+    const wpL = dimTextW(pitchLabel), wlL = dimTextW(leadLabel);
+    const pitchC0 = botN > 1 ? (collide
+      ? Math.max(pitchX1 - 6, labelLo + wpL) - wpL / 2
+      : Math.max(pitchCx, labelLo + wpL / 2)) : null;
+    const leadC0 = collide
+      ? Math.min(last + leadW*S/2 + 6, labelHi - wlL) + wlL / 2
+      : Math.min(last, labelHi - wlL / 2);
+    // Side labels (body width right, span left) slide along their
+    // axis to clear the bottom row, or stand as its obstacles.
+    const sideNeedG = DIM_ARROW + DIM_TEXT + DIM_FS / 2;
+    const botBandTop = dimLineY + DIM_TEXT - inkHalf;
+    const topBandBot = by - stubT - DIM_ARROW - DIM_TEXT + inkHalf;
+    const lenInk = [bx + bw/2 - dimTextW(bodyL + " mm")/2, bx + bw/2 + dimTextW(bodyL + " mm")/2];
+    const botInk = botN > 1 ? [[pitchC0 - wpL/2, pitchC0 + wpL/2], [leadC0 - wlL/2, leadC0 + wlL/2]]
+                            : [[leadC0 - wlL/2, leadC0 + wlL/2]];
+    const boxTopG = by - stubT - DIM_PAD - sideNeedG, boxBotG = by + bh + stubB + DIM_PAD + sideNeedG;
+    const wSlide = sideLabelSlide(bx + bw + sideLead + DIM_ARROW + DIM_TEXT, by + bh/2, bodyW + " mm",
+      botBandTop, topBandBot, botInk, lenInk, boxTopG, boxBotG);
+    const sSlide = !sameSpan ? sideLabelSlide(bx - sideLead - DIM_ARROW - DIM_TEXT, (2*by + bh + stubB - stubT)/2, span + " mm",
+      botBandTop, topBandBot, botInk, lenInk, boxTopG, boxBotG) : { dy: 0, obstacle: null };
+    const solved = solveBottomRow(
+      botN > 1 ? [{ c: pitchC0, w: wpL }, { c: leadC0, w: wlL }] : [{ c: leadC0, w: wlL }],
+      [sSlide.obstacle, wSlide.obstacle], labelLo, labelHi);
+    parts.push(vDim(by, by+bh, bx+bw+sideLead+DIM_ARROW, bodyW + " mm", false, wSlide.dy));             // body width
+    if (!sameSpan) parts.push(vDim(by-stubT, by+bh+stubB, bx-sideLead-DIM_ARROW, span + " mm", true, sSlide.dy)); // incl. leads
+    if (!solved) {
+      if (botN > 1) parts.push(collide
+        ? hDim(pitchX0, pitchX1, dimLineY, pitchLabel, true, "end",
+               Math.max(pitchX1 - 6, labelLo + dimTextW(pitchLabel)))
+        : hDim(pitchX0, pitchX1, dimLineY, pitchLabel, true, "middle",
+               Math.max(pitchCx, labelLo + dimTextW(pitchLabel) / 2)));
+      parts.push(collide
+        ? hDim(last-leadW*S/2, last+leadW*S/2, dimLineY, leadLabel, true, "start",
+               Math.min(last + leadW*S/2 + 6, labelHi - dimTextW(leadLabel)))
+        : hDim(last-leadW*S/2, last+leadW*S/2, dimLineY, leadLabel, true, "middle",
+               Math.min(last, labelHi - dimTextW(leadLabel) / 2)));
+    } else if (botN > 1) {
+      parts.push(hDim(pitchX0, pitchX1, dimLineY, pitchLabel, true, "middle", solved[0]));
+      parts.push(hDim(last-leadW*S/2, last+leadW*S/2, dimLineY, leadLabel, true, "middle", solved[1]));
+    } else {
+      parts.push(hDim(last-leadW*S/2, last+leadW*S/2, dimLineY, leadLabel, true, "middle", solved[0]));
+    }
 
   return parts.join("\n");
 }
