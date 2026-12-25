@@ -539,17 +539,6 @@
     "spec": "8-bit AVR / 8kB Flash / 512B SRAM / 512B EEPROM / ADC / 2.7-5.5V"
   },
   {
-    "part": "BASIC Stamp 2",
-    "pkg": "DIP-24",
-    "layer": "Community",
-    "vendor": "parallax",
-    "family": "basic-stamp",
-    "category": "board",
-    "url": "library/board/parallax/BASIC-Stamp-2--DIP-24.json",
-    "page": "part/BASIC-Stamp-2/",
-    "spec": "PBASIC interpreter / 16 I/O\n2kB EEPROM program memory / 5V"
-  },
-  {
     "part": "BSS138",
     "pkg": "SOT-23-3",
     "layer": "Community",
