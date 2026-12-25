@@ -19,7 +19,7 @@
     "405849C36"
   ],
   "logo": "WCH",
-  "spec": "8-bit E8051 24MHz / 16kB Flash / 1kB+256 RAM / USB Type-C / Touch Key / ADC / Timer / CAP / PWM / UART / SPI",
+  "spec": "8-bit E8051 24MHz / 16kB Flash / 1kB + 256B RAM / USB Type-C / Touch Key / ADC / Timer / CAP / PWM / UART / SPI",
   "view": "full",
   "ep": false,
   "display": {

@@ -316,7 +316,7 @@
     "category": "memory",
     "url": "library/memory/eeprom/AT24C256--DIP-8.json",
     "page": "part/AT24C256/",
-    "spec": "256Kbit (32K x 8) I²C EEPROM / 64-byte page write"
+    "spec": "256kbit (32k x 8) I²C EEPROM / 64-byte page write"
   },
   {
     "part": "AT89S52",
@@ -701,7 +701,7 @@
     "category": "mcu",
     "url": "library/mcu/ch55x/CH552-4E--MSOP-10.json",
     "page": "part/CH552-4E/",
-    "spec": "8-bit E8051 24MHz / 16kB Flash / 1kB+256 RAM / USB Type-C / Touch Key / ADC / Timer / CAP / PWM / UART / SPI"
+    "spec": "8-bit E8051 24MHz / 16kB Flash / 1kB + 256B RAM / USB Type-C / Touch Key / ADC / Timer / CAP / PWM / UART / SPI"
   },
   {
     "part": "CH552/4G",
@@ -712,7 +712,7 @@
     "category": "mcu",
     "url": "library/mcu/ch55x/CH552-4G--SOP-16.json",
     "page": "part/CH552-4G/",
-    "spec": "8-bit E8051 24MHz / 16kB Flash / 1kB+256 RAM / USB Type-C / Touch Key / ADC / Timer / CAP / PWM / UART / SPI"
+    "spec": "8-bit E8051 24MHz / 16kB Flash / 1kB + 256B RAM / USB Type-C / Touch Key / ADC / Timer / CAP / PWM / UART / SPI"
   },
   {
     "part": "CH552/4T",
@@ -723,7 +723,7 @@
     "category": "mcu",
     "url": "library/mcu/ch55x/CH552-4T--TSSOP-20.json",
     "page": "part/CH552-4T/",
-    "spec": "8-bit E8051 24MHz / 16kB Flash / 1kB+256 RAM / USB Type-C / Touch Key / ADC / Timer / CAP / PWM / UART / SPI"
+    "spec": "8-bit E8051 24MHz / 16kB Flash / 1kB + 256B RAM / USB Type-C / Touch Key / ADC / Timer / CAP / PWM / UART / SPI"
   },
   {
     "part": "CH591F",
@@ -998,7 +998,7 @@
     "category": "mcu",
     "url": "library/mcu/pic16/PIC16F84A--DIP-18.json",
     "page": "part/PIC16F84A/",
-    "spec": "8-bit PIC / 1K words Flash / 68B RAM\n64B EEPROM / 13 I/O / 4-5.5V"
+    "spec": "8-bit PIC / 1k words Flash / 68B RAM\n64B EEPROM / 13 I/O / 4-5.5V"
   },
   {
     "part": "Raspberry Pi GPIO",

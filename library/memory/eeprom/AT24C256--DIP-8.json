@@ -11,14 +11,14 @@
     "vendor": "microchip"
   },
   "part": "AT24C256",
-  "subtitle": "256K Serial EEPROM",
+  "subtitle": "256k Serial EEPROM",
   "pkg": "DIP-8",
   "pkgCustom": null,
   "marking": [
     "AT24C256"
   ],
   "logo": "",
-  "spec": "256Kbit (32K x 8) I²C EEPROM / 64-byte page write",
+  "spec": "256kbit (32k x 8) I²C EEPROM / 64-byte page write",
   "view": "full",
   "ep": false,
   "display": {
