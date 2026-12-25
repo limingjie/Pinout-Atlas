@@ -15,28 +15,28 @@
   "pkg": "Custom",
   "pkgCustom": {
     "pins": 5,
-    "bodyW": 7.705,
-    "bodyL": 2.655,
-    "span": 7.705,
+    "bodyW": 2.655,
+    "bodyL": 7.705,
+    "span": 2.655,
     "pitch": 0.65,
     "lead": 0,
     "type": "IMG",
     "sidePins4": {
       "top": [],
-      "left": [],
-      "right": [],
-      "bottom": [
+      "left": [
         5,
         4,
         3,
         2,
         1
-      ]
+      ],
+      "right": [],
+      "bottom": []
     }
   },
   "marking": [],
   "logo": "",
-  "spec": "USB 2.0 Micro-B receptacle, mating face. 5 contacts + shell (Pin 0), numbered right to left as drawn (5 at the left); pin 4 is the ID pin. Drawing: Matthew Wynn, CC BY-SA 4.0, via Wikimedia Commons.",
+  "spec": "USB 2.0 Micro-B receptacle, mating face. 5 contacts + shell (Pin 0), numbered top to bottom as drawn (5 at the top); pin 4 is the ID pin. Drawing: Matthew Wynn, CC BY-SA 4.0, via Wikimedia Commons.",
   "view": "full",
   "ep": true,
   "display": {
@@ -242,7 +242,7 @@
     }
   ],
   "sides": [
-    "bottom"
+    "left"
   ],
   "image": {
     "mode": "replace",
@@ -258,7 +258,7 @@
     "iw": 1120,
     "ih": 386,
     "link": null,
-    "rotate": 0,
+    "rotate": 90,
     "flipX": false,
     "flipY": false,
     "marking": "hidden"

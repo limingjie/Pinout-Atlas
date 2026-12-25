@@ -943,7 +943,7 @@
     "category": "connector",
     "url": "library/connector/usb/Micro-B-USB2--Custom.json",
     "page": "part/USB-Micro-B-Receptacle-USB-2-0/",
-    "spec": "USB 2.0 Micro-B receptacle, mating face. 5 contacts + shell (Pin 0), numbered right to left as drawn (5 at the left); pin 4 is the ID pin. Drawing: Matthew Wynn, CC BY-SA 4.0, via Wikimedia Commons."
+    "spec": "USB 2.0 Micro-B receptacle, mating face. 5 contacts + shell (Pin 0), numbered top to bottom as drawn (5 at the top); pin 4 is the ID pin. Drawing: Matthew Wynn, CC BY-SA 4.0, via Wikimedia Commons."
   },
   {
     "part": "USB Micro-B Receptacle (USB 3.0)",
