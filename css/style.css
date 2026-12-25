@@ -1561,3 +1561,76 @@ html[data-theme="dark"] #tip{background:#0d1117;border:1px solid #30363d}
 #pinBuilder .chipLabel{line-height:1}
 #pinBuilder .gapCard .gapLbl{line-height:1}
 #pinBuilder .pinNumVal{line-height:20px}
+
+/* ===== Audit Batch C #2: touch + phone editing ergonomics (2026-12-24) =====
+   Four audit items, each verified against current main first;
+   all four still reproduced. This section is editor chrome only:
+   no chart rendering, no desktop (>=1021px, hover-capable)
+   geometry changes. */
+
+/* (1) 16px text controls on touch devices: iOS Safari auto-zooms
+   the page when a focused input/select/textarea renders below
+   16px, and the compact editor sizes every one of them at
+   12-14px. On a hover-less (touch-primary) device every text
+   control therefore takes a 16px floor. The !important is the
+   mechanism, not a shortcut: the floor is an OS-behaviour rule
+   that must beat EVERY per-control compact size (segCtl selects,
+   pinHead inputs, popup editors, the nav search) without
+   restating each one; outside the touch query the compact sizes
+   are untouched, and only the text size changes — no box
+   geometry is restated, so the narrow layouts keep their fit. */
+@media(hover:none){
+  input,select,textarea{font-size:16px!important}
+}
+
+/* (2) Phone portrait: the chart stays at the top while the
+   editor scrolls, so an edit is seen as it is made. In the
+   stacked layout the document is the scroller and the panel's
+   content overflows main's flex height, so a sticky chart
+   inside the grid would run out of containing block long
+   before the last section; at phone widths main therefore
+   becomes a plain block (flex:none lets it grow with its
+   content, so the sticky range is the whole page) and
+   #chartWrap sticks. The wrap takes the page background while
+   stuck (its compact chrome is transparent — editor cards
+   scrolling under a transparent chart would show through the
+   chart's own transparent margins) and is height-capped at
+   56vh: the default parts never reach the cap (208-254px
+   measured at 320-390px widths), it only guards tall charts.
+   The panel keeps the grid's 4px rhythm as a top margin.
+   Read-Only keeps its own layout (guarded out): there is no
+   editor to scroll past there. */
+@media(max-width:600px) and (orientation:portrait){
+  html:not([data-read-only="1"]) body:not(.readOnly) main{flex:none;display:block}
+  html:not([data-read-only="1"]) body:not(.readOnly) #panel{margin-top:4px}
+  html:not([data-read-only="1"]) body:not(.readOnly) #chartWrap{
+    position:sticky;top:6px;z-index:30;background:var(--bg);max-height:56vh}
+}
+
+/* (3) Landscape phone: side by side again. The <=1020 stack is
+   driven by width alone, so an 844x390 landscape phone stacked
+   and squeezed the chart to ~164px tall. A short landscape
+   viewport (height <= 500px is a phone, not a window: desktop
+   widths are >1020 and out of this query's reach anyway) gets
+   the desktop arrangement instead — chart column + editor
+   column, the panel scrolling internally, the chart at full
+   height. The splitter stays hidden (its 8px track goes with
+   it: two tracks, panel takes the second). Portrait phones
+   are untouched and keep stacking. */
+@media(max-width:1020px) and (max-height:500px) and (orientation:landscape){
+  main{grid-template-columns:minmax(0,1fr) minmax(350px,44%);grid-template-rows:minmax(0,1fr)}
+  #panel{overflow-y:auto;min-height:0}
+  #chart svg{height:100%}
+}
+
+/* (4) Side toggles: a ~40px hit area around the 20px chip. The
+   chip's box, the 3x3 cross and every colour stay exactly as
+   they are; an invisible ::after apron extends the pressable
+   area by 10px on every side (20 + 2x10 = 40). The apron's
+   overlaps land in the cross's empty corner cells and over the
+   non-pressable core, never on a neighbouring chip's own box
+   centre, and a click through the apron still targets the
+   toggle itself, so the existing handler and tooltip logic
+   see the same element as a direct tap. */
+.sideEdge{position:relative}
+.sideEdge::after{content:"";position:absolute;inset:-10px}

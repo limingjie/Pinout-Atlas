@@ -3152,3 +3152,34 @@ await test("audit C1: narrow-width overflows — 320px panel floor, popup foot w
     !css.includes(".segRow{grid-template-columns:48px"),
     "narrow segRow label column fits 'Orientation' whole, fontRow and the indent keep their alignment");
 });
+
+await test("audit C2: touch + phone editing ergonomics — 16px touch controls, sticky chart, landscape columns, side-toggle hit area (2026-12-24)", () => {
+  const css = fs.readFileSync(new URL("../css/style.css", import.meta.url), "utf8");
+  // (1) Touch devices (hover: none): every text control takes a
+  // 16px floor — iOS Safari auto-zooms a focused control below
+  // 16px, and the compact editor sizes them all at 12-14px. The
+  // !important floor beats every per-control compact size at
+  // once; hover-capable (desktop) rendering is untouched.
+  assert(css.includes("@media(hover:none){\n  input,select,textarea{font-size:16px!important}\n}"),
+    "touch devices get a 16px floor on input/select/textarea");
+  // (2) Phone portrait: main becomes a block so the sticky
+  // chart's containing block spans the whole page, and the chart
+  // sticks at the top, page-background, height-capped; Read-Only
+  // is guarded out (its own layout stands).
+  assert(css.includes("@media(max-width:600px) and (orientation:portrait){") &&
+    css.includes('html:not([data-read-only="1"]) body:not(.readOnly) main{flex:none;display:block}') &&
+    css.includes("position:sticky;top:6px;z-index:30;background:var(--bg);max-height:56vh"),
+    "portrait phone: block main + sticky capped chart, read-only guarded out");
+  // (3) Landscape phone (short landscape viewport): the stacked
+  // layout gives way to chart + editor columns, the panel
+  // scrolling internally and the chart at full height.
+  assert(css.includes("@media(max-width:1020px) and (max-height:500px) and (orientation:landscape){") &&
+    css.includes("grid-template-columns:minmax(0,1fr) minmax(350px,44%);grid-template-rows:minmax(0,1fr)") &&
+    css.includes("#chart svg{height:100%}"),
+    "landscape phone: side-by-side columns, internal panel scroll, full-height chart");
+  // (4) Side toggles: the 20px chip is unchanged, an invisible
+  // ::after apron (inset -10px) makes the hit area ~40px.
+  assert(css.includes(".sideEdge{position:relative}") &&
+    css.includes('.sideEdge::after{content:"";position:absolute;inset:-10px}'),
+    "side toggle hit area is ~40px via the invisible apron, chip box unchanged");
+});

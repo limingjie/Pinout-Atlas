@@ -2203,3 +2203,85 @@ and simply renders the new layout.
   USB-C link rendering the new layout, a spec edit round-trip,
   SVG + PNG downloads carrying the wrapped layout, zero page
   errors. check.sh 168/168.
+
+## Audit Batch C #2: touch + phone editing ergonomics — 16px touch controls, sticky chart, landscape columns, side-toggle hit area (2026-12-24)
+- Verified against current main first (the audit predates the
+  mobile bundle and C1); all four items still reproduced,
+  measured on the pre-fix tree: (1) all 37 visible text controls
+  in the panel compute at 12-14px at phone widths — every one
+  below the 16px iOS focus-zoom threshold; (2) at 390px portrait
+  the chart is static and scrolls away (at 320x568 it ends fully
+  above the viewport, bottom at -131, once the last section is
+  scrolled into view); (3) landscape phones stack by width
+  alone — 844x390 gives the chart 164px of height (the audit's
+  figure exactly), 932x430 gives 184px; (4) the side toggles'
+  measured hit box is the 20x20px chip itself.
+- (1) FIXED: `@media(hover:none)` — on touch-primary devices
+  every input/select/textarea takes a 16px floor
+  (`font-size:16px!important`). The !important is the mechanism:
+  the floor is an OS-behaviour rule that must beat every
+  per-control compact size (segCtl selects, pinHead inputs,
+  popup editors, the nav search) without restating each one.
+  Only the text size changes, no box geometry, so the narrow
+  layouts keep their fit — measured post-fix at 320/360/390:
+  all 37 controls at 16px, none clipped (scrollWidth <=
+  clientWidth), no horizontal scroll. Hover-capable rendering
+  is untouched: at 1440 the same controls still compute at
+  12-14px.
+- (2) FIXED: at <=600px portrait, main becomes a plain block
+  (`flex:none;display:block`) and #chartWrap is
+  `position:sticky;top:6px` with the page background and a 56vh
+  cap. The block main is load-bearing, not incidental: in the
+  stacked grid the panel overflows main's flex height, so a
+  sticky chart's containing block ended long before the last
+  section; a block main grows with its content, so the sticky
+  range is the whole page. The background matters because the
+  wrap's compact chrome is transparent — editor cards scrolling
+  under it would show through the chart's margins. The cap
+  never bites the default parts (208-254px measured at
+  320-390px widths); it only guards tall charts. Measured
+  post-fix: after scrolling the last section into view at
+  320/360/390 the chart sits at top:6, fully visible. The panel
+  keeps the grid's 4px rhythm as a top margin. Read-Only is
+  guarded out (`html:not([data-read-only="1"])
+  body:not(.readOnly)`) and verified unchanged — there is no
+  editor to scroll past in Read-Only.
+- (3) FIXED: a new media condition,
+  `@media(max-width:1020px) and (max-height:500px) and
+  (orientation:landscape)` — a short landscape viewport is a
+  landscape phone (desktop widths are >1020 and out of reach
+  anyway; the height condition is what separates a landscape
+  phone from a short portrait tablet, and it is justified by
+  exactly that). Inside it, main returns to two columns
+  (chart + minmax(350px,44%) editor, one minmax(0,1fr) row),
+  the panel scrolls internally, and the chart svg takes full
+  height; the splitter stays hidden and its track goes with
+  it. Measured post-fix: 844x390 side by side, chart 331px
+  tall (was 164 stacked), panel scrollHeight 728 inside a
+  331px client height, document no longer scrolls; 932x430
+  the same at 371px. Portrait phones keep stacking, no
+  horizontal scroll at any measured size.
+- (4) FIXED: the side toggle chip is unchanged (20x20 box,
+  same cross, same colours); an invisible ::after apron
+  (`inset:-10px`) extends the pressable area to ~40px. The
+  apron's overlaps land in the cross's empty corner cells and
+  over the non-pressable core, never on a neighbouring chip's
+  centre, and a press through the apron targets the toggle
+  itself, so the handler and the tooltip logic see the same
+  element as a direct tap. Measured post-fix by elementFromPoint
+  sampling: hit box 38-40px wide/tall (2px sampling grid)
+  around a 20px chip; a real mouse click 15px above the chip
+  (outside the box, inside the apron) toggles the side, and a
+  centre click still toggles.
+- Desktop is untouched: at 1440x900 the grid columns
+  (944/8/460), chart height (841) and control sizes are
+  byte-for-byte the pre-fix measurements; the only desktop
+  delta is the invisible toggle apron. Editor chrome only
+  (css/style.css + tests + this entry + stamp): no js changed,
+  chart rendering untouched. New editor-suite regression test
+  pins all four fixes; it fails on the pre-fix tree (168 pass /
+  1 fail). Playwright on the real page at 320x568, 360x740,
+  390x844, 844x390, 932x430, 1440x900: per-item before/after
+  measurements above, library load (ESP32 via search, A5
+  confirm accepted) + rename smokes in landscape and portrait,
+  read-only guard check, zero page errors.
