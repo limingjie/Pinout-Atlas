@@ -2140,6 +2140,11 @@ give reasonable defaults."
   byte-identical; zero page errors.
 
 ## Multi-row spec: the spec wraps instead of shrinking / widening (2026-12-24)
+**REVERTED the same day (2026-12-24) at Mingjie's order — see
+the revert entry at the end of this file. The renderer wrap
+and credit split below never became the settled design; the
+multi-row spec is library data (author line breaks in the
+spec field), not renderer logic.**
 Mingjie, reviewing the USB rotation + spec prototype in the
 Library chat: "Multiple row of spec looks generally better than
 one long row." The prototyped rule ships AS-IS — no wrap-floor
@@ -2433,3 +2438,50 @@ remove returns to "No Image"; status number == linkLen number
 460 -> 470 -> 450 with aria-valuenow + storage following, and
 the width persists across reload; no horizontal scroll at
 320/390 portrait or 844 landscape; zero page errors.
+
+## REVERTED: multi-row spec renderer wrap (5683c32) — the multi-row spec is data, not renderer logic (2026-12-24)
+Mingjie, in the Library chat (2026-12-24 18:40 MST): "No! You
+need to revert the multiple row commit. What I asked was break
+the spec into multiple rows in the spec strip field, it's a
+multiple row control. No feature change, just update library
+to make it. Also, we should not hard code logic to make
+certain content smaller, that's not fair for user."
+- Commit 5683c32 is reverted in full: js/render.js returns to
+  the pre-bundle spec rendering (single-line spec, font shrinks
+  to fit, no wrap algorithm, no "Drawing: ..." credit split —
+  no content-specific sizing anywhere in the renderer). The
+  reverted render.js is byte-identical to 55a0d9f's; the diff
+  against current main was exactly the bundle's five spec
+  hunks, nothing else.
+- tests/render.mjs: the bundle's wrap test is removed and the
+  alignment test's EP-squeeze alternative (added by the bundle
+  for the wrapped USB-B 3.0) is restored to its pre-bundle
+  pin. The C3 image-field pin in the same file is untouched.
+- Everything that landed after 5683c32 is preserved unchanged:
+  Batch C #2 (41b7c3a), package fixes F1-F5 (ca87a60), the
+  Library ATmega328P -> DIP-28N reassignment (cea2743), and
+  Batch C3 (2d4a8f3). No library file is touched.
+- Verification sweep (identical current part states fed to
+  each renderer): renderer isolation — the current tree with
+  ONLY js/render.js swapped to 55a0d9f's renders all 93 parts
+  byte-identical to this reverted tree, so the revert is
+  exact and nothing else in the renderer moved. Against
+  current main (2d4a8f3) exactly 26 parts' renders change:
+  the bundle's 26, minus 7805, plus ATmega328P. 7805 no
+  longer differs because F4 (ca87a60) widened the TO-220-3
+  body, so its 44-char spec fits at full size under both
+  renderers (canvas 1288 wide either way). ATmega328P newly
+  differs because cea2743 moved it to the skinny DIP-28N,
+  whose narrower pinout made the wrap fire (1620 wide
+  wrapped; 2222 with the restored single line). The other 67
+  parts render byte-identical to current main. (Renders from
+  the full 55a0d9f tree differ on 8 more parts — traced to
+  the F4/F5 package dimensions in data.js, not the spec
+  code.) check.sh green on the staged and pushed trees;
+  Playwright on the real page: USB Type-C's spec is one
+  shrunken line again (canvas back to 3828 wide), zero page
+  errors.
+- The multi-row spec itself now belongs to the Library desk
+  as DATA: author line breaks in the parts' spec fields (the
+  spec strip is a multiple-row control), which the restored
+  single-line-per-author-line renderer already honours.
