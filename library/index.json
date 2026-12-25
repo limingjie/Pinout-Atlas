@@ -814,6 +814,50 @@
     "spec": "Hex Schmitt-trigger inverter / 3-18V"
   },
   {
+    "part": "CH32H415REU6",
+    "pkg": "QFN-60-6x6",
+    "layer": "Community",
+    "vendor": "wch",
+    "family": "ch32h415",
+    "category": "mcu",
+    "url": "library/mcu/ch32h415/CH32H415REU6--QFN-60-6x6.json",
+    "page": "part/CH32H415REU6/",
+    "spec": "QingKe RISC-V5F 400MHz + RISC-V3F 160MHz / 960KB Flash / 896KB SRAM\nUSB 2.0 HS/FS / Type-C PD / 54 GPIO / 8 USART / 4 I2C / 1 I3C / 4 SPI / 3 CAN / Dual 12-bit ADC / 10-bit HSADC / 3.3V"
+  },
+  {
+    "part": "CH32H416RDU6",
+    "pkg": "QFN-60-6x6",
+    "layer": "Community",
+    "vendor": "wch",
+    "family": "ch32h416",
+    "category": "mcu",
+    "url": "library/mcu/ch32h416/CH32H416RDU6--QFN-60-6x6.json",
+    "page": "part/CH32H416RDU6/",
+    "spec": "QingKe RISC-V5F 400MHz + RISC-V3F 160MHz / 480KB Flash / 896KB SRAM\nUSB 3.2 Gen1 SuperSpeed / USB 2.0 HS/FS / Type-C PD / SDMMC / 48 GPIO / 7 USART / 4 I2C / 1 I3C / 3 SPI / 3 CAN / Dual 12-bit ADC / 10-bit HSADC / 3.3V"
+  },
+  {
+    "part": "CH32H417MEU6",
+    "pkg": "QFN-88",
+    "layer": "Community",
+    "vendor": "wch",
+    "family": "ch32h417",
+    "category": "mcu",
+    "url": "library/mcu/ch32h417/CH32H417MEU6--QFN-88.json",
+    "page": "part/CH32H417MEU6/",
+    "spec": "QingKe RISC-V5F 400MHz + RISC-V3F 160MHz / 960KB Flash / 896KB SRAM\nUSB 3.2 Gen1 SuperSpeed / 10/100M Ethernet MAC+PHY / UHSIF / SerDes / Type-C PD / 65 GPIO / 8 USART / 4 I2C / 1 I3C / 4 SPI / 3 CAN / Dual 12-bit ADC / 10-bit HSADC / 3.3V"
+  },
+  {
+    "part": "CH32H417QEU6",
+    "pkg": "QFN-128",
+    "layer": "Community",
+    "vendor": "wch",
+    "family": "ch32h417",
+    "category": "mcu",
+    "url": "library/mcu/ch32h417/CH32H417QEU6--QFN-128.json",
+    "page": "part/CH32H417QEU6/",
+    "spec": "QingKe RISC-V5F 400MHz + RISC-V3F 160MHz / 960KB Flash / 896KB SRAM\nUSB 3.2 Gen1 SuperSpeed / 10/100M Ethernet MAC+PHY / UHSIF / SerDes / Type-C PD / 95 GPIO / 8 USART / 4 I2C / 1 I3C / 4 SPI / 3 CAN / Dual 12-bit ADC / 10-bit HSADC / 3.3V"
+  },
+  {
     "part": "CH32H417WEU6",
     "pkg": "QFN-68",
     "layer": "Community",
