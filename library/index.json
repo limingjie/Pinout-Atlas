@@ -1581,7 +1581,7 @@
     "category": "connector",
     "url": "library/connector/usb/USB-C--Custom.json",
     "page": "part/USB-Type-C-Receptacle-Full-Featured/",
-    "spec": "USB Type-C receptacle (Full-Featured), mating face. 24 contacts + shell (Pin 0): right band A1-A12 (pins 1-12), left band B12-B1 (pins 13-24); each pin's contact designator (A1, B12, ...) rides as its comment.\nDrawing: Matthew Wynn, CC BY-SA 4.0, via Wikimedia Commons."
+    "spec": "USB Type-C receptacle (Full-Featured), mating face.\n24 contacts + shell (pin 25): top band A1-A12 (pins 1-12), bottom band B12-B1 (pins 13-24);\neach pin's contact designator (A1, B12, ...) rides as its badge.\nDrawing: Matthew Wynn, CC BY-SA 4.0, via Wikimedia Commons."
   },
   {
     "part": "W25Q32",
