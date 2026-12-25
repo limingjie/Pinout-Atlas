@@ -2099,3 +2099,42 @@ give reasonable defaults."
   320/360/390/1440: no horizontal scrollbar at any width,
   popup foot whole in add and edit modes, Orientation fully
   visible, library load + edit smoke, zero page errors.
+
+## UART predefined set: appended to DEFAULT_SETS, deep violet — the app half (2026-12-24)
+
+- Mingjie approved (2026-12-24, Library chat): "Approve — UART in
+  deep violet, ship both halves", following the USART/UART audit
+  (10 library parts file plain UART peripherals under USART, 3
+  already embed a custom UART set in USART's own magenta, so the
+  two are visually indistinguishable). This bundle is the APP
+  half; the Library chat ships the part half (10 switches, 3
+  recolours, the ATtiny85 unused-set removal) in parallel. The
+  halves are independent — either order is safe — and the one
+  coordination point is the colour value, agreed once:
+  bg #5e35b1 / fg #ffffff.
+- js/data.js only: { name:"UART", bg:"#5e35b1", fg:"#ffffff" }
+  APPENDED at the end of DEFAULT_SETS (index 20, after ANT).
+  Append-only is mandatory: DEFAULT_SETS are frozen wire
+  vocabulary, encoded by index/mask in #p3. share links. No
+  existing entry was reordered, renamed or recoloured, and
+  existing links decode identically — verified with a CH592F
+  link minted on the pre-change tree (its sets exercise the top
+  mask bit, ANT at index 19): the fixed tree decodes it to the
+  identical canonical state and byte-identical chart, and
+  re-encodes it to the identical fragment.
+- Nothing else in code: the Predefined Sets popup, the
+  canonicalize auto-add and blank-part seeding all iterate
+  DEFAULT_SETS generically. UART now appears in the popup, last,
+  in deep violet; a part whose pin names UART without embedding
+  the set auto-adds the violet clone on load instead of the grey
+  fallback (#78909c); library parts embedding the agreed UART
+  colours encode as the predefined set, not a custom triple.
+- New format-suite test pins DEFAULT_SETS at 21 entries, UART
+  last with the exact colours, and the first 20 entries (names,
+  order, colours) unchanged, plus the all-21 codec round-trip
+  and the auto-add clone. Playwright on the real page: the
+  popup offers UART last in deep violet (USART still magenta);
+  crafted JSON fixtures — one relying on auto-add, one embedding
+  the set — both load with UART at #5e35b1/white and render the
+  TXD block in violet; the pre-change CH592F link renders
+  byte-identical; zero page errors.

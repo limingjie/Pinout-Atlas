@@ -125,6 +125,46 @@ await test("sets encodings: default/mask/index/custom/unused/reordered round-tri
   assert.equal(pack(mk(structuredClone(DEFAULT_SETS)))[8], 0, "default sets encode 0");
 });
 
+await test("UART predefined set: appended last (index 20), first 20 frozen", async () => {
+  // USART/UART audit (2026-12-24): a predefined UART set, deep
+  // violet, APPENDED to DEFAULT_SETS. The list is frozen wire
+  // vocabulary — #p3. links encode sets by index/mask — so the
+  // first 20 entries (names, order, colours) must never change.
+  const FROZEN20 = [
+    ["GPIO", "#1e9bf0", "#ffffff"], ["Power", "#ff0000", "#ffffff"],
+    ["Ground", "#424242", "#ffffff"], ["Debug", "#ff7043", "#ffffff"],
+    ["XTAL", "#bbdefb", "#0d2a6b"], ["ADC", "#ffc400", "#111111"],
+    ["I2C", "#c04df0", "#ffffff"], ["SPI", "#0d2a6b", "#ffffff"],
+    ["USART", "#ec008c", "#ffffff"], ["Timer", "#00796b", "#ffffff"],
+    ["OPAMP", "#b6f000", "#111111"], ["Reset", "#ff0000", "#ffffff"],
+    ["PWM", "#00bcd4", "#ffffff"], ["CAP", "#00bfa5", "#ffffff"],
+    ["USB", "#90a4ae", "#ffffff"], ["Input", "#607d8b", "#ffffff"],
+    ["Output", "#37474f", "#ffffff"], ["LCD", "#9e9d24", "#111111"],
+    ["Default", "#78909c", "#ffffff"], ["ANT", "#b6f000", "#111111"],
+  ];
+  assert.equal(DEFAULT_SETS.length, 21, "DEFAULT_SETS has 21 entries");
+  assert.deepEqual(DEFAULT_SETS.slice(0, 20).map(s => [s.name, s.bg, s.fg]), FROZEN20,
+    "the first 20 predefined sets are unchanged (names, order, colours)");
+  assert.deepEqual(DEFAULT_SETS[20], { name: "UART", bg: "#5e35b1", fg: "#ffffff" },
+    "UART is appended last, deep violet, white text");
+  // Codec round-trip over all 21 sets: the full list encodes and
+  // decodes back identical (mask bits for indices 0..19 untouched).
+  const mk = sets => { const s = canonicalizeState(structuredClone(GENERIC_EXAMPLE));
+    s.sets = sets; return canonicalizeState(s); };
+  const all = mk(structuredClone(DEFAULT_SETS));
+  canonEq(await decodeState(await encodeState(all)), all, "all-21 sets link");
+  canonEq(parseJsonV1(jsonV1Text(all)), all, "all-21 sets json");
+  // Auto-add on load clones the predefined UART (not the grey
+  // fallback) for a pin whose cat names it but whose part omits it.
+  const raw = canonicalizeState(structuredClone(GENERIC_EXAMPLE));
+  raw.sets = raw.sets.filter(s => s.name !== "UART");
+  raw.pins[0].rows = [[{ label: "TXD", cat: "UART" }]];
+  const s2 = canonicalizeState(raw);
+  assert.deepEqual(s2.sets.find(x => x.name === "UART"),
+    { name: "UART", bg: "#5e35b1", fg: "#ffffff" },
+    "auto-add clones the predefined UART set");
+});
+
 await test("pkgCustom all types x auto subsets; unknown type/auto rejected", async () => {
   for (const type of ["SOIC", "DIP", "QFN", "SOT"])
     for (let m = 0; m < 8; m++) {
