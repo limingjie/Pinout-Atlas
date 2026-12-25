@@ -2040,7 +2040,7 @@ export function renderSVG(state, opts = {}) {
   const legendH = legendRows ? legendRows * CHIP_H + (legendRows - 1) * GAP : 0;
   const specBlockH = specLines.length ? specFs + (specLines.length - 1) * specLineH : 0;
   const legendSpecH = legendH + (legendH && specBlockH ? SP.legendSpecGap : 0) + specBlockH;
-  const footerH = Math.max(footH, legendSpecH);
+  let footerH = Math.max(footH, legendSpecH);
   // Chart brand B (2026-12-22): always on (our IP, no option), B2
   // wordmark in the title row, 0.42x
   // title size, cap-top aligned with title. Flexible side: centred
@@ -2165,6 +2165,17 @@ export function renderSVG(state, opts = {}) {
   // from the last pin band), so the user can always add space.
   // Footprint overlapping the band (wide multi-chip EP, huge footW)
   // falls back to the dedicated rows above.
+  // Clearance ruling (Mingjie 2026-12-24): when the block's extent
+  // reaches the GND band, the minimum space kept between the ground
+  // pin and the top of the legend is the layout margin SP.footerGap
+  // (NOT the old hard-coded 25), and the footprint + legend/spec
+  // stay vertically centred in the footer: instead of pushing the
+  // block off-centre inside a fixed footer, the footer GROWS by
+  // twice the deficit so the centred block top lands exactly on
+  // the clearance line — the squeeze stays as close as possible.
+  // footOffY centres the footprint in the grown footer (0 whenever
+  // no growth happened).
+  let footOffY = 0;
   if (gndBottom && footerH) {
     // (EP squeeze, UNIFIED 2026-12-24, Mingjie: ONE gate for
     // every package family. The old gate's !bands4 &&
@@ -2194,13 +2205,18 @@ export function renderSVG(state, opts = {}) {
         const extL = Math.min(items.length ? legL : Infinity, specLines.length ? specL : Infinity);
         const extR = Math.max(items.length ? legL + rowW : -Infinity,
                               specLines.length ? specL + specTotalW : -Infinity);
-        if (extL < gR && extR > gL && legendSpecY < pinoutBottom + 25)
-          legendSpecY = pinoutBottom + 25;
+        if (extL < gR && extR > gL && legendSpecY < pinoutBottom + SP.footerGap) {
+          const deficit = pinoutBottom + SP.footerGap - legendSpecY;
+          footerH += 2 * deficit;
+          legendSpecY = footY + (footerH - legendSpecH) / 2;
+          footOffY = (footerH - footH) / 2;
+        }
       }
     }
   }
   const contentBottom = Math.max(pinoutBottom,
     showFoot ? footY + footH : 0,
+    footerH ? footY + footerH : 0,
     legendSpecH ? legendSpecY + legendSpecH : 0);
   const H = Math.ceil(contentBottom + SP.bottom);
   const cropX0 = cropLeft, cropW0 = cropRight - cropLeft;
@@ -2782,6 +2798,10 @@ export function renderSVG(state, opts = {}) {
   out.push(...numGlyphs);
   if (showFoot)
     out.push(`<g transform="translate(${footX} ${footY.toFixed(1)}) scale(${footK})">` +
+      // Grown-footer centring (ruling above): the footprint shifts
+      // down inside its own group, so the group's translate stays
+      // at footY (the footer top) exactly as in ungrown renders.
+      (footOffY ? `<g transform="translate(0 ${(footOffY / footK).toFixed(3)})">` : "") +
       footprintGroup(pkg, pkg.id || state.pkg, Math.max(1, Math.ceil((pkg.pins || half * 2) / 2)),
         box.left, box.top, box.S,
         { lead:THEME.lead || leadFill(state), pkg:THEME.body || (pkg.img ? imgFill(state) : pkgFill(state)), silk:THEME.body ? "#ffffff" : silkFill(state), dim:THEME.dim || undefined }, footTurns) +
@@ -2789,7 +2809,8 @@ export function renderSVG(state, opts = {}) {
       // inside its dimensioned outline, via the same shared
       // footprintPhoto transform as the panel preview (toggleable
       // with the footprint, as the dimensions are).
-      (pkg.img ? footprintPhoto(state, box, "footImgClip") : "") + "</g>");
+      (pkg.img ? footprintPhoto(state, box, "footImgClip") : "") +
+      (footOffY ? "</g>" : "") + "</g>");
   // Legend/spec: beside the package, vertically centred in the footer;
   // left origin and right edge are the exact content edges, centre is the
   // beside-area centre.

@@ -3162,3 +3162,63 @@ darlington "Darlington", display "Display", flash
 "Flash", motor "Motor", optocoupler "Optocoupler";
 LIB_VENDOR_LABELS winbond "Winbond". The editor.mjs
 label pin is extended to cover every new pair.
+
+## EP always centred: clearance is the layout margin, footer grows (2026-12-24)
+
+Mingjie's ruling (2026-12-24, verbatim): "If the ground pin
+reaches the top of the legend, the minimum space kept should
+be the margin defined in the layout. The IC preview and
+legend+spec should always vertically centered." Restated the
+same evening: "Squeeze as close as possible. The minimum
+margin should be the value defined in layout."
+
+- The margin is SP.footerGap (default 50): it is the layout's
+  margin for exactly this boundary — everywhere else the
+  footer top already sits at pinoutBottom + SP.footerGap, and
+  the squeeze's own candidate row derives from it. The other
+  candidate, legendSpecGap (25), is the gap INSIDE the block
+  (legend chips to spec), a different boundary.
+- render.js: the EP squeeze no longer pushes the legend+spec
+  block off-centre to pinoutBottom + 25. When the block's
+  extent reaches the Pin 0 (GND/SHELL) band and its centred
+  top would sit closer than footerGap under the pinout
+  bottom, the footer GROWS by twice the deficit; the block
+  and the footprint then centre in the grown footer by the
+  normal formulas (the footprint via an inner offset group,
+  so its group translate stays at footY). The grown height
+  is the minimum: any smaller growth leaves the centred
+  block top below the clearance line. footY, the squeeze's
+  space saving, the dedicated-rows fallback for a footprint
+  that hits the band, and the footerGap control (1:1 past
+  LINE_H) are unchanged.
+- Case matrix before shipping (1,288 measured states: full
+  corpus grid, the held Library forms — Type-C 5-row,
+  Micro-B 2.0 / 3.0 rowed, Type-A 3.0 fuller split — spec
+  row counts 1-8, EP-on user states, wide-footprint states
+  incl. the dedicated-rows fallback, footerGap 0/25/50/100/
+  150, legend/spec/footprint toggles, orientations, all 25
+  themes): block centre == footer centre in every state;
+  binding clearance == footerGap exactly at every gap
+  value; every changed render is a clearance-engaged state
+  and every clearance-engaged state changed; dedicated-rows
+  states byte-identical. Full sweep (18,480 renders, corpus
+  x combos x themes + orientations): 764 changed, all in
+  the 8 USB connector parts (fallback SHELL band), each
+  verified growth-only with clearance exactly 50.
+- Height cost: engaged states grow by twice the deficit —
+  the held forms and the full-push states gain 143 units of
+  canvas height; partial-clearance states gain 1-45. States
+  whose centred clearance already exceeds footerGap (e.g.
+  CH32V003F4P6 EP-on, 98.1) do not change at all.
+- The one test pinning the superseded behaviour is
+  re-pinned: legend top = GND bottom + 25 -> + footerGap
+  (50), squeezed height 901 -> 1020. The alignment test
+  passes UNMODIFIED (its centring assertion failed 42
+  states before, 0 after, held forms included). The
+  pre-existing Mini-B fractional-margin failure (integer
+  viewBox regex vs fractional width, a separate queued
+  item) fails identically on the pristine head and here.
+- NOT in this bundle: the 17 no-Pin-0 parts whose footprint
+  sits up to ~6.9 units above the footer centre (top-aligned
+  when the block is slightly taller). Mingjie has not ruled
+  on those; their renders are byte-identical here.

@@ -374,12 +374,15 @@ await test("No Remapping badge removed; GND pad is Pin 0 (bottom-band overlay at
   assert.equal(+svg.match(/data-pin0-band-top="([\d.]+)"/)[1] - +line[2], 76,
     "connector row = the standard 76 number slot (the L/R stubW), GND band = next row");
   // footer-share squeeze: footprint starts at GND band top, legend
-  // pushed below GND band, chart height 901 (the EP bundle's 76
-  // connector slot in place of the old 68 row adds 8; was 893)
+  // stays centred in a footer grown so its top keeps the layout
+  // margin (footerGap) below the GND band, chart height 1020 (the
+  // EP bundle's 76 connector slot in place of the old 68 row adds
+  // 8; the always-centred clearance ruling, Mingjie 2026-12-24,
+  // replaced the off-centre push to GND bottom + 25 / height 901)
   assert.equal(+svg.match(/data-foot-y="([\d.]+)"/)[1], +band[2], "squeeze: footY = GND band top");
-  assert.equal(+svg.match(/data-legend-spec-y="([\d.]+)"/)[1], +band[2] + 68 + 25,
-    "legend pushed to GND bottom + 25 when it would collide");
-  assert.equal(+svg.match(/height="([\d.]+)"/)[1], 901, "squeezed height");
+  assert.equal(+svg.match(/data-legend-spec-y="([\d.]+)"/)[1], +band[2] + 68 + 50,
+    "legend centred with GND bottom + footerGap clearance when it would collide");
+  assert.equal(+svg.match(/height="([\d.]+)"/)[1], 1020, "squeezed height");
   // enlarging footerGap past LINE_H pushes footer down 1:1
   const gap = structuredClone(s);
   gap.style = { ...(gap.style || {}), spacing: { ...(gap.style?.spacing || {}), footerGap: 150 } };
