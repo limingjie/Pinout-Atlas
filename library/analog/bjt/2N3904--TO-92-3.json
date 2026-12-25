@@ -81,33 +81,18 @@
   },
   "sets": [
     {
-      "name": "Power",
-      "bg": "#ff0000",
+      "name": "Base",
+      "bg": "#1b7a43",
       "fg": "#ffffff"
     },
     {
-      "name": "Ground",
-      "bg": "#424242",
+      "name": "Collector",
+      "bg": "#3949ab",
       "fg": "#ffffff"
     },
     {
-      "name": "Input",
-      "bg": "#607d8b",
-      "fg": "#ffffff"
-    },
-    {
-      "name": "Output",
-      "bg": "#37474f",
-      "fg": "#ffffff"
-    },
-    {
-      "name": "Analog",
-      "bg": "#7e57c2",
-      "fg": "#ffffff"
-    },
-    {
-      "name": "Default",
-      "bg": "#78909c",
+      "name": "Emitter",
+      "bg": "#bf360c",
       "fg": "#ffffff"
     }
   ],
@@ -117,8 +102,12 @@
       "rows": [
         [
           {
+            "badge": "E",
+            "cat": "Emitter"
+          },
+          {
             "label": "EMITTER",
-            "cat": "Output"
+            "cat": "Emitter"
           }
         ]
       ]
@@ -128,8 +117,12 @@
       "rows": [
         [
           {
+            "badge": "B",
+            "cat": "Base"
+          },
+          {
             "label": "BASE",
-            "cat": "Input"
+            "cat": "Base"
           }
         ]
       ]
@@ -139,8 +132,12 @@
       "rows": [
         [
           {
+            "badge": "C",
+            "cat": "Collector"
+          },
+          {
             "label": "COLLECTOR",
-            "cat": "Output"
+            "cat": "Collector"
           }
         ]
       ]

@@ -81,33 +81,18 @@
   },
   "sets": [
     {
-      "name": "Power",
-      "bg": "#ff0000",
+      "name": "Gate",
+      "bg": "#1b7a43",
       "fg": "#ffffff"
     },
     {
-      "name": "Ground",
-      "bg": "#424242",
+      "name": "Drain",
+      "bg": "#3949ab",
       "fg": "#ffffff"
     },
     {
-      "name": "Input",
-      "bg": "#607d8b",
-      "fg": "#ffffff"
-    },
-    {
-      "name": "Output",
-      "bg": "#37474f",
-      "fg": "#ffffff"
-    },
-    {
-      "name": "Analog",
-      "bg": "#7e57c2",
-      "fg": "#ffffff"
-    },
-    {
-      "name": "Default",
-      "bg": "#78909c",
+      "name": "Source",
+      "bg": "#bf360c",
       "fg": "#ffffff"
     }
   ],
@@ -117,8 +102,12 @@
       "rows": [
         [
           {
+            "badge": "G",
+            "cat": "Gate"
+          },
+          {
             "label": "GATE",
-            "cat": "Input"
+            "cat": "Gate"
           }
         ]
       ]
@@ -128,8 +117,12 @@
       "rows": [
         [
           {
+            "badge": "S",
+            "cat": "Source"
+          },
+          {
             "label": "SOURCE",
-            "cat": "Output"
+            "cat": "Source"
           }
         ]
       ]
@@ -139,8 +132,12 @@
       "rows": [
         [
           {
+            "badge": "D",
+            "cat": "Drain"
+          },
+          {
             "label": "DRAIN",
-            "cat": "Output"
+            "cat": "Drain"
           }
         ]
       ]
