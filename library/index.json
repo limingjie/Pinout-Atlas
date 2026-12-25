@@ -1012,6 +1012,28 @@
     "spec": "32-bit RISC-V / BLE 5.1 / 2× USB FS / ADC / UART / SPI / I²C / PWM / 1.7-3.6V"
   },
   {
+    "part": "CH582M",
+    "pkg": "QFN-48-5x5",
+    "layer": "Community",
+    "vendor": "wch",
+    "family": "ch58x",
+    "category": "mcu",
+    "url": "library/mcu/ch58x/CH582M--QFN-48-5x5.json",
+    "page": "part/CH582M/",
+    "spec": "RISC-V 80MHz / 448kB Flash / 32kB RAM\nBLE 5.0 / 2x USB FS / ADC / 2.3-3.6V"
+  },
+  {
+    "part": "CH583M",
+    "pkg": "QFN-48-5x5",
+    "layer": "Community",
+    "vendor": "wch",
+    "family": "ch58x",
+    "category": "mcu",
+    "url": "library/mcu/ch58x/CH583M--QFN-48-5x5.json",
+    "page": "part/CH583M/",
+    "spec": "RISC-V 80MHz / 448kB Flash / 32kB RAM\nBLE 5.0 / 2x USB FS / ADC / 1.7-3.6V"
+  },
+  {
     "part": "CH591F",
     "pkg": "QFN-28",
     "layer": "Verified",
