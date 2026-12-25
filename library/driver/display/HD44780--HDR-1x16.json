@@ -125,6 +125,16 @@
       "name": "Default",
       "bg": "#78909c",
       "fg": "#ffffff"
+    },
+    {
+      "name": "Anode",
+      "bg": "#880e4f",
+      "fg": "#ffffff"
+    },
+    {
+      "name": "Cathode",
+      "bg": "#4a148c",
+      "fg": "#ffffff"
     }
   ],
   "pins": [
@@ -302,7 +312,7 @@
         [
           {
             "label": "A",
-            "cat": "Power"
+            "cat": "Anode"
           },
           {
             "comment": "Backlight +"
@@ -316,7 +326,7 @@
         [
           {
             "label": "K",
-            "cat": "Ground"
+            "cat": "Cathode"
           },
           {
             "comment": "Backlight -"

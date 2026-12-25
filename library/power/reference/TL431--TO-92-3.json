@@ -81,33 +81,18 @@
   },
   "sets": [
     {
-      "name": "Power",
-      "bg": "#ff0000",
+      "name": "Anode",
+      "bg": "#880e4f",
       "fg": "#ffffff"
     },
     {
-      "name": "Ground",
-      "bg": "#424242",
+      "name": "Cathode",
+      "bg": "#4a148c",
       "fg": "#ffffff"
     },
     {
-      "name": "Input",
-      "bg": "#607d8b",
-      "fg": "#ffffff"
-    },
-    {
-      "name": "Output",
-      "bg": "#37474f",
-      "fg": "#ffffff"
-    },
-    {
-      "name": "Analog",
-      "bg": "#7e57c2",
-      "fg": "#ffffff"
-    },
-    {
-      "name": "Default",
-      "bg": "#78909c",
+      "name": "Reference",
+      "bg": "#7a5c00",
       "fg": "#ffffff"
     }
   ],
@@ -117,8 +102,12 @@
       "rows": [
         [
           {
+            "badge": "K",
+            "cat": "Cathode"
+          },
+          {
             "label": "CATHODE",
-            "cat": "Analog"
+            "cat": "Cathode"
           }
         ]
       ]
@@ -128,12 +117,12 @@
       "rows": [
         [
           {
-            "badge": "G",
-            "cat": "Ground"
+            "badge": "A",
+            "cat": "Anode"
           },
           {
             "label": "ANODE",
-            "cat": "Ground"
+            "cat": "Anode"
           }
         ]
       ]
@@ -143,8 +132,12 @@
       "rows": [
         [
           {
+            "badge": "R",
+            "cat": "Reference"
+          },
+          {
             "label": "REF",
-            "cat": "Analog"
+            "cat": "Reference"
           }
         ]
       ]
