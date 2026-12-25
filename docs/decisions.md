@@ -2053,3 +2053,49 @@ give reasonable defaults."
   subtitle completed as "Quad Schmitt NAND". Renamed parts'
   page slugs change with their names — pre-publish, no
   compatibility shim.
+
+## Audit Batch C #1: narrow-width overflows — panel floor at 320px, popup foot wrap, Orientation label (2026-12-24)
+- Verified against current main first (the audit predates several
+  ships); three items still reproduced, two did not:
+- (1) 320px sideways scroll — FIXED. Measured pre-fix:
+  document scrollWidth 355 at a 320 viewport (the #panel
+  min-width:350px floor plus 2x5px main padding); 360/390 were
+  already clean. New rule `@media(max-width:359px)`:
+  #panel{min-width:0} — below 360px the floor itself is wider
+  than the screen, so the panel takes the screen width (310px
+  at 320). The 350px floor is untouched where it fits: at 360
+  the panel still measures exactly 350, at 390 it is 380.
+- (2) Block popup foot row — FIXED, and wider than the audit's
+  390px framing: the popup is a fixed 330px at every width, and
+  the edit-mode foot (Remapping (dashed) switch + Duplicate +
+  Delete + Done = 384px of items) overflowed at 1440 too —
+  nowrap shrank the Remapping label to 73px (its text is 131px)
+  and pushed the row past the popup's left edge (at 320 the
+  label started at x=-27, off-screen). `.popFoot` now wraps:
+  every item keeps its whole size at 320/390/1440, the add-mode
+  foot (which fits) is unchanged.
+- (3) "Orientation" label clipped at 390px — FIXED. The label
+  measures 65px at 12px; the <=520px segRow label column was
+  48px, so the last characters slid under the select (screenshot:
+  "Orientatio"). The narrow segRow label column is now 68px
+  (the desktop rhythm: 60px column + 8px gap) in both <=520px
+  rules, and .ctlIndent follows at 76px; fontRow keeps 48px
+  (its widest label, "Subtitle", fits). Desktop is untouched:
+  at 1440 the label column is still 60px and the text ends
+  before the control, as before.
+- (4) VERIFY ONLY — the section info (i) button: already fixed
+  by 1c6a105. Measured on current main at 320/360/390/1440,
+  every section open and closed: the button sits 21px from the
+  summary's right edge in all 28 combinations. No change.
+- (5) VERIFY ONLY — Display/Pinout switches at 390px: already
+  fixed by the 594d6a4 Pinout block restructure. Measured: no
+  switch spills past the Pinout block at 320/360/390/1440
+  (labels hide at <=360px under the existing narrow rule; at
+  390 all four switches sit inside the block). No change.
+- Editor chrome only (css/style.css + tests + this entry +
+  stamp): no js changed, chart rendering untouched. New
+  editor-suite regression test pins all three fixes; it fails
+  on the pre-fix tree. Playwright on the real page at
+  320/360/390/1440: no horizontal scrollbar at any width,
+  popup foot whole in add and edit modes, Orientation fully
+  visible, library load + edit smoke, zero page errors.

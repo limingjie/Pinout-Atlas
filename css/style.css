@@ -351,6 +351,10 @@ main{padding:8px 10px;gap:4px}
    the 350px section floor still shows whole on a 360px phone
    (360 - 2*5 = 350) — no horizontal scrolling. */
 @media(max-width:600px){main{padding-left:5px;padding-right:5px}}
+/* Below 360px the 350px floor itself is wider than the screen
+   (320 - 2*5 = 310 < 350): the panel gives up the floor and takes
+   the screen width instead of scrolling sideways (audit C1). */
+@media(max-width:359px){#panel{min-width:0}}
 #chartWrap{border-radius:8px;padding:6px}
 #panel{gap:6px}
 details.step{border-radius:8px;margin-bottom:0}
@@ -655,7 +659,11 @@ select:hover{background-color:var(--hover)}
 .fnRow .fnChip.newlineChip:not(.badgeChip){background:transparent;border:1.5px dashed #b0bec5}
 input.badgeInput{border-radius:5px!important;width:auto!important;height:auto!important}
 .popEditRow>input.badgeInput{flex:1 1 auto;width:auto;min-width:0}
-.popFoot{display:flex;align-items:center;gap:8px}
+/* flex-wrap (audit C1): the edit-mode foot (Remapping switch +
+   Duplicate + Delete + Done = 384px) is wider than the 330px popup
+   at EVERY width — nowrap shrank the Remapping label and pushed it
+   past the popup's left edge; wrapping keeps every item whole. */
+.popFoot{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .popFoot .muted{flex:1}
 
 /* Unified block interaction: pin blocks + function-set blocks, one rule.
@@ -984,7 +992,7 @@ select:focus-visible,#themeSelectBtn:focus-visible,.popSetBtn:focus-visible{outl
 .fmtBtns .fmtB{font-weight:700}
 .fmtBtns .fmtI{font-family:Georgia,serif;font-style:italic}
 @media(max-width:520px){
-  .segRow{grid-template-columns:48px minmax(0,1fr)}
+  .segRow{grid-template-columns:68px minmax(0,1fr)}
   .blockDimRow{grid-template-columns:88px minmax(0,1fr)}
   .fontRow{grid-template-columns:48px minmax(0,1fr)}
   .fontSeg{grid-template-columns:minmax(0,1fr) 58px 52px}
@@ -1115,8 +1123,13 @@ html[data-theme="dark"] #tip{background:#0d1117;border:1px solid #30363d}
 .navTitleRow b{flex:0 1 auto;min-width:0}
 #navSubtitle{flex:1 1000 auto;min-width:0}
 @media(max-width:520px){
-  .segRow,.fontRow{grid-template-columns:48px minmax(0,var(--ctlMax))}
-  .ctlIndent{padding-left:56px}
+  /* Label column 68px (audit C1): the widest segLabel, "Orientation",
+     is 65px at 12px — the old 48px column slid it under the control.
+     68 = the desktop label rhythm (60px column + 8px gap); the
+     ctlIndent follows at 68 + 8. fontRow keeps 48 (widest: "Subtitle"). */
+  .segRow{grid-template-columns:68px minmax(0,var(--ctlMax))}
+  .fontRow{grid-template-columns:48px minmax(0,var(--ctlMax))}
+  .ctlIndent{padding-left:76px}
   .pkgPreviewRow{padding-left:0}
 }
 

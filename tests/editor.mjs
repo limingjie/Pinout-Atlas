@@ -3126,3 +3126,29 @@ await test("audit B6: the library index loads first; catalogue.json is only a fa
     gen.includes("JSON.stringify(entries, null, 2)"),
     "catalogue.json and library/index.json are byte-identical generations of the same entries, and dist carries both");
 });
+
+await test("audit C1: narrow-width overflows — 320px panel floor, popup foot wrap, Orientation label column (2026-12-24)", () => {
+  const css = fs.readFileSync(new URL("../css/style.css", import.meta.url), "utf8");
+  // (1) 320px: the 350px panel floor stays where it fits (360px
+  // phones and up), and is given up below 360px, where the floor
+  // itself is wider than the screen — no sideways scrolling.
+  assert(css.includes("#panel{overflow:visible;min-width:350px}"),
+    "the 350px panel floor is unchanged where it fits");
+  assert(css.includes("@media(max-width:359px){#panel{min-width:0}}"),
+    "below 360px the panel takes the screen width instead of forcing a sideways scroll");
+  // (2) Block popup foot wraps: the edit-mode row (Remapping switch
+  // + Duplicate + Delete + Done) is wider than the fixed 330px
+  // popup at every width; nowrap shrank/pushed the label out.
+  assert(css.includes(".popFoot{display:flex;align-items:center;gap:8px;flex-wrap:wrap}"),
+    "the block popup's foot row wraps instead of shrinking the Remapping (dashed) label");
+  // (3) Orientation label: the <=520px segRow label column is 68px
+  // (the widest label, "Orientation", measures 65px at 12px; the
+  // old 48px slid it under the control), the ctlIndent follows at
+  // 68 + 8, and fontRow keeps its 48px column.
+  assert(css.includes(".segRow{grid-template-columns:68px minmax(0,1fr)}") &&
+    css.includes(".segRow{grid-template-columns:68px minmax(0,var(--ctlMax))}") &&
+    css.includes(".fontRow{grid-template-columns:48px minmax(0,var(--ctlMax))}") &&
+    css.includes(".ctlIndent{padding-left:76px}") &&
+    !css.includes(".segRow{grid-template-columns:48px"),
+    "narrow segRow label column fits 'Orientation' whole, fontRow and the indent keep their alignment");
+});
