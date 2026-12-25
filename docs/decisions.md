@@ -3499,3 +3499,6 @@ js/render.js; no data or catalogue change.
   class's remaining members are TL431 and the one-sided USB
   parts, all pre-existing; a full-corpus scan shows zero
   true-margin failures on either side of the ship).
+
+## Keep Ratio body-size assertions rounded (2026-12-25)
+- Test-only: the four STM32F103C8T6 / CH592F body-size assertions in tests/render.mjs ("Keep Ratio — true body geometry") now compare `.map(Math.round)` values, the same rounding the block's diamond and DIP-8 branches already use — a subtitle-length change left the raw floats ~2.3e-13 short of the integer and failed the exact deepEqual. Fix note sent by the Library desk with Mingjie's explicit verbal approval ("I approve you sending that exact fix note to Function"); the two held subtitles themselves ship from the Library desk, not here. No renderer change; gate unchanged at baseline with and without the subtitles applied.

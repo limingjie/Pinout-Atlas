@@ -3419,14 +3419,14 @@ await test("bundle: Keep Ratio — true body geometry; OFF is the stack body; in
   // k = 168 -> 1176 x 1176.
   const stmOff = canonicalizeState({ ...structuredClone(byPart("STM32F103C8T6")), keepRatio: false });
   const stmOn = canonicalizeState(structuredClone(byPart("STM32F103C8T6")));
-  assert.deepEqual(bodyRect(renderSVG(stmOff)).slice(2), [1140, 1140], "STM32 OFF body 1140 x 1140");
-  assert.deepEqual(bodyRect(renderSVG(stmOn)).slice(2), [1176, 1176], "STM32 ON body 1176 x 1176 (true L x W)");
+  assert.deepEqual(bodyRect(renderSVG(stmOff)).slice(2).map(Math.round), [1140, 1140], "STM32 OFF body 1140 x 1140");
+  assert.deepEqual(bodyRect(renderSVG(stmOn)).slice(2).map(Math.round), [1176, 1176], "STM32 ON body 1176 x 1176 (true L x W)");
   // CH592F square pose: 666 x 666 today, 840 x 840 true (4 x 4
   // mm at k = 210); diamond bounding 1188 x 1188.
   const qOff = canonicalizeState({ ...structuredClone(byPart("CH592F")), keepRatio: false });
   const qOn = canonicalizeState(structuredClone(byPart("CH592F")));
-  assert.deepEqual(bodyRect(renderSVG(qOff)).slice(2), [666, 666], "CH592F OFF body 666 x 666");
-  assert.deepEqual(bodyRect(renderSVG(qOn)).slice(2), [840, 840], "CH592F ON body 840 x 840");
+  assert.deepEqual(bodyRect(renderSVG(qOff)).slice(2).map(Math.round), [666, 666], "CH592F OFF body 666 x 666");
+  assert.deepEqual(bodyRect(renderSVG(qOn)).slice(2).map(Math.round), [840, 840], "CH592F ON body 840 x 840");
   const diaBox = svg => { const p = svg.match(/<polygon points="([^"]+)"/)[1]
       .split(" ").map(pt => pt.split(",").map(Number));
     const xs = p.map(q => q[0]), ys = p.map(q => q[1]);
