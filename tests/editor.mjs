@@ -3086,3 +3086,31 @@ await test("audit B5: a failed library index shows an error + Retry in the panel
     js.includes("onClose: () => { libraryPaint = null;"),
     "a finished load repaints the open Library panel; closing unregisters the paint");
 });
+
+await test("audit B6: the library index loads first; catalogue.json is only a fallback, so the repo-served setup never fires its guaranteed 404 (2026-12-24)", () => {
+  const js = fs.readFileSync(new URL("../js/editor/package.js", import.meta.url), "utf8");
+  const build = fs.readFileSync(new URL("../scripts/build-library.mjs", import.meta.url), "utf8");
+  const gen = fs.readFileSync(new URL("../scripts/gen-library-index.mjs", import.meta.url), "utf8");
+  // Fetch order inside fetchLibraryIndex: the committed index is
+  // requested first, catalogue.json only in its catch (fallback).
+  const fn = js.slice(js.indexOf("const fetchLibraryIndex"), js.indexOf("let libraryLoad"));
+  assert(fn.startsWith('const fetchLibraryIndex = () => fetch("library/index.json")') &&
+    fn.indexOf('fetch("library/index.json")') < fn.indexOf('fetch("catalogue.json")') &&
+    fn.includes(".catch(indexErr =>"),
+    "the index fetch comes first and catalogue.json is only reached through its catch");
+  // The B5 error semantics survive the reversal: a total failure
+  // still reports the index error, never the catalogue's bare 404.
+  assert(fn.includes("throw indexErr") &&
+    fn.includes("the index request failed (HTTP ${r.status})"),
+    "when both fetches fail, the reported error is still the index request's");
+  // The reversal is sound because the two files are one generation:
+  // build-library.mjs writes dist/catalogue.json from the same
+  // collectEntries() output, in the same format, that
+  // gen-library-index.mjs commits as library/index.json — and the
+  // dist build copies library/ into dist, so the index is present
+  // in the Actions setup too.
+  assert(build.includes('path.join(dist,"catalogue.json"),JSON.stringify(entries,null,2)') &&
+    build.includes('"library"') &&
+    gen.includes("JSON.stringify(entries, null, 2)"),
+    "catalogue.json and library/index.json are byte-identical generations of the same entries, and dist carries both");
+});

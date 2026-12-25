@@ -299,9 +299,18 @@ const loadLibraryEntry = async c => {
   });
   return true;
 };
-/* The library index: the dist build's catalogue.json when present,
-   else the committed library/index.json (local dev / branch-served
-   Pages). libraryReady resolves with the entries either way ([] when
+/* The library index: the committed library/index.json first, the
+   dist build's catalogue.json as fallback only (audit B6). The two
+   carry the same entries — scripts/build-library.mjs writes
+   catalogue.json from the same collectEntries() that generates
+   library/index.json, byte-identical — and the dist build copies
+   library/ into dist, so the index exists in every setup, while
+   catalogue.json exists only in the Actions dist build. Asking for
+   catalogue.json first therefore fired a guaranteed 404 on
+   branch-served Pages and in local dev before falling back;
+   index-first never requests it where it cannot exist, and the
+   catalogue stays as the fallback if the index itself is missing.
+   libraryReady resolves with the entries either way ([] when
    both fetches fail) — first load awaits it to land on the LM358.
    Audit B5: the load is a small state machine, not a bare promise.
    The old chain swallowed a total failure into [] and the panel
@@ -314,12 +323,14 @@ const loadLibraryEntry = async c => {
    panel opens. */
 let libraryState = "loading", libraryError = null;
 let libraryPaint = null; // paint() of the open Library panel, if any
-const fetchLibraryIndex = () => fetch("catalogue.json")
-  .then(r => { if (!r.ok) throw 0; return r.json(); })
-  .catch(() => fetch("library/index.json").then(r => {
+const fetchLibraryIndex = () => fetch("library/index.json")
+  .then(r => {
     if (!r.ok) throw new Error(`the index request failed (HTTP ${r.status})`);
     return r.json();
-  }));
+  })
+  .catch(indexErr => fetch("catalogue.json")
+    .then(r => { if (!r.ok) throw 0; return r.json(); })
+    .catch(() => { throw indexErr; }));
 let libraryLoad = null;
 const loadLibraryIndex = () => {
   if (libraryLoad) return libraryLoad;

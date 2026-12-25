@@ -1974,3 +1974,46 @@ give reasonable defaults."
   tree shows both defects: stuck on "still loading…" after
   failure, and still on "still loading…" after the delayed
   fetch lands.
+
+## Audit Batch B #6: the library index loads first; catalogue.json no longer 404s in the repo-served setup (2026-12-24)
+
+- The library load (js/editor/package.js) asked for catalogue.json
+  first and fell back to the committed library/index.json.
+  catalogue.json exists only in the GitHub-Actions dist build
+  (the PAT has no Workflows permission, so Pages serves the plain
+  branch build), so every load in the repo-served setup — branch
+  Pages and local dev — fired a guaranteed-404 request first:
+  console noise, a wasted round trip, a misleading error in dev
+  tools. A network 404 cannot be silenced from JS, so the fix
+  removes the request, not the symptom.
+- The order is reversed: library/index.json first, catalogue.json
+  only as the fallback when the index fetch fails. This is sound
+  because the two files are one generation, not two data sources:
+  scripts/build-library.mjs writes dist/catalogue.json as
+  JSON.stringify(collectEntries()) in exactly the format
+  scripts/gen-library-index.mjs commits as library/index.json
+  (verified byte-identical, 93 entries), and the dist build
+  copies library/ into dist — so the index exists in the Actions
+  setup too, with identical content, and that setup's behaviour
+  is unchanged. No generated file is newly committed, so the
+  Library chat's parts workflow (gen-library-index.mjs + the
+  existing index freshness test) is untouched and no new drift
+  surface is created.
+- B5 semantics preserved: the state machine, single-flight and
+  repaint are untouched; when both fetches fail, the error that
+  surfaces in the panel is still the index request's (the
+  catalogue miss rethrows it), and Retry re-runs the same chain —
+  a setup where the index is missing but catalogue.json exists
+  still loads through the catalogue fallback.
+- Verified: check.sh on the staged tree (new editor-suite
+  regression test pinning the fetch order, the index-error
+  rethrow, and the one-generation fact; it fails on the pre-fix
+  tree). Playwright on the real page: pre-fix, the catalogue.json
+  404 fires before the index fallback; fixed, the repo-served
+  load issues no catalogue.json request and no 404 at all, the
+  Library lists all parts and a pick (audit #5 confirm flow)
+  works; with a catalogue.json served (Actions simulation) the
+  parts load with no 404; with the index blocked and
+  catalogue.json present the parts load via the fallback; with
+  both failing the panel shows the B5 failure + Retry and Retry
+  recovers.

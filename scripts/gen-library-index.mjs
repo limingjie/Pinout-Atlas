@@ -1,8 +1,10 @@
 // Regenerate the committed library/index.json from the part files
-// under library/. The editor loads this index when the dist-only
-// catalogue.json is absent (local dev / branch-served Pages), so it
-// must be re-run and committed whenever a part is added, moved or
-// renamed. Tests fail while the committed copy is stale.
+// under library/. The editor loads this index first in every setup
+// (the dist build copies library/ into dist; the dist-only
+// catalogue.json, generated from the same entries, is only the
+// fallback — audit B6), so it must be re-run and committed
+// whenever a part is added, moved or renamed. Tests fail while
+// the committed copy is stale.
 import fs from "node:fs"; import path from "node:path";
 import { collectEntries } from "./library-index.mjs";
 const root = path.resolve(path.dirname(new URL(import.meta.url).pathname), "..");
