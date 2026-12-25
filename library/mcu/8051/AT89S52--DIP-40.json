@@ -96,8 +96,8 @@
       "fg": "#ffffff"
     },
     {
-      "name": "USART",
-      "bg": "#ec008c",
+      "name": "UART",
+      "bg": "#5e35b1",
       "fg": "#ffffff"
     },
     {
@@ -296,7 +296,7 @@
           },
           {
             "label": "RXD",
-            "cat": "USART"
+            "cat": "UART"
           }
         ]
       ]
@@ -315,7 +315,7 @@
           },
           {
             "label": "TXD",
-            "cat": "USART"
+            "cat": "UART"
           }
         ]
       ]

@@ -132,8 +132,8 @@
       "fg": "#ffffff"
     },
     {
-      "name": "USART",
-      "bg": "#ec008c",
+      "name": "UART",
+      "bg": "#5e35b1",
       "fg": "#ffffff"
     },
     {
@@ -327,7 +327,7 @@
           },
           {
             "label": "RXD1",
-            "cat": "USART"
+            "cat": "UART"
           },
           {
             "spacer": true
@@ -368,7 +368,7 @@
           },
           {
             "label": "TXD1",
-            "cat": "USART"
+            "cat": "UART"
           },
           {
             "spacer": true
@@ -418,7 +418,7 @@
           },
           {
             "label": "DTR",
-            "cat": "USART"
+            "cat": "UART"
           },
           {
             "label": "COM3",
@@ -462,7 +462,7 @@
           },
           {
             "label": "DSR",
-            "cat": "USART"
+            "cat": "UART"
           },
           {
             "label": "COM2",
@@ -497,7 +497,7 @@
           },
           {
             "label": "TXD1_",
-            "cat": "USART",
+            "cat": "UART",
             "kind": "r"
           },
           {
@@ -505,7 +505,7 @@
           },
           {
             "label": "DCD_",
-            "cat": "USART",
+            "cat": "UART",
             "kind": "r"
           },
           {
@@ -541,7 +541,7 @@
           },
           {
             "label": "RXD1_",
-            "cat": "USART",
+            "cat": "UART",
             "kind": "r"
           },
           {
@@ -549,7 +549,7 @@
           },
           {
             "label": "RI_",
-            "cat": "USART",
+            "cat": "UART",
             "kind": "r"
           },
           {
@@ -664,7 +664,7 @@
           },
           {
             "label": "TXD0",
-            "cat": "USART"
+            "cat": "UART"
           },
           {
             "label": "PWM9",
@@ -703,7 +703,7 @@
           },
           {
             "label": "RXD0",
-            "cat": "USART"
+            "cat": "UART"
           },
           {
             "label": "PWM7",
@@ -745,7 +745,7 @@
           },
           {
             "label": "TXD2",
-            "cat": "USART"
+            "cat": "UART"
           },
           {
             "label": "PWM11",
@@ -785,7 +785,7 @@
           },
           {
             "label": "RXD2",
-            "cat": "USART"
+            "cat": "UART"
           },
           {
             "spacer": true
@@ -917,7 +917,7 @@
           },
           {
             "label": "RXD3",
-            "cat": "USART"
+            "cat": "UART"
           },
           {
             "spacer": true
@@ -957,7 +957,7 @@
           },
           {
             "label": "TXD3",
-            "cat": "USART"
+            "cat": "UART"
           },
           {
             "spacer": true
@@ -998,7 +998,7 @@
           },
           {
             "label": "RXD0_",
-            "cat": "USART",
+            "cat": "UART",
             "kind": "r"
           },
           {
@@ -1040,7 +1040,7 @@
           },
           {
             "label": "TXD0_",
-            "cat": "USART",
+            "cat": "UART",
             "kind": "r"
           },
           {

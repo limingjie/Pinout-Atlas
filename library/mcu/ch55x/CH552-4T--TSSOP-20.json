@@ -122,8 +122,8 @@
       "fg": "#ffffff"
     },
     {
-      "name": "USART",
-      "bg": "#ec008c",
+      "name": "UART",
+      "bg": "#5e35b1",
       "fg": "#ffffff"
     },
     {
@@ -191,7 +191,7 @@
           },
           {
             "label": "TXD1_",
-            "cat": "USART",
+            "cat": "UART",
             "kind": "r"
           },
           {
@@ -297,7 +297,7 @@
           },
           {
             "label": "RXD1",
-            "cat": "USART"
+            "cat": "UART"
           },
           {
             "label": "TIN4",
@@ -323,7 +323,7 @@
           },
           {
             "label": "TXD1",
-            "cat": "USART"
+            "cat": "UART"
           },
           {
             "label": "TIN5",
@@ -428,7 +428,7 @@
           },
           {
             "label": "TXD",
-            "cat": "USART"
+            "cat": "UART"
           }
         ]
       ]
@@ -451,7 +451,7 @@
           },
           {
             "label": "RXD",
-            "cat": "USART"
+            "cat": "UART"
           }
         ]
       ]
@@ -485,7 +485,7 @@
           },
           {
             "label": "RXD1_",
-            "cat": "USART",
+            "cat": "UART",
             "kind": "r"
           },
           {
@@ -566,7 +566,7 @@
           },
           {
             "label": "TXD_",
-            "cat": "USART",
+            "cat": "UART",
             "kind": "r"
           }
         ]
@@ -586,7 +586,7 @@
           },
           {
             "label": "RXD_",
-            "cat": "USART",
+            "cat": "UART",
             "kind": "r"
           }
         ]

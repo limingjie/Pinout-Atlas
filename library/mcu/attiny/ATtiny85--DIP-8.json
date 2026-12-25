@@ -101,11 +101,6 @@
       "fg": "#111111"
     },
     {
-      "name": "USART",
-      "bg": "#ec008c",
-      "fg": "#ffffff"
-    },
-    {
       "name": "SPI",
       "bg": "#0d2a6b",
       "fg": "#ffffff"

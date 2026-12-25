@@ -111,8 +111,8 @@
       "fg": "#ffffff"
     },
     {
-      "name": "USART",
-      "bg": "#ec008c",
+      "name": "UART",
+      "bg": "#5e35b1",
       "fg": "#ffffff"
     },
     {
@@ -231,7 +231,7 @@
         [
           {
             "label": "R2OUT",
-            "cat": "USART"
+            "cat": "UART"
           }
         ]
       ]
@@ -242,7 +242,7 @@
         [
           {
             "label": "T2IN",
-            "cat": "USART"
+            "cat": "UART"
           }
         ]
       ]
@@ -253,7 +253,7 @@
         [
           {
             "label": "T1IN",
-            "cat": "USART"
+            "cat": "UART"
           }
         ]
       ]
@@ -264,7 +264,7 @@
         [
           {
             "label": "R1OUT",
-            "cat": "USART"
+            "cat": "UART"
           }
         ]
       ]
