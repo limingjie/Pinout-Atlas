@@ -15,17 +15,15 @@
   "pkg": "Custom",
   "pkgCustom": {
     "pins": 10,
-    "bodyW": 13.06,
-    "bodyL": 2.656,
-    "span": 13.06,
+    "bodyW": 2.656,
+    "bodyL": 13.06,
+    "span": 2.656,
     "pitch": 0.65,
     "lead": 0,
     "type": "IMG",
     "sidePins4": {
       "top": [],
-      "left": [],
-      "right": [],
-      "bottom": [
+      "left": [
         10,
         9,
         8,
@@ -36,12 +34,14 @@
         3,
         2,
         1
-      ]
+      ],
+      "right": [],
+      "bottom": []
     }
   },
   "marking": [],
   "logo": "",
-  "spec": "USB 3.0 Micro-B receptacle, mating face.\n10 contacts + shell (Pin 0) in one band: SuperSpeed section (6-10) at the left as drawn,\nUSB 2.0 section (1-5) at the right, separated by a gap row.\nDrawing: Matthew Wynn, CC BY-SA 4.0, via Wikimedia Commons.",
+  "spec": "USB 3.0 Micro-B receptacle, mating face. 10 contacts + shell (Pin 0) in one band: SuperSpeed section (6-10) at the top as drawn, USB 2.0 section (1-5) at the bottom, separated by a gap row. Drawing: Matthew Wynn, CC BY-SA 4.0, via Wikimedia Commons.",
   "view": "full",
   "ep": true,
   "display": {
@@ -306,7 +306,7 @@
     }
   ],
   "sides": [
-    "bottom"
+    "left"
   ],
   "image": {
     "mode": "replace",
@@ -322,7 +322,7 @@
     "iw": 1234,
     "ih": 251,
     "link": null,
-    "rotate": 0,
+    "rotate": 90,
     "flipX": false,
     "flipY": false,
     "marking": "hidden"

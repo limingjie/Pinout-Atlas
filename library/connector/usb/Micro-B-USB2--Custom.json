@@ -36,7 +36,7 @@
   },
   "marking": [],
   "logo": "",
-  "spec": "USB 2.0 Micro-B receptacle, mating face.\n5 contacts + shell (Pin 0), numbered top to bottom as drawn (5 at the top);\npin 4 is the ID pin.\nDrawing: Matthew Wynn, CC BY-SA 4.0, via Wikimedia Commons.",
+  "spec": "USB 2.0 Micro-B receptacle, mating face. 5 contacts + shell (Pin 0), numbered top to bottom as drawn (5 at the top); pin 4 is the ID pin. Drawing: Matthew Wynn, CC BY-SA 4.0, via Wikimedia Commons.",
   "view": "full",
   "ep": true,
   "display": {
