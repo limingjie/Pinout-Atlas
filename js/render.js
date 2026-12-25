@@ -2320,6 +2320,20 @@ export function renderSVG(state, opts = {}) {
     // packed crop, and the footer growth above only widens the
     // crop further. Just re-centre the title on the final crop.
     titleCx = (cropLeft + cropRight) / 2;
+    // Integer canvas: the flush crop anchors one edge to the
+    // body (pkgX / pkgX + pkgW), which lives in mm x gapK space
+    // and is generically fractional, so the emitted viewBox
+    // width came out fractional (731.4685... for a TO-92).
+    // Snap both crop edges to integers HERE, once the crop is
+    // final and before anything downstream (footer span, area
+    // bounds, title, emission) reads it, so every consumer
+    // derives from the same integer crop: the canvas is whole,
+    // the margins stay exactly spacing.side in the emitted
+    // accounting, and the painted body sits within half a unit
+    // of its flush margin. Symmetric layouts never enter this
+    // block; their crop is already integral.
+    cropLeft = Math.round(cropLeft); cropRight = Math.round(cropRight);
+    titleCx = (cropLeft + cropRight) / 2;
   }
   // package width: one value for scale, position, height and the field.
   // Auto = actual chart content width / 6; user value overrides.
