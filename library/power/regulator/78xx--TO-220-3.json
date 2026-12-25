@@ -3,22 +3,22 @@
   "version": 1,
   "meta": {
     "author": "",
-    "source": "https://www.st.com/resource/en/datasheet/l79.pdf",
+    "source": "https://www.onsemi.com/pdf/datasheet/mc7800-d.pdf",
     "license": "CC0-1.0",
-    "notes": "",
+    "notes": "Family part: represents the whole 78xx series — every fixed-voltage member shares this pinout.",
     "family": "regulator",
     "layer": "Community",
     "vendor": "generic"
   },
-  "part": "7905",
-  "subtitle": "-5V Linear Regulator",
+  "part": "78xx",
+  "subtitle": "Positive Linear Regulator",
   "pkg": "TO-220-3",
   "pkgCustom": null,
   "marking": [
-    "7905"
+    "78xx"
   ],
   "logo": "",
-  "spec": "Fixed -5V\n1.5A linear regulator / Tab = INPUT",
+  "spec": "Members: 7805 5V / 7806 6V / 7808 8V / 7809 9V / 7810 10V\n7812 12V / 7815 15V / 7818 18V / 7824 24V\n1A fixed positive linear regulators\nInput max 35V (7824: 40V), dropout ~2V / Tab = GND",
   "view": "full",
   "ep": false,
   "display": {
@@ -117,12 +117,12 @@
       "rows": [
         [
           {
-            "badge": "G",
-            "cat": "Ground"
+            "badge": "P",
+            "cat": "Power"
           },
           {
-            "label": "GND",
-            "cat": "Ground"
+            "label": "INPUT",
+            "cat": "Power"
           }
         ]
       ]
@@ -132,12 +132,12 @@
       "rows": [
         [
           {
-            "badge": "P",
-            "cat": "Power"
+            "badge": "G",
+            "cat": "Ground"
           },
           {
-            "label": "INPUT",
-            "cat": "Power"
+            "label": "GND",
+            "cat": "Ground"
           }
         ]
       ]

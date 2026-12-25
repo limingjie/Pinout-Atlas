@@ -308,6 +308,28 @@
     "spec": "8-bit serial-in parallel-out / 3-state outputs / 2-6V"
   },
   {
+    "part": "78xx",
+    "pkg": "TO-220-3",
+    "layer": "Community",
+    "vendor": "generic",
+    "family": "regulator",
+    "category": "power",
+    "url": "library/power/regulator/78xx--TO-220-3.json",
+    "page": "part/78xx/",
+    "spec": "Members: 7805 5V / 7806 6V / 7808 8V / 7809 9V / 7810 10V\n7812 12V / 7815 15V / 7818 18V / 7824 24V\n1A fixed positive linear regulators\nInput max 35V (7824: 40V), dropout ~2V / Tab = GND"
+  },
+  {
+    "part": "79xx",
+    "pkg": "TO-220-3",
+    "layer": "Community",
+    "vendor": "generic",
+    "family": "regulator",
+    "category": "power",
+    "url": "library/power/regulator/79xx--TO-220-3.json",
+    "page": "part/79xx/",
+    "spec": "Members: 7905 -5V / 7906 -6V / 7908 -8V / 7909 -9V / 7910 -10V\n7912 -12V / 7915 -15V / 7918 -18V / 7924 -24V\n1A fixed negative linear regulators\nInput max -35V (7924: -40V), dropout ~2V / Tab = INPUT"
+  },
+  {
     "part": "6502",
     "pkg": "DIP-40",
     "layer": "Community",
@@ -328,28 +350,6 @@
     "url": "library/cpu/motorola/6809--DIP-40.json",
     "page": "part/6809/",
     "spec": "8-bit CPU / 16-bit address bus\n64kB address space / On-chip oscillator / 5V"
-  },
-  {
-    "part": "7805",
-    "pkg": "TO-220-3",
-    "layer": "Community",
-    "vendor": "generic",
-    "family": "regulator",
-    "category": "power",
-    "url": "library/power/regulator/7805--TO-220-3.json",
-    "page": "part/7805/",
-    "spec": "Fixed 5V\n1.5A linear regulator / Tab = GND"
-  },
-  {
-    "part": "7905",
-    "pkg": "TO-220-3",
-    "layer": "Community",
-    "vendor": "generic",
-    "family": "regulator",
-    "category": "power",
-    "url": "library/power/regulator/7905--TO-220-3.json",
-    "page": "part/7905/",
-    "spec": "Fixed -5V\n1.5A linear regulator / Tab = INPUT"
   },
   {
     "part": "8080",

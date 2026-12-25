@@ -3,22 +3,22 @@
   "version": 1,
   "meta": {
     "author": "",
-    "source": "https://www.ti.com/lit/ds/symlink/ua7805.pdf",
+    "source": "https://www.onsemi.com/pdf/datasheet/mc7900-d.pdf",
     "license": "CC0-1.0",
-    "notes": "",
+    "notes": "Family part: represents the whole 79xx series — every fixed-voltage member shares this pinout.",
     "family": "regulator",
     "layer": "Community",
     "vendor": "generic"
   },
-  "part": "7805",
-  "subtitle": "5V Linear Regulator",
+  "part": "79xx",
+  "subtitle": "Negative Linear Regulator",
   "pkg": "TO-220-3",
   "pkgCustom": null,
   "marking": [
-    "7805"
+    "79xx"
   ],
   "logo": "",
-  "spec": "Fixed 5V\n1.5A linear regulator / Tab = GND",
+  "spec": "Members: 7905 -5V / 7906 -6V / 7908 -8V / 7909 -9V / 7910 -10V\n7912 -12V / 7915 -15V / 7918 -18V / 7924 -24V\n1A fixed negative linear regulators\nInput max -35V (7924: -40V), dropout ~2V / Tab = INPUT",
   "view": "full",
   "ep": false,
   "display": {
@@ -117,12 +117,12 @@
       "rows": [
         [
           {
-            "badge": "P",
-            "cat": "Power"
+            "badge": "G",
+            "cat": "Ground"
           },
           {
-            "label": "INPUT",
-            "cat": "Power"
+            "label": "GND",
+            "cat": "Ground"
           }
         ]
       ]
@@ -132,12 +132,12 @@
       "rows": [
         [
           {
-            "badge": "G",
-            "cat": "Ground"
+            "badge": "P",
+            "cat": "Power"
           },
           {
-            "label": "GND",
-            "cat": "Ground"
+            "label": "INPUT",
+            "cat": "Power"
           }
         ]
       ]

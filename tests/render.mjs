@@ -4286,7 +4286,7 @@ await test("TO-220 chart body: black 9.0 + plate 6.0 = 15.0 at every orientation
     const g = a => +tag.match(new RegExp(`${a}="([0-9.-]+)"`))[1];
     return { w: g("width"), h: g("height") };
   };
-  for (const name of ["7805", "LM317", "TIP41C", "IRF540N", "IRLZ44N"]) {
+  for (const name of ["78xx", "LM317", "TIP41C", "IRF540N", "IRLZ44N"]) {
     const base = byPart(name);
     assert(base, `${name}: in the library`);
     const pkg0 = pkgOf(canonicalizeState(structuredClone(base)));
@@ -4353,7 +4353,7 @@ await test("footer placement: drawing box centred; TO-220 body off the mark by t
     const c = footY + footerH / 2;
     return { box: ty + footH / 2 - c, body: ty + (box.bd.y + box.bd.h / 2) * footK - c, footK };
   };
-  for (const name of ["7805", "LM317"]) {
+  for (const name of ["78xx", "LM317"]) {
     const m = measure(name);
     assert(Math.abs(m.box) < 1, `${name}: drawing-box centre on the footer mark (got ${m.box.toFixed(2)})`);
     assert(Math.abs(m.body / m.footK + 198.8) < 1,
