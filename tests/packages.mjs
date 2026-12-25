@@ -90,9 +90,50 @@ await test("packages have sane metadata", () => {
   assert.equal(pkgById("DIP-40").body, "13.7 × 52.3 mm", "F2: DIP-40 body (Atmel 40P6)");
   assert.equal(pkgById("DIP-24").body, "13.8 × 30.5 mm", "F3: DIP-24 body width is E1, not the row spacing");
   assert.equal(pkgById("DIP-28").body, "13.8 × 35.6 mm", "F3: DIP-28 (wide) body width is E1, not the row spacing");
+  // TO family (Mingjie 2026-12-24: TO is its own family, not SOT;
+  // longer pins as in reality; the pinout keeps the real component
+  // ratio on pin position; the TO-220-3 thermal pad is pin 4,
+  // SOT-223 style). Supersedes the F4 body/span pins that stood
+  // here: body is now written in the model's convention
+  // [protrusion axis × row axis] and span is the true one-sided
+  // total. TO-220-3: JEDEC TO-220AB (Microchip C04-00034 Rev D) —
+  // body 15.0 overall (9.0 plastic + 6.0 exposed tab) × 10.2, the
+  // leads protrude 13.8 on one side, so span is the 28.8 tab-to-
+  // tip; tab E1 nom 7.9 wide, hole P Ø 3.7 at Q nom 2.79.
   const to220 = pkgById("TO-220-3");
-  assert.equal(to220.body, "10.2 × 15.0 mm", "F4: TO-220-3 body is width x length (was thickness x width)");
-  assert.equal(to220.span, "8.0 mm", "F4: TO-220-3 span left unchanged (audit: no JEDEC match, drives lead placement)");
+  assert(to220, "TO-220-3 exists");
+  assert.equal(to220.type, "TO"); assert.equal(to220.pins, 4);
+  assert.equal(to220.sides, 2); assert.equal(epOf(to220), null, "TO-220-3 has no EP");
+  assert.deepEqual(to220.lr, [3, 1]);
+  assert.deepEqual(to220.sidePins, [[1, 2, 3], [4]]);
+  assert.deepEqual(to220.leadPos, [[0, 1, 2], [1]]);
+  assert.equal(to220.body, "15.0 × 10.2 mm"); assert.equal(to220.span, "28.8 mm");
+  assert.equal(to220.pitch, "2.54 mm"); assert.equal(to220.lead, "0.8 mm");
+  assert.equal(to220.tabW, 7.9); assert.equal(to220.tabL, 6.0);
+  assert.equal(to220.tabHole, 3.7); assert.equal(to220.tabHoleQ, 2.79);
+  assert.equal(to220.pkgGap, undefined,
+    "TO-220-3: no pkgGap (the SOT-23-3 inheritance broke true pin spacing)");
+  // TO-220-3 geometry: 3 leads at 2.54 pitch span 5.08 mm of pin
+  // centres inside the 10.2 mm row axis; span − body axis = the
+  // 13.8 mm lead protrusion, drawn whole on the lead side.
+  const [tAxis, tRow] = to220.body.replace(" mm", "").split(" × ").map(Number);
+  assert((3 - 1) * parseFloat(to220.pitch) < tRow, "TO-220-3 pin span fits its body row axis");
+  assert(Math.abs(parseFloat(to220.span) - tAxis - 13.8) < 0.001,
+    "TO-220-3 span = body + one-sided lead protrusion");
+  // TO-92-3: Microchip DS00049W (Case 29-11) — body 5.2 × 4.5,
+  // the leads protrude 14.1 on one side, so span is 19.3.
+  const to92 = pkgById("TO-92-3");
+  assert(to92, "TO-92-3 exists");
+  assert.equal(to92.type, "TO"); assert.equal(to92.pins, 3);
+  assert.equal(to92.sides, 2); assert.equal(epOf(to92), null, "TO-92-3 has no EP");
+  assert.deepEqual(to92.lr, [3, 0]);
+  assert.deepEqual(to92.sidePins, [[1, 2, 3], []]);
+  assert.deepEqual(to92.leadPos, [[0, 1, 2], []]);
+  assert.equal(to92.body, "5.2 × 4.5 mm"); assert.equal(to92.span, "19.3 mm");
+  assert.equal(to92.pitch, "1.27 mm"); assert.equal(to92.lead, "0.4 mm");
+  assert.equal(to92.pkgGap, undefined, "TO-92-3: no pkgGap");
+  assert(Math.abs(parseFloat(to92.span) - parseFloat(to92.body) - 14.1) < 0.001,
+    "TO-92-3 span = body + one-sided lead protrusion");
   assert.equal(pkgById("DIP-14").body, "6.35 × 19.05 mm", "F5: DIP-14 nominal length");
   assert.equal(pkgById("DIP-16").body, "6.35 × 19.05 mm", "F5: DIP-16 nominal length");
   // Claude-review package fixes (verified against primary sources,

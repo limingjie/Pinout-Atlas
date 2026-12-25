@@ -51,8 +51,8 @@ export const PACKAGES = [
   // SOT
   { id:"SOT-23-6",type:"SOT", aliases:["SOT23-6"], pins:6, sides:2, body:"1.6 × 2.9 mm", span:"2.8 mm", pitch:"0.95 mm", lead:"0.4 mm" },
   { id:"SOT-23-8",type:"SOT", aliases:["SOT23-8"], pins:8, sides:2, body:"1.6 × 2.9 mm", span:"2.8 mm", pitch:"0.65 mm", lead:"0.3 mm" },
-  { id:"TO-220-3", lr:[2,1], leadPos:[[0,2],[1]], sidePins:[[1,2],[3]], pkgGap:{2:1,3:1}, type:"SOT", aliases:["TO-220"], pins:3, sides:2, body:"10.2 × 15.0 mm", span:"8.0 mm", pitch:"2.54 mm", lead:"0.8 mm" },
-  { id:"TO-92-3", lr:[2,1], leadPos:[[0,2],[1]], sidePins:[[1,2],[3]], pkgGap:{2:1,3:1}, type:"SOT", aliases:["TO-92"], pins:3, sides:2, body:"4.5 × 5.2 mm", span:"5.2 mm", pitch:"1.27 mm", lead:"0.4 mm" },
+  { id:"TO-220-3", lr:[3,1], leadPos:[[0,1,2],[1]], sidePins:[[1,2,3],[4]], tabW:7.9, tabL:6.0, tabHole:3.7, tabHoleQ:2.79, type:"TO", aliases:["TO-220"], pins:4, sides:2, body:"15.0 × 10.2 mm", span:"28.8 mm", pitch:"2.54 mm", lead:"0.8 mm" },
+  { id:"TO-92-3", lr:[3,0], leadPos:[[0,1,2],[]], sidePins:[[1,2,3],[]], type:"TO", aliases:["TO-92"], pins:3, sides:2, body:"5.2 × 4.5 mm", span:"19.3 mm", pitch:"1.27 mm", lead:"0.4 mm" },
   { id:"SOT-223", lr:[3,1], leadPos:[[0,1,2],[1]], sidePins:[[1,2,3],[4]], pkgGap:{4:1}, tabW:3.0, type:"SOT", aliases:[], pins:4, sides:2, body:"3.5 × 6.5 mm", span:"7.0 mm", pitch:"2.3 mm", lead:"0.7 mm" },
   { id:"SOT-23-3", lr:[2,1], leadPos:[[0,2],[1]], sidePins:[[1,2],[3]], pkgGap:{2:1,3:1},type:"SOT", aliases:["SOT23"], pins:3, sides:2, body:"1.3 × 2.9 mm", span:"2.3 mm", pitch:"0.95 mm", lead:"0.4 mm" },
   { id:"SOT-23-5", lr:[3,2], leadPos:[[0,1,2],[0,2]], sidePins:[[1,2,3],[5,4]], pkgGap:{4:1},type:"SOT", aliases:["SOT23-5"], pins:5, sides:2, body:"1.6 × 2.9 mm", span:"2.8 mm", pitch:"0.95 mm", lead:"0.4 mm" },

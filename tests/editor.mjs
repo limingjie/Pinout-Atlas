@@ -912,14 +912,18 @@ await test("bundle: package taxonomy — unified row, type/family layers, DFN fa
   // the family list is exactly the preset types. PLCC joined as the
   // eleventh family 2026-12-24 (Mingjie: "PLCC requires a separate
   // family") — a catalogue family only, like DFN: CUSTOM_PKG_TYPES
-  // has no PLCC either.
+  // has no PLCC either. TO joined as the twelfth family 2026-12-24
+  // (Mingjie: TO is not part of the SOT family; the part shape is
+  // very different) — catalogue only, same precedent.
   for (const id of ["DFN-6", "DFN-8", "DFN-10", "WSON-8"])
     assert.equal(pkgById(id).type, "DFN", id + " reclassified DFN");
   assert.deepEqual([...new Set(PACKAGES.map(p => p.type))].sort(),
-    ["DFN", "DIP", "LQFP", "MSOP", "PLCC", "QFN", "SOIC", "SOT", "SSOP", "TQFP", "TSSOP"],
-    "eleven package families");
+    ["DFN", "DIP", "LQFP", "MSOP", "PLCC", "QFN", "SOIC", "SOT", "SSOP", "TO", "TQFP", "TSSOP"],
+    "twelve package families");
   assert.deepEqual(PACKAGES.filter(p => p.type === "PLCC").map(p => p.id),
     ["PLCC-52"], "PLCC family membership");
+  assert.deepEqual(PACKAGES.filter(p => p.type === "TO").map(p => p.id),
+    ["TO-220-3", "TO-92-3"], "TO family membership");
   assert.deepEqual(PACKAGES.filter(p => p.type === "DFN").map(p => p.id),
     ["DFN-6", "DFN-8", "DFN-10", "WSON-8"], "DFN family membership");
   // The split is a family label only: DFN/WSON geometry (2-sided,

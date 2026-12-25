@@ -211,8 +211,28 @@ export function footprintBox(pkg, label, turns = 0) {
   hi = Math.min(hi, bw + sideNeed);
   const left = DIM_PAD + Math.max(leftBase, -lo);
   const right = DIM_PAD + Math.max(sideNeed + sideLead, hi - bw);
-  const top = DIM_PAD + stub + sideNeed, bottom = top;
-  return { S, bw, bh, stub, leadLen, sameSpan, left, right, top, bottom,
+  // One-sided protrusion + tab side (generic, data-driven; mirrored
+  // in footprintGroup — one geometry source): a side with no pins
+  // gets no lead row, and a side whose single pin is a tab (tabW +
+  // tabL in the data — a TO-220's thermal pad, pin 4, whose pin IS
+  // the tab) draws the tab inside the body extent, not a stub.
+  // Either way that side's stub is 0 and the populated side carries
+  // the whole protrusion (span − body), so the drawn incl.-leads
+  // extent is the true one-sided total (a TO-220's tab-to-tip).
+  // SOT-223's tab carries no tabL: its wide-stub path is untouched.
+  // Two-sided and 4-sided packages keep stubT === stubB === stub.
+  const tabSideFB = pkg.tabW && pkg.tabL && pkg.sides !== 4
+    ? (topN === 1 ? "top" : botN === 1 ? "bottom" : null) : null;
+  let stubT = stub, stubB = stub;
+  const zeroT = topN === 0 || tabSideFB === "top",
+        zeroB = botN === 0 || tabSideFB === "bottom";
+  if (pkg.sides !== 4 && zeroT !== zeroB) {
+    const full = Math.max(0, span - bodyW) * S;
+    stubT = zeroT ? 0 : Math.max(full, 14);
+    stubB = zeroB ? 0 : Math.max(full, 14);
+  }
+  const top = DIM_PAD + stubT + sideNeed, bottom = DIM_PAD + stubB + sideNeed;
+  return { S, bw, bh, stub, stubT, stubB, leadLen, sameSpan, left, right, top, bottom,
            width: left + bw + right, height: top + bh + bottom };
 }
 function footprintGroup(pkg, label, per, bx, by, S, colors = {}, turns = 0) {
@@ -318,10 +338,25 @@ function footprintGroup(pkg, label, per, bx, by, S, colors = {}, turns = 0) {
     const grid0 = bx + bw/2 - maxPos*pitch*S/2;
     const leadXt = k => grid0 + (posT ? posT[k] : k)*pitch*S;
     const leadXb = k => grid0 + (posB ? posB[k] : botN === 1 && topN > 1 ? .5 : k)*pitch*S;
+    // One-sided protrusion + tab side, mirroring footprintBox
+    // exactly (one geometry source) — see there. The tab side's
+    // single pin IS the tab: no stub rect in the lead loop below;
+    // the body drawing renders the tab + its hole instead.
+    const tabSide = pkg.tabW && pkg.tabL && pkg.sides !== 4 && !isDIP
+      ? (topN === 1 ? "top" : botN === 1 ? "bottom" : null) : null;
+    const tabPx = tabSide ? pkg.tabL * S : 0;
+    let stubT = stub, stubB = stub;
+    const zeroT = topN === 0 || tabSide === "top",
+          zeroB = botN === 0 || tabSide === "bottom";
+    if (pkg.sides !== 4 && zeroT !== zeroB) {
+      const full = Math.max(0, span - bodyW) * S;
+      stubT = zeroT ? 0 : Math.max(full, 14);
+      stubB = zeroB ? 0 : Math.max(full, 14);
+    }
     for (let k = 0; k < (isQFN ? 0 : Math.max(topN, botN)); k++) {
       const tw = pkg.tabW && topN === 1 ? pkg.tabW : leadW;
-      let s = (k < topN ? `<rect x="${(leadXt(k)-tw*S/2).toFixed(1)}" y="${(by-stub).toFixed(1)}" width="${(tw*S).toFixed(1)}" height="${stub.toFixed(1)}" fill="${colors.lead || 'url(#leadGrad)'}"/>` : "") +
-              (k < botN ? `<rect x="${(leadXb(k)-leadW*S/2).toFixed(1)}" y="${(by+bh).toFixed(1)}" width="${(leadW*S).toFixed(1)}" height="${stub.toFixed(1)}" fill="${colors.lead || 'url(#leadGrad)'}"/>` : "");
+      let s = (k < topN && tabSide !== "top" ? `<rect x="${(leadXt(k)-tw*S/2).toFixed(1)}" y="${(by-stubT).toFixed(1)}" width="${(tw*S).toFixed(1)}" height="${stubT.toFixed(1)}" fill="${colors.lead || 'url(#leadGrad)'}"/>` : "") +
+              (k < botN && tabSide !== "bottom" ? `<rect x="${(leadXb(k)-leadW*S/2).toFixed(1)}" y="${(by+bh).toFixed(1)}" width="${(leadW*S).toFixed(1)}" height="${stubB.toFixed(1)}" fill="${colors.lead || 'url(#leadGrad)'}"/>` : "");
       if (isDIP) // wide shoulder at body, narrow leg beyond the bend
         s += `<rect x="${(leadX(k)-shoulderW/2).toFixed(1)}" y="${(by-shoulderLen).toFixed(1)}" width="${shoulderW.toFixed(1)}" height="${shoulderLen.toFixed(1)}" fill="${colors.lead || 'url(#leadGrad)'}"/>` +
              `<rect x="${(leadX(k)-shoulderW/2).toFixed(1)}" y="${(by+bh).toFixed(1)}" width="${shoulderW.toFixed(1)}" height="${shoulderLen.toFixed(1)}" fill="${colors.lead || 'url(#leadGrad)'}"/>`;
@@ -343,7 +378,10 @@ function footprintGroup(pkg, label, per, bx, by, S, colors = {}, turns = 0) {
     parts.push((isDIP
         ? (() => { const nr = Math.min(26, bh/4), cy = by + bh/2;
             return `<path d="M ${bx} ${by} H ${bx+bw} V ${by+bh} H ${bx} V ${cy+nr} A ${nr} ${nr} 0 0 0 ${bx} ${cy-nr} Z" fill="${colors.pkg || "#111"}"/>`; })()
-        : `<rect x="${bx}" y="${by}" width="${bw.toFixed(1)}" height="${bh.toFixed(1)}" fill="${colors.pkg || "#111"}"/>`) +
+        : tabSide
+          ? `<rect x="${bx}" y="${(tabSide === "top" ? by + tabPx : by).toFixed(1)}" width="${bw.toFixed(1)}" height="${(bh - tabPx).toFixed(1)}" fill="${colors.pkg || "#111"}"/>` +
+            `<rect x="${(bx + (bw - pkg.tabW * S) / 2).toFixed(1)}" y="${(tabSide === "top" ? by : by + bh - tabPx).toFixed(1)}" width="${(pkg.tabW * S).toFixed(1)}" height="${tabPx.toFixed(1)}" fill="${colors.lead || 'url(#leadGrad)'}"/>`
+          : `<rect x="${bx}" y="${by}" width="${bw.toFixed(1)}" height="${bh.toFixed(1)}" fill="${colors.pkg || "#111"}"/>`) +
       (isDIP ? "" : `<circle cx="${bx+15}" cy="${by+bh-15}" r="7" fill="${colors.silk || "#fff"}"/>`) +
       (() => { // package name marking scales with the body: fill most of
         // the width, capped so short names on square bodies stay tasteful
@@ -351,6 +389,10 @@ function footprintGroup(pkg, label, per, bx, by, S, colors = {}, turns = 0) {
         // unreadable on MSOP-10 (520x520 body, 7-char label -> now 84).
         const fs = Math.min(84, (bw-48)/Math.max(1,label.length)/.58, bh*.32);
         return `<text x="${bx+bw/2}" y="${(by+bh/2+fs*.36).toFixed(0)}" text-anchor="middle" font-family="${FONT}" font-size="${fs.toFixed(0)}" fill="${colors.silk || "#fff"}">${esc(label)}</text>`; })());
+    if (tabSide && pkg.tabHole) // the tab's mounting hole, centred
+      // across the tab at tabHoleQ from its outer edge; a body-colour
+      // disc — there is no true cutout against themed backgrounds.
+      parts.push(`<circle cx="${(bx + bw / 2).toFixed(1)}" cy="${(tabSide === "top" ? by + (pkg.tabHoleQ || pkg.tabL / 2) * S : by + bh - (pkg.tabHoleQ || pkg.tabL / 2) * S).toFixed(1)}" r="${(pkg.tabHole * S / 2).toFixed(1)}" fill="${colors.pkg || "#111"}"/>`);
     // extension lines (shared ext/extGroup above): exactly where
     // each dimension starts and ends
     // Pitch / lead-width dimensions anchor on the actual bottom leads,
@@ -359,23 +401,23 @@ function footprintGroup(pkg, label, per, bx, by, S, colors = {}, turns = 0) {
     const botPos = k => posB ? posB[k] : k;
     const pitchX0 = leadXb(0), pitchX1 = pitchX0 + pitch * S;
     const pitchVal = pitch;
-    const dimY = by + bh + stub + DIM_ARROW + 5, lastX = leadXb(botN - 1);
+    const dimY = by + bh + stubB + DIM_ARROW + 5, lastX = leadXb(botN - 1);
     const sideLead = pkg.sides === 4 && !sameSpan ? stub : 0;
     parts.push(`<g stroke="${dim}" stroke-width="1.4">` +
-      ext(bx, by-stub, bx, by-stub-DIM_ARROW-5) + ext(bx+bw, by-stub, bx+bw, by-stub-DIM_ARROW-5) + // length
+      ext(bx, by-stubT, bx, by-stubT-DIM_ARROW-5) + ext(bx+bw, by-stubT, bx+bw, by-stubT-DIM_ARROW-5) + // length
       ext(bx+bw+sideLead, by, bx+bw+sideLead+DIM_ARROW+5, by) + ext(bx+bw+sideLead, by+bh, bx+bw+sideLead+DIM_ARROW+5, by+bh) + // body width
-      (sameSpan ? "" : ext(bx-sideLead-DIM_ARROW-5, by-stub, bx-sideLead, by-stub) +
-      ext(bx-sideLead-DIM_ARROW-5, by+bh+stub, bx-sideLead, by+bh+stub)) +                          // span
-      (botN > 1 ? ext(pitchX0, by+bh+stub, pitchX0, dimY) +
-                 ext(pitchX1, by+bh+stub, pitchX1, dimY) : "") +                                   // pitch
-      ext(lastX-leadW*S/2, by+bh+stub, lastX-leadW*S/2, dimY) +
-      ext(lastX+leadW*S/2, by+bh+stub, lastX+leadW*S/2, dimY) +                                     // lead width
+      (sameSpan ? "" : ext(bx-sideLead-DIM_ARROW-5, by-stubT, bx-sideLead, by-stubT) +
+      ext(bx-sideLead-DIM_ARROW-5, by+bh+stubB, bx-sideLead, by+bh+stubB)) +                          // span
+      (botN > 1 ? ext(pitchX0, by+bh+stubB, pitchX0, dimY) +
+                 ext(pitchX1, by+bh+stubB, pitchX1, dimY) : "") +                                   // pitch
+      ext(lastX-leadW*S/2, by+bh+stubB, lastX-leadW*S/2, dimY) +
+      ext(lastX+leadW*S/2, by+bh+stubB, lastX+leadW*S/2, dimY) +                                     // lead width
       `</g>`);
-    parts.push(hDim(bx, bx+bw, by-stub-DIM_ARROW, bodyL + " mm"));           // length
+    parts.push(hDim(bx, bx+bw, by-stubT-DIM_ARROW, bodyL + " mm"));           // length
     parts.push(vDim(by, by+bh, bx+bw+sideLead+DIM_ARROW, bodyW + " mm"));             // body width
-    if (!sameSpan) parts.push(vDim(by-stub, by+bh+stub, bx-sideLead-DIM_ARROW, span + " mm", true)); // incl. leads
+    if (!sameSpan) parts.push(vDim(by-stubT, by+bh+stubB, bx-sideLead-DIM_ARROW, span + " mm", true)); // incl. leads
     // pitch on the first pair of bottom leads, lead width on the last one
-    const last = lastX, dimLineY = by + bh + stub + DIM_ARROW;
+    const last = lastX, dimLineY = by + bh + stubB + DIM_ARROW;
     const pitchCx = botN > 1 ? (pitchX0 + pitchX1) / 2 : 0;
     const collide = botN > 1 && Math.abs(last - pitchCx) < 120;
     const pitchLabel = pitchVal.toFixed(2).replace(/0$/, "") + " mm";

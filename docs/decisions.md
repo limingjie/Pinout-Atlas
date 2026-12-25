@@ -3222,3 +3222,118 @@ margin should be the value defined in layout."
   sits up to ~6.9 units above the footer centre (top-aligned
   when the block is slightly taller). Mingjie has not ruled
   on those; their renders are byte-identical here.
+
+## TO family: TO-220-3 / TO-92-3 leave SOT; true one-sided leads; TO-220 thermal pad is pin 4 (2026-12-24)
+
+Mingjie's rulings (2026-12-24, verbatim, Function chat): "TO
+package shouldn't be part of SOT family... It should be in a
+different family and the part shape is very different. That's
+why I feel the 7805 regulator feels wrong." — "we need longer
+pins as in the reality" — the pinout must "keep the real
+component ratio on pin position" — "The TO-220-3 also have a
+thermal pad which is usually GND" — "We should add the thermal
+pad for TO-220-3 and it's a pin too." Thermal-pad form settled
+by his pick: "Tab as its own pin 4, SOT-223 style". His
+constraint for the reinforcement: "with the current function
+of the side without developing new feature or code to
+accommodate it" — the data-only revision (v2) met it but cost
+a false 42.6 mm drawn height and the tab; he rejected those
+costs ("Why TO-220-3 is as tall as 42.6mm? and the hole is
+with pad is lost too?"), approved the v3 previews, and this
+ship carries the one small generic renderer exception that
+remained (below).
+
+- Catalogue (js/data.js, the only data change): TO-220-3 and
+  TO-92-3 move from type "SOT" to their own family, type
+  "TO" (catalogue-only, the PLCC/DFN precedent;
+  CUSTOM_PKG_TYPES untouched). Both drop the inherited
+  SOT-23-3 arrangement (lr [2,1], sidePins [[1,2],[3]],
+  pkgGap — the gap rows broke the true pin spacing) for a
+  single band of three leads, so the existing Keep Ratio
+  construction centres the pin field on the true-size body:
+  the chart pin centres are the real centres.
+  TO-220-3: lr [3,1], leadPos [[0,1,2],[1]], sidePins
+  [[1,2,3],[4]] — the thermal pad is PIN 4 on the opposite
+  side, SOT-223 style; pins: 4 (the id keeps "-3": it names
+  the 3-lead form, Library parts reference it, and pin 4 is
+  the tab, not a fourth lead); body "15.0 × 10.2 mm" (the
+  model's convention [protrusion axis × row axis]; JEDEC
+  TO-220AB, Microchip C04-00034 Rev D: 15.0 overall = 9.0
+  plastic + 6.0 exposed tab, × 10.2); span "28.8 mm" (the
+  true tab-to-tip: 15.0 + the 13.8 one-sided lead
+  protrusion); pitch 2.54, lead 0.8; tabW 7.9 (E1 nom),
+  tabL 6.0, tabHole 3.7 (P), tabHoleQ 2.79 (Q nom).
+  TO-92-3: lr [3,0], leadPos [[0,1,2],[]], sidePins
+  [[1,2,3],[]]; pins: 3; body "5.2 × 4.5 mm"; span
+  "19.3 mm" (5.2 + the 14.1 one-sided protrusion, Microchip
+  DS00049W L nom); pitch 1.27, lead 0.4. This supersedes
+  the F4 pins (body "10.2 × 15.0", span "8.0 mm" left
+  unchanged by the package audit) — re-pinned in
+  tests/packages.mjs with the full field sets.
+- Renderer (js/render.js, the generic exception): no
+  condition reads pkg.type; everything is driven by the
+  existing side data (lr counts) and tab-data presence.
+  footprintBox and footprintGroup (mirrored, one geometry
+  source) now compute per-side stubs: a side with no pins
+  gets stub 0, and a side whose single pin is a tab (tabW +
+  tabL in the data) also gets stub 0 — its pin IS the tab —
+  while the populated side carries the whole protrusion
+  (span − body) instead of the symmetric half. The tab side
+  draws the tab inside the body extent (the body rect stops
+  tabL short; the tab, tabW wide and centred, lead metal,
+  fills the end) and the mounting hole as a body-colour
+  disc at tabHoleQ from the tab's outer edge (no true
+  cutout against themed backgrounds — the honest limit).
+  SOT-223's tab carries tabW but no tabL, so it keeps its
+  existing wide-stub path byte-identically (verified in the
+  sweep: AMS1117 and blank SOT-223 renders unchanged); the
+  chart needed no change at all — SOT-223's sidePins seating
+  carries pin 4 as-is. Two-sided packages with pins on both
+  sides and all 4-sided packages compute stubT === stubB
+  === stub exactly as before.
+- Measured finals (from the shipped renders): TO-220-3
+  footprint extent 28.8 mm dimensioned, leads 13.80 mm on
+  one side only, chart/footprint pin centres 2.56 / 5.10 /
+  7.64 mm; tab 7.9 × 6.0 with the Ø 3.7 hole at Q 2.79.
+  TO-92-3 extent 19.3 mm, leads 14.10 mm one-sided, pin
+  centres 0.98 / 2.25 / 3.52 mm. Full-corpus sweep (10,836
+  renders vs the pristine head): only 7805 / LM317 / TL431
+  (chart + preview, all states) and the blank TO-220-3 /
+  TO-92-3 states change; everything else byte-identical.
+  (The blank TO-220-3 canonical state itself differs:
+  blankPart now synthesizes pin 4.)
+- Pin-4 part-data follow-up (Library desk): the catalogue
+  now seats pin 4, but the Library parts 7805 and LM317
+  define pins 1–3 only, so pin 4 renders NOWHERE in their
+  charts yet — no block, no number, no error (chartSides
+  resolves sidePins against the part's pins and the missing
+  pin is filtered). A blank/new TO-220-3 state does show
+  pin 4: an empty, unlabelled block with pin number 4 on
+  the tab side. The tab's function is Library part data
+  (7805: GND; LM317: OUTPUT — both parts already note
+  "Tab = ..." in their spec strips); when the Library desk
+  adds pin-4 rows to those parts, the blocks appear with no
+  app change.
+- Tests: re-pinned only the owned pins — the taxonomy
+  family list (eleven -> twelve, TO membership added) and
+  the F4 TO-220-3 pins (replaced by full TO-220-3 /
+  TO-92-3 field-set pins in tests/packages.mjs). The
+  footprint-box width pin passes unmodified (the TO pose
+  needed no carve-out). The alignment suite now also names
+  7805 (left/left, "right margin = spacing"): its margins
+  measure exactly 50 / 50.0 in real numbers (content-x 958,
+  viewBox 908 + 1022.8); the failure is the test's
+  integer-only viewBox regex truncating the fractional
+  width 1022.8 -> 1022 — the same pre-existing fractional-
+  canvas class as the Mini-B failure, a separate queued
+  item, not fixed here. Suite: 171 passed / 1 failed — the
+  alignment test, which fails fast at the first failing
+  part: on the pristine head it stops at Mini-B; here it
+  stops at 7805, in front of it. The Mini-B render is
+  byte-identical to the pristine head (sweep above), so
+  its case stands unchanged behind 7805's.
+- Still flagged, not fixed (from the prototypes): the
+  footprint pitch/lead-width label overlap on the short
+  3-lead row (42 units TO-220-3, 17 TO-92-3 — better than
+  the pre-family 105 / 46). The cure is a generic
+  text-width collision test, a separate decision.
