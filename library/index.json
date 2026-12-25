@@ -881,12 +881,12 @@
   },
   {
     "part": "CP2102",
-    "pkg": "QFN-28",
+    "pkg": "QFN-28-5x5",
     "layer": "Community",
     "vendor": "silabs",
     "family": "usb-uart",
     "category": "interface",
-    "url": "library/interface/usb-uart/CP2102--QFN-28.json",
+    "url": "library/interface/usb-uart/CP2102--QFN-28-5x5.json",
     "page": "part/CP2102/",
     "spec": "USB 2.0 to UART bridge / Integrated regulator / No crystal needed"
   },

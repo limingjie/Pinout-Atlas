@@ -12,7 +12,7 @@
   },
   "part": "CP2102",
   "subtitle": "USB to UART Bridge",
-  "pkg": "QFN-28",
+  "pkg": "QFN-28-5x5",
   "pkgCustom": null,
   "marking": [
     "CP2102"
