@@ -3337,3 +3337,165 @@ remained (below).
   3-lead row (42 units TO-220-3, 17 TO-92-3 — better than
   the pre-family 105 / 46). The cure is a generic
   text-width collision test, a separate decision.
+
+## TO completion: transparent hole, body-ratio body, body-centre placement, seated pins render, unified shaded-dimple pin-1 dot, standardized notch (2026-12-25)
+
+Mingjie's rulings across the v4–v6 prototypes (2026-12-24/25,
+Function chat): the mounting hole a true cutout — "Yes,
+perfect." The tab plate — "The tab is perfect." The chart
+body — "the body ratio is not right, looks like its body +
+tab x 2" (fixed in v5, below). Placement — "It is centered
+at the middle of the tab + body combined area, I need it
+centered at the center of the body, the black part", then
+sharpened: "Why not just put it on the red cross?" The pin-1
+dot — the shaded dimple from the body-details prototype:
+"With pin 1 dot as shaded dimple, right?" Ship order: "Ship
+TO V6", released in final form as "Ship the TO package, the
+pin 1 dot, and notch improvements." — the final clause adds
+the body-details notch rule (approved with his "Perfect!")
+to the same ship. All of it is renderer work in
+js/render.js; no data or catalogue change.
+
+- Transparent hole: the TO-220 tab + mounting hole are one
+  path with fill-rule="evenodd" — nothing is painted inside
+  the hole, the background shows through (pixel-verified).
+  The hole stays at its JEDEC position (Ø 3.7 mm, centre
+  2.79 mm from the tab's outer edge); the body-centre hole
+  variant was rejected.
+- Chart body ratio: a tab package's catalogue body length
+  includes the tab (TO-220-3: 15.0 = 9.0 plastic + 6.0 tab).
+  The chart's black body is shrunk by tabL on the tab side,
+  so it measures the true 9.0 x 10.2 mm and body + tab plate
+  total exactly 15.0 mm — the tab counted once. The pin-side
+  edge never moves (pins 1–3 untouched); the plate (drawn at
+  the chart's mm scale gapK) re-attaches at the new edge.
+- Placement — the body centre goes on the mark: the
+  footprint area in the chart has ONE centre. The footprint
+  group shifts by exactly the vector from the body rect's
+  centre to that centre. The body rect is footprintBox's new
+  `bd` return (the rect footprintGroup itself draws, tab
+  strip excluded); no package-type check, no outline centre
+  anywhere in the definition. Measured on the shipped 7805
+  chart: body centre vs area centre Δx = Δy = 0.0 (before:
+  50.7 units above the mark; the drawing sits 3.9 mm lower
+  at the footprint's own scale). A sweep of all 148 library
+  parts shows 54 movers, in three groups: (A) body off-centre
+  in its box vertically — the TO family (7805 +46.3,
+  LM317 +49.9 chart units) and TL431 (TO-92-3) +214.6, its
+  small body riding on 14.8 mm of leads; (B) body off-centre
+  horizontally — QFN parts (dimension reserve asymmetry,
+  +18.6…+42.0) and image/board parts (+25.5…+53.8); (C) body
+  centred in its box but the box not centred in the footer —
+  mostly DIPs/SOPs whose legend + spec block is taller than
+  the footprint (+1.4…+53.7). 91 parts do not move; 3 header
+  parts store showFootprint: false and have no footprint to
+  place. contentBottom accounts for the shift, so the canvas
+  grows by exactly the downward move and nothing is clipped.
+- Package-seated pins render: a pin the package seats via
+  sidePins / sidePins4 but the part does not define now
+  renders — numbered, with NO function (functions are part
+  data; nothing is invented). This supersedes the "Pin-4
+  part-data follow-up" note in the TO family entry above:
+  the 7805 / LM317 charts now show pin 4 as the tab plate,
+  numbered, its function block BLANK, until the Library desk
+  adds pin-4 rows to those part files (7805: GND; LM317:
+  OUTPUT), at which point the labels appear with no app
+  change. Render-time only — canonical state, share links
+  and JSON are untouched (verified: the 7805 canonical state
+  still carries pins 1–3 only); the editor's side resolution
+  is unaffected.
+- Pin-1 dot, unified + shaded dimple: one rule
+  for every package and both views (chart + footprint),
+  replacing the fixed pixel dots (chart r14 / footprint r7
+  at unrelated scales — AMS1117 showed 0.77 mm in its chart
+  vs 0.17 mm in its footprint). Diameter = 13.3% of the
+  body's shorter side, clamped [0.5, 1.5] mm; centre 2.4
+  radii in from pin 1's corner edges; one helper
+  (pin1DotDiaMm) feeds both renderers, so both views show
+  the identical physical dot (AMS1117 now 0.50 mm in both).
+  Fill is the radial-shaded dimple from the carve demo
+  (focal point low in the bowl, rim shadowed — it reads as
+  a moulded depression, a carve, not a hole): gradient
+  dimpleG in the shared GRAD defs, stops #f2f2f2 / #b5b5b5 /
+  #7d7d7d / #5c5c5c, thin #595959 rim. DIPs gain the dot
+  beside the notch (they had none). Headers keep their
+  triangle marker; the 45° diamond pose keeps its
+  corner-walk position with the size following the rule.
+- DIP notch, standardized size (added by the final ship
+  order): one rule for both views, replacing the fixed pixel
+  caps — the chart's min(34, W/5) sat at its cap on every
+  real DIP (a constant 1.03 mm, 16.2% of body width on
+  DIP-8/14 but 7.5% on DIP-40) and the footprint's
+  min(26, H/4) swung 0.49 mm (NE555) to 2.61 mm (6502),
+  7.7–23.8% of body width. Radius = 10% of the body's
+  across-pins width, clamped [0.45, 0.9] mm; one helper
+  (dipNotchRMm) feeds both renderers (0.64 mm on DIP-8/14,
+  0.73 mm on DIP-28N, 0.90 at the cap on DIP-40). The carve
+  construction is unchanged — the notch remains an arc of
+  the body outline itself, never a filled overlay (the
+  carve-vs-cut-through demonstration on the body-details
+  prototype page pixel-verified the bite shows the page
+  background in both views); only the size rule changes.
+  Only DIP packages draw a notch; nothing else gains or
+  loses one.
+- Marking on the body centre (added at Mingjie's word while
+  the ship was held for his placement image, 2026-12-25:
+  "Move the marking to the red cross for me, pls."): the
+  footprint's package-name marking was centred on the
+  footprint's OUTLINE box; for a tab package the box includes
+  the tab strip, so the name sat half a tab (3.0 mm) above
+  the black body's centre. The marking now centres on the
+  body rect the footprint itself draws — the same rect the
+  placement rule uses. The marking code is one generic path
+  for every package (no per-package positions); the body
+  rect equals the outline box for every non-tab package, so
+  the only markings that move are the TO-220-3 parts'
+  (7805, LM317, and blank TO-220-3 states). TO-92-3 (TL431)
+  and SOT-223 (AMS1117) markings are byte-identical to
+  before, as are all other 145 parts (verified by a 300-render
+  before/after sweep: exactly 6 renders change, all of them
+  the TO-220-3 footprint carriers, and in each only the
+  marking text's y).
+- Layout family for seated-pin parts — fork (i) (Mingjie's
+  ruling, 2026-12-25: "(i) Accept the two-sided layout —
+  re-pin the tests"): once the seated tab pin renders, the
+  7805 / LM317 stop being one-sided inside renderSVG — the
+  layout takes the standard two-sided family (content width
+  922.8 -> 1118, chart 1218 wide, footprint sized by the
+  standard content/6 formula), NOT the flush-packed family.
+  The alternative (ii) — keep the flush family and grow the
+  crop for the plate — was rejected. Two test-side mirrors
+  follow the renderer, as rulings in their own right:
+  (1) the alignment test's one-sided condition now resolves
+  sides from the renderer's own render-time pin list (the
+  part's pins PLUS package-seated pins) through
+  chartBands || twoBandSides — the editor's grouping never
+  sees seated pins, so the old editor-based mirror called
+  the 7805 one-sided while the renderer laid it out
+  two-sided; the mirror derives the family from the same
+  seated-pin rule, never a per-part special case.
+  (2) The R2 band-centring ink estimate gains the tab-side
+  term: a lone tab pin's strip + blocks sit (tabLenU - dx)
+  short of the strip extreme (drawPin's pinDx — the plate
+  occupies the space the body gave up), and the estimate now
+  models that shortfall on the tab side instead of assuming
+  the symmetric extreme. The 7805 / LM317 residuals at the
+  odd quarter turns go from -38.0 / +38.0 (numbers shown)
+  and -7.0 / +7.0 (hidden) to exactly 0.0 — modelled, not
+  pinned. The band-centring walker's footer classification
+  follows the placement change too: the footprint group is
+  recognised by its translate+scale form, since
+  body-centring moved its origin off data-foot-y (a
+  dimension text straddling the footer line was the one
+  element the old translate test misread as pinout ink).
+  Disclosed baseline: the suite stands 171 passed / 1 failed
+  before and after this ship; the one failure is the
+  alignment test's fractional-viewBox class (its integer
+  viewBox regex truncates fractional crop widths whose true
+  margins are exactly 50/50). This ship REMOVES the class's
+  7805 and LM317 instances — two-sided layouts have integer
+  viewBoxes (1218) — and the test now trips first at TL431,
+  whose fractional render is byte-identical to before (the
+  class's remaining members are TL431 and the one-sided USB
+  parts, all pre-existing; a full-corpus scan shows zero
+  true-margin failures on either side of the ship).

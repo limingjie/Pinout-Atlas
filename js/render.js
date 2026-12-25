@@ -123,7 +123,40 @@ const silkFill = st => MARKING_COLORS[st?.style?.markingColor] ||
 const GRAD = `<defs><linearGradient id="leadGrad" x1="0" y1="0" x2="0" y2="1">` +
   `<stop offset="0" stop-color="#f6e27a"/><stop offset=".45" stop-color="#d4af37"/>` +
   `<stop offset=".55" stop-color="#aa771c"/><stop offset="1" stop-color="#f6e27a"/>` +
-  `</linearGradient></defs>`;
+  `</linearGradient>` +
+  // Pin-1 dimple shading (Mingjie's pick from the body-details
+  // prototype, 2026-12-25): a radial gradient with its focal point
+  // low in the bowl (fy .72) and the rim shadowed, so the dot reads
+  // as a moulded depression — a carve — not a printed disc or a hole.
+  `<radialGradient id="dimpleG" cx="0.5" cy="0.5" r="0.55" fx="0.5" fy="0.72">` +
+  `<stop offset="0" stop-color="#f2f2f2"/><stop offset="0.5" stop-color="#b5b5b5"/>` +
+  `<stop offset="0.8" stop-color="#7d7d7d"/><stop offset="1" stop-color="#5c5c5c"/>` +
+  `</radialGradient></defs>`;
+// Pin-1 dot: ONE size rule for every package and BOTH views (chart
+// + footprint), replacing the fixed pixel sizes (chart r14, footprint
+// r7, at unrelated scales — the same package showed a different dot
+// in each view and the size did not track the body). The diameter
+// derives from the package's real body millimetres and each view's
+// own scale, so both views show the SAME physical dot:
+//   diameter = 13.3% of the body's shorter side, clamped [0.5, 1.5] mm
+// (anchored on the historic chart dot: 28 px at the 2.54 mm pitch
+// chart scale of 33.07 px/mm is 0.85 mm on a 6.35 mm body — a
+// DIP-14-sized body keeps a 0.85 mm dot). The centre sits 2.4 radii
+// in from the two edges of pin 1's corner. DIPs gain the dot beside
+// the notch (they relied on the notch alone); headers keep their
+// triangle marker.
+// DIP notch: ONE size rule for both views too, replacing the fixed
+// pixel caps (chart min(34, W/5) = a constant 1.03 mm at chart
+// scale; footprint min(26, H/4) swinging 0.49–2.62 mm part to
+// part): radius = 10% of the body's across-pins width, clamped
+// [0.45, 0.9] mm (0.64 mm on DIP-8/14, 0.90 at the cap on DIP-40).
+// The notch stays a true carve: it is an arc of the body outline
+// itself, never a filled overlay — only its size rule changes.
+const pin1DotDiaMm = shorterMm => Math.min(1.5, Math.max(0.5, 0.133 * shorterMm));
+const dipNotchRMm = bodyWidthMm => Math.min(0.9, Math.max(0.45, 0.10 * bodyWidthMm));
+const PIN1_DOT_INSET = 2.4; // dot-centre distance from each body edge, in dot radii
+const dimpleDot = (cx, cy, r) =>
+  `<circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="${r.toFixed(1)}" fill="url(#dimpleG)" stroke="#595959" stroke-width="${(r * 0.07).toFixed(2)}"/>`;
 
 // Package dimension drawing: true proportions, values only (mm).
 // bx,by = body top-left; S = px per mm; per = leads per side.
@@ -158,6 +191,7 @@ export function footprintBox(pkg, label, turns = 0) {
     const top = DIM_PAD + sideNeed, bottom = top;
     return { S, bw, bh, stub: 0, leadLen: 0, sameSpan: true,
              left, right, top, bottom,
+             bd: { x: left, y: top, w: bw, h: bh },
              width: left + bw + right, height: top + bh + bottom };
   }
   const span = _n(pkg.span) || bodyW, pitch = _n(pkg.pitch), leadW = _n(pkg.lead);
@@ -232,8 +266,17 @@ export function footprintBox(pkg, label, turns = 0) {
     stubB = zeroB ? 0 : Math.max(full, 14);
   }
   const top = DIM_PAD + stubT + sideNeed, bottom = DIM_PAD + stubB + sideNeed;
+  // The BODY rect footprintGroup itself draws, in box
+  // coordinates — the full body rect, except a drawn tab side
+  // (mirroring footprintGroup's tabSide test, DIP labels excluded)
+  // where the black rect is the body minus the tab strip. Callers
+  // use it as the footprint's placement reference (body centre).
+  const tabDrawn = tabSideFB && !/^DIP/i.test(label) ? tabSideFB : null;
+  const tabPxB = tabDrawn ? pkg.tabL * S : 0;
+  const bd = { x: left, y: top + (tabDrawn === "top" ? tabPxB : 0), w: bw,
+               h: bh - tabPxB };
   return { S, bw, bh, stub, stubT, stubB, leadLen, sameSpan, left, right, top, bottom,
-           width: left + bw + right, height: top + bh + bottom };
+           bd, width: left + bw + right, height: top + bh + bottom };
 }
 function footprintGroup(pkg, label, per, bx, by, S, colors = {}, turns = 0) {
   const parts = [];
@@ -345,6 +388,22 @@ function footprintGroup(pkg, label, per, bx, by, S, colors = {}, turns = 0) {
     const tabSide = pkg.tabW && pkg.tabL && pkg.sides !== 4 && !isDIP
       ? (topN === 1 ? "top" : botN === 1 ? "bottom" : null) : null;
     const tabPx = tabSide ? pkg.tabL * S : 0;
+    // The mounting hole as a TRUE CUTOUT (Mingjie, 2026-12-25:
+    // "Yes, perfect"): tab outline and hole circle as ONE path
+    // with fill-rule="evenodd", so nothing at all is painted
+    // inside the hole and whatever is behind the drawing shows
+    // through. (The fallback below paints a body-colour disc.)
+    const tabHoleCut = tabSide && pkg.tabHole ? (() => {
+      const tx = bx + (bw - pkg.tabW * S) / 2,
+            ty = tabSide === "top" ? by : by + bh - tabPx,
+            tw = pkg.tabW * S, r = pkg.tabHole * S / 2,
+            cx = bx + bw / 2,
+            cy = tabSide === "top" ? by + (pkg.tabHoleQ || pkg.tabL / 2) * S
+                                   : by + bh - (pkg.tabHoleQ || pkg.tabL / 2) * S;
+      return `<path d="M ${tx.toFixed(1)} ${ty.toFixed(1)} h ${tw.toFixed(1)} v ${tabPx.toFixed(1)} h ${(-tw).toFixed(1)} Z ` +
+        `M ${(cx - r).toFixed(1)} ${cy.toFixed(1)} a ${r.toFixed(1)} ${r.toFixed(1)} 0 1 0 ${(2 * r).toFixed(1)} 0 a ${r.toFixed(1)} ${r.toFixed(1)} 0 1 0 ${(-2 * r).toFixed(1)} 0" ` +
+        `fill-rule="evenodd" fill="${colors.lead || 'url(#leadGrad)'}"/>`;
+    })() : null;
     let stubT = stub, stubB = stub;
     const zeroT = topN === 0 || tabSide === "top",
           zeroB = botN === 0 || tabSide === "bottom";
@@ -376,22 +435,36 @@ function footprintGroup(pkg, label, per, bx, by, S, colors = {}, turns = 0) {
       }
     }
     parts.push((isDIP
-        ? (() => { const nr = Math.min(26, bh/4), cy = by + bh/2;
+        ? (() => { const nr = dipNotchRMm(_bw) * S, cy = by + bh/2;
             return `<path d="M ${bx} ${by} H ${bx+bw} V ${by+bh} H ${bx} V ${cy+nr} A ${nr} ${nr} 0 0 0 ${bx} ${cy-nr} Z" fill="${colors.pkg || "#111"}"/>`; })()
         : tabSide
           ? `<rect x="${bx}" y="${(tabSide === "top" ? by + tabPx : by).toFixed(1)}" width="${bw.toFixed(1)}" height="${(bh - tabPx).toFixed(1)}" fill="${colors.pkg || "#111"}"/>` +
-            `<rect x="${(bx + (bw - pkg.tabW * S) / 2).toFixed(1)}" y="${(tabSide === "top" ? by : by + bh - tabPx).toFixed(1)}" width="${(pkg.tabW * S).toFixed(1)}" height="${tabPx.toFixed(1)}" fill="${colors.lead || 'url(#leadGrad)'}"/>`
+            (tabHoleCut || `<rect x="${(bx + (bw - pkg.tabW * S) / 2).toFixed(1)}" y="${(tabSide === "top" ? by : by + bh - tabPx).toFixed(1)}" width="${(pkg.tabW * S).toFixed(1)}" height="${tabPx.toFixed(1)}" fill="${colors.lead || 'url(#leadGrad)'}"/>`)
           : `<rect x="${bx}" y="${by}" width="${bw.toFixed(1)}" height="${bh.toFixed(1)}" fill="${colors.pkg || "#111"}"/>`) +
-      (isDIP ? "" : `<circle cx="${bx+15}" cy="${by+bh-15}" r="7" fill="${colors.silk || "#fff"}"/>`) +
+      // Pin-1 dot: the shared rule (pin1DotDiaMm above) — every
+      // package incl. DIP, at pin 1's corner (footprint bottom-left),
+      // drawn as the shaded dimple. Same physical dot as the chart's.
+      (() => { const dr = pin1DotDiaMm(Math.min(_bw, _bl)) / 2 * S, off = PIN1_DOT_INSET * dr;
+          return dimpleDot(bx + off, by + bh - off, dr); })() +
       (() => { // package name marking scales with the body: fill most of
         // the width, capped so short names on square bodies stay tasteful
         // and flat bodies (DIP-24N) keep clear of the edges. Was fixed 30,
         // unreadable on MSOP-10 (520x520 body, 7-char label -> now 84).
         const fs = Math.min(84, (bw-48)/Math.max(1,label.length)/.58, bh*.32);
-        return `<text x="${bx+bw/2}" y="${(by+bh/2+fs*.36).toFixed(0)}" text-anchor="middle" font-family="${FONT}" font-size="${fs.toFixed(0)}" fill="${colors.silk || "#fff"}">${esc(label)}</text>`; })());
-    if (tabSide && pkg.tabHole) // the tab's mounting hole, centred
-      // across the tab at tabHoleQ from its outer edge; a body-colour
-      // disc — there is no true cutout against themed backgrounds.
+        // The marking centres on the BODY rect drawn above (the
+        // black rect), not on the outline box: for a tab package
+        // the box includes the tab strip, so box-centring sat the
+        // name half a tab above the body's centre (Mingjie
+        // 2026-12-25: "Move the marking to the red cross" — the
+        // body centre the footprint placement itself uses). The
+        // body rect equals the outline box for every non-tab
+        // package, so only tab packages' markings move.
+        const bdY = tabSide === "top" ? by + tabPx : by,
+              bdH = tabSide ? bh - tabPx : bh;
+        return `<text x="${bx+bw/2}" y="${(bdY+bdH/2+fs*.36).toFixed(0)}" text-anchor="middle" font-family="${FONT}" font-size="${fs.toFixed(0)}" fill="${colors.silk || "#fff"}">${esc(label)}</text>`; })());
+    if (tabSide && pkg.tabHole && !tabHoleCut) // fallback: a
+      // body-colour disc, kept for any tab side the cutout path
+      // above does not cover.
       parts.push(`<circle cx="${(bx + bw / 2).toFixed(1)}" cy="${(tabSide === "top" ? by + (pkg.tabHoleQ || pkg.tabL / 2) * S : by + bh - (pkg.tabHoleQ || pkg.tabL / 2) * S).toFixed(1)}" r="${(pkg.tabHole * S / 2).toFixed(1)}" fill="${colors.pkg || "#111"}"/>`);
     // extension lines (shared ext/extGroup above): exactly where
     // each dimension starts and ends
@@ -852,7 +925,26 @@ export function renderSVG(state, opts = {}) {
   // from this switch, on the L/R path and the T/B path alike).
   const pinShown = state.pinNums !== "hidden";
   const active = activePins(state);
-  const numbered = active.filter(p => p.n !== 0);
+  let numbered = active.filter(p => p.n !== 0);
+  // Package-seated pins (2026-12-25): a pin the PACKAGE seats via
+  // its sidePins / sidePins4 lists but the part's own pin list does
+  // not define still renders — numbered, with NO function (the
+  // function is part data; nothing is invented for it). This is
+  // what puts TO-220-3's tab pin 4 on the 7805 / LM317 charts:
+  // the package seats it, their part files define pins 1–3 only.
+  // Render-time only: the synthetic entries live in this local
+  // list — canonical state, share links and JSON never see them,
+  // and the editor's own side resolution is unaffected. When the
+  // Library part files gain real pin-4 rows, the same charts pick
+  // up their functions with no further change here.
+  {
+    const seated = pkg.sidePins ? [...pkg.sidePins[0], ...pkg.sidePins[1]]
+      : pkg.sidePins4 ? Object.values(pkg.sidePins4).flat() : [];
+    const have = new Set(numbered.map(p => p.n));
+    const missing = [...new Set(seated)].filter(n => n !== 0 && !have.has(n));
+    if (missing.length)
+      numbered = [...numbered, ...missing.map(n => ({ n, rows: [[]] }))];
+  }
   // Keep Ratio (Layout toggle, Mingjie 2026-12-24): ON (the
   // default) draws the body at the package's TRUE L x W — the
   // one mm scale k = row pitch / pitch mm (gapK below) that the
@@ -1350,6 +1442,9 @@ export function renderSVG(state, opts = {}) {
   // rectangle's (bounding box (W + L) x k / sqrt(2)) — and the
   // stack box grows to contain that bounding box when the
   // two perimeter sequences are shorter than it.
+  let bodyCxShift = 0; // black-body centre offset
+  // from the chart centre, set by the tab-body correction below
+  // (the silk text recentres on the BLACK body, not the silhouette).
   if (useRatio && !bands4 && !isImg) {
     const shiftPinout = d => {
       gridTop += d; bodyBottom += d;
@@ -1375,6 +1470,26 @@ export function renderSVG(state, opts = {}) {
     } else {
       pkgW = _bw * gapK;
       pkgX = W / 2 - pkgW / 2;
+      // A tab package's catalogue body length INCLUDES the tab
+      // (TO-220-3 body "15.0 x 10.2" = 9.0 plastic + 6.0 tab —
+      // the footprint splits it exactly that way: black rect
+      // bh - tabPx). Sizing the chart's black body from the full
+      // 15.0 and then bolting the tab plate on would count the
+      // tab twice (black 15.0 + plate 6.0 = 21.0 mm of silhouette
+      // for a 15.0 mm part — Mingjie: "looks like body + tab x 2").
+      // Shrink the black body by the tab's length on the tab side:
+      // the pin-side edge (pkgX for an R tab) does not move, so
+      // pins 1-3 are untouched; the plate re-attaches at the body's
+      // new edge and body + plate total 15.0 again.
+      const tabSideLR = pkg.tabW && pkg.tabL && pkg.tabHole && ORIENT.k % 2 === 0
+        ? (right.length === 1 && right[0].n === pkg.pins ? "R"
+          : left.length === 1 && left[0].n === pkg.pins ? "L" : null) : null;
+      if (tabSideLR) {
+        const tabLenU = pkg.tabL * gapK;
+        if (tabSideLR === "L") pkgX += tabLenU;
+        pkgW -= tabLenU;
+        bodyCxShift = (tabSideLR === "R" ? -tabLenU : tabLenU) / 2;
+      }
       const dy = (_bl * gapK - (pkgBot - pkgTop)) / 2;
       if (dy > 0) {
         shiftPinout(dy);
@@ -2131,8 +2246,25 @@ export function renderSVG(state, opts = {}) {
     // bands is PAINT ONLY — the ink estimate always reads the
     // strip extent the bands-on layout uses, so the group centres
     // identically whether or not the strips are drawn.
-    if (left.length) inkL = Math.min(inkL, bandEndL - stripLen);
-    if (right.length) inkR = Math.max(inkR, W - bandEndL + stripLen);
+    // Tab-side ink (fork (i), Mingjie 2026-12-25): a side whose
+    // lone pin is a package TAB pin (drawPin's tabPlate: tabW +
+    // tabL + tabHole in the data, the pin numbered pkg.pins,
+    // alone on its side) does NOT reach the strip extreme —
+    // drawPin shifts that pin's strip + blocks IN by
+    // (dx - tabLenU), because the plate sits in the space the
+    // body gave up, so the side's ink ends (tabLenU - dx) short
+    // of the extreme the symmetric terms assume. Model the
+    // shortfall here or the group centres off by half of it at
+    // the odd quarter turns (7805 / LM317: -76 short on the tab
+    // side at k1/k3 with numbers shown -> ∓38.0 residual; -14
+    // with numbers hidden -> ∓7.0; both measured). tabShort is
+    // exactly drawPin's (tabLenU - dx), so the estimate tracks
+    // the painter at every stubW.
+    const tabShort = side => (pkg.tabW && pkg.tabL && pkg.tabHole
+      && side.length === 1 && side[0].n === pkg.pins)
+      ? pkg.tabL * gapK - Math.max(0, pkg.tabL * gapK - stubW) : 0;
+    if (left.length) inkL = Math.min(inkL, bandEndL - stripLen + tabShort(left));
+    if (right.length) inkR = Math.max(inkR, W - bandEndL + stripLen - tabShort(right));
     if (tbLayout) for (const [lay, isB] of
         [[tbLayout.top, false], [tbLayout.bottom, true]]) {
       if (!lay) continue;
@@ -2256,8 +2388,23 @@ export function renderSVG(state, opts = {}) {
       }
     }
   }
+  // Footprint placement (Mingjie, 2026-12-25): the footprint area
+  // in the chart has ONE centre — put the black body's centre ON
+  // that mark. No intermediate reference box and no outline centre
+  // in the definition: the group shifts by exactly the vector from
+  // the body rect's centre (box.bd — the rect footprintGroup
+  // itself draws, tab excluded) to the footprint area's centre
+  // (footX + footW/2, footY + footerH/2). Data-driven from the
+  // footprint's own geometry; no package-type check. A package
+  // whose body centre already sits on the mark gets a zero shift
+  // and does not move.
+  let footBodyDx = 0, footBodyDy = 0;
+  if (showFoot && box.bd) {
+    footBodyDx = (box.width / 2 - (box.bd.x + box.bd.w / 2)) * footK;
+    footBodyDy = footerH / 2 - footOffY - (box.bd.y + box.bd.h / 2) * footK;
+  }
   const contentBottom = Math.max(pinoutBottom,
-    showFoot ? footY + footH : 0,
+    showFoot ? footY + footOffY + footBodyDy + footH : 0,
     footerH ? footY + footerH : 0,
     legendSpecH ? legendSpecY + legendSpecH : 0);
   const H = Math.ceil(contentBottom + SP.bottom);
@@ -2291,6 +2438,7 @@ export function renderSVG(state, opts = {}) {
       out.push(`<text data-subtitle="1" x="${left ? (cropFlush ? cropLeft + sideMargin : contentX) : titleCx}" y="${(titleY + subtitleExtra).toFixed(1)}" text-anchor="${left ? "start" : "middle"}" font-family="${subFam}" ${textAttrs(state,'subtitle')} font-size="${subtitleFs}" fill="${THEME.muted}">${esc(subtitle)}</text>`);
     } }
   const leadMap = []; // [pin n, lead Y] for the editor alignment readout
+  let tabDx = 0; // extra band width a tab plate needs
   // Header post geometry (unification completion, 2026-12-24):
   // a pin's post sits in its PHYSICAL column — headerColumns'
   // left list is column 0, its right list column 1 (sequential
@@ -2310,15 +2458,49 @@ export function renderSVG(state, opts = {}) {
   const drawPin = (pin, i, side) => {
     const lines = linesOf(pin);
     const leadIdx = Math.max(0, lines.findIndex(l => l.badges.length));
-    const top = sideTop[side][i] + 8;
+    // A package TAB PIN — tabW + tabL +
+    // tabHole in the data, the pin whose number is pkg.pins, alone
+    // on its side — draws as the tab itself, in the same shape as
+    // the footprint preview: a plate at the tab's true proportions
+    // (tabL out from the body, tabW along it) at the chart's body
+    // scale, its mounting hole a true cutout (evenodd path), the
+    // pin number on the solid strip between body edge and hole.
+    // The plate is CENTRED on its side of the body (not stacked
+    // from the top like a lone band pin), and its band strip +
+    // function blocks shift out by the plate's extra width dx so
+    // nothing overlaps. tabDx is reported on the root element so
+    // the harness can widen the crop by the same amount.
+    const tabPlate = (pkg.tabW && pkg.tabL && pkg.tabHole
+      && pin.n === pkg.pins && (side === "L" || side === "R")
+      && (side === "L" ? left : right).length === 1) ? (() => {
+        // The plate's scale is the chart's true mm scale gapK
+        // itself — what a pkgW-derived ratio always reduced to
+        // while the body carried the full tab-inclusive length;
+        // with the shrunk body that ratio would shrink the plate
+        // too. gapK keeps the plate's geometry unchanged.
+        const kx = gapK, ky = gapK;
+        const w = pkg.tabL * kx, h = pkg.tabW * ky,
+              r = pkg.tabHole * (kx + ky) / 4,
+              q = (pkg.tabHoleQ != null ? pkg.tabHoleQ : pkg.tabL / 2) * kx;
+        return { w, h, r, q, dx: Math.max(0, w - stubW), tabLenU: pkg.tabL * kx };
+      })() : null;
+    // The plate sits in the space the body gave up, so the
+    // band ink needs dx LESS the tab's length of extra room — for
+    // TO-220-3 that is 122.4 - 198.4 = -76: pin 4's blocks land
+    // exactly at the plate's outer edge, and the chart needs no
+    // crop widening at all (tabDx 0, attribute omitted).
+    if (tabPlate) tabDx = Math.max(tabDx, tabPlate.dx - tabPlate.tabLenU);
+    const pinDx = tabPlate ? (side === "L" ? -(tabPlate.dx - tabPlate.tabLenU) : (tabPlate.dx - tabPlate.tabLenU)) : 0;
+    let top = sideTop[side][i] + 8;
+    if (tabPlate) top = (pkgTop + pkgBot) / 2 - leadIdx * LINE_H - LINE_H / 2;
     const bx0 = side === "L" ? contentX : W - bandEndL, bx1 = side === "L" ? bandEndL : W - contentX;
     // badge reserve = longest badge run anywhere; no badges, no reserve:
     // function columns move right up beside the lead
     // one gap everywhere: badge-badge, badge-function, function-function,
     // function-comment all = PITCH-CHIP_W (14)
-    const fnX = col => side === "L"
+    const fnX = col => (side === "L"
       ? fn0 - col * PITCH()
-      : W - (fn0 - col * PITCH()) - CHIP_W;
+      : W - (fn0 - col * PITCH()) - CHIP_W) + pinDx;
     lines.forEach((ln, li) => {
       const fill = lines.length > 1 && li % 2 === 0 ? THEME.bandAlt : THEME.band;
       const cols = Math.max(1, ln.fns.reduce((m,f)=>Math.max(m,f.col+1),0));
@@ -2328,13 +2510,13 @@ export function renderSVG(state, opts = {}) {
       // natural length (stripLen), NOT the full content width —
       // a wider title/spec/brand row no longer stretches the
       // bands.
-      const ex0 = side === "L" ? bandEndL - stripLen : W - bandEndL,
-            ex1 = side === "L" ? bandEndL : W - bandEndL + stripLen;
+      const ex0 = (side === "L" ? bandEndL - stripLen : W - bandEndL) + pinDx,
+            ex1 = (side === "L" ? bandEndL : W - bandEndL + stripLen) + pinDx;
       if (state.showPinBands !== false) out.push(`<rect x="${ex0.toFixed(0)}" y="${(top+li*LINE_H).toFixed(0)}" width="${(ex1-ex0).toFixed(0)}" height="${LINE_H}" fill="${fill}"${THEME.bandStroke ? ` stroke="${THEME.bandStroke}" stroke-width="2"` : ""}/>`);
       const cy = top + li * LINE_H + LINE_H / 2;
       ln.badges.forEach((b, j) => { if (b.badgeSpacer) return; out.push(badge(
-        side === "L" ? badge0 - j * BP
-                     : W - badge0 + j * BP, cy, b)); }); // definition order from pin outward
+        (side === "L" ? badge0 - j * BP
+                     : W - badge0 + j * BP) + pinDx, cy, b)); }); // definition order from pin outward
       let lastCol = -1;
       for (const fn of ln.fns) {
         lastCol = Math.max(lastCol, fn.col);
@@ -2348,7 +2530,7 @@ export function renderSVG(state, opts = {}) {
         out.push(commentChip(fnX(lastCol + 1), cy, pin, ln.comment));
       }
     });
-    const ly = sideLead[side][i];
+    const ly = tabPlate ? (pkgTop + pkgBot) / 2 : sideLead[side][i];
     leadMap.push([pin.n, Math.round(ly)]);
     const stubH = 40;
     // Stub pin number is always #111: it sits on the lead (every
@@ -2450,7 +2632,20 @@ export function renderSVG(state, opts = {}) {
     // pinStubs (flushed before the body — the shared paint
     // order), its number glyph rides with it.
     const stubGlyph = `<text x="${(side === "L" ? bandEndL + stubW / 2 : pkgX + pkgW + stubW / 2).toFixed(0)}" y="${(ly+lfs*.36).toFixed(1)}" text-anchor="middle" font-family="${FONT}" font-size="${lfs}" fill="#111">${esc(lbl)}</text>`;
-    if (pinShown) {
+    if (pinShown && tabPlate) {
+      // The tab plate replaces the stub — plate
+      // outline + hole as one evenodd path (true cutout, as in
+      // the footprint), number on the solid strip between the
+      // body edge and the hole.
+      const plateX = side === "L" ? pkgX - tabPlate.w : pkgX + pkgW;
+      const holeCx = side === "L" ? plateX + tabPlate.q : plateX + tabPlate.w - tabPlate.q;
+      const numX = side === "L" ? (pkgX + holeCx + tabPlate.r) / 2
+                                : (pkgX + pkgW + holeCx - tabPlate.r) / 2;
+      pinStubs.push(`<path d="M ${plateX.toFixed(1)} ${(ly - tabPlate.h / 2).toFixed(1)} h ${tabPlate.w.toFixed(1)} v ${tabPlate.h.toFixed(1)} h ${(-tabPlate.w).toFixed(1)} Z ` +
+        `M ${(holeCx - tabPlate.r).toFixed(1)} ${ly.toFixed(1)} a ${tabPlate.r.toFixed(1)} ${tabPlate.r.toFixed(1)} 0 1 0 ${(2 * tabPlate.r).toFixed(1)} 0 a ${tabPlate.r.toFixed(1)} ${tabPlate.r.toFixed(1)} 0 1 0 ${(-2 * tabPlate.r).toFixed(1)} 0" ` +
+        `fill-rule="evenodd" fill="${THEME.lead || leadFill(state)}"/>` +
+        `<text x="${numX.toFixed(0)}" y="${(ly + lfs * .36).toFixed(1)}" text-anchor="middle" font-family="${FONT}" font-size="${lfs}" fill="#111">${esc(lbl)}</text>`);
+    } else if (pinShown) {
       if (side === "L")
         pinStubs.push(`<rect x="${bandEndL.toFixed(0)}" y="${ly-stubH/2}" width="${stubW}" height="${stubH}" fill="${THEME.lead || leadFill(state)}"/>` + stubGlyph);
       else
@@ -2643,7 +2838,7 @@ export function renderSVG(state, opts = {}) {
   const bodyShape = quadDiamond
     ? `<polygon points="${diaPoly(W / 2, midY)}" fill="${pkgFill(state)}"/>`
     : /^DIP/i.test(state.pkg) || pkg.id === "DIP"
-      ? (() => { const nr = Math.min(34, (flatOdd ? pkgBot - pkgTop : pkgW)/5);
+      ? (() => { const nr = dipNotchRMm(_bw) * (flatOdd ? (pkgBot - pkgTop) / _bw : pkgW / _bw);
           // The notch is part of the rigid body (design v3): at
           // k = 0 it sits on the top edge (historic path); the
           // other quarter turns are the same notch rotated onto
@@ -2659,22 +2854,28 @@ export function renderSVG(state, opts = {}) {
             : `M ${pkgX} ${pkgTop} H ${W/2-nr} A ${nr} ${nr} 0 0 0 ${W/2+nr} ${pkgTop} H ${pkgX+pkgW} V ${pkgBot} H ${pkgX} Z`;
           return `<path d="${d}" fill="${THEME.body || pkgFill(state)}"${state.style?.pkgColor === "White" && !THEME.body ? ` stroke="${THEME.muted}" stroke-width="2.5"` : ""}/>`; })()
       : `<rect x="${pkgX}" y="${pkgTop}" width="${pkgW}" height="${pkgBot-pkgTop}" fill="${THEME.body || pkgFill(state)}"${state.style?.pkgColor === "White" && !THEME.body ? ` stroke="${THEME.muted}" stroke-width="2.5"` : ""}/>`;
-  const pin1Dot = quadDiamond
-    ? (() => { // the dot's offset from the centre turns with the part
-        let dx = -pkgW/2 + pkgW/2/14 + 26, dy = pkgW/2/14 - 26;
-        for (let i = 0; i < ORIENT.k % 4; i++) [dx, dy] = [-dy, dx];
-        return `<circle cx="${(W/2 + dx).toFixed(0)}" cy="${(midY + dy).toFixed(0)}" r="14" fill="${THEME.body ? "#ffffff" : silkFill(state)}"/>`; })()
-    : quadSquare
-    ? (() => { const c = [[pkgX+34, pkgTop+34], [pkgX+pkgW-34, pkgTop+34],
-        [pkgX+pkgW-34, pkgBot-34], [pkgX+34, pkgBot-34]][ORIENT.k % 4];
-        return `<circle cx="${c[0]}" cy="${c[1]}" r="14" fill="${THEME.body ? "#ffffff" : silkFill(state)}"/>`; })()
-    : /^DIP/i.test(pkg.id) || hdr ? ""
-    : (() => { const c = [[pkgX+34, pkgTop+34], [pkgX+pkgW-34, pkgTop+34],
-        [pkgX+pkgW-34, pkgBot-34], [pkgX+34, pkgBot-34]][ORIENT.k % 4];
-        return `<circle cx="${c[0]}" cy="${c[1]}" r="14" fill="${THEME.body ? "#ffffff" : silkFill(state)}"/>`; })();
+  const pin1Dot = (() => {
+    // One dot rule for every package (pin1DotDiaMm above): the
+    // historic fixed r14 at a fixed 34 px inset is gone; DIPs gain
+    // the same dot beside the notch, headers keep their triangle
+    // marker instead. Drawn as the shaded dimple.
+    const diaMm = pin1DotDiaMm(Math.min(_bw, _bl));
+    if (quadDiamond) { // the dot's offset from the centre turns with the part;
+      // the diamond pose keeps its corner-walk position, size by the rule
+      const r = diaMm / 2 * (pkgW / (Math.SQRT2 * Math.max(_bw, _bl)));
+      let dx = -pkgW/2 + pkgW/2/14 + 26, dy = pkgW/2/14 - 26;
+      for (let i = 0; i < ORIENT.k % 4; i++) [dx, dy] = [-dy, dx];
+      return dimpleDot(W / 2 + dx, midY + dy, r);
+    }
+    if (hdr) return "";
+    const r = diaMm / 2 * (pkgW / _bw), off = PIN1_DOT_INSET * r;
+    const c = [[pkgX+off, pkgTop+off], [pkgX+pkgW-off, pkgTop+off],
+      [pkgX+pkgW-off, pkgBot-off], [pkgX+off, pkgBot-off]][ORIENT.k % 4];
+    return dimpleDot(c[0], c[1], r);
+  })();
   const silkAng = ((silkRot + 90 * ORIENT.k - (quadDiamond ? 45 : 0)) % 360 + 360) % 360;
-  const silkText = `<g transform="rotate(${silkAng} ${W/2} ${midY})">` +
-    silk.map((m,i) => `<text x="${W/2}" y="${(midY + (i-(silk.length-1)/2)*silkFs*1.25 + silkFs*.36).toFixed(0)}" text-anchor="middle" font-family="${fontOf(state,'silk','Mono')}" ${textAttrs(state,'silk')} font-size="${silkFs.toFixed(0)}" fill="${THEME.body ? "#ffffff" : silkFill(state)}">${esc(m)}</text>`).join("") +
+  const silkText = `<g transform="rotate(${silkAng} ${W/2 + bodyCxShift} ${midY})">` +
+    silk.map((m,i) => `<text x="${W/2 + bodyCxShift}" y="${(midY + (i-(silk.length-1)/2)*silkFs*1.25 + silkFs*.36).toFixed(0)}" text-anchor="middle" font-family="${fontOf(state,'silk','Mono')}" ${textAttrs(state,'silk')} font-size="${silkFs.toFixed(0)}" fill="${THEME.body ? "#ffffff" : silkFill(state)}">${esc(m)}</text>`).join("") +
     `</g>`;
   if (hdr) {
     // Strip = union of pitch cells, symmetric end margins; square
@@ -2839,7 +3040,7 @@ export function renderSVG(state, opts = {}) {
   }
   out.push(...numGlyphs);
   if (showFoot)
-    out.push(`<g transform="translate(${footX} ${footY.toFixed(1)}) scale(${footK})">` +
+    out.push(`<g transform="translate(${(footX + footBodyDx).toFixed(1)} ${(footY + footBodyDy).toFixed(1)}) scale(${footK})">` +
       // Grown-footer centring (ruling above): the footprint shifts
       // down inside its own group, so the group's translate stays
       // at footY (the footer top) exactly as in ungrown renders.
@@ -2924,6 +3125,6 @@ export function renderSVG(state, opts = {}) {
     ` data-brand-fs="${brandFs.toFixed(1)}" data-brand-x="${brandX.toFixed(1)}" data-base-content-w="${baseContentW}"` +
     (leadMap.length ? ` data-lead-y="${leadMap.map(([n, y]) => n + ":" + y).join(",")}"` : "") +
     ` data-legend-spec-h="${legendSpecH.toFixed(1)}" data-chart-theme="${THEME.id}"` +
-    ` data-subtitle-extra="${subtitleExtra.toFixed(1)}">`;
+    ` data-subtitle-extra="${subtitleExtra.toFixed(1)}"${tabDx ? ` data-tab-dx="${tabDx.toFixed(1)}"` : ""}>`;
   return out.join("\n");
 }

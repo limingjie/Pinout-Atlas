@@ -154,8 +154,26 @@ await test("alignment geometry: margins, package width, legend area, vertical ce
         // is the post-crop box, see the emit site in render.js).
         // Every other layout derives it from the content width.
         // The one-sided condition mirrors the renderer's own
-        // (editorBands/editorSides are its grouping helpers).
-        const lr = editorBands(s) || editorSides(s);
+        // resolution (fork (i), Mingjie 2026-12-25): renderSVG
+        // resolves its sides from the render-time pin list —
+        // the part's numbered pins PLUS any pin the package
+        // seats via sidePins/sidePins4 that the part omits
+        // (TO-220-3's tab pin 4 on the 7805 / LM317) — through
+        // chartBands || twoBandSides, the very functions
+        // editorBands/editorSides wrap. The editor's grouping
+        // never sees the seated pins (they are render-time
+        // only), so mirroring the editor here would call the
+        // 7805 one-sided while the renderer lays it out
+        // two-sided. Feed the mirror the renderer's list.
+        const pkgA = pkgOf(s);
+        const partPins = activePins(s).filter(p => p.n !== 0);
+        const haveA = new Set(partPins.map(p => p.n));
+        const seatedA = pkgA.sidePins ? [...pkgA.sidePins[0], ...pkgA.sidePins[1]]
+          : pkgA.sidePins4 ? Object.values(pkgA.sidePins4).flat() : [];
+        const numberedA = [...partPins,
+          ...[...new Set(seatedA)].filter(n => n !== 0 && !haveA.has(n))
+            .map(n => ({ n, rows: [[]] }))];
+        const lr = chartBands(pkgA, numberedA, s) || twoBandSides(pkgA, numberedA, s);
         const oneSide = (lr.left.length === 0) !== (lr.right.length === 0)
           && THEMES[s.style?.chartTheme || 0].id !== "notebook";
         assert.equal(fw, Math.round((cw + (oneSide ? 2 * s.style.spacing.side : 0)) / 6),
@@ -3647,9 +3665,13 @@ await test("bug fix: pinout-to-footer gap is pose-invariant — the footer reads
 // classification is the approved prototype's: the pinout ink is
 // every painted element EXCEPT defs, the background rect, the
 // brand group, the red seals, the title/subtitle texts, theme
-// decor rules, and the footer (the footprint group — the <g>
-// translated to data-foot-y — plus anything painting at or
-// below data-foot-y). The canvas is the viewBox (the crop).
+// decor rules, and the footer (the footprint group — the one
+// <g> carrying the footprint's translate+scale; since the
+// body-centring placement (2026-12-25) that group is translated
+// to data-foot-y PLUS the body-centring vector, not to
+// data-foot-y itself, so the walker recognises it by its
+// translate+scale form — plus anything painting at or below
+// data-foot-y). The canvas is the viewBox (the crop).
 // Text counts as its anchor point +-1 in x (the walker's
 // convention; the y convention matches paintedBottomOf above).
 const inkBoxesOf = svg => {
@@ -3733,7 +3755,11 @@ const inkBoxesOf = svg => {
       stack.push({ m: mul(parent.m, parseTf(tf)),
         brand: parent.brand || tag.includes("data-brand=\""),
         seals: parent.seals || tag.includes("data-red-seals=\""),
-        foot: parent.foot || (ty !== undefined && Math.abs(+ty - footY) < 2) });
+        foot: parent.foot || (ty !== undefined && Math.abs(+ty - footY) < 2)
+          // the footprint group itself: the chart's one
+          // translate+scale <g> (body-centring moved its origin
+          // off data-foot-y — see the classification note above)
+          || (name === "g" && !!tf && tf.includes("translate(") && tf.includes("scale(")) });
       if (selfClose) stack.pop();
       continue;
     }
