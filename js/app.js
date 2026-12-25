@@ -341,6 +341,16 @@ export let draftEdited = false;
 let draftArmSuspend = 0; // programmatic post-load renders (image-dims backfill) must not arm
 export let view = "full", query = "", linkTimer = null, skipStatusOnce = false;
 export const setSkipStatusOnce = v => { skipStatusOnce = v; };
+/* The ONE draft write (audit Batch D #2): render() passes the
+   current hash frag; files.js's updateShareLink passes the frag
+   it just encoded. Same gate (#3), same payload, one site — the
+   two copies this replaces differed only in where their frag
+   came from. (The startup legacy-migration write further down
+   is a separate one-time rescue, not this routine save.) */
+export function saveDraft(frag) {
+  if (!startupResolved || !draftEdited) return; // audit #3: render alone never saves
+  storeSet("draftV3", JSON.stringify({ version: 3, frag, state, view }));
+}
 /* Errors surface (audit B3): an error written only to #status sits
    inside the usually-closed Share section, where nobody sees it
    ("Image upload failed" was the audit's example). Every error
@@ -499,6 +509,14 @@ function syncRemapControl() {
   const has = state.pins.some(p => p.rows?.flat().some(b => b.kind === "r"));
   syncCtl($("noRemapView"), { disabled: !has,
     tip: has ? "Show Remapping Functions" : "No remapping functions" });
+}
+/* The Remap button's pressed state (aria-pressed + .on, from
+   the module view): written in ONE place (audit Batch D #2) —
+   load, buildEditor and the toggle's own click handler all
+   reflect the view through here. */
+function syncRemapView() {
+  $("noRemapView").setAttribute("aria-pressed", String(view === "full"));
+  $("noRemapView").classList.toggle("on", view === "full");
 }
 // Sides + orientation (design v2 selection, v3 orientation,
 // rollout control). ONE cluster in the Package section, its
@@ -764,10 +782,6 @@ export function render() {
     $("pkgSizes").innerHTML = rows.map(([k, v]) =>
       `<div><dt>${k}</dt><dd>${v}</dd></div>`).join(""); }
   syncEpControls(); syncRemapControl(); syncCleanupBtn();
-  const saveDraft = frag => {
-    if (!startupResolved || !draftEdited) return; // audit #3: render alone never saves
-    storeSet("draftV3", JSON.stringify({ version: 3, frag, state, view }));
-  };
   saveDraft(location.hash.replace(/^#/, ""));
   clearTimeout(linkTimer);
   linkTimer = setTimeout(() => { updateShareLink(); }, 350);
@@ -792,8 +806,7 @@ function buildEditor() {
   $("silkRotate").querySelector("svg").style.transform = `rotate(${state.style?.silkRot ?? 90}deg)`;
   $("spec").value = state.spec || "";
   syncEpControls();
-  $("noRemapView").setAttribute("aria-pressed", String(view === "full"));
-  $("noRemapView").classList.toggle("on", view === "full");
+  syncRemapView();
   syncColorZones();
   syncLayoutChart();
   document.querySelectorAll("[data-lpos]").forEach(b =>
@@ -816,8 +829,7 @@ export function load(newState) {
   view = state.view || "full";
   setSelectedSet(0); setCaret(null);
   query = ""; $("query").value = "";
-  $("noRemapView").setAttribute("aria-pressed", String(view === "full"));
-  $("noRemapView").classList.toggle("on", view === "full");
+  syncRemapView();
   startupResolved = true;
   document.body.classList.remove("booting");
   buildEditor();
@@ -876,13 +888,13 @@ $("noRemapView").addEventListener("click", () => {
   // caret, highlight and editor state survive exactly as they do
   // across any other render(). state.view stays in sync with the
   // module view (the invariant load() used to re-establish), the
-  // button reflects the new view (buildEditor's lines, which the
-  // load path used to run), and the render runs under `restoring`
-  // so snapshot() records no history step for a non-edit.
+  // button reflects the new view (through the one syncRemapView
+  // write, the same one buildEditor and load run), and the
+  // render runs under `restoring` so snapshot() records no
+  // history step for a non-edit.
   view = view === "full" ? "no-remap" : "full";
   state.view = view;
-  $("noRemapView").setAttribute("aria-pressed", String(view === "full"));
-  $("noRemapView").classList.toggle("on", view === "full");
+  syncRemapView();
   // The toggle is a user action on the current design, not a fresh
   // load: arm the draft so the new view persists (audit #3).
   draftEdited = true;

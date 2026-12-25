@@ -2601,3 +2601,165 @@ splitter keyboard (aria-valuenow identical), phone 390 (no
 h-scroll) — all identical, editor screenshot byte-identical,
 zero page errors on both. check.sh 170/170 (count unchanged;
 no test was dead code).
+
+## Audit Batch D #2: duplication unification (2026-12-24)
+
+NO BEHAVIOUR CHANGE — internal refactoring only: the same
+logic, written once instead of twice. Each audit item was
+verified against current main first; an item whose copies
+differ in ANY observable way was NOT unified and is recorded
+below as a flagged divergence for Mingjie's decision. This
+bundle contains no feature, geometry or visible change of
+any kind.
+
+UNIFIED (copies proven semantically identical first):
+
+- Draft saving (app.js / editor/files.js): the two draftV3
+  writes carried the identical payload
+  ({ version: 3, frag, state, view } via storeSet) under the
+  identical gate (render's early return on
+  !startupResolved || !draftEdited is the De Morgan twin of
+  updateShareLink's if (startupResolved && draftEdited)); they
+  differed only in where the frag came from. app.js's
+  saveDraft(frag) is now the one exported write; render passes
+  the current hash frag, updateShareLink passes the frag it
+  just encoded. files.js's now-unused draftEdited /
+  startupResolved imports are gone. (The startup
+  legacy-migration draftV3 write is a separate one-time
+  rescue with a different payload — untouched.)
+- Side lists: the literal ["top", "left", "right", "bottom"]
+  was retyped at 10 sites — format.js x6 (sidesToStore's
+  default, rederiveSides, the sidePins4 and sideOrder4 key
+  sets, the sides validation + filter), codec.js x3
+  (sidePins4 / sideOrder4 tuple writers, the slot-24 sides
+  decode) and editor/pins.js x1 (the drag-commit default
+  comparison). Every site only reads the list (filter / map /
+  every / includes / join comparison); all now use the
+  imported SIDE_KEYS from model.js, and format.js's
+  SIDE_DIR_KEYS export is SIDE_KEYS itself under that
+  vocabulary's name (its consumers — codec.js's sideDir bit
+  weights among them — read the same order, all read-only).
+  NOT unified, by design: ["left", "bottom", "right", "top"]
+  in app.js and render.js and model.js's WALK (the editor
+  display / band-walk order — a different order, not the
+  canonical list), model.js's SIDE_CYCLE (a rotation cycle),
+  the ["left", "right"] / ["top", "bottom"] pairs and the
+  ["left"] pick (different membership), SPACING_KEYS (a
+  different vocabulary), and the side names inside
+  error-message prose (text, not code lists).
+- Comment chip (render.js): the L/R band path and the turned
+  T/B band path each drew the comment chip inline. The two
+  copies were evaluated verbatim over a 576-case fixture
+  matrix (themes x redact on/off x pin parity x comment
+  lengths x lastCol x side): identical output given the same
+  x — the bodies differ only in whitespace and in how x is
+  computed (the L/R copy's + CHIP_W - w term is 0, since
+  w = CHIP_W). One commentChip(x, cy, pin, comment) beside
+  chip/badge now draws it; each path passes its own x
+  (fnX(lastCol + 1) / chipX(lastCol + 1)).
+- Remap button state (app.js): the aria-pressed + .on pair
+  for #noRemapView was written at three sites — load,
+  buildEditor and the B1 click handler — as the identical
+  two statements reading the module view. One syncRemapView
+  helper now holds the pair (the pinned write lines verbatim,
+  same order); all three sites call it. The button's other
+  facet (disabled + tip) was already single-sited in
+  syncRemapControl and is untouched. Traced flows: initial
+  load (load's call, then buildEditor's — same value twice,
+  as before), library replace / import / + New (all through
+  load), undo/redo (restore -> buildEditor), the Remap toggle
+  (flip, then the sync, then the restoring render — order
+  unchanged).
+
+SKIPPED — DIVERGENT (flagged for Mingjie; both copies kept):
+
+- currentEp (app.js) vs epAvailable (format.js): NOT the
+  same predicate. Over a harness matrix (every catalogue
+  package, an unknown id, and Custom x every pkgCustom
+  shape) they agree on 85 combinations and diverge on
+  exactly one region: a Custom state with NO type —
+  pkgCustom null / absent / {} / type "" / type undefined.
+  There currentEp deliberately treats the missing type as
+  SOIC-like (its || !type clause) and returns the EP
+  descriptor { varies: true } (truthy: the editor shows the
+  EP option); epAvailable returns false (canonicalize would
+  clear a stale ep flag). They also differ in kind:
+  currentEp returns the descriptor object its callers read
+  (.size / .inherent for the Package size rows), epAvailable
+  is the boolean projection. Unifying either way flips one
+  side's answer for typeless Custom states — a behaviour
+  change, so it waits for a ruling: should a Custom package
+  with no type yet count as EP-varies (editor's current
+  answer) or as no-EP (canonicalize's current answer)?
+- SVG safety rules (editor/image.js upload vs format.js
+  import): NOT unified — neither rule set is a subset of
+  the other, and the difference is security-relevant.
+  Upload is a DOM whitelist REBUILD: only the SVG_TAGS
+  elements survive (plus gradients rebuilt from validated
+  stops/attrs, href inheritance resolved internally), only
+  whitelisted attributes with per-value validators, style
+  CSS parsed and converted to validated presentation
+  attributes (never copied), and clips / masks / filters /
+  patterns / <use> / <image> / foreignObject / animations
+  dropped WITH a visible warning. Import is a byte-level
+  REGEX GATE on the stored data URI: after exempting
+  same-document url(#id) paint refs, it REJECTS the whole
+  file if the bytes match <script, <metadata, on*=, href=,
+  any other url(, or javascript: — and passes everything
+  else through byte-for-byte. Observable divergences:
+  (1) an SVG carrying <metadata>, an on* handler or an
+  href: upload cleans it and loads (warning if parts
+  dropped); import refuses the file outright. (2) An SVG
+  carrying constructs outside the whitelist with no
+  href/handler/url — <animate>, <foreignObject>, <switch>,
+  a <style> element's raw CSS, non-whitelisted elements or
+  attributes: import accepts and stores them verbatim;
+  upload drops them (with warning) and stores different
+  bytes. Unifying toward the sanitizer would make import
+  silently rewrite/accept files it rejects today (and
+  canonicalize is environment-pure — no DOM); unifying
+  toward the regex would make upload reject files it
+  cleans today and stop preserving gradients. Ruling
+  needed before either direction.
+
+Tests: two audit-#3/storage assertions re-pinned to the
+unified shape (files.js routes through saveDraft); one
+added test pins the unifications (single draft payload
+write, single remap pair with three call sites, no
+retyped side list in format/codec/pins, SIDE_DIR_KEYS ===
+SIDE_KEYS, one commentChip definition with two calls).
+
+VERIFIED: full-corpus sweep (all library parts + generic
+example x views x footPos/legendPos x all 25 themes x
+orientations + synthetic one-sided/quad/image/header
+fixtures + comment-bearing fixtures on L/R pins and on
+all four bands of quad parts, Redacted included): 3,664
+renders, every one BYTE-IDENTICAL pre/post, no
+exceptions; canonical JSON text and encoded share links
+byte-identical for all 94 parts, cross-decode identical.
+Playwright on the real page, base vs work — every
+measured value identical, zero page errors on both:
+draft save/restore across reload (edit -> reload
+restores; a differing link visit shows the linked part
+and leaves the draft intact), remap toggle + button
+state after load / library replace / undo / redo,
+CP2102 (EP) render + editor state, comment chips in the
+chart and Pins editor, SVG upload (gradient kept;
+script-bearing file cleaned — no script reaches the
+chart, same note text), phone 390 no horizontal scroll.
+check.sh 171/171 on the staged tree (170 + the one added
+pin). HEAD MOVED during this bundle (5ff9d38 -> 35beb93,
+Library desk: 14 new parts + the spec-rows data updates +
+a packages-test update — no app-code file touched), so
+the bundle was ported onto the new head and the FULL
+gate re-run on the union tree: sweep 4,168 renders over
+the current 108 parts, 0 diffs; JSON / link / cross-
+decode 0 diffs; the Playwright matrix identical again;
+check.sh 170 passed / 1 failed, where the one failure
+is the pre-existing Micro-B alignment pin (USB Micro-B
+Receptacle (USB 2.0), legend+spec footer centring) —
+verified failing IDENTICALLY on the unmodified head
+35beb93 (169/1 there): it is the Library desk's waived
+Micro-B item from the baked-rotation ship, outside this
+bundle's scope; this bundle neither causes nor fixes
+it, and changes no test's status.

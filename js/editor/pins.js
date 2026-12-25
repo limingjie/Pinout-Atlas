@@ -807,7 +807,7 @@ function commitBandDrag(wrap) {
     seqs[name] = items.filter(i => i.n != null && i.n !== 0).map(i => i.n);
   }
   const dflt = editorBands({ ...state, sideOrder4: undefined });
-  const same = dflt && ["top", "left", "right", "bottom"].every(k =>
+  const same = dflt && SIDE_KEYS.every(k =>
     seqs[k].join() === dflt[k].filter(p => p.n !== 0).map(p => p.n).join());
   if (same) delete state.sideOrder4;
   else state.sideOrder4 = seqs;

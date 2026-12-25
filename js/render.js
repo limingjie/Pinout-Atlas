@@ -85,6 +85,19 @@ function badge(cx, cy, b) {
     return `<rect x="${cx-BADGE_R}" y="${cy-BADGE_R}" width="${BADGE_R*2}" height="${BADGE_R*2}" fill="${fill}" stroke="#000" stroke-width="3"/>` + label;
   return `<circle cx="${cx}" cy="${cy}" r="${BADGE_R}" fill="${fill}"/>` + label;
 }
+// The comment chip at a line's end: ONE drawing for both band
+// paths (audit Batch D #2 — the L/R path and the turned T/B path
+// each carried a copy; they emitted the same rect + text, the
+// font shrinking to fit). Each path passes its own x; everything
+// else — width, redact rule, fit — is shared here.
+function commentChip(x, cy, pin, comment) {
+  const w = CHIP_W;
+  const cRedact = REDACT() && pin.n % 2 === 0;
+  const cLabel = cRedact ? "REDACTED" : comment;
+  const cFs = Math.min(BFS, Math.floor((w - 14) / (cLabel.length * .62)));
+  return `<rect x="${x}" y="${cy - CHIP_H / 2}" width="${w}" height="${CHIP_H}" rx="${THEME.rx === "pill" ? CHIP_H / 2 : Math.min(THEME.rx, 10)}" fill="${cRedact ? "#111" : THEME.bg}" stroke="${THEME.muted}" stroke-width="2"/>` +
+    `<text x="${x + w / 2}" y="${(cy + cFs * .36).toFixed(1)}" text-anchor="middle" font-family="${BFONT}" ${textAttrs(STATE, 'block')} font-size="${cFs}" fill="${cRedact ? "#fff" : THEME.muted}">${esc(cLabel)}</text>`;
+}
 // Lines for a pin = its rows. Badges sit at the beginning of a row,
 // a comment (longer text) only at the end, functions/spacers between.
 // The lead row is empty of functions: the physical lead aligns with it.
@@ -2266,13 +2279,9 @@ export function renderSVG(state, opts = {}) {
         out.push(chip(fnX(fn.col), cy, fn, query && !(fn.label.toLowerCase().includes(query) || (fn.cat||"").toLowerCase().includes(query))));
       }
       if (ln.comment) {
-        const w = CHIP_W;
-        const x = side === "L" ? fnX(lastCol + 1) + CHIP_W - w : fnX(lastCol + 1);
-        const cRedact = REDACT() && pin.n % 2 === 0;
-        const cLabel = cRedact ? "REDACTED" : ln.comment;
-        const cFs = Math.min(BFS, Math.floor((w-14)/(cLabel.length*.62)));
-        out.push(`<rect x="${x}" y="${cy-CHIP_H/2}" width="${w}" height="${CHIP_H}" rx="${THEME.rx === "pill" ? CHIP_H/2 : Math.min(THEME.rx,10)}" fill="${cRedact ? "#111" : THEME.bg}" stroke="${THEME.muted}" stroke-width="2"/>` +
-          `<text x="${x+w/2}" y="${(cy+cFs*.36).toFixed(1)}" text-anchor="middle" font-family="${BFONT}" ${textAttrs(state,'block')} font-size="${cFs}" fill="${cRedact ? "#fff" : THEME.muted}">${esc(cLabel)}</text>`);
+        // x: the comment column is the next function column out;
+        // the old copy's + CHIP_W - w term was 0 (w = CHIP_W).
+        out.push(commentChip(fnX(lastCol + 1), cy, pin, ln.comment));
       }
     });
     const ly = sideLead[side][i];
@@ -2484,13 +2493,7 @@ export function renderSVG(state, opts = {}) {
             query && !(fn.label.toLowerCase().includes(query) || (fn.cat || "").toLowerCase().includes(query))));
         }
         if (ln.comment) {
-          const w = CHIP_W;
-          const x = chipX(lastCol + 1);
-          const cRedact = REDACT() && pin.n % 2 === 0;
-          const cLabel = cRedact ? "REDACTED" : ln.comment;
-          const cFs = Math.min(BFS, Math.floor((w - 14) / (cLabel.length * .62)));
-          parts.push(`<rect x="${x}" y="${cy - CHIP_H / 2}" width="${w}" height="${CHIP_H}" rx="${THEME.rx === "pill" ? CHIP_H / 2 : Math.min(THEME.rx, 10)}" fill="${cRedact ? "#111" : THEME.bg}" stroke="${THEME.muted}" stroke-width="2"/>` +
-            `<text x="${x + w / 2}" y="${(cy + cFs * .36).toFixed(1)}" text-anchor="middle" font-family="${BFONT}" ${textAttrs(state, 'block')} font-size="${cFs}" fill="${cRedact ? "#fff" : THEME.muted}">${esc(cLabel)}</text>`);
+          parts.push(commentChip(chipX(lastCol + 1), cy, pin, ln.comment));
         }
       });
       // number (+ leader, leadless only) for the pin's lead line

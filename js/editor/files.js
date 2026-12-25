@@ -3,7 +3,7 @@
 import { jsonV1Text, parseJsonV1 } from "../format.js";
 import { encodeState } from "../codec.js";
 import { renderSVG } from "../render.js";
-import { $, confirmReplace, draftEdited, history, load, render, setSkipStatusOnce, showError, skipStatusOnce, startupResolved, state, view } from "../app.js";
+import { $, confirmReplace, history, load, render, saveDraft, setSkipStatusOnce, showError, skipStatusOnce, state, view } from "../app.js";
 import { storeGet, storeSet } from "../storage.js";
 import { closePopup, popupEl, showConfirm, showPopup } from "./popups.js";
 import { syncLayoutChart } from "./layout.js";
@@ -271,9 +271,7 @@ export async function updateShareLink() {
   catch (e) { showError(e.message); return; }
   if (seq !== linkSeq) return; // a newer update superseded this one
   window.history.replaceState(null, "", "#" + frag);
-  if (startupResolved && draftEdited) { // audit #3: the link refresh is not an edit
-    storeSet("draftV3", JSON.stringify({ version: 3, frag, state, view }));
-  }
+  saveDraft(frag); // audit #3: the link refresh is not an edit — app.js's one draft write, gated there
   if (skipStatusOnce) setSkipStatusOnce(false); // keep the link warning visible
   /* One length everywhere (audit C3): the full link as copied —
      the same number #linkLen reports — not the fragment alone. */

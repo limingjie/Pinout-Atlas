@@ -128,7 +128,7 @@
 // DEFAULT_SETS order, package ids, color names and custom-package
 // type order are frozen wire vocabulary — append only (see data.js).
 import { DEFAULT_SETS, pkgById } from "./data.js";
-import { ratioCapable } from "./model.js";
+import { SIDE_KEYS, ratioCapable } from "./model.js";
 import { canonicalizeState, DEFAULT_SPACING, STYLE_DEFAULTS, LINK_SPACING_KEYS, CUSTOM_PKG_TYPES, PIN_NUM_STYLES, PIN_NUMS_FROM_SLOT, isQuadPkg, legacyDefaultOrder, SIDE_DIR_KEYS } from "./format.js";
 import { THEMES } from "./themes.js";
 
@@ -236,7 +236,7 @@ export function pack(input) {
                             ...(state.pkgCustom.sidePins || state.pkgCustom.sidePins4
                               ? [state.pkgCustom.sidePins || 0,
                                  ...(state.pkgCustom.sidePins4
-                                   ? [["top", "left", "right", "bottom"].map(
+                                   ? [SIDE_KEYS.map(
                                        k => [...state.pkgCustom.sidePins4[k]])] : [])]
                               : [])]
                          : [])] : 0,
@@ -307,7 +307,7 @@ export function pack(input) {
   // unchanged and links without a 4-band override stay identical.
   if (state.sideOrder4) {
     while (tuple.length < 23) tuple.push(tuple.length === 12 ? "" : 0);
-    tuple.push(["top", "left", "right", "bottom"].map(
+    tuple.push(SIDE_KEYS.map(
       k => [...(state.sideOrder4[k] || [])]));
   }
   // Slot 24: side selection as a bitmask (top 1, left 2, right 4,
@@ -672,7 +672,7 @@ export function unpack(a) {
   // on a square-family quad, where it is an explicit { left,
   // right } the user chose.
   const sides = sidesRaw
-    ? ["top", "left", "right", "bottom"].filter(
+    ? SIDE_KEYS.filter(
         k => sidesRaw & ({ top: 1, left: 2, right: 4, bottom: 8 })[k])
     : undefined;
   let imgPt = { ptX: 0, ptY: 0 }, imgLink = null, imgFlipY = false,

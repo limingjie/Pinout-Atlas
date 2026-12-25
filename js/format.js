@@ -7,7 +7,7 @@
 // pre-cleanup localStorage draft so work in progress is not lost; it
 // is not a file/link format and can be deleted next release.
 import { PACKAGES, DEFAULT_SETS, DEFAULT_SET_COLORS, fallbackSet, LEAD_COLORS, PKG_COLORS, MARKING_COLORS, pkgById, epOf, pkgPinCount, pinHasContent } from "./data.js";
-import { pitchMmOf, gapKFor, defaultRightOrder, ratioCapable } from "./model.js";
+import { SIDE_KEYS, pitchMmOf, gapKFor, defaultRightOrder, ratioCapable } from "./model.js";
 import { THEMES } from "./themes.js";
 
 // subtitleGap appended (wire order in codec spacing6 is the first six;
@@ -104,7 +104,7 @@ export function correctSidesSelection(pkg, pkgCustom, step, keep) {
 // square-family quad (even step), { left, right } otherwise.
 const sidesToStore = (keep, quad, step) => {
   const defSel = quad && step % 2 === 0
-    ? ["top", "left", "right", "bottom"] : ["left", "right"];
+    ? SIDE_KEYS : ["left", "right"];
   return keep.length && keep.join() !== defSel.join() ? keep : undefined;
 };
 // Re-derive a live editor state's stored selection for the
@@ -118,8 +118,7 @@ export function rederiveSides(state) {
   const step = Number.isInteger(state.orient) ? state.orient
     : (quad ? 0 : 1);
   const keep = correctSidesSelection(state.pkg, state.pkgCustom, step,
-    ["top", "left", "right", "bottom"]
-      .filter(k => state.sides.includes(k)));
+    SIDE_KEYS.filter(k => state.sides.includes(k)));
   const stored = sidesToStore(keep, quad, step);
   if (stored) state.sides = stored; else delete state.sides;
 }
@@ -148,7 +147,11 @@ export const pinNumsOf = v =>
 // written any more. RIGHT_ORDERS stays as that migration's
 // vocabulary.
 export const RIGHT_ORDERS = ["natural", "reverse"];
-export const SIDE_DIR_KEYS = ["top", "left", "right", "bottom"];
+// SIDE_DIR_KEYS is the canonical SIDE_KEYS list itself, under
+// this vocabulary's name (audit Batch D #2): the sideDir keys
+// are the four sides in canonical order, and codec.js's slot
+// bit weights read that same order.
+export const SIDE_DIR_KEYS = SIDE_KEYS;
 // The retired rightOrder model's PACKAGE default for a state —
 // migration vocabulary for codec.js (legacy-link bake + the
 // slot-26 new-semantics marker). Mirrors defaultRightOrder in
@@ -444,7 +447,7 @@ export function canonicalizeState(input) {
       // four sides; unlisted pins stay unplaced (they surface in
       // the editor's ungrouped trailing group).
       if (c.sidePins4 != null) {
-        const b = c.sidePins4, keys = ["top", "left", "right", "bottom"];
+        const b = c.sidePins4, keys = SIDE_KEYS;
         if (c.sidePins != null)
           errs.push('"pkgCustom.sidePins4" replaces "sidePins" — a package defines one or the other, not both.');
         else if (!isObj(b) || Object.keys(b).some(k => !keys.includes(k)) ||
@@ -783,7 +786,7 @@ export function canonicalizeState(input) {
   // the user's band order.
   let sideOrder4;
   if (input.sideOrder4 != null) {
-    const so = input.sideOrder4, keys = ["top", "left", "right", "bottom"];
+    const so = input.sideOrder4, keys = SIDE_KEYS;
     if (!isObj(so) || Object.keys(so).some(k => !keys.includes(k)) ||
         keys.some(k => so[k] != null && (!Array.isArray(so[k]) ||
           so[k].some(n => !Number.isInteger(n) || n < 1))))
@@ -833,7 +836,7 @@ export function canonicalizeState(input) {
   let sides;
   if (input.sides != null) {
     if (!Array.isArray(input.sides) || !input.sides.length ||
-        input.sides.some(k => !["top", "left", "right", "bottom"].includes(k)))
+        input.sides.some(k => !SIDE_KEYS.includes(k)))
       errs.push('"sides" must be a non-empty array drawn from "top", "left", "right", "bottom".');
     else {
       // Capability correction (2026-12-24): the validated list
@@ -841,8 +844,7 @@ export function canonicalizeState(input) {
       // offers before the storage convention applies — a stored
       // selection naming an impossible side loads corrected.
       const keep = correctSidesSelection(input.pkg, pkgCustom, effStep,
-        ["top", "left", "right", "bottom"]
-          .filter(k => input.sides.includes(k)));
+        SIDE_KEYS.filter(k => input.sides.includes(k)));
       sides = sidesToStore(keep, quadPkg, effStep);
     }
   }

@@ -2,7 +2,7 @@
 // One of the per-area suites imported by tests/run.mjs
 // (repo-structure Phase 3: tests moved verbatim from the
 // single-file suite, in their original relative order).
-import { assert, fs, PACKAGES, DEFAULT_SETS, blankPart, pkgById, CP_FAMILY, activePins, chartSides, physicalBands, effGap, gapMM, canonicalizeState, jsonV1Text, parseJsonV1, parseNumText, fmtNum, stepNumText, CUSTOM_PKG_TYPES, renderSVG, pkgOf, editorSides, pack, unpack, encodeState, decodeState, brandGroup, brandStackedGroup, brandStackW, brandStackH, BRAND_PINOUT_EM, BRAND_ATLAS_EM, GENERIC_EXAMPLE, byPart, EDITOR_FILES, editorSource, sideCapability, test, blocks } from "./harness.mjs";
+import { assert, fs, PACKAGES, DEFAULT_SETS, blankPart, pkgById, CP_FAMILY, activePins, chartSides, physicalBands, effGap, gapMM, canonicalizeState, jsonV1Text, parseJsonV1, parseNumText, fmtNum, stepNumText, CUSTOM_PKG_TYPES, renderSVG, pkgOf, editorSides, pack, unpack, encodeState, decodeState, brandGroup, brandStackedGroup, brandStackW, brandStackH, BRAND_PINOUT_EM, BRAND_ATLAS_EM, GENERIC_EXAMPLE, byPart, EDITOR_FILES, editorSource, sideCapability, SIDE_KEYS, SIDE_DIR_KEYS, test, blocks } from "./harness.mjs";
 import { fileURLToPath } from "node:url";
 import { computeStamp, moduleFiles, verifyIndex } from "../scripts/stamp.mjs";
 
@@ -2739,8 +2739,9 @@ await test("audit #3: opening a link does not replace the draft; save only after
   // the user's own work was gone without a single edit. The rule
   // now: load() disarms the draft; the first state-changing
   // snapshot past the load baseline (snapshot() is where every
-  // editor mutation lands, via render) arms it; both write sites
-  // check the flag.
+  // editor mutation lands, via render) arms it; the one write
+  // site checks the flag (Batch D #2: updateShareLink routes
+  // through app.js's saveDraft, it holds no write of its own).
   const app = fs.readFileSync(new URL("../js/app.js", import.meta.url), "utf8");
   const files = fs.readFileSync(new URL("../js/editor/files.js", import.meta.url), "utf8");
   assert(app.includes("export let draftEdited = false;"),
@@ -2751,8 +2752,8 @@ await test("audit #3: opening a link does not replace the draft; save only after
     "snapshot() arms the draft on the first change past the load baseline");
   assert(app.includes("if (!startupResolved || !draftEdited) return; // audit #3: render alone never saves"),
     "render()'s saveDraft is gated on the first user edit");
-  assert(files.includes("if (startupResolved && draftEdited) { // audit #3: the link refresh is not an edit"),
-    "updateShareLink's draft write is gated the same way");
+  assert(files.includes("saveDraft(frag); // audit #3: the link refresh is not an edit"),
+    "updateShareLink's draft write routes through the one gated saveDraft");
   assert(app.includes("draftEdited = true; // undo/redo is a user edit (audit #3): the restored state is the draft now"),
     "undo/redo arms the draft (restore hides its change from snapshot)");
   assert(app.includes("draftArmSuspend++; render(); draftArmSuspend--;"),
@@ -2929,8 +2930,8 @@ await test("audit #7: blocked storage cannot strand the page on Loading…; one 
     "the Pins viewer preferences read through the helper");
   const files = read("js/editor/files.js");
   assert(files.includes('linkImgChoice = storeGet("linkImgChoice") || "auto";') &&
-    files.includes('storeSet("draftV3", JSON.stringify({ version: 3, frag, state, view }));'),
-    "files.js storage (link choice + the #3 draft write) goes through the helper");
+    files.includes("saveDraft(frag);") && !files.includes('storeSet("draftV3"'),
+    "files.js storage goes through the helper (link choice directly; the #3 draft write via app.js's saveDraft)");
   const index = read("index.html");
   assert(index.includes("try{var t=localStorage.getItem(\"uiTheme\");") &&
     index.includes("catch(e){document.documentElement.dataset.theme=\"light\";"),
@@ -3259,4 +3260,43 @@ await test("audit C3: all-sizes UI — top-bar undo/redo + share/download, image
     !files.includes("nothing is stored on a server") &&
     !files.includes("Anyone opening it sees the full chart"),
     "routine Share success/status strings are one-fact lines");
+});
+
+await test("audit Batch D #2: duplication unification — one draft write, one remap-button sync, one side list, one comment chip (2026-12-24)", () => {
+  const app = fs.readFileSync(new URL("../js/app.js", import.meta.url), "utf8");
+  const files = fs.readFileSync(new URL("../js/editor/files.js", import.meta.url), "utf8");
+  const format = fs.readFileSync(new URL("../js/format.js", import.meta.url), "utf8");
+  const codec = fs.readFileSync(new URL("../js/codec.js", import.meta.url), "utf8");
+  const pins = fs.readFileSync(new URL("../js/editor/pins.js", import.meta.url), "utf8");
+  const render = fs.readFileSync(new URL("../js/render.js", import.meta.url), "utf8");
+  // Draft saving: app.js's saveDraft is the only routine draft
+  // write (the startup legacy-migration write is a separate
+  // one-time rescue with a different payload); files.js's link
+  // refresh calls it with the frag it just encoded.
+  assert(app.includes("export function saveDraft(frag) {"),
+    "saveDraft is the shared draft write");
+  assert.equal((app.match(/storeSet\("draftV3", JSON\.stringify\(\{ version: 3, frag, state, view \}\)\)/g) || []).length, 1,
+    "exactly one routine draftV3 payload write, inside saveDraft");
+  assert(!files.includes('storeSet("draftV3"') && files.includes("saveDraft(frag);"),
+    "files.js holds no draft write of its own");
+  // Remap button state: the aria-pressed/.on pair lives in
+  // syncRemapView; load, buildEditor and the toggle call it.
+  assert.equal(app.split('setAttribute("aria-pressed", String(view === "full"))').length - 1, 1,
+    "the remap aria-pressed write exists once");
+  assert.equal(app.split('classList.toggle("on", view === "full")').length - 1, 1,
+    "the remap .on write exists once");
+  assert.equal(app.split("syncRemapView();").length - 1, 3,
+    "load, buildEditor and the Remap toggle all call the one sync");
+  // Side lists: no module retypes the canonical list; the
+  // sideDir vocabulary names the same list object.
+  for (const [name, src] of [["format.js", format], ["codec.js", codec], ["pins.js", pins]])
+    assert(!src.includes('["top", "left", "right", "bottom"]'),
+      name + " uses SIDE_KEYS, not a retyped list");
+  assert(SIDE_DIR_KEYS === SIDE_KEYS,
+    "SIDE_DIR_KEYS is the canonical list under its own name");
+  // Comment chip: one drawing function, one call per band path.
+  assert(render.includes("function commentChip(x, cy, pin, comment) {"),
+    "render.js draws the comment chip in one place");
+  assert.equal(render.split("commentChip(").length - 1, 3,
+    "one definition, one call per band path");
 });
