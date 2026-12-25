@@ -880,6 +880,17 @@
     "spec": "32-bit RISC-V / 64kB Flash / 20kB SRAM / USB FS / USB PD / OpAmp / Comparator / CAN / 1.8-3.6V"
   },
   {
+    "part": "CH32L103G8R6",
+    "pkg": "QSOP-28",
+    "layer": "Community",
+    "vendor": "wch",
+    "family": "ch32l103",
+    "category": "mcu",
+    "url": "library/mcu/ch32l103/CH32L103G8R6--QSOP-28.json",
+    "page": "part/CH32L103G8R6/",
+    "spec": "32-bit RISC-V 96MHz / 64kB Flash / 20kB SRAM / 1.8-3.6V\nUSB FS / USB PD / OpAmp / Comparator / CAN / 4x USART / 2x I2C / 2x SPI"
+  },
+  {
     "part": "CH32L103K8U6",
     "pkg": "QFN-32-4x4",
     "layer": "Community",
@@ -968,6 +979,17 @@
     "spec": "32-bit RISC-V 48MHz / 32kB Flash / 6kB SRAM / 12-Bit ADC / OpAmp / USART / I²C / SPI / 2.0-5.5V"
   },
   {
+    "part": "CH32V006E8R6",
+    "pkg": "QSOP-24",
+    "layer": "Community",
+    "vendor": "wch",
+    "family": "ch32v006",
+    "category": "mcu",
+    "url": "library/mcu/ch32v006/CH32V006E8R6--QSOP-24.json",
+    "page": "part/CH32V006E8R6/",
+    "spec": "32-bit RISC-V 48MHz / 62kB Flash / 8kB SRAM / 2.0-5.5V\n12-Bit ADC / OpAmp / Touch / 2x USART / I2C / SPI"
+  },
+  {
     "part": "CH32V006F8P6",
     "pkg": "TSSOP-20",
     "layer": "Community",
@@ -988,6 +1010,17 @@
     "url": "library/mcu/ch32v006/CH32V006K8U6--QFN-32-4x4.json",
     "page": "part/CH32V006K8U6/",
     "spec": "RISC-V 48MHz / 62kB Flash / 8kB RAM\n31 GPIO / ADC / OPA / USART / I2C / SPI / 2.0-5.5V"
+  },
+  {
+    "part": "CH32V007E8R6",
+    "pkg": "QSOP-24",
+    "layer": "Community",
+    "vendor": "wch",
+    "family": "ch32v007",
+    "category": "mcu",
+    "url": "library/mcu/ch32v007/CH32V007E8R6--QSOP-24.json",
+    "page": "part/CH32V007E8R6/",
+    "spec": "32-bit RISC-V 48MHz / 62kB Flash / 8kB SRAM / 2.0-5.5V\n12-Bit ADC / OpAmp / 2x Comparator / Touch / 2x USART / I2C / SPI"
   },
   {
     "part": "CH32V007K8U6",
@@ -1021,6 +1054,17 @@
     "url": "library/mcu/ch32v203/CH32V203C8T6--LQFP-48.json",
     "page": "part/CH32V203C8T6/",
     "spec": "RISC-V QingKe V4B 144MHz / 64kB Flash / 20kB SRAM / 2.4-3.6V"
+  },
+  {
+    "part": "CH32V203G8R6",
+    "pkg": "QSOP-28",
+    "layer": "Community",
+    "vendor": "wch",
+    "family": "ch32v203",
+    "category": "mcu",
+    "url": "library/mcu/ch32v203/CH32V203G8R6--QSOP-28.json",
+    "page": "part/CH32V203G8R6/",
+    "spec": "RISC-V QingKe V4B 144MHz / 64kB Flash / 20kB SRAM / 2.4-3.6V\nUSB FS x2 / CAN / OpAmp / 12-Bit ADC / 4x USART / 2x I2C / SPI"
   },
   {
     "part": "CH32V203K8U7",
@@ -1109,6 +1153,17 @@
     "url": "library/mcu/ch32x035/CH32X035D8U6--QFN-12.json",
     "page": "part/CH32X035D8U6/",
     "spec": "32-bit RISC-V 48MHz / 62kB Flash / 20kB SRAM / USB FS / USB PD / OpAmp / Comparator / 2.0-5.5V"
+  },
+  {
+    "part": "CH32X035G8R6",
+    "pkg": "QSOP-28",
+    "layer": "Community",
+    "vendor": "wch",
+    "family": "ch32x035",
+    "category": "mcu",
+    "url": "library/mcu/ch32x035/CH32X035G8R6--QSOP-28.json",
+    "page": "part/CH32X035G8R6/",
+    "spec": "32-bit RISC-V 48MHz / 62kB Flash / 20kB SRAM / 2.0-5.5V\nUSB FS / USB PD / OpAmp / Comparator / 4x USART / I2C / SPI"
   },
   {
     "part": "CH340C",
