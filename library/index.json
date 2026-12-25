@@ -1210,6 +1210,28 @@
     "spec": "8-digit LED display driver\nSPI interface / 7-segment + matrix"
   },
   {
+    "part": "MC68HC11A8",
+    "pkg": "PLCC-52",
+    "layer": "Community",
+    "vendor": "motorola",
+    "family": "68hc11",
+    "category": "mcu",
+    "url": "library/mcu/68hc11/MC68HC11A8--PLCC-52.json",
+    "page": "part/MC68HC11A8/",
+    "spec": "8-bit MCU / 8kB ROM / 512B EEPROM / 256B RAM\n38 I/O / ADC / SCI / SPI / 5V"
+  },
+  {
+    "part": "MC68HC805B6",
+    "pkg": "PLCC-52",
+    "layer": "Community",
+    "vendor": "motorola",
+    "family": "68hc805",
+    "category": "mcu",
+    "url": "library/mcu/68hc805/MC68HC805B6--PLCC-52.json",
+    "page": "part/MC68HC805B6/",
+    "spec": "8-bit MCU / 8kB EEPROM / 176B RAM\n32 I/O / ADC / SCI / First EEPROM MCU / 5V"
+  },
+  {
     "part": "MCP4725",
     "pkg": "SOT-23-6",
     "layer": "Community",
@@ -1263,6 +1285,17 @@
     "url": "library/analog/opamp/NE5532--DIP-8.json",
     "page": "part/NE5532/",
     "spec": "Dual low-noise operational amplifier\n±5-±15V / DIP-8"
+  },
+  {
+    "part": "nRF52832",
+    "pkg": "QFN-48-6x6",
+    "layer": "Community",
+    "vendor": "nordic",
+    "family": "nrf52",
+    "category": "mcu",
+    "url": "library/mcu/nrf52/nRF52832--QFN-48-6x6.json",
+    "page": "part/nRF52832/",
+    "spec": "ARM Cortex-M4F 64MHz / 512kB Flash / 64kB RAM\nBluetooth LE / NFC / 32 GPIO / 1.7-3.6V"
   },
   {
     "part": "P8X32A",
@@ -1406,6 +1439,28 @@
     "url": "library/board/raspberry-pi/Raspberry-Pi-Pico--Custom.json",
     "page": "part/Raspberry-Pi-Pico/",
     "spec": "RP2040 Cortex-M0+ 133MHz / 264kB SRAM / 2MB QSPI Flash / VSYS 1.8-5.5V"
+  },
+  {
+    "part": "RP2040",
+    "pkg": "QFN-56",
+    "layer": "Community",
+    "vendor": "raspberry-pi",
+    "family": "rp2040",
+    "category": "mcu",
+    "url": "library/mcu/rp2040/RP2040--QFN-56.json",
+    "page": "part/RP2040/",
+    "spec": "Dual Cortex-M0+ 133MHz / 264kB SRAM / 30 GPIO\nUSB / PIO / ADC / 1.8-3.3V"
+  },
+  {
+    "part": "RP2350",
+    "pkg": "QFN-60",
+    "layer": "Community",
+    "vendor": "raspberry-pi",
+    "family": "rp2350",
+    "category": "mcu",
+    "url": "library/mcu/rp2350/RP2350--QFN-60.json",
+    "page": "part/RP2350/",
+    "spec": "Dual Cortex-M33 / RISC-V 150MHz / 520kB SRAM\n30 GPIO / USB / PIO / ADC / 1.8-3.3V"
   },
   {
     "part": "STM8S103F3",
