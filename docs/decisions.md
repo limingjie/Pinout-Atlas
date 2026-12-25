@@ -2355,3 +2355,81 @@ pre-change AT89S52 / LM317 / ATmega328P links decode to
 identical state and re-encode to identical fragments on the
 new tree. The packages-suite test pins all five values,
 DIP-28N's presence/shape and the count (76).
+
+## Audit Batch C3 — all-sizes UI: top-bar undo/redo + share/download, image field/note agreement, one link length, keyboard splitter, shorter Share messages (2026-12-24)
+
+The code/UI review's all-sizes table, verified item by item
+against current main first (Playwright, 1440x900, LM358 landing);
+every item still reproduced. The ⓘ-button item from the same
+table was already fixed by 1c6a105 (verified in Batch C1) and is
+not part of this bundle.
+
+- (1) Undo/Redo moved to the top bar. They act on the global
+  history but lived only in the Pins section header. The pair
+  moves (not copies) into the nav as ordinary .navBtn icon
+  buttons after Highlight — same ids, so syncUndoButtons, the
+  click bindings and Ctrl/⌘+Z / Shift+Z / Ctrl+Y are untouched;
+  disabled state tracks history position in the new home, and
+  Read-Only hides them with the rest of the nav. This supersedes
+  the 2026-12-22 section-header entry's placement of undo/redo
+  in the Pins title bar (the audit's explicit prescription);
+  the Pins header keeps sort / Remap / EP.
+- (2) Share + Download in the edit-mode top bar. The read-only
+  link copy icon and the Download menu existed in the nav but
+  were display:none outside Read-Only. Only #editBtn (the
+  exit-read-only button) stays mode-gated now; the copy icon
+  and the SVG/PNG download menu show in edit mode too. The
+  Share section's settled 3+3 grid is not duplicated into the
+  nav, and the Share status still lives in the Share section.
+- (3) Image field/note agreement. Root cause: the field showed
+  state.image.name only, and a loaded image with no file name —
+  LM358's embedded SVG (name ""), any link copy (names never
+  travel in links) — left the field empty, so its placeholder
+  read "No image" while the note said "Image loaded". The
+  field now falls back to "Embedded image" whenever an image
+  is loaded under no name; empty field ⇔ no image, on the
+  landing part and across upload / remove / replace.
+- (4) One link length. There were three numbers: #status
+  counted the fragment alone (6,629), #linkLen counted base +
+  fragment but missed the "#" (6,662), and the copied link is
+  6,663. Both readouts now count the full link as copied:
+  #linkLen's totals include the "#" (urlBase + 1, so the
+  16,000 budget comparison is honest too) and #status reports
+  linkFor(false).length.
+- (5) Keyboard splitter. The drag handle is now a focusable
+  role="separator" (tabindex 0, aria-orientation vertical,
+  aria-valuemin/max = the 350/1000 clamp, aria-valuenow =
+  current width). ArrowLeft/Right step 10px (Shift: 50px;
+  Left widens the panel), Home/End hit the clamps; keys and
+  drag land on the same --panelW + stored panelW pair, so a
+  keyboard-set width persists across reload exactly like a
+  dragged one. Drag behaviour and clamp expressions unchanged.
+- (6) Shorter Share messages (routine success/status only;
+  error and warning copy untouched, errors still full via
+  showError): "Share link ready (N chars) — nothing is stored
+  on a server." -> "Share link ready (N chars)." (the panel
+  footer already carries the nothing-stored line); "Editor
+  link copied — it opens this exact pinout, editable." ->
+  "Editor link copied."; "Read-only link copied — it opens
+  this pinout distraction-free, with Edit to change it." ->
+  "Read-only link copied."; "JSON v1 downloaded — reopen it
+  any time with Import in the nav bar." -> "JSON downloaded.";
+  the image-included boxes and the #linkLen readout drop
+  their trailing explanatory sentences ("Anyone opening it
+  sees the full chart, image included." etc.) and say
+  "chars" for "characters".
+
+Gate: check.sh 170/170 on the staged tree (new audit C3 test;
+the nav button-base count pin moves 10 -> 12 and the B3 /
+section-header / image-field pins follow the moves above;
+the C3 pins fail on the pre-fix tree, 165 pass / 5 fail).
+Playwright 27/27 on the real page: nav Undo/Redo undo/redo a
+part-name edit and Ctrl+Z still works; copy icon + download
+menu visible and functional in edit mode, hidden/shown
+correctly in Read-Only; LM358 field reads "Embedded image"
+against the "Image loaded" note, upload shows the file name,
+remove returns to "No Image"; status number == linkLen number
+== location.href length (6,663); splitter arrows resize
+460 -> 470 -> 450 with aria-valuenow + storage following, and
+the width persists across reload; no horizontal scroll at
+320/390 portrait or 844 landscape; zero page errors.

@@ -12,7 +12,7 @@ if(new URLSearchParams(location.search).get("view")==="readonly"||(localStorage.
 <link rel="icon" href="images/favicon.svg" type="image/svg+xml">
 <link rel="icon" href="images/favicon-32.png" sizes="32x32" type="image/png">
 <link rel="apple-touch-icon" href="images/touch-icon.png">
-<link rel="stylesheet" href="css/style.css?v=947ac4edae5e00a0">
+<link rel="stylesheet" href="css/style.css?v=4e35f66fede562af">
 </head>
 <body class="booting">
 <!-- The one dropdown-chevron shape (duplication audit #15): every
@@ -34,6 +34,7 @@ if(new URLSearchParams(location.search).get("view")==="readonly"||(localStorage.
     <input id="openJsonFile" type="file" accept=".json,application/json" hidden>
     <span id="examples"><button id="examplesBtn" class="btn btn--md navBtn navLabel" type="button" aria-haspopup="dialog" aria-expanded="false">Library <svg class="ddSvg" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="#7a8a99" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#ddChevPath"/></svg></button></span>
     <span class="highlightWrap"><button id="queryBtn" class="btn btn--md navBtn" type="button" data-tip="Highlight" aria-label="Highlight"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 5 5"/></svg></button><input id="query" type="search" placeholder="Highlight: name or set…" aria-label="Highlight: name or set" hidden></span>
+    <button id="undoBtn" class="btn btn--md navBtn" type="button" data-tip="Undo (Ctrl/⌘+Z)" aria-label="Undo"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg></button><button id="redoBtn" class="btn btn--md navBtn" type="button" data-tip="Redo (Ctrl/⌘+Shift+Z)" aria-label="Redo"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 14 5-5-5-5"/><path d="M20 9H9.5a5.5 5.5 0 0 0 0 11H13"/></svg></button>
     <span class="navSep" aria-hidden="true"></span>
     <button id="themeBtn" class="btn btn--md navBtn" type="button" data-tip="Editor Theme: Auto" aria-label="Editor Theme: Auto" aria-pressed="false"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 3.5a8.5 8.5 0 0 1 0 17Z" fill="currentColor" stroke="none"/></svg></button>
     <span class="navSep" aria-hidden="true"></span>
@@ -49,7 +50,7 @@ if(new URLSearchParams(location.search).get("view")==="readonly"||(localStorage.
     <div id="bootNote" role="status">Loading…</div>
     <div id="chart" aria-label="Pinout chart"></div>
   </section>
-  <div id="splitter" aria-label="Drag to resize"></div>
+  <div id="splitter" role="separator" tabindex="0" aria-orientation="vertical" aria-label="Drag to resize" aria-valuemin="350" aria-valuemax="1000" aria-valuenow="460"></div>
 
   <aside id="panel">
     <details class="step" open>
@@ -148,7 +149,7 @@ if(new URLSearchParams(location.search).get("view")==="readonly"||(localStorage.
     </details>
 
     <details class="step">
-      <summary><span class="stepNum">5</span><span class="stepTitle">Pins</span><span class="hdrSummary"><span class="hdrChip" id="hdrPinsChip">16 pins</span></span><span class="hdrOpts"><button type="button" id="pinSortBtn" class="pinSortBtn" data-tip="Order: left / right, top to down — tap to change" aria-label="Order: left / right, top to down — tap to change"></button><button type="button" class="hdrCircle" id="noRemapView" data-tip="Show Remapping Functions" aria-label="Remap" aria-pressed="true"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h12.5"/><path d="M13.8 4.3 16.5 7l-2.7 2.7"/><path d="M20 17H7.5"/><path d="M10.2 14.3 7.5 17l2.7 2.7"/></svg></button><button type="button" class="hdrCircle" id="epToggle" data-tip="Show Exposed Pad (EP / Pin 0)" aria-label="Exposed Pad (EP)" aria-pressed="false" hidden><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.25 3.9v2.6M14.75 3.9v2.6M9.25 17.5v2.6M14.75 17.5v2.6M3.9 9.25h2.6M3.9 14.75h2.6M17.5 9.25h2.6M17.5 14.75h2.6"/><rect x="6.5" y="6.5" width="11" height="11" rx="1.5"/><rect x="9.7" y="9.7" width="4.6" height="4.6" fill="currentColor" stroke="none"/></svg></button><button id="undoBtn" type="button" data-tip="Undo (Ctrl/⌘+Z)" aria-label="Undo"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg></button><button id="redoBtn" type="button" data-tip="Redo (Ctrl/⌘+Shift+Z)" aria-label="Redo"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 14 5-5-5-5"/><path d="M20 9H9.5a5.5 5.5 0 0 0 0 11H13"/></svg></button></span><button type="button" class="btn btn--sm infoBtn" data-help="Pins" data-tip="Pins Help" aria-label="Pins Help" aria-haspopup="dialog" aria-expanded="false">i</button><span class="chev" aria-hidden="true"><svg class="ddSvg" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="#7a8a99" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#ddChevPath"/></svg></span></summary>
+      <summary><span class="stepNum">5</span><span class="stepTitle">Pins</span><span class="hdrSummary"><span class="hdrChip" id="hdrPinsChip">16 pins</span></span><span class="hdrOpts"><button type="button" id="pinSortBtn" class="pinSortBtn" data-tip="Order: left / right, top to down — tap to change" aria-label="Order: left / right, top to down — tap to change"></button><button type="button" class="hdrCircle" id="noRemapView" data-tip="Show Remapping Functions" aria-label="Remap" aria-pressed="true"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h12.5"/><path d="M13.8 4.3 16.5 7l-2.7 2.7"/><path d="M20 17H7.5"/><path d="M10.2 14.3 7.5 17l2.7 2.7"/></svg></button><button type="button" class="hdrCircle" id="epToggle" data-tip="Show Exposed Pad (EP / Pin 0)" aria-label="Exposed Pad (EP)" aria-pressed="false" hidden><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.25 3.9v2.6M14.75 3.9v2.6M9.25 17.5v2.6M14.75 17.5v2.6M3.9 9.25h2.6M3.9 14.75h2.6M17.5 9.25h2.6M17.5 14.75h2.6"/><rect x="6.5" y="6.5" width="11" height="11" rx="1.5"/><rect x="9.7" y="9.7" width="4.6" height="4.6" fill="currentColor" stroke="none"/></svg></button></span><button type="button" class="btn btn--sm infoBtn" data-help="Pins" data-tip="Pins Help" aria-label="Pins Help" aria-haspopup="dialog" aria-expanded="false">i</button><span class="chev" aria-hidden="true"><svg class="ddSvg" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="#7a8a99" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#ddChevPath"/></svg></span></summary>
       <div id="pinBuilder"></div>
     </details>
 
@@ -233,28 +234,28 @@ if(new URLSearchParams(location.search).get("view")==="readonly"||(localStorage.
 <script type="importmap">
 {
   "imports": {
-    "./js/app.js": "./js/app.js?v=947ac4edae5e00a0",
-    "./js/brand.js": "./js/brand.js?v=947ac4edae5e00a0",
-    "./js/codec.js": "./js/codec.js?v=947ac4edae5e00a0",
-    "./js/data.js": "./js/data.js?v=947ac4edae5e00a0",
-    "./js/editor/blockint.js": "./js/editor/blockint.js?v=947ac4edae5e00a0",
-    "./js/editor/files.js": "./js/editor/files.js?v=947ac4edae5e00a0",
-    "./js/editor/image.js": "./js/editor/image.js?v=947ac4edae5e00a0",
-    "./js/editor/layout.js": "./js/editor/layout.js?v=947ac4edae5e00a0",
-    "./js/editor/package.js": "./js/editor/package.js?v=947ac4edae5e00a0",
-    "./js/editor/pins.js": "./js/editor/pins.js?v=947ac4edae5e00a0",
-    "./js/editor/popups.js": "./js/editor/popups.js?v=947ac4edae5e00a0",
-    "./js/editor/sets.js": "./js/editor/sets.js?v=947ac4edae5e00a0",
-    "./js/editor/theme-picker.js": "./js/editor/theme-picker.js?v=947ac4edae5e00a0",
-    "./js/format.js": "./js/format.js?v=947ac4edae5e00a0",
-    "./js/model.js": "./js/model.js?v=947ac4edae5e00a0",
-    "./js/render.js": "./js/render.js?v=947ac4edae5e00a0",
-    "./js/storage.js": "./js/storage.js?v=947ac4edae5e00a0",
-    "./js/themes.js": "./js/themes.js?v=947ac4edae5e00a0"
+    "./js/app.js": "./js/app.js?v=4e35f66fede562af",
+    "./js/brand.js": "./js/brand.js?v=4e35f66fede562af",
+    "./js/codec.js": "./js/codec.js?v=4e35f66fede562af",
+    "./js/data.js": "./js/data.js?v=4e35f66fede562af",
+    "./js/editor/blockint.js": "./js/editor/blockint.js?v=4e35f66fede562af",
+    "./js/editor/files.js": "./js/editor/files.js?v=4e35f66fede562af",
+    "./js/editor/image.js": "./js/editor/image.js?v=4e35f66fede562af",
+    "./js/editor/layout.js": "./js/editor/layout.js?v=4e35f66fede562af",
+    "./js/editor/package.js": "./js/editor/package.js?v=4e35f66fede562af",
+    "./js/editor/pins.js": "./js/editor/pins.js?v=4e35f66fede562af",
+    "./js/editor/popups.js": "./js/editor/popups.js?v=4e35f66fede562af",
+    "./js/editor/sets.js": "./js/editor/sets.js?v=4e35f66fede562af",
+    "./js/editor/theme-picker.js": "./js/editor/theme-picker.js?v=4e35f66fede562af",
+    "./js/format.js": "./js/format.js?v=4e35f66fede562af",
+    "./js/model.js": "./js/model.js?v=4e35f66fede562af",
+    "./js/render.js": "./js/render.js?v=4e35f66fede562af",
+    "./js/storage.js": "./js/storage.js?v=4e35f66fede562af",
+    "./js/themes.js": "./js/themes.js?v=4e35f66fede562af"
   }
 }
 </script>
 <!-- /build-stamp -->
-<script type="module" src="js/app.js?v=947ac4edae5e00a0"></script>
+<script type="module" src="js/app.js?v=4e35f66fede562af"></script>
 </body>
 </html>

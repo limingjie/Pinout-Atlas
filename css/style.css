@@ -99,7 +99,8 @@ code{background:var(--hover);border-radius:4px;padding:1px 5px}
   transform:translateY(-50%);border-radius:2px;background:#9fb2c1}
 #splitter::before{left:1px}
 #splitter::after{right:1px}
-#splitter:hover::before,#splitter:hover::after,#splitter.drag::before,#splitter.drag::after{background:var(--accent)}
+#splitter:hover::before,#splitter:hover::after,#splitter:focus::before,#splitter:focus::after,#splitter.drag::before,#splitter.drag::after{background:var(--accent)}
+#splitter:focus{outline:none}
 .setRow{display:flex;gap:8px;align-items:center;margin-bottom:6px}
 .setRow input[type=text]{flex:1}
 .setRow input[type=color]{width:44px;height:36px;padding:2px}
@@ -273,9 +274,11 @@ button.navBtn{height:34px;min-width:34px;padding:0 7px;display:inline-flex;
 button.navBtn:hover{background:var(--hover)}
 button.navLabel{font-weight:600;padding:0 9px}
 button.navBtn svg{width:19px;height:19px;flex:none}
+button.navBtn:disabled{opacity:.4;cursor:default}
+button.navBtn:disabled:hover{background:transparent}
 .highlightWrap{display:inline-flex;align-items:center}
 #query{width:190px;height:34px}
-#editBtn,#copyNavBtn,#downloadWrap{display:none}
+#editBtn{display:none}
 #downloadWrap{position:relative}
 .blockPopup.downloadPopup{width:auto;min-width:170px;border-radius:10px;box-shadow:0 10px 30px var(--shadow);padding:6px;gap:2px}
 .blockPopup.navMenuPopup{width:auto;border-radius:10px;box-shadow:0 10px 30px var(--shadow);padding:6px}
@@ -416,7 +419,6 @@ button,.fileBtn{font-size:12.5px;padding:5px 10px;border-radius:5px}
 #chartWrap{background:transparent;border:none;border-radius:0;padding:0}
 #chart{align-items:flex-start;justify-content:center;padding:12px}
 #chart svg{background:transparent;width:100%;height:auto;max-height:100%}
-#undoBtn,#redoBtn{font-size:18px;line-height:1;padding:5px 10px}
 .customSetInput{height:30px;border:none;border-radius:6px;text-align:center;
   font-family:ui-monospace,Menlo,Consolas,monospace;font-weight:600;font-size:14px;width:100%}
 .customSetInput::placeholder{color:inherit;opacity:.85}
@@ -501,13 +503,12 @@ details.step[open] .hdrOpts,details.step:not([open]) .hdrSummary{display:flex}
   border-radius:12px;font-size:12px;font-weight:600;cursor:pointer;flex:none}
 .hdrOpts .pinSortBtn:hover{color:var(--accent);border-color:var(--accent)}
 .hdrOpts .pinSortBtn svg{display:block;flex:none}
-.hdrCircle,.hdrOpts #undoBtn,.hdrOpts #redoBtn{width:24px;height:24px;min-width:24px;padding:0;border-radius:50%;border:1px solid var(--line);background:var(--card);color:var(--ink);display:grid;place-items:center;font-size:16px;line-height:1;cursor:pointer;flex:none}
-.hdrCircle:hover,.hdrOpts #undoBtn:hover,.hdrOpts #redoBtn:hover{color:var(--accent);border-color:var(--accent);background:var(--card)}
+.hdrCircle{width:24px;height:24px;min-width:24px;padding:0;border-radius:50%;border:1px solid var(--line);background:var(--card);color:var(--ink);display:grid;place-items:center;font-size:16px;line-height:1;cursor:pointer;flex:none}
+.hdrCircle:hover{color:var(--accent);border-color:var(--accent);background:var(--card)}
 .hdrCircle.on{background:var(--accent);border-color:var(--accent);color:#fff}
 .hdrCircle:disabled{opacity:.4;cursor:default}
 .hdrOpts .hdrCircle{padding:0} /* specificity: .hdrOpts button padding shifted + 3px right */
-.hdrCircle svg,.hdrOpts #undoBtn svg,.hdrOpts #redoBtn svg{display:block}
-.hdrOpts #undoBtn:disabled,.hdrOpts #redoBtn:disabled{opacity:.4;cursor:default}
+.hdrCircle svg{display:block}
 /* Cleanup (broom) title-bar circle: count badge, greyed at 0 unused. */
 #cleanupSetsBtn{position:relative}
 #cleanupSetsBtn:disabled{opacity:.35;cursor:default}

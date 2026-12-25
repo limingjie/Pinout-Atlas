@@ -902,12 +902,36 @@ $("epToggle").addEventListener("click", () => {
   // empty row is pruned by buildPins (no grey ghost)
   buildPins(); syncEpControls(); render(); });
 /* Show/hide switches on the Layout blocks (prototype v6). */
-/* ---------- Splitter: click-and-drag only ---------- */
+/* ---------- Splitter: drag, or focus + arrow keys ---------- */
 {
   const main = document.querySelector("main"), sp = $("splitter");
   const saved = storeGet("panelW");
   if (saved) main.style.setProperty("--panelW",
     Math.max(350, Math.min(1000, +saved || 460)) + "px");
+  /* Keyboard operation (audit C3): the handle is a focusable
+     role="separator"; Left/Right step the panel width 10px
+     (Shift: 50px), Home/End go to the clamp ends. Every path —
+     drag, keys, the saved-width restore above — lands on the
+     same --panelW + stored panelW pair, and aria-valuenow
+     tracks the width so the separator announces it. */
+  let panelW = Math.max(350, Math.min(1000, +saved || 460));
+  const syncSplitterNow = () =>
+    sp.setAttribute("aria-valuenow", String(Math.round(panelW)));
+  syncSplitterNow();
+  sp.addEventListener("keydown", e => {
+    const step = e.shiftKey ? 50 : 10;
+    let w = null;
+    if (e.key === "ArrowLeft") w = panelW + step; // separator left: panel wider
+    else if (e.key === "ArrowRight") w = panelW - step;
+    else if (e.key === "Home") w = 350;
+    else if (e.key === "End") w = 1000;
+    if (w === null) return;
+    e.preventDefault();
+    panelW = Math.max(350, Math.min(1000, w));
+    main.style.setProperty("--panelW", panelW + "px");
+    storeSet("panelW", panelW);
+    syncSplitterNow();
+  });
   let dragging = false;
   sp.addEventListener("pointerdown", e => {
     if (e.button !== 0) return;
@@ -920,6 +944,7 @@ $("epToggle").addEventListener("click", () => {
     const w = Math.min(1000, Math.max(350, innerWidth - e.clientX - 18));
     main.style.setProperty("--panelW", w + "px");
     storeSet("panelW", w);
+    panelW = w; syncSplitterNow();
   });
   const end = () => { dragging = false; sp.classList.remove("drag"); };
   sp.addEventListener("pointerup", end);

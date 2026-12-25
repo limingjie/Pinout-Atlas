@@ -39,7 +39,7 @@ $("dlJson").addEventListener("click", () => {
   try {
     download(`${state.part || "pinout"}.pinout.json`,
       new Blob([jsonV1Text({ ...state, view })], { type: "application/json" }));
-    $("status").textContent = "JSON v1 downloaded — reopen it any time with Import in the nav bar.";
+    $("status").textContent = "JSON downloaded.";
   } catch (e) { showError(e.message); }
 });
 /* Library Submission is a plain link in the Share grid (to
@@ -146,7 +146,12 @@ async function refreshLinkImage() {
   wrap.hidden = false;
   if (document.activeElement !== $("imgLinkSize"))
     $("imgLinkSize").value = linkImgChoice;
-  const urlBase = linkFor(false).split("#")[0].length;
+  /* Full-link lengths (audit C3): every total below counts the
+     link exactly as copied — base URL + "#" + fragment. The old
+     base omitted the "#", so this readout ran one short of the
+     real link while #status counted the fragment alone; the two
+     disagreed by the whole base URL. */
+  const urlBase = linkFor(false).split("#")[0].length + 1;
   const fragLen = async link => {
     try { return (await encodeState({ ...state, view, image: { ...im, link } })).length; }
     catch { return Infinity; } // e.g. copy over the format cap: unusable
@@ -215,19 +220,19 @@ async function refreshLinkImage() {
     `<br>The original image cannot be carried in a link, so the Original choice is not offered for this part.`;
   $("linkLen").innerHTML = (chosen
     ? chosen.fullRes
-      ? `Link length <b>${total.toLocaleString()}</b> characters — over the ${LINK_LIMIT.toLocaleString()} budget by your choice: the original full-resolution image copy (<b>${chosen.data.length.toLocaleString()}</b> chars) rides inside this link`
-      : `Link length <b>${total.toLocaleString()}</b> / ${LINK_LIMIT.toLocaleString()} characters — image copy: <b>${chosen.data.length.toLocaleString()}</b> chars${linkImgChoice === "auto" ? ` (Auto picked ${chosen.label})` : ""}`
-    : `Link length <b>${total.toLocaleString()}</b> / ${LINK_LIMIT.toLocaleString()} characters — no image copy in this link`) + origNote;
+      ? `Link length <b>${total.toLocaleString()}</b> chars — over the ${LINK_LIMIT.toLocaleString()} budget by your choice (original image copy: <b>${chosen.data.length.toLocaleString()}</b> chars).`
+      : `Link length <b>${total.toLocaleString()}</b> / ${LINK_LIMIT.toLocaleString()} chars — image copy: <b>${chosen.data.length.toLocaleString()}</b> chars${linkImgChoice === "auto" ? ` (Auto picked ${chosen.label})` : ""}`
+    : `Link length <b>${total.toLocaleString()}</b> / ${LINK_LIMIT.toLocaleString()} chars — no image copy in this link`) + origNote;
   const bar = $("linkMeterBar");
   bar.style.width = Math.min(100, total / LINK_LIMIT * 100) + "%";
   bar.classList.toggle("over", total > LINK_LIMIT);
   const msg = $("shareImgMsg");
   if (chosen && chosen.fullRes) {
     msg.hidden = false; msg.className = "okBox";
-    msg.innerHTML = `<b>✓ Image included in this link</b> — the original full-resolution copy (${chosen.data.length.toLocaleString()} chars) rides inside the link. The link is <b>${total.toLocaleString()}</b> characters, over the usual ${LINK_LIMIT.toLocaleString()} budget — long links can break in chat apps, email and QR codes. Anyone opening it sees the full chart, full-resolution image included.`;
+    msg.innerHTML = `<b>✓ Image included in this link</b> — original full-resolution copy (${chosen.data.length.toLocaleString()} chars); the link is <b>${total.toLocaleString()}</b> chars, over the ${LINK_LIMIT.toLocaleString()} budget — long links can break in chat apps, email and QR codes.`;
   } else if (chosen) {
     msg.hidden = false; msg.className = "okBox";
-    msg.innerHTML = `<b>✓ Image included in this link</b> — the ${chosen.label} copy (${chosen.data.length.toLocaleString()} chars) rides inside the link, under the ${LINK_LIMIT.toLocaleString()}-character budget. Anyone opening it sees the full chart, image included.`;
+    msg.innerHTML = `<b>✓ Image included in this link</b> — ${chosen.label} copy (${chosen.data.length.toLocaleString()} chars), under the ${LINK_LIMIT.toLocaleString()}-char budget.`;
   } else if (warn === "origcap") {
     msg.hidden = false; msg.className = "warnBox";
     msg.innerHTML = `<div class="wt">▲ Original image too large for a share link</div>` +
@@ -270,7 +275,9 @@ export async function updateShareLink() {
     storeSet("draftV3", JSON.stringify({ version: 3, frag, state, view }));
   }
   if (skipStatusOnce) setSkipStatusOnce(false); // keep the link warning visible
-  else $("status").textContent = `Share link ready (${frag.length} chars) — nothing is stored on a server.`;
+  /* One length everywhere (audit C3): the full link as copied —
+     the same number #linkLen reports — not the fragment alone. */
+  else $("status").textContent = `Share link ready (${linkFor(false).length} chars).`;
 }
 $("imgLinkSize").addEventListener("change", e => {
   linkImgChoice = e.target.value;
@@ -335,9 +342,9 @@ const copyShareLink = (readOnly, okMessage, anchor) => {
   })();
 };
 const copyEditorLink = () => copyShareLink(false,
-  "Editor link copied — it opens this exact pinout, editable.", $("copyLink"));
+  "Editor link copied.", $("copyLink"));
 const copyReadOnlyLink = anchor => copyShareLink(true,
-  "Read-only link copied — it opens this pinout distraction-free, with Edit to change it.",
+  "Read-only link copied.",
   anchor || $("copyReadOnly"));
 $("copyLink").addEventListener("click", copyEditorLink);
 $("copyReadOnly").addEventListener("click", () => copyReadOnlyLink());

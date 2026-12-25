@@ -105,9 +105,14 @@ await test("unified section headers statics: collapsed summary, expanded control
                     "hdrPartChip","hdrPkgChip","hdrSetsChip","hdrPinsChip","hdrThemeChip","infoPop"])
     assert.equal(html.split(`id="${id}"`).length - 1, 1, id + " exactly once");
   assert(summaries[4].includes('id="pinSortBtn"') && summaries[4].includes('id="noRemapView"') &&
-    summaries[4].includes('id="epToggle"') && summaries[4].includes('id="undoBtn"') &&
+    summaries[4].includes('id="epToggle"') &&
     summaries[4].indexOf('id="pinSortBtn"') < summaries[4].indexOf('id="noRemapView"'),
     "Pins options in title bar, sort toggle first in the cluster");
+  assert(!summaries[4].includes('id="undoBtn"') && !summaries[4].includes('id="redoBtn"') &&
+    html.indexOf('id="undoBtn"') > html.indexOf('id="query"') &&
+    html.indexOf('id="undoBtn"') < html.indexOf('id="themeBtn"') &&
+    html.indexOf('id="undoBtn"') < html.indexOf('id="redoBtn"'),
+    "undo/redo moved out of the Pins header into the top bar (audit C3)");
   assert(!summaries[6].includes('id="copyLink"') &&
     summaries[6].includes("Link · SVG · PNG · JSON"),
     "Copy Editor Link inside Share, collapsed summary chip");
@@ -126,7 +131,7 @@ await test("unified section headers statics: collapsed summary, expanded control
   assert(css.includes("details.step summary .stepNum{width:24px;height:24px") &&
     css.includes(".infoBtn{width:24px;height:24px") &&
     css.includes("height:24px;display:inline-flex") &&
-    css.includes(".hdrCircle,.hdrOpts #undoBtn,.hdrOpts #redoBtn{width:24px;height:24px"),
+    css.includes(".hdrCircle{width:24px;height:24px"),
     "section row one height: number/chip/buttons/info all 24px");
   assert(html.includes('id="copyNavBtn"') && html.includes('id="downloadBtn"') &&
     js.includes('mk("dlSvgNav", "Download SVG", downloadSvg)') &&
@@ -1442,8 +1447,8 @@ await test("bundle: one button base — the .btn base + two size variants", () =
     "two size variants: .btn--sm and .btn--md");
   assert.equal(css.split(".btn,.fileBtn{").length - 1, 1, ".btn base defined once");
   // Every listed small-button style rides the base.
-  assert.equal(html.split("btn btn--md navBtn").length - 1, 10,
-    "ten nav buttons on the base (Import joined the set from the Share grid)");
+  assert.equal(html.split("btn btn--md navBtn").length - 1, 12,
+    "twelve nav buttons on the base (Undo/Redo joined the top bar, audit C3)");
   assert.equal(html.split("btn btn--sm infoBtn").length - 1, 7, "seven info buttons on the base");
   assert.equal(html.split("btn btn--sm miniBtn").length - 1, 2, "two mini buttons on the base");
   assert.equal(html.split('class="btn btn--sm" type="button" data-hdr-rows').length - 1, 2,
@@ -2994,8 +2999,8 @@ await test("audit B3: errors surface — every error report opens the Share sect
   assert(!files.includes('$("shareStep").open = true; setSkipStatusOnce(true);\n    $("status").textContent = `Could not open') &&
     !pkg.includes('$("shareStep").open = true; $("status").textContent'),
     "no error site still hand-rolls the open-section + status pair");
-  assert(files.includes('$("status").textContent = `Share link ready (${frag.length} chars)'),
-    "the routine success message still writes #status directly, unchanged");
+  assert(files.includes('$("status").textContent = `Share link ready (${linkFor(false).length} chars).`'),
+    "the routine success message still writes #status directly (audit C3: full-link length, shortened)");
 });
 
 await test("audit B4: SVG upload preserves validated gradients + CSS, warns about the rest (2026-12-24)", () => {
@@ -3182,4 +3187,76 @@ await test("audit C2: touch + phone editing ergonomics — 16px touch controls, 
   assert(css.includes(".sideEdge{position:relative}") &&
     css.includes('.sideEdge::after{content:"";position:absolute;inset:-10px}'),
     "side toggle hit area is ~40px via the invisible apron, chip box unchanged");
+});
+
+await test("audit C3: all-sizes UI — top-bar undo/redo + share/download, image field/note agreement, one link length, keyboard splitter, shorter Share messages (2026-12-24)", () => {
+  const read = rel => fs.readFileSync(new URL("../" + rel, import.meta.url), "utf8");
+  const html = read("index.html"), css = read("css/style.css"),
+        app = read("js/app.js"), files = read("js/editor/files.js"),
+        image = read("js/editor/image.js");
+  const nav = html.slice(html.indexOf('<nav class="navRight"'),
+                         html.indexOf("</nav>"));
+  // (1) Undo/Redo act on the global history but lived only in the
+  // Pins section header. They move (not copy) to the top bar as
+  // ordinary nav buttons — same ids, so syncUndoButtons and the
+  // click bindings follow untouched; the Pins header keeps its
+  // own controls. Read-Only hides them with the rest of the nav.
+  assert(nav.includes('id="undoBtn"') && nav.includes('id="redoBtn"') &&
+    nav.includes('class="btn btn--md navBtn" type="button" data-tip="Undo (Ctrl/⌘+Z)"') &&
+    !html.includes('id="undoBtn" type="button"') &&
+    css.includes("button.navBtn:disabled{opacity:.4;cursor:default}") &&
+    !css.includes(".hdrOpts #undoBtn") && !css.includes("#undoBtn,#redoBtn{"),
+    "undo/redo are top-bar nav buttons; the Pins-header styling is gone");
+  assert(app.includes('$("undoBtn").addEventListener("click", undo);') &&
+    app.includes('$("redoBtn").addEventListener("click", redo);'),
+    "the id bindings (and Ctrl+Z/Y) are untouched by the move");
+  // (2) Share/Download in the top bar in edit mode: the read-only
+  // link copy icon and the Download menu were display:none outside
+  // Read-Only. Only #editBtn (the exit-read-only button) stays
+  // mode-gated now; the two affordances show in both modes, and
+  // the Share section's 3+3 grid is not duplicated into the nav.
+  assert(css.includes("#editBtn{display:none}") &&
+    !css.includes("#editBtn,#copyNavBtn,#downloadWrap{display:none}") &&
+    css.includes('body.readOnly .navRight>#copyNavBtn') &&
+    html.split('id="copyLink"').length - 1 === 1 &&
+    html.split('id="dlSvg"').length - 1 === 1,
+    "copy-link icon + download menu show in edit mode too; editBtn alone stays read-only-only");
+  // (3) Image field/note agreement: a loaded image with no file
+  // name (LM358's embedded SVG, link copies) reads "Embedded
+  // image" in the field, matching the "Image loaded" note; no
+  // image still reads empty (placeholder "No image").
+  assert(image.includes('syncCtl($("imgName"), { value: !im ? "" : im.name || "Embedded image" })') &&
+    image.includes("Image loaded ("),
+    "the image field falls back to 'Embedded image' when bytes are loaded under no name");
+  // (4) One link length: both Share readouts count the full link
+  // as copied — #linkLen's totals include the "#" (urlBase + 1)
+  // and #status reports linkFor(false).length, not frag.length.
+  assert(files.includes('const urlBase = linkFor(false).split("#")[0].length + 1;') &&
+    files.includes('$("status").textContent = `Share link ready (${linkFor(false).length} chars).`') &&
+    !files.includes("(${frag.length} chars)"),
+    "linkLen totals and the status both count the full copied link");
+  // (5) Keyboard splitter: focusable role="separator" with the
+  // width range as its aria value range; arrows step, Home/End
+  // hit the clamps, and keys land on the same --panelW + stored
+  // panelW pair as the drag (whose clamp expressions are kept).
+  assert(html.includes('<div id="splitter" role="separator" tabindex="0" aria-orientation="vertical"') &&
+    html.includes('aria-valuemin="350" aria-valuemax="1000"') &&
+    app.includes('sp.addEventListener("keydown", e => {') &&
+    app.includes('if (e.key === "ArrowLeft") w = panelW + step;') &&
+    app.includes('if (e.key === "ArrowRight") w = panelW - step;') &&
+    app.includes('sp.setAttribute("aria-valuenow", String(Math.round(panelW)))') &&
+    app.includes("Math.max(350, innerWidth - e.clientX - 18)") &&
+    css.includes("#splitter:focus::before,#splitter:focus::after"),
+    "the splitter is a keyboard-operable separator with aria-valuenow tracking");
+  // (6) Shorter routine Share messages: copy confirmations and
+  // the ready/download statuses state the fact only. Error and
+  // warning copy (showError sites, the no-image warnings) is not
+  // touched by this item.
+  assert(files.includes('"Editor link copied."') && files.includes('"Read-only link copied."') &&
+    files.includes(' = "JSON downloaded.";') &&
+    !files.includes("it opens this exact pinout, editable") &&
+    !files.includes("distraction-free, with Edit to change it") &&
+    !files.includes("nothing is stored on a server") &&
+    !files.includes("Anyone opening it sees the full chart"),
+    "routine Share success/status strings are one-fact lines");
 });

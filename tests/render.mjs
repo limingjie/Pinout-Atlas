@@ -1470,7 +1470,7 @@ await test("bundle: Image type mm area + no leads, implicit mode, fit/flip rewor
   // filename: kept in JSON, shown in the editor, not in links
   assert.equal(parseJsonV1(jsonV1Text(imgState)).image.name, "board.webp",
     "image name round-trips JSON");
-  assert(js.includes('syncCtl($("imgName"), { value: im?.name || "" })') && js.includes("imgBrowseBtn") &&
+  assert(js.includes('syncCtl($("imgName"), { value: !im ? "" : im.name || "Embedded image" })') && js.includes("imgBrowseBtn") &&
     js.includes("name: file.name"), "filename field + Browse wiring");
   // no missing state anywhere
   assert(!rend.includes("Image missing") && !js.includes("Image missing") &&

@@ -20,7 +20,12 @@ export function syncImgFields(isImg) {
 export function syncImageCfg() {
   const im = state.image;
   syncCtl($("imgControls"), { hidden: !im });
-  syncCtl($("imgName"), { value: im?.name || "" });
+  /* Field and note must agree (audit C3): an image whose bytes
+     are loaded but which carries no file name (library parts,
+     link copies — the name never travels in a link) reads
+     "Embedded image", never the empty field whose placeholder
+     says "No image" while the note below says "Image loaded". */
+  syncCtl($("imgName"), { value: !im ? "" : im.name || "Embedded image" });
   syncCtl($("imgRemoveBtn"), { disabled: !im });
   // Header chip: the loaded image's own name (state.image.name —
   // the same name the section's Image File Name field shows); the
