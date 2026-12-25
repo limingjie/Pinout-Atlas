@@ -264,6 +264,28 @@
     "spec": "8-bit serial-in parallel-out / 3-state outputs / 2-6V"
   },
   {
+    "part": "6502",
+    "pkg": "DIP-40",
+    "layer": "Community",
+    "vendor": "mos-technology",
+    "family": "6502",
+    "category": "cpu",
+    "url": "library/cpu/mos/6502--DIP-40.json",
+    "page": "part/6502/",
+    "spec": "8-bit CPU / 16-bit address bus\n64kB address space / 5V"
+  },
+  {
+    "part": "6809",
+    "pkg": "DIP-40",
+    "layer": "Community",
+    "vendor": "motorola",
+    "family": "6809",
+    "category": "cpu",
+    "url": "library/cpu/motorola/6809--DIP-40.json",
+    "page": "part/6809/",
+    "spec": "8-bit CPU / 16-bit address bus\n64kB address space / On-chip oscillator / 5V"
+  },
+  {
     "part": "7805",
     "pkg": "TO-220-3",
     "layer": "Community",
@@ -273,6 +295,50 @@
     "url": "library/power/regulator/7805--TO-220-3.json",
     "page": "part/7805/",
     "spec": "Fixed 5V\n1.5A linear regulator / Tab = GND"
+  },
+  {
+    "part": "8080",
+    "pkg": "DIP-40",
+    "layer": "Community",
+    "vendor": "intel",
+    "family": "8080",
+    "category": "cpu",
+    "url": "library/cpu/intel/8080--DIP-40.json",
+    "page": "part/8080/",
+    "spec": "8-bit CPU / 16-bit address bus\n64kB address space / +12V / +5V / -5V"
+  },
+  {
+    "part": "8085",
+    "pkg": "DIP-40",
+    "layer": "Community",
+    "vendor": "intel",
+    "family": "8085",
+    "category": "cpu",
+    "url": "library/cpu/intel/8085--DIP-40.json",
+    "page": "part/8085/",
+    "spec": "8-bit CPU / 16-bit address bus\n64kB address space / Serial I/O / 5V"
+  },
+  {
+    "part": "8086",
+    "pkg": "DIP-40",
+    "layer": "Community",
+    "vendor": "intel",
+    "family": "8086",
+    "category": "cpu",
+    "url": "library/cpu/intel/8086--DIP-40.json",
+    "page": "part/8086/",
+    "spec": "16-bit CPU / 20-bit address bus\n1MB address space / 5V"
+  },
+  {
+    "part": "8088",
+    "pkg": "DIP-40",
+    "layer": "Community",
+    "vendor": "intel",
+    "family": "8086",
+    "category": "cpu",
+    "url": "library/cpu/intel/8088--DIP-40.json",
+    "page": "part/8088/",
+    "spec": "16-bit CPU / 8-bit external bus\n20-bit address bus / 1MB address space / 5V"
   },
   {
     "part": "ADS1115",
@@ -330,6 +396,28 @@
     "spec": "8-bit 8051 / 8kB ISP Flash / 256B RAM / 32 I/O / 3 timers / 4-5.5V"
   },
   {
+    "part": "ATmega8A",
+    "pkg": "DIP-28N",
+    "layer": "Community",
+    "vendor": "microchip",
+    "family": "atmega",
+    "category": "mcu",
+    "url": "library/mcu/atmega/ATmega8A--DIP-28N.json",
+    "page": "part/ATmega8A/",
+    "spec": "8-bit AVR / 8kB Flash / 1kB SRAM / 512B EEPROM\n23 I/O / ADC / USART / SPI / I²C / 2.7-5.5V"
+  },
+  {
+    "part": "ATmega32A",
+    "pkg": "DIP-40",
+    "layer": "Community",
+    "vendor": "microchip",
+    "family": "atmega",
+    "category": "mcu",
+    "url": "library/mcu/atmega/ATmega32A--DIP-40.json",
+    "page": "part/ATmega32A/",
+    "spec": "8-bit AVR / 32kB Flash / 2kB SRAM / 1kB EEPROM\n32 I/O / ADC / USART / SPI / I²C / 2.7-5.5V"
+  },
+  {
     "part": "ATmega32U4",
     "pkg": "TQFP-44",
     "layer": "Community",
@@ -361,6 +449,17 @@
     "url": "library/mcu/attiny/ATtiny85--DIP-8.json",
     "page": "part/ATtiny85/",
     "spec": "8-bit AVR / 8kB Flash / 512B SRAM / 512B EEPROM / ADC / 2.7-5.5V"
+  },
+  {
+    "part": "BASIC Stamp 2",
+    "pkg": "DIP-24",
+    "layer": "Community",
+    "vendor": "parallax",
+    "family": "basic-stamp",
+    "category": "board",
+    "url": "library/board/parallax/BASIC-Stamp-2--DIP-24.json",
+    "page": "part/BASIC-Stamp-2/",
+    "spec": "PBASIC interpreter / 16 I/O\n2kB EEPROM program memory / 5V"
   },
   {
     "part": "CD4001",
@@ -891,6 +990,17 @@
     "spec": "USB 2.0 to UART bridge / Integrated regulator / No crystal needed"
   },
   {
+    "part": "CY8C29466",
+    "pkg": "SSOP-28",
+    "layer": "Community",
+    "vendor": "cypress",
+    "family": "psoc1",
+    "category": "mcu",
+    "url": "library/mcu/psoc1/CY8C29466--SSOP-28.json",
+    "page": "part/CY8C29466/",
+    "spec": "8-bit M8C / 32kB Flash / 2kB RAM\nConfigurable analog and digital blocks / 3.0-5.25V"
+  },
+  {
     "part": "DS3231",
     "pkg": "SOP-16W",
     "layer": "Community",
@@ -900,6 +1010,28 @@
     "url": "library/analog/rtc/DS3231--SOP-16W.json",
     "page": "part/DS3231/",
     "spec": "Precision I²C real-time clock / TCXO / Battery backup"
+  },
+  {
+    "part": "EFM8BB10F2G",
+    "pkg": "QFN-20",
+    "layer": "Community",
+    "vendor": "silabs",
+    "family": "efm8",
+    "category": "mcu",
+    "url": "library/mcu/efm8/EFM8BB10F2G--QFN-20.json",
+    "page": "part/EFM8BB10F2G/",
+    "spec": "8-bit 8051 / 2kB Flash / 256B RAM / ADC\n25MHz / Crossbar I/O / 2.2-3.6V"
+  },
+  {
+    "part": "ESP-01",
+    "pkg": "Custom",
+    "layer": "Community",
+    "vendor": "espressif",
+    "family": "esp8266",
+    "category": "board",
+    "url": "library/board/espressif/ESP-01--HDR-2x4.json",
+    "page": "part/ESP-01/",
+    "spec": "ESP8266 / Wi-Fi 802.11 b/g/n\nUART / 2 × 4 header / 3.0-3.6V"
   },
   {
     "part": "ESP32-WROOM-32",
@@ -1023,6 +1155,17 @@
     "spec": "Operational amplifier / ±5-±18V / DIP-8"
   },
   {
+    "part": "LPC1114FN28",
+    "pkg": "DIP-28",
+    "layer": "Community",
+    "vendor": "nxp",
+    "family": "lpc1100",
+    "category": "mcu",
+    "url": "library/mcu/lpc1100/LPC1114FN28--DIP-28.json",
+    "page": "part/LPC1114FN28/",
+    "spec": "ARM Cortex-M0 50MHz / 32kB Flash / 8kB SRAM\nUART / SPI / I²C / ADC / 1.8-3.6V"
+  },
+  {
     "part": "MAX232",
     "pkg": "DIP-16",
     "layer": "Community",
@@ -1067,6 +1210,17 @@
     "spec": "12-bit DAC with EEPROM / I²C interface / 2.7-5.5V"
   },
   {
+    "part": "MSP430G2553",
+    "pkg": "DIP-20",
+    "layer": "Community",
+    "vendor": "ti",
+    "family": "msp430",
+    "category": "mcu",
+    "url": "library/mcu/msp430/MSP430G2553--DIP-20.json",
+    "page": "part/MSP430G2553/",
+    "spec": "16-bit RISC / 16kB Flash / 512B RAM / ADC\nUART / SPI / I²C / 1.8-3.6V"
+  },
+  {
     "part": "NE555",
     "pkg": "DIP-8",
     "layer": "Community",
@@ -1100,6 +1254,28 @@
     "spec": "Dual low-noise operational amplifier\n±5-±15V / DIP-8"
   },
   {
+    "part": "P8X32A",
+    "pkg": "DIP-40",
+    "layer": "Community",
+    "vendor": "parallax",
+    "family": "propeller",
+    "category": "mcu",
+    "url": "library/mcu/propeller/P8X32A--DIP-40.json",
+    "page": "part/P8X32A/",
+    "spec": "8 cores / 32-bit / 80MHz / 32kB RAM\n32 I/O / 2.7-3.6V"
+  },
+  {
+    "part": "P8048AH",
+    "pkg": "DIP-40",
+    "layer": "Community",
+    "vendor": "intel",
+    "family": "mcs48",
+    "category": "mcu",
+    "url": "library/mcu/mcs48/P8048AH--DIP-40.json",
+    "page": "part/P8048AH/",
+    "spec": "8-bit MCU / 1kB mask ROM / 64B RAM / 27 I/O / 5V"
+  },
+  {
     "part": "PC817",
     "pkg": "DIP-4",
     "layer": "Community",
@@ -1122,6 +1298,28 @@
     "spec": "8-bit I²C I/O expander\nInterrupt output / 3 address pins"
   },
   {
+    "part": "PIC12C508A",
+    "pkg": "DIP-8",
+    "layer": "Community",
+    "vendor": "microchip",
+    "family": "pic12",
+    "category": "mcu",
+    "url": "library/mcu/pic12/PIC12C508A--DIP-8.json",
+    "page": "part/PIC12C508A/",
+    "spec": "8-bit PIC / 512 words EPROM / 25B RAM / 6 I/O / 2.5-5.5V"
+  },
+  {
+    "part": "PIC16C84",
+    "pkg": "DIP-18",
+    "layer": "Community",
+    "vendor": "microchip",
+    "family": "pic16",
+    "category": "mcu",
+    "url": "library/mcu/pic16/PIC16C84--DIP-18.json",
+    "page": "part/PIC16C84/",
+    "spec": "8-bit PIC / 1k words EEPROM / 36B RAM\n64B data EEPROM / 13 I/O / First EEPROM MCU (1993)"
+  },
+  {
     "part": "PIC16F84A",
     "pkg": "DIP-18",
     "layer": "Community",
@@ -1131,6 +1329,50 @@
     "url": "library/mcu/pic16/PIC16F84A--DIP-18.json",
     "page": "part/PIC16F84A/",
     "spec": "8-bit PIC / 1k words Flash / 68B RAM\n64B EEPROM / 13 I/O / 4-5.5V"
+  },
+  {
+    "part": "PIC16F628A",
+    "pkg": "DIP-18",
+    "layer": "Community",
+    "vendor": "microchip",
+    "family": "pic16",
+    "category": "mcu",
+    "url": "library/mcu/pic16/PIC16F628A--DIP-18.json",
+    "page": "part/PIC16F628A/",
+    "spec": "8-bit PIC / 2k words Flash / 224B RAM\n128B EEPROM / 16 I/O / USART / 3.0-5.5V"
+  },
+  {
+    "part": "PIC18F4550",
+    "pkg": "DIP-40",
+    "layer": "Community",
+    "vendor": "microchip",
+    "family": "pic18",
+    "category": "mcu",
+    "url": "library/mcu/pic18/PIC18F4550--DIP-40.json",
+    "page": "part/PIC18F4550/",
+    "spec": "8-bit PIC / 32kB Flash / 2kB RAM / 256B EEPROM\n35 I/O / Full-speed USB / ADC / 4.2-5.5V"
+  },
+  {
+    "part": "PIC24FJ64GA002",
+    "pkg": "DIP-28N",
+    "layer": "Community",
+    "vendor": "microchip",
+    "family": "pic24",
+    "category": "mcu",
+    "url": "library/mcu/pic24/PIC24FJ64GA002--DIP-28N.json",
+    "page": "part/PIC24FJ64GA002/",
+    "spec": "16-bit PIC24 / 64kB Flash / 8kB RAM / ADC\nUART / SPI / I²C / 2.0-3.6V"
+  },
+  {
+    "part": "R5F100GGAFB",
+    "pkg": "LQFP-48",
+    "layer": "Community",
+    "vendor": "renesas",
+    "family": "rl78",
+    "category": "mcu",
+    "url": "library/mcu/rl78/R5F100GGAFB--LQFP-48.json",
+    "page": "part/R5F100GGAFB/",
+    "spec": "16-bit RL78 / 128kB Flash / 12kB RAM / ADC\nUART / CSI / I²C / 1.6-5.5V"
   },
   {
     "part": "Raspberry Pi GPIO",
@@ -1153,6 +1395,28 @@
     "url": "library/board/raspberry-pi/Raspberry-Pi-Pico--Custom.json",
     "page": "part/Raspberry-Pi-Pico/",
     "spec": "RP2040 Cortex-M0+ 133MHz / 264kB SRAM / 2MB QSPI Flash / VSYS 1.8-5.5V"
+  },
+  {
+    "part": "STM8S103F3",
+    "pkg": "TSSOP-20",
+    "layer": "Community",
+    "vendor": "st",
+    "family": "stm8",
+    "category": "mcu",
+    "url": "library/mcu/stm8/STM8S103F3--TSSOP-20.json",
+    "page": "part/STM8S103F3/",
+    "spec": "8-bit STM8 / 8kB Flash / 1kB RAM / 640B EEPROM\nUART / SPI / I²C / ADC / 2.95-5.5V"
+  },
+  {
+    "part": "STM32F100C4T6B",
+    "pkg": "LQFP-48",
+    "layer": "Community",
+    "vendor": "st",
+    "family": "stm32f1",
+    "category": "mcu",
+    "url": "library/mcu/stm32f1/STM32F100C4T6B--LQFP-48.json",
+    "page": "part/STM32F100C4T6B/",
+    "spec": "ARM Cortex-M3 24MHz / 16kB Flash / 4kB SRAM\nUSART / SPI / I²C / ADC / DAC / 2.0-3.6V"
   },
   {
     "part": "STM32F103C8T6",
@@ -1197,6 +1461,17 @@
     "url": "library/power/reference/TL431--TO-92-3.json",
     "page": "part/TL431/",
     "spec": "Precision programmable shunt reference\n2.5V / 1-100mA"
+  },
+  {
+    "part": "TMS1000",
+    "pkg": "DIP-28",
+    "layer": "Community",
+    "vendor": "ti",
+    "family": "tms1000",
+    "category": "mcu",
+    "url": "library/mcu/tms1000/TMS1000--DIP-28.json",
+    "page": "part/TMS1000/",
+    "spec": "4-bit MCU / 1K × 8 ROM / 64 × 4 RAM\nFirst commercial microcontroller (1974)"
   },
   {
     "part": "ULN2003A",
@@ -1307,5 +1582,27 @@
     "url": "library/memory/flash/W25Q32--SOP-8.json",
     "page": "part/W25Q32/",
     "spec": "32M-bit SPI NOR flash / Dual/Quad SPI / 2.7-3.6V"
+  },
+  {
+    "part": "Z80",
+    "pkg": "DIP-40",
+    "layer": "Community",
+    "vendor": "zilog",
+    "family": "z80",
+    "category": "cpu",
+    "url": "library/cpu/zilog/Z80--DIP-40.json",
+    "page": "part/Z80/",
+    "spec": "8-bit CPU / 16-bit address bus\n64kB address space / 5V"
+  },
+  {
+    "part": "Z86E08",
+    "pkg": "DIP-18",
+    "layer": "Community",
+    "vendor": "zilog",
+    "family": "z8",
+    "category": "mcu",
+    "url": "library/mcu/z8/Z86E08--DIP-18.json",
+    "page": "part/Z86E08/",
+    "spec": "8-bit Z8 / 8kB OTP EPROM / 236B RAM\n14 I/O / 2 analog comparators"
   }
 ]

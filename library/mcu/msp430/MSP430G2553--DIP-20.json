@@ -1,0 +1,573 @@
+{
+  "format": "pinout-atlas",
+  "version": 1,
+  "meta": {
+    "author": "",
+    "source": "https://www.ti.com/lit/ds/symlink/msp430g2553.pdf",
+    "license": "CC0-1.0",
+    "notes": "",
+    "family": "msp430",
+    "layer": "Community",
+    "vendor": "ti"
+  },
+  "part": "MSP430G2553",
+  "subtitle": "16-Bit MSP430 Microcontroller",
+  "pkg": "DIP-20",
+  "pkgCustom": null,
+  "marking": [
+    "MSP430G2553"
+  ],
+  "logo": "",
+  "spec": "16-bit RISC / 16kB Flash / 512B RAM / ADC\nUART / SPI / I²C / 1.8-3.6V",
+  "view": "full",
+  "ep": false,
+  "display": {
+    "footprint": true,
+    "legend": true,
+    "spec": true,
+    "pinBands": true,
+    "showBadges": true,
+    "pinNums": "shown",
+    "keepRatio": true
+  },
+  "style": {
+    "chipW": 150,
+    "chipH": 50,
+    "leadColor": "Silver",
+    "pkgColor": "Black",
+    "markingColor": "Auto",
+    "silkRot": 0,
+    "fonts": {
+      "title": "Sans",
+      "subtitle": "Sans",
+      "block": "Mono",
+      "spec": "Sans",
+      "silk": "Mono"
+    },
+    "fontSizes": {
+      "title": 100,
+      "subtitle": 42,
+      "block": 36,
+      "spec": 36,
+      "silk": null
+    },
+    "bold": {
+      "title": true,
+      "subtitle": false,
+      "block": true,
+      "spec": true,
+      "silk": false
+    },
+    "italic": {
+      "title": false,
+      "subtitle": false,
+      "block": false,
+      "spec": false,
+      "silk": false
+    },
+    "footPos": "left",
+    "legendPos": "centre",
+    "footW": null,
+    "spacing": {
+      "top": 50,
+      "bottom": 50,
+      "side": 50,
+      "titleGap": 50,
+      "footerGap": 50,
+      "legendSpecGap": 25,
+      "subtitleGap": 20
+    },
+    "chartTheme": 0
+  },
+  "sets": [
+    {
+      "name": "GPIO",
+      "bg": "#1e9bf0",
+      "fg": "#ffffff"
+    },
+    {
+      "name": "Power",
+      "bg": "#ff0000",
+      "fg": "#ffffff"
+    },
+    {
+      "name": "Ground",
+      "bg": "#424242",
+      "fg": "#ffffff"
+    },
+    {
+      "name": "ADC",
+      "bg": "#ffc400",
+      "fg": "#111111"
+    },
+    {
+      "name": "UART",
+      "bg": "#5e35b1",
+      "fg": "#ffffff"
+    },
+    {
+      "name": "SPI",
+      "bg": "#0d2a6b",
+      "fg": "#ffffff"
+    },
+    {
+      "name": "I2C",
+      "bg": "#c04df0",
+      "fg": "#ffffff"
+    },
+    {
+      "name": "Timer",
+      "bg": "#00796b",
+      "fg": "#ffffff"
+    },
+    {
+      "name": "XTAL",
+      "bg": "#bbdefb",
+      "fg": "#0d2a6b"
+    },
+    {
+      "name": "Reset",
+      "bg": "#ff0000",
+      "fg": "#ffffff"
+    },
+    {
+      "name": "System",
+      "bg": "#78909c",
+      "fg": "#ffffff"
+    },
+    {
+      "name": "Debug",
+      "bg": "#ff7043",
+      "fg": "#ffffff"
+    }
+  ],
+  "pins": [
+    {
+      "n": 1,
+      "rows": [
+        [
+          {
+            "badge": "P",
+            "cat": "Power"
+          },
+          {
+            "label": "DVCC",
+            "cat": "Power"
+          },
+          {
+            "comment": "1.8-3.6V"
+          }
+        ]
+      ]
+    },
+    {
+      "n": 2,
+      "rows": [
+        [
+          {
+            "badge": "IO",
+            "cat": "GPIO"
+          },
+          {
+            "label": "P1.0",
+            "cat": "GPIO"
+          },
+          {
+            "label": "TA0CLK",
+            "cat": "Timer"
+          },
+          {
+            "label": "ACLK",
+            "cat": "System"
+          },
+          {
+            "label": "A0",
+            "cat": "ADC"
+          }
+        ]
+      ]
+    },
+    {
+      "n": 3,
+      "rows": [
+        [
+          {
+            "badge": "IO",
+            "cat": "GPIO"
+          },
+          {
+            "label": "P1.1",
+            "cat": "GPIO"
+          },
+          {
+            "label": "TA0.0",
+            "cat": "Timer"
+          },
+          {
+            "label": "UCA0RXD",
+            "cat": "UART"
+          },
+          {
+            "label": "A1",
+            "cat": "ADC"
+          }
+        ]
+      ]
+    },
+    {
+      "n": 4,
+      "rows": [
+        [
+          {
+            "badge": "IO",
+            "cat": "GPIO"
+          },
+          {
+            "label": "P1.2",
+            "cat": "GPIO"
+          },
+          {
+            "label": "TA0.1",
+            "cat": "Timer"
+          },
+          {
+            "label": "UCA0TXD",
+            "cat": "UART"
+          },
+          {
+            "label": "A2",
+            "cat": "ADC"
+          }
+        ]
+      ]
+    },
+    {
+      "n": 5,
+      "rows": [
+        [
+          {
+            "badge": "IO",
+            "cat": "GPIO"
+          },
+          {
+            "label": "P1.3",
+            "cat": "GPIO"
+          },
+          {
+            "label": "A3",
+            "cat": "ADC"
+          }
+        ]
+      ]
+    },
+    {
+      "n": 6,
+      "rows": [
+        [
+          {
+            "badge": "IO",
+            "cat": "GPIO"
+          },
+          {
+            "label": "P1.4",
+            "cat": "GPIO"
+          },
+          {
+            "label": "SMCLK",
+            "cat": "System"
+          },
+          {
+            "label": "A4",
+            "cat": "ADC"
+          },
+          {
+            "label": "TCK",
+            "cat": "Debug"
+          }
+        ]
+      ]
+    },
+    {
+      "n": 7,
+      "rows": [
+        [
+          {
+            "badge": "IO",
+            "cat": "GPIO"
+          },
+          {
+            "label": "P1.5",
+            "cat": "GPIO"
+          },
+          {
+            "label": "UCB0CLK",
+            "cat": "SPI"
+          },
+          {
+            "label": "A5",
+            "cat": "ADC"
+          },
+          {
+            "label": "TMS",
+            "cat": "Debug"
+          }
+        ]
+      ]
+    },
+    {
+      "n": 8,
+      "rows": [
+        [
+          {
+            "badge": "IO",
+            "cat": "GPIO"
+          },
+          {
+            "label": "P2.0",
+            "cat": "GPIO"
+          },
+          {
+            "label": "TA1.0",
+            "cat": "Timer"
+          }
+        ]
+      ]
+    },
+    {
+      "n": 9,
+      "rows": [
+        [
+          {
+            "badge": "IO",
+            "cat": "GPIO"
+          },
+          {
+            "label": "P2.1",
+            "cat": "GPIO"
+          },
+          {
+            "label": "TA1.1",
+            "cat": "Timer"
+          }
+        ]
+      ]
+    },
+    {
+      "n": 10,
+      "rows": [
+        [
+          {
+            "badge": "IO",
+            "cat": "GPIO"
+          },
+          {
+            "label": "P2.2",
+            "cat": "GPIO"
+          },
+          {
+            "label": "TA1.1",
+            "cat": "Timer"
+          }
+        ]
+      ]
+    },
+    {
+      "n": 11,
+      "rows": [
+        [
+          {
+            "badge": "IO",
+            "cat": "GPIO"
+          },
+          {
+            "label": "P2.3",
+            "cat": "GPIO"
+          },
+          {
+            "label": "TA1.0",
+            "cat": "Timer"
+          }
+        ]
+      ]
+    },
+    {
+      "n": 12,
+      "rows": [
+        [
+          {
+            "badge": "IO",
+            "cat": "GPIO"
+          },
+          {
+            "label": "P2.4",
+            "cat": "GPIO"
+          },
+          {
+            "label": "TA1.2",
+            "cat": "Timer"
+          }
+        ]
+      ]
+    },
+    {
+      "n": 13,
+      "rows": [
+        [
+          {
+            "badge": "IO",
+            "cat": "GPIO"
+          },
+          {
+            "label": "P2.5",
+            "cat": "GPIO"
+          },
+          {
+            "label": "TA1.2",
+            "cat": "Timer"
+          }
+        ]
+      ]
+    },
+    {
+      "n": 14,
+      "rows": [
+        [
+          {
+            "badge": "IO",
+            "cat": "GPIO"
+          },
+          {
+            "label": "P1.6",
+            "cat": "GPIO"
+          },
+          {
+            "label": "UCB0SOMI",
+            "cat": "SPI"
+          },
+          {
+            "label": "UCB0SCL",
+            "cat": "I2C"
+          },
+          {
+            "label": "A6",
+            "cat": "ADC"
+          },
+          {
+            "label": "TDI",
+            "cat": "Debug"
+          }
+        ]
+      ]
+    },
+    {
+      "n": 15,
+      "rows": [
+        [
+          {
+            "badge": "IO",
+            "cat": "GPIO"
+          },
+          {
+            "label": "P1.7",
+            "cat": "GPIO"
+          },
+          {
+            "label": "UCB0SIMO",
+            "cat": "SPI"
+          },
+          {
+            "label": "UCB0SDA",
+            "cat": "I2C"
+          },
+          {
+            "label": "A7",
+            "cat": "ADC"
+          },
+          {
+            "label": "TDO",
+            "cat": "Debug"
+          }
+        ]
+      ]
+    },
+    {
+      "n": 16,
+      "rows": [
+        [
+          {
+            "label": "RST",
+            "cat": "Reset"
+          },
+          {
+            "label": "NMI",
+            "cat": "System"
+          },
+          {
+            "label": "SBWTDIO",
+            "cat": "Debug"
+          }
+        ]
+      ]
+    },
+    {
+      "n": 17,
+      "rows": [
+        [
+          {
+            "label": "TEST",
+            "cat": "System"
+          },
+          {
+            "label": "SBWTCK",
+            "cat": "Debug"
+          }
+        ]
+      ]
+    },
+    {
+      "n": 18,
+      "rows": [
+        [
+          {
+            "label": "XOUT",
+            "cat": "XTAL"
+          },
+          {
+            "label": "P2.7",
+            "cat": "GPIO"
+          }
+        ]
+      ]
+    },
+    {
+      "n": 19,
+      "rows": [
+        [
+          {
+            "label": "XIN",
+            "cat": "XTAL"
+          },
+          {
+            "label": "P2.6",
+            "cat": "GPIO"
+          }
+        ]
+      ]
+    },
+    {
+      "n": 20,
+      "rows": [
+        [
+          {
+            "badge": "G",
+            "cat": "Ground"
+          },
+          {
+            "label": "DVSS",
+            "cat": "Ground"
+          }
+        ]
+      ]
+    }
+  ]
+}
