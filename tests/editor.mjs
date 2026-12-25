@@ -909,12 +909,17 @@ await test("bundle: package taxonomy — unified row, type/family layers, DFN fa
   const html = fs.readFileSync(new URL("../index.html", import.meta.url), "utf8");
   const css = fs.readFileSync(new URL("../css/style.css", import.meta.url), "utf8");
   // DFN split (2026-12-23): DFN/WSON presets form their own family;
-  // the family list is exactly the ten preset types.
+  // the family list is exactly the preset types. PLCC joined as the
+  // eleventh family 2026-12-24 (Mingjie: "PLCC requires a separate
+  // family") — a catalogue family only, like DFN: CUSTOM_PKG_TYPES
+  // has no PLCC either.
   for (const id of ["DFN-6", "DFN-8", "DFN-10", "WSON-8"])
     assert.equal(pkgById(id).type, "DFN", id + " reclassified DFN");
   assert.deepEqual([...new Set(PACKAGES.map(p => p.type))].sort(),
-    ["DFN", "DIP", "LQFP", "MSOP", "QFN", "SOIC", "SOT", "SSOP", "TQFP", "TSSOP"],
-    "ten package families");
+    ["DFN", "DIP", "LQFP", "MSOP", "PLCC", "QFN", "SOIC", "SOT", "SSOP", "TQFP", "TSSOP"],
+    "eleven package families");
+  assert.deepEqual(PACKAGES.filter(p => p.type === "PLCC").map(p => p.id),
+    ["PLCC-52"], "PLCC family membership");
   assert.deepEqual(PACKAGES.filter(p => p.type === "DFN").map(p => p.id),
     ["DFN-6", "DFN-8", "DFN-10", "WSON-8"], "DFN family membership");
   // The split is a family label only: DFN/WSON geometry (2-sided,

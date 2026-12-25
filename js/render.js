@@ -163,7 +163,11 @@ export function footprintBox(pkg, label, turns = 0) {
   const span = _n(pkg.span) || bodyW, pitch = _n(pkg.pitch), leadW = _n(pkg.lead);
   const S = 520 / Math.max(bodyL, 1), bw = bodyL * S, bh = bodyW * S;
   const leadLen = Math.max(0, (span - bodyW) / 2) * S;
-  const stub = pkg.sides === 4 && span <= bodyW + 0.01 ? 6 : Math.max(leadLen, 14); // QFN pad stub; QFP true lead
+  // PLCC (own family, Mingjie 2026-12-24: "PLCC requires a separate
+  // family"): J-leads curl under the body, so the top view shows
+  // only the true protrusion past the body edge — no QFP floor.
+  const stub = pkg.type === "PLCC" ? leadLen
+    : pkg.sides === 4 && span <= bodyW + 0.01 ? 6 : Math.max(leadLen, 14); // QFN pad stub; QFP true lead
   const sameSpan = span <= bodyW + 0.01;
   const per = Math.max(1, Math.ceil((pkg.pins || 8) / (pkg.sides === 4 ? 4 : 2)));
   const topN = pkg.lr ? pkg.lr[1] : per, botN = pkg.lr ? pkg.lr[0] : per;
@@ -226,8 +230,10 @@ function footprintGroup(pkg, label, per, bx, by, S, colors = {}, turns = 0) {
     const bw = bodyL * S, bh = bodyW * S;
     const leadLen = Math.max(0, (span - bodyW) / 2) * S;
     // QFN-style: leads barely visible; draw a small stub so pitch and
-    // lead width stay meaningful as a legend
-    const stub = pkg.sides === 4 && span <= bodyW + 0.01 ? 6 : Math.max(leadLen, 14); // QFN pad stub; QFP true lead
+    // lead width stay meaningful as a legend. PLCC J-leads (own
+    // family): true protrusion only, as in footprintBox above.
+    const stub = pkg.type === "PLCC" ? leadLen
+      : pkg.sides === 4 && span <= bodyW + 0.01 ? 6 : Math.max(leadLen, 14); // QFN pad stub; QFP true lead
     const sameSpan = span <= bodyW + 0.01;
     if (pkg.sides === 4) per = Math.max(1, Math.round((pkg.pins || per * 2) / 4));
     const firstLead = bx + bw / 2 - (per - 1) * pitch * S / 2;

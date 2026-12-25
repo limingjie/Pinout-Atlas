@@ -98,6 +98,10 @@ export const PACKAGES = [
   { id:"TQFP-176", ep:"varies", type:"TQFP", aliases:[], pins:176, sides:4, body:"20.0 × 20.0 mm", span:"22.0 mm", pitch:"0.4 mm", lead:"0.18 mm" },
   { id:"QFN-28-5x5", ep:"inherent", type:"QFN", aliases:["QFN-28 · 5×5"], pins:28, sides:4, body:"5.0 × 5.0 mm", span:"5.0 mm", pitch:"0.5 mm", lead:"0.25 mm" },
   { id:"QFN-28-4x4-045", ep:"inherent", type:"QFN", aliases:["QFN-28 · 4×4 · 0.45"], pins:28, sides:4, body:"4.0 × 4.0 mm", span:"4.0 mm", pitch:"0.45 mm", lead:"0.22 mm" },
+  { id:"QFN-56", ep:"inherent", type:"QFN", aliases:[], pins:56, sides:4, body:"7.0 × 7.0 mm", span:"7.0 mm", pitch:"0.4 mm", lead:"0.2 mm" },
+  { id:"QFN-60", ep:"inherent", type:"QFN", aliases:[], pins:60, sides:4, body:"7.0 × 7.0 mm", span:"7.0 mm", pitch:"0.4 mm", lead:"0.2 mm" },
+  { id:"QFN-48-6x6", ep:"inherent", type:"QFN", aliases:["QFN-48 · 6×6"], pins:48, sides:4, body:"6.0 × 6.0 mm", span:"6.0 mm", pitch:"0.4 mm", lead:"0.2 mm" },
+  { id:"PLCC-52", type:"PLCC", aliases:["PLCC52"], pins:52, sides:4, body:"19.1 × 19.1 mm", span:"20.07 mm", pitch:"1.27 mm", lead:"0.43 mm" },
 ];
 // Function sets: name -> block/text colors. Fully user-defined in the editor;
 // the renderer makes no assumption about any label (T1, T2, ... treated equal).

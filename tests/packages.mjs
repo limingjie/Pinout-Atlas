@@ -69,7 +69,7 @@ await test("blankPart SOP-16: + New blank start (no sample content)", () => {
 });
 
 await test("packages have sane metadata", () => {
-  assert.equal(PACKAGES.length, 78, "78 packages (DIP-4, SOP-16W, SOT-23-8, TO-220-3, TO-92-3 added 2026-12-24; DIP-28N added by the package-dimension audit fixes; QFN-28-5x5 appended for the Claude-review fixes; QFN-28-4x4-045 appended for the ATmega328P 28M1 VQFN)");
+  assert.equal(PACKAGES.length, 82, "82 packages (DIP-4, SOP-16W, SOT-23-8, TO-220-3, TO-92-3 added 2026-12-24; DIP-28N added by the package-dimension audit fixes; QFN-28-5x5 appended for the Claude-review fixes; QFN-28-4x4-045 appended for the ATmega328P 28M1 VQFN; QFN-56, QFN-60, QFN-48-6x6 and PLCC-52 appended for the Tier 2 famous-MCU blockers)");
   const ssop36 = pkgById("SSOP-36");
   assert.equal(ssop36.pins, 36); assert.equal(ssop36.body, "7.6 × 10.3 mm");
   assert.equal(ssop36.pitch, "0.5 mm"); assert.equal(ssop36.span, "10.4 mm");
@@ -100,7 +100,7 @@ await test("packages have sane metadata", () => {
   // restore the wrong dimensions.
   const qfn5 = pkgById("QFN-28-5x5");
   assert(qfn5, "C1: QFN-28-5x5 exists (SiLabs CP2102: 28-pin QFN 5x5, 0.5 pitch)");
-  assert.equal(PACKAGES[PACKAGES.length - 2].id, "QFN-28-5x5", "C1: appended at the end in its bundle (append-only catalogue; QFN-28-4x4-045 appended after it)");
+  assert.equal(PACKAGES[PACKAGES.length - 6].id, "QFN-28-5x5", "C1: appended at the end in its bundle (append-only catalogue; QFN-28-4x4-045 and the Tier 2 entries appended after it)");
   assert.equal(qfn5.type, "QFN"); assert.equal(qfn5.pins, 28);
   assert.equal(qfn5.sides, 4);
   assert.equal(qfn5.body, "5.0 × 5.0 mm"); assert.equal(qfn5.span, "5.0 mm");
@@ -115,15 +115,61 @@ await test("packages have sane metadata", () => {
   assert.equal(pkgById("DIP-4").body, "6.5 × 4.6 mm",
     "C4: DIP-4 body (Sharp PC817X outline: 6.5 across the rows, 4.58 along)");
   // QFN-28-4x4-045: the ATmega328P 28M1 VQFN (Microchip DS40002061A) —
-  // same 4x4 body as QFN-28 but 0.45 mm pitch; appended LAST, QFN-28
-  // (CH591F/CH592F, 0.4 mm) is untouched (guarded by the C1 pins above).
+  // same 4x4 body as QFN-28 but 0.45 mm pitch; appended at the end in
+  // its bundle, QFN-28 (CH591F/CH592F, 0.4 mm) is untouched (guarded
+  // by the C1 pins above).
   const vqfn28 = pkgById("QFN-28-4x4-045");
   assert(vqfn28, "QFN-28-4x4-045 exists (ATmega328P 28M1 VQFN-28)");
-  assert.equal(PACKAGES[PACKAGES.length - 1].id, "QFN-28-4x4-045", "QFN-28-4x4-045 appended LAST (append-only catalogue)");
+  assert.equal(PACKAGES[PACKAGES.length - 5].id, "QFN-28-4x4-045", "QFN-28-4x4-045 appended at the end in its bundle (append-only catalogue; Tier 2 entries appended after it)");
   assert.equal(vqfn28.type, "QFN"); assert.equal(vqfn28.pins, 28);
   assert.equal(vqfn28.sides, 4); assert.equal(epOf(vqfn28)?.inherent, true, "QFN-28-4x4-045 EP inherent");
   assert.equal(vqfn28.body, "4.0 × 4.0 mm"); assert.equal(vqfn28.span, "4.0 mm");
   assert.equal(vqfn28.pitch, "0.45 mm"); assert.equal(vqfn28.lead, "0.22 mm");
+  // Tier 2 famous-MCU blockers (Library desk request, 2026-12-24):
+  // datasheet values, pinned so a stale edit cannot silently restore
+  // the wrong dimensions. Lead follows the catalogue's 0.4-pitch QFN
+  // pattern (0.2, as QFN-20/QFN-28/QFN-40).
+  const qfn56 = pkgById("QFN-56");
+  assert(qfn56, "QFN-56 exists (Raspberry Pi RP2040, datasheet §5.1: 7x7, 0.4 pitch, EP 3.1)");
+  assert.equal(qfn56.type, "QFN"); assert.equal(qfn56.pins, 56);
+  assert.equal(qfn56.sides, 4); assert.equal(epOf(qfn56)?.inherent, true, "QFN-56 EP inherent");
+  assert.equal(qfn56.body, "7.0 × 7.0 mm"); assert.equal(qfn56.span, "7.0 mm");
+  assert.equal(qfn56.pitch, "0.4 mm"); assert.equal(qfn56.lead, "0.2 mm");
+  const qfn60 = pkgById("QFN-60");
+  assert(qfn60, "QFN-60 exists (Raspberry Pi RP2350, datasheet §14.1: 7x7, 0.4 pitch, EP 3.4)");
+  assert.equal(qfn60.type, "QFN"); assert.equal(qfn60.pins, 60);
+  assert.equal(qfn60.sides, 4); assert.equal(epOf(qfn60)?.inherent, true, "QFN-60 EP inherent");
+  assert.equal(qfn60.body, "7.0 × 7.0 mm"); assert.equal(qfn60.span, "7.0 mm");
+  assert.equal(qfn60.pitch, "0.4 mm"); assert.equal(qfn60.lead, "0.2 mm");
+  const qfn486 = pkgById("QFN-48-6x6");
+  assert(qfn486, "QFN-48-6x6 exists (Nordic nRF52832 PS: QFN-48 6x6, 0.4 pitch, EP 4.6)");
+  assert.equal(qfn486.type, "QFN"); assert.equal(qfn486.pins, 48);
+  assert.equal(qfn486.sides, 4); assert.equal(epOf(qfn486)?.inherent, true, "QFN-48-6x6 EP inherent");
+  assert.equal(qfn486.body, "6.0 × 6.0 mm"); assert.equal(qfn486.span, "6.0 mm");
+  assert.equal(qfn486.pitch, "0.4 mm"); assert.equal(qfn486.lead, "0.2 mm");
+  // Guard: the existing QFN-48 (7x7, 0.5 pitch) is untouched — the
+  // nRF52832 differs in body AND pitch, so it gets its own entry.
+  const qfn48 = pkgById("QFN-48");
+  assert.equal(qfn48.body, "7.0 × 7.0 mm", "QFN-48 body unchanged");
+  assert.equal(qfn48.pitch, "0.5 mm", "QFN-48 pitch unchanged");
+  // PLCC-52: its own family (Mingjie 2026-12-24: "PLCC requires a
+  // separate family") — JEDEC MS-018 square PLCC (Amkor DS293):
+  // body 0.752" = 19.1, span across the J-lead outer faces 20.07,
+  // pitch 1.27, lead width 0.43. No EP. Appended LAST.
+  const plcc52 = pkgById("PLCC-52");
+  assert(plcc52, "PLCC-52 exists (Motorola 68HC11 / MC68HC805B6, JEDEC MS-018)");
+  assert.equal(PACKAGES[PACKAGES.length - 1].id, "PLCC-52", "PLCC-52 appended LAST (append-only catalogue)");
+  assert.equal(plcc52.type, "PLCC"); assert.equal(plcc52.pins, 52);
+  assert.equal(plcc52.sides, 4); assert.equal(epOf(plcc52), null, "PLCC-52 has no EP");
+  assert.equal(plcc52.body, "19.1 × 19.1 mm"); assert.equal(plcc52.span, "20.07 mm");
+  assert.equal(plcc52.pitch, "1.27 mm"); assert.equal(plcc52.lead, "0.43 mm");
+  // PLCC-52 geometry: 13 pins/side at 1.27 pitch span 15.24 mm of pin
+  // centres inside the 19.1 mm body; J-lead protrusion (span - body)/2
+  // is under 0.5 mm per side — the leads curl under, they do not
+  // stick out like QFP feet.
+  const [pW] = plcc52.body.replace(" mm", "").split(" × ").map(Number);
+  assert((plcc52.pins / 4 - 1) * parseFloat(plcc52.pitch) < pW, "PLCC-52 pin span fits its body");
+  assert((parseFloat(plcc52.span) - pW) / 2 < 0.5, "PLCC-52 J-lead protrusion under 0.5 mm per side");
   for (const p of PACKAGES) {
     assert(p.pins >= 3, p.id + " pin count");
     assert(parseFloat(p.pitch) > 0 && parseFloat(p.lead) > 0, p.id + " pitch/lead");

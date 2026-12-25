@@ -2893,3 +2893,107 @@ identically (171/1, same single failure); every packages
 assertion passes, and this bundle changes no test's
 status. On the previous head (ad9bfd0), where the bundle
 was first staged, check.sh was fully green (171/171).
+
+## Tier 2 famous-MCU package blockers: QFN-56, QFN-60, QFN-48-6x6 appended; PLCC-52 opens the PLCC family (2026-12-24)
+
+Package additions requested by the Library desk on
+Mingjie's instruction ("Ask the function thread to add the
+Tier 2 required package first"). All entries APPEND-only at
+the end of PACKAGES (ids are frozen wire vocabulary); no
+existing entry changes by one byte. Count 78 -> 82.
+
+QFN-56 — Raspberry Pi RP2040 (bare chip). Source: RP2040
+Datasheet §5.1 (QFN-56 package): body 7.0 × 7.0 mm BSC,
+pitch 0.400 mm BSC, 56 pins, exposed pad D2/E2 3.1 × 3.1 mm.
+
+  { id:"QFN-56", ep:"inherent", type:"QFN", aliases:[],
+    pins:56, sides:4, body:"7.0 × 7.0 mm", span:"7.0 mm",
+    pitch:"0.4 mm", lead:"0.2 mm" }
+
+QFN-60 — Raspberry Pi RP2350 (RP2350A/RP2354A). Source:
+RP2350 Datasheet §14.1 (QFN-60 package): body 7 BSC ×
+7 BSC, pitch e 0.400 BSC, 60 pins, exposed pad D2/E2
+3.350 / 3.400 / 3.450 (3.4 nominal).
+
+  { id:"QFN-60", ep:"inherent", type:"QFN", aliases:[],
+    pins:60, sides:4, body:"7.0 × 7.0 mm", span:"7.0 mm",
+    pitch:"0.4 mm", lead:"0.2 mm" }
+
+QFN-48-6x6 — Nordic nRF52832. Source: nRF52832 Product
+Specification, QFN48 mechanical drawing: body 6.00 ×
+6.00 mm, pitch 0.40 mm, 48 pins, exposed pad D2/E2
+4.6 × 4.6 mm. (Distributor pages saying 0.50 mm pitch
+are wrong; the product specification's drawing says
+0.40.) The catalogue's QFN-48 is 7 × 7 mm at 0.5 mm
+pitch — the nRF52832 differs in body AND pitch, so it
+gets its own entry, id and alias following the
+QFN-28-5x5 size-suffix pattern; QFN-48 itself is
+untouched (guarded by a test pin).
+
+  { id:"QFN-48-6x6", ep:"inherent", type:"QFN",
+    aliases:["QFN-48 · 6×6"], pins:48, sides:4,
+    body:"6.0 × 6.0 mm", span:"6.0 mm", pitch:"0.4 mm",
+    lead:"0.2 mm" }
+
+Lead convention: all three use the catalogue's 0.4-pitch
+QFN lead 0.2 mm (the QFN-20 / QFN-28 / QFN-40 pattern;
+the RP datasheets' terminal width b nominal is 0.18 —
+the catalogue pattern governs, as with QFN-28-4x4-045's
+0.22). EP sizes are recorded here only: catalogue QFN
+entries carry ep "inherent" with no size (see the
+QFN-28-4x4-045 entry), so if a Library part needs its
+exact pad (RP2040 3.1, RP2350 3.4, nRF52832 4.6), the
+part data must carry it.
+
+PLCC-52 — Motorola 68HC11 / MC68HC805B6. Mingjie's
+ruling, verbatim: "PLCC requires a separate family."
+PLCC is therefore a NEW catalogue family (type "PLCC"),
+never modelled as QFN or any existing family. Source:
+JEDEC MS-018 square PLCC (Amkor DS293 PLCC data sheet,
+drawing 00060): body 0.752" = 19.1 × 19.1 mm, pitch
+1.27 mm, lead width 0.43 mm; span 20.07 mm is the
+overall width across the J-lead outer faces, so span
+keeps the catalogue's leaded-package semantics
+(tip-to-tip, cf. LQFP). NOTE: the research request
+cited "JEDEC MS-016" — MS-016 is the RECTANGULAR
+32-lead PLCC outline; the square 52-lead outline is
+MS-018. The values above are MS-018's. No EP (the ep
+field is omitted, as on DIP).
+
+  { id:"PLCC-52", type:"PLCC", aliases:["PLCC52"],
+    pins:52, sides:4, body:"19.1 × 19.1 mm",
+    span:"20.07 mm", pitch:"1.27 mm", lead:"0.43 mm" }
+
+PLCC plumbing — purely additive, proven by the render
+sweep (every existing part byte-identical):
+- Picker family: PKG_FAMILIES is derived from PACKAGES
+  types, so the PLCC family appears in the editor's
+  Family select with no editor change. The taxonomy
+  test pin goes from ten families to eleven.
+- Chart: the standard four-sided arrangement (sides
+  drives it, as for QFP); pin 1 takes the standard
+  corner dot every non-diamond quad package uses.
+- Footprint: J-leads curl under the body, so the top
+  view shows only the true protrusion past the body
+  edge — (span − body) / 2 = 0.485 mm per side. The two
+  stub computations (footprintBox, footprintGroup) gain
+  a PLCC-keyed branch using exactly leadLen, without
+  the QFP max(leadLen, 14) visibility floor; no other
+  family's branch is touched, and no existing entry has
+  type "PLCC", so no existing render can change.
+- CUSTOM_PKG_TYPES is untouched (frozen wire
+  vocabulary): like DFN, PLCC is a catalogue family
+  with no custom type of its own.
+
+Verification: packages.mjs count pin 78 -> 82 plus
+value pins on all four entries, a QFN-48 guard, the
+earlier append pins re-indexed, and PLCC-52 geometry
+pins (pin span fits the body; J-lead protrusion under
+0.5 mm per side). Render sweep over the full library
+corpus: no existing part's render changes (the new
+entries have no users yet). Playwright: the picker
+lists all four entries with correct readouts; blank
+states on each render cleanly (correct pin counts,
+Pin 0/EP on the QFNs, no NaN); a blank PLCC-52 state
+is screenshotted (full chart + footprint close-up) for
+Mingjie's judgement of the new family's drawing.
