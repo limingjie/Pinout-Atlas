@@ -4092,3 +4092,100 @@ await test("disabled side on an image part: pins omitted, never fanned out; EP h
     activePins(stm).filter(p => p.n !== 0), stm)).filter(n => n !== 0);
   assert.equal(new Set(stmNums).size, 48, "STM32 (known package): all 48 pins still banded");
 });
+
+await test("pin-1 dot: rule size + 2.4-radii corner at every orientation (DIP-14, LQFP-48)", () => {
+  // The settled dot rule (2026-12-25): dia = 13.3% of the body's
+  // shorter side in mm, clamped [0.5, 1.5] mm; centre 2.4 radii in
+  // from pin 1's corner; one rule for chart + footprint. No test
+  // pinned the chart dot's geometry when the rule shipped, and two
+  // orientation defects shipped with it: flat parts at 0°/180°
+  // inflated the radius by _bl/_bw (the scale was read off the
+  // transposed axis), and square quads at diamond steps placed the
+  // centre from legacy fixed pixel insets, half off the vertex.
+  // Expectations below are DERIVED from the rule and the drawn
+  // body (bbox / polygon), never pixel snapshots.
+  const DIMPLE = /<circle cx="([0-9.-]+)" cy="([0-9.-]+)" r="([0-9.-]+)" fill="url\(#dimpleG\)"/g;
+  const diaOf = s => Math.min(1.5, Math.max(0.5, 0.133 * s));
+  // bbox (+ polygon points) of the body element drawn immediately
+  // before the dimple at char index `at` in the chart SVG.
+  const bodyBefore = (svg, at) => {
+    const head = svg.slice(0, at);
+    const starts = [...head.matchAll(/<(rect|path|polygon)\s/g)].map(m => m.index);
+    const el = head.slice(starts[starts.length - 1]);
+    const tag = el.slice(0, el.indexOf(">") + 1);
+    const kind = tag.match(/<(\w+)/)[1];
+    if (kind === "rect") {
+      const g = a => +tag.match(new RegExp(`${a}="([0-9.-]+)"`))[1];
+      return { x0: g("x"), y0: g("y"), x1: g("x") + g("width"), y1: g("y") + g("height") };
+    }
+    if (kind === "polygon") {
+      const pts = tag.match(/points="([^"]+)"/)[1].trim().split(/\s+/).map(p => p.split(",").map(Number));
+      const xs = pts.map(p => p[0]), ys = pts.map(p => p[1]);
+      return { pts, x0: Math.min(...xs), x1: Math.max(...xs), y0: Math.min(...ys), y1: Math.max(...ys) };
+    }
+    const d = tag.match(/d="([^"]+)"/)[1], toks = d.match(/[MHVA]|-?[\d.]+/g);
+    let x = 0, y = 0; const xs = [], ys = [];
+    for (let i = 0; i < toks.length;) {
+      const t = toks[i++];
+      if (t === "M") { x = +toks[i++]; y = +toks[i++]; xs.push(x); ys.push(y); }
+      else if (t === "H") { x = +toks[i++]; xs.push(x); }
+      else if (t === "V") { y = +toks[i++]; ys.push(y); }
+      else if (t === "A") { i += 5; x = +toks[i++]; y = +toks[i++]; xs.push(x); ys.push(y); }
+    }
+    return { x0: Math.min(...xs), x1: Math.max(...xs), y0: Math.min(...ys), y1: Math.max(...ys) };
+  };
+  const distToLine = (p, a, b) => Math.abs((b[0] - a[0]) * (p[1] - a[1]) - (b[1] - a[1]) * (p[0] - a[0])) / Math.hypot(b[0] - a[0], b[1] - a[1]);
+  const CORNERS = ["TL", "TR", "BR", "BL"];   // pin-1 corner, flat + square families, by k
+  const DIAVERT = ["L", "T", "R", "B"];       // pin-1 vertex, diamond family, by k
+  const chartDot = (part, step) => {
+    const st = canonicalizeState(Object.assign(structuredClone(byPart(part)), { orient: step }));
+    const pkg = pkgOf(st), o = orientOf(pkg, st);
+    const [bw, bl] = String(pkg.body).match(/[\d.]+/g).map(Number);
+    const svg = renderSVG(st, { view: "full" });
+    const m = [...svg.matchAll(DIMPLE)][0];
+    assert(m, `${part} step ${step}: chart dimple drawn`);
+    return { dot: { cx: +m[1], cy: +m[2], r: +m[3] }, body: bodyBefore(svg, m.index), o, bw, bl, dia: diaOf(Math.min(bw, bl)) };
+  };
+  const near = (got, want, tol, msg) =>
+    assert(Math.abs(got - want) <= tol * want, `${msg}: got ${got.toFixed(1)}, want ${want.toFixed(1)}`);
+  // DIP-14 (flat family): the body transposes at odd k, so each
+  // drawn axis carries the OTHER mm extent there.
+  for (let s = 0; s < 4; s++) {
+    const { dot, body, o, bw, bl, dia } = chartDot("74HC00", s);
+    const transposed = o.k % 2 === 1;
+    const sx = (body.x1 - body.x0) / (transposed ? bl : bw), sy = (body.y1 - body.y0) / (transposed ? bw : bl);
+    const expR = dia / 2 * (sx + sy) / 2;
+    near(dot.r, expR, 0.06, `74HC00 step ${s} (${o.deg}°): dot radius by the rule`);
+    const cn = CORNERS[o.k % 4];
+    const cxp = (cn === "TL" || cn === "BL") ? body.x0 : body.x1;
+    const cyp = (cn === "TL" || cn === "TR") ? body.y0 : body.y1;
+    near(Math.abs(dot.cx - cxp), 2.4 * expR, 0.08, `74HC00 step ${s}: dot inset x from the ${cn} corner`);
+    near(Math.abs(dot.cy - cyp), 2.4 * expR, 0.08, `74HC00 step ${s}: dot inset y from the ${cn} corner`);
+  }
+  // LQFP-48 (square quad): square steps are the same corner rule;
+  // diamond steps put pin 1's corner at a polygon VERTEX and the
+  // centre must sit 2.4 radii (perpendicular) from BOTH edges.
+  for (let s = 0; s < 8; s++) {
+    const { dot, body, o, bw, dia } = chartDot("STM32F103C8T6", s);
+    if (o.family === "diamond") {
+      const V = body.pts; // polygon order: top, right, bottom, left
+      const byName = { T: V[0], R: V[1], B: V[2], L: V[3] };
+      const vn = DIAVERT[o.k % 4], vtx = byName[vn];
+      const order = [V[3], V[0], V[1], V[2]]; // diaCorners order: L, T, R, B
+      const vi = { L: 0, T: 1, R: 2, B: 3 }[vn];
+      const n1 = order[(vi + 3) % 4], n2 = order[(vi + 1) % 4];
+      const expR = dia / 2 * (Math.hypot(n2[0] - vtx[0], n2[1] - vtx[1]) / bw);
+      near(dot.r, expR, 0.06, `STM32 step ${s} (${o.deg}° diamond): dot radius by the rule`);
+      near(distToLine([dot.cx, dot.cy], vtx, n1), 2.4 * expR, 0.08, `STM32 step ${s}: dot ${vn}-vertex edge distance 1`);
+      near(distToLine([dot.cx, dot.cy], vtx, n2), 2.4 * expR, 0.08, `STM32 step ${s}: dot ${vn}-vertex edge distance 2`);
+    } else {
+      const expR = dia / 2 * ((body.x1 - body.x0) / bw + (body.y1 - body.y0) / bw) / 2;
+      near(dot.r, expR, 0.06, `STM32 step ${s} (${o.deg}°): dot radius by the rule`);
+      const cn = CORNERS[o.k % 4];
+      const cxp = (cn === "TL" || cn === "BL") ? body.x0 : body.x1;
+      const cyp = (cn === "TL" || cn === "TR") ? body.y0 : body.y1;
+      near(Math.abs(dot.cx - cxp), 2.4 * expR, 0.08, `STM32 step ${s}: dot inset x from the ${cn} corner`);
+      near(Math.abs(dot.cy - cyp), 2.4 * expR, 0.08, `STM32 step ${s}: dot inset y from the ${cn} corner`);
+    }
+  }
+});

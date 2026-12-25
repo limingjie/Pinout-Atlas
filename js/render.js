@@ -2860,15 +2860,38 @@ export function renderSVG(state, opts = {}) {
     // the same dot beside the notch, headers keep their triangle
     // marker instead. Drawn as the shaded dimple.
     const diaMm = pin1DotDiaMm(Math.min(_bw, _bl));
-    if (quadDiamond) { // the dot's offset from the centre turns with the part;
-      // the diamond pose keeps its corner-walk position, size by the rule
+    if (quadDiamond) {
+      // Pin 1's corner is a diamond VERTEX (the vertex cycle walks
+      // L -> T -> R -> B with k, in diaCorners order [L, B, R, T]).
+      // The centre sits on the bisector toward the body centre,
+      // far enough in that its perpendicular distance to BOTH
+      // edges at the vertex is PIN1_DOT_INSET radii — the same
+      // construction as the axis-aligned corners below. A
+      // rectangle's corner angle is 90°, so the centre lies
+      // INSET * r / sin(45°) = INSET * r * sqrt(2) from the vertex
+      // along the bisector. (The old position used fixed pixel
+      // insets — 26 px and pkgW/28 — which put the centre ~0.5
+      // radii from one edge, so the dot spilled off the body.)
       const r = diaMm / 2 * (pkgW / (Math.SQRT2 * Math.max(_bw, _bl)));
-      let dx = -pkgW/2 + pkgW/2/14 + 26, dy = pkgW/2/14 - 26;
-      for (let i = 0; i < ORIENT.k % 4; i++) [dx, dy] = [-dy, dx];
-      return dimpleDot(W / 2 + dx, midY + dy, r);
+      const V = diaCorners(W / 2, midY);
+      const v = [V[0], V[3], V[2], V[1]][ORIENT.k % 4];
+      const ux = W / 2 - v[0], uy = midY - v[1], ul = Math.hypot(ux, uy);
+      const d = PIN1_DOT_INSET * r * Math.SQRT2;
+      return dimpleDot(v[0] + ux / ul * d, v[1] + uy / ul * d, r);
     }
     if (hdr) return "";
-    const r = diaMm / 2 * (pkgW / _bw), off = PIN1_DOT_INSET * r;
+    // The radius scale comes from the axis that carries _bl,
+    // read on the axis itself: at a flat odd quarter turn the
+    // body transposes, so that axis is pkgW; under Keep Ratio the
+    // body is true-mm and the axis is the body height (pkgW there
+    // is post-adjusted — clamped by widthFor, shrunk by the TO
+    // tab correction — so pkgW / _bw misreads it: a DIP-14's dot
+    // inflated 3x at 0°/180°, a TO-220's shrunk to 9/15 at 90°).
+    // With Keep Ratio off the body is stack-built and the historic
+    // pkgW / _bw convention stands at the untransposed steps.
+    const r = diaMm / 2 * (flatOdd ? pkgW / _bl
+      : useRatio ? (pkgBot - pkgTop) / _bl
+      : pkgW / _bw), off = PIN1_DOT_INSET * r;
     const c = [[pkgX+off, pkgTop+off], [pkgX+pkgW-off, pkgTop+off],
       [pkgX+pkgW-off, pkgBot-off], [pkgX+off, pkgBot-off]][ORIENT.k % 4];
     return dimpleDot(c[0], c[1], r);
