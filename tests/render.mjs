@@ -158,14 +158,13 @@ await test("alignment geometry: margins, package width, legend area, vertical ce
         // resolution (fork (i), Mingjie 2026-12-25): renderSVG
         // resolves its sides from the render-time pin list —
         // the part's numbered pins PLUS any pin the package
-        // seats via sidePins/sidePins4 that the part omits
-        // (TO-220-3's tab pin 4 on the 7805 / LM317) — through
-        // chartBands || twoBandSides, the very functions
+        // seats via sidePins/sidePins4 that the part omits —
+        // through chartBands || twoBandSides, the very functions
         // editorBands/editorSides wrap. The editor's grouping
         // never sees the seated pins (they are render-time
-        // only), so mirroring the editor here would call the
-        // 7805 one-sided while the renderer lays it out
-        // two-sided. Feed the mirror the renderer's list.
+        // only), so mirroring the editor here could call a part
+        // one-sided while the renderer lays it out two-sided
+        // (or vice versa). Feed the mirror the renderer's list.
         const pkgA = pkgOf(s);
         const partPins = activePins(s).filter(p => p.n !== 0);
         const haveA = new Set(partPins.map(p => p.n));
@@ -4322,12 +4321,19 @@ await test("footer placement: drawing box centred; TO-220 body off the mark by t
   // placement shipped with the TO completion earlier the same
   // day. For the TO-220 pair the two centres differ by a fixed
   // fact of the silhouette (leads protrude 13.8 mm, the tab
-  // 6.0 mm; half the difference is 3.90 mm = 50.74 units at the
-  // footer's scale): box ON the mark and body at -50.74 is the
-  // INTENDED geometry now — pinned here so it is not "fixed"
-  // back. Offsets are measured off the rendered SVG (the
-  // footprint group's translate, against data-foot-y/footer-h),
-  // the explainer's method (pa-ep17-explain).
+  // 6.0 mm; half the difference is 3.90 mm): box ON the mark and
+  // body off it by that 3.90 mm is the INTENDED geometry now —
+  // pinned here so it is not "fixed" back. The body offset is
+  // pinned in FOOTPRINT-BOX units (-198.8), not footer units:
+  // the box unit is the footprint drawing's own scale, so the
+  // number is the geometry itself, while the footer-unit value
+  // floats with footK (it read -50.74 when this test was
+  // written and -46.65 after tab-as-drawing narrowed the
+  // one-sided canvas — same drawing, same -198.8 box units,
+  // measured on both trees). Offsets are measured off the
+  // rendered SVG (the footprint group's translate, against
+  // data-foot-y/footer-h), the explainer's method
+  // (pa-ep17-explain).
   const attr = (svg, k) => { const m = svg.match(new RegExp(`data-${k}="([\\d.-]+)"`)); return m ? +m[1] : null; };
   const measure = name => {
     const s = canonicalizeState(structuredClone(byPart(name)));
@@ -4345,12 +4351,13 @@ await test("footer placement: drawing box centred; TO-220 body off the mark by t
       }
     assert(ty != null, `${name}: footprint group found`);
     const c = footY + footerH / 2;
-    return { box: ty + footH / 2 - c, body: ty + (box.bd.y + box.bd.h / 2) * footK - c };
+    return { box: ty + footH / 2 - c, body: ty + (box.bd.y + box.bd.h / 2) * footK - c, footK };
   };
   for (const name of ["7805", "LM317"]) {
     const m = measure(name);
     assert(Math.abs(m.box) < 1, `${name}: drawing-box centre on the footer mark (got ${m.box.toFixed(2)})`);
-    assert(Math.abs(m.body + 50.74) < 2, `${name}: body centre at the intended -50.74 (got ${m.body.toFixed(2)})`);
+    assert(Math.abs(m.body / m.footK + 198.8) < 1,
+      `${name}: body centre at the intended -198.8 box units (got ${(m.body / m.footK).toFixed(2)})`);
   }
   // A vertically symmetric footprint (SOT-223) has both centres on
   // the mark under either rule — the switch must not move it.

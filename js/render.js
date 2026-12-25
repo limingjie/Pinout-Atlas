@@ -2,7 +2,7 @@
 // category columns, overflow wrap lines, shared-pad sub-rows with the lead
 // anchored on one sub-row, rich-text chips, badges, dimension inset, legend.
 import { pkgById, DEFAULT_SETS, fallbackSet, LEAD_COLORS, PKG_COLORS, MARKING_COLORS, activePins } from "./data.js";
-import { chartSides, chartBands, twoBandSides, physicalBands, rotateSides, orientOf, bodyDimsOf, effGap, pitchMmOf, lineHeightPt, gapKFor, ratioCapable } from "./model.js";
+import { chartSides, chartBands, twoBandSides, physicalBands, rotateSides, rotateSideKeys, orientOf, bodyDimsOf, effGap, pitchMmOf, lineHeightPt, gapKFor, ratioCapable } from "./model.js";
 import { DEFAULT_SPACING, svgViewBoxSize } from "./format.js";
 import { themeByIndex, themeSetColor, mix } from "./themes.js";
 import { brandGroup, brandWidth } from "./brand.js";
@@ -254,8 +254,9 @@ export function footprintBox(pkg, label, turns = 0) {
   // One-sided protrusion + tab side (generic, data-driven; mirrored
   // in footprintGroup — one geometry source): a side with no pins
   // gets no lead row, and a side whose single pin is a tab (tabW +
-  // tabL in the data — a TO-220's thermal pad, pin 4, whose pin IS
-  // the tab) draws the tab inside the body extent, not a stub.
+  // tabL in the data — a TO-220's thermal tab, package drawing,
+  // not a numbered pin) draws the tab inside the body extent, not
+  // a stub.
   // Either way that side's stub is 0 and the populated side carries
   // the whole protrusion (span − body), so the drawn incl.-leads
   // extent is the true one-sided total (a TO-220's tab-to-tip).
@@ -1031,6 +1032,27 @@ export function renderSVG(state, opts = {}) {
   // below rotates with it (pads, notch, pin-1 dot, marking,
   // footprint) so the part turns as a rigid body.
   const ORIENT = orientOf(pkg, state);
+  // The package TAB as drawing, not a pin (Mingjie 2026-12-25:
+  // "show it as a drawing instead of a lead — no PIN number is
+  // fine"). A package declares its tab's physical edge in
+  // pkg.tabSide (a part-frame side key, the frame sidePins names)
+  // next to the tab geometry (tabW / tabL / tabHole / tabHoleQ).
+  // The tab carries NO pin number and NO function — on a TO-220
+  // the tab is wired to the centre pin, whose own row already
+  // says so. tabEdge is that physical edge turned by the
+  // orientation (rotateSideKeys — the same cycle rotateSides
+  // applies to the pin bands), so the plate turns with the part.
+  // Two constructions, told apart by the data, exactly as the
+  // footprint tells them apart: a through-hole tab (tabL +
+  // tabHole: the body gives up a tabL strip and the plate fills
+  // it, hole a true cutout) and an SMD tab (tabW only: a plate
+  // one stub long on the tab edge — the footprint's wide stub).
+  // SOT-223 declares tabW but no tabSide: its numbered wide-stub
+  // pin is a different, industry-numbered model and is untouched.
+  const tabEdge = pkg.tabSide && pkg.sides !== 4
+    ? [...rotateSideKeys(new Set([pkg.tabSide]), ORIENT.k)][0] : null;
+  const tabHoleDraw = !!(tabEdge && pkg.tabW && pkg.tabL && pkg.tabHole);
+  const tabSmdDraw = !!(tabEdge && pkg.tabW && !pkg.tabL);
   const quadDiamond = pkg.sides === 4 && ORIENT.family === "diamond";
   const quadSquare = pkg.sides === 4 && ORIENT.family === "square";
   // Image package type (pkgCustom.type "IMG"): the image mode is
@@ -1059,14 +1081,14 @@ export function renderSVG(state, opts = {}) {
   // Package-seated pins (2026-12-25): a pin the PACKAGE seats via
   // its sidePins / sidePins4 lists but the part's own pin list does
   // not define still renders — numbered, with NO function (the
-  // function is part data; nothing is invented for it). This is
-  // what puts TO-220-3's tab pin 4 on the 7805 / LM317 charts:
-  // the package seats it, their part files define pins 1–3 only.
+  // function is part data; nothing is invented for it).
   // Render-time only: the synthetic entries live in this local
   // list — canonical state, share links and JSON never see them,
-  // and the editor's own side resolution is unaffected. When the
-  // Library part files gain real pin-4 rows, the same charts pick
-  // up their functions with no further change here.
+  // and the editor's own side resolution is unaffected. When a
+  // part file gains a real row for a seated pin, the same charts
+  // pick up its function with no further change here. (The
+  // TO-220 tab is NOT such a pin: it is package drawing, declared
+  // via tabSide — see the tab plate step below.)
   {
     const seated = pkg.sidePins ? [...pkg.sidePins[0], ...pkg.sidePins[1]]
       : pkg.sidePins4 ? Object.values(pkg.sidePins4).flat() : [];
@@ -1303,6 +1325,13 @@ export function renderSVG(state, opts = {}) {
   // one pitch (mm) of the part, for every package type (2-sided,
   // perimeter and header parts alike).
   const gapK = gapKFor(CHIP_H, pitchMmOf(pkg));
+  // How far the tab DRAWING reaches past the body edge on its
+  // side: a through-hole plate fills the strip the body gave up
+  // (tabL at the chart's mm scale — the silhouette edge is the
+  // unshrunk body edge); an SMD plate stands one stub (76, the
+  // shown stubW) proud of the body. The crop and the ink
+  // estimate below measure the silhouette, plate included.
+  const tabReach = tabHoleDraw ? pkg.tabL * gapK : tabSmdDraw ? 76 : 0;
   const sideTop = { L: [], R: [] }, sideLead = { L: [], R: [] };
   let gridTop = SP.top + titleFs * 0.72 + subtitleExtra + SP.titleGap - chipInset;
   let bodyBottom = gridTop;
@@ -1583,41 +1612,38 @@ export function renderSVG(state, opts = {}) {
   // plate 6.0 = 21.0 mm of silhouette for a 15.0 mm part —
   // Mingjie: "looks like body + tab x 2"). THE BODY RULE, one
   // construction for every pose: the black body is the catalogue
-  // length MINUS the tab length on whichever side the tab pin
-  // sits alone, and the plate (drawPin on L/R bands, drawBandTB
-  // on T/B bands) fills exactly the strip the body gave up, so
-  // black + plate = the catalogue length at 0/90/180/270 alike.
-  // The shrink runs at the two points where a pose's body
-  // extents are final: in the two-band block below for the
-  // classic path, and inside the bands4 block (after the
-  // half-turn width is set, before the T/B shifts anchor on
-  // pkgTop/pkgBot) for the banded paths. rebase: the band
-  // anchors (bandEndL / badge0 / fn0) are declared between the
-  // two sites — the classic site runs before them (they
-  // initialise from the shrunk pkgX), the banded site must
-  // re-derive them after shrinking.
-  const applyTabBody = rebase => {
+  // length MINUS the tab length on the package's declared tab
+  // edge (tabEdge above), and the plate drawing fills exactly
+  // the strip the body gave up, so black + plate = the
+  // catalogue length at 0/90/180/270 alike. The shrink runs at
+  // the two points where a pose's body extents are final: in
+  // the two-band block below for the classic path, and inside
+  // the bands4 block (after the half-turn width is set, before
+  // the T/B shifts anchor on pkgTop/pkgBot) for the banded
+  // paths. The band anchors (bandEndL / badge0 / fn0) are NEVER
+  // re-derived from the shrunk body: the populated side's bands
+  // are placed by mirroring those anchors about the canvas
+  // centre while its stubs anchor on the body edge itself, so
+  // re-basing the anchors on the decentred (shrunk) body pulled
+  // the mirrored chips under the body on the opposite side —
+  // the 270° overlap Mingjie photographed on TIP41C (measured:
+  // every right-side chip 44.4 units under the black body). The
+  // tab side carries no pins, so nothing there reads the
+  // anchors the shrink would have moved.
+  const applyTabBody = () => {
     if (!useRatio || isImg || quadDiamond) return;
-    if (!(pkg.tabW && pkg.tabL && pkg.tabHole)) return;
+    if (!tabHoleDraw) return;
     const tabLenU = pkg.tabL * gapK;
-    const isTab = p => p && p.n === pkg.pins;
     if (!flatOdd) {
-      const side = right.length === 1 && isTab(right[0]) ? "R"
-        : left.length === 1 && isTab(left[0]) ? "L" : null;
+      const side = tabEdge === "right" ? "R"
+        : tabEdge === "left" ? "L" : null;
       if (!side) return;
       if (side === "L") pkgX += tabLenU;
       pkgW -= tabLenU;
       bodyCxShift = (side === "R" ? -tabLenU : tabLenU) / 2;
-      if (rebase) {
-        bandEndL = pkgX - stubW;
-        badge0 = bandEndL - BADGE_R - GAP;
-        fn0 = badgeReserve
-          ? badge0 - (badgeReserve - 1) * BP - BADGE_R - GAP - CHIP_W
-          : bandEndL - GAP - CHIP_W;
-      }
     } else {
-      const side = bands4?.top.length === 1 && isTab(bands4.top[0]) ? "T"
-        : bands4?.bottom.length === 1 && isTab(bands4.bottom[0]) ? "B" : null;
+      const side = tabEdge === "top" ? "T"
+        : tabEdge === "bottom" ? "B" : null;
       if (!side) return;
       if (side === "T") pkgTop += tabLenU; else pkgBot -= tabLenU;
     }
@@ -1651,7 +1677,7 @@ export function renderSVG(state, opts = {}) {
       // classic path the pin-side edge does not move, so pins
       // 1-3 are untouched; the plate re-attaches at the body's
       // new edge and body + plate total the catalogue length.
-      applyTabBody(false);
+      applyTabBody();
       const dy = (_bl * gapK - (pkgBot - pkgTop)) / 2;
       if (dy > 0) {
         shiftPinout(dy);
@@ -1882,7 +1908,7 @@ export function renderSVG(state, opts = {}) {
     // transposed pkgTop/pkgBot for the T/B poses (0°/180°) — so
     // the shrink runs here too, before the T/B band shifts
     // below anchor on pkgTop/pkgBot.
-    applyTabBody(true);
+    applyTabBody();
     // Diamond containment FIRST (quad parts): when the L/R stacks
     // hold one edge each, the band box can come out shorter than
     // the diamond. Shift the whole pinout down by the growth, then
@@ -2196,8 +2222,12 @@ export function renderSVG(state, opts = {}) {
   if (tbEmpty && !isQFN && (left.length === 0) !== (right.length === 0)) {
     const emptyLeft = left.length === 0;
     const extentFull = pinoutHalf;
+    // The empty side's real extent: a tab drawing there reaches
+    // tabReach past the body edge, not a stub's width.
+    const emptyReach = (emptyLeft && tabEdge === "left") ||
+      (!emptyLeft && tabEdge === "right") ? tabReach : stubW;
     const extentEmpty = emptyLeft
-      ? W / 2 - bandEndL : pkgX + pkgW + stubW - W / 2;
+      ? W / 2 - pkgX + emptyReach : pkgX + pkgW + emptyReach - W / 2;
     const shX = (extentFull - extentEmpty) / 2 * (emptyLeft ? -1 : 1);
     // Translate the assembly rigidly: the right band's anchors
     // are MIRRORS of the left anchors about W/2, so W itself
@@ -2261,8 +2291,14 @@ export function renderSVG(state, opts = {}) {
   let cropFlush = false, titleCx = W / 2;
   if (oneSide && THEME.id !== "notebook") {
     cropFlush = true;
-    if (oneSide.emptyLeft) cropLeft = pkgX - sideMargin;
-    else cropRight = pkgX + pkgW + sideMargin;
+    // The anchor edge is the drawn silhouette: a tab drawing on
+    // the empty side extends it by tabReach (the plate is body
+    // furniture — cropping at the black body's edge would cut
+    // the plate off).
+    if (oneSide.emptyLeft) cropLeft = pkgX -
+      (tabEdge === "left" ? tabReach : 0) - sideMargin;
+    else cropRight = pkgX + pkgW +
+      (tabEdge === "right" ? tabReach : 0) + sideMargin;
     if (tbLayout) for (const lay of [tbLayout.top, tbLayout.bottom]) {
       if (!lay) continue; // a horizontal band can reach past the body
       const oxB = isQFN ? Math.round(W / 2 - lay.len / 2)
@@ -2429,25 +2465,17 @@ export function renderSVG(state, opts = {}) {
     // bands is PAINT ONLY — the ink estimate always reads the
     // strip extent the bands-on layout uses, so the group centres
     // identically whether or not the strips are drawn.
-    // Tab-side ink (fork (i), Mingjie 2026-12-25): a side whose
-    // lone pin is a package TAB pin (drawPin's tabPlate: tabW +
-    // tabL + tabHole in the data, the pin numbered pkg.pins,
-    // alone on its side) does NOT reach the strip extreme —
-    // drawPin shifts that pin's strip + blocks IN by
-    // (dx - tabLenU), because the plate sits in the space the
-    // body gave up, so the side's ink ends (tabLenU - dx) short
-    // of the extreme the symmetric terms assume. Model the
-    // shortfall here or the group centres off by half of it at
-    // the odd quarter turns (7805 / LM317: -76 short on the tab
-    // side at k1/k3 with numbers shown -> ∓38.0 residual; -14
-    // with numbers hidden -> ∓7.0; both measured). tabShort is
-    // exactly drawPin's (tabLenU - dx), so the estimate tracks
-    // the painter at every stubW.
-    const tabShort = side => (pkg.tabW && pkg.tabL && pkg.tabHole
-      && side.length === 1 && side[0].n === pkg.pins)
-      ? pkg.tabL * gapK - Math.max(0, pkg.tabL * gapK - stubW) : 0;
-    if (left.length) inkL = Math.min(inkL, bandEndL - stripLen + tabShort(left));
-    if (right.length) inkR = Math.max(inkR, W - bandEndL + stripLen - tabShort(right));
+    // Tab-side ink: the tab plate is drawing on the package's
+    // tab edge — on an L/R edge it extends the silhouette past
+    // the (shrunk) body edge by tabReach, and the group centres
+    // on the silhouette, plate included. (This replaces the
+    // fork-(i) tabShort term: that modelled the tab PIN's strip
+    // falling short of the strip extreme; with no tab pin there
+    // is no strip on the tab side at all.)
+    if (tabEdge === "left") inkL = Math.min(inkL, pkgX - tabReach);
+    if (tabEdge === "right") inkR = Math.max(inkR, pkgX + pkgW + tabReach);
+    if (left.length) inkL = Math.min(inkL, bandEndL - stripLen);
+    if (right.length) inkR = Math.max(inkR, W - bandEndL + stripLen);
     if (tbLayout) for (const [lay, isB] of
         [[tbLayout.top, false], [tbLayout.bottom, true]]) {
       if (!lay) continue;
@@ -2656,41 +2684,10 @@ export function renderSVG(state, opts = {}) {
   const drawPin = (pin, i, side) => {
     const lines = linesOf(pin);
     const leadIdx = Math.max(0, lines.findIndex(l => l.badges.length));
-    // A package TAB PIN — tabW + tabL +
-    // tabHole in the data, the pin whose number is pkg.pins, alone
-    // on its side — draws as the tab itself, in the same shape as
-    // the footprint preview: a plate at the tab's true proportions
-    // (tabL out from the body, tabW along it) at the chart's body
-    // scale, its mounting hole a true cutout (evenodd path), the
-    // pin number on the solid strip between body edge and hole.
-    // The plate is CENTRED on its side of the body (not stacked
-    // from the top like a lone band pin), and its band strip +
-    // function blocks shift out by the plate's extra width dx so
-    // nothing overlaps. tabDx is reported on the root element so
-    // the harness can widen the crop by the same amount.
-    const tabPlate = (pkg.tabW && pkg.tabL && pkg.tabHole
-      && pin.n === pkg.pins && (side === "L" || side === "R")
-      && (side === "L" ? left : right).length === 1) ? (() => {
-        // The plate's scale is the chart's true mm scale gapK
-        // itself — what a pkgW-derived ratio always reduced to
-        // while the body carried the full tab-inclusive length;
-        // with the shrunk body that ratio would shrink the plate
-        // too. gapK keeps the plate's geometry unchanged.
-        const kx = gapK, ky = gapK;
-        const w = pkg.tabL * kx, h = pkg.tabW * ky,
-              r = pkg.tabHole * (kx + ky) / 4,
-              q = (pkg.tabHoleQ != null ? pkg.tabHoleQ : pkg.tabL / 2) * kx;
-        return { w, h, r, q, dx: Math.max(0, w - stubW), tabLenU: pkg.tabL * kx };
-      })() : null;
-    // The plate sits in the space the body gave up, so the
-    // band ink needs dx LESS the tab's length of extra room — for
-    // TO-220-3 that is 122.4 - 198.4 = -76: pin 4's blocks land
-    // exactly at the plate's outer edge, and the chart needs no
-    // crop widening at all (tabDx 0, attribute omitted).
-    if (tabPlate) tabDx = Math.max(tabDx, tabPlate.dx - tabPlate.tabLenU);
-    const pinDx = tabPlate ? (side === "L" ? -(tabPlate.dx - tabPlate.tabLenU) : (tabPlate.dx - tabPlate.tabLenU)) : 0;
+    // (The package tab is NOT drawn here: it is drawing, not a
+    // pin — see the tab plate step after the band groups below.)
+    const pinDx = 0;
     let top = sideTop[side][i] + 8;
-    if (tabPlate) top = (pkgTop + pkgBot) / 2 - leadIdx * LINE_H - LINE_H / 2;
     const bx0 = side === "L" ? contentX : W - bandEndL, bx1 = side === "L" ? bandEndL : W - contentX;
     // badge reserve = longest badge run anywhere; no badges, no reserve:
     // function columns move right up beside the lead
@@ -2728,7 +2725,7 @@ export function renderSVG(state, opts = {}) {
         out.push(commentChip(fnX(lastCol + 1), cy, pin, ln.comment));
       }
     });
-    const ly = tabPlate ? (pkgTop + pkgBot) / 2 : sideLead[side][i];
+    const ly = sideLead[side][i];
     leadMap.push([pin.n, Math.round(ly)]);
     const stubH = 40;
     // Stub pin number is always #111: it sits on the lead (every
@@ -2830,20 +2827,7 @@ export function renderSVG(state, opts = {}) {
     // pinStubs (flushed before the body — the shared paint
     // order), its number glyph rides with it.
     const stubGlyph = `<text x="${(side === "L" ? bandEndL + stubW / 2 : pkgX + pkgW + stubW / 2).toFixed(0)}" y="${(ly+lfs*.36).toFixed(1)}" text-anchor="middle" font-family="${FONT}" font-size="${lfs}" fill="#111">${esc(lbl)}</text>`;
-    if (pinShown && tabPlate) {
-      // The tab plate replaces the stub — plate
-      // outline + hole as one evenodd path (true cutout, as in
-      // the footprint), number on the solid strip between the
-      // body edge and the hole.
-      const plateX = side === "L" ? pkgX - tabPlate.w : pkgX + pkgW;
-      const holeCx = side === "L" ? plateX + tabPlate.q : plateX + tabPlate.w - tabPlate.q;
-      const numX = side === "L" ? (pkgX + holeCx + tabPlate.r) / 2
-                                : (pkgX + pkgW + holeCx - tabPlate.r) / 2;
-      pinStubs.push(`<path d="M ${plateX.toFixed(1)} ${(ly - tabPlate.h / 2).toFixed(1)} h ${tabPlate.w.toFixed(1)} v ${tabPlate.h.toFixed(1)} h ${(-tabPlate.w).toFixed(1)} Z ` +
-        `M ${(holeCx - tabPlate.r).toFixed(1)} ${ly.toFixed(1)} a ${tabPlate.r.toFixed(1)} ${tabPlate.r.toFixed(1)} 0 1 0 ${(2 * tabPlate.r).toFixed(1)} 0 a ${tabPlate.r.toFixed(1)} ${tabPlate.r.toFixed(1)} 0 1 0 ${(-2 * tabPlate.r).toFixed(1)} 0" ` +
-        `fill-rule="evenodd" fill="${THEME.lead || leadFill(state)}"/>` +
-        `<text x="${numX.toFixed(0)}" y="${(ly + lfs * .36).toFixed(1)}" text-anchor="middle" font-family="${FONT}" font-size="${lfs}" fill="#111">${esc(lbl)}</text>`);
-    } else if (pinShown) {
+    if (pinShown) {
       if (side === "L")
         pinStubs.push(`<rect x="${bandEndL.toFixed(0)}" y="${ly-stubH/2}" width="${stubW}" height="${stubH}" fill="${THEME.lead || leadFill(state)}"/>` + stubGlyph);
       else
@@ -2934,27 +2918,11 @@ export function renderSVG(state, opts = {}) {
     const parts = [], glyphs = [];
     for (const e of lay.entries) {
       const pin = e.pin, lines = e.lines;
-      // A package TAB pin alone on a T/B band (the transposed
-      // poses of a tab package — applyTabBody shrank the body by
-      // the tab's length on this side): the pin draws as the tab
-      // itself, exactly as drawPin's tabPlate does on the L/R
-      // bands — a plate at the tab's true proportions in the
-      // strip the body gave up, its hole a true cutout, the
-      // number on the solid strip between body edge and hole.
-      // The band strip for its row starts at the plate's outer
-      // edge instead of the stub slot. Local frame: x is the
-      // outward distance from the body edge (negated on the
-      // bottom band, like every x here), y runs along the band.
-      const tabTB = flatOdd && pinShown && tbLeaded && !bandOverride
-        && pkg.tabW && pkg.tabL && pkg.tabHole
-        && pin.n === pkg.pins && band.length === 1 ? (() => {
-          const w = pkg.tabL * gapK, h = pkg.tabW * gapK,
-                r = pkg.tabHole * gapK / 2,
-                q = (pkg.tabHoleQ != null ? pkg.tabHoleQ : pkg.tabL / 2) * gapK;
-          return { w, h, r, q };
-        })() : null;
-      const stripX = tabTB ? (sgn < 0 ? -lay.ext : tabTB.w) : (sgn < 0 ? -lay.ext : tbStubW);
-      const stripW = Math.max(0, lay.ext - (tabTB ? tabTB.w : tbStubW));
+      // (The package tab is NOT drawn here: it is drawing, not a
+      // pin — see the tab plate step after the band groups below.
+      // A tab package's tab band simply has no entries.)
+      const stripX = sgn < 0 ? -lay.ext : tbStubW;
+      const stripW = Math.max(0, lay.ext - tbStubW);
       lines.forEach((ln, li) => {
         const fill = lines.length > 1 && li % 2 === 0 ? THEME.bandAlt : THEME.band;
         if (state.showPinBands !== false)
@@ -3018,24 +2986,7 @@ export function renderSVG(state, opts = {}) {
         // parts, above the body like every pin number. Hidden:
         // no lead at all (the no-number-no-lead ruling) — no
         // stub, no glyph, the slot already collapsed to 14.
-        if (pinShown && tabTB) {
-          // The tab plate replaces the stub — plate outline +
-          // hole as one evenodd path (true cutout, as in the
-          // footprint and on the L/R bands), number on the solid
-          // strip between the body edge and the hole. The plate
-          // collects in pinStubs in this band's own group
-          // transform, like the stub below.
-          const x0 = sgn < 0 ? -tabTB.w : 0,
-                holeX = sgn * (tabTB.w - tabTB.q),
-                y0 = e.lead - tabTB.h / 2, r = tabTB.r;
-          pinStubs.push(`<g transform="translate(${ox} ${edgeY}) rotate(-90)"><path d="M ${x0.toFixed(1)} ${y0.toFixed(1)} h ${tabTB.w.toFixed(1)} v ${tabTB.h.toFixed(1)} h ${(-tabTB.w).toFixed(1)} Z ` +
-            `M ${(holeX - r).toFixed(1)} ${e.lead.toFixed(1)} a ${r.toFixed(1)} ${r.toFixed(1)} 0 1 0 ${(2 * r).toFixed(1)} 0 a ${r.toFixed(1)} ${r.toFixed(1)} 0 1 0 ${(-2 * r).toFixed(1)} 0" ` +
-            `fill-rule="evenodd" fill="${THEME.lead || leadFill(state)}"/></g>`);
-          if (lbl) {
-            const ncx = sgn * (tabTB.w - tabTB.q - r) / 2;
-            parts.push(`<text x="${ncx.toFixed(1)}" y="${(e.lead + labelFs(lbl, 30) * .36).toFixed(1)}" text-anchor="middle" font-family="${FONT}" font-size="${labelFs(lbl, 30)}" fill="#111" transform="rotate(90 ${ncx.toFixed(1)} ${e.lead})">${esc(lbl)}</text>`);
-          }
-        } else if (pinShown) {
+        if (pinShown) {
           const lx = sgn < 0 ? -tbStubW : 0;
           pinStubs.push(`<g transform="translate(${ox} ${edgeY}) rotate(-90)"><rect x="${lx}" y="${(e.lead - 20).toFixed(1)}" width="${tbStubW}" height="40" fill="${THEME.lead || leadFill(state)}"/></g>`);
           if (lbl) {
@@ -3065,6 +3016,57 @@ export function renderSVG(state, opts = {}) {
   if (bands4) {
     if (tbLayout.bottom) bandGroupB = drawBandTB(tbLayout.bottom, "B");
     if (tbLayout.top) bandGroupT = drawBandTB(tbLayout.top, "T");
+  }
+  // The package TAB plate — drawing, not a pin (tabEdge above):
+  // centred on the body on its declared edge, collected in
+  // pinStubs (it abuts the body like a stub; the body paints
+  // above the shared edge). No number, no band strip, no
+  // function blocks, and it does NOT follow the pin-number
+  // switch — it is package furniture, like the body itself
+  // (under the old tab-pin model, hiding pin numbers hid the
+  // plate too; that coupling is gone). Through-hole: the plate
+  // fills the strip applyTabBody took off the body, its hole a
+  // true cutout (evenodd path, as in the footprint), q measured
+  // from the plate's outer edge. SMD: a plain plate one stub
+  // long (76, the shown stubW), tabW along the edge.
+  if (tabHoleDraw) {
+    const w = pkg.tabL * gapK, h = pkg.tabW * gapK,
+          r = pkg.tabHole * gapK / 2,
+          q = (pkg.tabHoleQ != null ? pkg.tabHoleQ : pkg.tabL / 2) * gapK,
+          fill = THEME.lead || leadFill(state);
+    if (tabEdge === "left" || tabEdge === "right") {
+      const plateX = tabEdge === "left" ? pkgX - w : pkgX + pkgW;
+      const holeCx = tabEdge === "left" ? plateX + q : plateX + w - q;
+      const ly = (pkgTop + pkgBot) / 2;
+      pinStubs.push(`<path d="M ${plateX.toFixed(1)} ${(ly - h / 2).toFixed(1)} h ${w.toFixed(1)} v ${h.toFixed(1)} h ${(-w).toFixed(1)} Z ` +
+        `M ${(holeCx - r).toFixed(1)} ${ly.toFixed(1)} a ${r.toFixed(1)} ${r.toFixed(1)} 0 1 0 ${(2 * r).toFixed(1)} 0 a ${r.toFixed(1)} ${r.toFixed(1)} 0 1 0 ${(-2 * r).toFixed(1)} 0" ` +
+        `fill-rule="evenodd" fill="${fill}"/>`);
+    } else {
+      // The transposed poses: the plate in the band frame (the
+      // old tabTB emission form — a rotate(-90) group on the
+      // body edge, local x outward, local y along the edge),
+      // centred on the body's along-edge centre (pkgW / 2: the
+      // lone tab pin's lead sat exactly there).
+      const edgeY = tabEdge === "top" ? pkgTop : pkgBot;
+      const x0 = tabEdge === "top" ? 0 : -w,
+            holeX = (tabEdge === "top" ? 1 : -1) * (w - q),
+            y0 = pkgW / 2 - h / 2;
+      pinStubs.push(`<g transform="translate(${pkgX.toFixed(1)} ${edgeY.toFixed(1)}) rotate(-90)"><path d="M ${x0.toFixed(1)} ${y0.toFixed(1)} h ${w.toFixed(1)} v ${h.toFixed(1)} h ${(-w).toFixed(1)} Z ` +
+        `M ${(holeX - r).toFixed(1)} ${(pkgW / 2).toFixed(1)} a ${r.toFixed(1)} ${r.toFixed(1)} 0 1 0 ${(2 * r).toFixed(1)} 0 a ${r.toFixed(1)} ${r.toFixed(1)} 0 1 0 ${(-2 * r).toFixed(1)} 0" ` +
+        `fill-rule="evenodd" fill="${fill}"/></g>`);
+    }
+  } else if (tabSmdDraw) {
+    const t = pkg.tabW * gapK, L = 76,
+          fill = THEME.lead || leadFill(state);
+    if (tabEdge === "left" || tabEdge === "right") {
+      const x = tabEdge === "left" ? pkgX - L : pkgX + pkgW;
+      const ly = (pkgTop + pkgBot) / 2;
+      pinStubs.push(`<rect x="${x.toFixed(1)}" y="${(ly - t / 2).toFixed(1)}" width="${L}" height="${t.toFixed(1)}" fill="${fill}"/>`);
+    } else {
+      const cx = pkgX + pkgW / 2;
+      const y = tabEdge === "top" ? pkgTop - L : pkgBot;
+      pinStubs.push(`<rect x="${(cx - t / 2).toFixed(1)}" y="${y.toFixed(1)}" width="${t.toFixed(1)}" height="${L}" fill="${fill}"/>`);
+    }
   }
   // Pin stubs flush HERE — pins first, the body paints above
   // them (the shared paint order; see pinStubs above).

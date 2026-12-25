@@ -92,8 +92,10 @@ await test("packages have sane metadata", () => {
   assert.equal(pkgById("DIP-28").body, "13.8 × 35.6 mm", "F3: DIP-28 (wide) body width is E1, not the row spacing");
   // TO family (Mingjie 2026-12-24: TO is its own family, not SOT;
   // longer pins as in reality; the pinout keeps the real component
-  // ratio on pin position; the TO-220-3 thermal pad is pin 4,
-  // SOT-223 style). Supersedes the F4 body/span pins that stood
+  // ratio on pin position; the TO-220-3 thermal tab is package
+  // drawing, not a pin — declared via tabSide (Mingjie
+  // 2026-12-25; it was pin 4, SOT-223 style, until then).
+  // Supersedes the F4 body/span pins that stood
   // here: body is now written in the model's convention
   // [protrusion axis × row axis] and span is the true one-sided
   // total. TO-220-3: JEDEC TO-220AB (Microchip C04-00034 Rev D) —
@@ -102,15 +104,17 @@ await test("packages have sane metadata", () => {
   // tip; tab E1 nom 7.9 wide, hole P Ø 3.7 at Q nom 2.79.
   const to220 = pkgById("TO-220-3");
   assert(to220, "TO-220-3 exists");
-  assert.equal(to220.type, "TO"); assert.equal(to220.pins, 4);
+  assert.equal(to220.type, "TO"); assert.equal(to220.pins, 3);
   assert.equal(to220.sides, 2); assert.equal(epOf(to220), null, "TO-220-3 has no EP");
   assert.deepEqual(to220.lr, [3, 1]);
-  assert.deepEqual(to220.sidePins, [[1, 2, 3], [4]]);
+  assert.deepEqual(to220.sidePins, [[1, 2, 3], []]);
   assert.deepEqual(to220.leadPos, [[0, 1, 2], [1]]);
   assert.equal(to220.body, "15.0 × 10.2 mm"); assert.equal(to220.span, "28.8 mm");
   assert.equal(to220.pitch, "2.54 mm"); assert.equal(to220.lead, "0.8 mm");
   assert.equal(to220.tabW, 7.9); assert.equal(to220.tabL, 6.0);
   assert.equal(to220.tabHole, 3.7); assert.equal(to220.tabHoleQ, 2.79);
+  assert.equal(to220.tabSide, "right",
+    "TO-220-3: the tab's physical edge, part frame (tab-as-drawing)");
   assert.equal(to220.pkgGap, undefined,
     "TO-220-3: no pkgGap (the SOT-23-3 inheritance broke true pin spacing)");
   // TO-220-3 geometry: 3 leads at 2.54 pitch span 5.08 mm of pin
