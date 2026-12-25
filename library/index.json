@@ -352,6 +352,17 @@
     "spec": "16-bit CPU / 8-bit external bus\n20-bit address bus / 1MB address space / 5V"
   },
   {
+    "part": "Adafruit Feather",
+    "pkg": "Custom",
+    "layer": "Community",
+    "vendor": "generic",
+    "family": "feather",
+    "category": "board",
+    "url": "library/board/generic/Adafruit-Feather--Custom.json",
+    "page": "part/Adafruit-Feather/",
+    "spec": "Feather standard headers: 16 + 12 pins / 3.3V logic\nOne pinout for all Feather mainboards and Wings"
+  },
+  {
     "part": "ADS1115",
     "pkg": "MSOP-10",
     "layer": "Community",
@@ -372,6 +383,17 @@
     "url": "library/power/regulator/AMS1117--SOT-223.json",
     "page": "part/AMS1117/",
     "spec": "1A low-dropout regulator\nFixed + adjustable versions / Tab = VOUT"
+  },
+  {
+    "part": "Arduino Nano",
+    "pkg": "Custom",
+    "layer": "Community",
+    "vendor": "arduino",
+    "family": "nano",
+    "category": "board",
+    "url": "library/board/arduino/Arduino-Nano--Custom.json",
+    "page": "part/Arduino-Nano/",
+    "spec": "ATmega328P 16MHz / 5V logic\n2 × 15 headers / Mini-USB"
   },
   {
     "part": "Arduino Uno",
@@ -471,6 +493,28 @@
     "url": "library/mcu/attiny/ATtiny85--DIP-8.json",
     "page": "part/ATtiny85/",
     "spec": "8-bit AVR / 8kB Flash / 512B SRAM / 512B EEPROM / ADC / 2.7-5.5V"
+  },
+  {
+    "part": "BBC micro:bit",
+    "pkg": "Custom",
+    "layer": "Community",
+    "vendor": "generic",
+    "family": "microbit",
+    "category": "board",
+    "url": "library/board/generic/BBC-micro-bit--Custom.json",
+    "page": "part/BBC-micro-bit/",
+    "spec": "nRF52833 (V2) / 25-contact edge connector\nSignals on the front strips only"
+  },
+  {
+    "part": "Blue Pill",
+    "pkg": "Custom",
+    "layer": "Community",
+    "vendor": "generic",
+    "family": "blue-pill",
+    "category": "board",
+    "url": "library/board/generic/Blue-Pill--Custom.json",
+    "page": "part/Blue-Pill/",
+    "spec": "STM32F103C8T6 Cortex-M3 72MHz / 64KB Flash\n2 × 20 headers / Micro-USB / 3.3V logic"
   },
   {
     "part": "CD4001",
@@ -1298,6 +1342,17 @@
     "spec": "ESP32-WROOM-32E / Wi-Fi + Bluetooth\nMicro-USB UART / 2 × 19 headers / 3.3V logic"
   },
   {
+    "part": "ESP32-S3 DevKitC-1",
+    "pkg": "Custom",
+    "layer": "Community",
+    "vendor": "espressif",
+    "family": "esp32-s3",
+    "category": "board",
+    "url": "library/board/espressif/ESP32-S3-DevKitC-1--Custom.json",
+    "page": "part/ESP32-S3-DevKitC-1/",
+    "spec": "ESP32-S3 / Wi-Fi + Bluetooth LE\nUSB OTG + UART / 2 × 22 headers / 3.3V logic"
+  },
+  {
     "part": "ESP32-WROOM-32",
     "pkg": "Custom",
     "layer": "Community",
@@ -1551,6 +1606,17 @@
     "spec": "Dual low-noise operational amplifier\n±5-±15V / DIP-8"
   },
   {
+    "part": "NodeMCU V2",
+    "pkg": "Custom",
+    "layer": "Community",
+    "vendor": "generic",
+    "family": "esp8266",
+    "category": "board",
+    "url": "library/board/generic/NodeMCU-V2--Custom.json",
+    "page": "part/NodeMCU-V2/",
+    "spec": "ESP8266 / Wi-Fi 802.11 b/g/n\nCP2102 USB-UART / 2 × 15 headers / 3.3V logic"
+  },
+  {
     "part": "nRF52832",
     "pkg": "QFN-48-6x6",
     "layer": "Community",
@@ -1771,6 +1837,17 @@
     "spec": "Members: MMBT3906 / BC857\nGeneral-purpose PNP transistors\nVCEO 40-45V / IC 100-200mA"
   },
   {
+    "part": "SparkFun Pro Micro",
+    "pkg": "Custom",
+    "layer": "Community",
+    "vendor": "generic",
+    "family": "pro-micro",
+    "category": "board",
+    "url": "library/board/generic/SparkFun-Pro-Micro--Custom.json",
+    "page": "part/SparkFun-Pro-Micro/",
+    "spec": "ATmega32U4 16MHz / 5V logic (5V version)\n2 × 12 headers / Micro-USB"
+  },
+  {
     "part": "STM8S103F3",
     "pkg": "TSSOP-20",
     "layer": "Community",
@@ -1802,6 +1879,17 @@
     "url": "library/mcu/stm32f1/STM32F103C8T6--LQFP-48.json",
     "page": "part/STM32F103C8T6/",
     "spec": "ARM Cortex-M3 72MHz / 64kB Flash / 20kB SRAM / 2.0-3.6V"
+  },
+  {
+    "part": "Teensy 4.0",
+    "pkg": "Custom",
+    "layer": "Community",
+    "vendor": "generic",
+    "family": "teensy",
+    "category": "board",
+    "url": "library/board/generic/Teensy-4-0--Custom.json",
+    "page": "part/Teensy-4-0/",
+    "spec": "i.MX RT1062 Cortex-M7 600MHz / 3.3V logic\nUnderside pads 24-39 and USB Host pads not charted"
   },
   {
     "part": "TL072",
@@ -2066,6 +2154,17 @@
     "url": "library/memory/flash/W25Q32--SOP-8.json",
     "page": "part/W25Q32/",
     "spec": "32M-bit SPI NOR flash / Dual/Quad SPI / 2.7-3.6V"
+  },
+  {
+    "part": "Wemos D1 Mini",
+    "pkg": "Custom",
+    "layer": "Community",
+    "vendor": "generic",
+    "family": "esp8266",
+    "category": "board",
+    "url": "library/board/generic/Wemos-D1-Mini--Custom.json",
+    "page": "part/Wemos-D1-Mini/",
+    "spec": "ESP8266 / Wi-Fi 802.11 b/g/n\n2 × 8 headers / 3.3V logic"
   },
   {
     "part": "Z80",

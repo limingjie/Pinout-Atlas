@@ -1,0 +1,1034 @@
+{
+  "format": "pinout-atlas",
+  "version": 1,
+  "meta": {
+    "author": "",
+    "source": "https://stm32-base.org/boards/STM32F103C8T6-Blue-Pill.html",
+    "license": "CC0-1.0",
+    "notes": "Community-standard board (no single manufacturer). Header order per STM32-base, cross-checked pin-by-pin against ST DS5319 Rev 20 (STM32F103C8) — no disagreements. Board 23 × 53 mm (STM32-base); header row spacing is not published. The USB-end ground pin at the top of the right side is fitted as 5V on some board models. SWD header at the bottom end (3.3V, SWDIO, SWCLK, GND) is not charted. No board photo stored.",
+    "family": "blue-pill",
+    "layer": "Community",
+    "vendor": "generic"
+  },
+  "part": "Blue Pill",
+  "subtitle": "STM32F103 Development Board",
+  "pkg": "Custom",
+  "pkgCustom": {
+    "pins": 40,
+    "bodyW": 23,
+    "bodyL": 53,
+    "span": 23,
+    "pitch": 2.54,
+    "lead": 0.64,
+    "type": "IMG",
+    "sidePins4": {
+      "top": [],
+      "left": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15,
+        16,
+        17,
+        18,
+        19,
+        20
+      ],
+      "right": [
+        21,
+        22,
+        23,
+        24,
+        25,
+        26,
+        27,
+        28,
+        29,
+        30,
+        31,
+        32,
+        33,
+        34,
+        35,
+        36,
+        37,
+        38,
+        39,
+        40
+      ],
+      "bottom": []
+    }
+  },
+  "marking": [],
+  "logo": "",
+  "spec": "STM32F103C8T6 Cortex-M3 72MHz / 64KB Flash\n2 × 20 headers / Micro-USB / 3.3V logic",
+  "view": "full",
+  "ep": false,
+  "display": {
+    "footprint": true,
+    "legend": true,
+    "spec": true,
+    "pinBands": true,
+    "showBadges": true,
+    "pinNums": "shown",
+    "keepRatio": false
+  },
+  "style": {
+    "chipW": 150,
+    "chipH": 50,
+    "leadColor": "Silver",
+    "pkgColor": "Transparent",
+    "markingColor": "Auto",
+    "silkRot": 90,
+    "fonts": {
+      "title": "Sans",
+      "subtitle": "Sans",
+      "block": "Mono",
+      "spec": "Sans",
+      "silk": "Mono"
+    },
+    "fontSizes": {
+      "title": 100,
+      "subtitle": 42,
+      "block": 36,
+      "spec": 36,
+      "silk": null
+    },
+    "bold": {
+      "title": true,
+      "subtitle": false,
+      "block": true,
+      "spec": true,
+      "silk": false
+    },
+    "italic": {
+      "title": false,
+      "subtitle": false,
+      "block": false,
+      "spec": false,
+      "silk": false
+    },
+    "footPos": "left",
+    "legendPos": "centre",
+    "footW": null,
+    "spacing": {
+      "top": 50,
+      "bottom": 50,
+      "side": 50,
+      "titleGap": 50,
+      "footerGap": 50,
+      "legendSpecGap": 25,
+      "subtitleGap": 20
+    },
+    "chartTheme": 0
+  },
+  "sets": [
+    {
+      "name": "GPIO",
+      "bg": "#1e9bf0",
+      "fg": "#ffffff"
+    },
+    {
+      "name": "Power",
+      "bg": "#ff0000",
+      "fg": "#ffffff"
+    },
+    {
+      "name": "Ground",
+      "bg": "#424242",
+      "fg": "#ffffff"
+    },
+    {
+      "name": "ADC",
+      "bg": "#ffc400",
+      "fg": "#111111"
+    },
+    {
+      "name": "USART",
+      "bg": "#ec008c",
+      "fg": "#ffffff"
+    },
+    {
+      "name": "SPI",
+      "bg": "#0d2a6b",
+      "fg": "#ffffff"
+    },
+    {
+      "name": "I2C",
+      "bg": "#c04df0",
+      "fg": "#ffffff"
+    },
+    {
+      "name": "CAN",
+      "bg": "#4527a0",
+      "fg": "#ffffff"
+    },
+    {
+      "name": "System",
+      "bg": "#78909c",
+      "fg": "#ffffff"
+    },
+    {
+      "name": "Reset",
+      "bg": "#ff0000",
+      "fg": "#ffffff"
+    },
+    {
+      "name": "Default",
+      "bg": "#78909c",
+      "fg": "#ffffff"
+    }
+  ],
+  "pins": [
+    {
+      "n": 1,
+      "rows": [
+        [
+          {
+            "badge": "IO",
+            "cat": "GPIO"
+          },
+          {
+            "label": "PB12",
+            "cat": "GPIO"
+          },
+          {
+            "label": "SPI2_NSS",
+            "cat": "SPI"
+          },
+          {
+            "label": "USART3_CK",
+            "cat": "USART"
+          }
+        ]
+      ]
+    },
+    {
+      "n": 2,
+      "rows": [
+        [
+          {
+            "badge": "IO",
+            "cat": "GPIO"
+          },
+          {
+            "label": "PB13",
+            "cat": "GPIO"
+          },
+          {
+            "label": "SPI2_SCK",
+            "cat": "SPI"
+          }
+        ]
+      ]
+    },
+    {
+      "n": 3,
+      "rows": [
+        [
+          {
+            "badge": "IO",
+            "cat": "GPIO"
+          },
+          {
+            "label": "PB14",
+            "cat": "GPIO"
+          },
+          {
+            "label": "SPI2_MISO",
+            "cat": "SPI"
+          }
+        ]
+      ]
+    },
+    {
+      "n": 4,
+      "rows": [
+        [
+          {
+            "badge": "IO",
+            "cat": "GPIO"
+          },
+          {
+            "label": "PB15",
+            "cat": "GPIO"
+          },
+          {
+            "label": "SPI2_MOSI",
+            "cat": "SPI"
+          }
+        ]
+      ]
+    },
+    {
+      "n": 5,
+      "rows": [
+        [
+          {
+            "badge": "IO",
+            "cat": "GPIO"
+          },
+          {
+            "label": "PA8",
+            "cat": "GPIO"
+          },
+          {
+            "label": "USART1_CK",
+            "cat": "USART"
+          },
+          {
+            "label": "MCO",
+            "cat": "System"
+          }
+        ]
+      ]
+    },
+    {
+      "n": 6,
+      "rows": [
+        [
+          {
+            "badge": "IO",
+            "cat": "GPIO"
+          },
+          {
+            "label": "PA9",
+            "cat": "GPIO"
+          },
+          {
+            "label": "USART1_TX",
+            "cat": "USART"
+          }
+        ]
+      ]
+    },
+    {
+      "n": 7,
+      "rows": [
+        [
+          {
+            "badge": "IO",
+            "cat": "GPIO"
+          },
+          {
+            "label": "PA10",
+            "cat": "GPIO"
+          },
+          {
+            "label": "USART1_RX",
+            "cat": "USART"
+          }
+        ]
+      ]
+    },
+    {
+      "n": 8,
+      "rows": [
+        [
+          {
+            "badge": "IO",
+            "cat": "GPIO"
+          },
+          {
+            "label": "PA11",
+            "cat": "GPIO"
+          },
+          {
+            "label": "USART1_CTS",
+            "cat": "USART"
+          },
+          {
+            "label": "CAN_RX",
+            "cat": "CAN"
+          },
+          {
+            "comment": "USB D- (board connector)"
+          }
+        ]
+      ]
+    },
+    {
+      "n": 9,
+      "rows": [
+        [
+          {
+            "badge": "IO",
+            "cat": "GPIO"
+          },
+          {
+            "label": "PA12",
+            "cat": "GPIO"
+          },
+          {
+            "label": "USART1_RTS",
+            "cat": "USART"
+          },
+          {
+            "label": "CAN_TX",
+            "cat": "CAN"
+          },
+          {
+            "comment": "USB D+ (board connector)"
+          }
+        ]
+      ]
+    },
+    {
+      "n": 10,
+      "rows": [
+        [
+          {
+            "badge": "IO",
+            "cat": "GPIO"
+          },
+          {
+            "label": "PA15",
+            "cat": "GPIO"
+          },
+          {
+            "comment": "JTDI at reset"
+          }
+        ]
+      ]
+    },
+    {
+      "n": 11,
+      "rows": [
+        [
+          {
+            "badge": "IO",
+            "cat": "GPIO"
+          },
+          {
+            "label": "PB3",
+            "cat": "GPIO"
+          },
+          {
+            "comment": "JTDO at reset"
+          }
+        ]
+      ]
+    },
+    {
+      "n": 12,
+      "rows": [
+        [
+          {
+            "badge": "IO",
+            "cat": "GPIO"
+          },
+          {
+            "label": "PB4",
+            "cat": "GPIO"
+          },
+          {
+            "comment": "NJTRST at reset"
+          }
+        ]
+      ]
+    },
+    {
+      "n": 13,
+      "rows": [
+        [
+          {
+            "badge": "IO",
+            "cat": "GPIO"
+          },
+          {
+            "label": "PB5",
+            "cat": "GPIO"
+          },
+          {
+            "label": "I2C1_SMBA",
+            "cat": "I2C"
+          }
+        ]
+      ]
+    },
+    {
+      "n": 14,
+      "rows": [
+        [
+          {
+            "badge": "IO",
+            "cat": "GPIO"
+          },
+          {
+            "label": "PB6",
+            "cat": "GPIO"
+          },
+          {
+            "label": "I2C1_SCL",
+            "cat": "I2C"
+          }
+        ]
+      ]
+    },
+    {
+      "n": 15,
+      "rows": [
+        [
+          {
+            "badge": "IO",
+            "cat": "GPIO"
+          },
+          {
+            "label": "PB7",
+            "cat": "GPIO"
+          },
+          {
+            "label": "I2C1_SDA",
+            "cat": "I2C"
+          }
+        ]
+      ]
+    },
+    {
+      "n": 16,
+      "rows": [
+        [
+          {
+            "badge": "IO",
+            "cat": "GPIO"
+          },
+          {
+            "label": "PB8",
+            "cat": "GPIO"
+          },
+          {
+            "label": "CAN_RX",
+            "cat": "CAN"
+          },
+          {
+            "comment": "I2C1_SCL on remap"
+          }
+        ]
+      ]
+    },
+    {
+      "n": 17,
+      "rows": [
+        [
+          {
+            "badge": "IO",
+            "cat": "GPIO"
+          },
+          {
+            "label": "PB9",
+            "cat": "GPIO"
+          },
+          {
+            "label": "CAN_TX",
+            "cat": "CAN"
+          },
+          {
+            "comment": "I2C1_SDA on remap"
+          }
+        ]
+      ]
+    },
+    {
+      "n": 18,
+      "rows": [
+        [
+          {
+            "badge": "P",
+            "cat": "Power"
+          },
+          {
+            "label": "5V",
+            "cat": "Power"
+          },
+          {
+            "comment": "USB VBUS"
+          }
+        ]
+      ]
+    },
+    {
+      "n": 19,
+      "rows": [
+        [
+          {
+            "badge": "G",
+            "cat": "Ground"
+          },
+          {
+            "label": "GND",
+            "cat": "Ground"
+          }
+        ]
+      ]
+    },
+    {
+      "n": 20,
+      "rows": [
+        [
+          {
+            "badge": "P",
+            "cat": "Power"
+          },
+          {
+            "label": "3.3V",
+            "cat": "Power"
+          }
+        ]
+      ]
+    },
+    {
+      "n": 21,
+      "rows": [
+        [
+          {
+            "badge": "G",
+            "cat": "Ground"
+          },
+          {
+            "label": "GND",
+            "cat": "Ground"
+          },
+          {
+            "comment": "Some board models fit 5V here"
+          }
+        ]
+      ]
+    },
+    {
+      "n": 22,
+      "rows": [
+        [
+          {
+            "badge": "G",
+            "cat": "Ground"
+          },
+          {
+            "label": "GND",
+            "cat": "Ground"
+          }
+        ]
+      ]
+    },
+    {
+      "n": 23,
+      "rows": [
+        [
+          {
+            "badge": "P",
+            "cat": "Power"
+          },
+          {
+            "label": "3.3V",
+            "cat": "Power"
+          }
+        ]
+      ]
+    },
+    {
+      "n": 24,
+      "rows": [
+        [
+          {
+            "label": "NRST",
+            "cat": "Reset"
+          }
+        ]
+      ]
+    },
+    {
+      "n": 25,
+      "rows": [
+        [
+          {
+            "badge": "IO",
+            "cat": "GPIO"
+          },
+          {
+            "label": "PB11",
+            "cat": "GPIO"
+          },
+          {
+            "label": "I2C2_SDA",
+            "cat": "I2C"
+          },
+          {
+            "label": "USART3_RX",
+            "cat": "USART"
+          }
+        ]
+      ]
+    },
+    {
+      "n": 26,
+      "rows": [
+        [
+          {
+            "badge": "IO",
+            "cat": "GPIO"
+          },
+          {
+            "label": "PB10",
+            "cat": "GPIO"
+          },
+          {
+            "label": "I2C2_SCL",
+            "cat": "I2C"
+          },
+          {
+            "label": "USART3_TX",
+            "cat": "USART"
+          }
+        ]
+      ]
+    },
+    {
+      "n": 27,
+      "rows": [
+        [
+          {
+            "badge": "A",
+            "cat": "ADC"
+          },
+          {
+            "badge": "IO",
+            "cat": "GPIO"
+          },
+          {
+            "label": "PB1",
+            "cat": "GPIO"
+          },
+          {
+            "label": "ADC12_IN9",
+            "cat": "ADC"
+          }
+        ]
+      ]
+    },
+    {
+      "n": 28,
+      "rows": [
+        [
+          {
+            "badge": "A",
+            "cat": "ADC"
+          },
+          {
+            "badge": "IO",
+            "cat": "GPIO"
+          },
+          {
+            "label": "PB0",
+            "cat": "GPIO"
+          },
+          {
+            "label": "ADC12_IN8",
+            "cat": "ADC"
+          }
+        ]
+      ]
+    },
+    {
+      "n": 29,
+      "rows": [
+        [
+          {
+            "badge": "A",
+            "cat": "ADC"
+          },
+          {
+            "badge": "IO",
+            "cat": "GPIO"
+          },
+          {
+            "label": "PA7",
+            "cat": "GPIO"
+          },
+          {
+            "label": "ADC12_IN7",
+            "cat": "ADC"
+          },
+          {
+            "label": "SPI1_MOSI",
+            "cat": "SPI"
+          }
+        ]
+      ]
+    },
+    {
+      "n": 30,
+      "rows": [
+        [
+          {
+            "badge": "A",
+            "cat": "ADC"
+          },
+          {
+            "badge": "IO",
+            "cat": "GPIO"
+          },
+          {
+            "label": "PA6",
+            "cat": "GPIO"
+          },
+          {
+            "label": "ADC12_IN6",
+            "cat": "ADC"
+          },
+          {
+            "label": "SPI1_MISO",
+            "cat": "SPI"
+          }
+        ]
+      ]
+    },
+    {
+      "n": 31,
+      "rows": [
+        [
+          {
+            "badge": "A",
+            "cat": "ADC"
+          },
+          {
+            "badge": "IO",
+            "cat": "GPIO"
+          },
+          {
+            "label": "PA5",
+            "cat": "GPIO"
+          },
+          {
+            "label": "ADC12_IN5",
+            "cat": "ADC"
+          },
+          {
+            "label": "SPI1_SCK",
+            "cat": "SPI"
+          }
+        ]
+      ]
+    },
+    {
+      "n": 32,
+      "rows": [
+        [
+          {
+            "badge": "A",
+            "cat": "ADC"
+          },
+          {
+            "badge": "IO",
+            "cat": "GPIO"
+          },
+          {
+            "label": "PA4",
+            "cat": "GPIO"
+          },
+          {
+            "label": "ADC12_IN4",
+            "cat": "ADC"
+          },
+          {
+            "label": "SPI1_NSS",
+            "cat": "SPI"
+          }
+        ]
+      ]
+    },
+    {
+      "n": 33,
+      "rows": [
+        [
+          {
+            "badge": "A",
+            "cat": "ADC"
+          },
+          {
+            "badge": "IO",
+            "cat": "GPIO"
+          },
+          {
+            "label": "PA3",
+            "cat": "GPIO"
+          },
+          {
+            "label": "ADC12_IN3",
+            "cat": "ADC"
+          },
+          {
+            "label": "USART2_RX",
+            "cat": "USART"
+          }
+        ]
+      ]
+    },
+    {
+      "n": 34,
+      "rows": [
+        [
+          {
+            "badge": "A",
+            "cat": "ADC"
+          },
+          {
+            "badge": "IO",
+            "cat": "GPIO"
+          },
+          {
+            "label": "PA2",
+            "cat": "GPIO"
+          },
+          {
+            "label": "ADC12_IN2",
+            "cat": "ADC"
+          },
+          {
+            "label": "USART2_TX",
+            "cat": "USART"
+          }
+        ]
+      ]
+    },
+    {
+      "n": 35,
+      "rows": [
+        [
+          {
+            "badge": "A",
+            "cat": "ADC"
+          },
+          {
+            "badge": "IO",
+            "cat": "GPIO"
+          },
+          {
+            "label": "PA1",
+            "cat": "GPIO"
+          },
+          {
+            "label": "ADC12_IN1",
+            "cat": "ADC"
+          },
+          {
+            "label": "USART2_RTS",
+            "cat": "USART"
+          }
+        ]
+      ]
+    },
+    {
+      "n": 36,
+      "rows": [
+        [
+          {
+            "badge": "A",
+            "cat": "ADC"
+          },
+          {
+            "badge": "IO",
+            "cat": "GPIO"
+          },
+          {
+            "label": "PA0",
+            "cat": "GPIO"
+          },
+          {
+            "label": "ADC12_IN0",
+            "cat": "ADC"
+          },
+          {
+            "label": "USART2_CTS",
+            "cat": "USART"
+          },
+          {
+            "label": "WKUP",
+            "cat": "System"
+          }
+        ]
+      ]
+    },
+    {
+      "n": 37,
+      "rows": [
+        [
+          {
+            "badge": "IO",
+            "cat": "GPIO"
+          },
+          {
+            "label": "PC15",
+            "cat": "GPIO"
+          },
+          {
+            "comment": "OSC32_OUT — low-drive pin"
+          }
+        ]
+      ]
+    },
+    {
+      "n": 38,
+      "rows": [
+        [
+          {
+            "badge": "IO",
+            "cat": "GPIO"
+          },
+          {
+            "label": "PC14",
+            "cat": "GPIO"
+          },
+          {
+            "comment": "OSC32_IN — low-drive pin"
+          }
+        ]
+      ]
+    },
+    {
+      "n": 39,
+      "rows": [
+        [
+          {
+            "badge": "IO",
+            "cat": "GPIO"
+          },
+          {
+            "label": "PC13",
+            "cat": "GPIO"
+          },
+          {
+            "comment": "On-board user LED (lights when low)"
+          }
+        ]
+      ]
+    },
+    {
+      "n": 40,
+      "rows": [
+        [
+          {
+            "badge": "P",
+            "cat": "Power"
+          },
+          {
+            "label": "VBAT",
+            "cat": "Power"
+          },
+          {
+            "comment": "Backup-domain supply"
+          }
+        ]
+      ]
+    }
+  ]
+}
