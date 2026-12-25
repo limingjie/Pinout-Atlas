@@ -748,6 +748,17 @@
     "spec": "32-bit RISC-V / 64kB Flash / 20kB SRAM / USB FS / USB PD / OpAmp / Comparator / CAN / 1.8-3.6V"
   },
   {
+    "part": "CH32L103K8U6",
+    "pkg": "QFN-32-4x4",
+    "layer": "Community",
+    "vendor": "wch",
+    "family": "ch32l103",
+    "category": "mcu",
+    "url": "library/mcu/ch32l103/CH32L103K8U6--QFN-32-4x4.json",
+    "page": "part/CH32L103K8U6/",
+    "spec": "RISC-V 96MHz / 64kB Flash / 20kB RAM\n31 GPIO / USB / USB PD / CAN / ADC / 1.8-3.6V"
+  },
+  {
     "part": "CH32V002F4P6",
     "pkg": "TSSOP-20",
     "layer": "Community",
@@ -814,6 +825,28 @@
     "spec": "32-bit RISC-V 48MHz / 62kB Flash / 8kB SRAM / 12-Bit ADC / OpAmp / 2× USART / I²C / SPI / 2.0-5.5V"
   },
   {
+    "part": "CH32V006K8U6",
+    "pkg": "QFN-32-4x4",
+    "layer": "Community",
+    "vendor": "wch",
+    "family": "ch32v006",
+    "category": "mcu",
+    "url": "library/mcu/ch32v006/CH32V006K8U6--QFN-32-4x4.json",
+    "page": "part/CH32V006K8U6/",
+    "spec": "RISC-V 48MHz / 62kB Flash / 8kB RAM\n31 GPIO / ADC / OPA / USART / I2C / SPI / 2.0-5.5V"
+  },
+  {
+    "part": "CH32V007K8U6",
+    "pkg": "QFN-32-4x4",
+    "layer": "Community",
+    "vendor": "wch",
+    "family": "ch32v007",
+    "category": "mcu",
+    "url": "library/mcu/ch32v007/CH32V007K8U6--QFN-32-4x4.json",
+    "page": "part/CH32V007K8U6/",
+    "spec": "RISC-V 48MHz / 62kB Flash / 8kB RAM\n31 GPIO / ADC / OPA / CMP / USART / I2C / SPI / 2.5-5V"
+  },
+  {
     "part": "CH32V103C8T6",
     "pkg": "LQFP-48",
     "layer": "Community",
@@ -834,6 +867,17 @@
     "url": "library/mcu/ch32v203/CH32V203C8T6--LQFP-48.json",
     "page": "part/CH32V203C8T6/",
     "spec": "RISC-V QingKe V4B 144MHz / 64kB Flash / 20kB SRAM / 2.4-3.6V"
+  },
+  {
+    "part": "CH32V203K8U7",
+    "pkg": "QFN-32-4x4",
+    "layer": "Community",
+    "vendor": "wch",
+    "family": "ch32v203",
+    "category": "mcu",
+    "url": "library/mcu/ch32v203/CH32V203K8U7--QFN-32-4x4.json",
+    "page": "part/CH32V203K8U7/",
+    "spec": "RISC-V QingKe V4B 144MHz / 64kB Flash / 20kB SRAM / 2.4-3.6V\nUSB FS x2 / CAN / OpAmp / 12-Bit ADC / 4x USART / 2x I2C / SPI"
   },
   {
     "part": "CH32V208GBU6",
@@ -944,6 +988,17 @@
     "url": "library/mcu/ch57x/CH573F--QFN-28.json",
     "page": "part/CH573F/",
     "spec": "32-bit RISC-V / BLE 5.1 / USB FS / ADC / UART / SPI / PWM / 1.7-3.6V"
+  },
+  {
+    "part": "CH573X",
+    "pkg": "QFN-32-4x4",
+    "layer": "Community",
+    "vendor": "wch",
+    "family": "ch57x",
+    "category": "mcu",
+    "url": "library/mcu/ch57x/CH573X--QFN-32-4x4.json",
+    "page": "part/CH573X/",
+    "spec": "RISC-V 60MHz / 448kB Flash / 18kB RAM\n22 GPIO / BLE / USB / ADC / UART / SPI / 1.7-3.6V"
   },
   {
     "part": "CH582F",
