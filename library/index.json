@@ -341,6 +341,17 @@
     "spec": "Fixed 5V\n1.5A linear regulator / Tab = GND"
   },
   {
+    "part": "7905",
+    "pkg": "TO-220-3",
+    "layer": "Community",
+    "vendor": "generic",
+    "family": "regulator",
+    "category": "power",
+    "url": "library/power/regulator/7905--TO-220-3.json",
+    "page": "part/7905/",
+    "spec": "Fixed -5V\n1.5A linear regulator / Tab = INPUT"
+  },
+  {
     "part": "8080",
     "pkg": "DIP-40",
     "layer": "Community",
@@ -1461,6 +1472,17 @@
     "url": "library/analog/opamp/LM324--DIP-14.json",
     "page": "part/LM324/",
     "spec": "Quad operational amplifier / 3-32V / DIP-14"
+  },
+  {
+    "part": "LM337",
+    "pkg": "TO-220-3",
+    "layer": "Community",
+    "vendor": "generic",
+    "family": "regulator",
+    "category": "power",
+    "url": "library/power/regulator/LM337--TO-220-3.json",
+    "page": "part/LM337/",
+    "spec": "Adjustable -1.2 to -37V\n1.5A linear regulator / Tab = INPUT"
   },
   {
     "part": "LM339",
