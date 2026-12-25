@@ -11,7 +11,7 @@
     "vendor": "wch"
   },
   "part": "CH592F",
-  "subtitle": "",
+  "subtitle": "32-Bit RISC-V BLE Microcontroller",
   "pkg": "QFN-28",
   "pkgCustom": null,
   "marking": [

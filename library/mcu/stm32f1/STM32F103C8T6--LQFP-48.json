@@ -11,7 +11,7 @@
     "vendor": "st"
   },
   "part": "STM32F103C8T6",
-  "subtitle": "",
+  "subtitle": "ARM Cortex-M3 Microcontroller",
   "pkg": "LQFP-48",
   "pkgCustom": null,
   "marking": [
