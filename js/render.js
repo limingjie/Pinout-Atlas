@@ -1445,6 +1445,53 @@ export function renderSVG(state, opts = {}) {
   let bodyCxShift = 0; // black-body centre offset
   // from the chart centre, set by the tab-body correction below
   // (the silk text recentres on the BLACK body, not the silhouette).
+  // A tab package's catalogue body length INCLUDES the tab
+  // (TO-220-3 body "15.0 x 10.2" = 9.0 plastic + 6.0 tab — the
+  // footprint splits it exactly that way: black rect bh - tabPx).
+  // Sizing the chart's black body from the full 15.0 and then
+  // bolting the tab plate on counts the tab twice (black 15.0 +
+  // plate 6.0 = 21.0 mm of silhouette for a 15.0 mm part —
+  // Mingjie: "looks like body + tab x 2"). THE BODY RULE, one
+  // construction for every pose: the black body is the catalogue
+  // length MINUS the tab length on whichever side the tab pin
+  // sits alone, and the plate (drawPin on L/R bands, drawBandTB
+  // on T/B bands) fills exactly the strip the body gave up, so
+  // black + plate = the catalogue length at 0/90/180/270 alike.
+  // The shrink runs at the two points where a pose's body
+  // extents are final: in the two-band block below for the
+  // classic path, and inside the bands4 block (after the
+  // half-turn width is set, before the T/B shifts anchor on
+  // pkgTop/pkgBot) for the banded paths. rebase: the band
+  // anchors (bandEndL / badge0 / fn0) are declared between the
+  // two sites — the classic site runs before them (they
+  // initialise from the shrunk pkgX), the banded site must
+  // re-derive them after shrinking.
+  const applyTabBody = rebase => {
+    if (!useRatio || isImg || quadDiamond) return;
+    if (!(pkg.tabW && pkg.tabL && pkg.tabHole)) return;
+    const tabLenU = pkg.tabL * gapK;
+    const isTab = p => p && p.n === pkg.pins;
+    if (!flatOdd) {
+      const side = right.length === 1 && isTab(right[0]) ? "R"
+        : left.length === 1 && isTab(left[0]) ? "L" : null;
+      if (!side) return;
+      if (side === "L") pkgX += tabLenU;
+      pkgW -= tabLenU;
+      bodyCxShift = (side === "R" ? -tabLenU : tabLenU) / 2;
+      if (rebase) {
+        bandEndL = pkgX - stubW;
+        badge0 = bandEndL - BADGE_R - GAP;
+        fn0 = badgeReserve
+          ? badge0 - (badgeReserve - 1) * BP - BADGE_R - GAP - CHIP_W
+          : bandEndL - GAP - CHIP_W;
+      }
+    } else {
+      const side = bands4?.top.length === 1 && isTab(bands4.top[0]) ? "T"
+        : bands4?.bottom.length === 1 && isTab(bands4.bottom[0]) ? "B" : null;
+      if (!side) return;
+      if (side === "T") pkgTop += tabLenU; else pkgBot -= tabLenU;
+    }
+  };
   if (useRatio && !bands4 && !isImg) {
     const shiftPinout = d => {
       gridTop += d; bodyBottom += d;
@@ -1470,26 +1517,11 @@ export function renderSVG(state, opts = {}) {
     } else {
       pkgW = _bw * gapK;
       pkgX = W / 2 - pkgW / 2;
-      // A tab package's catalogue body length INCLUDES the tab
-      // (TO-220-3 body "15.0 x 10.2" = 9.0 plastic + 6.0 tab —
-      // the footprint splits it exactly that way: black rect
-      // bh - tabPx). Sizing the chart's black body from the full
-      // 15.0 and then bolting the tab plate on would count the
-      // tab twice (black 15.0 + plate 6.0 = 21.0 mm of silhouette
-      // for a 15.0 mm part — Mingjie: "looks like body + tab x 2").
-      // Shrink the black body by the tab's length on the tab side:
-      // the pin-side edge (pkgX for an R tab) does not move, so
-      // pins 1-3 are untouched; the plate re-attaches at the body's
-      // new edge and body + plate total 15.0 again.
-      const tabSideLR = pkg.tabW && pkg.tabL && pkg.tabHole && ORIENT.k % 2 === 0
-        ? (right.length === 1 && right[0].n === pkg.pins ? "R"
-          : left.length === 1 && left[0].n === pkg.pins ? "L" : null) : null;
-      if (tabSideLR) {
-        const tabLenU = pkg.tabL * gapK;
-        if (tabSideLR === "L") pkgX += tabLenU;
-        pkgW -= tabLenU;
-        bodyCxShift = (tabSideLR === "R" ? -tabLenU : tabLenU) / 2;
-      }
+      // The tab-body shrink (applyTabBody above): on this
+      // classic path the pin-side edge does not move, so pins
+      // 1-3 are untouched; the plate re-attaches at the body's
+      // new edge and body + plate total the catalogue length.
+      applyTabBody(false);
       const dy = (_bl * gapK - (pkgBot - pkgTop)) / 2;
       if (dy > 0) {
         shiftPinout(dy);
@@ -1714,6 +1746,13 @@ export function renderSVG(state, opts = {}) {
           : bandEndL - GAP - CHIP_W;
       }
     }
+    // The tab-body shrink (applyTabBody above): the banded
+    // poses finalise their body extents in this block — the
+    // half-turn width just above for the L/R poses (270°), the
+    // transposed pkgTop/pkgBot for the T/B poses (0°/180°) — so
+    // the shrink runs here too, before the T/B band shifts
+    // below anchor on pkgTop/pkgBot.
+    applyTabBody(true);
     // Diamond containment FIRST (quad parts): when the L/R stacks
     // hold one edge each, the band box can come out shorter than
     // the diamond. Shift the whole pinout down by the growth, then
@@ -2388,20 +2427,35 @@ export function renderSVG(state, opts = {}) {
       }
     }
   }
-  // Footprint placement (Mingjie, 2026-12-25): the footprint area
-  // in the chart has ONE centre — put the black body's centre ON
-  // that mark. No intermediate reference box and no outline centre
-  // in the definition: the group shifts by exactly the vector from
-  // the body rect's centre (box.bd — the rect footprintGroup
-  // itself draws, tab excluded) to the footprint area's centre
-  // (footX + footW/2, footY + footerH/2). Data-driven from the
-  // footprint's own geometry; no package-type check. A package
-  // whose body centre already sits on the mark gets a zero shift
-  // and does not move.
+  // Footprint placement (Mingjie, 2026-12-25, REVISED later the
+  // same day): the footprint DRAWING BOX is centred vertically in
+  // the footer area — the whole footprint as drawn (body, leads,
+  // tab plate, dimension lines and labels) sits on the area's
+  // centre mark, and the black body falls where its geometry puts
+  // it inside the box. This replaces the body-centred rule shipped
+  // with the TO completion earlier the same day: measured on the
+  // TO-220 pair, body-centring left the drawing box 50.71 units
+  // below the mark (the tab plate extends the drawing on one
+  // side — the leads protrude 13.8 mm against the tab's 6.0, and
+  // half that difference is the offset; no placement centres
+  // both), and Mingjie ruled for the box: "switch the footer to
+  // drawing-box-centred". The vertical rule below is that plain
+  // box centring for every part WITHOUT a Pin 0 bottom band —
+  // data-driven from the footprint's own geometry, no
+  // package-type check. Parts WITH a Pin 0 band (gndBottom) keep
+  // the body-centred dy: their footer position is governed by
+  // the EP clearance machinery above (footOffY), not this rule.
+  // The horizontal shift (footBodyDx) is unchanged: it centres
+  // the body rect within the box's own width, which is where the
+  // box's horizontal placement in the area already puts it for
+  // the symmetric footprints (measured 0.00 across the library's
+  // tab parts; the vertical axis was the one that disagreed).
   let footBodyDx = 0, footBodyDy = 0;
   if (showFoot && box.bd) {
     footBodyDx = (box.width / 2 - (box.bd.x + box.bd.w / 2)) * footK;
-    footBodyDy = footerH / 2 - footOffY - (box.bd.y + box.bd.h / 2) * footK;
+    footBodyDy = gndBottom
+      ? footerH / 2 - footOffY - (box.bd.y + box.bd.h / 2) * footK
+      : (footerH - footH) / 2 - footOffY;
   }
   const contentBottom = Math.max(pinoutBottom,
     showFoot ? footY + footOffY + footBodyDy + footH : 0,
@@ -2736,10 +2790,31 @@ export function renderSVG(state, opts = {}) {
     const parts = [], glyphs = [];
     for (const e of lay.entries) {
       const pin = e.pin, lines = e.lines;
+      // A package TAB pin alone on a T/B band (the transposed
+      // poses of a tab package — applyTabBody shrank the body by
+      // the tab's length on this side): the pin draws as the tab
+      // itself, exactly as drawPin's tabPlate does on the L/R
+      // bands — a plate at the tab's true proportions in the
+      // strip the body gave up, its hole a true cutout, the
+      // number on the solid strip between body edge and hole.
+      // The band strip for its row starts at the plate's outer
+      // edge instead of the stub slot. Local frame: x is the
+      // outward distance from the body edge (negated on the
+      // bottom band, like every x here), y runs along the band.
+      const tabTB = flatOdd && pinShown && tbLeaded && !bandOverride
+        && pkg.tabW && pkg.tabL && pkg.tabHole
+        && pin.n === pkg.pins && band.length === 1 ? (() => {
+          const w = pkg.tabL * gapK, h = pkg.tabW * gapK,
+                r = pkg.tabHole * gapK / 2,
+                q = (pkg.tabHoleQ != null ? pkg.tabHoleQ : pkg.tabL / 2) * gapK;
+          return { w, h, r, q };
+        })() : null;
+      const stripX = tabTB ? (sgn < 0 ? -lay.ext : tabTB.w) : (sgn < 0 ? -lay.ext : tbStubW);
+      const stripW = Math.max(0, lay.ext - (tabTB ? tabTB.w : tbStubW));
       lines.forEach((ln, li) => {
         const fill = lines.length > 1 && li % 2 === 0 ? THEME.bandAlt : THEME.band;
         if (state.showPinBands !== false)
-          parts.push(`<rect x="${(sgn < 0 ? -lay.ext : tbStubW).toFixed(0)}" y="${(e.top + 8 + li * LINE_H).toFixed(0)}" width="${(lay.ext - tbStubW).toFixed(0)}" height="${LINE_H}" fill="${fill}"${THEME.bandStroke ? ` stroke="${THEME.bandStroke}" stroke-width="2"` : ""}/>`);
+          parts.push(`<rect x="${stripX.toFixed(0)}" y="${(e.top + 8 + li * LINE_H).toFixed(0)}" width="${stripW.toFixed(0)}" height="${LINE_H}" fill="${fill}"${THEME.bandStroke ? ` stroke="${THEME.bandStroke}" stroke-width="2"` : ""}/>`);
         const cy = e.top + 8 + li * LINE_H + LINE_H / 2;
         ln.badges.forEach((b, j) => { if (b.badgeSpacer) return;
           parts.push(badge(badgeCx(j), cy, b)); });
@@ -2799,7 +2874,24 @@ export function renderSVG(state, opts = {}) {
         // parts, above the body like every pin number. Hidden:
         // no lead at all (the no-number-no-lead ruling) — no
         // stub, no glyph, the slot already collapsed to 14.
-        if (pinShown) {
+        if (pinShown && tabTB) {
+          // The tab plate replaces the stub — plate outline +
+          // hole as one evenodd path (true cutout, as in the
+          // footprint and on the L/R bands), number on the solid
+          // strip between the body edge and the hole. The plate
+          // collects in pinStubs in this band's own group
+          // transform, like the stub below.
+          const x0 = sgn < 0 ? -tabTB.w : 0,
+                holeX = sgn * (tabTB.w - tabTB.q),
+                y0 = e.lead - tabTB.h / 2, r = tabTB.r;
+          pinStubs.push(`<g transform="translate(${ox} ${edgeY}) rotate(-90)"><path d="M ${x0.toFixed(1)} ${y0.toFixed(1)} h ${tabTB.w.toFixed(1)} v ${tabTB.h.toFixed(1)} h ${(-tabTB.w).toFixed(1)} Z ` +
+            `M ${(holeX - r).toFixed(1)} ${e.lead.toFixed(1)} a ${r.toFixed(1)} ${r.toFixed(1)} 0 1 0 ${(2 * r).toFixed(1)} 0 a ${r.toFixed(1)} ${r.toFixed(1)} 0 1 0 ${(-2 * r).toFixed(1)} 0" ` +
+            `fill-rule="evenodd" fill="${THEME.lead || leadFill(state)}"/></g>`);
+          if (lbl) {
+            const ncx = sgn * (tabTB.w - tabTB.q - r) / 2;
+            parts.push(`<text x="${ncx.toFixed(1)}" y="${(e.lead + labelFs(lbl, 30) * .36).toFixed(1)}" text-anchor="middle" font-family="${FONT}" font-size="${labelFs(lbl, 30)}" fill="#111" transform="rotate(90 ${ncx.toFixed(1)} ${e.lead})">${esc(lbl)}</text>`);
+          }
+        } else if (pinShown) {
           const lx = sgn < 0 ? -tbStubW : 0;
           pinStubs.push(`<g transform="translate(${ox} ${edgeY}) rotate(-90)"><rect x="${lx}" y="${(e.lead - 20).toFixed(1)}" width="${tbStubW}" height="40" fill="${THEME.lead || leadFill(state)}"/></g>`);
           if (lbl) {

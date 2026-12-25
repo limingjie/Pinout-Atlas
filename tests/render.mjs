@@ -4189,3 +4189,99 @@ await test("pin-1 dot: rule size + 2.4-radii corner at every orientation (DIP-14
     }
   }
 });
+
+await test("TO-220 chart body: black 9.0 + plate 6.0 = 15.0 at every orientation (2026-12-25)", () => {
+  // A tab package's catalogue body length INCLUDES the tab
+  // (TO-220-3 "15.0 x 10.2 mm" = 9.0 plastic + 6.0 tab plate; the
+  // footprint splits it exactly that way). The chart must draw the
+  // same split at 0/90/180/270. Before this fix only 90° was
+  // right: the tab-shrink ran only on the classic path, so 270°
+  // totalled 21.0 (black 15.0 + plate 6.0, the tab counted twice —
+  // Mingjie: the body "is only correct at 90 degrees... on other
+  // orientation, the body is significantly longer"), and 0°/180°
+  // drew no plate and no hole at all (the tab absorbed into the
+  // black rect, pin 4 a plain band pin). Geometry is read off the
+  // rendered SVG the same way the dot test reads the body: the
+  // body rect is the element immediately before the chart dimple,
+  // the plate is the evenodd (plate + hole cutout) path before it.
+  const DIMPLE = /<circle cx="([0-9.-]+)" cy="([0-9.-]+)" r="([0-9.-]+)" fill="url\(#dimpleG\)"/g;
+  const EVENODD = /<path d="M ([0-9.-]+) ([0-9.-]+) h ([0-9.-]+) v ([0-9.-]+) h ([0-9.-]+) Z[^"]*"[^>]*fill-rule="evenodd"/g;
+  const rectBefore = (svg, at) => {
+    const head = svg.slice(0, at);
+    const starts = [...head.matchAll(/<(rect|path|polygon)\s/g)].map(m => m.index);
+    const el = head.slice(starts[starts.length - 1]);
+    const tag = el.slice(0, el.indexOf(">") + 1);
+    const g = a => +tag.match(new RegExp(`${a}="([0-9.-]+)"`))[1];
+    return { w: g("width"), h: g("height") };
+  };
+  for (const name of ["7805", "LM317", "TIP41C", "IRF540N", "IRLZ44N"]) {
+    const base = byPart(name);
+    assert(base, `${name}: in the library`);
+    const pkg0 = pkgOf(canonicalizeState(structuredClone(base)));
+    const gapK = gapKFor(50, parseFloat(pkg0.pitch));
+    for (const step of [0, 1, 2, 3]) {
+      const cs = canonicalizeState(Object.assign(structuredClone(base), { orient: step }));
+      const o = orientOf(pkgOf(cs), cs);
+      const svg = renderSVG(cs, { view: "full" });
+      const dims = [...svg.matchAll(DIMPLE)];
+      const body = rectBefore(svg, dims[0].index);
+      const plates = [...svg.matchAll(EVENODD)].filter(m => m.index < dims[0].index);
+      assert(plates.length >= 1, `${name} step ${step} (${o.deg}°): tab plate with hole drawn`);
+      const plateLong = +plates[plates.length - 1][3] / gapK;
+      const tabAxisX = o.k % 2 === 0;
+      const blackLong = (tabAxisX ? body.w : body.h) / gapK;
+      const blackCross = (tabAxisX ? body.h : body.w) / gapK;
+      const nearMm = (got, want, what) =>
+        assert(Math.abs(got - want) < 0.06, `${name} step ${step} (${o.deg}°): ${what} ${got.toFixed(2)} mm, want ${want}`);
+      nearMm(blackLong, 9.0, "black body length");
+      nearMm(blackCross, 10.2, "black body width");
+      nearMm(plateLong, 6.0, "tab plate length");
+      nearMm(blackLong + plateLong, 15.0, "black + plate total");
+    }
+  }
+});
+
+await test("footer placement: drawing box centred; TO-220 body off the mark by the tab geometry (2026-12-25)", () => {
+  // Mingjie 2026-12-25: "Ship the TO-220 body fix AND switch the
+  // footer to drawing-box-centred" — the footer centres the whole
+  // footprint DRAWING (body, leads, tab plate, dimension lines and
+  // labels) in the footer area, REVERSING the body-centred
+  // placement shipped with the TO completion earlier the same
+  // day. For the TO-220 pair the two centres differ by a fixed
+  // fact of the silhouette (leads protrude 13.8 mm, the tab
+  // 6.0 mm; half the difference is 3.90 mm = 50.74 units at the
+  // footer's scale): box ON the mark and body at -50.74 is the
+  // INTENDED geometry now — pinned here so it is not "fixed"
+  // back. Offsets are measured off the rendered SVG (the
+  // footprint group's translate, against data-foot-y/footer-h),
+  // the explainer's method (pa-ep17-explain).
+  const attr = (svg, k) => { const m = svg.match(new RegExp(`data-${k}="([\\d.-]+)"`)); return m ? +m[1] : null; };
+  const measure = name => {
+    const s = canonicalizeState(structuredClone(byPart(name)));
+    const svg = renderSVG(s);
+    const footY = attr(svg, "foot-y"), footerH = attr(svg, "footer-h"), fw = attr(svg, "foot-w");
+    const pkg = pkgOf(s), box = footprintBox(pkg, pkg.id || s.pkg, 0);
+    const footK = fw / box.width, footH = box.height * footK;
+    let ty = null;
+    for (const m of svg.matchAll(/<g transform="translate\((-?[\d.]+) (-?[\d.]+)\) scale\(([\d.]+)\)">/g))
+      if (Math.abs(+m[3] - footK) < 0.01) {
+        ty = +m[2];
+        const inner = svg.slice(m.index + m[0].length).match(/^<g transform="translate\(0 (-?[\d.]+)\)">/);
+        if (inner) ty += +inner[1] * footK;
+        break;
+      }
+    assert(ty != null, `${name}: footprint group found`);
+    const c = footY + footerH / 2;
+    return { box: ty + footH / 2 - c, body: ty + (box.bd.y + box.bd.h / 2) * footK - c };
+  };
+  for (const name of ["7805", "LM317"]) {
+    const m = measure(name);
+    assert(Math.abs(m.box) < 1, `${name}: drawing-box centre on the footer mark (got ${m.box.toFixed(2)})`);
+    assert(Math.abs(m.body + 50.74) < 2, `${name}: body centre at the intended -50.74 (got ${m.body.toFixed(2)})`);
+  }
+  // A vertically symmetric footprint (SOT-223) has both centres on
+  // the mark under either rule — the switch must not move it.
+  const sot = measure("AMS1117");
+  assert(Math.abs(sot.box) < 1 && Math.abs(sot.body) < 1,
+    `AMS1117: both centres on the mark (box ${sot.box.toFixed(2)}, body ${sot.body.toFixed(2)})`);
+});
