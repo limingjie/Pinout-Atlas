@@ -18,9 +18,9 @@ await test("library parts + generic example canonicalize and render both views",
 });
 
 await test("no-remap view hides dashed functions, full view shows them", () => {
-  const s = canonicalizeState(structuredClone(byPart("CH32V003J4M6")));
-  assert(renderSVG(s, { view: "full" }).includes("T2CH3_"));
-  assert(!renderSVG(s, { view: "no-remap" }).includes("T2CH3_"));
+  const s = canonicalizeState(structuredClone(byPart("CH592F")));
+  assert(renderSVG(s, { view: "full" }).includes("SCK0_"));
+  assert(!renderSVG(s, { view: "no-remap" }).includes("SCK0_"));
 });
 
 await test("chart is mirror-symmetric in width and centered title", () => {
@@ -1374,15 +1374,15 @@ await test("item C: gap unification — quad gaps work, per-side heights kill ph
   const qfn = () => { const s = canonicalizeState(structuredClone(byPart("CH592F"))); s.orient = 1; return s; };
   expectGap(qfn(), 2, [...seq(22, 28), ...seq(1, 7)], "QFN-28 left gap");
   expectGap(qfn(), 10, [...seq(21, 15), ...seq(14, 8)], "QFN-28 right gap");
-  // Quad: TQFP-32-5x5 (the Case 1 part/package): CH32 No Remapping
+  // Quad: TQFP-32-5x5 (the Case 1 part/package): CH32V003F4P6
   // pins on the catalogue TQFP-32; gap on pin 4 = editor gap after
   // pin 3, left sequence [25..32, 1..8].
   const tqfp = () => { const s = canonicalizeState({ ...structuredClone(
-    byPart("CH32V003F4P6 (No Remapping)")), pkg: "TQFP-32-5x5" }); s.orient = 1; return s; };
+    byPart("CH32V003F4P6")), pkg: "TQFP-32-5x5" }); s.orient = 1; return s; };
   expectGap(tqfp(), 4, [...seq(25, 32), ...seq(1, 8)], "TQFP-32 left gap (Case 1)");
   expectGap(tqfp(), 13, [...seq(24, 17), ...seq(16, 9)], "TQFP-32 right gap");
   const lqfp = () => { const s = canonicalizeState({ ...structuredClone(
-    byPart("CH32V003F4P6 (No Remapping)")), pkg: "LQFP-32" }); s.orient = 1; return s; };
+    byPart("CH32V003F4P6")), pkg: "LQFP-32" }); s.orient = 1; return s; };
   expectGap(lqfp(), 4, [...seq(25, 32), ...seq(1, 8)], "LQFP-32 left gap");
   // SOT built-in gaps still exact under the per-side stack
   for (const [id, mid, first] of [["SOT-23-3", 3, 1], ["SOT-89", 2, 1], ["SOT-223", 4, 1]]) {
@@ -1406,14 +1406,14 @@ await test("item C: gap unification — quad gaps work, per-side heights kill ph
     expectGap(st, 4, [5, 4], id + " right user gap");
     expectGap(st, 2, [1, 2, 3], id + " left user gap");
   }
-  // Case 2 as shipped: TSSOP-20 CH32V003F4P6, no gaps defined —
-  // left pitch follows each pin's OWN line count: pin 1 has 2
-  // lines (152), pins 2-5 one line (84), pin 6 two lines (152),
-  // and the old phantom spots (7->8, 9->10) are a plain 84.
+  // Case 2 as shipped: TSSOP-20 CH32V004F6P1, no gaps defined —
+  // left pitch follows each pin's OWN line count: pin 4 has 2
+  // lines (bonded PD7+PA4, 152), every other left pin one line
+  // (84), and the old phantom spots (7->8, 9->10) are a plain 84.
   const lm2 = leadMap(renderSVG(canonicalizeState(
-    structuredClone(byPart("CH32V003F4P6")))));
+    structuredClone(byPart("CH32V004F6P1")))));
   assert.deepEqual(seq(1, 9).map(n => lm2[n + 1] - lm2[n]),
-    [152, 84, 84, 84, 84, 152, 84, 84, 84],
+    [84, 84, 84, 152, 84, 84, 84, 84, 84],
     "Case 2: left pitch = own line counts, no phantom bands");
   // Image type regression check: gaps already worked; the unified
   // stack must keep Arduino's exact lead offsets.
@@ -3042,7 +3042,7 @@ await test("canvas composition: composed rows fit the crop in every combination 
   // the 2026-12-24 combination sweep found: fanned T/B bands on
   // image parts, one-sided collapse states, the flush header /
   // footer rows of the 1x8-header 74HC00 screenshots, and the
-  // long-name brand floor (CH32V003F4P6 (No Remapping)).
+  // long-name brand floor (CH32V003F4P6 (No Remapping), retired 2026-12-24).
   const TOL = 1.5;
   const attrsOf = tag => Object.fromEntries(
     [...tag.matchAll(/([\w-]+)="([^"]*)"/g)].map(m => [m[1], m[2]]));
@@ -3128,9 +3128,9 @@ await test("canvas composition: composed rows fit the crop in every combination 
   check(lib("STM32F103C8T6"), "STM32 default");
   const lm = lib("LM358"); lm.orient = 0; check(lm, "LM358 at 0 deg");
   // long-name brand floor
-  check(lib("CH32V003F4P6 (No Remapping)"), "F4P6 No Remapping default");
-  const f4 = lib("CH32V003F4P6 (No Remapping)"); f4.orient = 0;
-  check(f4, "F4P6 No Remapping at 0 deg");
+  check(lib("CH32V003F4P6"), "F4P6 default");
+  const f4 = lib("CH32V003F4P6"); f4.orient = 0;
+  check(f4, "F4P6 at 0 deg");
   // image parts: fanned T/B selections + one-sided L/R selections
   for (const name of ["Arduino Uno", "ESP32-WROOM-32", "Raspberry Pi Pico"])
     for (const sel of [["top"], ["bottom"], ["top", "bottom"], ["left"], ["right"]]) {
@@ -3432,8 +3432,8 @@ await test("bundle: Keep Ratio — true body geometry; OFF is the stack body; in
   assert.deepEqual(dipBody(renderSVG(dipOn)), [210, 324.09], "DIP-8 ON body 210 x 324");
   assert.deepEqual(dipBody(renderSVG(dipOff)), [208, 320], "DIP-8 OFF body 208 x 320");
   // Incapable parts render IDENTICALLY with the field on or off
-  // (coerced): F4P6 (multi-row) and Pico (Image), every step.
-  for (const part of ["CH32V003F4P6", "Raspberry Pi Pico"]) {
+  // (coerced): J4M6 (multi-row) and Pico (Image), every step.
+  for (const part of ["CH32V003J4M6", "Raspberry Pi Pico"]) {
     for (let k = 0; k < 8; k++) {
       const a = canonicalizeState({ ...structuredClone(byPart(part)), keepRatio: true });
       const b = canonicalizeState({ ...structuredClone(byPart(part)), keepRatio: false });
@@ -3817,7 +3817,7 @@ await test("band centring: bands extend only for symmetry, pinout centred when t
       const off = inkOffsetOf(renderSVG(s, { view: "full" }));
       const at = `${part.part} k${k} ${nums}`;
       assert(Math.abs(off) <= 5.5, `${at}: |offset| ${off.toFixed(1)} <= 5.5 (estimate tolerance)`);
-      if (part.part === "CH32V003F4P6" || part.part === "CH32V003J4M6") {
+      if (["CH32V003J4M6", "CH32V004F6P1", "CH32V005F6P6", "CH32V006F8P6", "CH32X033F8P6"].includes(part.part)) {
         if (k % 2 === 0) assert(off >= -5.5 && off <= -2.5, `${at}: residual pinned ~-4, got ${off.toFixed(1)}`);
         else assert(Math.abs(off) <= 1, `${at}: centred, got ${off.toFixed(1)}`);
       } else if (part.part === "ESP32-WROOM-32") {

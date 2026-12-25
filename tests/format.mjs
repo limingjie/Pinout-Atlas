@@ -946,9 +946,10 @@ await test("bundle: Keep Ratio — default on, coercion, JSON + codec slot 27, r
   assert.throws(() => unpack(damaged), /keep ratio/,
     "a damaged slot 27 value is rejected");
   // ratioCapable verdicts across the whole library, from DATA:
-  // exactly the two multi-row CH32V003 parts and the eleven Image
-  // parts (three boards + the eight USB connectors) are incapable;
-  // everything else is capable.
+  // exactly the multi-row parts (bonded-pad CH32V003J4M6,
+  // CH32V004F6P1, CH32V005F6P6, CH32V006F8P6, CH32X033F8P6) and
+  // the eleven Image parts (three boards + the eight USB
+  // connectors) are incapable; everything else is capable.
   const incapable = [];
   for (const part of CATALOGUE) {
     const st = canonicalizeState(structuredClone(part));
@@ -958,18 +959,19 @@ await test("bundle: Keep Ratio — default on, coercion, JSON + codec slot 27, r
       st.part + ": canonical keepRatio is the capability verdict");
   }
   assert.deepEqual(incapable.sort(), [
-    "Arduino Uno", "CH32V003F4P6", "CH32V003J4M6",
+    "Arduino Uno", "CH32V003J4M6", "CH32V004F6P1", "CH32V005F6P6",
+    "CH32V006F8P6", "CH32X033F8P6",
     "ESP32-WROOM-32", "USB Micro-B Receptacle (USB 2.0)",
     "USB Micro-B Receptacle (USB 3.0)", "USB Mini-B Receptacle (USB 2.0)",
     "Raspberry Pi Pico", "USB Type-A Receptacle (USB 2.0)",
     "USB Type-A Receptacle (USB 3.0)", "USB Type-B Receptacle (USB 2.0)",
     "USB Type-B Receptacle (USB 3.0)", "USB Type-C Receptacle (Full-Featured)"].sort(),
-    "incapable = the two multi-row parts + the eleven Image parts");
+    "incapable = the five multi-row parts + the eleven Image parts");
   // The verdict is data-driven, not a name list: the SAME part
   // with its multi-row pins flattened becomes capable, and a
   // capable part given a multi-row pin becomes incapable.
-  const f4 = canonicalizeState(structuredClone(byPart("CH32V003F4P6")));
-  assert.equal(ratioCapable(pkgOf(f4), f4.pins), false, "F4P6 multi-row data -> incapable");
+  const f4 = canonicalizeState(structuredClone(byPart("CH32V003J4M6")));
+  assert.equal(ratioCapable(pkgOf(f4), f4.pins), false, "J4M6 multi-row data -> incapable");
   const flat = f4.pins.map(p => ({ ...p, rows: [p.rows.flat()] }));
   assert.equal(ratioCapable(pkgOf(f4), flat), true, "flattened rows -> capable");
   const stmMulti = [...stm.pins, { n: 99, rows: [[{ label: "A", cat: "GPIO" }], [{ label: "B", cat: "GPIO" }]] }];
@@ -978,8 +980,8 @@ await test("bundle: Keep Ratio — default on, coercion, JSON + codec slot 27, r
   // Coercion: ON stored for an incapable part loads OFF, and an
   // incapable part's link carries no slot 27 (the value is
   // derivable at decode), so its tuple keeps its earlier length.
-  const f4on = canonicalizeState({ ...structuredClone(byPart("CH32V003F4P6")), keepRatio: true });
-  assert.equal(f4on.keepRatio, false, "ON for F4P6 coerces OFF at load");
+  const f4on = canonicalizeState({ ...structuredClone(byPart("CH32V003J4M6")), keepRatio: true });
+  assert.equal(f4on.keepRatio, false, "ON for J4M6 coerces OFF at load");
   assert.equal(pack(f4on)[27], undefined, "no slot 27 for an incapable part");
   assert.equal(unpack(pack(f4on)).keepRatio, false, "decode re-derives the coerced OFF");
   // Editor wiring: the Layout switch, its toggle-table entry and
