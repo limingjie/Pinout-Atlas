@@ -999,6 +999,48 @@ await test("bundle: family switch lands on the same pin count (2026-12-24)", () 
     "several share the count (DIP-24 / DIP-24N): first in list order wins");
 });
 
+await test("guard: TO and PLCC families offer no Custom… (interim, 2026-12-25)", () => {
+  // Mingjie's pick (2026-12-25): guard first — drop Custom… from
+  // the TO and PLCC families — then the proper fix (a). Neither
+  // type is in CUSTOM_PKG_TYPES and the syncCustomPkg shape map
+  // has no key for either, so a Custom picked under TO or PLCC
+  // silently seeded a SOIC; the picker no longer offers it.
+  const pkg = fs.readFileSync(new URL("../js/editor/package.js", import.meta.url), "utf8");
+  const m = pkg.match(/export const NO_CUSTOM_FAMILIES = (\[[^\]]*\]);/);
+  assert(m, "NO_CUSTOM_FAMILIES literal present in package.js");
+  const noCustom = JSON.parse(m[1]);
+  assert.deepEqual(noCustom, ["PLCC", "TO"],
+    "the guard set is exactly PLCC + TO — no other family loses Custom…");
+  const families = [...new Set(PACKAGES.map(p => p.type))];
+  for (const f of noCustom) {
+    assert(families.includes(f), f + " is a real catalogue family");
+    assert(!CUSTOM_PKG_TYPES.includes(f),
+      f + " has no custom type — the reason it is guarded");
+  }
+  for (const f of families)
+    if (!noCustom.includes(f))
+      assert(f === "DFN" || f === "LQFP" || f === "TQFP" ||
+        CUSTOM_PKG_TYPES.includes(f) || CUSTOM_PKG_TYPES.includes(
+          ({ MSOP: "SOIC", SSOP: "SOIC", TSSOP: "SOIC" })[f]),
+        f + " keeps Custom… through a real shape (alias or SOIC default)");
+  // The one IC-branch add is the guarded one; the Image and
+  // Connector branches keep their unconditional Custom… options.
+  assert(pkg.includes("if (!NO_CUSTOM_FAMILIES.includes(pkgFamily))\n" +
+    "    sel.add(new Option(\"Custom…\", \"Custom\"));"),
+    "the IC-branch Custom… add is gated on NO_CUSTOM_FAMILIES");
+  assert.equal((pkg.match(/sel\.add\(new Option\("Custom…", "Custom"\)\);/g) || []).length, 3,
+    "three Custom… adds in total: Image, Connector, and the guarded IC one");
+  // Catalogue presets in the guarded families are untouched.
+  assert.deepEqual(PACKAGES.filter(p => p.type === "TO").map(p => p.id),
+    ["TO-220-3", "TO-92-3"], "TO catalogue presets still listed");
+  assert.deepEqual(PACKAGES.filter(p => p.type === "PLCC").map(p => p.id),
+    ["PLCC-52"], "PLCC catalogue presets still listed");
+  // The codec vocabulary is NOT part of the guard: no type is
+  // added, removed or reordered (share-link indices never shift).
+  assert.deepEqual(CUSTOM_PKG_TYPES, ["SOIC", "DIP", "QFN", "SOT", "QFP", "HDR", "IMG"],
+    "CUSTOM_PKG_TYPES unchanged by the guard");
+});
+
 await test("bundle: header preset list — 24 sizes sorted by rows then pins (2026-12-24)", () => {
   // Mingjie 2026-12-24 (approved from the usb-headers proposal):
   // the Pin Header / Pin Socket Package select carries the full

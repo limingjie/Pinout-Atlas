@@ -204,6 +204,21 @@ const HDR_VARIANTS = [[1,2],[1,3],[1,4],[1,5],[1,6],[1,8],[1,10],[1,12],
   [1,16],[1,20],[1,40],[2,2],[2,3],[2,4],[2,5],[2,6],[2,7],[2,8],
   [2,10],[2,13],[2,17],[2,20],[2,25],[2,40]];
 export const HDR_VARIANT_KEYS = HDR_VARIANTS.map(([r, n]) => `${r}x${n}`);
+// Interim guard (2026-12-25, Mingjie's pick: guard first, the
+// proper fix after): the TO and PLCC families offer no Custom… —
+// neither type is in CUSTOM_PKG_TYPES (format.js) and the
+// syncCustomPkg shape map has no key for either, so a Custom
+// picked under TO or PLCC silently seeded a SOIC (plain two-band
+// chart, footprint body labelled SOIC). The picker does not offer
+// what the custom pipeline cannot express. Catalogue presets in
+// both families are untouched, and every other family keeps
+// Custom… exactly as before (DFN included: its customs take the
+// QFN shape deliberately). A Custom selection switched INTO one
+// of these families lands on the family's first preset — the
+// keep finds no Custom option — instead of converting to a fake
+// SOIC. Phase (a), admitting TO/PLCC as real custom types,
+// removes this guard.
+export const NO_CUSTOM_FAMILIES = ["PLCC", "TO"];
 export function fillPkgVariants(keep) {
   const sel = $("pkg");
   sel.innerHTML = "";
@@ -227,7 +242,8 @@ export function fillPkgVariants(keep) {
     .sort((x,y)=>x.id.localeCompare(y.id,undefined,{numeric:true}));
   for (const p of famPkgs)
     sel.add(new Option(`${p.id} (${p.pins} pins)`, p.id));
-  sel.add(new Option("Custom…", "Custom"));
+  if (!NO_CUSTOM_FAMILIES.includes(pkgFamily))
+    sel.add(new Option("Custom…", "Custom"));
   if (keep && [...sel.options].some(o => o.value === keep)) sel.value = keep;
   else if (state.pkg !== "Custom") {
     // Same-count landing (2026-12-24, Mingjie: "when switch from
