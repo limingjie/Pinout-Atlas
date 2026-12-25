@@ -97,6 +97,7 @@ export const PACKAGES = [
   { id:"TQFP-144", ep:"varies", type:"TQFP", aliases:[], pins:144, sides:4, body:"16.0 × 16.0 mm", span:"18.0 mm", pitch:"0.4 mm", lead:"0.18 mm" },
   { id:"TQFP-176", ep:"varies", type:"TQFP", aliases:[], pins:176, sides:4, body:"20.0 × 20.0 mm", span:"22.0 mm", pitch:"0.4 mm", lead:"0.18 mm" },
   { id:"QFN-28-5x5", ep:"inherent", type:"QFN", aliases:["QFN-28 · 5×5"], pins:28, sides:4, body:"5.0 × 5.0 mm", span:"5.0 mm", pitch:"0.5 mm", lead:"0.25 mm" },
+  { id:"QFN-28-4x4-045", ep:"inherent", type:"QFN", aliases:["QFN-28 · 4×4 · 0.45"], pins:28, sides:4, body:"4.0 × 4.0 mm", span:"4.0 mm", pitch:"0.45 mm", lead:"0.22 mm" },
 ];
 // Function sets: name -> block/text colors. Fully user-defined in the editor;
 // the renderer makes no assumption about any label (T1, T2, ... treated equal).

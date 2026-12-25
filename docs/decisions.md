@@ -2827,3 +2827,69 @@ spec-rows data updates, library files only), and that
 ship itself resolved the Micro-B pin — the bundle was
 ported onto ad9bfd0 and the full gate re-run there:
 check.sh fully green, no test changes status.
+
+## QFN-28-4x4-045: the ATmega328P 28M1 VQFN package, appended (2026-12-24)
+
+Urgent single-entry catalogue addition, on Mingjie's direct
+instruction ("ask the function thread to build as urgent
+delivery"), for the Library desk's approved ATmega328P QFN
+part. Source: Microchip DS40002061A, package 28M1 — VQFN-28,
+body 4.0 × 4.0 mm, pitch 0.45 mm, exposed pad 2.4 × 2.4 mm,
+28 pins, 4 sides.
+
+The existing QFN-28 (4×4, 0.4 mm pitch, serves CH591F /
+CH592F) is NOT changed by one byte — package ids are frozen
+wire vocabulary, so the new package is a separate entry
+APPENDED at the end of PACKAGES, after QFN-28-5x5 (the
+Claude-review bundle landed while this bundle was in
+flight, so the count goes 77 -> 78, and that bundle's
+"appended LAST" test pin now reads second-to-last):
+
+  { id:"QFN-28-4x4-045", ep:"inherent", type:"QFN",
+    aliases:["QFN-28 · 4×4 · 0.45"], pins:28, sides:4,
+    body:"4.0 × 4.0 mm", span:"4.0 mm", pitch:"0.45 mm",
+    lead:"0.22 mm" }
+
+ID choice: "QFN-28-4x4-045" follows the size-suffixed
+variant pattern (QFN-28-5x5, TQFP-32-5x5, LQFP-64-10x10)
+and adds the pitch, because the body alone does not
+disambiguate from QFN-28 — the 0.45 pitch is the defining
+difference, and the alias carries it too ("QFN-28 · 4×4 ·
+0.45"). Field conventions follow the existing QFN entries:
+type "QFN", ep "inherent" (QFN EPs are inherent in this
+catalogue), span == body (QFN semantics, cf. QFN-32 /
+QFN-28). Lead: the QFN rows use lead = pitch / 2 (0.4 ->
+0.2, 0.5 -> 0.25); 0.45 / 2 = 0.225 rounds to the
+catalogue's standard 0.22 mm step (the value the 0.5-pitch
+LQFP-48 / TQFP-48 / MSOP-10 rows already use).
+
+EP SIZE NOTE for the Library desk: catalogue QFN entries
+record EP as "inherent" with NO size — the ep field only
+carries a size string for the optional-EP leaded families.
+The 28M1's 2.4 × 2.4 mm pad therefore cannot live in this
+catalogue entry; the Library part data must carry the EP
+size (2.4 × 2.4) itself.
+
+Verification: packages.mjs count pin 77 -> 78 plus pins on
+the new entry's id/body/pitch/lead, a pin that it sits
+LAST, and the QFN-28 guards from the Claude bundle intact.
+Render sweep over the full library corpus: no existing
+part's render changes (the new entry has no users yet).
+Playwright: the picker lists QFN-28-4x4-045 at 4×4 / 0.45
+and a blank 28-pin state on it renders a clean QFN
+(28 pins + EP, no NaN).
+
+Test-status disclosure for this bundle: HEAD MOVED while
+the bundle was in flight (ad9bfd0 -> 3297080, Library
+desk: USB spec-rows data, library files + the
+Claude-review bundle). The bundle was ported onto 3297080
+and the full gate re-run there. On the pristine 3297080
+tree, check.sh reads 171 passed / 1 failed — the failure
+is "alignment geometry ... USB Mini-B Receptacle
+(USB 2.0) left/left right margin = spacing", which
+arrived with that Library data push and is outside this
+bundle's scope. With this bundle applied the suite reads
+identically (171/1, same single failure); every packages
+assertion passes, and this bundle changes no test's
+status. On the previous head (ad9bfd0), where the bundle
+was first staged, check.sh was fully green (171/171).

@@ -69,7 +69,7 @@ await test("blankPart SOP-16: + New blank start (no sample content)", () => {
 });
 
 await test("packages have sane metadata", () => {
-  assert.equal(PACKAGES.length, 77, "77 packages (DIP-4, SOP-16W, SOT-23-8, TO-220-3, TO-92-3 added 2026-12-24; DIP-28N added by the package-dimension audit fixes; QFN-28-5x5 appended for the Claude-review fixes)");
+  assert.equal(PACKAGES.length, 78, "78 packages (DIP-4, SOP-16W, SOT-23-8, TO-220-3, TO-92-3 added 2026-12-24; DIP-28N added by the package-dimension audit fixes; QFN-28-5x5 appended for the Claude-review fixes; QFN-28-4x4-045 appended for the ATmega328P 28M1 VQFN)");
   const ssop36 = pkgById("SSOP-36");
   assert.equal(ssop36.pins, 36); assert.equal(ssop36.body, "7.6 × 10.3 mm");
   assert.equal(ssop36.pitch, "0.5 mm"); assert.equal(ssop36.span, "10.4 mm");
@@ -100,7 +100,7 @@ await test("packages have sane metadata", () => {
   // restore the wrong dimensions.
   const qfn5 = pkgById("QFN-28-5x5");
   assert(qfn5, "C1: QFN-28-5x5 exists (SiLabs CP2102: 28-pin QFN 5x5, 0.5 pitch)");
-  assert.equal(PACKAGES[PACKAGES.length - 1].id, "QFN-28-5x5", "C1: appended LAST (append-only catalogue)");
+  assert.equal(PACKAGES[PACKAGES.length - 2].id, "QFN-28-5x5", "C1: appended at the end in its bundle (append-only catalogue; QFN-28-4x4-045 appended after it)");
   assert.equal(qfn5.type, "QFN"); assert.equal(qfn5.pins, 28);
   assert.equal(qfn5.sides, 4);
   assert.equal(qfn5.body, "5.0 × 5.0 mm"); assert.equal(qfn5.span, "5.0 mm");
@@ -114,6 +114,16 @@ await test("packages have sane metadata", () => {
     "C3: DIP-24N length is the ADI N-24-1 drawing nominal 31.75 (31.24/31.75/32.51), not the review's 31.8 estimate");
   assert.equal(pkgById("DIP-4").body, "6.5 × 4.6 mm",
     "C4: DIP-4 body (Sharp PC817X outline: 6.5 across the rows, 4.58 along)");
+  // QFN-28-4x4-045: the ATmega328P 28M1 VQFN (Microchip DS40002061A) —
+  // same 4x4 body as QFN-28 but 0.45 mm pitch; appended LAST, QFN-28
+  // (CH591F/CH592F, 0.4 mm) is untouched (guarded by the C1 pins above).
+  const vqfn28 = pkgById("QFN-28-4x4-045");
+  assert(vqfn28, "QFN-28-4x4-045 exists (ATmega328P 28M1 VQFN-28)");
+  assert.equal(PACKAGES[PACKAGES.length - 1].id, "QFN-28-4x4-045", "QFN-28-4x4-045 appended LAST (append-only catalogue)");
+  assert.equal(vqfn28.type, "QFN"); assert.equal(vqfn28.pins, 28);
+  assert.equal(vqfn28.sides, 4); assert.equal(epOf(vqfn28)?.inherent, true, "QFN-28-4x4-045 EP inherent");
+  assert.equal(vqfn28.body, "4.0 × 4.0 mm"); assert.equal(vqfn28.span, "4.0 mm");
+  assert.equal(vqfn28.pitch, "0.45 mm"); assert.equal(vqfn28.lead, "0.22 mm");
   for (const p of PACKAGES) {
     assert(p.pins >= 3, p.id + " pin count");
     assert(parseFloat(p.pitch) > 0 && parseFloat(p.lead) > 0, p.id + " pitch/lead");
