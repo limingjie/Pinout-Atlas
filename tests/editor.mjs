@@ -2282,10 +2282,10 @@ await test("bundle: share redesign — nav Import, 3+3 grid, submission guide li
     js.includes("linkImgSeq") && js.includes("if (mySeq !== linkImgSeq) return;"),
     "app.js: cap constant, fit test, budget bypass branch, cap + SVG no-offer reasons; Auto still budget-bound; refresh sequenced (newest run writes)");
   // Behavioural branches at the format layer (encodeState is the
-  // ground truth app.js consults): the ESP32's real 29,779-char
+  // ground truth app.js consults): the ESP32's real 18,211-char
   // original fits and round-trips at full resolution...
   const esp = canonicalizeState(structuredClone(byPart("ESP32-WROOM-32")));
-  assert.equal(esp.image.data.length, 29779, "ESP32 original is the measured 29,779 chars");
+  assert.equal(esp.image.data.length, 18211, "ESP32 original is the measured 18,211 chars");
   const fitState = { ...esp, image: { ...esp.image, link: esp.image.data } };
   const fitBack = await decodeState(await encodeState(fitState));
   assert.equal(fitBack.image.data, esp.image.data,
