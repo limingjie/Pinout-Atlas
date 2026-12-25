@@ -33,13 +33,14 @@ export const PACKAGES = [
   { id:"MSOP-10", ep:"1.73 × 2.39 mm", type:"MSOP", aliases:["MSOP10"], pins:10, sides:2, body:"3.0 × 3.0 mm", span:"4.9 mm", pitch:"0.5 mm", lead:"0.22 mm" },
   // DIP
   { id:"DIP-8",  type:"DIP", aliases:["PDIP-8"], pins:8,  sides:2, body:"6.35 × 9.8 mm", span:"7.62 mm rows", pitch:"2.54 mm", lead:"0.5 mm" },
-  { id:"DIP-14", type:"DIP", aliases:["PDIP-14"], pins:14, sides:2, body:"6.35 × 19 mm", span:"7.62 mm rows", pitch:"2.54 mm", lead:"0.5 mm" },
-  { id:"DIP-16", type:"DIP", aliases:["PDIP-16"], pins:16, sides:2, body:"6.35 × 19 mm", span:"7.62 mm rows", pitch:"2.54 mm", lead:"0.5 mm" },
+  { id:"DIP-14", type:"DIP", aliases:["PDIP-14"], pins:14, sides:2, body:"6.35 × 19.05 mm", span:"7.62 mm rows", pitch:"2.54 mm", lead:"0.5 mm" },
+  { id:"DIP-16", type:"DIP", aliases:["PDIP-16"], pins:16, sides:2, body:"6.35 × 19.05 mm", span:"7.62 mm rows", pitch:"2.54 mm", lead:"0.5 mm" },
   { id:"DIP-18", type:"DIP", aliases:[], pins:18, sides:2, body:"6.35 × 22.9 mm", span:"7.62 mm rows", pitch:"2.54 mm", lead:"0.5 mm" },
   { id:"DIP-20", type:"DIP", aliases:[], pins:20, sides:2, body:"6.35 × 25.4 mm", span:"7.62 mm rows", pitch:"2.54 mm", lead:"0.5 mm" },
-  { id:"DIP-24", type:"DIP", aliases:[], pins:24, sides:2, body:"15.24 × 30.5 mm", span:"15.24 mm rows", pitch:"2.54 mm", lead:"0.5 mm" },
-  { id:"DIP-28", type:"DIP", aliases:[], pins:28, sides:2, body:"15.24 × 35.6 mm", span:"15.24 mm rows", pitch:"2.54 mm", lead:"0.5 mm" },
-  { id:"DIP-40", type:"DIP", aliases:[], pins:40, sides:2, body:"15.24 × 50.8 mm", span:"15.24 mm rows", pitch:"2.54 mm", lead:"0.5 mm" },
+  { id:"DIP-24", type:"DIP", aliases:[], pins:24, sides:2, body:"13.8 × 30.5 mm", span:"15.24 mm rows", pitch:"2.54 mm", lead:"0.5 mm" },
+  { id:"DIP-28", type:"DIP", aliases:[], pins:28, sides:2, body:"13.8 × 35.6 mm", span:"15.24 mm rows", pitch:"2.54 mm", lead:"0.5 mm" },
+  { id:"DIP-28N", type:"DIP", aliases:[], pins:28, sides:2, body:"7.3 × 34.7 mm", span:"7.62 mm rows", pitch:"2.54 mm", lead:"0.5 mm" },
+  { id:"DIP-40", type:"DIP", aliases:[], pins:40, sides:2, body:"13.7 × 52.3 mm", span:"15.24 mm rows", pitch:"2.54 mm", lead:"0.5 mm" },
   // QFN / DFN (4-sided)
   { id:"QFN-16", ep:"inherent", type:"QFN", aliases:[], pins:16, sides:4, body:"3.0 × 3.0 mm", span:"3.0 mm", pitch:"0.5 mm", lead:"0.25 mm" },
   { id:"QFN-20", ep:"inherent", type:"QFN", aliases:[], pins:20, sides:4, body:"3.0 × 3.0 mm", span:"3.0 mm", pitch:"0.4 mm", lead:"0.2 mm" },
@@ -50,7 +51,7 @@ export const PACKAGES = [
   // SOT
   { id:"SOT-23-6",type:"SOT", aliases:["SOT23-6"], pins:6, sides:2, body:"1.6 × 2.9 mm", span:"2.8 mm", pitch:"0.95 mm", lead:"0.4 mm" },
   { id:"SOT-23-8",type:"SOT", aliases:["SOT23-8"], pins:8, sides:2, body:"1.6 × 2.9 mm", span:"2.8 mm", pitch:"0.65 mm", lead:"0.3 mm" },
-  { id:"TO-220-3", lr:[2,1], leadPos:[[0,2],[1]], sidePins:[[1,2],[3]], pkgGap:{2:1,3:1}, type:"SOT", aliases:["TO-220"], pins:3, sides:2, body:"4.5 × 10.2 mm", span:"8.0 mm", pitch:"2.54 mm", lead:"0.8 mm" },
+  { id:"TO-220-3", lr:[2,1], leadPos:[[0,2],[1]], sidePins:[[1,2],[3]], pkgGap:{2:1,3:1}, type:"SOT", aliases:["TO-220"], pins:3, sides:2, body:"10.2 × 15.0 mm", span:"8.0 mm", pitch:"2.54 mm", lead:"0.8 mm" },
   { id:"TO-92-3", lr:[2,1], leadPos:[[0,2],[1]], sidePins:[[1,2],[3]], pkgGap:{2:1,3:1}, type:"SOT", aliases:["TO-92"], pins:3, sides:2, body:"4.5 × 5.2 mm", span:"5.2 mm", pitch:"1.27 mm", lead:"0.4 mm" },
   { id:"SOT-223", lr:[3,1], leadPos:[[0,1,2],[1]], sidePins:[[1,2,3],[4]], pkgGap:{4:1}, tabW:3.0, type:"SOT", aliases:[], pins:4, sides:2, body:"3.5 × 6.5 mm", span:"7.0 mm", pitch:"2.3 mm", lead:"0.7 mm" },
   { id:"SOT-23-3", lr:[2,1], leadPos:[[0,2],[1]], sidePins:[[1,2],[3]], pkgGap:{2:1,3:1},type:"SOT", aliases:["SOT23"], pins:3, sides:2, body:"1.3 × 2.9 mm", span:"2.3 mm", pitch:"0.95 mm", lead:"0.4 mm" },

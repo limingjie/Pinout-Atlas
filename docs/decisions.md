@@ -2285,3 +2285,73 @@ and simply renders the new layout.
   measurements above, library load (ESP32 via search, A5
   confirm accepted) + rename smokes in landscape and portrait,
   read-only guard check, zero page errors.
+
+## Package catalogue fixes F1–F5: DIP-28N added, DIP-40 / wide-DIP widths / TO-220-3 corrected (2026-12-24)
+
+Mingjie asked for an audit of the package data ("at one of the
+DIP-14 and DIP-16 dimensions is not correct"); the audit
+(~/workspace/pa-package-audit/PACKAGE_AUDIT.md) cleared DIP-14 /
+DIP-16 but found four real errors elsewhere, and Mingjie approved
+its fix list verbatim ("You are right about the package, ship
+the fix you found in audit"). Catalogue data only (js/data.js
+PACKAGES, 75 -> 76 entries); no library part files touched —
+parts carry only a `pkg` name reference, so the corrections flow
+through. The five fixes:
+
+- F1: NEW entry DIP-28N — body 7.3 × 34.7 mm, span 7.62 mm rows,
+  pitch 2.54, lead 0.5, modelled on DIP-24N's field shape and
+  placed beside DIP-28. Basis: Atmel 28P3 (the ATmega328P's real
+  package, a 300-mil skinny DIP: D 34.544–34.798, E1 7.112–7.493).
+  The ATmega328P part still references DIP-28; reassigning it to
+  DIP-28N is the Library desk's half, gated on this entry
+  existing. Geometry: 14 pins/side span 33.02 mm inside the
+  34.7 mm body (0.84 mm/end); span 7.62 > body width 7.3
+  (shoulders wider than the moulded body, as drawn).
+- F2: DIP-40 body 15.24 × 50.8 -> 13.7 × 52.3. The stored length
+  was below its only user's minimum (AT89S52, Atmel 40P6:
+  52.070–52.578) — it equalled pins/side × pitch, i.e. computed,
+  not measured; the width was the shoulder value (see F3).
+- F3: DIP-24 and DIP-28 (wide) body width 15.24 -> 13.8 (lengths
+  unchanged: 30.5 / 35.6). 15.24 is E (shoulder-to-shoulder /
+  row spacing), not the moulded width E1 (Microchip C04-079:
+  12.83 / 13.84 / 14.22); the narrow entries already store E1
+  (6.35), so the wide entries now follow the table's own
+  convention. Span stays "15.24 mm rows".
+- F4: TO-220-3 body 4.5 × 10.2 -> 10.2 × 15.0. The stored pair
+  was (thickness, width) — the real ≈15.0 length appeared
+  nowhere (TI nominal body 10.16 × 14.986). Span 8.0 is LEFT
+  UNCHANGED, per the audit's explicit recommendation: no JEDEC
+  TO-220 dimension matches it, and span drives lead placement
+  in the TO/SOT layout path, so it stays until that path is
+  reviewed. Observed consequence: with the body now wider than
+  the span, the footprint no longer draws a separate span
+  dimension (the renderer's standing rule — a span that does
+  not exceed the body gets no dimension of its own, as with
+  QFN); lead positions are span-driven and unchanged (7805 /
+  LM317 leads sit exactly as before, on a correctly
+  proportioned body).
+- F5: DIP-14 and DIP-16 body length 19 -> 19.05, the MS-001 /
+  TI nominal both packages genuinely share (TI drawing 4040049
+  gives one 18.92–19.69 row for 14 and 16 pins alike — the
+  identical length that prompted the audit is real).
+
+Not changed (audit A-items, within a major vendor's range as
+stored): DIP-20 / DIP-8 / DIP-18 lengths, DIP lead 0.5,
+TQFP-144 (no standard variant found; no library user; Mingjie's
+call, left in place).
+
+Render sweep over all 93 library parts, pre vs post: 48 change,
+45 byte-identical. The changed set is exactly the DIP-14 users
+(24) + DIP-16 users (20) — the 0.05 mm F5 lengthening — plus
+AT89S52 (F2+F3), 7805 and LM317 (F4), and ATmega328P. The
+ATmega328P delta is F3 and only F3: its footprint dimensions
+read 35.6 / 13.8 / 15.24 (length and row spacing untouched,
+body width corrected); it does not become the skinny part
+until the Library desk reassigns it to DIP-28N. DIP-24 has no
+library user (verified), so F3's DIP-24 half is catalogue-only.
+Share links are unaffected by construction (the codec stores
+the package id string, never a table index) and by test:
+pre-change AT89S52 / LM317 / ATmega328P links decode to
+identical state and re-encode to identical fragments on the
+new tree. The packages-suite test pins all five values,
+DIP-28N's presence/shape and the count (76).

@@ -69,10 +69,32 @@ await test("blankPart SOP-16: + New blank start (no sample content)", () => {
 });
 
 await test("packages have sane metadata", () => {
-  assert.equal(PACKAGES.length, 75, "75 packages (DIP-4, SOP-16W, SOT-23-8, TO-220-3, TO-92-3 added 2026-12-24)");
+  assert.equal(PACKAGES.length, 76, "76 packages (DIP-4, SOP-16W, SOT-23-8, TO-220-3, TO-92-3 added 2026-12-24; DIP-28N added by the package-dimension audit fixes)");
   const ssop36 = pkgById("SSOP-36");
   assert.equal(ssop36.pins, 36); assert.equal(ssop36.body, "7.6 × 10.3 mm");
   assert.equal(ssop36.pitch, "0.5 mm"); assert.equal(ssop36.span, "10.4 mm");
+  // Package-dimension audit fixes F1-F5 (PACKAGE_AUDIT.md §5, approved
+  // by Mingjie 2026-12-24): datasheet values, pinned so a stale edit
+  // cannot silently restore the wrong dimensions.
+  const dip28n = pkgById("DIP-28N");
+  assert(dip28n, "F1: DIP-28N exists (Atmel 28P3 skinny DIP-28)");
+  assert.equal(dip28n.type, "DIP"); assert.equal(dip28n.pins, 28);
+  assert.equal(dip28n.sides, 2);
+  assert.equal(dip28n.body, "7.3 × 34.7 mm"); assert.equal(dip28n.span, "7.62 mm rows");
+  assert.equal(dip28n.pitch, "2.54 mm"); assert.equal(dip28n.lead, "0.5 mm");
+  // DIP-28N geometry: 14 pins/side span 13 x 2.54 = 33.02 mm of pin
+  // centres inside the 34.7 mm body; shoulders (span) wider than body.
+  const [nW, nL] = dip28n.body.replace(" mm", "").split(" × ").map(Number);
+  assert((dip28n.pins / 2 - 1) * parseFloat(dip28n.pitch) < nL, "DIP-28N pin span fits its body length");
+  assert(parseFloat(dip28n.span) > nW, "DIP-28N span (shoulders) wider than body");
+  assert.equal(pkgById("DIP-40").body, "13.7 × 52.3 mm", "F2: DIP-40 body (Atmel 40P6)");
+  assert.equal(pkgById("DIP-24").body, "13.8 × 30.5 mm", "F3: DIP-24 body width is E1, not the row spacing");
+  assert.equal(pkgById("DIP-28").body, "13.8 × 35.6 mm", "F3: DIP-28 (wide) body width is E1, not the row spacing");
+  const to220 = pkgById("TO-220-3");
+  assert.equal(to220.body, "10.2 × 15.0 mm", "F4: TO-220-3 body is width x length (was thickness x width)");
+  assert.equal(to220.span, "8.0 mm", "F4: TO-220-3 span left unchanged (audit: no JEDEC match, drives lead placement)");
+  assert.equal(pkgById("DIP-14").body, "6.35 × 19.05 mm", "F5: DIP-14 nominal length");
+  assert.equal(pkgById("DIP-16").body, "6.35 × 19.05 mm", "F5: DIP-16 nominal length");
   for (const p of PACKAGES) {
     assert(p.pins >= 3, p.id + " pin count");
     assert(parseFloat(p.pitch) > 0 && parseFloat(p.lead) > 0, p.id + " pitch/lead");
