@@ -12,7 +12,7 @@
   },
   "part": "ATmega328P",
   "subtitle": "",
-  "pkg": "DIP-28",
+  "pkg": "DIP-28N",
   "pkgCustom": null,
   "marking": [
     "ATMEGA328P"

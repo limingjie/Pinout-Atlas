@@ -309,7 +309,7 @@
   },
   {
     "part": "ATmega328P",
-    "pkg": "DIP-28",
+    "pkg": "DIP-28N",
     "layer": "Community",
     "vendor": "microchip",
     "family": "atmega",
