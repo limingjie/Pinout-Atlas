@@ -1,5 +1,49 @@
 [
   {
+    "part": "2N3904",
+    "pkg": "TO-92-3",
+    "layer": "Community",
+    "vendor": "generic",
+    "family": "bjt",
+    "category": "analog",
+    "url": "library/analog/bjt/2N3904--TO-92-3.json",
+    "page": "part/2N3904/",
+    "spec": "General-purpose NPN transistor\n40V / 200mA"
+  },
+  {
+    "part": "2N3906",
+    "pkg": "TO-92-3",
+    "layer": "Community",
+    "vendor": "generic",
+    "family": "bjt",
+    "category": "analog",
+    "url": "library/analog/bjt/2N3906--TO-92-3.json",
+    "page": "part/2N3906/",
+    "spec": "General-purpose PNP transistor\n40V / 200mA"
+  },
+  {
+    "part": "2N7000",
+    "pkg": "TO-92-3",
+    "layer": "Community",
+    "vendor": "generic",
+    "family": "mosfet",
+    "category": "analog",
+    "url": "library/analog/mosfet/2N7000--TO-92-3.json",
+    "page": "part/2N7000/",
+    "spec": "N-channel MOSFET\n60V / 200mA"
+  },
+  {
+    "part": "2N7002",
+    "pkg": "SOT-23-3",
+    "layer": "Community",
+    "vendor": "generic",
+    "family": "mosfet",
+    "category": "analog",
+    "url": "library/analog/mosfet/2N7002--SOT-23-3.json",
+    "page": "part/2N7002/",
+    "spec": "N-channel MOSFET\n60V / 115mA"
+  },
+  {
     "part": "74HC00",
     "pkg": "DIP-14",
     "layer": "Community",
@@ -363,6 +407,28 @@
     "spec": "1A low-dropout regulator\nFixed + adjustable versions / Tab = VOUT"
   },
   {
+    "part": "AO3400",
+    "pkg": "SOT-23-3",
+    "layer": "Community",
+    "vendor": "generic",
+    "family": "mosfet",
+    "category": "analog",
+    "url": "library/analog/mosfet/AO3400--SOT-23-3.json",
+    "page": "part/AO3400/",
+    "spec": "N-channel MOSFET\n30V / 5.8A"
+  },
+  {
+    "part": "AO3401",
+    "pkg": "SOT-23-3",
+    "layer": "Community",
+    "vendor": "generic",
+    "family": "mosfet",
+    "category": "analog",
+    "url": "library/analog/mosfet/AO3401--SOT-23-3.json",
+    "page": "part/AO3401/",
+    "spec": "P-channel MOSFET\n30V / 4A"
+  },
+  {
     "part": "Arduino Uno",
     "pkg": "Custom",
     "layer": "Community",
@@ -471,6 +537,17 @@
     "url": "library/board/parallax/BASIC-Stamp-2--DIP-24.json",
     "page": "part/BASIC-Stamp-2/",
     "spec": "PBASIC interpreter / 16 I/O\n2kB EEPROM program memory / 5V"
+  },
+  {
+    "part": "BSS138",
+    "pkg": "SOT-23-3",
+    "layer": "Community",
+    "vendor": "generic",
+    "family": "mosfet",
+    "category": "analog",
+    "url": "library/analog/mosfet/BSS138--SOT-23-3.json",
+    "page": "part/BSS138/",
+    "spec": "Logic-level N-channel MOSFET\n50V / 220mA"
   },
   {
     "part": "CD4001",
@@ -1188,6 +1265,28 @@
     "spec": "Bidirectional current/power monitor\nI²C / High-side sensing"
   },
   {
+    "part": "IRF540N",
+    "pkg": "TO-220-3",
+    "layer": "Community",
+    "vendor": "generic",
+    "family": "mosfet",
+    "category": "analog",
+    "url": "library/analog/mosfet/IRF540N--TO-220-3.json",
+    "page": "part/IRF540N/",
+    "spec": "N-channel power MOSFET\n100V / 33A"
+  },
+  {
+    "part": "IRLZ44N",
+    "pkg": "TO-220-3",
+    "layer": "Community",
+    "vendor": "generic",
+    "family": "mosfet",
+    "category": "analog",
+    "url": "library/analog/mosfet/IRLZ44N--TO-220-3.json",
+    "page": "part/IRLZ44N/",
+    "spec": "Logic-level N-channel MOSFET\n55V / 47A"
+  },
+  {
     "part": "L293D",
     "pkg": "DIP-16",
     "layer": "Community",
@@ -1351,6 +1450,28 @@
     "url": "library/analog/dac/MCP4725--SOT-23-6.json",
     "page": "part/MCP4725/",
     "spec": "12-bit DAC with EEPROM / I²C interface / 2.7-5.5V"
+  },
+  {
+    "part": "MMBT3904",
+    "pkg": "SOT-23-3",
+    "layer": "Community",
+    "vendor": "generic",
+    "family": "bjt",
+    "category": "analog",
+    "url": "library/analog/bjt/MMBT3904--SOT-23-3.json",
+    "page": "part/MMBT3904/",
+    "spec": "General-purpose NPN transistor\n40V / 200mA"
+  },
+  {
+    "part": "MMBT3906",
+    "pkg": "SOT-23-3",
+    "layer": "Community",
+    "vendor": "generic",
+    "family": "bjt",
+    "category": "analog",
+    "url": "library/analog/bjt/MMBT3906--SOT-23-3.json",
+    "page": "part/MMBT3906/",
+    "spec": "General-purpose PNP transistor\n40V / 200mA"
   },
   {
     "part": "MSP430G2553",
@@ -1604,6 +1725,17 @@
     "url": "library/mcu/stm32f1/STM32F103C8T6--LQFP-48.json",
     "page": "part/STM32F103C8T6/",
     "spec": "ARM Cortex-M3 72MHz / 64kB Flash / 20kB SRAM / 2.0-3.6V"
+  },
+  {
+    "part": "TIP41C",
+    "pkg": "TO-220-3",
+    "layer": "Community",
+    "vendor": "generic",
+    "family": "bjt",
+    "category": "analog",
+    "url": "library/analog/bjt/TIP41C--TO-220-3.json",
+    "page": "part/TIP41C/",
+    "spec": "NPN power transistor\n100V / 6A"
   },
   {
     "part": "TL072",
