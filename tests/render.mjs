@@ -2733,8 +2733,36 @@ await test("bundle: unified side model — one four-side assignment for every pa
   };
   for (const st of CATALOGUE) checkTotal(st, st.part);
   for (const p of PACKAGES) {
+    // A package may declare SPARSE numbering (cropped leads):
+    // sidePins names the surviving leads by their true numbers —
+    // TO-252-3C seats [1,3] because the cropped centre lead IS
+    // pin 2, carried by the tab drawing. The synthetic part then
+    // carries the declared numbers, not 1..pins. Three guards
+    // keep the relaxation honest, all asserted on the DATA before
+    // any placement is checked: the declaration names each lead
+    // exactly once; it names exactly pkg.pins leads; and every
+    // skipped number is a slot the package itself holds open —
+    // pkgGap on the next declared pin must cover the run of
+    // missing numbers in front of it, so a sidePins typo that
+    // drops a number without holding its slot fails HERE, not
+    // silently in a chart.
+    const declared = p.sidePins
+      ? [...new Set([...p.sidePins[0], ...p.sidePins[1]])].sort((a, b) => a - b)
+      : Array.from({ length: p.pins }, (_, i) => i + 1);
+    if (p.sidePins) {
+      assert.equal(p.sidePins[0].length + p.sidePins[1].length, declared.length,
+        `${p.id}: sidePins declares no number twice`);
+      assert.equal(declared.length, p.pins,
+        `${p.id}: sidePins names exactly pkg.pins leads`);
+      for (let i = 0; i < declared.length; i++) {
+        const prev = i === 0 ? 0 : declared[i - 1];
+        const missing = declared[i] - prev - 1;
+        assert((p.pkgGap?.[declared[i]] || 0) >= missing,
+          `${p.id}: number(s) skipped before pin ${declared[i]} are held open by pkgGap`);
+      }
+    }
     checkTotal(canonicalizeState({ part: p.id, pkg: p.id,
-      pins: Array.from({ length: p.pins }, (_, i) => ({ n: i + 1, rows: [[{ label: "P" + (i + 1), cat: "GPIO" }]] })) }), p.id);
+      pins: declared.map(n => ({ n, rows: [[{ label: "P" + n, cat: "GPIO" }]] })) }), p.id);
   }
   checkTotal(canonicalizeState({ part: "HDR", pkg: "Custom",
     pkgCustom: { pins: 20, bodyW: 25, bodyL: 6, span: 25, pitch: 2.54, lead: 0.64, type: "HDR",

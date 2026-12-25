@@ -927,7 +927,11 @@ await test("bundle: package taxonomy — unified row, type/family layers, DFN fa
   assert.deepEqual(PACKAGES.filter(p => p.type === "PLCC").map(p => p.id),
     ["PLCC-52"], "PLCC family membership");
   assert.deepEqual(PACKAGES.filter(p => p.type === "TO").map(p => p.id),
-    ["TO-220-3", "TO-92-3"], "TO family membership");
+    ["TO-220-3", "TO-220-2", "TO-220-5", "TO-220F-3", "TO-220F-2",
+     "TO-252-3", "TO-252-3C", "TO-252-5", "TO-263-3", "TO-263-3C",
+     "TO-263-5", "TO-126", "TO-218-3", "TO-247-3", "TO-251-3",
+     "TO-262-3", "TO-92-3"],
+    "TO family membership (17 after the phase (a1) expansion 2026-12-25)");
   assert.deepEqual(PACKAGES.filter(p => p.type === "QSOP").map(p => p.id),
     ["QSOP-24", "QSOP-28"], "QSOP family membership");
   assert.deepEqual(PACKAGES.filter(p => p.type === "DFN").map(p => p.id),
@@ -1051,7 +1055,10 @@ await test("guard: TO and PLCC families offer no Custom… (interim, 2026-12-25)
     "three Custom… adds in total: Image, Connector, and the guarded IC one");
   // Catalogue presets in the guarded families are untouched.
   assert.deepEqual(PACKAGES.filter(p => p.type === "TO").map(p => p.id),
-    ["TO-220-3", "TO-92-3"], "TO catalogue presets still listed");
+    ["TO-220-3", "TO-220-2", "TO-220-5", "TO-220F-3", "TO-220F-2",
+     "TO-252-3", "TO-252-3C", "TO-252-5", "TO-263-3", "TO-263-3C",
+     "TO-263-5", "TO-126", "TO-218-3", "TO-247-3", "TO-251-3",
+     "TO-262-3", "TO-92-3"], "TO catalogue presets still listed");
   assert.deepEqual(PACKAGES.filter(p => p.type === "PLCC").map(p => p.id),
     ["PLCC-52"], "PLCC catalogue presets still listed");
   // The codec vocabulary is NOT part of the guard: the guard added

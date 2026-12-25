@@ -69,7 +69,7 @@ await test("blankPart SOP-16: + New blank start (no sample content)", () => {
 });
 
 await test("packages have sane metadata", () => {
-  assert.equal(PACKAGES.length, 91, "91 packages (DIP-4, SOP-16W, SOT-23-8, TO-220-3, TO-92-3 added 2026-12-24; DIP-28N added by the package-dimension audit fixes; QFN-28-5x5 appended for the Claude-review fixes; QFN-28-4x4-045 appended for the ATmega328P 28M1 VQFN; QFN-56, QFN-60, QFN-48-6x6 and PLCC-52 appended for the Tier 2 famous-MCU blockers; QFN-32-4x4, QFN-48-5x5, QFN-12, QFN-68, QFN-60-6x6, QFN-88, QFN-128, QSOP-24 and QSOP-28 appended for the ch32fun typicals blockers)");
+  assert.equal(PACKAGES.length, 106, "106 packages (DIP-4, SOP-16W, SOT-23-8, TO-220-3, TO-92-3 added 2026-12-24; DIP-28N added by the package-dimension audit fixes; QFN-28-5x5 appended for the Claude-review fixes; QFN-28-4x4-045 appended for the ATmega328P 28M1 VQFN; QFN-56, QFN-60, QFN-48-6x6 and PLCC-52 appended for the Tier 2 famous-MCU blockers; QFN-32-4x4, QFN-48-5x5, QFN-12, QFN-68, QFN-60-6x6, QFN-88, QFN-128, QSOP-24 and QSOP-28 appended for the ch32fun typicals blockers; 15 TO entries added inside the TO block by the phase (a1) expansion 2026-12-25)");
   const ssop36 = pkgById("SSOP-36");
   assert.equal(ssop36.pins, 36); assert.equal(ssop36.body, "7.6 × 10.3 mm");
   assert.equal(ssop36.pitch, "0.5 mm"); assert.equal(ssop36.span, "10.4 mm");
@@ -138,6 +138,103 @@ await test("packages have sane metadata", () => {
   assert.equal(to92.pkgGap, undefined, "TO-92-3: no pkgGap");
   assert(Math.abs(parseFloat(to92.span) - parseFloat(to92.body) - 14.1) < 0.001,
     "TO-92-3 span = body + one-sided lead protrusion");
+  // Phase (a1) TO expansion (Mingjie 2026-12-25: common variants
+  // only; TO-252-5 + TO-218 ruled in; values settled from
+  // manufacturer drawings — SETTLED.md in the (a1) workspace).
+  // pins = leads only everywhere; the tab is a drawing declared
+  // via tabW/tabL/tabHole/tabHoleQ/tabSide (+ tabPlastic on the
+  // full-packs), never a pin.
+  assert.deepEqual(PACKAGES.filter(p => p.type === "TO").map(p => p.id),
+    ["TO-220-3", "TO-220-2", "TO-220-5", "TO-220F-3", "TO-220F-2",
+     "TO-252-3", "TO-252-3C", "TO-252-5", "TO-263-3", "TO-263-3C",
+     "TO-263-5", "TO-126", "TO-218-3", "TO-247-3", "TO-251-3",
+     "TO-262-3", "TO-92-3"], "TO family membership (a1): 17 entries");
+  const to220_2 = pkgById("TO-220-2");
+  assert.deepEqual(to220_2.sidePins, [[1, 2], []], "TO-220-2: leads at the outer slots");
+  assert.deepEqual(to220_2.leadPos, [[0, 2], [1]]); assert.deepEqual(to220_2.pkgGap, { 2: 1 },
+    "TO-220-2: pkgGap holds the centre slot open");
+  assert.equal(to220_2.tabHole, 3.7); assert.equal(to220_2.aliases[0], "TO-220AC");
+  const to220_5 = pkgById("TO-220-5");
+  assert.equal(to220_5.pins, 5); assert.deepEqual(to220_5.sidePins, [[1, 2, 3, 4, 5], []],
+    "TO-220-5: straight-lead form (TI T05A); the staggered form is not catalogued");
+  assert.deepEqual(to220_5.leadPos, [[0, 1, 2, 3, 4], [1]],
+    "TO-220-5: five lead positions on the row (the footprint reads leadPos by lead index)");
+  // TO-220F full-packs: onsemi TO220M03REV5 + ST TO-220FP 7012510.
+  const to220f = pkgById("TO-220F-3");
+  assert.equal(to220f.tabPlastic, true, "TO-220F-3: tabPlastic — the tab is moulded over");
+  assert.equal(to220f.body, "15.9 × 10.2 mm"); assert.equal(to220f.span, "29.6 mm");
+  assert.equal(to220f.tabW, 10.2); assert.equal(to220f.tabL, 6.7);
+  assert.equal(to220f.tabHole, 3.2); assert.equal(to220f.tabHoleQ, 3.3,
+    "TO-220F-3: hole centre 3.3 from the tab edge (lettered 3.40/3.20; the audit's 7.0 was the support-hole reference dim)");
+  const to220f2 = pkgById("TO-220F-2");
+  assert.equal(to220f2.tabPlastic, true); assert.equal(to220f2.pins, 2);
+  assert.deepEqual(to220f2.pkgGap, { 2: 1 }, "TO-220F-2 mirrors TO-220-2 on the F moulding");
+  // DPAK: audited body 6.1 × 6.5 (Vishay 95016 / onsemi 369C /
+  // Infineon PG-TO252-3) — the draft's 8.3 length was the
+  // tab-tip-to-body-front silhouette (Mingjie's catch).
+  const to252 = pkgById("TO-252-3");
+  assert.equal(to252.body, "6.1 × 6.5 mm"); assert.equal(to252.span, "9.9 mm");
+  assert.equal(to252.pitch, "2.29 mm"); assert.equal(to252.tabW, 5.2);
+  assert.equal(to252.tabL, undefined, "TO-252-3: SMD plate — tabW only, no tabL");
+  const to252c = pkgById("TO-252-3C");
+  assert.deepEqual(to252c.sidePins, [[1, 3], []], "TO-252-3C: cropped centre lead — sparse [1,3]");
+  assert.deepEqual(to252c.pkgGap, { 3: 1 }, "TO-252-3C: pkgGap holds pin 2's slot");
+  assert.equal(to252c.pins, 2);
+  const to252_5 = pkgById("TO-252-5");
+  assert.equal(to252_5.pins, 5); assert.equal(to252_5.pitch, "1.27 mm");
+  assert.equal(to252_5.tabW, 5.3); assert.equal(to252_5.lead, "0.5 mm",
+    "TO-252-5: onsemi CASE 369AE (e 1.27 BSC, b 0.40–0.60, tab b2 5.14–5.54)");
+  // D2PAK: audited body 9.1 × 10.2 (JEDEC MO-169 TO-263AB;
+  // Vishay 96683 / ST 0079457 / onsemi 418B-04 / Nexperia SOT404B-1).
+  const to263 = pkgById("TO-263-3");
+  assert.equal(to263.body, "9.1 × 10.2 mm"); assert.equal(to263.span, "15.3 mm");
+  assert.equal(to263.tabW, 8.4); assert.equal(to263.aliases[0], "D2PAK");
+  const to263c = pkgById("TO-263-3C");
+  assert.deepEqual(to263c.sidePins, [[1, 3], []]); assert.deepEqual(to263c.pkgGap, { 3: 1 });
+  assert.equal(to263c.aliases[0], "D2PAK 2L", "TO-263-3C: the industry name (Vishay 96683)");
+  const to263_5 = pkgById("TO-263-5");
+  assert.equal(to263_5.pins, 5); assert.equal(to263_5.pitch, "1.70 mm",
+    "TO-263-5: onsemi CASE 418AH, e 1.70 BSC");
+  // TO-126 (SOT32): Philips/NXP drawing — e1 2.29 BSC (the
+  // circulating 2.54 is an error); tabL 5.3 = hole centre 3.75 +
+  // hole radius 1.55, the smallest strip containing the hole.
+  const to126 = pkgById("TO-126");
+  assert.equal(to126.body, "10.8 × 7.5 mm"); assert.equal(to126.pitch, "2.29 mm");
+  assert.equal(to126.tabW, 7.5); assert.equal(to126.tabL, 5.3);
+  assert.equal(to126.tabHole, 3.1); assert.equal(to126.tabHoleQ, 3.75);
+  assert.equal(to126.span, "26.7 mm"); assert.equal(to126.aliases[0], "SOT-32");
+  // TO-218 (SOT-93): onsemi CASE 340D-02 re-verified in full;
+  // tabL 6.0 by the hole-tangent rule (hole centre 4.0 + radius
+  // 2.03) — the audit's 4.2 subtracted a hole-to-bottom dim.
+  const to218 = pkgById("TO-218-3");
+  assert.equal(to218.body, "20.3 × 15.0 mm"); assert.equal(to218.span, "31.0 mm");
+  assert.equal(to218.pitch, "5.45 mm"); assert.equal(to218.lead, "0.65 mm");
+  assert.equal(to218.tabW, 11.0); assert.equal(to218.tabL, 6.0);
+  assert.equal(to218.tabHole, 4.05); assert.equal(to218.tabHoleQ, 4.0);
+  // TO-247AC: tabHoleQ 5.5 is the two-maker production consensus
+  // (IR 5.50, Vishay 5.31–5.69) against onsemi CASE 340L's
+  // 6.15 BSC — conflict called in SETTLED.md; tabL 7.3 by the
+  // hole-tangent rule (5.5 + 3.6/2).
+  const to247 = pkgById("TO-247-3");
+  assert.equal(to247.body, "21.0 × 15.9 mm"); assert.equal(to247.span, "33.9 mm");
+  assert.equal(to247.pitch, "5.45 mm"); assert.equal(to247.lead, "1.2 mm");
+  assert.equal(to247.tabW, 14.5); assert.equal(to247.tabL, 7.3);
+  assert.equal(to247.tabHole, 3.6); assert.equal(to247.tabHoleQ, 5.5);
+  // Hole-less lugs: tabW + tabL, NO tabHole — the tabPlateDraw
+  // construction (plate + shrink key on tabL; only the cutout
+  // keys on tabHole).
+  const to251 = pkgById("TO-251-3");
+  assert.equal(to251.tabL, 1.1); assert.equal(to251.tabHole, undefined,
+    "TO-251-3: hole-less lug (Vishay 91362 L2 0.89–1.27)");
+  assert.equal(to251.body, "7.2 × 6.5 mm"); assert.equal(to251.span, "16.5 mm");
+  assert.equal(to251.aliases[0], "IPAK");
+  const to262 = pkgById("TO-262-3");
+  assert.equal(to262.tabW, 10.1,
+    "TO-262-3: the chart draws the front lug — full body width (Infineon PG-TO262-3), not the TO-263 back paddle");
+  assert.equal(to262.tabL, 1.65); assert.equal(to262.tabHole, undefined,
+    "TO-262-3: hole-less lug (Vishay 91367 L1 max 1.65)");
+  assert.deepEqual(to262.sidePins, [[1, 2, 3], []]);
+  assert.equal(to262.body, "10.7 × 10.2 mm"); assert.equal(to262.span, "24.5 mm");
   assert.equal(pkgById("DIP-14").body, "6.35 × 19.05 mm", "F5: DIP-14 nominal length");
   assert.equal(pkgById("DIP-16").body, "6.35 × 19.05 mm", "F5: DIP-16 nominal length");
   // Claude-review package fixes (verified against primary sources,
@@ -297,7 +394,10 @@ await test("packages have sane metadata", () => {
   assert.equal(qsop28.body, "3.9 × 9.9 mm"); assert.equal(qsop28.span, "6.0 mm");
   assert.equal(qsop28.pitch, "0.635 mm"); assert.equal(qsop28.lead, "0.3 mm");
   for (const p of PACKAGES) {
-    assert(p.pins >= 3, p.id + " pin count");
+    // >= 2 since the phase (a1) TO expansion (2026-12-25): the
+    // 2-lead tab packages (TO-220-2, TO-220F-2, TO-252-3C,
+    // TO-263-3C) carry pins = leads only — the tab is a drawing.
+    assert(p.pins >= 2, p.id + " pin count");
     assert(parseFloat(p.pitch) > 0 && parseFloat(p.lead) > 0, p.id + " pitch/lead");
   }
 });

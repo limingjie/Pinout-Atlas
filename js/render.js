@@ -513,7 +513,7 @@ function footprintGroup(pkg, label, per, bx, by, S, colors = {}, turns = 0) {
                                    : by + bh - (pkg.tabHoleQ || pkg.tabL / 2) * S;
       return `<path d="M ${tx.toFixed(1)} ${ty.toFixed(1)} h ${tw.toFixed(1)} v ${tabPx.toFixed(1)} h ${(-tw).toFixed(1)} Z ` +
         `M ${(cx - r).toFixed(1)} ${cy.toFixed(1)} a ${r.toFixed(1)} ${r.toFixed(1)} 0 1 0 ${(2 * r).toFixed(1)} 0 a ${r.toFixed(1)} ${r.toFixed(1)} 0 1 0 ${(-2 * r).toFixed(1)} 0" ` +
-        `fill-rule="evenodd" fill="${colors.lead || 'url(#leadGrad)'}"/>`;
+        `fill-rule="evenodd" fill="${pkg.tabPlastic ? (colors.pkg || "#111") : (colors.lead || 'url(#leadGrad)')}"/>`;
     })() : null;
     let stubT = stub, stubB = stub;
     const zeroT = topN === 0 || tabSide === "top",
@@ -550,7 +550,7 @@ function footprintGroup(pkg, label, per, bx, by, S, colors = {}, turns = 0) {
             return `<path d="M ${bx} ${by} H ${bx+bw} V ${by+bh} H ${bx} V ${cy+nr} A ${nr} ${nr} 0 0 0 ${bx} ${cy-nr} Z" fill="${colors.pkg || "#111"}"/>`; })()
         : tabSide
           ? `<rect x="${bx}" y="${(tabSide === "top" ? by + tabPx : by).toFixed(1)}" width="${bw.toFixed(1)}" height="${(bh - tabPx).toFixed(1)}" fill="${colors.pkg || "#111"}"/>` +
-            (tabHoleCut || `<rect x="${(bx + (bw - pkg.tabW * S) / 2).toFixed(1)}" y="${(tabSide === "top" ? by : by + bh - tabPx).toFixed(1)}" width="${(pkg.tabW * S).toFixed(1)}" height="${tabPx.toFixed(1)}" fill="${colors.lead || 'url(#leadGrad)'}"/>`)
+            (tabHoleCut || `<rect x="${(bx + (bw - pkg.tabW * S) / 2).toFixed(1)}" y="${(tabSide === "top" ? by : by + bh - tabPx).toFixed(1)}" width="${(pkg.tabW * S).toFixed(1)}" height="${tabPx.toFixed(1)}" fill="${pkg.tabPlastic ? (colors.pkg || "#111") : (colors.lead || 'url(#leadGrad)')}"/>`)
           : `<rect x="${bx}" y="${by}" width="${bw.toFixed(1)}" height="${bh.toFixed(1)}" fill="${colors.pkg || "#111"}"/>`) +
       // Pin-1 dot: the shared rule (pin1DotDiaMm above) — every
       // package incl. DIP, at pin 1's corner (footprint bottom-left),
@@ -1064,7 +1064,13 @@ export function renderSVG(state, opts = {}) {
   // pin is a different, industry-numbered model and is untouched.
   const tabEdge = pkg.tabSide && pkg.sides !== 4
     ? [...rotateSideKeys(new Set([pkg.tabSide]), ORIENT.k)][0] : null;
-  const tabHoleDraw = !!(tabEdge && pkg.tabW && pkg.tabL && pkg.tabHole);
+  // A tabL plate draws with or without a hole: TO-251 / TO-262
+  // carry a short hole-less lug (tabW + tabL, no tabHole) — the
+  // plate and the body shrink are the tabL construction; only
+  // the cutout is the hole's. (The footprint already splits it
+  // this way: tabHoleCut || plain plate rect.)
+  const tabPlateDraw = !!(tabEdge && pkg.tabW && pkg.tabL);
+  const tabHoleDraw = !!(tabPlateDraw && pkg.tabHole);
   const tabSmdDraw = !!(tabEdge && pkg.tabW && !pkg.tabL);
   const quadDiamond = pkg.sides === 4 && ORIENT.family === "diamond";
   const quadSquare = pkg.sides === 4 && ORIENT.family === "square";
@@ -1344,7 +1350,7 @@ export function renderSVG(state, opts = {}) {
   // unshrunk body edge); an SMD plate stands one stub (76, the
   // shown stubW) proud of the body. The crop and the ink
   // estimate below measure the silhouette, plate included.
-  const tabReach = tabHoleDraw ? pkg.tabL * gapK : tabSmdDraw ? 76 : 0;
+  const tabReach = tabPlateDraw ? pkg.tabL * gapK : tabSmdDraw ? 76 : 0;
   const sideTop = { L: [], R: [] }, sideLead = { L: [], R: [] };
   let gridTop = SP.top + titleFs * 0.72 + subtitleExtra + SP.titleGap - chipInset;
   let bodyBottom = gridTop;
@@ -1645,7 +1651,7 @@ export function renderSVG(state, opts = {}) {
   // anchors the shrink would have moved.
   const applyTabBody = () => {
     if (!useRatio || isImg || quadDiamond) return;
-    if (!tabHoleDraw) return;
+    if (!tabPlateDraw) return;
     const tabLenU = pkg.tabL * gapK;
     if (!flatOdd) {
       const side = tabEdge === "right" ? "R"
@@ -3045,18 +3051,22 @@ export function renderSVG(state, opts = {}) {
   // true cutout (evenodd path, as in the footprint), q measured
   // from the plate's outer edge. SMD: a plain plate one stub
   // long (76, the shown stubW), tabW along the edge.
-  if (tabHoleDraw) {
+  if (tabPlateDraw) {
     const w = pkg.tabL * gapK, h = pkg.tabW * gapK,
-          r = pkg.tabHole * gapK / 2,
+          r = pkg.tabHole ? pkg.tabHole * gapK / 2 : 0,
           q = (pkg.tabHoleQ != null ? pkg.tabHoleQ : pkg.tabL / 2) * gapK,
-          fill = THEME.lead || leadFill(state);
+          // tabPlastic (TO-220F): the plate is moulded over — it
+          // takes the BODY fill, exactly the body's own expression,
+          // so body + plate read as one plastic silhouette and the
+          // hole stays a true cutout in it.
+          fill = pkg.tabPlastic ? (THEME.body || pkgFill(state)) : (THEME.lead || leadFill(state));
     if (tabEdge === "left" || tabEdge === "right") {
       const plateX = tabEdge === "left" ? pkgX - w : pkgX + pkgW;
       const holeCx = tabEdge === "left" ? plateX + q : plateX + w - q;
       const ly = (pkgTop + pkgBot) / 2;
-      pinStubs.push(`<path d="M ${plateX.toFixed(1)} ${(ly - h / 2).toFixed(1)} h ${w.toFixed(1)} v ${h.toFixed(1)} h ${(-w).toFixed(1)} Z ` +
-        `M ${(holeCx - r).toFixed(1)} ${ly.toFixed(1)} a ${r.toFixed(1)} ${r.toFixed(1)} 0 1 0 ${(2 * r).toFixed(1)} 0 a ${r.toFixed(1)} ${r.toFixed(1)} 0 1 0 ${(-2 * r).toFixed(1)} 0" ` +
-        `fill-rule="evenodd" fill="${fill}"/>`);
+      pinStubs.push(`<path d="M ${plateX.toFixed(1)} ${(ly - h / 2).toFixed(1)} h ${w.toFixed(1)} v ${h.toFixed(1)} h ${(-w).toFixed(1)} Z` +
+        (r ? ` M ${(holeCx - r).toFixed(1)} ${ly.toFixed(1)} a ${r.toFixed(1)} ${r.toFixed(1)} 0 1 0 ${(2 * r).toFixed(1)} 0 a ${r.toFixed(1)} ${r.toFixed(1)} 0 1 0 ${(-2 * r).toFixed(1)} 0` : "") +
+        `" fill-rule="evenodd" fill="${fill}"/>`);
     } else {
       // The transposed poses: the plate in the band frame (the
       // old tabTB emission form — a rotate(-90) group on the
@@ -3067,13 +3077,13 @@ export function renderSVG(state, opts = {}) {
       const x0 = tabEdge === "top" ? 0 : -w,
             holeX = (tabEdge === "top" ? 1 : -1) * (w - q),
             y0 = pkgW / 2 - h / 2;
-      pinStubs.push(`<g transform="translate(${pkgX.toFixed(1)} ${edgeY.toFixed(1)}) rotate(-90)"><path d="M ${x0.toFixed(1)} ${y0.toFixed(1)} h ${w.toFixed(1)} v ${h.toFixed(1)} h ${(-w).toFixed(1)} Z ` +
-        `M ${(holeX - r).toFixed(1)} ${(pkgW / 2).toFixed(1)} a ${r.toFixed(1)} ${r.toFixed(1)} 0 1 0 ${(2 * r).toFixed(1)} 0 a ${r.toFixed(1)} ${r.toFixed(1)} 0 1 0 ${(-2 * r).toFixed(1)} 0" ` +
-        `fill-rule="evenodd" fill="${fill}"/></g>`);
+      pinStubs.push(`<g transform="translate(${pkgX.toFixed(1)} ${edgeY.toFixed(1)}) rotate(-90)"><path d="M ${x0.toFixed(1)} ${y0.toFixed(1)} h ${w.toFixed(1)} v ${h.toFixed(1)} h ${(-w).toFixed(1)} Z` +
+        (r ? ` M ${(holeX - r).toFixed(1)} ${(pkgW / 2).toFixed(1)} a ${r.toFixed(1)} ${r.toFixed(1)} 0 1 0 ${(2 * r).toFixed(1)} 0 a ${r.toFixed(1)} ${r.toFixed(1)} 0 1 0 ${(-2 * r).toFixed(1)} 0` : "") +
+        `" fill-rule="evenodd" fill="${fill}"/></g>`);
     }
   } else if (tabSmdDraw) {
     const t = pkg.tabW * gapK, L = 76,
-          fill = THEME.lead || leadFill(state);
+          fill = pkg.tabPlastic ? (THEME.body || pkgFill(state)) : (THEME.lead || leadFill(state));
     if (tabEdge === "left" || tabEdge === "right") {
       const x = tabEdge === "left" ? pkgX - L : pkgX + pkgW;
       const ly = (pkgTop + pkgBot) / 2;
