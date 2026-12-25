@@ -1309,6 +1309,17 @@
     "spec": "ESP8266 / Wi-Fi 802.11 b/g/n\nUART / 2 × 4 header / 3.0-3.6V"
   },
   {
+    "part": "ESP32 DevKitC",
+    "pkg": "Custom",
+    "layer": "Community",
+    "vendor": "espressif",
+    "family": "esp32",
+    "category": "board",
+    "url": "library/board/espressif/ESP32-DevKitC--Custom.json",
+    "page": "part/ESP32-DevKitC/",
+    "spec": "ESP32-WROOM-32E / Wi-Fi + Bluetooth\nMicro-USB UART / 2 × 19 headers / 3.3V logic"
+  },
+  {
     "part": "ESP32-WROOM-32",
     "pkg": "Custom",
     "layer": "Community",

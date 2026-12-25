@@ -948,7 +948,7 @@ await test("bundle: Keep Ratio — default on, coercion, JSON + codec slot 27, r
   // ratioCapable verdicts across the whole library, from DATA:
   // exactly the multi-row parts (bonded-pad CH32V003J4M6,
   // CH32V004F6P1, CH32V005F6P6, CH32V006F8P6, CH32X033F8P6) and
-  // the eleven Image parts (three boards + the eight USB
+  // the twelve Image parts (four boards + the eight USB
   // connectors) are incapable; everything else is capable.
   const incapable = [];
   for (const part of CATALOGUE) {
@@ -961,12 +961,12 @@ await test("bundle: Keep Ratio — default on, coercion, JSON + codec slot 27, r
   assert.deepEqual(incapable.sort(), [
     "Arduino Uno", "CH32V003J4M6", "CH32V004F6P1", "CH32V005F6P6",
     "CH32V006F8P6", "CH32X033F8P6",
-    "ESP32-WROOM-32", "USB Micro-B Receptacle (USB 2.0)",
+    "ESP32 DevKitC", "ESP32-WROOM-32", "USB Micro-B Receptacle (USB 2.0)",
     "USB Micro-B Receptacle (USB 3.0)", "USB Mini-B Receptacle (USB 2.0)",
     "Raspberry Pi Pico", "USB Type-A Receptacle (USB 2.0)",
     "USB Type-A Receptacle (USB 3.0)", "USB Type-B Receptacle (USB 2.0)",
     "USB Type-B Receptacle (USB 3.0)", "USB Type-C Receptacle (Full-Featured)"].sort(),
-    "incapable = the five multi-row parts + the eleven Image parts");
+    "incapable = the five multi-row parts + the twelve Image parts");
   // The verdict is data-driven, not a name list: the SAME part
   // with its multi-row pins flattened becomes capable, and a
   // capable part given a multi-row pin becomes incapable.
