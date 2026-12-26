@@ -73,14 +73,9 @@
       2,
       [
         [
-          "b",
-          "P",
-          "Power"
-        ],
-        [
           "f",
           "INPUT",
-          "Power"
+          "Input"
         ]
       ]
     ],
@@ -88,14 +83,9 @@
       3,
       [
         [
-          "b",
-          "P",
-          "Power"
-        ],
-        [
           "f",
           "OUTPUT",
-          "Power"
+          "Output"
         ]
       ]
     ]

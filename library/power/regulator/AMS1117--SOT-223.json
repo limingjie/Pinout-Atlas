@@ -65,14 +65,9 @@
       2,
       [
         [
-          "b",
-          "P",
-          "Power"
-        ],
-        [
           "f",
           "VOUT",
-          "Power"
+          "Output"
         ]
       ]
     ],
@@ -80,14 +75,9 @@
       3,
       [
         [
-          "b",
-          "P",
-          "Power"
-        ],
-        [
           "f",
           "VIN",
-          "Power"
+          "Input"
         ]
       ]
     ],
@@ -95,14 +85,9 @@
       4,
       [
         [
-          "b",
-          "P",
-          "Power"
-        ],
-        [
           "f",
           "VOUT",
-          "Power"
+          "Output"
         ],
         [
           "c",

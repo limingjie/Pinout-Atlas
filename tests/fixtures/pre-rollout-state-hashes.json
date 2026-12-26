@@ -194,9 +194,9 @@
   "library/memory/eeprom/AT24C256--DIP-8.json": "1b5584b87f6c12ce09a8cd872f88bb65eb225d8eaa6184b908fe8db3363d5255",
   "library/memory/flash/W25Q32--SOP-8.json": "77d7bb58ab1a134bdd8ef2385f1d741caa4b8d2446b02d253fce4f1af8497dfb",
   "library/power/reference/TL431--TO-92-3.json": "1c0c59cd02aabe763efb1b43e8dc802fd3cf7d0bc1a3b1d38aa95719f24c74e0",
-  "library/power/regulator/78xx--TO-220-3.json": "51f68d42108f78e9da20bffd54f5774c5fa559a655dbfd01a82481aa0bdf5d34",
-  "library/power/regulator/79xx--TO-220-3.json": "2a7bbc5deeb1c1f22610c7ff030750ba93ca6a8297995b2e39e005ef77d7e43e",
-  "library/power/regulator/AMS1117--SOT-223.json": "c4ce8c8d22783aaed62adb4d3f4bc7a22df33ee7c2ed057b5888e8758b6a98ba",
-  "library/power/regulator/LM317--TO-220-3.json": "889c5db756d6e786145e31a85043b91debee98a6258f7f44b47dfa1b5f394251",
-  "library/power/regulator/LM337--TO-220-3.json": "032eb63a00f03cd34dc83a319313c3dd1067a7dae6ab38f620c512dc05198716"
+  "library/power/regulator/78xx--TO-220-3.json": "c38c55d6e478a1ec76411c38b8e2411e93e133ad2be7ffb619b64d6b13d45c05",
+  "library/power/regulator/79xx--TO-220-3.json": "dc2fe0cef0e2c3a5fcd714404b0296c4326049a7df19b3c343f16fd2975fcf32",
+  "library/power/regulator/AMS1117--SOT-223.json": "9564c12730b067f8aadf65facd3b8e642ba0841ee1ecaa17a762526ea1b99896",
+  "library/power/regulator/LM317--TO-220-3.json": "c27ddbef77db0ad1d9b6b83b9af42a0ade51fc5fe8f3229c3db6ff8f088cd330",
+  "library/power/regulator/LM337--TO-220-3.json": "50389dd1928ce11290add5728bba1a6832a07741848ae52718bab947d78232b8"
 }

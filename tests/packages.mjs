@@ -54,7 +54,13 @@ await test("library states identical to the pre-rollout states (format rollout f
   // the same way), never silently. Regenerated once, deliberately,
   // at Phase 3 (C3): the legacy colour map applied to the captured
   // pre-rollout states — the rollout's one sanctioned state
-  // change (colour names became paint values).
+  // change (colour names became paint values). Regenerated again,
+  // deliberately, for the regulator recategorisation (Mingjie
+  // 2026-12-25: "Three pins, use different sets."): only the five
+  // regulator entries (78xx, 79xx, LM317, LM337, AMS1117) were
+  // re-hashed from their recategorised states — INPUT/VIN pins now
+  // wear Input, OUTPUT/VOUT pins wear Output, P badges dropped;
+  // every other entry is untouched.
   const hashes = JSON.parse(fs.readFileSync(
     new URL("./fixtures/pre-rollout-state-hashes.json", import.meta.url), "utf8"));
   const stable = v => JSON.stringify(v, (k, val) =>
