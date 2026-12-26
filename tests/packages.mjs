@@ -65,7 +65,15 @@ await test("library states identical to the pre-rollout states (format rollout f
   // decision delegated to a datasheet check): only the WROOM-32
   // entry was re-hashed from its new state — the 16 RTC_GPIOx blocks
   // from ESP32-WROOM-32 Datasheet v3.8 Table 2, wearing a new RTC
-  // set; every other entry is untouched.
+  // set; every other entry is untouched. Regenerated again,
+  // deliberately, for the NodeMCU V2 original drawing (Mingjie
+  // 2026-12-26, "do it" on the decision pack's Option A): only
+  // the NodeMCU entry was re-hashed from its new state — the
+  // part gains its board image (original illustration drawn for
+  // Pinout Atlas, embedded WebP, ESP32-S3 DevKitC-1 precedent),
+  // span corrected 25.4 -> 22.86 and {rows: 2, mm: 0} gaps on
+  // pins 1 and 16 encoding the 6.35 mm first centres; every
+  // other entry is untouched.
   const hashes = JSON.parse(fs.readFileSync(
     new URL("./fixtures/pre-rollout-state-hashes.json", import.meta.url), "utf8"));
   const stable = v => JSON.stringify(v, (k, val) =>

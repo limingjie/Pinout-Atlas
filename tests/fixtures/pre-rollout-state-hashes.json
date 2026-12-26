@@ -37,7 +37,7 @@
   "library/board/generic/Adafruit-Feather--Custom.json": "6251ea04b32e78e51c4480418ad4315c39d46181bd7b3ebb3949915e8bbdbd4d",
   "library/board/generic/BBC-micro-bit--Custom.json": "0c5dbd6a7a734d78a9f13bdc91b5d02ecd7c682cefedbbeebb8f43ff4f933ea6",
   "library/board/generic/Blue-Pill--Custom.json": "0e52e6772bd85e3fedb28b356b4f1584023cd1e4f0822fbd6f2659e34cea1cb6",
-  "library/board/generic/NodeMCU-V2--Custom.json": "ff6ea70f0784b1eeba12cd9d8645b978baadac7ee7f6183b5a760b98dc95ec8f",
+  "library/board/generic/NodeMCU-V2--Custom.json": "9a03a1736fee59b9ebead6a72e87d269b07bdf3a9ed7d7e3ea389b88dba56733",
   "library/board/generic/SparkFun-Pro-Micro--Custom.json": "91f09127f22773b5e9719ec85a4040039be4711b892a65febf98cf0349e5a035",
   "library/board/generic/Teensy-4-0--Custom.json": "699cec1b7362003ca7f0ef4ada1e0cd10a75c1588bc63675a582cbbd677c495e",
   "library/board/generic/Wemos-D1-Mini--Custom.json": "26855e9968fc16a00ab1cab32161561c741570e6cbffc637441d3236dd3bff56",
