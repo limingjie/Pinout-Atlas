@@ -1046,7 +1046,8 @@ await test("bundle: subtitle, marking color, B/I, segmented controls", async () 
     html.indexOf('id="markingColor"') < html.indexOf('id="customPkg"'),
     "Package order A: Package, Preview, Colors, Custom");
   assert(css.includes(".pkgSeg{grid-template-columns:1fr 2fr}") &&
-    css.includes(".colorsSeg,.customSeg{grid-template-columns:1fr 1fr 1fr}") &&
+    css.includes(".customSeg{grid-template-columns:1fr 1fr 1fr}") &&
+    css.includes(".colorsCtlRow{flex:1;min-width:0;display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px}") &&
     css.includes(".segRow{display:grid;grid-template-columns:60px"),
     "segmented grid: Package 1/3+2/3, Colors/custom thirds, label 60");
   assert(html.includes('id="subtitle"') && html.includes('id="navSubtitle"') &&
@@ -1067,10 +1068,11 @@ await test("bundle: subtitle, marking color, B/I, segmented controls", async () 
   assert(html.includes('id="pkgSizes"') && html.includes("pkgPreviewRow") &&
     !html.includes('id="pkgInfo"') && js.includes('"Incl. leads"') &&
     js.includes('"Also known"'), "preview sizes A: label/value list right of drawing");
-  assert(html.includes('class="colorZone" id="leadColor"') &&
-    html.includes('class="colorZone" id="markingColor"') &&
-    js.includes("colorDot") && js.includes("openColorMenu") &&
-    css.includes(".colorPopup{"), "colour dots: custom popup zones for the 3 colours");
+  assert(html.includes('class="colorMount" id="leadColor"') &&
+    html.includes('class="colorMount" id="markingColor"') &&
+    js.includes("makeColorControl") && js.includes("buildColorZones") &&
+    !js.includes("openColorMenu"),
+    "colour zones: the shared colour control mounted for the 3 colours");
   assert(html.includes("<span>Count</span>") && html.includes("<span>Pitch</span>") &&
     !html.includes("data-auto-key") &&
     !js.includes('"COUNT"') && css.includes(".customLabels{"),

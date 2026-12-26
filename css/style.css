@@ -901,7 +901,7 @@ select:focus-visible,#themeSelectBtn:focus-visible,.popSetBtn:focus-visible{outl
 .segLabel{color:var(--muted);font-size:12.5px;white-space:nowrap}
 .segCtl{display:grid;height:32px;box-sizing:border-box;border:1px solid var(--line);border-radius:6px;overflow:hidden;background:var(--card);min-width:0}
 .pkgSeg{grid-template-columns:1fr 1fr 2fr}
-.colorsSeg,.customSeg{grid-template-columns:1fr 1fr 1fr}
+.customSeg{grid-template-columns:1fr 1fr 1fr}
 .segCtl>select{border:none;border-radius:0;height:30px;min-height:30px;min-width:0;width:100%;padding-left:8px;text-overflow:ellipsis}
 .segCtl>select+select{border-left:1px solid var(--line)}
 .segCtl .numCtl{border:none;border-radius:0;height:30px;width:100%;min-width:0}
@@ -966,31 +966,6 @@ details.step>.pkgPreviewRow{margin-bottom:2px!important}
 #pkgSizes>div:last-child{border-bottom:none}
 #pkgSizes dt{color:var(--muted);white-space:nowrap}
 #pkgSizes dd{margin:0;font-weight:600;text-align:right;font-variant-numeric:tabular-nums;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-/* Colour dots: custom popup zones, dot + name + chevron zone */
-.colorZone{display:flex;align-items:center;gap:6px;height:30px;min-height:30px;min-width:0;width:100%;
-  padding:0 0 0 8px;border:none;border-radius:0;background:var(--card);color:var(--ink);
-  font-size:12.5px;cursor:pointer;text-align:left}
-.colorZone+.colorZone{border-left:1px solid var(--line)}
-.colorZone:hover{background:var(--hover)}
-.colorDot{width:14px;height:14px;border-radius:50%;border:1px solid var(--line);flex:none;box-sizing:border-box}
-.colorName{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.colorCaret{align-self:stretch;display:grid;place-items:center;border-left:1px solid var(--line);color:var(--muted);flex:none;font-size:11px}
-.colorPopup{position:fixed;z-index:60;background:var(--card);border:1px solid var(--line);
-  border-radius:10px;box-shadow:0 12px 34px var(--shadow);padding:6px}
-.blockPopup.colorPopup{display:block;width:auto}
-.colorOption{display:flex;align-items:center;gap:8px;padding:6px 8px;border-radius:7px;
-  color:var(--ink);font:600 13px system-ui;cursor:pointer;outline:none}
-.colorOption:hover,.colorOption:focus{background:var(--hover)}
-.colorOption.on{background:var(--hover);box-shadow:inset 0 0 0 1px var(--line)}
-.colorOption.on .themeCheck{visibility:visible}
-.colorPopup .colorCustom{cursor:default}
-.colorPopup .colorCustom input[type="color"]{width:36px;height:24px;padding:1px;
-  border:1px solid var(--line);border-radius:6px;background:var(--card);cursor:pointer}
-.colorPopup .colorCustom .hexInput{flex:1;min-width:0;width:76px;padding:4px 6px;
-  border:1px solid var(--line);border-radius:6px;background:transparent;color:var(--ink);
-  font:600 12.5px ui-monospace,SFMono-Regular,Menlo,monospace}
-.colorPopup .colorCustom .hexInput.invalid{color:#d32f2f;border-color:#d32f2f}
-.colorPopup .colorHint{color:var(--muted);font-size:11.5px;font-weight:500}
 /* Custom fields A: small label above each field, value gets the zone */
 .customRow{align-items:start}
 .customRow .segLabel{padding-top:19px}
@@ -1093,13 +1068,18 @@ html[data-theme="dark"] #tip{background:#0d1117;border:1px solid #30363d}
 .ctlFlush{padding-left:0}
 @media(max-width:520px){.ctlFlush{padding-left:0}}
 
-/* Colors labels on top (2026-12-22): Lead/Package/Marking small labels
-   above each zone like custom fields; smaller 10px dot + tighter
-   padding/gap so more of the colour name fits. Popup dots stay 14px. */
+/* Colors row (2026-12-25): the three zones are the shared
+   colour control (editor/colorctl.js) mounted side by side —
+   the same control the function-set colour fields use, so each
+   zone carries its own top label and the row needs no label
+   strip or segmented shell. The control is 32px like the other
+   panel controls; its menu is 3 swatches wide (zone presets),
+   narrow enough to stay inside the step card. */
 .colorsRow{align-items:start}
-.colorsRow .segLabel{padding-top:19px}
-.colorsSeg .colorZone{gap:4px;padding-left:6px}
-.colorsSeg .colorDot{width:10px;height:10px}
+.colorsRow .segLabel{padding-top:16px}
+.colorsCtlRow{flex:1;min-width:0;display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px}
+.colorMount{display:flex;min-width:0}
+.colorsCtlRow .colorCtl{height:32px}
 
 .libHead{display:flex;gap:6px;align-items:center;padding:2px 2px 6px}
 .libHead input[type="search"]{flex:1;min-width:0;padding:6px 9px;border:1px solid var(--line);border-radius:7px;background:var(--card);color:var(--ink);font:inherit}
@@ -1149,10 +1129,13 @@ html[data-theme="dark"] #tip{background:#0d1117;border:1px solid #30363d}
 #hdrNumberingSeg{grid-template-columns:1fr 1fr}
 #hdrNumberingSeg button.on{background:#111;color:#fff}
 .derived{margin:0 0 0 68px;color:var(--muted);font-size:11.5px}
-/* Marking colour greyed out for headers (no body to print on) */
-.colorZone.off{opacity:.42;cursor:not-allowed;
-  background:repeating-linear-gradient(45deg,var(--card),var(--card) 6px,var(--hover) 6px,var(--hover) 12px)}
-.colorZone.off:hover{background:repeating-linear-gradient(45deg,var(--card),var(--card) 6px,var(--hover) 6px,var(--hover) 12px)}
+/* Colour control greyed out (the setOff gate: marking for
+   headers — no body to print on; lead for image packages — no
+   leads to colour): striped ctl, inputs disabled by the control
+   itself. */
+.colorWrap.off{opacity:.42}
+.colorWrap.off .colorCtl{background:repeating-linear-gradient(45deg,var(--card),var(--card) 6px,var(--hover) 6px,var(--hover) 12px);cursor:not-allowed}
+
 /* Image file row: filename field + Browse + x remove (2026-12-23) */
 .imgFileRow{display:flex;gap:6px;align-items:center;min-width:0}
 .imgFileRow input{flex:1;min-width:0;height:32px;box-sizing:border-box;

@@ -2,7 +2,7 @@
 // and header field sync (repo-structure Phase 2, split from app.js).
 import { CP_FAMILY, PACKAGES, blankPart, pinHasContent, pkgById, pkgPinCount } from "../data.js";
 import { CUSTOM_PKG_TYPES, canonicalizeState, fmtNum, headerPreset, parseJsonV1, rederiveSides } from "../format.js";
-import { $, bindNumField, confirmReplace, currentEp, history, load, migrateOrientLW, prevPkg, render, restoring, setPrevPkg, setState, showError, state, syncColorZones, syncCtl, syncEpControls, view } from "../app.js";
+import { $, bindNumField, colorZoneCtls, confirmReplace, currentEp, history, load, migrateOrientLW, prevPkg, render, restoring, setPrevPkg, setState, showError, state, syncColorZones, syncCtl, syncEpControls, view } from "../app.js";
 import { closePopup, popupEl, showPopup } from "./popups.js";
 import { buildPins, caret } from "./pins.js";
 import { syncImgFields } from "./image.js";
@@ -824,8 +824,9 @@ export function syncHeaderCfg() {
     connKind = h.kind;
     syncCtl($("hdrKindSel"), { value: connKind });
   }
-  const mk = $("markingColor");
-  syncCtl(mk, { disabled: hdrFamily, on: hdrFamily, cls: "off" });
+  // Marking colour greys out for the header family (no body to
+  // print on) — the shared colour control's off gate.
+  colorZoneCtls.markingColor?.setOff(hdrFamily);
   syncCtl($("marking"), { disabled: hdrFamily });
   syncCtl($("silkRotate"), { disabled: hdrFamily });
   if (!h) return;

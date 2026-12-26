@@ -5,7 +5,8 @@ import { decodeState } from "./codec.js";
 import { storeGet, storeRemove, storeSet } from "./storage.js";
 import { pkgOf, renderPackagePreview, renderSVG } from "./render.js";
 import { brandGroup, brandStackH, brandStackW, brandStackedGroup, brandWidth } from "./brand.js";
-import { closePopup, openColorMenu, popupEl, positionPopup, showConfirm, showPopup } from "./editor/popups.js";
+import { closePopup, popupEl, positionPopup, showConfirm, showPopup } from "./editor/popups.js";
+import { makeColorControl } from "./editor/colorctl.js";
 import { buildPins, caret, setCaret, sortGroupsFixed, syncPinSortBtn } from "./editor/pins.js";
 import { buildSets, openCleanupConfirm, openLibraryPopup, setSelectedSet, syncCleanupBtn } from "./editor/sets.js";
 import { classifyPkg, designJson, examplesBtn, fetchLibraryPart, fillMidSel, fillPkgVariants, growMarking, initPackageFields, libraryJsons, libraryReady, pkgBranch, syncCustomPkg, syncHeaderCfg } from "./editor/package.js";
@@ -292,11 +293,19 @@ function wrapLayoutNums() {
 }
 /* Colour zones (format rollout C4, 2026-12-25): since C3 the
    state carries the paint itself (hex / null / "none" / gradient),
-   so a zone's default below is the default PAINT, the button names
-   the preset whose paint the state holds (a custom paint names
-   itself, as its hex), and the menu (editor/popups.js
-   openColorMenu) writes paints, never names. The data.js tables
-   survive as the preset list + the legacy name map's source. */
+   so a zone's default below is the default PAINT and a control
+   writes paints, never names. The data.js tables survive as the
+   preset list + the legacy name map's source.
+   Shared control (2026-12-25, Mingjie: "use exactly the same
+   color popup with function set color fields for
+   lead/package/marking"): the zones are built by
+   editor/colorctl.js's makeColorControl — the function sets'
+   own control — configured per zone: presets = the zone's
+   table (its common colours, in table order), nameOf names the
+   preset whose paint the state holds (an IMG part's "none"
+   names itself Transparent through the table — the old IMG
+   special case, subsumed), seed = the hex the native picker
+   starts from when the current paint is a special. */
 export const COLOR_ZONES = [["leadColor", LEAD_COLORS, "leadColor", "#c0c0c0", "Lead Color"],
                      ["pkgColor", PKG_COLORS, "pkgColor", "#111111", "Package Color"],
                      ["markingColor", MARKING_COLORS, "markingColor", null, "Marking Color"]];
@@ -311,6 +320,26 @@ export const dotBg = value => value === null
   : value === "url(#leadGrad)"
     ? "linear-gradient(180deg,#f6e27a,#d4af37 45%,#aa771c 55%,#f6e27a)"
     : value;
+const ZONE_PICKER_SEED = { leadColor: "#d4a017", pkgColor: "#111111",
+  markingColor: "#ffffff" };
+export const colorZoneCtls = {}; // zone id -> the shared control element
+export function buildColorZones() {
+  for (const [id, colors, key, def, label] of COLOR_ZONES) {
+    const mount = $(id); if (!mount) continue;
+    const ctl = makeColorControl({
+      label: label.replace(/ Color$/, ""),
+      get: () => state.style?.[key] ?? def,
+      set: v => { state.style = { ...(state.style || {}), [key]: v }; render(); },
+      presets: Object.entries(colors).map(([name, value]) => ({ name, value })),
+      nameOf: v => colorNameOf(colors, v),
+      seed: ZONE_PICKER_SEED[key],
+      bgOf: dotBg,
+      menuCols: 3,
+    });
+    mount.appendChild(ctl);
+    colorZoneCtls[id] = ctl;
+  }
+}
 export function syncColorZones() {
   // Lead Color is disabled for image packages (2026-12-24,
   // Mingjie): an image part has no leads to colour (the renderer
@@ -318,21 +347,10 @@ export function syncColorZones() {
   // control; the stored value is kept and returns with the next
   // non-image part. The gate is the package's img kind, so
   // catalogue boards (ESP32/Pico/Arduino) disable it too, not
-  // just Custom IMG.
-  const leadOff = !!pkgOf(state)?.img;
-  for (const [id, colors, key, def, label] of COLOR_ZONES) {
-    const btn = $(id); if (!btn) continue;
-    // The state's paint, named by its preset when it is one (an
-    // IMG part's "none" names itself Transparent through the
-    // table — the old IMG special case, subsumed); a custom paint
-    // displays as its own hex.
-    const value = state.style?.[key] ?? def;
-    const name = colorNameOf(colors, value) ?? String(value);
-    syncCtl(btn, { data: { value: name }, tip: `${label}: ${name}`,
-      ...(key === "leadColor" ? { disabled: leadOff } : {}) });
-    btn.innerHTML = `<span class="colorDot" style="background:${dotBg(value)}"></span>` +
-      `<span class="colorName">${name}</span><span class="colorCaret ddHandle" aria-hidden="true">${DD_SVG}</span>`;
-  }
+  // just Custom IMG. (The header family's marking gate is
+  // package.js's, through the same setOff.)
+  colorZoneCtls.leadColor?.setOff(!!pkgOf(state)?.img);
+  for (const ctl of Object.values(colorZoneCtls)) ctl.repaint();
 }
 export let state = canonicalizeState(blankPart("SOP-16"));
 export let prevPkg = state.pkg; // editor-only: seeds Custom package, never saved
@@ -1205,15 +1223,12 @@ document.addEventListener("keydown", e => {
   else if ((k === "z" && e.shiftKey) || k === "y") { e.preventDefault(); redo(); }
 });
 
-/* Colors Lead | Package | Marking: custom popup zones with a colour
-   dot + name + chevron (native select cannot show a dot). Popup is
-   the theme-dropdown language: dot + name + check, keyboard
-   arrows/Home/End/Enter/Esc, flips up when space below is short. */
-// Colour-zone wiring: each zone button opens the shared colour menu
-// (these statements sat after openColorMenu in the pre-split file;
-// they read COLOR_ZONES, so they run with the entry's own tail).
-for (const zone of COLOR_ZONES)
-  $(zone[0]).addEventListener("click", e => { e.stopPropagation(); openColorMenu(...zone); });
+/* Colors Lead | Package | Marking: the shared colour control
+   (editor/colorctl.js) mounted in the panel — the same control
+   the function-set colour fields use, per-zone presets. Built
+   here, with the entry's own tail, because the controls read
+   COLOR_ZONES and the live state. */
+buildColorZones();
 syncColorZones();
 // Section field wiring (the sections' bindNumField blocks,
 // wrapped as init functions in their modules) runs here,

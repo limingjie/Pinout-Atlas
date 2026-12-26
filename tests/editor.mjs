@@ -885,9 +885,9 @@ await test("bundle: simplified header config (squeezed row, one Pins group, deri
     "fixed/custom header mode tracking");
   // Headers have no body: marking colour greyed, silkscreen disabled.
   assert(js.includes('syncCtl($("marking"), { disabled: hdrFamily })') &&
-    js.includes('syncCtl(mk, { disabled: hdrFamily, on: hdrFamily, cls: "off" })') &&
-    css.includes(".colorZone.off{"),
-    "marking greyed + silkscreen disabled for headers");
+    js.includes('colorZoneCtls.markingColor?.setOff(hdrFamily)') &&
+    css.includes(".colorWrap.off{"),
+    "marking greyed (shared colour control off gate) + silkscreen disabled for headers");
   // Pin 1 marker always on: a stored pin1:false upgrades in canon.
   const pi = canonicalizeState(structuredClone(byPart("Raspberry Pi GPIO")));
   pi.pkgCustom.header.pin1 = false;
@@ -1474,16 +1474,21 @@ await test("bundle: one confirm-dialog builder for both modals", () => {
     "exactly three showConfirm call sites (cleanup + confirmReplace + the audit #6 copy fallback)");
 });
 
-await test("bundle: menus on the shared popup shell (colour, Download, theme)", () => {
+await test("bundle: menus on the shared popup shell (Download, theme); colour zones on the shared colour control", () => {
   const app = editorSource();
   const html = fs.readFileSync(new URL("../index.html", import.meta.url), "utf8");
   const css = fs.readFileSync(new URL("../css/style.css", import.meta.url), "utf8");
   // All three menus open through showPopup with a menuKey.
   for (const frag of ['menuKey: "theme"', 'menuKey: "download"',
-    'menuKey: "color:" + id', 'pop.classList.add("themePopup")',
-    'pop.classList.add("downloadPopup")', 'pop.classList.add("colorPopup")']) {
+    'pop.classList.add("themePopup")',
+    'pop.classList.add("downloadPopup")']) {
     assert(app.includes(frag), frag + " — menu built on showPopup");
   }
+  // Colour zones left the shell: they are the shared inline
+  // colour control (colorctl.js), not a popup menu.
+  assert(!app.includes('menuKey: "color:') && !app.includes("openColorMenu") &&
+    app.includes("makeColorControl"),
+    "colour zones use the shared colour control, not a shell menu");
   // The hand-rolled implementations are gone.
   for (const frag of ["positionThemeMenu", "closeThemeMenu", "colorAnchor",
     "let colorMenu", "closeColorMenu", "closeDl", "dlMenu",
@@ -1496,7 +1501,7 @@ await test("bundle: menus on the shared popup shell (colour, Download, theme)", 
     "no static menu CSS left");
   assert(css.includes(".blockPopup.themePopup{") &&
     css.includes(".blockPopup.downloadPopup{") &&
-    css.includes(".blockPopup.colorPopup{"),
+    !css.includes(".blockPopup.colorPopup{"),
     "menu styling hangs off the popup shell classes");
   // The shell gained the menu support exactly once.
   for (const frag of ["opts.isAnchorTarget", "opts.globalEsc", "opts.liveAnchor",
@@ -1513,7 +1518,8 @@ await test("bundle: menus on the shared popup shell (colour, Download, theme)", 
   assert.equal(app.split("popupEl._menuKey").length - 1, 3,
     "popupEl._menuKey assigned in showPopup, read in positionPopup");
   // Menu behaviours are wired through the shell options.
-  assert(app.includes('scroll: "close"'), "colour menu closes on scroll (as before)");
+  assert(app.includes("colorMenu") && !app.includes("openColorMenu"),
+    "colour picking is the shared control's inline menu, not a shell menu");
   assert(app.includes('scroll: "move"'), "theme + Download menus reposition on scroll");
   assert(app.includes("globalEsc: true"), "Download menu keeps its global Esc close");
   assert(app.includes('mk("dlSvgNav", "Download SVG", downloadSvg)') &&
@@ -1540,11 +1546,12 @@ await test("bundle: one dropdown species — native selects, one focus treatment
     "index.html carries exactly the nine native selects (the (a2) tab Side/Material selects added two), no hidden extras");
   assert.equal(app.split('createElement("select")').length - 1, 1,
     "app.js builds exactly one select element (fontSel)");
-  // The documented rich-content exceptions stay button+menu: theme
-  // (swatch + name), colour zones (dot + name), popup set picker
-  // (real set blocks in its menu).
-  assert(html.includes('id="themeSelectBtn"') && html.includes('class="colorZone"'),
-    "theme + colour-zone exceptions keep their rich buttons");
+  // The documented rich-content exceptions: theme stays
+  // button+menu (swatch + name); colour zones mount the shared
+  // colour control (swatch + value field, like the set fields);
+  // popup set picker (real set blocks in its menu).
+  assert(html.includes('id="themeSelectBtn"') && html.includes('class="colorMount"'),
+    "theme keeps its rich button; colour zones mount the shared control");
   assert(app.includes('setBtn.className = "popSetBtn btn btn--md"') &&
     app.includes("setBtn.innerHTML = `<span class=\"ddLabel\"></span><span class=\"ddHandle\""),
     "popup set picker keeps the unified ddHandle button");
@@ -2589,10 +2596,18 @@ await test("bundle: duplication audit #14 — one state→DOM sync mechanism (sy
     const m = rest.search(/\n(function|const|let|var) [A-Za-z_$]/);
     return m < 0 ? rest : rest.slice(0, m);
   };
-  for (const name of ["syncColorZones", "syncUndoButtons", "syncEpControls",
+  for (const name of ["syncUndoButtons", "syncEpControls",
       "syncRemapControl", "syncCleanupBtn", "syncCustomPkg", "syncImgFields",
       "syncLayoutChart", "syncThemePicker", "syncHeaderCfg", "syncImageCfg"])
     assert(slice(name).includes("syncCtl("), name + " routes through syncCtl");
+  // syncColorZones is the sanctioned exception (the audit's own
+  // carve-out for composite content): the zones are instances of
+  // the shared colour control, and the sync drives them through
+  // the control's own handle API (repaint / setOff) — one
+  // mechanism for composite controls, as syncCtl is for plain ones.
+  assert(slice("syncColorZones").includes("ctl.repaint()") &&
+    slice("syncColorZones").includes("setOff(!!pkgOf(state)?.img)"),
+    "syncColorZones syncs the shared colour controls via repaint/setOff");
   // The retired per-copy forms are gone (each string was unique to
   // one of the eleven hand-written copies).
   assert(!app.includes("if (document.activeElement !== el) el.value = fmtNum(v);"),
@@ -2874,8 +2889,7 @@ await test("bundle: Auto/Manual removed everywhere; frozen defaults; lead colour
   // Lead Color disables on the package's img kind (one gate in
   // syncColorZones, beside the zones it syncs).
   const app = fs.readFileSync(new URL("../js/app.js", import.meta.url), "utf8");
-  assert(app.includes("const leadOff = !!pkgOf(state)?.img;") &&
-    app.includes('...(key === "leadColor" ? { disabled: leadOff } : {})'),
+  assert(app.includes("colorZoneCtls.leadColor?.setOff(!!pkgOf(state)?.img)"),
     "lead colour zone disabled whenever pkgOf(state).img");
 });
 
@@ -3549,21 +3563,29 @@ await test("image.src editor surface: Source seg, Apply refusals, export ruling,
     "A5: designJson excludes the manufactured share copy from the comparison");
 });
 
-await test("format rollout C4: colour zones carry paints — presets write values, Custom… writes hex (2026-12-25)", () => {
+await test("format rollout C4 + shared colour control: zones carry paints — presets write values, Custom writes hex (2026-12-25)", () => {
   const app = fs.readFileSync(new URL("../js/app.js", import.meta.url), "utf8");
+  const ctl = fs.readFileSync(new URL("../js/editor/colorctl.js", import.meta.url), "utf8");
+  const sets = fs.readFileSync(new URL("../js/editor/sets.js", import.meta.url), "utf8");
   const pop = fs.readFileSync(new URL("../js/editor/popups.js", import.meta.url), "utf8");
   assert(app.includes('["leadColor", LEAD_COLORS, "leadColor", "#c0c0c0", "Lead Color"]') &&
     app.includes('["pkgColor", PKG_COLORS, "pkgColor", "#111111", "Package Color"]') &&
     app.includes('["markingColor", MARKING_COLORS, "markingColor", null, "Marking Color"]'),
     "zone defaults are the default paints (the C3 state form)");
-  assert(app.includes("colorNameOf") && app.includes("?? String(value)"),
-    "the zone button names the preset whose paint the state holds; a custom paint names itself");
-  assert(pop.includes("Custom…") && pop.includes('type="color"') && pop.includes("parseHex"),
-    "the menu carries the function sets' Custom… pattern: colour input + hex field");
-  assert(pop.includes("[key]: value") && !pop.includes("[key]: name"),
-    "a preset pick writes the paint value, never the name");
+  assert(app.includes("buildColorZones") && app.includes("makeColorControl") &&
+    app.includes("nameOf: v => colorNameOf(colors, v)") &&
+    app.includes("presets: Object.entries(colors).map(([name, value]) => ({ name, value }))"),
+    "zones are built by the shared control, presets = the zone table in order, names via colorNameOf");
+  assert(ctl.includes("export function makeColorControl") && ctl.includes("parseHex") &&
+    ctl.includes('type="color"') && ctl.includes("Custom") &&
+    ctl.includes("set(entry.value)") && ctl.includes("groupedColors()"),
+    "one control: preset swatches write their paint value; Custom = native colour input + hex field; default presets are the grouped set palette");
+  assert(sets.includes('makeColorControl({ label: "Background"') &&
+    sets.includes('makeColorControl({ label: "Text"') &&
+    !sets.includes("makeColorDropdown") && !pop.includes("openColorMenu"),
+    "set colour fields call the shared control; the C4 zone menu and the sets-local copy are gone");
   // Every preset paint is a first-class state value through the
-  // canonicalize funnel (the menu can only write what the funnel
+  // canonicalize funnel (the control can only write what the funnel
   // keeps), and a custom hex round-trips state -> file -> state.
   for (const [table, key] of [[LEAD_COLORS, "leadColor"], [PKG_COLORS, "pkgColor"], [MARKING_COLORS, "markingColor"]])
     for (const v of Object.values(table)) {

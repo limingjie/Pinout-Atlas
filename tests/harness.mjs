@@ -50,6 +50,7 @@ const byPart = part => CATALOGUE.find(p => p.part === part);
 const EDITOR_FILES = ["app.js", "editor/blockint.js", "editor/files.js",
   "editor/image.js", "editor/layout.js", "editor/package.js",
   "editor/pins.js", "editor/popups.js", "editor/sets.js",
+  "editor/colorctl.js",
   "editor/theme-picker.js"];
 const editorSource = () => EDITOR_FILES
   .map(f => fs.readFileSync(new URL("../js/" + f, import.meta.url), "utf8")).join("\n");

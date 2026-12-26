@@ -1,90 +1,19 @@
 // Function sets: chips, set popup, set library popup and
 // unused-set cleanup (repo-structure Phase 2, split from app.js).
 import { DEFAULT_SETS } from "../data.js";
-import { $, DD_SVG, groupedColors, render, setLastSnapAt, state, syncCtl, undo } from "../app.js";
+import { $, render, setLastSnapAt, state, syncCtl, undo } from "../app.js";
 import { closePopup, phoneView, showConfirm, showPopup } from "./popups.js";
+import { makeColorControl } from "./colorctl.js";
 import { attachBlockInteraction, chipLabel, makeDropPlaceholder, movePlaceholder, placeholderCovered } from "./blockint.js";
 import { buildPins, caret, lastUsedSet } from "./pins.js";
 
 export let selectedSet = 0;
 export const setSelectedSet = i => { selectedSet = i; };
-function parseHex(v) {
-  const m = /^#?([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(v.trim());
-  if (!m) return null;
-  const h = m[1].length === 3 ? [...m[1]].map(c => c + c).join("") : m[1];
-  return "#" + h.toLowerCase();
-}
-function makeColorDropdown(label, get, set) {
-  const wrap = document.createElement("span"); wrap.className = "colorWrap";
-  const top = document.createElement("span"); top.className = "colorTopLabel";
-  top.textContent = label;
-  const ctl = document.createElement("span"); ctl.className = "colorCtl";
-  const sw = document.createElement("span"); sw.className = "sw";
-  const hex = document.createElement("input");
-  hex.className = "hexInput"; hex.spellcheck = false;
-  hex.setAttribute("aria-label", `${label} color hex`);
-  const btn = document.createElement("button"); btn.type = "button";
-  btn.className = "caret ddHandle";
-  btn.innerHTML = DD_SVG;
-  btn.setAttribute("aria-label", `${label} color palette`);
-  const menu = document.createElement("span"); menu.className = "colorMenu";
-  menu.hidden = true;
-  const paint = () => {
-    sw.style.background = get();
-    if (document.activeElement !== hex)
-      hex.value = get().toUpperCase();
-    hex.classList.remove("invalid");
-    hex.removeAttribute("aria-invalid");
-    menu.querySelectorAll(".swatch").forEach(el =>
-      el.classList.toggle("on", el.dataset.c === get()));
-    const picker = menu.querySelector('input[type="color"]');
-    if (picker) picker.value = get();
-  };
-  hex.addEventListener("input", () => {
-    const v = parseHex(hex.value);
-    hex.classList.toggle("invalid", !v);
-    hex.setAttribute("aria-invalid", String(!v));
-    if (v) { set(v); sw.style.background = v;
-      menu.querySelectorAll(".swatch").forEach(el =>
-        el.classList.toggle("on", el.dataset.c === v)); }
-  });
-  hex.addEventListener("blur", paint); // normalize / revert invalid
-  hex.addEventListener("keydown", e => {
-    e.stopPropagation();
-    if (e.key === "Enter") { e.preventDefault(); hex.blur(); }
-    if (e.key === "Escape") { hex.value = get().toUpperCase(); hex.blur(); }
-  });
-  hex.addEventListener("pointerdown", e => e.stopPropagation());
-  for (const c of groupedColors()) {
-    const b = document.createElement("button");
-    b.type = "button"; b.className = "swatch"; b.dataset.c = c;
-    b.style.background = c; b.dataset.tip = c.toUpperCase();
-    b.setAttribute("aria-label", c.toUpperCase());
-    b.addEventListener("click", () => { set(c); menu.hidden = true;
-      wrap.classList.remove("menuOpen"); paint(); });
-    menu.appendChild(b);
-  }
-  const custom = document.createElement("label"); custom.className = "customColor";
-  custom.innerHTML = `Custom <input type="color" value="${get()}">`;
-  custom.querySelector("input").addEventListener("input", e => { set(e.target.value); paint(); });
-  menu.appendChild(custom);
-  // The whole control opens the palette (swatch, hex field or
-  // chevron); typing a hex still applies live.
-  const toggleMenu = force => {
-    const was = menu.hidden;
-    document.querySelectorAll(".colorMenu").forEach(m => m.hidden = true);
-    document.querySelectorAll(".colorWrap.menuOpen")
-      .forEach(w => w.classList.remove("menuOpen"));
-    menu.hidden = force !== undefined ? !force : !was;
-    wrap.classList.toggle("menuOpen", !menu.hidden);
-  };
-  btn.addEventListener("click", e => { e.stopPropagation(); toggleMenu(); });
-  sw.addEventListener("click", e => { e.stopPropagation(); toggleMenu(); });
-  hex.addEventListener("click", e => { e.stopPropagation(); if (menu.hidden) toggleMenu(true); });
-  ctl.append(sw, hex, btn);
-  wrap.append(top, ctl, menu); paint();
-  return wrap;
-}
+/* The colour fields are the shared control (editor/colorctl.js
+   makeColorControl) with its default configuration: the full
+   grouped palette, values displayed as their own hex. The
+   Lead / Package / Marking zones use the same control with
+   their zone presets — see app.js's buildColorZones. */
 /* Function-set removal (2026-12-22, prototype cleanup-titlebar-
    sequence, user: broom in title bar, plain lock, confirm): a set
    in use by any block (functions + badges, greyed beyond-count
@@ -168,8 +97,8 @@ function openSetPopup(i, anchor, isNew) {
     const apply = () => { paint(); buildSets(); buildPins(); render(); };
     const row = document.createElement("div"); row.className = "popEditRow";
     row.append(
-      makeColorDropdown("Background", () => cur.bg, v => { cur.bg = v; apply(); }),
-      makeColorDropdown("Text", () => cur.fg, v => { cur.fg = v; apply(); }));
+      makeColorControl({ label: "Background", get: () => cur.bg, set: v => { cur.bg = v; apply(); } }),
+      makeColorControl({ label: "Text", get: () => cur.fg, set: v => { cur.fg = v; apply(); } }));
     const nameNote = document.createElement("div"); nameNote.className = "muted";
     input.addEventListener("input", () => {
       const name = input.value.trim();
@@ -309,8 +238,8 @@ export function openLibraryPopup(anchor) {
     customRow.append(input, chipPrev);
     const row = document.createElement("div"); row.className = "popEditRow";
     row.append(
-      makeColorDropdown("Background", () => draft.bg, v => { draft.bg = v; paint(); }),
-      makeColorDropdown("Text", () => draft.fg, v => { draft.fg = v; paint(); }));
+      makeColorControl({ label: "Background", get: () => draft.bg, set: v => { draft.bg = v; paint(); } }),
+      makeColorControl({ label: "Text", get: () => draft.fg, set: v => { draft.fg = v; paint(); } }));
     const foot = document.createElement("div"); foot.className = "popFoot";
     const addBtn = document.createElement("button"); addBtn.type = "button";
     addBtn.className = "popDone"; addBtn.textContent = "Add custom set";

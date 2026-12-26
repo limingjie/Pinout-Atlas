@@ -1,7 +1,8 @@
-// Popup shell + menus: the one showPopup shell, the confirm
-// dialog and the colour-zone menu (repo-structure Phase 2).
-import { $, dotBg, redo, render, state, syncColorZones, undo } from "../app.js";
-import { chipLabel } from "./blockint.js";
+// Popup shell + menus: the one showPopup shell and the confirm
+// dialog (repo-structure Phase 2). The colour control lives in
+// editor/colorctl.js — the function sets and the Lead / Package
+// / Marking zones share it (2026-12-25).
+import { $ } from "../app.js";
 
 export function showConfirm({ title, body, confirmLabel, onConfirm, returnFocus }) {
   closePopup();
@@ -195,113 +196,6 @@ window.visualViewport?.addEventListener("resize", positionPopup);
 window.visualViewport?.addEventListener("scroll", positionPopup);
 // One popup for every block type. Default: function. Badge and comment
 // are the same popup with different options.
-/* Hex text -> #rrggbb (the function sets' parseHex, sets.js,
-   mirrored here: sets.js imports this module, so it cannot be
-   shared the other way). */
-function parseHex(v) {
-  const m = /^#?([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(v.trim());
-  if (!m) return null;
-  const h = m[1].length === 3 ? [...m[1]].map(c => c + c).join("") : m[1];
-  return "#" + h.toLowerCase();
-}
-export function openColorMenu(id, colors, key, def, label) {
-  const btn = $(id);
-  if (popupEl?._menuKey === "color:" + id) { closePopup(); return; }
-  const cur = state.style?.[key] ?? def;
-  showPopup(btn, pop => {
-    pop.classList.add("colorPopup");
-    pop.setAttribute("role", "listbox");
-    pop.setAttribute("aria-label", label);
-    const opts = [];
-    const values = Object.values(colors);
-    for (const [name, value] of Object.entries(colors)) {
-      const o = document.createElement("div");
-      o.className = "colorOption" + (value === cur ? " on" : "");
-      o.setAttribute("role", "option"); o.tabIndex = -1;
-      o.setAttribute("aria-selected", String(value === cur));
-      o.innerHTML = `<span class="colorDot" style="background:${dotBg(value)}"></span>` +
-        `<span class="colorName">${name}</span>` +
-        (key === "markingColor" && value === null
-          ? `<span class="colorHint">white, black on White</span>` : "") +
-        `<span class="themeCheck">✓</span>`;
-      o.addEventListener("click", () => pick(value));
-      pop.appendChild(o); opts.push(o);
-    }
-    /* Custom…: the function sets' colour pattern (sets.js
-       makeColorDropdown) — a native colour input + a hex field,
-       applying live. Since C3 the state takes the picked #rrggbb
-       itself; the picker seeds from the current paint when it is
-       a hex, else from the zone's representative preset paint. */
-    const seed = /^#[0-9a-f]{6}$/i.test(cur || "") ? cur
-      : key === "markingColor" ? "#ffffff"
-      : key === "pkgColor" ? "#111111" : "#d4a017";
-    const custom = document.createElement("div");
-    custom.className = "colorOption colorCustom";
-    custom.innerHTML = `<span class="colorName">Custom…</span>` +
-      `<input type="color" class="colorPicker" value="${seed}" aria-label="${label} custom colour">` +
-      `<input class="hexInput" value="${seed.toUpperCase()}" aria-label="${label} custom hex" spellcheck="false">`;
-    const picker = custom.querySelector(".colorPicker");
-    const hex = custom.querySelector(".hexInput");
-    const applyCustom = v => {
-      state.style = { ...(state.style || {}), [key]: v };
-      picker.value = v;
-      if (document.activeElement !== hex) hex.value = v.toUpperCase();
-      hex.classList.remove("invalid"); hex.removeAttribute("aria-invalid");
-      opts.forEach((o, i) => {
-        const on = values[i] === v;
-        o.classList.toggle("on", on);
-        o.setAttribute("aria-selected", String(on));
-      });
-      syncColorZones(); render();
-    };
-    picker.addEventListener("input", e => applyCustom(e.target.value));
-    hex.addEventListener("input", () => {
-      const v = parseHex(hex.value);
-      hex.classList.toggle("invalid", !v);
-      hex.setAttribute("aria-invalid", String(!v));
-      if (v) applyCustom(v);
-    });
-    hex.addEventListener("keydown", e => {
-      e.stopPropagation();
-      if (e.key === "Enter") { e.preventDefault(); hex.blur(); }
-      if (e.key === "Escape") {
-        const cv = state.style?.[key];
-        hex.value = /^#[0-9a-f]{6}$/i.test(cv || "") ? cv.toUpperCase() : seed.toUpperCase();
-        hex.blur();
-      }
-    });
-    hex.addEventListener("pointerdown", e => e.stopPropagation());
-    picker.addEventListener("pointerdown", e => e.stopPropagation());
-    pop.appendChild(custom);
-    function pick(value) {
-      state.style = { ...(state.style || {}), [key]: value };
-      closePopup(); syncColorZones(); render(); btn.focus();
-    }
-    pop.addEventListener("keydown", e => {
-      const i = opts.indexOf(document.activeElement);
-      if (e.key === "Escape") { e.preventDefault(); closePopup(); btn.focus(); }
-      else if (e.key === "ArrowDown") { e.preventDefault(); opts[Math.min(opts.length - 1, i + 1)]?.focus(); }
-      else if (e.key === "ArrowUp") { e.preventDefault(); opts[Math.max(0, i - 1)]?.focus(); }
-      else if (e.key === "Home") { e.preventDefault(); opts[0]?.focus(); }
-      else if (e.key === "End") { e.preventDefault(); opts[opts.length - 1]?.focus(); }
-      else if (e.key === "Enter" || e.key === " ") {
-        e.preventDefault(); if (i >= 0) pick(values[i]); }
-    });
-  }, {
-    menuKey: "color:" + id, align: "left", liveAnchor: true,
-    scroll: "close",
-    isAnchorTarget: t => btn.contains(t),
-    prep: pop => {
-      const r = btn.getBoundingClientRect();
-      pop.style.width = Math.max(r.width, 168) + "px";
-    },
-    onClose: () => btn.setAttribute("aria-expanded", "false"),
-    focus: pop => (pop.querySelector(".colorOption.on") ||
-      pop.querySelector(".colorOption"))?.focus(),
-  });
-  btn.setAttribute("aria-expanded", "true");
-}
-
 /* Custom tooltip only — native title is never used (it clips at the
    viewport edge and overlaps). Short labels only: nav icons, undo/redo,
    info icons, header switches, colour/type identity, and labels that
