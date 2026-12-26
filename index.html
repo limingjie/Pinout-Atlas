@@ -12,7 +12,7 @@ if(new URLSearchParams(location.search).get("view")==="readonly"||(localStorage.
 <link rel="icon" href="images/favicon.svg" type="image/svg+xml">
 <link rel="icon" href="images/favicon-32.png" sizes="32x32" type="image/png">
 <link rel="apple-touch-icon" href="images/touch-icon.png">
-<link rel="stylesheet" href="css/style.css?v=39e7dfcbd4a8e0d1">
+<link rel="stylesheet" href="css/style.css?v=b6d725f5c43b6762">
 </head>
 <body class="booting">
 <!-- The one dropdown-chevron shape (duplication audit #15): every
@@ -111,11 +111,18 @@ if(new URLSearchParams(location.search).get("view")==="readonly"||(localStorage.
     <details class="step">
       <summary><span class="stepNum">3</span><span class="stepTitle">Image Overlay</span><span class="hdrSummary"><span class="hdrChip" id="hdrImgChip">No Image</span></span><span class="hdrOpts"><button type="button" class="hdrCircle" id="imgFlipXBtn" data-tip="Flip X" aria-label="Flip X" aria-pressed="false" disabled><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v18" stroke-dasharray="3 3"/><path d="M9.5 8 4.5 12l5 4z" fill="currentColor" stroke="none"/><path d="M14.5 8l5 4-5 4z" fill="currentColor" stroke="none"/></svg></button><button type="button" class="hdrCircle" id="imgFlipYBtn" data-tip="Flip Y" aria-label="Flip Y" aria-pressed="false" disabled><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12h18" stroke-dasharray="3 3"/><path d="M8 9.5 12 4.5l4 5z" fill="currentColor" stroke="none"/><path d="M8 14.5l4 5 4-5z" fill="currentColor" stroke="none"/></svg></button></span><button type="button" class="btn btn--sm infoBtn" data-help="Image Overlay" data-tip="Image Overlay Help" aria-label="Image Overlay Help" aria-haspopup="dialog" aria-expanded="false">i</button><span class="chev" aria-hidden="true"><svg class="ddSvg" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="#7a8a99" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#ddChevPath"/></svg></span></summary>
       <div id="imageCfg">
-        <div class="segRow"><span class="segLabel">Image</span><div class="imgFileRow">
+        <div class="segRow"><span class="segLabel">Source</span><div class="segCtl" id="imgSourceSeg">
+          <button type="button" data-img-source="upload">Upload</button><button type="button" data-img-source="link">Link</button>
+        </div></div>
+        <div class="segRow" id="imgUploadRow"><span class="segLabel">Image</span><div class="imgFileRow">
           <input id="imgName" readonly placeholder="No image" aria-label="Image File Name">
           <button type="button" class="btn btn--md" id="imgBrowseBtn">Browse…</button>
           <button type="button" class="btn btn--md" id="imgRemoveBtn" aria-label="Remove Image" data-tip="Remove Image">×</button>
           <input id="imgFile" type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml" hidden>
+        </div></div>
+        <div class="segRow" id="imgLinkRow" hidden><span class="segLabel">Image Link</span><div class="imgFileRow">
+          <input id="imgUrl" placeholder="https://… or library/…/image.webp" aria-label="Image Link URL">
+          <button type="button" class="btn btn--md" id="imgApplyLink">Apply</button>
         </div></div>
         <div id="imgControls" hidden>
           <p id="imgNote" class="muted"></p>
@@ -244,29 +251,29 @@ if(new URLSearchParams(location.search).get("view")==="readonly"||(localStorage.
 <script type="importmap">
 {
   "imports": {
-    "./js/app.js": "./js/app.js?v=39e7dfcbd4a8e0d1",
-    "./js/brand.js": "./js/brand.js?v=39e7dfcbd4a8e0d1",
-    "./js/codec.js": "./js/codec.js?v=39e7dfcbd4a8e0d1",
-    "./js/data.js": "./js/data.js?v=39e7dfcbd4a8e0d1",
-    "./js/editor/blockint.js": "./js/editor/blockint.js?v=39e7dfcbd4a8e0d1",
-    "./js/editor/files.js": "./js/editor/files.js?v=39e7dfcbd4a8e0d1",
-    "./js/editor/image.js": "./js/editor/image.js?v=39e7dfcbd4a8e0d1",
-    "./js/editor/layout.js": "./js/editor/layout.js?v=39e7dfcbd4a8e0d1",
-    "./js/editor/package.js": "./js/editor/package.js?v=39e7dfcbd4a8e0d1",
-    "./js/editor/pins.js": "./js/editor/pins.js?v=39e7dfcbd4a8e0d1",
-    "./js/editor/popups.js": "./js/editor/popups.js?v=39e7dfcbd4a8e0d1",
-    "./js/editor/sets.js": "./js/editor/sets.js?v=39e7dfcbd4a8e0d1",
-    "./js/editor/theme-picker.js": "./js/editor/theme-picker.js?v=39e7dfcbd4a8e0d1",
-    "./js/format.js": "./js/format.js?v=39e7dfcbd4a8e0d1",
-    "./js/model.js": "./js/model.js?v=39e7dfcbd4a8e0d1",
-    "./js/render.js": "./js/render.js?v=39e7dfcbd4a8e0d1",
-    "./js/storage.js": "./js/storage.js?v=39e7dfcbd4a8e0d1",
-    "./js/svgsafe.js": "./js/svgsafe.js?v=39e7dfcbd4a8e0d1",
-    "./js/themes.js": "./js/themes.js?v=39e7dfcbd4a8e0d1"
+    "./js/app.js": "./js/app.js?v=b6d725f5c43b6762",
+    "./js/brand.js": "./js/brand.js?v=b6d725f5c43b6762",
+    "./js/codec.js": "./js/codec.js?v=b6d725f5c43b6762",
+    "./js/data.js": "./js/data.js?v=b6d725f5c43b6762",
+    "./js/editor/blockint.js": "./js/editor/blockint.js?v=b6d725f5c43b6762",
+    "./js/editor/files.js": "./js/editor/files.js?v=b6d725f5c43b6762",
+    "./js/editor/image.js": "./js/editor/image.js?v=b6d725f5c43b6762",
+    "./js/editor/layout.js": "./js/editor/layout.js?v=b6d725f5c43b6762",
+    "./js/editor/package.js": "./js/editor/package.js?v=b6d725f5c43b6762",
+    "./js/editor/pins.js": "./js/editor/pins.js?v=b6d725f5c43b6762",
+    "./js/editor/popups.js": "./js/editor/popups.js?v=b6d725f5c43b6762",
+    "./js/editor/sets.js": "./js/editor/sets.js?v=b6d725f5c43b6762",
+    "./js/editor/theme-picker.js": "./js/editor/theme-picker.js?v=b6d725f5c43b6762",
+    "./js/format.js": "./js/format.js?v=b6d725f5c43b6762",
+    "./js/model.js": "./js/model.js?v=b6d725f5c43b6762",
+    "./js/render.js": "./js/render.js?v=b6d725f5c43b6762",
+    "./js/storage.js": "./js/storage.js?v=b6d725f5c43b6762",
+    "./js/svgsafe.js": "./js/svgsafe.js?v=b6d725f5c43b6762",
+    "./js/themes.js": "./js/themes.js?v=b6d725f5c43b6762"
   }
 }
 </script>
 <!-- /build-stamp -->
-<script type="module" src="js/app.js?v=39e7dfcbd4a8e0d1"></script>
+<script type="module" src="js/app.js?v=b6d725f5c43b6762"></script>
 </body>
 </html>

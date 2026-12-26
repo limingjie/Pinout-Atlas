@@ -567,7 +567,33 @@ export function canonicalizeState(input) {
     else {
       const im = input.image;
       const mode = pkgCustom?.type === "IMG" ? "replace" : "overlay";
-      const data = typeof im.data === "string" ? im.data : "";
+      // External image source (image.src, 2026-12-25, Mingjie's
+      // "Ship it" on SPEC-FINAL): an HTTPS raster URL, or an
+      // app-relative library/... raster path. A present, valid src
+      // is the image's ONE source: embedded bytes are cleared and
+      // the share-link copy is forced null, while iw/ih still travel
+      // so layout is final before the remote bitmap arrives.
+      // Refusals (spec §1): http:// is refused (mixed content) and a
+      // linked SVG is refused (upload stays the only SVG door, so
+      // the one strict no-script rule holds at every door); any
+      // other unusable form is dropped, not stored.
+      const srcRaw = typeof im.src === "string" ? im.src.trim() : "";
+      let src = "";
+      if (srcRaw) {
+        if (/^http:\/\//i.test(srcRaw))
+          errs.push("Image link refused: use HTTPS, not HTTP (mixed content).");
+        else if (/\.svg(?:[?#]|$)/i.test(srcRaw))
+          errs.push("Linked SVG is not accepted. Upload the SVG instead, so it can be sanitized.");
+        else if (/^https:\/\//i.test(srcRaw)) {
+          try {
+            const u = new URL(srcRaw);
+            if (u.protocol === "https:" &&
+                /\.(?:png|jpe?g|webp|gif)$/i.test(u.pathname)) src = srcRaw;
+          } catch {}
+        } else if (/^library\/[^\s"'<>]+\.(?:png|jpe?g|webp)$/i.test(srcRaw))
+          src = srcRaw;
+      }
+      const data = src ? "" : typeof im.data === "string" ? im.data : "";
       if (data && !/^data:image\/(png|jpeg|webp|svg\+xml)[;,]/.test(data))
         errs.push('"image.data" must be a PNG/JPEG/WebP/SVG data URI.');
       if (data.length > 3000000) errs.push('"image.data" is too large (max ~3 MB data URI); downscale the image.');
@@ -602,13 +628,13 @@ export function canonicalizeState(input) {
       // when the whole link fits the budget (app.js decides sizes).
       // null = no copy; the full image stays in JSON/draft only.
       let link = null;
-      if (typeof im.link === "string" && im.link) {
+      if (!src && typeof im.link === "string" && im.link) {
         if (!/^data:image\/(png|jpeg|webp)[;,]/.test(im.link))
           errs.push('"image.link" must be a PNG/JPEG/WebP data URI.');
         else if (im.link.length > 60000)
           errs.push('"image.link" is too large for a share-link copy (max ~60 KB data URI).');
         else link = im.link;
-      } else if (im.link != null && im.link !== "")
+      } else if (!src && im.link != null && im.link !== "")
         errs.push('"image.link" must be a data URI string or null.');
       // Fit modes (2026-12-23): "fit" = ratio kept, scale/offsets
       // ignored — contain into an IC body, HEIGHT-DRIVEN in the
@@ -633,6 +659,7 @@ export function canonicalizeState(input) {
       const imgScale = inum(im.scale, 1, 0.1, 4);
       image = {
         mode, data,
+        ...(src ? { src } : {}),
         name: typeof im.name === "string" ? im.name.slice(0, 200) : "",
         fit,
         opacity: inum(im.opacity, 1, 0, 1),
@@ -1105,7 +1132,7 @@ export const JSON_STYLE_KEYS = ["chipW", "chipH", "leadColor", "pkgColor", "mark
   "fonts", "fontSizes", "bold", "italic", "underline", "footPos", "legendPos", "footW", "spacing", "chartTheme"];
 export const JSON_PKG_CUSTOM_KEYS = ["pins", "bodyW", "bodyL", "span", "pitch", "lead", "type", "auto", "header", "sidePins", "sidePins4", "tabW", "tabL", "tabHole", "tabHoleQ", "tabSide", "tabPlastic"];
 export const JSON_HEADER_KEYS = ["rows", "positions", "pitch", "kind", "numbering", "head", "slot", "stripW", "stripH", "post", "socketH", "rowSpacing", "pin1"];
-export const JSON_IMAGE_KEYS = ["mode", "data", "missing", "name", "fit", "opacity", "scale", "scaleY", "offsetX", "offsetY", "ptX", "ptY", "iw", "ih", "link", "rotate", "flip", "flipX", "flipY", "marking", "showNumbers", "leaders", "anchors"];
+export const JSON_IMAGE_KEYS = ["mode", "data", "src", "missing", "name", "fit", "opacity", "scale", "scaleY", "offsetX", "offsetY", "ptX", "ptY", "iw", "ih", "link", "rotate", "flip", "flipX", "flipY", "marking", "showNumbers", "leaders", "anchors"];
 export const JSON_SET_KEYS = ["name", "bg", "fg"];
 export const JSON_PIN_KEYS = ["n", "rows", "gap", "num", "gapSet", "gapList"];
 export const JSON_GAP_KEYS = ["rows", "mm", "pt"];

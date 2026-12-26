@@ -96,7 +96,12 @@
 // (height-driven Fit in the Image area); omitted when unknown or
 // when a 4-element payload already carries everything else. The
 // image file NAME is not carried in links
-// (JSON/draft only, like the full-resolution bytes).
+// (JSON/draft only, like the full-resolution bytes). An optional
+// 7th element (2026-12-25, image.src) carries the linked source —
+// an external HTTPS raster URL or app-relative library/... path;
+// when present it is the one image source and no link copy rides,
+// and a link carrying it opened in an older build degrades to no
+// image, never a crash (the 7-element shape is simply unread).
 // Image fit indices (2026-12-23 remap): 0 = stretch (unchanged),
 // 1 = fit (was "contain" — same rendering when the transform is
 // identity, the only legacy case in the repo; a legacy contain
@@ -262,10 +267,18 @@ export function pack(input) {
   // imageExt is present.
   const pinExtras = [];
   const im = state.image;
-  const imageExt = im && (im.ptX || im.ptY || im.link || im.flipY || (im.iw > 0 && im.ih > 0))
-    ? [im.ptX || 0, im.ptY || 0, im.link || 0,
-       ...(im.flipY || (im.iw > 0 && im.ih > 0) ? [im.flipY ? 1 : 0] : []),
-       ...((im.iw > 0 && im.ih > 0) ? [im.iw, im.ih] : [])] : null;
+  const imageExt = (() => {
+    if (!im || !(im.ptX || im.ptY || im.link || im.flipY || im.src ||
+        (im.iw > 0 && im.ih > 0))) return null;
+    const out = [im.ptX || 0, im.ptY || 0, im.src ? 0 : im.link || 0];
+    if (im.flipY || im.src || (im.iw > 0 && im.ih > 0)) out[3] = im.flipY ? 1 : 0;
+    if (im.src || (im.iw > 0 && im.ih > 0)) {
+      out[4] = im.iw > 0 ? im.iw : 0;
+      out[5] = im.ih > 0 ? im.ih : 0;
+    }
+    if (im.src) out[6] = im.src; // optional 7th element: linked source
+    return out;
+  })();
   if (pinExtras.length || imageExt) {
     while (tuple.length < 14) tuple.push(tuple.length === 12 ? "" : 0);
     tuple.push(pinExtras.length ? pinExtras : 0);
@@ -699,20 +712,30 @@ export function unpack(a) {
         k => sidesRaw & ({ top: 1, left: 2, right: 4, bottom: 8 })[k])
     : undefined;
   let imgPt = { ptX: 0, ptY: 0 }, imgLink = null, imgFlipY = false,
-      imgDims = { iw: 0, ih: 0 };
+      imgDims = { iw: 0, ih: 0 }, imgSrc = "";
   if (imageExt != null && imageExt !== 0) {
-    if (!Array.isArray(imageExt) || ![3, 4, 6].includes(imageExt.length) ||
+    if (!Array.isArray(imageExt) || ![3, 4, 6, 7].includes(imageExt.length) ||
         !isNum(imageExt[0]) || !isNum(imageExt[1]) ||
         !(imageExt[2] === 0 || typeof imageExt[2] === "string") ||
         (imageExt[3] != null && ![0, 1].includes(imageExt[3])) ||
         (imageExt.length === 6 &&
           !(isNum(imageExt[4]) && imageExt[4] > 0 &&
-            isNum(imageExt[5]) && imageExt[5] > 0)))
+            isNum(imageExt[5]) && imageExt[5] > 0)) ||
+        (imageExt.length === 7 &&
+          !(isNum(imageExt[4]) && imageExt[4] >= 0 &&
+            isNum(imageExt[5]) && imageExt[5] >= 0 &&
+            typeof imageExt[6] === "string" && imageExt[6])))
       bad("image extension");
     imgPt = { ptX: imageExt[0], ptY: imageExt[1] };
     imgLink = imageExt[2] || null;
     imgFlipY = !!imageExt[3];
     if (imageExt.length === 6) imgDims = { iw: imageExt[4], ih: imageExt[5] };
+    if (imageExt.length === 7) {
+      if (imageExt[4] > 0 && imageExt[5] > 0)
+        imgDims = { iw: imageExt[4], ih: imageExt[5] };
+      imgSrc = imageExt[6];
+      imgLink = null; // src is the one source; no embedded copy rides
+    }
   }
 
   let image = null;
@@ -742,9 +765,9 @@ export function unpack(a) {
       flipX: !!im[7], flipY: imgFlipY,
       marking: ["over", "under", "hidden"][im[8]],
       ptX: imgPt.ptX, ptY: imgPt.ptY, link: imgLink,
-      iw: imgDims.iw, ih: imgDims.ih,
-      data: imgLink || "" };
-  } else if (imgLink || imgPt.ptX || imgPt.ptY || imgDims.iw) bad("image extension without image");
+      iw: imgDims.iw, ih: imgDims.ih, src: imgSrc || undefined,
+      data: imgSrc ? "" : imgLink || "" };
+  } else if (imgLink || imgSrc || imgPt.ptX || imgPt.ptY || imgDims.iw) bad("image extension without image");
   const maskObj = m => ({ title: !!(m & 1), subtitle: !!(m & 2),
     block: !!(m & 4), spec: !!(m & 8), silk: !!(m & 16) });
   const out = canonicalizeState({

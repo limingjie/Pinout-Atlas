@@ -3520,3 +3520,30 @@ await test("library family labels: ch32v203/dac resolve via LIB_FAM_LABELS, not 
     ["motor", "Motor"], ["optocoupler", "Optocoupler"]])
     assert(pinned(slug, label), `${label} family label in LIB_FAM_LABELS`);
 });
+
+await test("image.src editor surface: Source seg, Apply refusals, export ruling, A5 designJson", () => {
+  // Source pins over the editor sources (the behaviours themselves
+  // are Playwright-verified on the real page; these pins keep the
+  // wiring and the ruled messages from drifting silently).
+  const img = fs.readFileSync(new URL("../js/editor/image.js", import.meta.url), "utf8");
+  const files = fs.readFileSync(new URL("../js/editor/files.js", import.meta.url), "utf8");
+  const pkg = fs.readFileSync(new URL("../js/editor/package.js", import.meta.url), "utf8");
+  const html = fs.readFileSync(new URL("../index.html", import.meta.url), "utf8");
+  assert(html.includes('data-img-source="upload"') && html.includes('data-img-source="link"')
+    && html.includes('id="imgUrl"') && html.includes('id="imgApplyLink"'),
+    "index.html carries the Source segmented control and the Image Link row");
+  assert(img.includes("Image link refused: use HTTPS, not HTTP (mixed content)."),
+    "Apply refuses http:// with the spec message");
+  assert(img.includes("Linked SVG is not accepted. Upload the SVG instead, so it can be sanitized."),
+    "Apply refuses linked SVG with the spec message");
+  assert(img.includes("Image link could not be loaded: "), "Apply load failure keeps the previous source");
+  assert(img.includes("Linked image — "), "note line names the linked source");
+  assert(files.includes("if (im?.src) { wrap.hidden = true; im.link = null; return; }"),
+    "refreshLinkImage writes no share copy for a src state");
+  assert(files.includes("PNG export stopped: the chart's image is an external link"),
+    "PNG export blocked for external src (copyright ruling)");
+  assert(files.includes("carries the link, not a copy of the image"),
+    "SVG export of an external src keeps the reference with the warning");
+  assert(pkg.includes("if (c.image) c.image.link = null;"),
+    "A5: designJson excludes the manufactured share copy from the comparison");
+});

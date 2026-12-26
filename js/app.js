@@ -869,22 +869,23 @@ export function confirmReplace({ title, body, confirmLabel, returnFocus, onConfi
 // draft). SVG bytes resolve synchronously from viewBox.
 function backfillImageDims() {
   const im = state.image;
-  if (!im?.data || (im.iw > 0 && im.ih > 0)) return;
-  if (im.data.startsWith("data:image/svg+xml")) {
+  const source = im?.data || im?.src || "";
+  if (!source || (im.iw > 0 && im.ih > 0)) return;
+  if (source.startsWith("data:image/svg+xml")) {
     try { Object.assign(im, svgNaturalDims(
-      decodeURIComponent(im.data.slice(im.data.indexOf(",") + 1)))); } catch {}
+      decodeURIComponent(source.slice(source.indexOf(",") + 1)))); } catch {}
     if (im.iw > 0 && im.ih > 0) { draftArmSuspend++; render(); draftArmSuspend--; }
     return;
   }
   const probe = new Image();
   probe.onload = () => {
-    if (state.image?.data === im.data && probe.naturalWidth > 0) {
+    if ((state.image?.data || state.image?.src) === source && probe.naturalWidth > 0) {
       state.image.iw = probe.naturalWidth;
       state.image.ih = probe.naturalHeight;
       draftArmSuspend++; render(); draftArmSuspend--;
     }
   };
-  probe.src = im.data;
+  probe.src = source;
 }
 $("noRemapView").addEventListener("click", () => {
   // A view switch, not a load (audit Batch B #1): the old handler

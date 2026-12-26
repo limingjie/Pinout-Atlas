@@ -19,6 +19,24 @@ const entries = collectEntries(root);
 for (const e of entries) {
   const rel = e.url;
   const state = parseJsonV1(fs.readFileSync(path.join(root, rel),"utf8")); // validates
+  /* image.src sibling fix (2026-12-25, SPEC-FINAL §5): an
+     app-relative library/... href would resolve against this
+     page's depth (/part/<slug>/) and 404 in the inlined chart and
+     og.svg. The static build therefore embeds the in-repo sibling
+     bytes as a data URI for RENDERING here — the choice recorded
+     in docs/decisions.md (embed, not site-absolute rewrite). The
+     state's src itself stays set, so the "Open in Editor" link
+     below still carries the reference, not the bytes: renderSVG
+     prefers data, the codec prefers src. External src values are
+     never fetched by this build. */
+  if (state.image?.src?.startsWith("library/")) {
+    const mime = { png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg",
+      webp: "image/webp", gif: "image/gif" }[
+        state.image.src.split(".").pop().toLowerCase()];
+    const bytes = fs.readFileSync(path.join(root, state.image.src));
+    state.image = { ...state.image,
+      data: `data:${mime};base64,${bytes.toString("base64")}` };
+  }
   const page = e.page;
   const layer = e.layer;
   const frag = await encodeState(state);

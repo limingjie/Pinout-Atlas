@@ -1113,6 +1113,8 @@ html[data-theme="dark"] #tip{background:#0d1117;border:1px solid #30363d}
 [data-anchor]{cursor:move}
 
 #imgFitSeg{grid-template-columns:repeat(3,1fr)}
+#imgSourceSeg{grid-template-columns:repeat(2,1fr)}
+#imgSourceSeg button.on{background:#111;color:#fff}
 /* Simplified header config (2026-12-23, prototype header-simplified
    v3 / layout D): the config itself is one Pins group (Count as
    [1|2] x [N] in Custom only, Pitch, Lead Size, Numbering under

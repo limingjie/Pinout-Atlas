@@ -2,7 +2,7 @@
 // exports (repo-structure Phase 2, split from app.js).
 import { jsonV1Text, parseJsonV1 } from "../format.js";
 import { encodeState } from "../codec.js";
-import { renderSVG } from "../render.js";
+import { esc, renderSVG } from "../render.js";
 import { $, confirmReplace, history, load, render, saveDraft, setSkipStatusOnce, showError, skipStatusOnce, state, view } from "../app.js";
 import { storeGet, storeSet } from "../storage.js";
 import { closePopup, popupEl, showConfirm, showPopup } from "./popups.js";
@@ -32,8 +32,52 @@ export const download = (name, blob) => {
   setTimeout(() => URL.revokeObjectURL(a.href), 4000);
 };
 const svgText = () => renderSVG(state, { view });
-const downloadSvg = () =>
-  download(`${state.part}_pinout.svg`, new Blob([svgText()], {type:"image/svg+xml"}));
+const blobToDataUrl = blob => new Promise((resolve, reject) => {
+  const r = new FileReader();
+  r.onload = () => resolve(r.result); r.onerror = reject; r.readAsDataURL(blob);
+});
+const isExternalSrc = src => /^https:\/\//i.test(src);
+/* Exporting a linked image (image.src, 2026-12-25): a serialized
+   SVG is an image document — it cannot fetch an external <image>
+   subresource when rasterized or embedded elsewhere, so exports
+   fetch-embed first where that is allowed. Per-source-class rules
+   (Mingjie's external-image export ruling, 2026-12-25 17:37):
+   - Library sibling (licence-audited, same origin): fetch-embed
+     for both PNG and SVG, exactly as embedded images behave.
+   - External HTTPS URL: its copyright status is unknown, so its
+     bytes are NEVER baked into a download, regardless of CORS.
+     PNG export is blocked with a message saying why; SVG and JSON
+     stay allowed because they carry the LINK, not a copy. */
+const exportSvgInfo = async () => {
+  const original = svgText(), src = state.image?.src || "";
+  if (!src) return { svg: original, embedded: true, external: false, reason: "" };
+  if (isExternalSrc(src))
+    return { svg: original, embedded: false, external: true, reason: "" };
+  try {
+    const r = await fetch(src, { mode: "cors" });
+    if (!r.ok) throw new Error(`HTTP ${r.status}`);
+    const blob = await r.blob();
+    if (!/^image\/(png|jpeg|webp|gif)$/i.test(blob.type))
+      throw new Error(`not a linked raster (${blob.type || "unknown type"})`);
+    const data = await blobToDataUrl(blob);
+    return { svg: original.split(`href="${esc(src)}"`).join(`href="${data}"`),
+      embedded: true, external: false, reason: "" };
+  } catch (e) {
+    return { svg: original, embedded: false, external: false,
+      reason: e.message || String(e) };
+  }
+};
+const downloadSvg = async () => {
+  const info = await exportSvgInfo();
+  if (info.external)
+    showError("SVG export: the chart's image is an external link, so the downloaded SVG " +
+      "carries the link, not a copy of the image, and is not self-contained. External " +
+      "image bytes are never baked into a download — their copyright status is unknown.");
+  else if (state.image?.src && !info.embedded)
+    showError(`SVG export: the linked image could not be fetched for embedding (${info.reason}). ` +
+      "The downloaded SVG keeps its library reference and is not self-contained.");
+  download(`${state.part}_pinout.svg`, new Blob([info.svg], {type:"image/svg+xml"}));
+};
 $("dlSvg").addEventListener("click", downloadSvg);
 $("dlJson").addEventListener("click", () => {
   try {
@@ -83,7 +127,24 @@ for (const ev of ["dragover", "drop"]) document.addEventListener(ev, e => {
   e.preventDefault();
   if (ev === "drop") openJsonFile(e.dataTransfer.files[0]);
 });
-const downloadPng = () => {
+const downloadPng = async () => {
+  const src = state.image?.src || "";
+  if (src && isExternalSrc(src)) {
+    // Copyright block (Mingjie, 2026-12-25 17:37): an external
+    // image's bytes are never baked into a download, whatever the
+    // host's CORS policy. SVG/JSON stay available — they carry
+    // the link, not a copy.
+    showError("PNG export stopped: the chart's image is an external link, and its " +
+      "copyright status is unknown, so its bytes are never baked into a download. " +
+      "Download the SVG or JSON instead — they carry the link, not a copy.");
+    return;
+  }
+  const info = await exportSvgInfo();
+  if (src && !info.embedded) {
+    showError(`PNG export stopped: the linked image could not be fetched for embedding (${info.reason}). ` +
+      "Use a library image, or download the SVG with its reference.");
+    return;
+  }
   const img = new Image();
   img.onload = () => {
     const c = document.createElement("canvas");
@@ -91,7 +152,7 @@ const downloadPng = () => {
     c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
     c.toBlob(b => download(`${state.part}_pinout.png`, b), "image/png");
   };
-  img.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svgText());
+  img.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(info.svg);
 };
 $("dlPng").addEventListener("click", downloadPng);
 /* Share links: editor link opens editable; read-only link adds
@@ -142,6 +203,11 @@ async function refreshLinkImage() {
      newest run writes. */
   const mySeq = ++linkImgSeq;
   const wrap = $("shareImg"), im = state.image;
+  /* A linked source (image.src) carries its reference in the link
+     itself — refreshLinkImage writes NO share copy for it, so the
+     live state stays byte-equal to the part's JSON (which also
+     dissolves the A5 "Replace?" quirk for linked parts). */
+  if (im?.src) { wrap.hidden = true; im.link = null; return; }
   if (!im?.data) { wrap.hidden = true; return; }
   wrap.hidden = false;
   if (document.activeElement !== $("imgLinkSize"))

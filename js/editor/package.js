@@ -484,10 +484,7 @@ const LIB_FAM_LABELS = { ch32v003: "CH32V003", ch32v203: "CH32V203", ch55x: "CH5
   rp2350: "RP2350", nrf52: "nRF52", dspic33: "dsPIC33",
   "8051": "8051", audio: "Audio", darlington: "Darlington",
   display: "Display", flash: "Flash", motor: "Motor",
-  optocoupler: "Optocoupler", bjt: "BJT", mosfet: "MOSFET",
-  ch32v007: "CH32V007", ch32h417: "CH32H417", ch32h415: "CH32H415",
-  ch32h416: "CH32H416", "esp32-s3": "ESP32-S3", xiao: "XIAO",
-  microbit: "micro:bit" };
+  optocoupler: "Optocoupler" };
 const libLabel = (map, key) => map[key] ||
   key.replace(/(^|-)(\w)/g, (m, sep, ch) => (sep ? " " : "") + ch.toUpperCase());
 const libVendorLabel = (key, view) => key === "generic"
@@ -708,6 +705,14 @@ document.addEventListener("click", e => {
    skips the question. */
 export const designJson = s => {
   const c = canonicalizeState(structuredClone(s)); delete c.view;
+  /* A5 remainder (2026-12-25): image.link is a manufactured
+     share-link copy, not design data — refreshLinkImage writes it
+     into the live state after a library load, which made an
+     untouched embedded-image part compare as "edited" and raise
+     a false Replace? dialog. The comparison excludes it on both
+     sides (the recorded library JSON and the live state pass
+     through this same function). */
+  if (c.image) c.image.link = null;
   return JSON.stringify(c);
 };
 function startNew() {

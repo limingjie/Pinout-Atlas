@@ -615,6 +615,60 @@ await test("audit #12: vestigial image fields (anchors/showNumbers/leaders) acce
     && JSON_IMAGE_KEYS.includes("leaders"), "acceptance table keeps the legacy keys");
 });
 
+await test("image.src: linked source is the one source (canonicalize, JSON, link, render)", async () => {
+  // SPEC-FINAL (2026-12-25): src present+valid ⇒ data cleared,
+  // link forced null; the reference rides the share link as
+  // imageExt's optional 7th element; the renderer draws from src.
+  const base = () => structuredClone(byPart("Arduino Uno"));
+  const withSrc = (src, extra = {}) => {
+    const raw = base();
+    raw.image = { ...raw.image, src, iw: 530, ih: 757, ...extra };
+    return canonicalizeState(raw);
+  };
+  const SIB = "library/board/arduino/Arduino-Uno--Custom.webp";
+  const EXT = "https://example.com/photos/board.JPG?size=full";
+  for (const src of [SIB, EXT, "https://example.com/a/b.webp", "library/x/y.png"]) {
+    const s = withSrc(src, { link: "data:image/webp;base64,AAAA" });
+    assert.equal(s.image.src, src, src + ": src kept");
+    assert.equal(s.image.data, "", src + ": embedded bytes cleared");
+    assert.equal(s.image.link, null, src + ": share copy forced null");
+    assert.equal(s.image.iw, 530); assert.equal(s.image.ih, 757);
+    assert(renderSVG(s).includes(`href="${src}"`), src + ": render draws the reference");
+    // JSON v1 round-trips src unchanged.
+    const j = parseJsonV1(jsonV1Text(s));
+    assert.equal(j.image.src, src, src + ": JSON round-trip");
+    assert.equal(j.image.data, ""); assert.equal(j.image.link, null);
+    // Share link: the reference itself travels (slot 15, 7th element).
+    const frag = await encodeState(s);
+    const back = await decodeState(frag);
+    assert.equal(back.image.src, src, src + ": link round-trip carries src");
+    assert.equal(back.image.data, "", src + ": no bytes in link");
+    assert.equal(back.image.link, null, src + ": no copy in link");
+    assert.equal(back.image.iw, 530); assert.equal(back.image.ih, 757);
+    assert(renderSVG(back).includes(`href="${src}"`), src + ": recipient renders the image");
+  }
+  // Refusals at canonicalize: http:// and linked SVG are errors
+  // naming the rule; other unusable forms are dropped, not stored.
+  for (const bad of ["http://example.com/x.png", "https://example.com/x.svg",
+                     "library/board/x.svg", "library/x/y.gif.svg"]) {
+    assert.throws(() => withSrc(bad), /Image link refused|Linked SVG/, bad + " refused");
+  }
+  for (const drop of ["https://example.com/page.html", "ftp://example.com/x.png",
+                      "library/x/y.gif", "images/x.png", "https://example.com/x.bmp"]) {
+    const s = withSrc(drop);
+    assert(!("src" in s.image) || !s.image.src, drop + ": dropped by canonicalize");
+  }
+  // A src state whose dims are unknown still renders (layout uses
+  // the stored dims when present; absence never blocks the image).
+  const noDims = base();
+  noDims.image = { ...noDims.image, src: SIB }; delete noDims.image.iw; delete noDims.image.ih;
+  assert(renderSVG(canonicalizeState(noDims)).includes(`href="${SIB}"`));
+  // Embedded states are untouched: no src key appears.
+  const emb = canonicalizeState(base());
+  assert(!("src" in emb.image), "embedded image gains no src key");
+  assert(emb.image.data.length > 1000, "embedded bytes stand");
+});
+
 await test("SVG natural size: one viewBox parser in format.js (audit #10)", () => {
   // Shared semantics, exactly as both former copies behaved: raw
   // (unrounded) [w, h] from a 4-number viewBox with positive size;

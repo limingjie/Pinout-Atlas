@@ -728,6 +728,10 @@
         "data": {
           "type": "string"
         },
+        "src": {
+          "description": "Linked image source: an HTTPS raster URL (.png/.jpg/.jpeg/.webp/.gif) or an app-relative library/... PNG/JPEG/WebP path. When present and valid it is the image's one source: data is empty and link is null. http:// and linked .svg sources are refused.",
+          "type": "string"
+        },
         "missing": {
           "description": "Legacy flag, accepted on input and ignored: an image whose bytes are absent simply renders as no image.",
           "type": "boolean"

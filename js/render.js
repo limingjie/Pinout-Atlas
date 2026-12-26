@@ -898,12 +898,13 @@ function imagePlacement(im, x, y, w, h, area = false, fill = null) {
   return { ex, ey, ew, eh, par };
 }
 function imageEl(im, x, y, w, h, area = false, fill = null) {
-  if (!im.data) return "";
+  const source = im.data || im.src || "";
+  if (!source) return "";
   const { ex, ey, ew, eh, par } = imagePlacement(im, x, y, w, h, area, fill);
   const cx = ex + ew / 2, cy = ey + eh / 2;
   const flip = (im.flipX || im.flip ? ` translate(${(2 * cx).toFixed(1)} 0) scale(-1 1)` : "") +
                (im.flipY ? ` translate(0 ${(2 * cy).toFixed(1)}) scale(1 -1)` : "");
-  return `<image data-ic-image="${im.mode}" href="${esc(im.data)}" x="${ex.toFixed(1)}" y="${ey.toFixed(1)}" width="${ew.toFixed(1)}" height="${eh.toFixed(1)}" preserveAspectRatio="${par}" opacity="${im.opacity ?? 1}" transform="rotate(${im.rotate || 0} ${cx.toFixed(1)} ${cy.toFixed(1)})${flip}"/>`;
+  return `<image data-ic-image="${im.mode}" href="${esc(source)}" x="${ex.toFixed(1)}" y="${ey.toFixed(1)}" width="${ew.toFixed(1)}" height="${eh.toFixed(1)}" preserveAspectRatio="${par}" opacity="${im.opacity ?? 1}" transform="rotate(${im.rotate || 0} ${cx.toFixed(1)} ${cy.toFixed(1)})${flip}"/>`;
 }
 // The part's photo inside a footprint box (panel preview + chart
 // footer) — ONE SHARED IMAGE TRANSFORM (2026-12-23, Mingjie's
@@ -927,7 +928,7 @@ function imageEl(im, x, y, w, h, area = false, fill = null) {
 // never disagree again. Clipped to the body rectangle so the
 // dimension lines outside it stay visible.
 function footprintPhoto(state, box, clipId) {
-  if (!state.image?.data) return "";
+  if (!state.image?.data && !state.image?.src) return "";
   const cx = box.left + box.bw / 2, cy = box.top + box.bh / 2;
   return `<clipPath id="${clipId}"><rect x="${box.left.toFixed(1)}" y="${box.top.toFixed(1)}" width="${box.bw.toFixed(1)}" height="${box.bh.toFixed(1)}"/></clipPath>` +
     `<g clip-path="url(#${clipId})"><g transform="rotate(-90 ${cx.toFixed(1)} ${cy.toFixed(1)})">` +

@@ -4,6 +4,9 @@ import { FONT_NAME_RE, stepNumText, svgViewBoxSize } from "../format.js";
 import { SVG_TAGS, SVG_ATTRS, SVG_GRAD_ATTRS, svgNum, svgLen, svgColor, svgOpacity, svgPaint, svgDanger, checkSvgSafety } from "../svgsafe.js";
 import { $, bindNumField, render, showError, state, syncCtl } from "../app.js";
 
+let imgSourceChoice = "upload"; // UI-only until Upload/Apply commits a source
+let imgChoiceKey = null; // the committed source the choice was last derived from
+
 export function syncImgFields(isImg) {
   for (const id of ["cpLead", "cpSpan"]) {
     const inp = $(id);
@@ -33,6 +36,24 @@ export function syncImageCfg() {
   // mode words stay only as the fallback for a nameless image.
   syncCtl($("hdrImgChip"), { text: !im ? "No Image"
     : im.name || (state.pkgCustom?.type === "IMG" ? "Image Area" : "Overlay") });
+  /* The Source choice follows the COMMITTED source, but only
+     when that source changes: deriving it on every sync would
+     snap the control back to Upload whenever an embedded image
+     is loaded, and the user could never switch to Link to
+     replace one. The key changes exactly when a source commits
+     (load, upload, Apply, remove). */
+  const choiceKey = !im ? "null"
+    : im.src ? "link:" + im.src
+    : im.data ? "upload:" + im.data.length + ":" + im.data.slice(0, 32) : "none";
+  if (choiceKey !== imgChoiceKey) {
+    imgChoiceKey = choiceKey;
+    imgSourceChoice = im?.src ? "link" : "upload";
+  }
+  document.querySelectorAll("[data-img-source]").forEach(b =>
+    syncCtl(b, { on: b.dataset.imgSource === imgSourceChoice }));
+  syncCtl($("imgUploadRow"), { hidden: imgSourceChoice !== "upload" });
+  syncCtl($("imgLinkRow"), { hidden: imgSourceChoice !== "link" });
+  syncCtl($("imgUrl"), { value: im?.src || "", guardFocus: true });
   if (!im) { // title-bar image buttons have nothing to act on
     for (const id of ["imgFlipXBtn", "imgFlipYBtn", "imgCentreBtn"])
       syncCtl($(id), { disabled: true, on: false, aria: "pressed" });
@@ -68,7 +89,9 @@ export function syncImageCfg() {
   for (const [id, on] of [["imgFlipXBtn", im.flipX], ["imgFlipYBtn", im.flipY]])
     syncCtl($(id), { on: !!on, aria: "pressed", disabled: false });
   syncCtl($("imgCentreBtn"), { disabled: false });
-  syncCtl($("imgNote"), { text: !im?.data ? ""
+  syncCtl($("imgNote"), { text: im?.src
+    ? `Linked image — ${im.src}${im.iw > 0 && im.ih > 0 ? ` (${im.iw} × ${im.ih})` : ""}. Not embedded in JSON.`
+    : !im?.data ? ""
     : [svgUploadWarn, `Image loaded (${Math.round(im.data.length / 1024)} KB in JSON).`]
         .filter(Boolean).join(" ") });
 }
@@ -132,6 +155,52 @@ document.querySelectorAll("[data-img-fit]").forEach(b =>
 $("imgRemoveBtn").addEventListener("click", () => {
   svgUploadWarn = ""; state.image = null; syncImageCfg(); render(); });
 $("imgBrowseBtn").addEventListener("click", () => $("imgFile").click());
+document.querySelectorAll("[data-img-source]").forEach(b =>
+  b.addEventListener("click", () => {
+    imgSourceChoice = b.dataset.imgSource;
+    syncImageCfg();
+    if (imgSourceChoice === "link") $("imgUrl").focus();
+  }));
+/* Apply a linked image source (image.src, spec §1): the link is
+   preloaded first — its natural size is recorded into iw/ih at
+   Apply, so layout is final before (and whether or not) the
+   bitmap later loads — and a link that fails to load is refused
+   with the previous source kept untouched. Applying a link
+   clears the embedded bytes; uploading a file (below) clears
+   the link the same way: one source, never both. */
+$("imgApplyLink").addEventListener("click", async () => {
+  const src = $("imgUrl").value.trim();
+  const isHttps = /^https:\/\//i.test(src) &&
+    /\.(?:png|jpe?g|webp|gif)(?:[?#]|$)/i.test(src);
+  const isLibrary = /^library\/[^\s"'<>]+\.(?:png|jpe?g|webp)$/i.test(src);
+  if (/^http:\/\//i.test(src)) {
+    showError("Image link refused: use HTTPS, not HTTP (mixed content)."); return;
+  }
+  if (/\.svg(?:[?#]|$)/i.test(src)) {
+    showError("Linked SVG is not accepted. Upload the SVG instead, so it can be sanitized."); return;
+  }
+  if (!isHttps && !isLibrary) {
+    showError("Image link must be an HTTPS image URL (.png/.jpg/.jpeg/.webp/.gif) or a library/... PNG/JPEG/WebP path."); return;
+  }
+  const probe = new Image();
+  try {
+    await new Promise((resolve, reject) => {
+      probe.onload = resolve; probe.onerror = reject; probe.src = src;
+    });
+  } catch {
+    showError(`Image link could not be loaded: ${src}`); return;
+  }
+  if (!state.image)
+    state.image = { data: "", name: "", fit: "fit", opacity: 1, scale: 1, scaleY: 1,
+      offsetX: 0, offsetY: 0, ptX: 0, ptY: 0, rotate: 0,
+      flipX: false, flipY: false, marking: "over" };
+  const name = src.split(/[?#]/)[0].split("/").pop() || "Linked image";
+  Object.assign(state.image, { data: "", src, link: null, name,
+    iw: probe.naturalWidth, ih: probe.naturalHeight });
+  svgUploadWarn = "";
+  imgSourceChoice = "link";
+  syncImageCfg(); render();
+});
 // Natural size of an SVG from its viewBox (or width/height attrs):
 // the aspect is all the renderer needs (Image-area height-driven
 // Fit); raster uploads take the canvas size instead. The viewBox
@@ -513,8 +582,9 @@ $("imgFile").addEventListener("change", async e => {
     // identity); the user adjusts from there (the Move row's Centre
     // button re-centres it). Fit mode always renders against the
     // current area/body box, so Length/Width edits re-fit it.
-    Object.assign(state.image, { data, name: file.name, fit: "fit",
+    Object.assign(state.image, { data, src: "", link: null, name: file.name, fit: "fit",
       scale: 1, scaleY: 1, offsetX: 0, offsetY: 0, ptX: 0, ptY: 0, ...dims });
+    imgSourceChoice = "upload";
     syncImageCfg(); render();
   } catch (err) { showError("Image upload failed: " + err.message); }
 });
@@ -593,7 +663,7 @@ $("imgCentreBtn").addEventListener("click", () => {
 // the image is positioned only through the Move fields, never by
 // dragging the chart.)
 $("chart").addEventListener("wheel", e => {
-  if (!e.target.closest?.("[data-ic-image]") || !state.image?.data) return;
+  if (!e.target.closest?.("[data-ic-image]") || !(state.image?.data || state.image?.src)) return;
   e.preventDefault();
   if (state.image.fit !== "custom") updateImage(customEntryPatch());
   // Wheel zoom is uniform: scaleY follows scale by the same ratio,
