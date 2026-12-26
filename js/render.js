@@ -1282,7 +1282,11 @@ export function renderSVG(state, opts = {}) {
   // other bottom pin — the fallback group below is suppressed.
   // The fallback (centre row / centred band) runs only when the
   // bottom band is empty.
-  const epInBand = !!(bands4 && showGndPad && bands4.bottom.some(p => p.n === 0));
+  // Phase 0 prototype: Pin 0 turns with its physical side, so
+  // the in-band test looks at every band, not only the chart's
+  // bottom (at the classic pose the two are the same band).
+  const epInBand = !!(bands4 && showGndPad &&
+    Object.values(bands4).some(b => b.some(p => p.n === 0)));
   // TWO EP behaviours only (Mingjie 2026-12-24 12:28, prototype):
   // (1) no bottom pins -> the fallback centred band on the
   // bottom (gndBottom below) — INCLUDING a 4-side part at a
@@ -1398,14 +1402,33 @@ export function renderSVG(state, opts = {}) {
   let bodyBottom = gridTop;
   for (const [side, arr] of [["L", left], ["R", right]]) {
     let y = gridTop, pinBot = gridTop;
+    const epIdx = [];
     for (let i = 0; i < rows; i++) {
       const p = arr[i];
+      // Phase 0 prototype: a turned Pin 0 (flagged __ep by
+      // chartBands) is an OVERLAY in this stack too — it consumes
+      // no slot (no gap advance, no height, no pinBot), exactly
+      // as in layoutBand's T/B overlay; its position is filled in
+      // after the loop from its numbered neighbours.
+      if (p?.__ep) { epIdx.push(i); sideTop[side].push(y); sideLead[side].push(y); continue; }
       if (p) { const g = effGap(pkg, p, gapK);
         y += g.rows * (LINE_H + 16) + g.pt; }
       sideTop[side].push(y);
       sideLead[side].push(y + 8 + (p ? leadIdxOf(p) : 0) * LINE_H + LINE_H / 2);
       y += (LINE_H + 16) + (p ? linesOf(p).length - 1 : 0) * LINE_H;
       if (p) pinBot = y;
+    }
+    for (const i of epIdx) {
+      const p = arr[i], epH = (LINE_H + 16) + (linesOf(p).length - 1) * LINE_H;
+      let top = null;
+      for (let j = i + 1; j < rows && top === null; j++)
+        if (arr[j] && !arr[j].__ep) top = sideTop[side][j] - epH;
+      for (let j = i - 1; j >= 0 && top === null; j--)
+        if (arr[j] && !arr[j].__ep)
+          top = sideTop[side][j] + (LINE_H + 16) + (linesOf(arr[j]).length - 1) * LINE_H;
+      if (top === null) top = gridTop;
+      sideTop[side][i] = top;
+      sideLead[side][i] = top + 8 + leadIdxOf(p) * LINE_H + LINE_H / 2;
     }
     // Trailing gap (state.gapEnd, per side): a gap BELOW the
     // side's last pin extends that side's bottom by its own
@@ -1869,7 +1892,11 @@ export function renderSVG(state, opts = {}) {
         // positioned after the loop, overlaying the space
         // before the first numbered pin (its leading gap when
         // it has one, the band's head when it does not).
-        if (isBottom && p.n === 0) {
+        // Phase 0 prototype: the overlay rule follows the EP pin
+        // wherever its physical side turned it (chartBands seats
+        // it, flagged __ep, on its physical bottom band BEFORE
+        // the turn) — not only on the chart's bottom band.
+        if (p.n === 0 && (p.__ep || isBottom)) {
           epEntry = { pin: p, top: 0, lines: linesOf(p), lead: 0, overlay: true };
           entries.push(epEntry);
           continue;
@@ -1888,9 +1915,20 @@ export function renderSVG(state, opts = {}) {
         // gap when the gap is at least one pitch tall, else
         // overhanging the band's head by the shortfall (its
         // top goes negative — measured in the prototype).
+        // Phase 0 prototype: an EP that arrived via a reversal
+        // sits at the band's END instead (it was the head of
+        // its physical side; the turn mirrored it) — its span
+        // then STARTS where the last numbered pin's span ends,
+        // inside the band's trailing space.
         const epH = (LINE_H + 16) + (epEntry.lines.length - 1) * LINE_H;
-        const first = entries.find(e => e !== epEntry);
-        epEntry.top = (first ? first.top : epH) - epH;
+        const numbered = entries.filter(e => e !== epEntry);
+        const first = numbered[0];
+        if (entries[entries.length - 1] === epEntry && numbered.length) {
+          const last = numbered[numbered.length - 1];
+          epEntry.top = last.top + (LINE_H + 16) + (last.lines.length - 1) * LINE_H;
+        } else {
+          epEntry.top = (first ? first.top : epH) - epH;
+        }
         epEntry.lead = epEntry.top + 8 + leadIdxOf(epEntry.pin) * LINE_H + LINE_H / 2;
       }
       let m = 1;
@@ -1902,7 +1940,16 @@ export function renderSVG(state, opts = {}) {
           m = Math.max(m, cols + cc);
         }
       }
-      return { entries, len: a, ext: (pkgX - tbFn0) + (m - 1) * PITCH() + 7 };
+      // Phase 0 prototype (turning/placement fix): a turned band's
+      // length is its SOLVED total (turnBands' .total — the full
+      // sequence span in its frame, trailing space included), not
+      // the accumulation above, which excludes the trailing term
+      // and so centred a turned band's run by (field - trail),
+      // shifting its pins by trail/2 against the edge-anchored
+      // truth (SOT-23 pin 3: +42 at the T/B poses). Unturned bands
+      // carry no .total and keep the accumulated len exactly.
+      return { entries, len: band.total !== undefined ? band.total : a,
+               ext: (pkgX - tbFn0) + (m - 1) * PITCH() + 7 };
     };
     tbLayout = { top: bands4.top.length ? layoutBand(bands4.top) : null,
                  bottom: bands4.bottom.length ? layoutBand(bands4.bottom, true) : null };

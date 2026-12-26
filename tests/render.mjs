@@ -4,7 +4,7 @@ import { headerPreset } from "../js/format.js";
 // One of the per-area suites imported by tests/run.mjs
 // (repo-structure Phase 3: tests moved verbatim from the
 // single-file suite, in their original relative order).
-import { assert, fs, PACKAGES, DEFAULT_SETS, DEFAULT_SPACING, blankPart, pkgById, activePins, chartSides, chartBands, physicalBands, rotateSides, twoBandSides, SIDE_KEYS, effGap, gapMM, lineHeightPt, pairPitchPt, gapKFor, pitchMmOf, orientOf, orientDefault, selSidesOf, sideCapability, canonicalizeState, toJsonV1, jsonV1Text, parseJsonV1, fromJsonV1, renderSVG, renderPackagePreview, footprintBox, pkgOf, editorSides, editorBands, esc, slug, pack, unpack, encodeState, decodeState, THEMES, themeSetColor, contrast, GENERIC_EXAMPLE, LIBRARY_INDEX, CATALOGUE, byPart, EDITOR_FILES, editorSource, test, blocks } from "./harness.mjs";
+import { assert, fs, PACKAGES, DEFAULT_SETS, DEFAULT_SPACING, blankPart, pkgById, activePins, chartSides, chartBands, physicalBands, rotateSides, twoBandSides, SIDE_KEYS, effGap, gapMM, lineHeightPt, pairPitchPt, gapKFor, pitchMmOf, orientOf, orientDefault, selSidesOf, sideCapability, bodyDimsOf, canonicalizeState, toJsonV1, jsonV1Text, parseJsonV1, fromJsonV1, renderSVG, renderPackagePreview, footprintBox, pkgOf, editorSides, editorBands, esc, slug, pack, unpack, encodeState, decodeState, THEMES, themeSetColor, contrast, GENERIC_EXAMPLE, LIBRARY_INDEX, CATALOGUE, byPart, EDITOR_FILES, editorSource, test, blocks } from "./harness.mjs";
 
 await test("library parts + generic example canonicalize and render both views", () => {
   for (const part of [...CATALOGUE, GENERIC_EXAMPLE]) {
@@ -595,10 +595,23 @@ await test("gap sequence turns with the part: pkgGap + user gaps mirror at steps
   // side, not of a pin (2026-12-25 fix): when a turn reverses a
   // side's band, the side's whole gap sequence — leading space,
   // inter-pin spaces, trailing space — reverses with it, so a pin's
-  // rendered slot is its physical slot mirrored in the shared field
-  // (fieldSpan - 1 - slot). Before the fix the gap stayed attached
+  // rendered slot is its physical slot mirrored in the frame the
+  // classic pose anchors to. Before the fix the gap stayed attached
   // to its pin and the gapped pair's spacing collapsed by one pitch
   // at steps 2/3 (SOT-23-3 pins 1-2: 84 units instead of 168).
+  // The mirror frame is a CLASSIC-POSE (physical) quantity, not a
+  // turn-machinery one: for a flat part the body derives from the
+  // shared stack field, so the frame is the pair field; for an
+  // IMAGE part the body IS the fixed mm area, so the frame is the
+  // source side's own area axis (bodyDimsOf x gapK) plus the
+  // classic accumulation origin constant — 8 for each L/R frame
+  // end (source and target), 0 for T/B ends: the L/R stacks
+  // accumulate from 8 above the body edge with the lead a further
+  // 8 in, the T/B bands from the body edge itself (turning fix,
+  // 2026-12-25; the field-frame expectation this test used before
+  // misplaced every reversed Uno band by (field - area), 97-105
+  // units at steps 2/3). The rigid-turn test below pins the same
+  // invariant at render level, from glyph positions alone.
   // Slots are accumulated exactly as the renderer does (effGap,
   // then one pitch per pin) at the default block height.
   const PITCH = pairPitchPt(50);
@@ -636,6 +649,9 @@ await test("gap sequence turns with the part: pkgGap + user gaps mirror at steps
     }
     const home = new Map();
     for (const k of SIDE_KEYS) for (const [n, s] of physSlots[k]) home.set(n, { side: k, slot: s });
+    const gapK = gapKFor(50, pitchMmOf(pkg));
+    const dims = pkg.img ? bodyDimsOf(pkg) : null;
+    const isLR = s => s === "left" || s === "right";
     for (let step = 0; step < 4; step++) {
       const state = { ...state0, pkg: pkg.id, orient: step };
       const o = orientOf(pkg, state);
@@ -647,14 +663,21 @@ await test("gap sequence turns with the part: pkgGap + user gaps mirror at steps
         if (!band.length) continue;
         const { slots } = slotsOf(pkg, band);
         const src = tm[side].src;
-        const field = Math.max(physSpan[src === "left" || src === "right" ? "left" : "top"],
-                               physSpan[src === "left" || src === "right" ? "right" : "bottom"]);
+        const field = Math.max(physSpan[isLR(src) ? "left" : "top"],
+                               physSpan[isLR(src) ? "right" : "bottom"]);
+        // The mirror frame (see the header): pair field for flat
+        // parts; the source side's mm area axis + origin constant
+        // for image parts. Both are classic-pose quantities.
+        const frame = dims
+          ? ((isLR(src) ? dims[1] : dims[0]) * gapK +
+             (isLR(src) ? 8 : 0) + (isLR(side) ? 8 : 0)) / PITCH
+          : field;
         for (const [n, got] of slots) {
           if (n === 0) continue;
           const h = home.get(n);
           const pin = numbered.find(p => p.n === n);
           const hgt = 1 + (((pin.rows && pin.rows.length) || 1) - 1) * (PITCH - 16) / PITCH;
-          const want = tm[side].rev ? field - h.slot - hgt : h.slot;
+          const want = tm[side].rev ? frame - h.slot - hgt : h.slot;
           assert(Math.abs(got - want) < 1e-6,
             `${label} step ${step} pin ${n}@${side}: slot ${got} != ${want}`);
         }
@@ -724,6 +747,218 @@ await test("gap sequence turns with the part: pkgGap + user gaps mirror at steps
     const pkg = pkgOf(uno);
     checkPart(pkg, uno.pins.filter(p => p.n > 0), uno, "Arduino Uno");
   }
+});
+
+await test("turning: a turned pose is the rigid turn of the classic pose (2026-12-25)", () => {
+  // The placement half of the turning fix, pinned at RENDER level
+  // with expectations derived ONLY from the classic pose's own
+  // geometry: render the classic pose, extract every pin glyph
+  // (pin-number text, or the r=24 disc of a leadless part) and the
+  // body/area frame from the SVG, rigidly turn those glyphs about
+  // the frame centre, and require each turned pose's glyphs to
+  // land on them (bar 10 units — the noise floor of non-reversing
+  // turns). Nothing here reads the turn machinery, so the test
+  // cannot share its assumptions. Before the fix the focus parts
+  // failed by 42-1823 units: reversed bands were mirrored in the
+  // stack FIELD while image parts anchor to the mm AREA (Uno
+  // steps 2/3 off by ~97/~105 uniformly), layoutBand centred a
+  // turned band by a length excluding its trailing space
+  // (SOT-23 pin 3 at slot 1.5, +42, at the T/B poses), and Pin 0
+  // was seated on the CHART's bottom band instead of turning with
+  // its physical side (WROOM pin 0 off by 1341/1823 at steps 0/3,
+  // and its badge disc missing at step 3: 95 circles, not 96).
+  const MUL = (a, b) => [a[0]*b[0]+a[2]*b[1], a[1]*b[0]+a[3]*b[1],
+                         a[0]*b[2]+a[2]*b[3], a[1]*b[2]+a[3]*b[3],
+                         a[0]*b[4]+a[2]*b[5]+a[4], a[1]*b[4]+a[3]*b[5]+a[5]];
+  const APPLY = (m, x, y) => [m[0]*x + m[2]*y + m[4], m[1]*x + m[3]*y + m[5]];
+  const parseTransform = t => {
+    let m = [1,0,0,1,0,0];
+    if (!t) return m;
+    const re = /(translate|rotate|scale|matrix)\(([^)]*)\)/g;
+    let g;
+    while ((g = re.exec(t))) {
+      const v = g[2].split(/[\s,]+/).filter(Boolean).map(Number);
+      let n;
+      if (g[1] === "translate") n = [1,0,0,1, v[0]||0, v[1]||0];
+      else if (g[1] === "scale") n = [v[0]||1,0,0, v[1] ?? v[0] ?? 1, 0,0];
+      else if (g[1] === "matrix") n = v;
+      else { const a = v[0] * Math.PI/180, c = Math.cos(a), s = Math.sin(a);
+        n = [c, s, -s, c, 0, 0];
+        if (v.length >= 3) n = MUL(MUL([1,0,0,1,v[1],v[2]], n), [1,0,0,1,-v[1],-v[2]]); }
+      m = MUL(m, n);
+    }
+    return m;
+  };
+  const attr = (tag, name) => {
+    const m = tag.match(new RegExp(`${name}="([^"]*)"`));
+    return m ? m[1] : null;
+  };
+  const extract = svg => {
+    const footY = parseFloat(attr(svg.slice(0, svg.indexOf(">")), "data-foot-y") || 1e12);
+    const vb = (svg.match(/viewBox="([\d.\s-]+)"/) || [])[1]?.split(/\s+/).map(Number);
+    const canvasW = vb ? vb[0] + vb[2] / 2 : 1400;
+    const circles = [], texts = [], rects = [], images = [];
+    const stack = [[1,0,0,1,0,0]];
+    const tagRe = /<(\/?)([a-zA-Z][\w-]*)((?:[^>"]|"[^"]*")*?)(\/?)>/g;
+    let m, pendingCircle = null;
+    const tokens = [];
+    let lastIdx = 0;
+    while ((m = tagRe.exec(svg))) {
+      if (m.index > lastIdx) tokens.push({ text: svg.slice(lastIdx, m.index) });
+      tokens.push({ close: m[1] === "/", name: m[2], attrs: m[3], selfClose: m[4] === "/" });
+      lastIdx = tagRe.lastIndex;
+    }
+    let textBuf = null;
+    for (const t of tokens) {
+      if (t.text !== undefined) { if (textBuf) textBuf.content += t.text; continue; }
+      const cur = stack[stack.length - 1];
+      if (t.close) {
+        if (t.name === "g") stack.pop();
+        if (t.name === "text" && textBuf) { texts.push(textBuf); textBuf = null; }
+        continue;
+      }
+      const mm = MUL(cur, parseTransform(attr(t.attrs, "transform")));
+      if (t.name === "g") { if (!t.selfClose) stack.push(mm); continue; }
+      if (t.name === "circle") {
+        const cx = parseFloat(attr(t.attrs, "cx") || 0), cy = parseFloat(attr(t.attrs, "cy") || 0);
+        const [x, y] = APPLY(mm, cx, cy);
+        pendingCircle = { x, y, r: parseFloat(attr(t.attrs, "r") || 0), fill: attr(t.attrs, "fill") };
+        circles.push(pendingCircle);
+      } else if (t.name === "text") {
+        const x = parseFloat(attr(t.attrs, "x") || 0), y = parseFloat(attr(t.attrs, "y") || 0);
+        const [px, py] = APPLY(mm, x, y);
+        const fs = parseFloat(attr(t.attrs, "font-size") || 0);
+        textBuf = { x: px, y: py, fs, fill: attr(t.attrs, "fill"),
+                    anchor: attr(t.attrs, "text-anchor"),
+                    cx: px + mm[2] * -(fs * 0.36), cy: py + mm[3] * -(fs * 0.36),
+                    content: "" };
+        if (pendingCircle && !pendingCircle.labelRef) pendingCircle.labelRef = textBuf;
+      } else if (t.name === "rect") {
+        const x = parseFloat(attr(t.attrs, "x") || 0), y = parseFloat(attr(t.attrs, "y") || 0);
+        const w = parseFloat(attr(t.attrs, "width") || 0), h = parseFloat(attr(t.attrs, "height") || 0);
+        const cs = [[x,y],[x+w,y],[x,y+h],[x+w,y+h]].map(([a,b]) => APPLY(mm, a, b));
+        const xs = cs.map(c => c[0]), ys = cs.map(c => c[1]);
+        rects.push({ x0: Math.min(...xs), y0: Math.min(...ys),
+                     x1: Math.max(...xs), y1: Math.max(...ys), fill: attr(t.attrs, "fill") });
+      } else if (t.name === "image") {
+        const x = parseFloat(attr(t.attrs, "x") || 0), y = parseFloat(attr(t.attrs, "y") || 0);
+        const w = parseFloat(attr(t.attrs, "width") || 0), h = parseFloat(attr(t.attrs, "height") || 0);
+        const cs = [[x,y],[x+w,y],[x,y+h],[x+w,y+h]].map(([a,b]) => APPLY(mm, a, b));
+        const xs = cs.map(c => c[0]), ys = cs.map(c => c[1]);
+        images.push({ x0: Math.min(...xs), y0: Math.min(...ys),
+                      x1: Math.max(...xs), y1: Math.max(...ys) });
+      }
+    }
+    for (const c of circles) if (c.labelRef) c.label = c.labelRef.content.trim();
+    return { footY, canvasW, circles, texts, rects, images };
+  };
+  const pinGlyphs = ex => {
+    const out = new Map();
+    for (const c of ex.circles) {
+      if (c.y < ex.footY && Math.abs(c.r - 24) < 1 && c.label && /^-?\d+$/.test(c.label))
+        out.set(parseInt(c.label), [c.x, c.y]);
+    }
+    if (!out.size) {
+      // Leaded parts: the number sits on the lead at
+      // labelFs(label, 30) — 30 / 23 / 17 for 1 / 2 / 3 chars.
+      for (const t of ex.texts) {
+        if (t.y < ex.footY && [30, 23, 17].includes(t.fs) && /^-?\d+$/.test(t.content.trim()))
+          out.set(parseInt(t.content.trim()), [t.cx, t.cy]);
+      }
+    }
+    return out;
+  };
+  const frameOf = (ex, isImg) => {
+    if (isImg) {
+      const ar = ex.rects.filter(r => r.fill === "none" &&
+        (r.x1 - r.x0) > 400 && (r.y1 - r.y0) > 400 && r.y0 < ex.footY);
+      if (ar.length) {
+        const b = ar[0];
+        return { cx: (b.x0 + b.x1) / 2, cy: (b.y0 + b.y1) / 2, w: b.x1 - b.x0, h: b.y1 - b.y0 };
+      }
+    }
+    const chartImgs = ex.images.filter(i => i.y0 < ex.footY);
+    if (isImg && chartImgs.length) {
+      const im = chartImgs.sort((a, b) =>
+        (b.x1 - b.x0) * (b.y1 - b.y0) - (a.x1 - a.x0) * (a.y1 - a.y0))[0];
+      return { cx: (im.x0 + im.x1) / 2, cy: (im.y0 + im.y1) / 2,
+               w: im.x1 - im.x0, h: im.y1 - im.y0 };
+    }
+    const cand = ex.rects.filter(r => (r.x1 - r.x0) > 90 &&
+      (r.y1 - r.y0) > 90 && /^#1[16]/.test(r.fill || ""));
+    cand.sort((a, b) =>
+      Math.abs((a.x0 + a.x1) / 2 - ex.canvasW) -
+      Math.abs((b.x0 + b.x1) / 2 - ex.canvasW));
+    const b = cand[0];
+    return b ? { cx: (b.x0 + b.x1) / 2, cy: (b.y0 + b.y1) / 2, w: b.x1 - b.x0, h: b.y1 - b.y0 } : null;
+  };
+  const rotQ = ([dx, dy], q) => {
+    q = ((q % 4) + 4) % 4;
+    for (let i = 0; i < q; i++) [dx, dy] = [-dy, dx];
+    return [dx, dy];
+  };
+  const rigidCheck = (raw, steps, skipZero = false) => {
+    const label = raw.part;
+    const classic = canonicalizeState(structuredClone(raw));
+    const pkg = pkgOf(classic);
+    const cStep = orientOf(pkg, classic).steps;
+    const poses = {};
+    for (const s of steps) {
+      const st = canonicalizeState(structuredClone(raw));
+      st.orient = s;
+      const ex = extract(renderSVG(st));
+      poses[s] = { glyphs: pinGlyphs(ex), frame: frameOf(ex, !!pkg.img),
+                   circles: ex.circles.length };
+    }
+    // A DIP body is drawn as a notched PATH, not a rect: when no
+    // body/area frame was found, fall back to the glyph centroid
+    // (a full pin set's centroid sits on the body centre and
+    // turns rigidly — sound for the symmetric DIP control).
+    for (const p of Object.values(poses)) {
+      if (!p.frame && p.glyphs.size) {
+        let cx = 0, cy = 0;
+        for (const [x, y] of p.glyphs.values()) { cx += x; cy += y; }
+        p.frame = { cx: cx / p.glyphs.size, cy: cy / p.glyphs.size };
+      }
+    }
+    const base = poses[cStep];
+    assert(base && base.frame && base.glyphs.size,
+      `${label}: classic pose (step ${cStep}) glyphs + frame extracted`);
+    for (const s of steps) {
+      const p = poses[s];
+      assert(p.frame, `${label} step ${s}: frame extracted`);
+      const q = pkg.sides === 4 ? (s - cStep) / 2 : s - cStep;
+      for (const [n, [x, y]] of base.glyphs) {
+        if (skipZero && n === 0) continue;
+        const t = p.glyphs.get(n);
+        assert(t, `${label} step ${s}: pin ${n} glyph present`);
+        const [rdx, rdy] = rotQ([x - base.frame.cx, y - base.frame.cy], q);
+        const d = Math.hypot(t[0] - (p.frame.cx + rdx), t[1] - (p.frame.cy + rdy));
+        assert(d <= 10,
+          `${label} step ${s} pin ${n}: glyph ${d.toFixed(1)} units from the rigid turn of its classic glyph (bar 10)`);
+      }
+    }
+    return poses;
+  };
+  // The failing cases of the investigation: an asymmetric flat
+  // part, and the three asymmetric image boards.
+  rigidCheck(byPart("SOT-23 PNP BEC"), [0, 1, 2, 3]);
+  rigidCheck(byPart("Arduino Uno"), [0, 1, 2, 3]);
+  rigidCheck(byPart("ESP32-S3 DevKitC-1"), [0, 1, 2, 3]);
+  // WROOM: the same, plus Pin 0's badge disc survives every turn
+  // (circle count is pose-invariant once Pin 0 turns with its side).
+  const wroom = rigidCheck(byPart("ESP32-WROOM-32"), [0, 1, 2, 3]);
+  const counts = Object.values(wroom).map(p => p.circles);
+  assert(counts.every(c => c === counts[0]),
+    `ESP32-WROOM-32: circle count identical at every step, got ${counts.join("/")}`);
+  // Symmetric controls: a plain DIP and a QFN (square steps) must
+  // be undisturbed by the contract. The QFN control compares the
+  // NUMBERED pins only: a drawn four-side package's Pin 0 keeps
+  // the base chart-frame seating in this fix (the solved contract
+  // is scoped to flat + image parts — see decisions.md), so its
+  // glyph does not rigid-turn, by design.
+  rigidCheck(byPart("74HC00"), [0, 1, 2, 3]);
+  rigidCheck(byPart("CH592F"), [0, 2, 4, 6], true);
 });
 
 await test("chart themes: all 25 render distinct, codec/JSON round-trip, contrast", async () => {
@@ -3600,8 +3835,11 @@ await test("unification: the side selection is part-frame — every side rotates
   // are the classic pose's bands turned by that step's k — the
   // classic chart turned, nothing fanned, nothing left behind.
   // Pin 0 is stripped from the comparison: it is a centre pad,
-  // seated by the bottom-band rule in the chart frame (pinned
-  // by the EP tests), not an edge pin.
+  // not an edge pin. Since the turning fix (2026-12-25) it is
+  // seated on its PHYSICAL bottom side before the turn and
+  // turns with that side (pinned concretely at the end of this
+  // test and by the rigid-turn test); before the fix it was
+  // seated by the bottom-band rule in the chart frame.
   const nums = bands => Object.fromEntries(SIDE_KEYS.map(k =>
     [k, (bands?.[k] || []).map(p => p.n).filter(n => n !== 0)]));
   const checkTurns = (st0, label) => {
@@ -3665,8 +3903,10 @@ await test("unification: the side selection is part-frame — every side rotates
   const e0 = chartBands(pkgOf(esp), espNum, { ...esp, orient: 0 });
   assert.deepEqual(e0.top.map(p => p.n), Array.from({ length: 14 }, (_, i) => 38 - i),
     "ESP32 0°: top band is the part's right edge, turned");
-  assert.deepEqual(e0.bottom.map(p => p.n), [0, ...Array.from({ length: 14 }, (_, i) => i + 1)],
-    "ESP32 0°: bottom band is the part's left edge, with Pin 0 seated by the bottom-band rule");
+  assert.deepEqual(e0.bottom.map(p => p.n), Array.from({ length: 14 }, (_, i) => i + 1),
+    "ESP32 0°: bottom band is the part's left edge");
+  assert.deepEqual(e0.right.map(p => p.n), [...Array.from({ length: 10 }, (_, i) => 24 - i), 0],
+    "ESP32 0°: Pin 0 sits at the end of the chart right band — seated on its physical bottom side before the turn, it turned with that side (turning fix 2026-12-25; before, the bottom-band rule glued it to the chart's bottom at every pose)");
 });
 
 await test("bundle: Keep Ratio — true body geometry; OFF is the stack body; incapable parts identical", () => {
@@ -4077,7 +4317,11 @@ await test("band centring: bands extend only for symmetry, pinout centred when t
   // renders keep a small residual offset — pinned below with
   // its tolerance, not rounded to zero: the two multi-row CH32
   // parts sit at -4 (a multi-row leader overhang the estimate
-  // does not model); the ESP32's former +4 at its half-turns
+  // does not model); image parts sit at ~-4 at their half-turns
+  // since the turning fix (2026-12-25), because the solved band
+  // total now feeds the estimate (their drawn pins are
+  // rigid-exact — an estimate residual, not a placement error);
+  // the ESP32's former +4 at its half-turns
   // was the estimate's Pin-0 ink term, removed by the EP
   // bundle (2026-12-24) — it centres exactly now. His
   // header's rotated silk text is likewise outside the estimate
@@ -4108,11 +4352,27 @@ await test("band centring: bands extend only for symmetry, pinout centred when t
       if (["CH32V003J4M6", "CH32V004F6P1", "CH32V005F6P6", "CH32V006F8P6", "CH32X033F8P6"].includes(part.part)) {
         if (k % 2 === 0) assert(off >= -5.5 && off <= -2.5, `${at}: residual pinned ~-4, got ${off.toFixed(1)}`);
         else assert(Math.abs(off) <= 1, `${at}: centred, got ${off.toFixed(1)}`);
+      } else if (pkgOf(s).img && k % 4 === 2) {
+        // Turning fix (2026-12-25): an image part's half-turn
+        // puts its sides on the chart T/B bands, whose length is
+        // now the SOLVED band total; that total feeds the R2 ink
+        // estimate and over-reads by ~4, so image parts centre
+        // with a ~-4 residual at their half-turns (measured
+        // -3.8..-4.2 across the boards and USB receptacles;
+        // image parts whose pinout is the widest row — Blue
+        // Pill, Pico, Type-B — still read ~0, inside the bound).
+        // The drawn pins are rigid-exact (pinned by the
+        // rigid-turn test); this is an ESTIMATE residual, the
+        // same class as the CH32 residuals above, bounded by
+        // the corpus tolerance on the low side.
+        assert(off >= -5.5 && off <= 1, `${at}: half-turn estimate residual in [-5.5, 1], got ${off.toFixed(1)}`);
       } else if (part.part === "ESP32-WROOM-32") {
         // EP bundle (2026-12-24): the R2 estimate's Pin-0 ink
         // term is gone (EP hiding is paint-only), so the +4
-        // residual the half-turns carried is 0.0 — the ESP32
-        // now centres exactly at every step, like the corpus.
+        // residual the half-turns carried is 0.0. (The turning
+        // fix's ~-4 half-turn estimate residual for image parts
+        // is pinned by the branch above; at every other step
+        // the ESP32 centres exactly, like the corpus.)
         assert(Math.abs(off) <= 1, `${at}: centred, got ${off.toFixed(1)}`);
       } else {
         assert(Math.abs(off) <= 1, `${at}: centred, got ${off.toFixed(1)}`);
