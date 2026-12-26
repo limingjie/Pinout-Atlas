@@ -25,6 +25,18 @@ Use **Share → Download JSON**, then rename the file:
 Examples: `NE555--DIP-8.json`, `STM32F103C8T6--LQFP-48.json`,
 `ESP32-WROOM-32--Custom.json`.
 
+The downloaded file is in the current JSON v1 written form
+(docs/data-format.md): sparse (fields at their default are
+omitted — what is in the file is what your part changes),
+positional sets `[name, fg, bg]` and pins `[n, row, …]` with
+tagged blocks (`["f", …]` function, `["b", …]` badge, `["c", …]`
+comment, `["fr", …]` remap, `["fs"]` / `["bs"]` spacers), `spec`
+as an array of lines, and one combined `style.fonts` entry per
+role (`[family, size, "B"|"I"|"BI"]`). You do not need to write
+this form by hand — a file the site can open can be re-downloaded
+in the written form — but hand-written files must use it (the
+site also still opens the older object spellings).
+
 ## 3. Fill in the metadata
 
 In the downloaded JSON's `meta` object:

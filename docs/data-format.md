@@ -106,177 +106,252 @@ Read-Only, editor theme, accordion step, caret, undo history.
 
 ## JSON v1
 
+A part file is one JSON object, pretty-printed with 2-space indent,
+keys in the writer's stable order. The written grammar below is the
+format as of the **2026-12-25 format rollout**; the reader contract
+at the end lists the older spellings that stay accepted on read,
+permanently.
+
 ```json
 {
   "format": "pinout-atlas",
   "version": 1,
-  "meta": { "author": "", "source": "", "license": "", "notes": "" },
-  "part": "CH32V003J4M6", "subtitle": "", "pkg": "SOP-8", "pkgCustom": null,
-  "marking": ["CH32V003", "J4M6"], "logo": "WCH", "spec": "...",
-  "view": "full", "ep": false,
-  "display": { "footprint": true, "legend": true, "spec": true,
-               "pinBands": true, "pinNums": "circled" },
-  "style": {
-    "chipW": 150, "chipH": 50, "leadColor": "Silver", "pkgColor": "Black",
-    "markingColor": "Auto", "silkRot": 90,
-    "fonts": { "title": "Sans", "subtitle": "Sans", "block": "Mono", "spec": "Sans", "silk": "Mono" },
-    "fontSizes": { "title": 100, "subtitle": 42, "block": 36, "spec": 36, "silk": null },
-    "bold": { "title": true, "subtitle": false, "block": true, "spec": true, "silk": false },
-    "italic": { "title": false, "subtitle": false, "block": false, "spec": false, "silk": false },
-    "footPos": "left", "legendPos": "centre", "footW": null,
-    "spacing": { "top": 50, "bottom": 50, "side": 50, "titleGap": 50,
-                 "footerGap": 50, "legendSpecGap": 25, "subtitleGap": 20 },
-    "chartTheme": 0
-  },
-  "sets": [ { "name": "GPIO", "bg": "#1e9bf0", "fg": "#ffffff" } ],
-  "pins": [ { "n": 1, "rows": [ [ { "badge": "IO", "cat": "GPIO" },
-                                  { "label": "PA0", "cat": "GPIO" } ] ] } ]
+  "meta": { "license": "CC0-1.0", "family": "esp8266",
+            "layer": "Community", "vendor": "espressif" },
+  "part": "ESP-01", "subtitle": "ESP8266 Wi-Fi Module", "pkg": "Custom",
+  "pkgCustom": { "pins": 8, "bodyW": 5.08, "bodyL": 10.16, "span": 5.08,
+                 "pitch": 2.54, "lead": 0.64, "type": "HDR",
+                 "header": { "rows": 2, "positions": 4, "pitch": 2.54,
+                             "numbering": "sequential" } },
+  "spec": ["ESP8266 / Wi-Fi 802.11 b/g/n", "UART / 2 × 4 header / 3.0-3.6V"],
+  "display": { "footprint": false },
+  "style": { "chipW": 180, "leadColor": "Gold",
+             "fonts": { "spec": ["Sans", 30, "I"] }, "footW": 297 },
+  "sets": [ ["GPIO", "#ffffff", "#1e9bf0"], ["Power", "#ffffff", "#ff0000"] ],
+  "pins": [ [1, [ ["b", "G", "Ground"], ["f", "GND", "Ground"] ]],
+            [8, [ ["b", "P", "Power"], ["f", "VCC", "Power"], ["c", "3.0-3.6V"] ]] ]
 }
 ```
 
-Sequence: **array order is the sequence at every layer** (accepted
-2026-12-22; there are no explicit `order`/`priority` fields — one
-source of truth, hand-editing priority means moving the element).
-The writer and canonicalizer never sort `sets`, `pins`, `rows` or
-blocks, and a shuffled file round-trips byte-identical
-(regression-tested):
+(This is the real ESP-01 library file, lightly trimmed — its `sets`
+and `pins` continue in the same form. Note what is NOT in it: no
+`marking`, `logo`, `view`, `ep`, and only one `display` key and four
+`style` keys. Everything omitted is at its default — see the sparse
+rule.)
 
-| Layer | Sequence means | Direction |
-|---|---|---|
-| `sets[]` | Legend priority | first = legend first |
-| `pins[]` | Physical pin; `n` is identity (0 = EP) | array order irrelevant, preserved as written |
-| `pins[].rows[]` | Stacking within the pin | first = top row |
-| blocks in a row | Outward from the IC body | first = nearest the body |
-| badges | Badge column, outward (A before IO) | first = nearest the body; badges are blocks, no separate layer |
+### The sparse rule
 
-Call it **rows** (`pins[].rows`); "funcs" would blur row vs function
-block. The same order rule holds inside share links (sets, rows and
-blocks are packed in array order).
+**A field is present iff it differs from the v1 default for that
+part's package context.** The Download JSON writer and every library
+file follow it: what a file contains is what the part changes.
+Defaults are not a separate table in code — they are what the
+pipeline itself produces for a minimal part in the same package
+context (`STYLE_DEFAULTS`, `DEFAULT_SPACING`, the display defaults,
+the per-package `silkRot`, the Image-package `pkgColor`, the `ep`
+rule, the HDR header preset leaves). `format`, `version`, `part`
+and `pkg` are never omitted. A field whose value is an object is
+stripped leaf by leaf (a `style` carrying only a non-default
+`chipW` contains exactly that); arrays (`sets`, `pins`, `spec`,
+`marking`) are content and are compared whole, never stripped
+inside. Sparse stripping of `style.fonts` is per role: a role is
+omitted iff its whole `[family, size, attrs]` triple equals the
+default role triple.
 
-Rules:
+The reader fills omitted fields from the same defaults, so a
+hand-written submission needs only `format`, `version`, `part`,
+`pkg` and `pins`. Download → open → download is byte-identical,
+and every part file in `library/` is in the written form (enforced
+by tests, which also pin each library part's canonical *state*
+against a pre-rollout fixture so a representation change can never
+silently change what a file means).
 
-- `version` pins the defaults table above. Changing a default bumps
-  the version or migrates the in-repo examples in the same change.
-- Sparse files are accepted on import (omitted = v1 default, e.g. a
-  hand-written submission needs only `format`, `version`, `part`,
-  `pkg`, `pins`). The Download JSON writer always emits the full
-  canonical form with stable key order, so download → open → download
-  is byte-identical, and every part file in `library/` is already
-  canonical (enforced by tests).
-- `meta` is optional, renderer-ignored and preserved on round-trip;
-  extra keys are allowed inside `meta` only. Unknown fields anywhere
-  else are rejected as likely typos.
-- `display.pinNums` is the pin-number switch, one option for
-  every package type: `"shown"` (default) or `"hidden"`. The user
-  never picks a style — placement follows the edge's lead: the
-  number sits on the lead where the package draws leads, and in
-  a circle + leader line where it does not (perimeter fanout,
-  headers, Image parts). `"hidden"` draws no numbers or leaders
-  and reclaims the number slot in the layout: the QFN/QFP fanout
-  zone, the header/Image number column and the top/bottom band
-  slot collapse instead of standing empty (on-lead numbers on
-  the left/right bands never took extra space, so 2-sided L/R
-  layouts do not change). Pin 0 follows the same switch;
-  every pin prints its true number (no unnumbered exception).
-  Legacy values
-  from the retired four-style control migrate on load:
-  `"circled"` / `"dots"` / `"plain"` read as `"shown"`, `"none"`
-  as `"hidden"`. Share links carry it in codec slot 21 (omitted
-  when `"shown"`; the slot's legacy indices 0/2/3 decode as
-  `"shown"`, 1 as `"hidden"`).
-- `display.keepRatio` is the Keep Ratio switch (Layout → Pinout):
-  `true` (default) draws the chart body at the package's true
-  Length × Width — one mm scale, k = row pitch ÷ pitch in mm,
-  pin anchors at their physical slots centred per side, the
-  exposed pad unchanged, gaps at true size, diamond poses the
-  same rectangle rotated. `false` draws the historic stack-built
-  body. The option cannot apply where a pin stacks over multiple
-  rows (the remapping class — in the library, CH32V003F4P6 and
-  CH32V003J4M6) or to an Image package (its body is the photo
-  area, already exact): the verdict is computed from the part's
-  own data (`ratioCapable` in js/model.js), the Layout switch
-  renders disabled for such a part, and a file or link carrying
-  `true` for one loads with it coerced to `false`. Share links
-  carry it in codec slot 27 (written only when `false`, as 1;
-  absent = the default `true`, so earlier links load with the
-  ratio applied).
-- `pkgCustom` is an object only when `pkg` is `"Custom"`, else `null`.
-  Custom types: SOIC/DIP/QFN/SOT/QFP/QSOP/TO/PLCC/HDR (pin header/socket: `pkgCustom.header` rows 1/2, positions, pitch, kind header|socket, numbering odd-even|sequential, head/slot/strip dimensions; female = Pin Socket, slot = opening only; 3+ rows not supported) and IMG (image area: `bodyW`/`bodyL`/`pitch` are the board's real dimensions in mm; the chart scales them by ONE factor k (pt per mm) = pair pitch ÷ pitch, so the pitch defines the pin row height and the body area is `bodyL` × k pt tall × `bodyW` × k pt wide with the same k as the rows — `lead`/`span` are ignored and no leads are drawn anywhere; only `pitch` derives via Auto; the body is transparent by default — an IMG part whose input never picked a package colour canonicalizes to `pkgColor: "Transparent"`, an explicit colour is respected); `auto` may list pitch/lead/bodyW/bodyL/span (per-field Auto, custom only). There is ONE side model for every package (2026-12-24): a four-side pin assignment. Board-style custom parts set `pkgCustom.sidePins4` = `{top, left, right, bottom}` pin-number arrays in band reading order — the physical perimeter assignment the chart rotates and fans out from; two-side boards simply leave top/bottom empty. The legacy two-side form `pkgCustom.sidePins` = [[left pin numbers in chart order], [right pin numbers in chart order]] is still accepted on input and canonicalizes to `sidePins4` with top/bottom empty — the identical assignment; new files never write it. (Catalogue asymmetric packages carry `sidePins` + built-in `pkgGap` rows in js/data.js as their package definition, which the same model reads; offsets always come from pin gaps.) In the share-link pkgCustom tuple, `sidePins4` rides after the legacy `sidePins` slot, and a TO custom's tab tuple rides in slot 11 after it. A TO custom may carry the catalogue's tab fields (`tabW`/`tabL`/`tabHole`/`tabHoleQ`/`tabSide`/`tabPlastic`) — the tab is drawing geometry, never a pin; PLCC customs are four-side packages like QFN/QFP. Library files add `meta.layer` (Verified/Community), vendor, family; data CC0-1.0.
-  `footW: null` and `fontSizes.silk: null` mean auto.
-- Blocks are exactly one of function `{label, cat, kind?}` (`kind:"r"`
-  = remapping), badge `{badge, cat}`, comment `{comment}`, spacer
-  `{spacer:true}`, badge spacer `{badgeSpacer:true}`. Pin `n: 0` is
-  the exposed pad (Pin 0 / GND); pin numbers are unique, gaps and
-  greyed beyond-count pins are kept.
-- Schema: [pinout-atlas-v1.schema.json](pinout-atlas-v1.schema.json).
-  The site validator is stricter than the schema in places (duplicate
-  names/pins, unknown package/fields).
+### Fields, in file order
 
-- `image` (optional): `{mode, data, name, fit, opacity,
-  scale, scaleY, offsetX/Y, ptX, ptY, iw, ih, link, rotate, flipX, flipY,
-  marking:"over"|"under"|"hidden"}`.
-  `scaleY` is the Custom fit's independent Y scale (the Stretch Y
-  control); it is optional and defaults to `scale` when absent, so
-  older files render unchanged. In share links it rides as the
-  image tuple's optional 10th element, written only when it
-  differs from `scale` (9-element links decode with scaleY =
-  scale); legacy 12/13-element tuples still decode, with scaleY
-  read from the 13th position.
-  The mode is IMPLICIT — there is no mode field to choose: on an
-  IC package the image is an overlay clipped inside the drawn body
-  (transparent artwork: own marking / internal structure); on
-  the Image package type (`pkgCustom.type:"IMG"`) it renders in
-  the defined image area. A stored `mode` is accepted but ignored
-  (the canonical value is derived from the package). `fit` is
-  `"fit"` (default, ratio kept, scale/offsets ignored: on an IC
-  body, largest size inside the body; in the Image area,
-  HEIGHT-DRIVEN — displayed height = area height exactly, width
-  from the image aspect, so the displayed pitch equals the row
-  pitch by construction), `"stretch"` (fill the area on both
-  axes) or `"custom"` (the user's scale (X) / scaleY (Y) /
-  offsets apply; the image fills the scaled box exactly, so
-  entering Custom from Fit or Stretch — which initialises
-  scale/scaleY from the current mode's effective geometry, Move
-  0 — reproduces the displayed geometry with no jump). Rotation
-  is applied in the image's local frame (scale first, then
-  rotate about the box centre); at diagonal angles Fit also
-  shrinks by the exact rotated-bounding-box factor so the
-  rotated image fits entirely inside the body/area, while
-  Stretch and Custom keep their local-frame geometry at every
-  angle and cardinal angles are unchanged. `iw`/`ih` are the stored bytes' natural
-  pixel size (only the aspect is used; set at upload, backfilled
-  by the editor for older files; omitted when unknown — the
-  Image-area Fit then falls back to contain; for SVG bytes the
-  viewBox supplies the aspect at render time). In share links
-  they ride as imageExt's optional 5th/6th elements. Legacy `contain`/`cover` migrate:
-  contain → fit, or custom when a real transform is stored;
-  cover → custom. On an Image part the pins stay in the normal
-  left/right rows and the photo is lined up with pin `gap`s +
-  Scale/Move only — no anchor dots, and NO leads: the Image type
-  draws no lead stubs; its pin numbers use the QFP fanout style
-  (number in a circle at the band edge, leader line to the pin's
-  row position on the area edge), and Lead/Span are ignored.
-  `anchors`, `showNumbers` and `leaders` (the retired
-  follow-anchors design) are accepted on input for old files and
-  links, ignored, and never emitted. `ptX`/`ptY` are a precise move in chart
-  units (pt) in MATH coordinates — +X right, +Y up (the renderer
-  converts to SVG's y-down); the coarse fraction offsets
-  `offsetX`/`offsetY` follow the same convention. `name` is the
-  loaded file's name (editor display; JSON/draft only, not in
-  share links). Full image bytes live in JSON/draft only; `link`
-  is a downscaled copy the editor embeds in share links while
-  the whole link stays ≤ 16,000 characters — without a copy the
-  link carries the config only and the chart simply shows no
-  image (there is no "image missing" placeholder or error).
-  SVG must be sanitized (whitelist, no
-  script/metadata/handlers/href) — one rule at both doors
-  (`js/svgsafe.js`): an upload carrying active content (script,
-  event handlers, external references) is rejected with the
-  construct named, while benign unsupported artwork is removed
-  with a warning; imported bytes must already be in the
-  sanitizer's output language, in the plain URI-encoded form
-  (no base64/charset wrapping).
-- Pin `gap` (optional): `{rows, mm}` — a gap BEFORE this pin in the
+- `format` / `version`: `"pinout-atlas"` / `1`. Never omitted.
+- `meta`: renderer-ignored bookkeeping, preserved on round-trip;
+  extra keys are allowed inside `meta` only. Known keys: `source`,
+  `license`, `notes`, plus the library's `family` / `layer` /
+  `vendor`. **`author` is retired**: it was empty in every file and
+  is no longer written (it stays an accepted, preserved key on
+  read). Library files add `meta.layer` (Verified/Community),
+  vendor, family; data CC0-1.0.
+- `part` / `subtitle`: the part name and the chart's subtitle line
+  (never omitted / omitted when empty).
+- `pkg`: a catalogue package id (`SOP-8`, `DIP-14`, …) or
+  `"Custom"`.
+- `pkgCustom`: an object only when `pkg` is `"Custom"`, else
+  absent (sparse form of `null`). Fields: `pins`, `bodyW`, `bodyL`,
+  `span`, `pitch`, `lead` (mm), `type`, and per type:
+  - Custom types: SOIC/DIP/QFN/SOT/QFP/QSOP/TO/PLCC/HDR/IMG.
+  - `type` defaults to `"SOIC"` and is omitted when SOIC.
+  - HDR (pin header/socket): `pkgCustom.header` = `{rows (1/2),
+    positions, pitch, kind header|socket, numbering
+    odd-even|sequential, head/slot/stripW/stripH/post/socketH/
+    rowSpacing, pin1}` — the dimension leaves are DERIVED from the
+    pitch preset (`headerPreset` in js/format.js) and are omitted
+    when they equal the derived value; `rows`, `positions` and
+    `pitch` select the derivation and are always written. Pin 1
+    marker is always shown (`pin1` omitted when true). Female =
+    Pin Socket, slot = opening only; 3+ rows not supported.
+  - IMG (image area): `bodyW`/`bodyL`/`pitch` are the board's real
+    dimensions in mm; the chart scales them by ONE factor k (pt
+    per mm) = pair pitch ÷ pitch, so the pitch defines the pin row
+    height and the body area is `bodyL` × k pt tall × `bodyW` × k
+    pt wide with the same k as the rows — `lead`/`span` are ignored
+    and no leads are drawn anywhere; only `pitch` derives via Auto;
+    the body is transparent by default — an IMG part whose input
+    never picked a package colour canonicalizes to
+    `pkgColor: "Transparent"`, an explicit colour is respected.
+  - TO: a custom may carry the catalogue's tab fields (`tabW` /
+    `tabL` / `tabHole` / `tabHoleQ` / `tabSide` / `tabPlastic`) —
+    the tab is drawing geometry, never a pin. `tabSide` defaults
+    to `"right"` when tab geometry is present and is then omitted.
+  - Side assignment: there is ONE side model for every package
+    (2026-12-24): a four-side pin assignment. Board-style custom
+    parts set `pkgCustom.sidePins4` = `{top, left, right, bottom}`
+    pin-number arrays in band reading order — the physical
+    perimeter assignment the chart rotates and fans out from;
+    two-side boards simply leave top/bottom empty. The legacy
+    two-side form `pkgCustom.sidePins` = [[left pin numbers in
+    chart order], [right pin numbers in chart order]] is still
+    accepted on input and canonicalizes to `sidePins4` with
+    top/bottom empty — the identical assignment; new files never
+    write it. (Catalogue asymmetric packages carry `sidePins` +
+    built-in `pkgGap` rows in js/data.js as their package
+    definition, which the same model reads; offsets always come
+    from pin gaps.) In the share-link pkgCustom tuple, `sidePins4`
+    rides after the legacy `sidePins` slot, and a TO custom's tab
+    tuple rides in slot 11 after it.
+  - `auto` (legacy, accepted and dropped): the retired per-field
+    Auto list; new files never write it.
+- `marking`: array of the package's printed lines, top to bottom
+  (e.g. `["CH32V003", "J4M6"]`). Omitted when empty.
+- `logo`: the marking-area logo text. Omitted when empty.
+- `spec`: **array of specification lines**, one string per line —
+  the same array-of-lines form as `marking` (Mingjie's consistency
+  ruling, 2026-12-25). The lines print in the chart footer in
+  order. Empty spec is `[]`, and sparse files omit it. (The
+  in-app state and share links keep the `\n`-joined string; the
+  split/join lives at the file boundary.)
+- `view`: `"full"` (default, omitted) or `"no-remap"`.
+- `ep`: Show Exposed Pad (EP / Pin 0). Its default is a function
+  of the part's own pins (on when a Pin 0 with content exists), so
+  the field is written only when the value differs from what the
+  pins imply.
+- `display`: the Layout switches, each omitted at its default:
+  `footprint` (true), `legend` (true), `spec` (true — the footer
+  spec block, not the `spec` field), `pinBands` (true),
+  `showBadges` (true), `pinNums` (`"shown"`), `keepRatio` (true).
+  The whole object is omitted when every switch is default.
+  - `display.pinNums` is the pin-number switch, one option for
+    every package type: `"shown"` (default) or `"hidden"`. The
+    user never picks a style — placement follows the edge's lead:
+    the number sits on the lead where the package draws leads, and
+    in a circle + leader line where it does not (perimeter fanout,
+    headers, Image parts). `"hidden"` draws no numbers or leaders
+    and reclaims the number slot in the layout: the QFN/QFP fanout
+    zone, the header/Image number column and the top/bottom band
+    slot collapse instead of standing empty (on-lead numbers on
+    the left/right bands never took extra space, so 2-sided L/R
+    layouts do not change). Pin 0 follows the same switch; every
+    pin prints its true number (no unnumbered exception). Legacy
+    values from the retired four-style control migrate on load:
+    `"circled"` / `"dots"` / `"plain"` read as `"shown"`, `"none"`
+    as `"hidden"`. Share links carry it in codec slot 21 (omitted
+    when `"shown"`; the slot's legacy indices 0/2/3 decode as
+    `"shown"`, 1 as `"hidden"`).
+  - `display.keepRatio` is the Keep Ratio switch (Layout →
+    Pinout): `true` (default) draws the chart body at the
+    package's true Length × Width — one mm scale, k = row pitch ÷
+    pitch in mm, pin anchors at their physical slots centred per
+    side, the exposed pad unchanged, gaps at true size, diamond
+    poses the same rectangle rotated. `false` draws the historic
+    stack-built body. The option cannot apply where a pin stacks
+    over multiple rows (the remapping class — in the library,
+    CH32V003F4P6 and CH32V003J4M6) or to an Image package (its body
+    is the photo area, already exact): the verdict is computed
+    from the part's own data (`ratioCapable` in js/model.js), the
+    Layout switch renders disabled for such a part, and a file or
+    link carrying `true` for one loads with it coerced to `false`.
+    Share links carry it in codec slot 27 (written only when
+    `false`, as 1; absent = the default `true`, so earlier links
+    load with the ratio applied).
+  - Legacy keys `gndPad` (merges into `ep` on load) and `brand`
+    (always on, ignored) are accepted on read, never written.
+- `style`: the chart style. Every key is omitted at its default;
+  the whole object is omitted when the style is entirely default.
+  - `chipW` / `chipH`: block width / height in pt (150 / 50).
+  - `leadColor` / `pkgColor` / `markingColor`: palette names
+    (`Silver`, `Black`, `Auto`, … — the tables in js/data.js).
+    (Colour values become RGB hex in Phase 3 of the rollout; this
+    document is updated by that commit.)
+  - `silkRot`: marking direction in degrees. Default is per
+    family: 0 for DIP packages, 90 otherwise.
+  - `fonts`: **one combined object** keyed by role (`title`,
+    `subtitle`, `block`, `spec`, `silk`). Each role is
+    `[family, size, attrs]`: family name; size in pt (silk's size
+    is `null` when unset — render falls back to an automatic 54);
+    attrs `"B"`, `"I"` or `"BI"`, **omitted when neither** — an
+    omitted attrs element is explicit (regular, upright), not
+    "unspecified". Defaults: title `["Sans", 100, "B"]`, subtitle
+    `["Sans", 42]`, block `["Mono", 36, "B"]`, spec
+    `["Sans", 36, "B"]`, silk `["Mono", null]`. The pre-rollout
+    separate `fontSizes` / `bold` / `italic` objects are not file
+    keys any more (see the reader contract).
+  - `footPos`: footer position letter — `"L"` or `"R"` (there is
+    no centre; default `"L"`, omitted).
+  - `legendPos`: legend position letter — `"L"`, `"C"` (default,
+    omitted) or `"R"`.
+  - `footW`: footer width in pt; `null` = auto (content width / 6)
+    — in sparse files an auto footW is simply omitted.
+  - `spacing`: `{top, bottom, side, titleGap, footerGap,
+    legendSpecGap, subtitleGap}`, each omitted at its default
+    (50/50/50/50/50/25/20).
+  - `chartTheme`: index into js/themes.js THEMES (0 = Signature,
+    omitted).
+  - `underline` (legacy): accepted on read and stripped; never
+    written.
+- `sets`: the function sets, in legend order (first = legend
+  first). Each set is **positional: `[name, fg, bg]`** — foreground
+  then background, both `#rrggbb`. A category the pins use that is
+  not in `sets` is auto-added on load (library colours for
+  predefined names, grey otherwise); set names are unique.
+- `pins`: the pins. **Array order is the sequence at every layer**
+  (accepted 2026-12-22; there are no explicit `order`/`priority`
+  fields — one source of truth, hand-editing priority means moving
+  the element). The writer and canonicalizer never sort `sets`,
+  `pins`, `rows` or blocks, and a shuffled file round-trips
+  byte-identical (regression-tested):
+
+  | Layer | Sequence means | Direction |
+  |---|---|---|
+  | `sets[]` | Legend priority | first = legend first |
+  | `pins[]` | Physical pin; `n` is identity (0 = EP) | array order irrelevant, preserved as written |
+  | a pin's rows | Stacking within the pin | first = top row |
+  | blocks in a row | Outward from the IC body | first = nearest the body |
+  | badges | Badge column, outward (A before IO) | first = nearest the body; badges are blocks, no separate layer |
+
+  Each pin is **positional: `[n, row, row, …]`** — the pin number
+  (0 = the exposed pad, Pin 0 / GND; numbers are unique), then its
+  rows in order. A pin that carries a gap appends **one trailing
+  object** with the gap fields (`{"gap": {…}, "gapSet": {…},
+  "gapList": […]}` — any subset; rows are arrays, so a plain object
+  in last position is unambiguous). An empty pin is `[n, []]`.
+  Each row is an array of blocks; each block is a **tagged array**
+  whose first element is its type tag:
+
+  | Tag | Block | Form |
+  |---|---|---|
+  | `f` | function label | `["f", text, cat]` |
+  | `fr` | remap function (dashed, hidden in No Remapping view) | `["fr", text, cat]` |
+  | `b` | badge | `["b", text, cat]` |
+  | `c` | comment | `["c", text]` |
+  | `fs` | spacer | `["fs"]` |
+  | `bs` | badge spacer | `["bs"]` |
+
+  `cat` names the block's function set. Badges lead the row, at
+  most one comment ends it (the canonicalizer enforces the order).
+  Pin gaps: `gap` is `{rows, mm}` — a gap BEFORE this pin in the
   standard two-sided arrangement: whole rows (one row = one pair
   pitch) plus an mm trim, cumulative down its side only; sides are
   independent. The mm trim is a physical distance: the renderer
@@ -288,17 +363,19 @@ Rules:
   diamond keeps its own geometry and ignores user gaps. (Legacy
   `{rows, pt}` values in old files/links are converted to mm on
   load at the file's own scale — see the migration note below.)
-  Pin `gapList` (optional):
+  `gapSet` is the total-gap override (replaces the package built-in
+  gap + user gap for this pin; kept even at `{rows: 0, mm: 0}` —
+  zero is how a built-in gap is suppressed per pin). `gapList` is
   `[{rows, mm}, ...]` — independent EXTRA gap rows before the same
   pin, created only by duplicating a gap card in the editor; each
   entry is its own editable card and the chart sums them with
-  `gap`/`gapSet` (codec slot 20). Pin `num` (legacy, accepted
-  and dropped): the retired per-pin custom display number. Files
-  and links written before its removal (2026-12-24) may carry
-  it; the loader ignores it — every pin prints its true `n`,
-  even one a package leaves unnumbered, and custom text by a
-  pin is a badge block. New files never write it, and share
-  links no longer carry it (codec slot 14 is decode-only).
+  `gap`/`gapSet` (codec slot 20). Pin `num` (legacy, accepted and
+  dropped): the retired per-pin custom display number. Files and
+  links written before its removal (2026-12-24) may carry it; the
+  loader ignores it — every pin prints its true `n`, even one a
+  package leaves unnumbered, and custom text by a pin is a badge
+  block. New files never write it, and share links no longer carry
+  it (codec slot 14 is decode-only).
 - `sideOrder` (optional, top level): `[[left pin numbers in chart
   order], [right pin numbers in chart order]]` — the user's
   row-drag order override for packages whose sides are
@@ -372,6 +449,90 @@ Rules:
   last row, or by dragging a gap row to the end of its group). It
   extends that side's chart height by rows × pitch + mm × k. Share
   links carry it in codec slot 20.
+- `image` (optional): `{mode, data, name, fit, opacity,
+  scale, scaleY, offsetX/Y, ptX, ptY, iw, ih, link, rotate, flipX, flipY,
+  marking:"over"|"under"|"hidden"}`. Image fields are content: the
+  sparse writer never strips `data`/`src`, and strips the other
+  leaves only against the defaults of a minimal image carrying the
+  same content in the same package context.
+  `scaleY` is the Custom fit's independent Y scale (the Stretch Y
+  control); it is optional and defaults to `scale` when absent, so
+  older files render unchanged. In share links it rides as the
+  image tuple's optional 10th element, written only when it
+  differs from `scale` (9-element links decode with scaleY =
+  scale); legacy 12/13-element tuples still decode, with scaleY
+  read from the 13th position.
+  The mode is IMPLICIT — there is no mode field to choose: on an
+  IC package the image is an overlay clipped inside the drawn body
+  (transparent artwork: own marking / internal structure); on
+  the Image package type (`pkgCustom.type:"IMG"`) it renders in
+  the defined image area. A stored `mode` is accepted but ignored
+  (the canonical value is derived from the package). `fit` is
+  `"fit"` (default, ratio kept, scale/offsets ignored: on an IC
+  body, largest size inside the body; in the Image area,
+  HEIGHT-DRIVEN — displayed height = area height exactly, width
+  from the image aspect, so the displayed pitch equals the row
+  pitch by construction), `"stretch"` (fill the area on both
+  axes) or `"custom"` (the user's scale (X) / scaleY (Y) /
+  offsets apply; the image fills the scaled box exactly, so
+  entering Custom from Fit or Stretch — which initialises
+  scale/scaleY from the current mode's effective geometry, Move
+  0 — reproduces the displayed geometry with no jump). Rotation
+  is applied in the image's local frame (scale first, then
+  rotate about the box centre); at diagonal angles Fit also
+  shrinks by the exact rotated-bounding-box factor so the
+  rotated image fits entirely inside the body/area, while
+  Stretch and Custom keep their local-frame geometry at every
+  angle and cardinal angles are unchanged. `iw`/`ih` are the stored bytes' natural
+  pixel size (only the aspect is used; set at upload, backfilled
+  by the editor for older files; omitted when unknown — the
+  Image-area Fit then falls back to contain; for SVG bytes the
+  viewBox supplies the aspect at render time). In share links
+  they ride as imageExt's optional 5th/6th elements. Legacy `contain`/`cover` migrate:
+  contain → fit, or custom when a real transform is stored;
+  cover → custom. On an Image part the pins stay in the normal
+  left/right rows and the photo is lined up with pin `gap`s +
+  Scale/Move only — no anchor dots, and NO leads: the Image type
+  draws no lead stubs; its pin numbers use the QFP fanout style
+  (number in a circle at the band edge, leader line to the pin's
+  row position on the area edge), and Lead/Span are ignored.
+  `anchors`, `showNumbers` and `leaders` (the retired
+  follow-anchors design) are accepted on input for old files and
+  links, ignored, and never emitted. `ptX`/`ptY` are a precise move in chart
+  units (pt) in MATH coordinates — +X right, +Y up (the renderer
+  converts to SVG's y-down); the coarse fraction offsets
+  `offsetX`/`offsetY` follow the same convention. `name` is the
+  loaded file's name (editor display; JSON/draft only, not in
+  share links). Full image bytes live in JSON/draft only; `link`
+  is a downscaled copy the editor embeds in share links while
+  the whole link stays ≤ 16,000 characters — without a copy the
+  link carries the config only and the chart simply shows no
+  image (there is no "image missing" placeholder or error).
+  External images (`image.src`, 2026-12-25): an HTTPS raster URL
+  or an app-relative `library/…` path may stand in for embedded
+  bytes; a present src is the image's one source (bytes cleared,
+  link copy forced null, `iw`/`ih` still travel). http:// and
+  linked SVGs are refused at the door.
+  SVG must be sanitized (whitelist, no
+  script/metadata/handlers/href) — one rule at both doors
+  (`js/svgsafe.js`): an upload carrying active content (script,
+  event handlers, external references) is rejected with the
+  construct named, while benign unsupported artwork is removed
+  with a warning; imported bytes must already be in the
+  sanitizer's output language, in the plain URI-encoded form
+  (no base64/charset wrapping).
+
+### Rules
+
+- `version` pins the defaults above. Changing a default bumps
+  the version or migrates the in-repo examples in the same change.
+- Unknown fields anywhere except inside `meta` are rejected as
+  likely typos. Positional forms are validated positionally (tag,
+  arity, element types) — an unknown block tag is an error, never
+  a guess.
+- Schema: [pinout-atlas-v1.schema.json](pinout-atlas-v1.schema.json).
+  The site validator is stricter than the schema in places
+  (duplicate names/pins, unknown package/fields).
 - Gap unit migration (2026-12-23): the gap fine offset was pt
   before this date and is mm now — the ONLY unit that changed
   (page/layout values stay pt, font sizes stay pt). Canonical
@@ -385,3 +546,29 @@ Rules:
   mm keeps full precision internally; editor fields display 2
   decimals. The offset bound is unchanged in effect: |mm × k| ≤
   400 pt at the file's scale.
+
+### Reader contract (what a reader must accept)
+
+The written form above is the only form the writer emits, but the
+reader accepts the pre-rollout spellings **permanently** — no user
+file, download, saved state or link ever becomes unreadable:
+
+- object sets `{name, bg, fg}`; object pins `{n, rows, …}`; object
+  blocks `{label, cat, kind?}` / `{badge, cat}` / `{comment}` /
+  `{spacer: true}` / `{badgeSpacer: true}`;
+- `spec` as a plain string (the join is the identity);
+- separate `fontSizes` / `bold` / `italic` style objects (folded
+  into the combined roles with their partial-map semantics: an
+  unmentioned role keeps its default), and per-role font names as
+  plain strings;
+- position words `"left"` / `"centre"` / `"right"` (and `"center"`)
+  alongside the letters;
+- legacy colour names (Phase 3 maps them to RGB values in the same
+  funnel);
+- the legacy keys named above (`meta.author`, `display.gndPad` /
+  `brand`, `style.underline`, pin `num`, `pkgCustom.auto` /
+  `sidePins`, gap `{rows, pt}`).
+
+Every entry path — file load, editor state, localStorage, link
+decode — funnels through `canonicalizeState` in js/format.js,
+which is where all of these normalisations live.
