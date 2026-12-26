@@ -73,7 +73,16 @@ await test("library states identical to the pre-rollout states (format rollout f
   // Pinout Atlas, embedded WebP, ESP32-S3 DevKitC-1 precedent),
   // span corrected 25.4 -> 22.86 and {rows: 2, mm: 0} gaps on
   // pins 1 and 16 encoding the 6.35 mm first centres; every
-  // other entry is untouched.
+  // other entry is untouched. Regenerated again, deliberately,
+  // for the NodeMCU V2 image CORRECTION (Mingjie 2026-12-26):
+  // the drawing above was a misread of his approval — the part's
+  // image is now the board graphic he supplied (Wikimedia
+  // Commons File:Nodemcu_pins.png by 1840362vignesh, CC BY-SA
+  // 4.0, cropped to the board, rotate 180, framed bodyL 49.75,
+  // gap mm 1.43 on pins 1 and 16, credit spec line and
+  // meta.source/meta.license per the image-credit convention);
+  // only the NodeMCU entry was re-hashed from its corrected
+  // state; every other entry is untouched.
   const hashes = JSON.parse(fs.readFileSync(
     new URL("./fixtures/pre-rollout-state-hashes.json", import.meta.url), "utf8"));
   const stable = v => JSON.stringify(v, (k, val) =>

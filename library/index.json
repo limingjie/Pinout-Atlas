@@ -1983,7 +1983,8 @@
     "page": "part/NodeMCU-V2/",
     "spec": [
       "ESP8266 / Wi-Fi 802.11 b/g/n",
-      "CP2102 USB-UART / 2 × 15 headers / 3.3V logic"
+      "CP2102 USB-UART / 2 × 15 headers / 3.3V logic",
+      "Image: 1840362vignesh, CC BY-SA 4.0, via Wikimedia Commons — modified: cropped to board"
     ]
   },
   {
