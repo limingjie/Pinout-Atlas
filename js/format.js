@@ -2,10 +2,9 @@
 //
 // Latest format everywhere (2026-12-22, pre-publication cleanup):
 // share links are p3 only (codec.js), files are JSON v1 only, and the
-// editor state is the canonical shape produced here. The single
-// compatibility shim is migrateLegacyState(), used once to rescue a
-// pre-cleanup localStorage draft so work in progress is not lost; it
-// is not a file/link format and can be deleted next release.
+// editor state is the canonical shape produced here. There is no
+// compatibility shim: the one-time legacy draft rescue
+// (migrateLegacyState) was removed on 2026-12-25 (see decisions.md).
 import { PACKAGES, DEFAULT_SETS, DEFAULT_SET_COLORS, fallbackSet, LEAD_COLORS, PKG_COLORS, MARKING_COLORS, pkgById, epOf, pkgPinCount, pinHasContent } from "./data.js";
 import { SIDE_KEYS, pitchMmOf, gapKFor, defaultRightOrder, ratioCapable } from "./model.js";
 import { THEMES } from "./themes.js";
@@ -1178,73 +1177,3 @@ export function parseJsonV1(text) {
   return fromJsonV1(obj);
 }
 
-/* ---------- one-time legacy draft rescue (not a format) ---------- */
-// Converts a pre-cleanup editor state (old localStorage draft) to the
-// canonical shape: pad model, badges/note/lead rows, spacing array
-// (side margin was index 3, index 1 was a dead mirror), blockFont,
-// dead fields, and the CH592F RXD1 correction that used to run on
-// every render. Used only for the draft shim in app.js.
-export function migrateLegacyState(old) {
-  if (!isObj(old)) fail(["Saved draft is not an object."]);
-  const s = structuredClone(old);
-  for (const pin of s.pins || []) {
-    if (!pin.rows) {
-      pin.rows = [];
-      for (const pad of pin.pads || []) {
-        const byLine = {};
-        for (const f of pad.fns || []) (byLine[f.line || 0] ||= []).push(f);
-        const keys = Object.keys(byLine).map(Number).sort((a, b) => a - b);
-        if (!keys.length) { pin.rows.push([]); continue; }
-        for (const k of keys) {
-          const row = [];
-          for (const f of byLine[k].sort((a, b) => (a.col || 0) - (b.col || 0))) {
-            while (row.length < (f.col || 0)) row.push({ spacer: true });
-            row.push(f.kind === "r" ? { label: f.label, cat: f.cat, kind: "r" }
-                                    : { label: f.label, cat: f.cat });
-          }
-          pin.rows.push(row);
-        }
-      }
-      if (!pin.rows.length) pin.rows = [[]];
-    }
-    for (let i = pin.rows.length - 1; i >= 0; i--) {
-      if (!pin.rows[i].lead) continue;
-      const [leadRow] = pin.rows.splice(i, 1);
-      const target = pin.rows[i] || pin.rows[i - 1] || (pin.rows[0] = []);
-      target.unshift(...leadRow.filter(b => b.badge));
-      target.push(...leadRow.filter(b => b.comment));
-    }
-    if (pin.badges?.length || pin.note || pin.leadLine) {
-      const target = pin.rows[Math.min(pin.leadLine || 0, pin.rows.length - 1)];
-      target.unshift(...(pin.badges || []).map(label => ({ badge: label })));
-      if (pin.note) target.push({ comment: pin.note });
-    }
-    for (const row of pin.rows) {
-      // definition order outward: A/5V/P/G before IO (old normalize swap)
-      const bi = row.findIndex(b => b.badge === "IO");
-      if (bi >= 0 && row[bi + 1]?.badge) [row[bi], row[bi + 1]] = [row[bi + 1], row[bi]];
-      for (const b of row) {
-        delete b.col;
-        if (b.kind == null) delete b.kind;
-        if (b.badge && !b.cat && BADGE_CAT[b.badge]) b.cat = BADGE_CAT[b.badge];
-      }
-    }
-    delete pin.pads; delete pin.badges; delete pin.note; delete pin.leadLine;
-  }
-  if (s.part === "CH592F") // bake the old render-time correction once
-    for (const pin of s.pins || []) if (pin.n === 11)
-      for (const row of pin.rows) for (const b of row)
-        if (b.label === "RXD1") { b.label = "RXD1_"; b.kind = "r"; }
-  const st = isObj(s.style) ? s.style : {};
-  if (Array.isArray(st.spacing)) {
-    const a = st.spacing;
-    st.spacing = { top: a[0] ?? DEFAULT_SPACING.top, bottom: a[2] ?? DEFAULT_SPACING.bottom,
-      side: a[3] ?? DEFAULT_SPACING.side, titleGap: a[4] ?? DEFAULT_SPACING.titleGap,
-      footerGap: a[5] ?? DEFAULT_SPACING.footerGap, legendSpecGap: a[6] ?? DEFAULT_SPACING.legendSpecGap };
-  }
-  if (st.blockFont && !st.fonts?.block) st.fonts = { ...(st.fonts || {}), block: st.blockFont };
-  delete st.blockFont; delete st.showPkgName;
-  s.style = st;
-  delete s.setsOrder; delete s.prevPkg; delete s.showNoRemapBadge;
-  return canonicalizeState(s);
-}

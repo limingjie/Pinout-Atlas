@@ -2,7 +2,7 @@
 // One of the per-area suites imported by tests/run.mjs
 // (repo-structure Phase 3: tests moved verbatim from the
 // single-file suite, in their original relative order).
-import { assert, fs, DEFAULT_SETS, LEAD_COLORS, PKG_COLORS, MARKING_COLORS, activePins, pinHasContent, defaultRightOrder, effectiveRightOrder, ratioCapable, pkgOf, canonicalizeState, toJsonV1, jsonV1Text, parseJsonV1, fromJsonV1, migrateLegacyState, rederiveSides, CUSTOM_AUTO_KEYS, CUSTOM_PKG_TYPES, SPACING_KEYS, DEFAULT_SPACING, STYLE_DEFAULTS, LINK_SPACING_KEYS, legacyDefaultOrder, svgViewBoxSize, FONT_KEYS, VIEW_VALUES, META_KEYS, PIN_NUM_STYLES, RIGHT_ORDERS, SIDE_DIR_KEYS, JSON_TOP_KEYS, JSON_DISPLAY_KEYS, JSON_STYLE_KEYS, JSON_PKG_CUSTOM_KEYS, JSON_HEADER_KEYS, JSON_IMAGE_KEYS, JSON_SET_KEYS, JSON_PIN_KEYS, JSON_GAP_KEYS, JSON_BLOCK_KEYS, renderSVG, pack, unpack, encodeState, decodeState, THEMES, GENERIC_EXAMPLE, CATALOGUE, byPart, editorSource, test, blocks, canonEq } from "./harness.mjs";
+import { assert, fs, DEFAULT_SETS, LEAD_COLORS, PKG_COLORS, MARKING_COLORS, activePins, pinHasContent, defaultRightOrder, effectiveRightOrder, ratioCapable, pkgOf, canonicalizeState, toJsonV1, jsonV1Text, parseJsonV1, fromJsonV1, rederiveSides, CUSTOM_AUTO_KEYS, CUSTOM_PKG_TYPES, SPACING_KEYS, DEFAULT_SPACING, STYLE_DEFAULTS, LINK_SPACING_KEYS, legacyDefaultOrder, svgViewBoxSize, FONT_KEYS, VIEW_VALUES, META_KEYS, PIN_NUM_STYLES, RIGHT_ORDERS, SIDE_DIR_KEYS, JSON_TOP_KEYS, JSON_DISPLAY_KEYS, JSON_STYLE_KEYS, JSON_PKG_CUSTOM_KEYS, JSON_HEADER_KEYS, JSON_IMAGE_KEYS, JSON_SET_KEYS, JSON_PIN_KEYS, JSON_GAP_KEYS, JSON_BLOCK_KEYS, renderSVG, pack, unpack, encodeState, decodeState, THEMES, GENERIC_EXAMPLE, CATALOGUE, byPart, editorSource, test, blocks, canonEq } from "./harness.mjs";
 
 await test("badges lead rows, comments end rows, after canonicalize", () => {
   for (const part of CATALOGUE) {
@@ -299,13 +299,16 @@ await test("style defaults: one canonical definition (format.js STYLE_DEFAULTS)"
   const offC = canonicalizeState(off);
   canonEq(await decodeState(await encodeState(offC)), offC, "off-default style link");
   canonEq(parseJsonV1(jsonV1Text(offC)), offC, "off-default style json");
-  // The legacy spacing array's missing entries also fill from
-  // DEFAULT_SPACING (migrateLegacyState consumes the same definition).
-  const legacy = structuredClone(GENERIC_EXAMPLE);
-  legacy.style = { spacing: [undefined, 0, undefined, undefined, undefined, undefined, undefined] };
-  const mig = migrateLegacyState(legacy);
+  // Missing entries in a spacing object also fill from
+  // DEFAULT_SPACING. (This assertion used to ride through
+  // migrateLegacyState's legacy spacing-array conversion; the shim
+  // was removed on 2026-12-25 and the defaults-table intent is now
+  // exercised directly through canonicalizeState.)
+  const partial = structuredClone(GENERIC_EXAMPLE);
+  partial.style = { spacing: { top: 60 } };
+  const pc = canonicalizeState(partial);
   for (const k of LINK_SPACING_KEYS)
-    assert.equal(mig.style.spacing[k], DEFAULT_SPACING[k], `legacy spacing default for ${k}`);
+    assert.equal(pc.style.spacing[k], k === "top" ? 60 : DEFAULT_SPACING[k], `spacing default for ${k}`);
 });
 
 await test("pins round-trip: Pin 0 first/last, greyed, gaps, empty rows, all block types, unicode", async () => {
@@ -395,34 +398,6 @@ await test("JSON v1 validation: human errors, sparse accepted, meta preserved, u
   const short = structuredClone(sparse);
   short.sets = [{ name: "GPIO", bg: "#ABC", fg: "#FFF" }];
   assert.equal(fromJsonV1(short).sets[0].bg, "#aabbcc", "colours normalized #rrggbb");
-});
-
-await test("legacy draft migration: pads, spacing array, dead fields, CH592F bake", () => {
-  const old = {
-    part: "CH592F", pkg: "QFN-28", marking: ["CH592F"], logo: "", spec: "",
-    setsOrder: ["GPIO"], prevPkg: "SOP-8", showNoRemapBadge: false,
-    style: { blockFont: "Georgia", showPkgName: false,
-             spacing: [10, 999, 20, 30, 40, 50, 15] },
-    sets: [{ name: "GPIO", bg: "#1e9bf0", fg: "#fff" },
-           { name: "USART", bg: "#ec008c", fg: "#ffffff" },
-           { name: "Ground", bg: "#424242", fg: "#ffffff" }],
-    pins: [
-      { n: 1, badges: ["IO"], note: "hi", pads: [{ name: "PA0", fns: [
-        { label: "PA0", cat: "GPIO", kind: null, col: 0, line: 0 }] }] },
-      { n: 11, rows: [[{ label: "RXD1", cat: "USART", kind: null, col: 3 }]] },
-      { n: 0, badges: [], rows: [[{ label: "GND", cat: "Ground" }]] },
-    ],
-  };
-  const s = migrateLegacyState(old);
-  assert.equal(s.pins[0].rows[0][0].badge, "IO");
-  assert.equal(s.pins[0].rows[0].at(-1).comment, "hi");
-  assert.deepEqual(s.style.spacing,
-    { top: 10, bottom: 20, side: 30, titleGap: 40, footerGap: 50, legendSpecGap: 15, subtitleGap: 20 });
-  assert.equal(s.style.fonts.block, "Georgia", "blockFont folded into fonts.block");
-  assert.equal(s.pins[1].rows[0][0].label, "RXD1_");
-  assert.equal(s.pins[1].rows[0][0].kind, "r");
-  assert(!JSON.stringify(s).includes("showNoRemapBadge"), "dead fields gone");
-  assert.equal(s.sets[0].fg, "#ffffff", "colours normalized");
 });
 
 await test("MIT license present; schema doc present", () => {

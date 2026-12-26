@@ -1,6 +1,6 @@
 import { DEFAULT_SETS, LEAD_COLORS, MARKING_COLORS, PKG_COLORS, blankPart, epOf, fallbackSet, pkgById, pkgPinCount } from "./data.js";
 import { SIDE_KEYS, bodyDimsOf, defaultSidesOf, orientDefault, orientOf, rotateSideKeys, selSidesOf, sideCapability } from "./model.js";
-import { DEFAULT_SPACING, canonicalizeState, migrateLegacyState, parseNumText, stepNumText } from "./format.js";
+import { DEFAULT_SPACING, canonicalizeState, parseNumText, stepNumText } from "./format.js";
 import { decodeState } from "./codec.js";
 import { storeGet, storeRemove, storeSet } from "./storage.js";
 import { pkgOf, renderPackagePreview, renderSVG } from "./render.js";
@@ -1039,24 +1039,13 @@ window.addEventListener("hashchange", async () => {
 
 (async () => {
   // Draft rescue: current drafts live under draftV3 {version:3,...}.
-  // A pre-cleanup draft under "draft" is migrated once through
-  // migrateLegacyState (the only compatibility shim), saved as
-  // draftV3, and the old key removed — work in progress is not lost.
-  // If migration fails the old draft is left untouched for rescue.
+  // (The pre-cleanup "draft" key is no longer read: the one-time
+  // migrateLegacyState rescue was removed on 2026-12-25, Mingjie
+  // ruling the continuous deploys since 2026-12-22 as the release
+  // the shim waited for — see decisions.md.)
   let draft = null, draftError = null;
   try { draft = JSON.parse(storeGet("draftV3")); } catch {}
-  if (!draft?.state) {
-    let old = null;
-    try { old = JSON.parse(storeGet("draft")); } catch {}
-    if (old?.state) {
-      try {
-        draft = { version: 3, frag: old.frag || "",
-          state: migrateLegacyState(old.state), view: old.view || "full" };
-        storeSet("draftV3", JSON.stringify(draft));
-        storeRemove("draft");
-      } catch (e) { draftError = e; }
-    }
-  } else {
+  if (draft?.state) {
     try { draft.state = canonicalizeState(draft.state); }
     catch (e) { draftError = e; draft = null; }
   }
