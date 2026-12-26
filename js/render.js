@@ -1285,8 +1285,8 @@ export function renderSVG(state, opts = {}) {
   // Phase 0 prototype: Pin 0 turns with its physical side, so
   // the in-band test looks at every band, not only the chart's
   // bottom (at the classic pose the two are the same band).
-  const epInBand = !!(bands4 && showGndPad &&
-    Object.values(bands4).some(b => b.some(p => p.n === 0)));
+  const epInBand = !!(bands4 && showGndPad && bands4.ep &&
+    bands4.bottom.length);
   // TWO EP behaviours only (Mingjie 2026-12-24 12:28, prototype):
   // (1) no bottom pins -> the fallback centred band on the
   // bottom (gndBottom below) — INCLUDING a 4-side part at a
@@ -1882,7 +1882,7 @@ export function renderSVG(state, opts = {}) {
   const tbFnDist = pkgX - tbFn0;
   const tbBadgeDist = pkgX - tbBadge0;
   if (bands4) {
-    const layoutBand = (band, isBottom = false) => {
+    const layoutBand = (band, isBottom = false, epPin = null) => {
       const entries = [];
       let a = 0, epEntry = null;
       for (const p of band) {
@@ -1907,6 +1907,14 @@ export function renderSVG(state, opts = {}) {
         entries.push({ pin: p, top: a, lines,
           lead: a + 8 + leadIdxOf(p) * LINE_H + LINE_H / 2 });
         a += (LINE_H + 16) + (lines.length - 1) * LINE_H;
+      }
+      if (epPin && !epEntry) {
+        // The solved EP element (chartBands' bands.ep): Pin 0 is
+        // not a band member, so the overlay entry is built here
+        // from the element and parked at the band's head — it
+        // takes NO axis advance (no slot, no gap, no length).
+        epEntry = { pin: epPin, top: 0, lines: linesOf(epPin), lead: 0, overlay: true };
+        entries.unshift(epEntry);
       }
       if (epEntry) {
         // The overlay's span ENDS where the first numbered
@@ -1952,7 +1960,7 @@ export function renderSVG(state, opts = {}) {
                ext: (pkgX - tbFn0) + (m - 1) * PITCH() + 7 };
     };
     tbLayout = { top: bands4.top.length ? layoutBand(bands4.top) : null,
-                 bottom: bands4.bottom.length ? layoutBand(bands4.bottom, true) : null };
+                 bottom: bands4.bottom.length ? layoutBand(bands4.bottom, true, epInBand ? bands4.ep : null) : null };
     // Symmetry (A2, every band path — verification fix
     // 2026-12-24): opposite bands share ONE extent — the pair
     // max — so the two horizontal bands' strips are mirror-deep.

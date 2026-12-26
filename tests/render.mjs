@@ -945,12 +945,29 @@ await test("turning: a turned pose is the rigid turn of the classic pose (2026-1
   rigidCheck(byPart("SOT-23 PNP BEC"), [0, 1, 2, 3]);
   rigidCheck(byPart("Arduino Uno"), [0, 1, 2, 3]);
   rigidCheck(byPart("ESP32-S3 DevKitC-1"), [0, 1, 2, 3]);
-  // WROOM: the same, plus Pin 0's badge disc survives every turn
-  // (circle count is pose-invariant once Pin 0 turns with its side).
-  const wroom = rigidCheck(byPart("ESP32-WROOM-32"), [0, 1, 2, 3]);
-  const counts = Object.values(wroom).map(p => p.circles);
-  assert(counts.every(c => c === counts[0]),
-    `ESP32-WROOM-32: circle count identical at every step, got ${counts.join("/")}`);
+  // WROOM: the same for the NUMBERED pins, plus Pin 0's badge
+  // disc survives every pose (circle count pose-invariant). Pin 0
+  // itself is skipped: as the special EP element (Mingjie
+  // 2026-12-25 22:16) it follows the EP display rules, not a
+  // side's rigid turn.
+  const wroom = rigidCheck(byPart("ESP32-WROOM-32"), [0, 1, 2, 3], true);
+  // Pose-invariance is asserted on the PIN-NUMBER discs (r=24:
+  // 38 numbered + Pin 0) and on Pin 0's glyph existing at every
+  // pose. The raw circle total is NOT pose-invariant under the
+  // EP ruling: at the step whose chart bottom band is empty,
+  // Pin 0 takes the centred fallback band, whose construction
+  // carries no badge disc — the in-band overlay's disc is a
+  // property of the in-band style, not a lost glyph (measured:
+  // totals 96/96/96/95, r=24 discs 39 at every step).
+  for (let s = 0; s < 4; s++) {
+    const st = canonicalizeState(structuredClone(byPart("ESP32-WROOM-32")));
+    st.orient = s;
+    const svg = renderSVG(st);
+    assert.equal((svg.match(/<circle[^>]*r="24"/g) || []).length, 39,
+      `ESP32-WROOM-32 step ${s}: 39 pin-number discs (38 numbered + Pin 0)`);
+    assert.equal((svg.match(/<text[^>]*>0<\/text>/g) || []).length, 1,
+      `ESP32-WROOM-32 step ${s}: exactly one Pin 0 glyph`);
+  }
   // Symmetric controls: a plain DIP and a QFN (square steps) must
   // be undisturbed by the contract. The QFN control compares the
   // NUMBERED pins only: a drawn four-side package's Pin 0 keeps
@@ -2892,12 +2909,16 @@ await test("rollout: EP placement — bottom-band rule: Pin 0 first in a populat
   const [, q180Glyphs] = bandB(renderSVG(q180));
   assert.deepEqual(glyphNums(q180Glyphs).map(x => x.n).slice(0, 2), ["0", "8"],
     "CH592F 180°: pin 0 first in the bottom band, left of pin 8");
-  // The assignment itself: chartBands carries Pin 0 at the head
-  // of the bottom band (the editor groups read the same bands),
-  // and editorBands agrees.
+  // The assignment itself: no band carries Pin 0 (it is not a
+  // side member); the solved EP element rides on the bands
+  // object as .ep, and editorBands — the editor's one source —
+  // agrees. The renderer draws the overlay at the band's head
+  // from that element (the glyph assertions above).
   const qBands = chartBands(pkgOf(q), activePins(q).filter(p => p.n !== 0), q);
-  assert.equal(qBands.bottom[0].n, 0, "chartBands: pin 0 heads the bottom band");
-  assert.equal(editorBands(q).bottom[0].n, 0, "editorBands: pin 0 heads the bottom group");
+  assert(!qBands.bottom.some(p => p.n === 0), "chartBands: no Pin 0 member in the bottom band");
+  assert.equal(qBands.ep?.n, 0, "chartBands: the EP element rides as bands.ep");
+  assert(!editorBands(q).bottom.some(p => p.n === 0), "editorBands: no Pin 0 member in the bottom group");
+  assert.equal(editorBands(q).ep?.n, 0, "editorBands: the EP element rides as bands.ep");
   // With an explicit { left, right } selection on a KNOWN
   // package, Mingjie's 2026-12-24 (00:51) ruling applies: the
   // bottom side carries pins, so it cannot be deselected — the
@@ -3771,8 +3792,11 @@ await test("bug fix: image packages rotate through the one body-bottom anchor �
       if (bands) {
         const [, bGlyphs] = bandGroups(svg, "B");
         const [, tGlyphs] = bandGroups(svg, "T");
-        assert.deepEqual(bGlyphs ? glyphNums(bGlyphs) : [], bands.bottom.map(p => p.n),
-          `${part} step ${step}: drawn bottom band equals chartBands`);
+        const epShown0 = !!st.ep && !!(activePins(st).find(p => p.n === 0) || pkg.ep);
+        const expBottom = epShown0 && bands.bottom.length
+          ? [0, ...bands.bottom.map(p => p.n)] : bands.bottom.map(p => p.n);
+        assert.deepEqual(bGlyphs ? glyphNums(bGlyphs) : [], expBottom,
+          `${part} step ${step}: drawn bottom band equals chartBands (EP overlay at the head when shown)`);
         assert.deepEqual(tGlyphs ? glyphNums(tGlyphs) : [], bands.top.map(p => p.n),
           `${part} step ${step}: drawn top band equals chartBands`);
       }
@@ -3835,11 +3859,10 @@ await test("unification: the side selection is part-frame — every side rotates
   // are the classic pose's bands turned by that step's k — the
   // classic chart turned, nothing fanned, nothing left behind.
   // Pin 0 is stripped from the comparison: it is a centre pad,
-  // not an edge pin. Since the turning fix (2026-12-25) it is
-  // seated on its PHYSICAL bottom side before the turn and
-  // turns with that side (pinned concretely at the end of this
-  // test and by the rigid-turn test); before the fix it was
-  // seated by the bottom-band rule in the chart frame.
+  // not an edge pin. Since Mingjie's EP ruling (2026-12-25
+  // 22:16) it is a special element carried as bands.ep — in no
+  // side's sequence at any pose (pinned concretely at the end
+  // of this test).
   const nums = bands => Object.fromEntries(SIDE_KEYS.map(k =>
     [k, (bands?.[k] || []).map(p => p.n).filter(n => n !== 0)]));
   const checkTurns = (st0, label) => {
@@ -3905,8 +3928,48 @@ await test("unification: the side selection is part-frame — every side rotates
     "ESP32 0°: top band is the part's right edge, turned");
   assert.deepEqual(e0.bottom.map(p => p.n), Array.from({ length: 14 }, (_, i) => i + 1),
     "ESP32 0°: bottom band is the part's left edge");
-  assert.deepEqual(e0.right.map(p => p.n), [...Array.from({ length: 10 }, (_, i) => 24 - i), 0],
-    "ESP32 0°: Pin 0 sits at the end of the chart right band — seated on its physical bottom side before the turn, it turned with that side (turning fix 2026-12-25; before, the bottom-band rule glued it to the chart's bottom at every pose)");
+  assert.deepEqual(e0.right.map(p => p.n), Array.from({ length: 10 }, (_, i) => 24 - i),
+    "ESP32 0°: right band is the part's bottom edge, turned — numbered pins only");
+  assert(!SIDE_KEYS.some(k => e0[k].some(p => p.n === 0)) && e0.ep?.n === 0,
+    "ESP32 0°: Pin 0 is the special EP element (bands.ep), in no side's sequence (Mingjie 2026-12-25 22:16)");
+});
+
+await test("one-path refactor: Micro-B bands carry each pin once; WROOM Pin 0 is the EP element at every step (2026-12-25)", () => {
+  // Mingjie's spot check (2026-12-25 22:14): the Micro-B Pins
+  // editor listed 9+ rows for a 6-pin part — pins 1, 5, 6 twice.
+  // Root cause: pinGroups deduped by object identity while
+  // turned bands carry gap clones of exactly those pins; the
+  // clones' state pins stayed "unseen" and were appended as an
+  // ungrouped extra group. The editor now resolves by number;
+  // the band model itself must carry each numbered pin exactly
+  // once, in the groups Mingjie saw: RIGHT 1-5, TOP gap + 6.
+  const mb = canonicalizeState(structuredClone(byPart("USB Micro-B Receptacle (USB 2.0)")));
+  mb.orient = 3;
+  const mbBands = editorBands(mb);
+  assert(mbBands, "Micro-B: editor bands exist at the screenshot pose");
+  assert.deepEqual(mbBands.right.map(p => p.n), [1, 2, 3, 4, 5],
+    "Micro-B: right group is pins 1-5");
+  assert.deepEqual(mbBands.top.map(p => p.n), [6],
+    "Micro-B: top group is pin 6 SHELL alone");
+  const allNums = SIDE_KEYS.flatMap(k => mbBands[k].map(p => p.n));
+  assert.deepEqual([...allNums].sort((a, b) => a - b), [1, 2, 3, 4, 5, 6],
+    "Micro-B: every pin exactly once across all groups — no duplicates");
+  // WROOM acceptance (Mingjie 2026-12-25 22:16): Pin 0 is a
+  // special element at EVERY step — never inside a side's band
+  // sequence, always available as bands.ep for the EP display
+  // rules and the editor's top listing.
+  const wr = canonicalizeState(structuredClone(byPart("ESP32-WROOM-32")));
+  const wrNum = activePins(wr).filter(p => p.n !== 0);
+  for (let s = 0; s < 4; s++) {
+    const st = { ...wr, orient: s };
+    const bands = chartBands(pkgOf(st), wrNum, st);
+    assert(bands && bands.ep?.n === 0, `WROOM step ${s}: EP element present as bands.ep`);
+    assert(!SIDE_KEYS.some(k => bands[k].some(p => p.n === 0)),
+      `WROOM step ${s}: Pin 0 in no side's band sequence`);
+    const nums = SIDE_KEYS.flatMap(k => bands[k].map(p => p.n));
+    assert.equal(new Set(nums).size, nums.length,
+      `WROOM step ${s}: no numbered pin duplicated across bands`);
+  }
 });
 
 await test("bundle: Keep Ratio — true body geometry; OFF is the stack body; incapable parts identical", () => {

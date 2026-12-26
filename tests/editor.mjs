@@ -901,8 +901,9 @@ await test("bundle: simplified header config (squeezed row, one Pins group, deri
   // Pre-existing crash fixed with this bundle: pinGroups passed the
   // 1-row header's null left-column slots through as pins and
   // buildPins died on pin.n — the [1|2] switch needs the null guard.
-  assert(js.includes("const once = pins => pins.filter(p => p && !seen.has(p) && seen.add(p));"),
-    "pinGroups filters null side slots (1-row header left column)");
+  assert(js.includes("const sp = statePinOf(p);") &&
+    js.includes("if (seen.has(sp.n)) continue;"),
+    "pinGroups filters null side slots (1-row header left column) and dedupes by pin number, resolving clones to state pins");
 });
 
 await test("bundle: package taxonomy — unified row, type/family layers, DFN family", () => {

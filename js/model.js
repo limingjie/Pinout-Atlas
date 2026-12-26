@@ -542,6 +542,136 @@ export function rotateSides(P, k) {
             bottom: revList(out.right), left: out.bottom };
   return out;
 }
+// ---- Centre-frame solver (one-path refactor, 2026-12-25) ----
+// The solver is the single geometry source for side sequences.
+// It solves every physical side ONCE in the part's own frame:
+// each pin entry carries its leading gap (the space BEFORE it on
+// its physical side), its height, its start/end along the side's
+// accumulation axis, and its CENTRE measured from the body
+// centre (image parts: the mm area's centre; flat parts: the
+// pair field's centre, the interval the classic stacks anchor
+// to). Pin 0 is NOT solved as a side member: solveEPElement
+// returns it as a named special element, and chartBands attaches
+// it to the solved bands as .ep — no side's sequence, gaps or
+// totals ever include it (Mingjie 2026-12-25 22:16).
+export function solveSideSequences(pkg, bands, state, opts = {}) {
+  if (!bands) return null;
+  const chipH = Math.max(36, Math.min(80, state?.style?.chipH || 50));
+  const pitch = pairPitchPt(chipH), lineH = lineHeightPt(chipH);
+  const gapK = gapKFor(chipH, pitchMmOf(pkg));
+  const dims = pkg?.img && !opts.zeroTrail ? bodyDimsOf(pkg) : null;
+  const isLR = s => s === "left" || s === "right";
+  const heightOf = p => !p ? pitch : p.__ep ? 0
+    : pitch + (((p.rows && p.rows.length) || 1) - 1) * lineH;
+  const trailOf = side => opts.zeroTrail ? null
+    : side === "left" ? state?.gapEnd?.[0]
+    : side === "right" ? state?.gapEnd?.[1] : null;
+  const solved = { dims, gapK, pitch, lineH };
+  for (const side of SIDE_KEYS) {
+    const entries = [];
+    let cursor = 0;
+    for (const pin of bands[side] || []) {
+      const gap = pin && !pin.__ep ? gapMM(pkg, pin) : { rows: 0, mm: 0 };
+      const gapUnits = gap.rows * pitch + gap.mm * gapK;
+      const height = heightOf(pin);
+      const start = cursor + gapUnits, end = start + height;
+      entries.push({ pin, n: pin?.n, gap, gapUnits, height,
+                     start, end, centre: 0 });
+      cursor = end;
+    }
+    const trail = trailOf(side);
+    const trailUnits = trail ? trail.rows * pitch + trail.mm * gapK : 0;
+    solved[side] = { side, entries, extent: cursor + trailUnits,
+      trail, trailUnits,
+      axis: dims ? (isLR(side) ? dims[1] : dims[0]) * gapK : null,
+      field: 0, frame: 0 };
+  }
+  for (const side of SIDE_KEYS) {
+    const pair = isLR(side) ? ["left", "right"] : ["top", "bottom"];
+    const field = Math.max(solved[pair[0]].extent, solved[pair[1]].extent);
+    const seq = solved[side];
+    seq.field = field;
+    seq.frame = dims ? seq.axis + (isLR(side) ? 8 : 0) : field;
+    const centreRef = dims
+      ? (isLR(side) ? 8 + seq.axis / 2 : seq.axis / 2) : field / 2;
+    for (const e of seq.entries) e.centre = e.start + e.height / 2 - centreRef;
+  }
+  return solved;
+}
+// Turn solved sequences by k quarter turns. Orientation is a
+// transform of the solved part frame, never a second solution:
+// the side map (rotateSideMap, derived from rotateSides) names
+// each chart side's source and whether the turn runs it backward;
+// a backward side's sequence is mirrored in its frame interval
+// [0, frame] — the first pin's new leading gap is the source's
+// trailing space plus the frame slack (frame - extent), each
+// following pin takes the gap that followed it in the source,
+// and the source's leading gap comes back as the band's trailing
+// term. In centre terms the mirror is centre' = -centre; the
+// gap arithmetic below is that mirror written in the stored
+// { rows, mm } totals (Mingjie's gap rule, 2026-12-25 22:09:
+// fill in the gap on the right, reverse pins and gaps as a
+// whole, remove the gap on the tail). A forward side passes its
+// pins through untouched (identity preserved); a reversed side's
+// pins are clones carrying the transformed total as gapSet,
+// rebuilt on every call and never stored — sequence consumers
+// (the Pins editor) resolve them back to the state pins BY
+// NUMBER. Turned bands carry their solved frame total as .total
+// and the transformed trailing term as .trail.
+export function turnSolvedBands(pkg, solved, k, state, opts = {}) {
+  if (!solved) return null;
+  const plain = {};
+  for (const side of SIDE_KEYS)
+    plain[side] = (solved[side]?.entries || []).map(e => e.pin);
+  const t = ((k % 4) + 4) % 4;
+  if (!t) return plain;
+  const map = rotateSideMap(t);
+  if (!Object.values(map).some(m => m.rev)) return plain;
+  const isLR = s => s === "left" || s === "right";
+  const dims = opts.zeroTrail ? null : solved.dims;
+  // Scope guard (from the Phase 0 turning fix): drawn four-side
+  // packages keep the base layoutBand length behaviour; the
+  // solved-total contract covers flat and image parts.
+  const solvedScope = !(pkg?.sides === 4 && !pkg?.img);
+  const out = {};
+  for (const side of SIDE_KEYS) {
+    const { src, rev } = map[side];
+    const seq = solved[src];
+    const band = seq.entries.map(e => e.pin);
+    if (!rev || !band.length) {
+      if (band.length && !opts.zeroTrail && solvedScope &&
+          (dims || isLR(src))) {
+        const total = dims ? seq.extent : seq.field;
+        if (total) { const copy = [...band]; copy.total = total; out[side] = copy; continue; }
+      }
+      out[side] = band; continue;
+    }
+    const trailIn = opts.zeroTrail ? { rows: 0, mm: 0 }
+      : (seq.trail || { rows: 0, mm: 0 });
+    const frame = opts.zeroTrail ? seq.extent
+      : dims ? seq.axis + (isLR(src) ? 8 : 0) + (isLR(side) ? 8 : 0)
+      : seq.field;
+    const slackMm = opts.zeroTrail ? 0 : (frame - seq.extent) / solved.gapK;
+    const { gaps, totals, trail } = reverseGapSeq(pkg, band, trailIn, slackMm);
+    const list = revList(band).map((p, j) =>
+      gapClone(p, gaps[j], totals[band.length - 1 - j]));
+    list.trail = trail;
+    if (solvedScope) list.total = frame;
+    out[side] = list;
+  }
+  return out;
+}
+// Pin 0 (EP) as a SPECIAL element: solved on its own, never as
+// part of any side. Its chart placement is the EP display rule
+// (the overlay at the head of the chart's bottom band when that
+// band carries pins; the renderer's centred fallback otherwise),
+// applied by the renderer from this element — not a band member,
+// no slot, no gap, no share of any side's total.
+export function solveEPElement(pkg, state) {
+  const pin = epPinOf(pkg, state);
+  return pin ? { kind: "ep", n: 0, pin } : null;
+}
+
 // ---- Gap-sequence rotation (pkgGap fix, 2026-12-25) ----
 // A gap is a property of the SPACE BETWEEN two pins on a physical
 // side, not of a pin: each side, read in its fixed canonical
@@ -630,107 +760,8 @@ function gapClone(pin, total, cur) {
 export function turnBands(pkg, bands, k, state, opts = {}) {
   const t = ((k % 4) + 4) % 4;
   if (!t || !bands) return bands;
-  const map = rotateSideMap(t);
-  if (!Object.values(map).some(m => m.rev)) return bands;
-  const chipH = Math.max(36, Math.min(80, state?.style?.chipH || 50));
-  const pitch = pairPitchPt(chipH), lineH = lineHeightPt(chipH);
-  const gapK = gapKFor(chipH, pitchMmOf(pkg));
-  // The turned Pin 0 (chartBands' __ep member) is an overlay,
-  // not a slot: it is transparent to the sequence math (no gap,
-  // no height), or its 84 of height would shift the reversed
-  // band's slack by a full pitch (WROOM step 0: -84 of the -76
-  // measured, the rest being the source-frame term below).
-  const heightOf = p => !p ? pitch : p.__ep ? 0
-    : pitch + (((p.rows && p.rows.length) || 1) - 1) * lineH;
-  const trailOf = side => opts.zeroTrail ? null
-    : side === "left" ? state?.gapEnd?.[0]
-    : side === "right" ? state?.gapEnd?.[1] : null;
-  const extentOf = side => {
-    let e = 0;
-    for (const p of bands[side] || []) {
-      const g = p && !p.__ep ? gapMM(pkg, p) : { rows: 0, mm: 0 };
-      e += g.rows * pitch + g.mm * gapK + heightOf(p);
-    }
-    const tr = trailOf(side);
-    return e + (tr ? tr.rows * pitch + tr.mm * gapK : 0);
-  };
-  const fieldOf = side => Math.max(
-    extentOf(side === "left" || side === "right" ? "left" : "top"),
-    extentOf(side === "left" || side === "right" ? "right" : "bottom"));
-  // ---- Phase 0 prototype (turning/placement fix, 2026-12-25) ----
-  // Body-frame mirroring for IMAGE parts. A flat part's body is
-  // derived from the stack field, so the field mirror above is
-  // already body-true there (the two 8-unit insets cancel: body
-  // interval [8, 8 + field - 16] in stack coords). An image part's
-  // body is the fixed mm AREA, which the field knows nothing
-  // about: a reversed band inherited (field - area) as a uniform
-  // placement error (Uno -89.4, DevKit -113.5, WROOM bottom side
-  // -177.3), plus an origin term per consumer — the L/R stacks
-  // accumulate from the stack origin, 8 above the area's top
-  // edge, so their mirror interval in stack coords is
-  // [8, 8 + area] (constant area + 16); the T/B bands accumulate
-  // from the body edge itself, where the classic row interval
-  // sits at [A - 8, ...] (constant area + 8). The slack below is
-  // therefore computed against (area + 16) for a band landing on
-  // a chart L/R side and (area + 8) for one landing on a chart
-  // T/B side, the area axis being the SOURCE side's own edge
-  // length (L for left/right sources, W for top/bottom).
-  const dims = pkg?.img && !opts.zeroTrail ? bodyDimsOf(pkg) : null;
-  const areaOf = src => dims
-    ? (src === "left" || src === "right" ? dims[1] : dims[0]) * gapK
-    : null;
-  // Phase 0 scope guard: the solved-total contract is evaluated
-  // only for the indicted families (flat parts and image parts).
-  // Drawn four-side packages (QFN/QFP/USB-style customs) keep the
-  // base layoutBand length behaviour in this prototype; their
-  // T/B centring convention is a separate follow-up question.
-  const solvedScope = !(pkg?.sides === 4 && !pkg?.img);
-  const out = {};
-  for (const side of SIDE_KEYS) {
-    const { src, rev } = map[side];
-    const band = bands[src] || [];
-    if (!rev || !band.length) {
-      // Solved band total for the T/B placement consumer: the
-      // band's full sequence span in its frame (flat: the pair
-      // field, alignment slack included; image: its own extent).
-      // Unturned assignments (k = 0) never reach here, so classic
-      // renders are untouched; consumers read .total only for
-      // bands this function produced.
-      if (band.length && !opts.zeroTrail && solvedScope &&
-          (dims || src === "left" || src === "right")) {
-        // (flat parts: only L/R-sourced bands — a band that
-        // arrives on a T/B side from an L/R source carries the
-        // L/R sequence semantics the T/B centring must respect;
-        // quad T/B-sourced bands keep their accumulated length,
-        // their own convention, untouched.)
-        const total = dims ? extentOf(src) : fieldOf(src);
-        if (total) { const copy = [...band]; copy.total = total; out[side] = copy; continue; }
-      }
-      out[side] = band; continue;
-    }
-    const trailIn = trailOf(src) || { rows: 0, mm: 0 };
-    const area = areaOf(src);
-    // The mirror constant depends on BOTH frames: a source
-    // side's sequence sits at body offset +8 in its classic
-    // accumulation when the source is an L/R side (stack origin
-    // 8 above the body edge) and at +0 when it is a T/B side
-    // (band origin at the body edge); the target adds the same
-    // +8 when it is an L/R side, +0 when T/B. C = src + target:
-    // 16 (L/R->L/R), 8 (mixed), 0 (T/B->T/B).
-    const lr = s => s === "left" || s === "right";
-    const frame = area != null
-      ? area + (lr(src) ? 8 : 0) + (lr(side) ? 8 : 0)
-      : fieldOf(src);
-    const slackMm = opts.zeroTrail ? 0
-      : (frame - extentOf(src)) / gapK;
-    const { gaps, totals, trail } = reverseGapSeq(pkg, band, trailIn, slackMm);
-    const list = revList(band).map((p, j) =>
-      gapClone(p, gaps[j], totals[band.length - 1 - j]));
-    list.trail = trail;
-    if (solvedScope) list.total = frame;
-    out[side] = list;
-  }
-  return out;
+  return turnSolvedBands(pkg, solveSideSequences(pkg, bands, state, opts),
+                         k, state, opts);
 }
 // The two-band assignment (chart left/right lists) for the state:
 // chartSides as always, EXCEPT a quad part in the diamond family
@@ -827,51 +858,21 @@ export function chartBands(pkg, numbered, state) {
   // and the 1-row header branch, which name chart edges).
   const physicalPart = physical;
   if (o.k) physical = turnBands(pkg, physical, o.k, state);
-  // Bottom-band rule (Mingjie 2026-12-24): "The EP pad is always
-  // placed on bottom, if the IC has bottom pins, place it on the
-  // left of the left most one on bottom, the same vertical style.
-  // For IC without bottom pin, keep the current style." Pin 0 is
-  // a member of the bottom band: when that band carries pins it
-  // is prepended as the band's first entry and drawn exactly
-  // like its neighbours; when the band is empty nothing changes
-  // here and render.js's fallback drawings (QFN centre row,
-  // centred band below the chart) run as before.
-  const withEP = bands => {
-    const ep = epPinOf(pkg, state);
-    if (ep && bands.bottom.length && !bands.bottom.some(p => p.n === 0))
-      return { ...bands, bottom: [ep, ...bands.bottom] };
+  // Pin 0 is a SPECIAL element (Mingjie 2026-12-25 22:16): it
+  // is not a member of any side, so no band list ever carries
+  // it. chartBands attaches the solved EP element to the bands
+  // object as .ep; the renderer applies the EP display rules
+  // from it (overlay at the head of a populated chart bottom
+  // band, centred fallback otherwise), and the Pins editor lists
+  // it on top of the side groups from the same element.
+  const withEPElement = bands => {
+    if (!bands) return bands;
+    const ep = solveEPElement(pkg, state);
+    if (ep) bands.ep = ep.pin;
     return bands;
   };
-  // Phase 0 prototype (turning/placement fix): Pin 0 is a member
-  // of its PHYSICAL bottom side — seat it there, flagged __ep,
-  // BEFORE the turn, so it turns with its side like any pin
-  // (the sequence transform carries it; consumers draw it as the
-  // no-slot overlay at whichever end of the turned band it lands
-  // on). Before this, withEP seated it on the CHART's bottom band
-  // after the turn, so at turned poses it stayed glued to the
-  // chart's bottom while its side went elsewhere (WROOM: off by
-  // (-1322, +166) at step 0, and at step 3 the chart bottom was
-  // the empty physical top, withEP never fired, and Pin 0 fell
-  // into the fallback row, losing its badge disc: 96 -> 95
-  // circles). Used on the physical-frame return paths only; the
-  // sideOrder4 path above names chart edges directly and keeps
-  // withEP. A part whose physical bottom band is empty gets no
-  // seat here and keeps the renderer's fallback row, as before.
-  const withEPPhysical = bands => {
-    const ep = epPinOf(pkg, state);
-    if (ep && bands.bottom.length && !bands.bottom.some(p => p.n === 0))
-      return { ...bands, bottom: [{ ...ep, __ep: true }, ...bands.bottom] };
-    return bands;
-  };
-  // Phase 0 scope guard (matching turnBands' solvedScope):
-  // drawn four-side packages keep the base chart-frame EP
-  // seating (withEP after the turn) in this prototype; the
-  // physical-side seating is evaluated for flat + image parts.
-  const physicalEP = !(pkg.sides === 4 && !pkg.img);
-  const seatPhysicalEP = bands => physicalEP ? withEPPhysical(bands) : bands;
-  const finishTurn = bands =>
-    physicalEP ? turnBands(pkg, seatPhysicalEP(bands), o.k, state)
-               : withEP(turnBands(pkg, bands, o.k, state));
+  const finishTurn = bands => withEPElement(
+    o.k ? turnBands(pkg, bands, o.k, state) : bands);
   // The four-band override is honoured wherever the band path
   // is genuinely in play: quad and image parts always; any part
   // turned from its default pose (k !== 0 — the rotated editor
@@ -894,7 +895,7 @@ export function chartBands(pkg, numbered, state) {
       const selP = partSelOf(state, pkg, numbered);
       for (const k of SIDE_KEYS) if (!selP.has(k)) bands[k] = [];
     }
-    return withEP(bands);
+    return withEPElement(bands);
   }
   // 1-row header: exactly one side, living in the part frame —
   // the stored Left/Right pick chose the physical edge (flip1 in

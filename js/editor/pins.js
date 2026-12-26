@@ -370,9 +370,28 @@ function pinGroups() {
   // column) are not pins. Pins no group claims fall into an
   // ungrouped trailing group.
   const seen = new Set();
-  const once = pins => pins.filter(p => p && !seen.has(p) && seen.add(p));
+  // Dedupe and membership are BY PIN NUMBER, resolving every
+  // band entry back to its state pin: turned bands carry gap
+  // clones (turnSolvedBands), so object identity would leave
+  // exactly the cloned pins "unseen" and withExtra below would
+  // append them a second time as an ungrouped extra group
+  // (USB Micro-B, 2026-12-25: pins 1, 5, 6 listed twice — 9
+  // rows for a 6-pin part). Pin 0 is consumed here but never
+  // grouped: it is the special EP element, listed on top of
+  // the groups by displayPins, never inside a side group.
+  const once = pins => {
+    const out = [];
+    for (const p of pins || []) {
+      if (!p) continue;
+      const sp = statePinOf(p);
+      if (seen.has(sp.n)) continue;
+      seen.add(sp.n);
+      if (sp.n !== 0) out.push(sp);
+    }
+    return out;
+  };
   const withExtra = groups => {
-    const extra = numbered.filter(p => !seen.has(p));
+    const extra = numbered.filter(p => !seen.has(p.n));
     if (extra.length) groups.push({ name: null, key: "X", pins: extra });
     return groups;
   };
