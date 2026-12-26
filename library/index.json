@@ -393,7 +393,7 @@
     "category": "board",
     "url": "library/board/arduino/Arduino-Nano--Custom.json",
     "page": "part/Arduino-Nano/",
-    "spec": "ATmega328P 16MHz / 5V logic\n2 × 15 headers / Mini-USB"
+    "spec": "ATmega328P 16MHz / 5V logic\n2 × 15 headers / Mini-USB\nImage: Arduino S.r.l., CC BY-SA 4.0, via arduino.cc — modified: perspective-corrected, cropped to the board outline and resized"
   },
   {
     "part": "Arduino Uno",
@@ -503,7 +503,7 @@
     "category": "board",
     "url": "library/board/generic/BBC-micro-bit--Custom.json",
     "page": "part/BBC-micro-bit/",
-    "spec": "nRF52833 (V2) / 25-contact edge connector\nSignals on the front strips only"
+    "spec": "nRF52833 (V2) / 25-contact edge connector\nSignals on the front strips only\nImage: Micro:bit Educational Foundation, CC BY-SA 4.0, via micro:bit artwork tool (microbit.org) — modified: rasterized, cropped and resized"
   },
   {
     "part": "Blue Pill",
@@ -514,7 +514,7 @@
     "category": "board",
     "url": "library/board/generic/Blue-Pill--Custom.json",
     "page": "part/Blue-Pill/",
-    "spec": "STM32F103C8T6 Cortex-M3 72MHz / 64KB Flash\n2 × 20 headers / Micro-USB / 3.3V logic"
+    "spec": "STM32F103C8T6 Cortex-M3 72MHz / 64KB Flash\n2 × 20 headers / Micro-USB / 3.3V logic\nImage: Avandalen, CC BY-SA 4.0, via Wikimedia Commons — modified: perspective-corrected, cropped to the board outline and resized"
   },
   {
     "part": "CD4001",
@@ -1845,7 +1845,7 @@
     "category": "board",
     "url": "library/board/generic/SparkFun-Pro-Micro--Custom.json",
     "page": "part/SparkFun-Pro-Micro/",
-    "spec": "ATmega32U4 16MHz / 5V logic (5V version)\n2 × 12 headers / Micro-USB"
+    "spec": "ATmega32U4 16MHz / 5V logic (5V version)\n2 × 12 headers / Micro-USB\nImage: SparkFun Electronics, CC BY-SA 4.0, via sparkfun/Pro_Micro (GitHub) — modified: cropped to the board illustration and resized"
   },
   {
     "part": "STM8S103F3",
@@ -2164,7 +2164,7 @@
     "category": "board",
     "url": "library/board/generic/Wemos-D1-Mini--Custom.json",
     "page": "part/Wemos-D1-Mini/",
-    "spec": "ESP8266 / Wi-Fi 802.11 b/g/n\n2 × 8 headers / 3.3V logic"
+    "spec": "ESP8266 / Wi-Fi 802.11 b/g/n\n2 × 8 headers / 3.3V logic\nImage: Tpkull, CC BY-SA 4.0, via Wikimedia Commons — modified: perspective-corrected, cropped to the board outline and resized"
   },
   {
     "part": "Z80",
