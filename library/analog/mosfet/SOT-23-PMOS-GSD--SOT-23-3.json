@@ -5,7 +5,7 @@
     "author": "",
     "source": "https://www.mouser.tw/datasheet/2/427/si2301cd-1765174.pdf",
     "license": "CC0-1.0",
-    "notes": "Family part: every member shares this pinout (1 = Gate, 2 = Source, 3 = Drain). Verified against the AOS AO3401 datasheet and Vishay Si2301CDS (document 68741).",
+    "notes": "Family part: every member shares this pinout (1 = Gate, 2 = Source, 3 = Drain). Verified against the AOS AO3401 datasheet and Vishay Si2301CDS (document 68741). BSS84 added 2026-12-25: 1 = Gate, 2 = Source, 3 = Drain per onsemi BSS84/D Rev. 5 (Nexperia's BSS84 sheet agrees). IRLML6402 added 2026-12-25: 1 = Gate, 2 = Source, 3 = Drain per the Infineon/IR IRLML6402PbF datasheet.",
     "family": "mosfet",
     "layer": "Community",
     "vendor": "generic"
@@ -18,7 +18,7 @@
     "SOT-23 PMOS GSD"
   ],
   "logo": "",
-  "spec": "Members: AO3401 / SI2301 / AO3407A / DMG3415U / SI2305\nP-channel MOSFETs\nVDS 8-30V / ID 3.1-4.3A",
+  "spec": "Members: AO3401 / AO3407A / BSS84 / DMG3415U / IRLML6402 / SI2301 / SI2305\nP-channel MOSFETs",
   "view": "full",
   "ep": false,
   "display": {

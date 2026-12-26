@@ -5,7 +5,7 @@
     "author": "",
     "source": "https://docs.rs-online.com/337d/0900766b813859d2.pdf",
     "license": "CC0-1.0",
-    "notes": "Family part: every member shares this pinout (1 = Base, 2 = Collector, 3 = Emitter; the tab is the Collector). Verified against onsemi TIP41A/D (TIP42C) and TIP120/D (TIP127) (TO-220AB Case 221A, Style 1). TIP127 is a Darlington; TIP42C is a single transistor.",
+    "notes": "Family part: every member shares this pinout (1 = Base, 2 = Collector, 3 = Emitter; the tab is the Collector). Verified against onsemi TIP41A/D (TIP42C) and TIP120/D (TIP127) (TO-220AB Case 221A, Style 1). TIP127 is a Darlington; TIP42C is a single transistor. MJE2955T added 2026-12-25: onsemi MJE2955T/D Rev. 12 (Case 221A Style 1) — the same datasheet covers MJE3055T as its complementary NPN pair.",
     "family": "bjt",
     "layer": "Community",
     "vendor": "generic"
@@ -18,7 +18,7 @@
     "TO-220 PNP BCE"
   ],
   "logo": "",
-  "spec": "Members: TIP42C / TIP127 / TIP32C / BD244C / TIP125 / TIP126\nPNP power transistors\n60-100V / IC 3-6A / Tab = Collector\nTIP125 / TIP126 / TIP127 are Darlington transistors",
+  "spec": "Members: BD244C / MJE2955T / TIP32C / TIP42C / TIP125 / TIP126 / TIP127\nPNP power transistors\nTab = Collector\nTIP125 / TIP126 / TIP127 are Darlington transistors",
   "view": "full",
   "ep": false,
   "display": {

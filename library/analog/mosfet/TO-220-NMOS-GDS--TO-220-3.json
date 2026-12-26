@@ -18,7 +18,7 @@
     "TO-220 NMOS GDS"
   ],
   "logo": "",
-  "spec": "Members: IRF540N / IRLZ44N / IRF3205 / IRFZ44N / IRF3710 / IRL540N / IRF1405\nN-channel power MOSFETs\nVDS 55-100V / ID 33-169A / Tab = Drain",
+  "spec": "Members: IRF540N / IRF1405 / IRF3205 / IRF3710 / IRFZ44N / IRL540N / IRLZ44N\nN-channel power MOSFETs\nTab = Drain",
   "view": "full",
   "ep": false,
   "display": {

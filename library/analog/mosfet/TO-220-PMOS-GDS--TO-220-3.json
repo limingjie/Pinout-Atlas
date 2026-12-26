@@ -5,7 +5,7 @@
     "author": "",
     "source": "https://www.vishay.com/docs/91078/91078.pdf",
     "license": "CC0-1.0",
-    "notes": "Family part: the member shares this pinout (1 = Gate, 2 = Drain, 3 = Source; the tab is the Drain). Verified against the Vishay IRF9540 datasheet (document 91078).",
+    "notes": "Family part: the member shares this pinout (1 = Gate, 2 = Drain, 3 = Source; the tab is the Drain). Verified against the Vishay IRF9540 datasheet (document 91078). IRF9540N added 2026-12-25: 1 = Gate, 2 = Drain, 3 = Source, tab = Drain per Infineon IRF9540NPbF (PD-94790A) lead assignments — the current-die complement of IRF540N, distinct from the Vishay IRF9540 above.",
     "family": "mosfet",
     "layer": "Community",
     "vendor": "generic"
@@ -18,7 +18,7 @@
     "TO-220 PMOS GDS"
   ],
   "logo": "",
-  "spec": "Members: IRF9540 / IRF4905 / IRF5305\nP-channel power MOSFETs\n55-100V / 23-74A / Tab = Drain",
+  "spec": "Members: IRF4905 / IRF5305 / IRF9540 / IRF9540N\nP-channel power MOSFETs\nTab = Drain",
   "view": "full",
   "ep": false,
   "display": {

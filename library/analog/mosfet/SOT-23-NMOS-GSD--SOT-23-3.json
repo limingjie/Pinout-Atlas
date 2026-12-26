@@ -5,7 +5,7 @@
     "author": "",
     "source": "https://www.mouser.com/datasheet/2/427/si2302cds-240964.pdf",
     "license": "CC0-1.0",
-    "notes": "Family part: every member shares this pinout (1 = Gate, 2 = Source, 3 = Drain). Verified against the onsemi 2N7002 and BSS138 datasheets, the AOS AO3400 datasheet and Vishay Si2302CDS (document 68645).",
+    "notes": "Family part: every member shares this pinout (1 = Gate, 2 = Source, 3 = Drain). Verified against the onsemi 2N7002 and BSS138 datasheets, the AOS AO3400 datasheet and Vishay Si2302CDS (document 68645). DMG3414U added 2026-12-25: 1 = Gate, 2 = Source, 3 = Drain per Diodes Inc. DMG3414U DS31739 Rev. 6-2 (a same-numbered clone sheet from another maker shows a different order — the listing rests on Diodes' own datasheet).",
     "family": "mosfet",
     "layer": "Community",
     "vendor": "generic"
@@ -18,7 +18,7 @@
     "SOT-23 NMOS GSD"
   ],
   "logo": "",
-  "spec": "Members: 2N7002 / BSS138 / AO3400 / SI2302 / SI2300 / IRLML2402\nN-channel MOSFETs\nVDS 20-60V / ID 115mA-5.8A",
+  "spec": "Members: 2N7002 / AO3400 / BSS138 / DMG3414U / IRLML2402 / SI2300 / SI2302\nN-channel MOSFETs",
   "view": "full",
   "ep": false,
   "display": {

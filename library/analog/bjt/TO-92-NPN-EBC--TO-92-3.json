@@ -5,7 +5,7 @@
     "author": "",
     "source": "https://storage.sea.com.ua/tech_info/onsemi/PN2222-D.pdf",
     "license": "CC0-1.0",
-    "notes": "Family part: every member shares this pinout (1 = Emitter, 2 = Base, 3 = Collector). Verified against onsemi 2N3904/D and onsemi PN2222/D (TO-92 Case 29, Style 1). The similar P2N2222A is Style 17 (C-B-E) and is not a member.",
+    "notes": "Family part: every member shares this pinout (1 = Emitter, 2 = Base, 3 = Collector). Verified against onsemi 2N3904/D and onsemi PN2222/D (TO-92 Case 29, Style 1). The similar P2N2222A is Style 17 (C-B-E) and is not a member. MPSA06 added 2026-12-25: the NPN complement of MPSA56, 1 = Emitter, 2 = Base, 3 = Collector per the Fairchild/onsemi-lineage MPSA06 datasheet (Rev. 1.1.0) and KEC's MPSA06 sheet; the Philips/NXP version is C-B-E and is not covered.",
     "family": "bjt",
     "layer": "Community",
     "vendor": "generic"
@@ -18,7 +18,7 @@
     "TO-92 NPN EBC"
   ],
   "logo": "",
-  "spec": "Members: 2N3904 / PN2222A / MPS2222A / 2N5551 / SS8050 / S9013 / S9014 / MPSA42 / MPSA13 / MPSA14\nGeneral-purpose NPN transistors\n20-300V / IC 100mA-1.5A\nMPSA13 / MPSA14 are Darlington transistors\nPN2222A only — P2N2222A is C-B-E, not covered\nSS8050 only — SS8050S is E-C-B, not covered",
+  "spec": "Members: 2N3904 / 2N5551 / MPS2222A / MPSA06 / MPSA13 / MPSA14 / MPSA42\nPN2222A / S9013 / S9014 / SS8050\nGeneral-purpose NPN transistors\nMPSA13 / MPSA14 are Darlington transistors\nMPSA06 per onsemi — other makers may differ\nPN2222A only — P2N2222A is C-B-E, not covered\nSS8050 only — SS8050S is E-C-B, not covered",
   "view": "full",
   "ep": false,
   "display": {

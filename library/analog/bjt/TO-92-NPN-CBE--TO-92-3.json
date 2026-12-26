@@ -18,7 +18,7 @@
     "TO-92 NPN CBE"
   ],
   "logo": "",
-  "spec": "Members: BC547 / BC548 / BC546 / BC549 / BC550 / BC337\nGeneral-purpose NPN transistors\n30-65V / 100-800mA\nBC337 per onsemi — other makers may differ",
+  "spec": "Members: BC337 / BC546 / BC547 / BC548 / BC549 / BC550\nGeneral-purpose NPN transistors\nBC337 per onsemi — other makers may differ",
   "view": "full",
   "ep": false,
   "display": {

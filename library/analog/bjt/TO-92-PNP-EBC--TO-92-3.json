@@ -5,7 +5,7 @@
     "author": "",
     "source": "",
     "license": "CC0-1.0",
-    "notes": "Family part: the member shares this pinout (1 = Emitter, 2 = Base, 3 = Collector). Data carried over from the shipped 2N3906 part.",
+    "notes": "Family part: the member shares this pinout (1 = Emitter, 2 = Base, 3 = Collector). Data carried over from the shipped 2N3906 part. Complements added 2026-12-25: SS8550 (onsemi SS8550/D Rev. 3: \"Complementary to SS8050\", 1 = Emitter, 2 = Base, 3 = Collector), MPS2907A (onsemi MPS2907A/D Rev. 6, Case 29 Style 1) and PN2907A (onsemi PN2907A/D Rev. 3, Case 29 Style 1; the Fairchild-lineage -C center-collector variant is E-C-B and is not a member).",
     "family": "bjt",
     "layer": "Community",
     "vendor": "generic"
@@ -18,7 +18,7 @@
     "TO-92 PNP EBC"
   ],
   "logo": "",
-  "spec": "Members: 2N3906 / MPSA56 / 2N5401 / S9012 / S9015 / MPSA92 / MPSA63 / MPSA64\nGeneral-purpose PNP transistors\n20-300V / 100mA-600mA\nMPSA63 / MPSA64 are Darlington transistors\n2N5401 only — 2N5401-C is E-C-B, not covered",
+  "spec": "Members: 2N3906 / 2N5401 / MPS2907A / MPSA56 / MPSA63 / MPSA64 / MPSA92\nPN2907A / S9012 / S9015 / SS8550\nGeneral-purpose PNP transistors\nMPSA63 / MPSA64 are Darlington transistors\n2N5401 only — 2N5401-C is E-C-B, not covered\nPN2907A only — the -C variant is E-C-B, not covered",
   "view": "full",
   "ep": false,
   "display": {

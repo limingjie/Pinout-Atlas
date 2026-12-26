@@ -18,7 +18,7 @@
     "TO-92 NMOS DGS"
   ],
   "logo": "",
-  "spec": "Members: BS170 / VN10LP / ZVN2106A\nN-channel MOSFETs\n60V / 270-500mA\nPin order per onsemi — other makers may differ",
+  "spec": "Members: BS170 / VN10LP / ZVN2106A\nN-channel MOSFETs\nPin order per onsemi — other makers may differ",
   "view": "full",
   "ep": false,
   "display": {

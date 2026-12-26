@@ -18,7 +18,7 @@
     "TO-92 PNP CBE"
   ],
   "logo": "",
-  "spec": "Members: BC557 / BC558 / BC556 / BC559 / BC560 / BC327\nGeneral-purpose PNP transistors\n30-65V / 100-800mA\nBC327 per onsemi — other makers may differ",
+  "spec": "Members: BC327 / BC556 / BC557 / BC558 / BC559 / BC560\nGeneral-purpose PNP transistors\nBC327 per onsemi — other makers may differ",
   "view": "full",
   "ep": false,
   "display": {

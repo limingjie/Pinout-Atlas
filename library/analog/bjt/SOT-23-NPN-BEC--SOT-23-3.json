@@ -5,7 +5,7 @@
     "author": "",
     "source": "https://www.mouser.com/datasheet/2/302/BC847_SER-840619.pdf",
     "license": "CC0-1.0",
-    "notes": "Family part: every member shares this pinout (1 = Base, 2 = Emitter, 3 = Collector). Verified against onsemi MMBT3904/D and the Nexperia BC847 series datasheet (BC847_SER) pinning table.",
+    "notes": "Family part: every member shares this pinout (1 = Base, 2 = Emitter, 3 = Collector). Verified against onsemi MMBT3904/D and the Nexperia BC847 series datasheet (BC847_SER) pinning table. MMBT8050 added 2026-12-25: 1 = Base, 2 = Emitter, 3 = Collector per PJSEMI MMBT8050 Rev. 2.0 and the ON-lineage SOT-23 Case 318 Style 6 assignment.",
     "family": "bjt",
     "layer": "Community",
     "vendor": "generic"
@@ -18,7 +18,7 @@
     "SOT-23 NPN BEC"
   ],
   "logo": "",
-  "spec": "Members: MMBT3904 / BC847 / MMBT2222A / BC817 / MMBT5551\nGeneral-purpose NPN transistors\nVCEO 40-160V / IC 100-600mA\nBC817 per Nexperia — other makers may differ",
+  "spec": "Members: BC817 / BC847 / MMBT2222A / MMBT3904 / MMBT5551 / MMBT8050\nGeneral-purpose NPN transistors\nBC817 per Nexperia — other makers may differ",
   "view": "full",
   "ep": false,
   "display": {

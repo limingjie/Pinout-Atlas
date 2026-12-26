@@ -18,7 +18,7 @@
     "TO-92 NMOS SGD"
   ],
   "logo": "",
-  "spec": "Members: 2N7000\nN-channel MOSFET\n60V / 200mA",
+  "spec": "Members: 2N7000\nN-channel MOSFET",
   "view": "full",
   "ep": false,
   "display": {
