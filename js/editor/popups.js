@@ -56,6 +56,10 @@ export function closePopup() {
 }
 document.addEventListener("pointerdown", e => {
   if (popupEl && !popupEl.contains(e.target)) {
+    // The colour control's open menu is portaled to <body> so it
+    // escapes overflow clipping (colorctl.js); when it belongs to
+    // a control inside this popup, clicks on it are inside clicks.
+    if (e.target.closest?.(".colorMenu")) return;
     // A menu's own anchor toggles it: leave the popup for the
     // anchor's click handler instead of closing it here.
     if (popupEl._isAnchorTarget?.(e.target)) return;
