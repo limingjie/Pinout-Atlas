@@ -514,7 +514,7 @@
     "category": "board",
     "url": "library/board/generic/Blue-Pill--Custom.json",
     "page": "part/Blue-Pill/",
-    "spec": "STM32F103C8T6 Cortex-M3 72MHz / 64KB Flash\n2 × 20 headers / Micro-USB / 3.3V logic\nImage: Avandalen, CC BY-SA 4.0, via Wikimedia Commons — modified: perspective-corrected, cropped to the board outline and resized"
+    "spec": "STM32F103C8T6 Cortex-M3 72MHz / 64KB Flash\n2 × 20 headers / Micro-USB / 3.3V logic\nImage: Avandalen, CC BY-SA 4.0, via Wikimedia Commons — modified: perspective-corrected, cropped to the full board with the USB connector and SWD pins kept whole and resized"
   },
   {
     "part": "CD4001",
