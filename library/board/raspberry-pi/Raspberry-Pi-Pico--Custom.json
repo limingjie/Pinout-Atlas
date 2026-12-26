@@ -4,7 +4,7 @@
   "meta": {
     "author": "",
     "source": "https://datasheets.raspberrypi.com/pico/pico-datasheet.pdf",
-    "license": "CC0-1.0",
+    "license": "CC BY-SA 4.0 (photo)",
     "notes": "Board photo: 'Raspberry Pi Pico top' by Phiarc, CC BY-SA 4.0 (https://creativecommons.org/licenses/by-sa/4.0), via Wikimedia Commons (https://commons.wikimedia.org/wiki/File:Raspberry_Pi_Pico_top.jpg); perspective-corrected and cropped to the board outline. Pin data from the datasheet in source. Bottom-edge debug header (SWCLK / GND / SWDIO, unnumbered in the official pinout) charted as pins 41-43 with blank display numbers.",
     "family": "pico",
     "layer": "Community",
@@ -76,7 +76,7 @@
   },
   "marking": [],
   "logo": "",
-  "spec": "RP2040 Cortex-M0+ 133MHz / 264kB SRAM / 2MB QSPI Flash / VSYS 1.8-5.5V",
+  "spec": "RP2040 Cortex-M0+ 133MHz / 264kB SRAM / 2MB QSPI Flash / VSYS 1.8-5.5V\nImage: Phiarc, CC BY-SA 4.0, via Wikimedia Commons\n— modified: perspective-corrected, cropped to the board outline and resized",
   "view": "full",
   "ep": false,
   "display": {

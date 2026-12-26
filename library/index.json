@@ -1768,7 +1768,7 @@
     "category": "board",
     "url": "library/board/raspberry-pi/Raspberry-Pi-Pico--Custom.json",
     "page": "part/Raspberry-Pi-Pico/",
-    "spec": "RP2040 Cortex-M0+ 133MHz / 264kB SRAM / 2MB QSPI Flash / VSYS 1.8-5.5V"
+    "spec": "RP2040 Cortex-M0+ 133MHz / 264kB SRAM / 2MB QSPI Flash / VSYS 1.8-5.5V\nImage: Phiarc, CC BY-SA 4.0, via Wikimedia Commons\n— modified: perspective-corrected, cropped to the board outline and resized"
   },
   {
     "part": "RP2040",
