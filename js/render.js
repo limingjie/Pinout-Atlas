@@ -1,7 +1,7 @@
 // SVG renderer simulating the WCH-MCU-Pinouts PNG design language:
 // category columns, overflow wrap lines, shared-pad sub-rows with the lead
 // anchored on one sub-row, rich-text chips, badges, dimension inset, legend.
-import { pkgById, DEFAULT_SETS, fallbackSet, LEAD_COLORS, PKG_COLORS, MARKING_COLORS, activePins } from "./data.js";
+import { pkgById, DEFAULT_SETS, fallbackSet, activePins } from "./data.js";
 import { chartSides, chartBands, twoBandSides, physicalBands, rotateSides, turnBands, rotateSideKeys, orientOf, bodyDimsOf, effGap, pitchMmOf, lineHeightPt, gapKFor, ratioCapable } from "./model.js";
 import { DEFAULT_SPACING, svgViewBoxSize } from "./format.js";
 import { themeByIndex, themeSetColor, mix } from "./themes.js";
@@ -125,14 +125,19 @@ function pinLines(pin, view) {
   }));
 }
 
-const leadFill = st => LEAD_COLORS[st?.style?.leadColor] || "#c0c0c0";
-const pkgFill = st => PKG_COLORS[st?.style?.pkgColor] || "#111111";
+// Colours are paints in state since format rollout Phase 3
+// (2026-12-25): the fills pass the state value through — a
+// #rrggbb hex, "none" (Transparent package), "url(#leadGrad)"
+// (Shiny gold leads) — with the historic defaults as fallbacks.
+const leadFill = st => st?.style?.leadColor || "#c0c0c0";
+const pkgFill = st => st?.style?.pkgColor || "#111111";
 // Image type: the body is TRANSPARENT by default — the photo IS
 // the body, so with no explicit package colour the area rect gets
-// no fill at all. An explicit colour (incl. "Transparent") wins.
+// no fill at all. An explicit colour (incl. "none") wins.
 const imgFill = st => st?.style?.pkgColor ? pkgFill(st) : "none";
-const silkFill = st => MARKING_COLORS[st?.style?.markingColor] ||
-  (st?.style?.pkgColor === "White" ? "#111111" : "#ffffff"); // Auto default
+// Marking Auto (null in state): white, black on a White package.
+const silkFill = st => st?.style?.markingColor ||
+  (st?.style?.pkgColor === "#f5f5f5" ? "#111111" : "#ffffff"); // Auto default
 const GRAD = `<defs><linearGradient id="leadGrad" x1="0" y1="0" x2="0" y2="1">` +
   `<stop offset="0" stop-color="#f6e27a"/><stop offset=".45" stop-color="#d4af37"/>` +
   `<stop offset=".55" stop-color="#aa771c"/><stop offset="1" stop-color="#f6e27a"/>` +
@@ -3173,8 +3178,8 @@ export function renderSVG(state, opts = {}) {
             : ORIENT.k === 3
             ? `M ${pkgX+pkgW} ${pkgBot} H ${pkgX} V ${cym+nr} A ${nr} ${nr} 0 0 0 ${pkgX} ${cym-nr} V ${pkgTop} H ${pkgX+pkgW} Z`
             : `M ${pkgX} ${pkgTop} H ${W/2-nr} A ${nr} ${nr} 0 0 0 ${W/2+nr} ${pkgTop} H ${pkgX+pkgW} V ${pkgBot} H ${pkgX} Z`;
-          return `<path d="${d}" fill="${THEME.body || pkgFill(state)}"${state.style?.pkgColor === "White" && !THEME.body ? ` stroke="${THEME.muted}" stroke-width="2.5"` : ""}/>`; })()
-      : `<rect x="${pkgX}" y="${pkgTop}" width="${pkgW}" height="${pkgBot-pkgTop}" fill="${THEME.body || pkgFill(state)}"${state.style?.pkgColor === "White" && !THEME.body ? ` stroke="${THEME.muted}" stroke-width="2.5"` : ""}/>`;
+          return `<path d="${d}" fill="${THEME.body || pkgFill(state)}"${state.style?.pkgColor === "#f5f5f5" && !THEME.body ? ` stroke="${THEME.muted}" stroke-width="2.5"` : ""}/>`; })()
+      : `<rect x="${pkgX}" y="${pkgTop}" width="${pkgW}" height="${pkgBot-pkgTop}" fill="${THEME.body || pkgFill(state)}"${state.style?.pkgColor === "#f5f5f5" && !THEME.body ? ` stroke="${THEME.muted}" stroke-width="2.5"` : ""}/>`;
   const pin1Dot = (() => {
     // One dot rule for every package (pin1DotDiaMm above): the
     // historic fixed r14 at a fixed 34 px inset is gone; DIPs gain
@@ -3273,7 +3278,7 @@ export function renderSVG(state, opts = {}) {
     // fit mode (Fit = height-driven here, see imageEl); marking
     // centres on the area.
     const areaH = imgAreaH, areaCy = pkgTop + areaH / 2;
-    const areaRect = `<rect x="${pkgX}" y="${pkgTop}" width="${pkgW}" height="${areaH}" fill="${THEME.body || imgFill(state)}"${state.style?.pkgColor === "White" && !THEME.body ? ` stroke="${THEME.muted}" stroke-width="2.5"` : ""}/>`;
+    const areaRect = `<rect x="${pkgX}" y="${pkgTop}" width="${pkgW}" height="${areaH}" fill="${THEME.body || imgFill(state)}"${state.style?.pkgColor === "#f5f5f5" && !THEME.body ? ` stroke="${THEME.muted}" stroke-width="2.5"` : ""}/>`;
     const silkArea = img?.marking === "hidden" ? "" :
       `<g transform="rotate(${silkRot} ${W/2} ${areaCy})">` +
       silk.map((m,i) => `<text x="${W/2}" y="${(areaCy + (i-(silk.length-1)/2)*silkFs*1.25 + silkFs*.36).toFixed(0)}" text-anchor="middle" font-family="${fontOf(state,'silk','Mono')}" ${textAttrs(state,'silk')} font-size="${silkFs.toFixed(0)}" fill="${THEME.body ? "#ffffff" : silkFill(state)}">${esc(m)}</text>`).join("") +

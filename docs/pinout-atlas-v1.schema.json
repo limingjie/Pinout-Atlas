@@ -691,13 +691,18 @@
           ]
         },
         "leadColor": {
-          "enum": [
-            "Shiny gold",
-            "Gold",
-            "Silver",
-            "Warm silver",
-            "Copper"
-          ]
+          "anyOf": [
+            {
+              "pattern": "^#[0-9a-f]{6}$",
+              "type": "string"
+            },
+            {
+              "enum": [
+                "url(#leadGrad)"
+              ]
+            }
+          ],
+          "description": "Lead paint (format rollout Phase 3, 2026-12-25): a #rrggbb hex, or \"url(#leadGrad)\" (Shiny gold). Pre-rollout palette names (Silver, Gold, Warm silver, Copper, Shiny gold) are accepted on read and mapped to values."
         },
         "legendPos": {
           "description": "Legend position letter (format rollout 2026-12-25): \"L\", \"C\" or \"R\". The state's words (\"left\"/\"centre\"/\"right\") are accepted on read and normalised.",
@@ -708,23 +713,26 @@
           ]
         },
         "markingColor": {
-          "enum": [
-            "Auto",
-            "White",
-            "Grey",
-            "Black",
-            "Gold"
+          "description": "Marking paint (format rollout Phase 3, 2026-12-25): a #rrggbb hex, or null (Auto: white, black on a White package). Pre-rollout palette names (Auto, White, Grey, Black, Gold) are accepted on read and mapped to values.",
+          "pattern": "^#[0-9a-f]{6}$",
+          "type": [
+            "string",
+            "null"
           ]
         },
         "pkgColor": {
-          "enum": [
-            "Black",
-            "Charcoal",
-            "Dark blue",
-            "Dark green",
-            "White",
-            "Transparent"
-          ]
+          "anyOf": [
+            {
+              "pattern": "^#[0-9a-f]{6}$",
+              "type": "string"
+            },
+            {
+              "enum": [
+                "none"
+              ]
+            }
+          ],
+          "description": "Package paint (format rollout Phase 3, 2026-12-25): a #rrggbb hex, or \"none\" (Transparent: no body fill; the Image-package default). Pre-rollout palette names (Black, Charcoal, Dark blue, Dark green, White, Transparent) are accepted on read and mapped to values."
         },
         "silkRot": {
           "type": "number"

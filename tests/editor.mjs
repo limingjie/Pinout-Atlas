@@ -641,7 +641,7 @@ await test("bundle: Image package type + built-in gaps surface in the editor", (
     "arduino needs no transform under height-driven Fit");
   assert.deepEqual([ard.image.iw, ard.image.ih], [530, 757],
     "arduino photo uncropped (530 x 757, USB port in frame)");
-  assert.equal(ard.style.pkgColor, "Transparent", "arduino body transparent (photo is the body)");
+  assert.equal(ard.style.pkgColor, "none", "arduino body transparent (photo is the body)");
   { // EVERY socket lands on its lead Y: fractions are the socket
     // centres measured on the uncropped photo (dark-core centroids,
     // 2026-12-23); the displayed image height is the area height

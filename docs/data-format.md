@@ -65,14 +65,14 @@ Style slots:
  // extension slots 15-21, omitted when all default:
  subtitleFs, fontSubtitle,               // 0 = 42, "" = Sans
  italicMask, underlineMask(reserved 0),  // italic bits 1 title, 2 subtitle, 4 block, 8 spec, 16 silk; underline removed, slot ignored
- markingColor,                           // "" = Auto
+ markingColor,                           // "" = default (Auto, null in state)
  subtitleGap, subtitleBold]              // 20 default; 0/1
 ```
 
 Read-only share link: same fragment with `?view=readonly` before it;
 the fragment itself is identical to the editor link.
 
-v1 defaults: blocks 150×50, lead Silver, package Black, marking
+v1 defaults: blocks 150×50, lead #c0c0c0, package #111111, marking
 Mono 90° CW auto-size, Title Sans 100 Bold, Block Mono 36 Bold, Spec
 Sans 36 Bold, Subtitle Sans 42 regular, marking Auto, spacing 50/50/50/50/50/25 + subtitleGap 20. Bold mask and `silkRot` are
 explicit effective values (all-regular and silk 0° survive links).
@@ -125,7 +125,7 @@ permanently.
                              "numbering": "sequential" } },
   "spec": ["ESP8266 / Wi-Fi 802.11 b/g/n", "UART / 2 × 4 header / 3.0-3.6V"],
   "display": { "footprint": false },
-  "style": { "chipW": 180, "leadColor": "Gold",
+  "style": { "chipW": 180, "leadColor": "#d4a017",
              "fonts": { "spec": ["Sans", 30, "I"] }, "footW": 297 },
   "sets": [ ["GPIO", "#ffffff", "#1e9bf0"], ["Power", "#ffffff", "#ff0000"] ],
   "pins": [ [1, [ ["b", "G", "Ground"], ["f", "GND", "Ground"] ]],
@@ -201,7 +201,7 @@ silently change what a file means).
     and no leads are drawn anywhere; only `pitch` derives via Auto;
     the body is transparent by default — an IMG part whose input
     never picked a package colour canonicalizes to
-    `pkgColor: "Transparent"`, an explicit colour is respected.
+    `pkgColor: "none"`, an explicit colour is respected.
   - TO: a custom may carry the catalogue's tab fields (`tabW` /
     `tabL` / `tabHole` / `tabHoleQ` / `tabSide` / `tabPlastic`) —
     the tab is drawing geometry, never a pin. `tabSide` defaults
@@ -281,10 +281,22 @@ silently change what a file means).
 - `style`: the chart style. Every key is omitted at its default;
   the whole object is omitted when the style is entirely default.
   - `chipW` / `chipH`: block width / height in pt (150 / 50).
-  - `leadColor` / `pkgColor` / `markingColor`: palette names
-    (`Silver`, `Black`, `Auto`, … — the tables in js/data.js).
-    (Colour values become RGB hex in Phase 3 of the rollout; this
-    document is updated by that commit.)
+  - `leadColor` / `pkgColor` / `markingColor`: the paint itself,
+    never a name (format rollout Phase 3). A `#rrggbb` hex
+    (lowercase), plus one special value per field:
+    `leadColor: "url(#leadGrad)"` (Shiny gold, an SVG gradient),
+    `pkgColor: "none"` (Transparent — no body fill; the
+    Image-package default), `markingColor: null` (Auto — white,
+    or black on a White package). Defaults: lead `#c0c0c0`,
+    package `#111111`, marking `null`. The pre-rollout palette
+    names are accepted on read and mapped in the same funnel
+    (see the reader contract); the mapping is:
+
+    | Field | Name → value |
+    |---|---|
+    | leadColor | Silver `#c0c0c0` · Gold `#d4a017` · Warm silver `#c9bfae` · Copper `#b87333` · Shiny gold `url(#leadGrad)` |
+    | pkgColor | Black `#111111` · Charcoal `#2b2b2b` · Dark blue `#1a237e` · Dark green `#1b3a2a` · White `#f5f5f5` · Transparent `"none"` |
+    | markingColor | Auto `null` · White `#ffffff` · Grey `#9e9e9e` · Black `#111111` · Gold `#d4a017` |
   - `silkRot`: marking direction in degrees. Default is per
     family: 0 for DIP packages, 90 otherwise.
   - `fonts`: **one combined object** keyed by role (`title`,
@@ -563,8 +575,8 @@ file, download, saved state or link ever becomes unreadable:
   plain strings;
 - position words `"left"` / `"centre"` / `"right"` (and `"center"`)
   alongside the letters;
-- legacy colour names (Phase 3 maps them to RGB values in the same
-  funnel);
+- legacy colour names (mapped to their paint values in the same
+  funnel — see the table under `style`);
 - the legacy keys named above (`meta.author`, `display.gndPad` /
   `brand`, `style.underline`, pin `num`, `pkgCustom.auto` /
   `sidePins`, gap `{rows, pt}`).

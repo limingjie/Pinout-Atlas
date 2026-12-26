@@ -23,7 +23,7 @@ export const DEFAULT_SPACING = { top: 50, bottom: 50, side: 50, titleGap: 50, fo
 // so a default can never drift between the state, the JSON and links.
 export const STYLE_DEFAULTS = {
   chipW: 150, chipH: 50,
-  leadColor: "Silver", pkgColor: "Black", markingColor: "Auto",
+  leadColor: "#c0c0c0", pkgColor: "#111111", markingColor: null,
   titleFs: 100, subtitleFs: 42, blockFs: 36, specFs: 36,
   fonts: { title: "Sans", subtitle: "Sans", block: "Mono", spec: "Sans", silk: "Mono" },
 };
@@ -429,21 +429,40 @@ export function canonicalizeState(input) {
   const footPosIn = { L: "left", R: "right" }[st.footPos] ?? st.footPos;
   if (st.footPos != null && !["left", "right"].includes(footPosIn))
     errs.push('"footPos" must be "left" or "right".');
-  if (st.leadColor != null && !(st.leadColor in LEAD_COLORS))
-    errs.push(`Unknown lead color "${st.leadColor}". Use one of: ${Object.keys(LEAD_COLORS).join(", ")}.`);
-  if (st.pkgColor != null && !(st.pkgColor in PKG_COLORS))
-    errs.push(`Unknown package color "${st.pkgColor}". Use one of: ${Object.keys(PKG_COLORS).join(", ")}.`);
-  if (st.markingColor != null && !(st.markingColor in MARKING_COLORS))
-    errs.push(`Unknown marking color "${st.markingColor}". Use one of: ${Object.keys(MARKING_COLORS).join(", ")}.`);
+  // Colours (format rollout Phase 3, 2026-12-25): state carries the
+  // paint itself — a #rrggbb hex (normalised like set colours), or
+  // the field's one special value (leadColor "url(#leadGrad)",
+  // pkgColor "none", markingColor null = Auto). The pre-rollout
+  // palette NAMES are mapped here, in the one funnel every entry
+  // path passes through (file load, editor, storage, link decode),
+  // so old files, downloads, saved states and links stay readable
+  // permanently; the data.js tables survive as this map's source
+  // and the editor's preset list. Returns undefined when unset,
+  // null only for the mapped marking "Auto".
+  const colorOf = (v, table, special, what) => {
+    if (v == null) return undefined;
+    if (typeof v === "string" && Object.hasOwn(table, v)) v = table[v];
+    if (v == null) return null; // legacy marking "Auto" -> null
+    if (v === special) return v;
+    const hex = normalizeColor(v);
+    if (hex) return hex;
+    errs.push(`Unknown ${what} "${v}". Use a #rrggbb colour` +
+      (special !== undefined ? ` or "${special}"` : "") +
+      `, or a legacy name (${Object.keys(table).join(", ")}).`);
+    return undefined;
+  };
+  const leadColor = colorOf(st.leadColor, LEAD_COLORS, "url(#leadGrad)", "lead color");
+  const pkgColor = colorOf(st.pkgColor, PKG_COLORS, "none", "package color");
+  const markingColor = colorOf(st.markingColor, MARKING_COLORS, undefined, "marking color");
   if (st.chartTheme != null && (!Number.isInteger(st.chartTheme) ||
       st.chartTheme < 0 || st.chartTheme >= THEMES.length))
     errs.push(`Unsupported chart theme ${st.chartTheme}. Use 0-${THEMES.length - 1} (${THEMES.map(t => t.name).join(", ")}).`);
   const style = {
     chipW: num(st.chipW, "chipW", STYLE_DEFAULTS.chipW, { exclusive: true }),
     chipH: num(st.chipH, "chipH", STYLE_DEFAULTS.chipH, { exclusive: true }),
-    leadColor: st.leadColor || STYLE_DEFAULTS.leadColor,
-    pkgColor: st.pkgColor || STYLE_DEFAULTS.pkgColor,
-    markingColor: st.markingColor || STYLE_DEFAULTS.markingColor,
+    leadColor: leadColor ?? STYLE_DEFAULTS.leadColor,
+    pkgColor: pkgColor ?? STYLE_DEFAULTS.pkgColor,
+    markingColor: markingColor ?? STYLE_DEFAULTS.markingColor,
     // Marking direction default is per family (datasheet audit):
     // DIP notch-top text horizontal (0), others 90 CW (pin 1 top-left).
     silkRot: ((num(st.silkRot, "silkRot",
@@ -1107,10 +1126,11 @@ export function canonicalizeState(input) {
   if (pkgCustom) state.pkgCustom = pkgCustom;
   // Image type: the body is TRANSPARENT by default (the photo IS
   // the body) — when the input never picked a package colour, the
-  // canonical default for an IMG part is "Transparent", not
-  // "Black". An explicit colour (incl. "Black") is respected.
+  // canonical default for an IMG part is the "none" paint
+  // (Transparent), not "#111111" (Black). An explicit colour
+  // (incl. "#111111") is respected.
   if (pkgCustom?.type === "IMG" && input.style?.pkgColor == null)
-    state.style.pkgColor = "Transparent";
+    state.style.pkgColor = "none";
   if (sideOrder) state.sideOrder = sideOrder;
   if (sideOrder4) state.sideOrder4 = sideOrder4;
   if (orient != null) state.orient = orient;

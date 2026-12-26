@@ -91,8 +91,8 @@ await test("exhaustive style/flags/view round-trip: JSON v1 and p3 link, SVG ide
       for (const footPos of ["left", "right"])
         for (const legendPos of ["left", "centre", "right"]) {
           const s = canonicalizeState(structuredClone(GENERIC_EXAMPLE));
-          s.style = { ...s.style, chipW: 123, chipH: 44, leadColor: "Gold",
-            pkgColor: "White", silkRot, titleFs: 88, blockFs: 30, specFs: 28,
+          s.style = { ...s.style, chipW: 123, chipH: 44, leadColor: "#d4a017",
+            pkgColor: "#f5f5f5", silkRot, titleFs: 88, blockFs: 30, specFs: 28,
             silkFs: 40, fonts: { title: "Georgia", block: "JetBrains Mono",
               spec: "Inter", silk: "Courier New" },
             bold: { title: !!(boldMask & 1), block: !!(boldMask & 2),
@@ -247,8 +247,8 @@ await test("style defaults: one canonical definition (format.js STYLE_DEFAULTS)"
   // default, unpack restores the default for an elided field — so the
   // values below are frozen by the link format.
   assert.deepEqual(STYLE_DEFAULTS, {
-    chipW: 150, chipH: 50, leadColor: "Silver", pkgColor: "Black",
-    markingColor: "Auto", titleFs: 100, subtitleFs: 42, blockFs: 36,
+    chipW: 150, chipH: 50, leadColor: "#c0c0c0", pkgColor: "#111111",
+    markingColor: null, titleFs: 100, subtitleFs: 42, blockFs: 36,
     specFs: 36,
     fonts: { title: "Sans", subtitle: "Sans", block: "Mono", spec: "Sans", silk: "Mono" },
   }, "STYLE_DEFAULTS values are frozen (link elision depends on them)");
@@ -282,8 +282,8 @@ await test("style defaults: one canonical definition (format.js STYLE_DEFAULTS)"
   // default links byte-identically to the field omitted — pack elides
   // against the same values unpack restores.
   const explicit = structuredClone(GENERIC_EXAMPLE);
-  explicit.style = { chipW: 150, chipH: 50, leadColor: "Silver", pkgColor: "Black",
-    markingColor: "Auto", titleFs: 100, subtitleFs: 42, blockFs: 36, specFs: 36,
+  explicit.style = { chipW: 150, chipH: 50, leadColor: "#c0c0c0", pkgColor: "#111111",
+    markingColor: null, titleFs: 100, subtitleFs: 42, blockFs: 36, specFs: 36,
     fonts: { title: "Sans", subtitle: "Sans", block: "Mono", spec: "Sans", silk: "Mono" },
     spacing: { ...DEFAULT_SPACING } };
   assert.equal(await encodeState(canonicalizeState(explicit)), await encodeState(bare),
@@ -292,8 +292,8 @@ await test("style defaults: one canonical definition (format.js STYLE_DEFAULTS)"
     "explicit defaults save to the same JSON as omitted defaults");
   // Every defaulted field off default round-trips through the link.
   const off = structuredClone(GENERIC_EXAMPLE);
-  off.style = { chipW: 200, chipH: 64, leadColor: "Gold", pkgColor: "White",
-    markingColor: "Grey", titleFs: 120, subtitleFs: 50, blockFs: 40, specFs: 30,
+  off.style = { chipW: 200, chipH: 64, leadColor: "#d4a017", pkgColor: "#f5f5f5",
+    markingColor: "#9e9e9e", titleFs: 120, subtitleFs: 50, blockFs: 40, specFs: 30,
     fonts: { title: "Serif", subtitle: "Serif", block: "Sans", spec: "Mono", silk: "Sans" },
     spacing: { top: 60, subtitleGap: 33 } };
   const offC = canonicalizeState(off);
@@ -309,6 +309,40 @@ await test("style defaults: one canonical definition (format.js STYLE_DEFAULTS)"
   const pc = canonicalizeState(partial);
   for (const k of LINK_SPACING_KEYS)
     assert.equal(pc.style.spacing[k], k === "top" ? 60 : DEFAULT_SPACING[k], `spacing default for ${k}`);
+});
+
+await test("colours: paint values in state; legacy names mapped in the funnel (format rollout C3)", async () => {
+  const withStyle = style => canonicalizeState({ ...structuredClone(GENERIC_EXAMPLE), style });
+  // Every legacy palette name maps to its paint value.
+  const legacy = withStyle({ leadColor: "Gold", pkgColor: "White", markingColor: "Grey" });
+  assert.deepEqual([legacy.style.leadColor, legacy.style.pkgColor, legacy.style.markingColor],
+    ["#d4a017", "#f5f5f5", "#9e9e9e"], "legacy names map to values");
+  assert.equal(withStyle({ markingColor: "Auto" }).style.markingColor, null, "Auto maps to null");
+  assert.equal(withStyle({ leadColor: "Shiny gold" }).style.leadColor, "url(#leadGrad)", "Shiny gold maps to the gradient paint");
+  assert.equal(withStyle({ pkgColor: "Transparent" }).style.pkgColor, "none", "Transparent maps to \"none\"");
+  assert.equal(withStyle({ leadColor: "Warm silver" }).style.leadColor, "#c9bfae", "Warm silver maps");
+  assert.equal(withStyle({ pkgColor: "Dark green" }).style.pkgColor, "#1b3a2a", "Dark green maps");
+  // Defaults are the paint values themselves.
+  const bare = withStyle({});
+  assert.deepEqual([bare.style.leadColor, bare.style.pkgColor, bare.style.markingColor],
+    ["#c0c0c0", "#111111", null], "colour defaults are values");
+  // Hex is normalised like set colours (#rgb expands, case folds);
+  // the fields' own special values pass through untouched.
+  assert.equal(withStyle({ markingColor: "#FFF" }).style.markingColor, "#ffffff", "hex normalised");
+  assert.equal(withStyle({ leadColor: "url(#leadGrad)" }).style.leadColor, "url(#leadGrad)", "gradient passes");
+  assert.equal(withStyle({ pkgColor: "none" }).style.pkgColor, "none", "\"none\" passes");
+  // A special in the wrong field, and unknown values, are errors.
+  assert.throws(() => withStyle({ leadColor: "none" }), /Unknown lead color/, "lead rejects \"none\"");
+  assert.throws(() => withStyle({ pkgColor: "url(#leadGrad)" }), /Unknown package color/, "package rejects the gradient");
+  assert.throws(() => withStyle({ markingColor: "Purple" }), /Unknown marking color/, "unknown marking rejected");
+  // The writer emits values: a state set by legacy name saves as hex.
+  assert(jsonV1Text(legacy).includes('"leadColor": "#d4a017"'), "writer emits the mapped hex");
+  // And a pre-rollout FILE (names in JSON) parses to values.
+  const oldFile = JSON.parse(jsonV1Text(bare));
+  oldFile.style = { leadColor: "Silver", pkgColor: "Black", markingColor: "Auto" };
+  const parsed = parseJsonV1(JSON.stringify(oldFile));
+  assert.deepEqual([parsed.style.leadColor, parsed.style.pkgColor, parsed.style.markingColor],
+    ["#c0c0c0", "#111111", null], "legacy file names parse to values");
 });
 
 await test("pins round-trip: Pin 0 first/last, greyed, gaps, empty rows, all block types, unicode", async () => {
@@ -543,9 +577,24 @@ await test("JSON v1 schema states format.js's key tables + enums (audit #8)", ()
   // Enums the code carries as tables:
   eqSet(schema.properties.pkgCustom.properties.type.enum, CUSTOM_PKG_TYPES, "pkgCustom.type enum");
   eqSet(schema.properties.pkgCustom.properties.auto.items.enum, CUSTOM_AUTO_KEYS, "pkgCustom.auto enum");
-  eqSet(schema.properties.style.properties.leadColor.enum, Object.keys(LEAD_COLORS), "leadColor enum");
-  eqSet(schema.properties.style.properties.pkgColor.enum, Object.keys(PKG_COLORS), "pkgColor enum");
-  eqSet(schema.properties.style.properties.markingColor.enum, Object.keys(MARKING_COLORS), "markingColor enum");
+  // Colours (format rollout C3): the schema no longer enumerates
+  // palette names — the written form is the paint value. Pin the
+  // stated forms, and pin that every value the legacy name map
+  // (the data.js tables) can produce is one of those forms.
+  const HEX6 = "^#[0-9a-f]{6}$";
+  const lcS = schema.properties.style.properties.leadColor;
+  assert.equal(lcS.anyOf[0].pattern, HEX6, "leadColor hex form");
+  assert.deepEqual(lcS.anyOf[1].enum, [LEAD_COLORS["Shiny gold"]], "leadColor special is the gradient paint");
+  const pcS = schema.properties.style.properties.pkgColor;
+  assert.equal(pcS.anyOf[0].pattern, HEX6, "pkgColor hex form");
+  assert.deepEqual(pcS.anyOf[1].enum, [PKG_COLORS.Transparent], "pkgColor special is the Transparent paint");
+  const mcS = schema.properties.style.properties.markingColor;
+  assert.equal(mcS.pattern, HEX6, "markingColor hex form");
+  assert(mcS.type.includes("null") && MARKING_COLORS.Auto === null, "markingColor null is Auto");
+  for (const [table, special] of [[LEAD_COLORS, "url(#leadGrad)"], [PKG_COLORS, "none"], [MARKING_COLORS, undefined]])
+    for (const v of Object.values(table))
+      assert(v === null || v === special || /^#[0-9a-f]{6}$/.test(v),
+        `legacy map value ${v} is a writable colour form`);
   eqSet(schema.properties.view.enum, VIEW_VALUES, "view enum");
   eqSet(schema.properties.rightOrder.enum, RIGHT_ORDERS, "rightOrder enum");
   // pinNums: the canonical pair plus the retired four-style values
@@ -652,7 +701,7 @@ await test("JSON v1 schema states format.js's key tables + enums (audit #8)", ()
     image: { data: "data:image/png;base64,iVBORw0KGgo=", iw: 100, ih: 50 },
   }));
   walk(imgJson);
-  assert.equal(imgJson.style.pkgColor, "Transparent", "IMG canonical colour is the schema-listed Transparent");
+  assert.equal(imgJson.style.pkgColor, "none", "IMG canonical colour is \"none\" (Transparent)");
 });
 
 await test("audit #12: vestigial image fields (anchors/showNumbers/leaders) accepted, dropped, never emitted", async () => {

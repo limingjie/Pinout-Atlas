@@ -51,7 +51,10 @@ await test("library states identical to the pre-rollout states (format rollout f
   // files' representation only — if a future change alters what a
   // library file MEANS, this test fails and the fixture must be
   // regenerated deliberately (parse the pre-change library, hash
-  // the same way), never silently.
+  // the same way), never silently. Regenerated once, deliberately,
+  // at Phase 3 (C3): the legacy colour map applied to the captured
+  // pre-rollout states — the rollout's one sanctioned state
+  // change (colour names became paint values).
   const hashes = JSON.parse(fs.readFileSync(
     new URL("./fixtures/pre-rollout-state-hashes.json", import.meta.url), "utf8"));
   const stable = v => JSON.stringify(v, (k, val) =>

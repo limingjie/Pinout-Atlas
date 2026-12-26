@@ -15,6 +15,39 @@ await test("codec round-trip preserves blocks, flags, sets", async () => {
   }
 });
 
+await test("colours in links: values ride the tuple; null marking elides; legacy names decode to values (format rollout C3)", async () => {
+  const base = canonicalizeState(structuredClone(GENERIC_EXAMPLE));
+  // Default marking (Auto) is null in state (format rollout C3)
+  // and elides on the wire; decode restores the null default.
+  assert.equal(base.style.markingColor, null, "default marking colour is null (Auto)");
+  const backBase = await decodeState(await encodeState(base));
+  assert.deepEqual([backBase.style.leadColor, backBase.style.pkgColor, backBase.style.markingColor],
+    ["#c0c0c0", "#111111", null], "default colours survive the link as values");
+  // Custom hex colours ride the style tuple as strings.
+  const custom = canonicalizeState(structuredClone(GENERIC_EXAMPLE));
+  custom.style.leadColor = "#123456"; custom.style.pkgColor = "#0a5c2e";
+  custom.style.markingColor = "#fedcba";
+  const backCustom = await decodeState(await encodeState(custom));
+  assert.deepEqual([backCustom.style.leadColor, backCustom.style.pkgColor, backCustom.style.markingColor],
+    ["#123456", "#0a5c2e", "#fedcba"], "custom hex colours round-trip");
+  // A PRE-ROLLOUT link carries palette NAMES in the same slots
+  // (style base [2] lead, [3] package; extension slot 19 marking);
+  // decoding maps them to values in the canonicalize funnel.
+  const t = pack(custom);
+  assert.equal(t[6].length, 22, "non-default marking rides the style extension");
+  t[6][2] = "Gold"; t[6][3] = "White"; t[6][19] = "Grey";
+  const legacy = unpack(t);
+  assert.deepEqual([legacy.style.leadColor, legacy.style.pkgColor, legacy.style.markingColor],
+    ["#d4a017", "#f5f5f5", "#9e9e9e"], "legacy name slots decode to values");
+  // The special paints ride the tuple too.
+  const specials = canonicalizeState(structuredClone(GENERIC_EXAMPLE));
+  specials.style.leadColor = "url(#leadGrad)"; specials.style.pkgColor = "none";
+  specials.style.markingColor = "#111111";
+  const backSpecials = await decodeState(await encodeState(specials));
+  assert.deepEqual([backSpecials.style.leadColor, backSpecials.style.pkgColor, backSpecials.style.markingColor],
+    ["url(#leadGrad)", "none", "#111111"], "special paints round-trip");
+});
+
 await test("badge set (unified color) round-trips", async () => {
   const s = canonicalizeState(structuredClone(byPart("CH32V003J4M6")));
   const badge = blocks(s).find(b => b.badge); badge.cat = "Timer";

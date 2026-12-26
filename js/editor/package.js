@@ -115,20 +115,20 @@ export function syncCustomPkg() {
       state.pkgCustom.pins = snapPins(state.pkgCustom.pins, shape);
       Object.assign(state.pkgCustom, cpDefaults(shape, state.pkgCustom.pins));
       // Leaving the Image shape, a Transparent package colour
-      // (the image body's — the photo is the body) would leave
-      // an IC chart body invisible: restore the default Black,
-      // the mirror of the switch-IN rule further below. The
-      // quad-assignment half of the switch cleanup sits with
-      // the kind cleanup after the isHdr decision.
-      if (shape !== "IMG" && state.style?.pkgColor === "Transparent")
-        state.style.pkgColor = "Black";
+      // ("none" — the image body's; the photo is the body) would
+      // leave an IC chart body invisible: restore the default
+      // body colour (#111111), the mirror of the switch-IN rule
+      // further below. The quad-assignment half of the switch
+      // cleanup sits with the kind cleanup after the isHdr decision.
+      if (shape !== "IMG" && state.style?.pkgColor === "none")
+        state.style.pkgColor = "#111111";
       if (shape === "IMG" &&
-          (!state.style?.pkgColor || state.style.pkgColor === "Black")) {
+          (!state.style?.pkgColor || state.style.pkgColor === "#111111")) {
         // Switching TO Image: the body defaults to Transparent
-        // (the photo is the body) when no package colour was
-        // explicitly picked.
+        // ("none", the photo is the body) when no package colour
+        // was explicitly picked.
         state.style = state.style || {};
-        state.style.pkgColor = "Transparent";
+        state.style.pkgColor = "none";
       }
       resizePins(state.pkgCustom.pins);
     }
@@ -177,17 +177,18 @@ export function syncCustomPkg() {
       const p = pkgById(prevPkg || "SOP-8");
       const seedType = ({DIP:"DIP",QFN:"QFN",DFN:"QFN",SOT:"SOT",LQFP:"QFP",TQFP:"QFP",QSOP:"QSOP",TO:"TO",PLCC:"PLCC",Header:"HDR",Image:"IMG"})[engineType()] || "SOIC";
       if (seedType === "IMG" &&
-          (!state.style?.pkgColor || state.style.pkgColor === "Black")) {
-        // Image seed: body Transparent by default (photo = body).
+          (!state.style?.pkgColor || state.style.pkgColor === "#111111")) {
+        // Image seed: body Transparent ("none") by default
+        // (photo = body).
         state.style = state.style || {};
-        state.style.pkgColor = "Transparent";
+        state.style.pkgColor = "none";
       }
-      if (seedType !== "IMG" && state.style?.pkgColor === "Transparent") {
+      if (seedType !== "IMG" && state.style?.pkgColor === "none") {
         // Seeding an IC custom on a part whose colour is the
-        // image body's Transparent: restore the default body
-        // colour, as in the type-switch conversion above.
+        // image body's Transparent ("none"): restore the default
+        // body colour, as in the type-switch conversion above.
         state.style = state.style || {};
-        state.style.pkgColor = "Black";
+        state.style.pkgColor = "#111111";
       }
       // Seed = the type's frozen defaults at that pin count
       // (IMG: its own 16-pin defaults). HDR has no family entry:
@@ -237,7 +238,7 @@ export function syncCustomPkg() {
     }
     syncImgFields(state.pkgCustom.type === "IMG");
     // Switching to Image may have defaulted the package colour to
-    // Transparent above — refresh the colour zones to match.
+    // "none" (Transparent) above — refresh the colour zones to match.
     syncColorZones();
   }
 }

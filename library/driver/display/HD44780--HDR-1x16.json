@@ -35,7 +35,7 @@
   },
   "style": {
     "chipW": 180,
-    "leadColor": "Gold",
+    "leadColor": "#d4a017",
     "fonts": {
       "spec": [
         "Sans",

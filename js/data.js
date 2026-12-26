@@ -169,6 +169,13 @@ export const DEFAULT_SETS = [
   { name:"Default", ...DEFAULT_SET_COLORS }, { name:"ANT", bg:"#b6f000", fg:"#111111" },
   { name:"UART", bg:"#5e35b1", fg:"#ffffff" },
 ];
+// Colour tables (format rollout Phase 3, 2026-12-25): state and
+// files carry the VALUES below (hex / null / "none" / the gradient
+// string), never the names. The tables survive in two roles: the
+// editor's preset list (the Phase 4 colour UI) and the legacy
+// name->value map canonicalizeState (js/format.js) applies to
+// pre-rollout names. No consumer resolves a state colour through
+// them any more.
 export const LEAD_COLORS = {
   "Shiny gold":"url(#leadGrad)", "Gold":"#d4a017", "Silver":"#c0c0c0",
   "Warm silver":"#c9bfae", "Copper":"#b87333" };

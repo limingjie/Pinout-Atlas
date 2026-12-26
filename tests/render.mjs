@@ -999,7 +999,7 @@ await test("bundle: subtitle, marking color, B/I, segmented controls", async () 
     "empty subtitle zero extra height");
   const s = structuredClone(base);
   s.part = "CH552"; s.subtitle = "Advanced 8051 MCU";
-  s.style.markingColor = "Gold";
+  s.style.markingColor = "#d4a017";
   s.style.italic = { title: true, subtitle: true, block: false, spec: false, silk: true };
   s.style.underline = { title: false, subtitle: true, block: true, spec: true, silk: false };
   s.style.bold.subtitle = true;
@@ -1020,14 +1020,14 @@ await test("bundle: subtitle, marking color, B/I, segmented controls", async () 
   assert.equal(renderSVG(await decodeState(await encodeState(c))), svg, "link round-trip SVG");
   const back = unpack(pack(c));
   assert.equal(back.subtitle, "Advanced 8051 MCU");
-  assert.equal(back.style.markingColor, "Gold");
+  assert.equal(back.style.markingColor, "#d4a017");
   assert.equal(back.style.spacing.subtitleGap, 20);
   // default state link unchanged shape: style 15, no subtitle slot
   const dp = pack(base);
   assert.equal(dp[6].length, 15, "default style ext omitted");
   assert.equal(dp.length, 12, "empty subtitle slot omitted");
   // old-shape link (style 15) decodes with new defaults
-  assert.equal(unpack(dp).style.markingColor, "Auto");
+  assert.equal(unpack(dp).style.markingColor, null);
   assert.equal(unpack(dp).style.subtitleFs, 42);
   // Redacted withholds subtitle, stripped from export
   const r = structuredClone(c); r.style.chartTheme = 24;
@@ -1035,7 +1035,7 @@ await test("bundle: subtitle, marking color, B/I, segmented controls", async () 
   // marking Auto preserves historic silk colour
   const auto = structuredClone(base);
   assert(renderSVG(auto).includes('fill="#ffffff"'), "Auto marking white on Black");
-  auto.style.pkgColor = "White";
+  auto.style.pkgColor = "#f5f5f5";
   assert(renderSVG(auto).includes('fill="#111111"'), "Auto marking black on White");
   // segmented statics
   const html = fs.readFileSync(new URL("../index.html", import.meta.url), "utf8");
