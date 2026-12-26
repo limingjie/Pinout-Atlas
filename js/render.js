@@ -499,6 +499,19 @@ function footprintGroup(pkg, label, per, bx, by, S, colors = {}, turns = 0) {
     const tabSide = pkg.tabW && pkg.tabL && pkg.sides !== 4 && !isDIP
       ? (topN === 1 ? "top" : botN === 1 ? "bottom" : null) : null;
     const tabPx = tabSide ? pkg.tabL * S : 0;
+    // SMD tab (tabW + tabSide declared, no tabL — TO-252 / TO-263
+    // plates): the chart draws the plate CENTRED on the tab edge
+    // (tabSmdDraw in renderSVG), and the footprint mirrors it —
+    // one geometry source. Without this the plate fell into the
+    // lead loop below as a wide stub seated on leadPos's top
+    // slot: centred only by luck on the 3-lead entries (slot 1
+    // of 0..2), one pitch off centre on the 5-lead entries
+    // (TO-252-5 / TO-263-5, slot 1 of 0..4 — measured offset
+    // exactly one pitch, 1.27 mm on TO-252-5). SOT-223 declares
+    // no tabSide: its numbered wide-stub pin keeps the old path.
+    const tabSmdSide = !tabSide && pkg.tabSide && pkg.tabW && !pkg.tabL &&
+        pkg.sides !== 4 && !isDIP
+      ? (topN === 1 ? "top" : botN === 1 ? "bottom" : null) : null;
     // The mounting hole as a TRUE CUTOUT (Mingjie, 2026-12-25:
     // "Yes, perfect"): tab outline and hole circle as ONE path
     // with fill-rule="evenodd", so nothing at all is painted
@@ -523,10 +536,18 @@ function footprintGroup(pkg, label, per, bx, by, S, colors = {}, turns = 0) {
       stubT = zeroT ? 0 : Math.max(full, 14);
       stubB = zeroB ? 0 : Math.max(full, 14);
     }
+    // The SMD plate string: tabW wide, one stub long, centred on
+    // the body edge — the chart's tabSmdDraw form. It rides the
+    // lead loop's first emission (below), exactly where the loop
+    // used to emit its wide stub, so the entries whose stub was
+    // already centred (TO-252-3 / TO-263-3) stay byte-identical.
+    const tabSmdRect = tabSmdSide
+      ? `<rect x="${(bx + (bw - pkg.tabW * S) / 2).toFixed(1)}" y="${(tabSmdSide === "top" ? by - stubT : by + bh).toFixed(1)}" width="${(pkg.tabW * S).toFixed(1)}" height="${(tabSmdSide === "top" ? stubT : stubB).toFixed(1)}" fill="${colors.lead || 'url(#leadGrad)'}"/>` : "";
     for (let k = 0; k < (isQFN ? 0 : Math.max(topN, botN)); k++) {
       const tw = pkg.tabW && topN === 1 ? pkg.tabW : leadW;
-      let s = (k < topN && tabSide !== "top" ? `<rect x="${(leadXt(k)-tw*S/2).toFixed(1)}" y="${(by-stubT).toFixed(1)}" width="${(tw*S).toFixed(1)}" height="${stubT.toFixed(1)}" fill="${colors.lead || 'url(#leadGrad)'}"/>` : "") +
-              (k < botN && tabSide !== "bottom" ? `<rect x="${(leadXb(k)-leadW*S/2).toFixed(1)}" y="${(by+bh).toFixed(1)}" width="${(leadW*S).toFixed(1)}" height="${stubB.toFixed(1)}" fill="${colors.lead || 'url(#leadGrad)'}"/>` : "");
+      let s = (k === 0 && tabSmdRect ? tabSmdRect : "") +
+              (k < topN && tabSide !== "top" && tabSmdSide !== "top" ? `<rect x="${(leadXt(k)-tw*S/2).toFixed(1)}" y="${(by-stubT).toFixed(1)}" width="${(tw*S).toFixed(1)}" height="${stubT.toFixed(1)}" fill="${colors.lead || 'url(#leadGrad)'}"/>` : "") +
+              (k < botN && tabSide !== "bottom" && tabSmdSide !== "bottom" ? `<rect x="${(leadXb(k)-leadW*S/2).toFixed(1)}" y="${(by+bh).toFixed(1)}" width="${(leadW*S).toFixed(1)}" height="${stubB.toFixed(1)}" fill="${colors.lead || 'url(#leadGrad)'}"/>` : "");
       if (isDIP) // wide shoulder at body, narrow leg beyond the bend
         s += `<rect x="${(leadX(k)-shoulderW/2).toFixed(1)}" y="${(by-shoulderLen).toFixed(1)}" width="${shoulderW.toFixed(1)}" height="${shoulderLen.toFixed(1)}" fill="${colors.lead || 'url(#leadGrad)'}"/>` +
              `<rect x="${(leadX(k)-shoulderW/2).toFixed(1)}" y="${(by+bh).toFixed(1)}" width="${shoulderW.toFixed(1)}" height="${shoulderLen.toFixed(1)}" fill="${colors.lead || 'url(#leadGrad)'}"/>`;

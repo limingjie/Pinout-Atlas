@@ -499,6 +499,20 @@ export function canonicalizeState(input) {
         else pkgCustom.sidePins4 = Object.fromEntries(
           keys.map(k => [k, [...(b[k] || [])]]));
       }
+      // Quad customs (QFN/QFP/PLCC) derive their pin placement
+      // from the perimeter (physicalBands), never from a stored
+      // assignment: a two-side-only sidePins4 (top/bottom empty —
+      // the pattern an IMG board's left/right columns leave
+      // behind, and the shape the legacy sidePins conversion
+      // above produces) cannot place a pin on the top or bottom
+      // edge, so as a quad package's assignment it collapses the
+      // chart to two bands and strands any pin it does not list.
+      // Drop it for quad types; the perimeter derivation takes
+      // over. Two-side and IMG customs keep theirs — for them a
+      // left/right assignment IS the package definition.
+      if (["QFN", "QFP", "PLCC"].includes(type) && pkgCustom.sidePins4 &&
+          !pkgCustom.sidePins4.top.length && !pkgCustom.sidePins4.bottom.length)
+        delete pkgCustom.sidePins4;
     }
   }
 

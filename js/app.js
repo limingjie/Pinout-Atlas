@@ -800,6 +800,13 @@ function buildEditor() {
   fillMidSel();
   fillPkgVariants(state.pkgCustom?.header
     ? `HDR-${state.pkgCustom.header.rows}x${state.pkgCustom.header.positions}` : state.pkg);
+  // A stored Custom whose family no longer offers Custom… (TO,
+  // dropped 2026-12-25) rebuilt the select onto the same-count
+  // catalogue landing in fillPkgVariants; make the state follow
+  // the select through the ordinary pkg change path, so the
+  // editor never shows a preset while the state stays Custom.
+  if (pkgBranch === "ics" && state.pkg === "Custom" && $("pkg").value !== "Custom")
+    $("pkg").dispatchEvent(new Event("change"));
   $("marking").value = [...(state.marking || []), ...(state.logo ? [state.logo] : [])].join("\n");
   growMarking();
   $("silkRotate").setAttribute("aria-label", `Rotate marking text (${state.style?.silkRot ?? 90}°)`);

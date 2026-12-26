@@ -2,7 +2,7 @@
 // One of the per-area suites imported by tests/run.mjs
 // (repo-structure Phase 3: tests moved verbatim from the
 // single-file suite, in their original relative order).
-import { assert, fs, PACKAGES, DEFAULT_SETS, blankPart, pkgById, CP_FAMILY, activePins, chartSides, physicalBands, effGap, gapMM, canonicalizeState, jsonV1Text, parseJsonV1, parseNumText, fmtNum, stepNumText, CUSTOM_PKG_TYPES, epAvailable, renderSVG, pkgOf, editorSides, pack, unpack, encodeState, decodeState, brandGroup, brandStackedGroup, brandStackW, brandStackH, BRAND_PINOUT_EM, BRAND_ATLAS_EM, GENERIC_EXAMPLE, byPart, EDITOR_FILES, editorSource, sideCapability, SIDE_KEYS, SIDE_DIR_KEYS, test, blocks } from "./harness.mjs";
+import { assert, fs, PACKAGES, DEFAULT_SETS, blankPart, pkgById, CP_FAMILY, activePins, chartSides, physicalBands, effGap, gapMM, canonicalizeState, jsonV1Text, parseJsonV1, parseNumText, fmtNum, stepNumText, CUSTOM_PKG_TYPES, epAvailable, renderSVG, renderPackagePreview, pkgOf, editorSides, pack, unpack, encodeState, decodeState, brandGroup, brandStackedGroup, brandStackW, brandStackH, BRAND_PINOUT_EM, BRAND_ATLAS_EM, GENERIC_EXAMPLE, byPart, EDITOR_FILES, editorSource, sideCapability, SIDE_KEYS, SIDE_DIR_KEYS, test, blocks } from "./harness.mjs";
 import { fileURLToPath } from "node:url";
 import { computeStamp, moduleFiles, verifyIndex } from "../scripts/stamp.mjs";
 
@@ -789,7 +789,7 @@ await test("bundle: header fields show ONLY for Header packages", () => {
   // syncCustomPkg must convert a stale pkgCustom shape before computing
   // isHdr: a leftover type "HDR" hid the standard grouped fields forever
   const sync = js.slice(js.indexOf("function syncCustomPkg()"),
-    js.indexOf("function syncCustomPkg()") + 2600);
+    js.indexOf("function syncCustomPkg()") + 3400); // window widened 2600 -> 3400 by the a2-fix bundle: the conversion block gained the Transparent-restore lines; the ORDER asserted here is unchanged
   assert(sync.indexOf("state.pkgCustom.type !== shape") > -1 &&
     sync.indexOf("state.pkgCustom.type !== shape") < sync.indexOf("const isHdr"),
     "shape conversion runs before the isHdr decision in syncCustomPkg");
@@ -1010,9 +1010,9 @@ await test("bundle: family switch lands on the same pin count (2026-12-24)", () 
   const pkg = fs.readFileSync(new URL("../js/editor/package.js", import.meta.url), "utf8");
   assert(pkg.includes("pkgById, pkgPinCount } from \"../data.js\""),
     "package.js imports pkgPinCount from data.js (one count source)");
-  assert(pkg.includes("else if (state.pkg !== \"Custom\")") &&
+  assert(pkg.includes("else if (state.pkg !== \"Custom\" || NO_CUSTOM_FAMILIES.has(pkgFamily))") &&
     pkg.includes("famPkgs.find(p => p.pins === pkgPinCount(state))"),
-    "same-count fallback in fillPkgVariants, catalogue selections only");
+    "same-count fallback in fillPkgVariants, catalogue selections only (plus a stored Custom in a no-Custom family — TO, dropped 2026-12-25)");
   assert(pkg.includes("fillPkgVariants(state.pkg === \"Custom\" ? \"Custom\" : undefined)"),
     "family switch passes a Custom selection as the keep (never hijacked)");
   const data = fs.readFileSync(new URL("../js/data.js", import.meta.url), "utf8");
@@ -1035,16 +1035,21 @@ await test("bundle: family switch lands on the same pin count (2026-12-24)", () 
     "several share the count (DIP-24 / DIP-24N): first in list order wins");
 });
 
-await test("phase (a2): TO and PLCC are real custom types; the interim guard is gone", async () => {
+await test("phase (a2): TO and PLCC are real custom types; TO Custom… dropped again by ruling", async () => {
   // Phase (a2) (2026-12-25) completes Mingjie's "(c) guard first,
   // then (a)" sequence: TO and PLCC are admitted as real custom
   // types and the guard that dropped Custom… from their pickers
-  // is removed.
+  // is removed. Later the same day Mingjie ruled TO Custom…
+  // dropped for good ("let's drop this customization as we
+  // already covered a lot of package") after the TO Custom count
+  // edit misbehaved: the guard is back for TO ONLY, as data —
+  // the codec type stays (index 8, append-only), so stored TO
+  // customs still decode and render, and PLCC Custom… stays.
   const pkg = fs.readFileSync(new URL("../js/editor/package.js", import.meta.url), "utf8");
-  assert(!pkg.includes("NO_CUSTOM_FAMILIES"),
-    "NO_CUSTOM_FAMILIES guard removed from package.js");
+  assert(pkg.includes('NO_CUSTOM_FAMILIES = new Set(["TO"])'),
+    "NO_CUSTOM_FAMILIES is back, holding TO only (Mingjie's drop ruling)");
   assert.equal((pkg.match(/sel\.add\(new Option\("Custom…", "Custom"\)\);/g) || []).length, 3,
-    "three unconditional Custom… adds: Image, Connector, IC");
+    "three Custom… adds: Image, Connector, IC (the IC one is family-guarded)");
   // The codec vocabulary gains TO and PLCC APPENDED (indices 8
   // and 9); indices 0-7 are exactly the pre-(a2) list, so existing
   // share links decode identically.
@@ -1099,6 +1104,68 @@ await test("phase (a2): TO and PLCC are real custom types; the interim guard is 
   // availability — epAvailable agrees with currentEp/pkgOf.
   assert.equal(epAvailable({ pkg: "Custom", pkgCustom: { pins: 8 } }), true,
     "epAvailable: missing type = SOIC reading (EP varies)");
+});
+
+await test("a2-fix: quad customs drop a two-side-only sidePins4; SMD footprint tab centred", async () => {
+  // Mingjie's PLCC screenshot (2026-12-25): an Arduino Nano
+  // (IMG custom, sidePins4 = left 1-15 / right 16-30, top/bottom
+  // empty, pkgColor Transparent) switched to PLCC Custom kept the
+  // board's two-side assignment as the PLCC's physical bands —
+  // two bands only, pins 31/32 (added by the quad snap) placed
+  // nowhere, body invisible. canonicalizeState now drops a
+  // two-side-only sidePins4 for quad custom types (the perimeter
+  // derivation governs them); two-side/IMG customs keep theirs,
+  // and a genuine four-side assignment is kept.
+  const nanoLike = canonicalizeState({
+    part: "NanoLike", pkg: "Custom",
+    pkgCustom: { pins: 32, bodyW: 19.1, bodyL: 19.1, span: 20.07, pitch: 1.27, lead: 0.43,
+      type: "PLCC",
+      sidePins4: { top: [], left: Array.from({ length: 15 }, (_, i) => i + 1),
+        right: Array.from({ length: 15 }, (_, i) => i + 16), bottom: [] } },
+    pins: [{ n: 1, rows: [[]] }],
+  });
+  assert.equal(nanoLike.pkgCustom.sidePins4, undefined,
+    "PLCC custom: two-side-only sidePins4 dropped at canonicalize");
+  const bands = physicalBands(pkgOf(nanoLike),
+    Array.from({ length: 32 }, (_, i) => ({ n: i + 1, rows: [[]] })));
+  assert(bands.top.length && bands.left.length && bands.right.length && bands.bottom.length,
+    "PLCC custom: perimeter derivation places pins on all four sides");
+  const quadKept = canonicalizeState({
+    part: "QuadKept", pkg: "Custom",
+    pkgCustom: { pins: 8, bodyW: 5, bodyL: 5, span: 5, pitch: 0.5, lead: 0.25,
+      type: "QFN",
+      sidePins4: { top: [8, 7], left: [1, 2], right: [4, 3], bottom: [5, 6] } },
+    pins: [{ n: 1, rows: [[]] }],
+  });
+  assert(quadKept.pkgCustom.sidePins4?.top.length === 2,
+    "QFN custom: a genuine four-side assignment is kept");
+  const soicKept = canonicalizeState({
+    part: "SoicKept", pkg: "Custom",
+    pkgCustom: { pins: 8, bodyW: 3.9, bodyL: 4.9, span: 6, pitch: 1.27, lead: 0.45,
+      type: "SOIC",
+      sidePins4: { top: [], left: [1, 2, 3, 4], right: [8, 7, 6, 5], bottom: [] } },
+    pins: [{ n: 1, rows: [[]] }],
+  });
+  assert(soicKept.pkgCustom.sidePins4?.left.length === 4,
+    "SOIC custom: the two-side assignment is the definition, kept");
+  // SMD footprint tab (TO-252-5 / TO-263-5): the plate is drawn
+  // centred on the body edge, like the chart's tabSmdDraw — the
+  // wide-stub path seated it on leadPos's top slot (one pitch
+  // off centre on the 5-lead entries, measured). TO-252-3's
+  // plate was centred by luck (slot 1 of 0..2) and stays centred.
+  const rectsOf = svg => [...svg.matchAll(/<rect x="([\d.-]+)" y="([\d.-]+)" width="([\d.-]+)" height="([\d.-]+)"[^>]*fill="([^"]*)"/g)]
+    .map(m => ({ x: +m[1], y: +m[2], w: +m[3], h: +m[4], fill: m[5] }));
+  for (const id of ["TO-252-3", "TO-252-5", "TO-263-5"]) {
+    const st = canonicalizeState({ part: "TabCheck", pkg: id,
+      pins: [1, 2, 3, 4, 5].map(n => ({ n, rows: [[]] })) });
+    const rects = rectsOf(renderPackagePreview(st));
+    const body = rects.reduce((a, b) => (a.w * a.h > b.w * b.h ? a : b));
+    const plate = rects.filter(r => r.y < body.y - 1 && r.w > 100)
+      .sort((a, b) => b.w - a.w)[0];
+    assert(plate, id + ": footprint tab plate present above the body");
+    assert(Math.abs((plate.x + plate.w / 2) - (body.x + body.w / 2)) < 0.6,
+      `${id}: footprint tab plate centred on the body (offset ${((plate.x + plate.w / 2) - (body.x + body.w / 2)).toFixed(2)})`);
+  }
 });
 
 await test("bundle: header preset list — 24 sizes sorted by rows then pins (2026-12-24)", () => {

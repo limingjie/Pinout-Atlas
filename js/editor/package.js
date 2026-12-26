@@ -114,6 +114,14 @@ export function syncCustomPkg() {
       // derives from here on.
       state.pkgCustom.pins = snapPins(state.pkgCustom.pins, shape);
       Object.assign(state.pkgCustom, cpDefaults(shape, state.pkgCustom.pins));
+      // Leaving the Image shape, a Transparent package colour
+      // (the image body's — the photo is the body) would leave
+      // an IC chart body invisible: restore the default Black,
+      // the mirror of the switch-IN rule further below. The
+      // quad-assignment half of the switch cleanup sits with
+      // the kind cleanup after the isHdr decision.
+      if (shape !== "IMG" && state.style?.pkgColor === "Transparent")
+        state.style.pkgColor = "Black";
       if (shape === "IMG" &&
           (!state.style?.pkgColor || state.style.pkgColor === "Black")) {
         // Switching TO Image: the body defaults to Transparent
@@ -148,6 +156,20 @@ export function syncCustomPkg() {
   if (state.pkgCustom && state.pkgCustom.type !== "TO")
     for (const k of ["tabW", "tabL", "tabHole", "tabHoleQ", "tabSide", "tabPlastic"])
       delete state.pkgCustom[k];
+  // Quad-assignment cleanup (a2-fix): a quad custom (QFN/QFP/
+  // PLCC) derives its pin placement from the perimeter, never
+  // from a stored assignment — a two-side-only sidePins4
+  // (top/bottom empty, e.g. an Arduino Nano IMG board's
+  // left/right columns) carried into a PLCC Custom otherwise
+  // survives as its physical assignment: two bands only, and
+  // pins the quad snap added sit in no side at all. Drop it
+  // (canonicalizeState enforces the same rule on load/save);
+  // a genuine four-side assignment is kept.
+  if (state.pkgCustom && ["QFN", "QFP", "PLCC"].includes(state.pkgCustom.type)) {
+    const b = state.pkgCustom.sidePins4;
+    if (b && !(b.top?.length || b.bottom?.length)) delete state.pkgCustom.sidePins4;
+    delete state.pkgCustom.sidePins;
+  }
   syncCtl($("customPkg"), { hidden: !custom || isHdr });
   if (isHdr) return;
   if (custom) {
@@ -159,6 +181,13 @@ export function syncCustomPkg() {
         // Image seed: body Transparent by default (photo = body).
         state.style = state.style || {};
         state.style.pkgColor = "Transparent";
+      }
+      if (seedType !== "IMG" && state.style?.pkgColor === "Transparent") {
+        // Seeding an IC custom on a part whose colour is the
+        // image body's Transparent: restore the default body
+        // colour, as in the type-switch conversion above.
+        state.style = state.style || {};
+        state.style.pkgColor = "Black";
       }
       // Seed = the type's frozen defaults at that pin count
       // (IMG: its own 16-pin defaults). HDR has no family entry:
@@ -254,9 +283,16 @@ const HDR_VARIANTS = [[1,2],[1,3],[1,4],[1,5],[1,6],[1,8],[1,10],[1,12],
   [1,16],[1,20],[1,40],[2,2],[2,3],[2,4],[2,5],[2,6],[2,7],[2,8],
   [2,10],[2,13],[2,17],[2,20],[2,25],[2,40]];
 export const HDR_VARIANT_KEYS = HDR_VARIANTS.map(([r, n]) => `${r}x${n}`);
-// Phase (a2) removed the interim TO/PLCC Custom… guard: both
-// families are real custom types now (CUSTOM_PKG_TYPES indices
-// 8/9), seeded from their catalogue entries (cpCatalogSeed).
+// TO Custom… dropped (Mingjie 2026-12-25, after the (a2) ship:
+// "let's drop this customization as we already covered a lot of
+// package"): the TO family offers catalogue packages only. The
+// codec vocabulary is untouched — CUSTOM_PKG_TYPES keeps TO at
+// index 8 (append-only), so a stored TO custom still decodes and
+// renders; the editor lands it on the family's same-count
+// catalogue package instead (fillPkgVariants' landing below +
+// buildEditor's pkg-change dispatch). PLCC Custom… stays: it is
+// a real custom type (index 9), seeded from PLCC-52.
+export const NO_CUSTOM_FAMILIES = new Set(["TO"]);
 export function fillPkgVariants(keep) {
   const sel = $("pkg");
   sel.innerHTML = "";
@@ -280,9 +316,10 @@ export function fillPkgVariants(keep) {
     .sort((x,y)=>x.id.localeCompare(y.id,undefined,{numeric:true}));
   for (const p of famPkgs)
     sel.add(new Option(`${p.id} (${p.pins} pins)`, p.id));
-  sel.add(new Option("Custom…", "Custom"));
+  if (!NO_CUSTOM_FAMILIES.has(pkgFamily))
+    sel.add(new Option("Custom…", "Custom"));
   if (keep && [...sel.options].some(o => o.value === keep)) sel.value = keep;
-  else if (state.pkg !== "Custom") {
+  else if (state.pkg !== "Custom" || NO_CUSTOM_FAMILIES.has(pkgFamily)) {
     // Same-count landing (2026-12-24, Mingjie: "when switch from
     // one package to another package, try select the package with
     // the same number of pins, such as 74HC00 from DIP 14 to
@@ -298,6 +335,10 @@ export function fillPkgVariants(keep) {
     // stays Custom and syncCustomPkg converts its shape), and
     // any other Custom rebuild keeps today's first-preset
     // landing — this rule never hijacks a Custom into a preset.
+    // The one exception is a no-Custom family (TO, above): a
+    // stored TO Custom has no Custom… option to keep, so it
+    // lands here on the same-count catalogue package, and
+    // buildEditor's dispatch makes the state follow the select.
     const same = famPkgs.find(p => p.id === state.pkg) ||
       famPkgs.find(p => p.pins === pkgPinCount(state));
     if (same) sel.value = same.id;
