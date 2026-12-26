@@ -18,7 +18,7 @@
     "TO-220 NPN BCE"
   ],
   "logo": "",
-  "spec": "Members: TIP41C / TIP122\nNPN power transistors\n100V / IC 5-6A / Tab = Collector\nTIP122 is a Darlington transistor",
+  "spec": "Members: TIP41C / TIP122 / TIP31C / BD243C / MJE3055T / TIP120 / TIP121\nNPN power transistors\n60-100V / IC 3-10A / Tab = Collector\nTIP120 / TIP121 / TIP122 are Darlington transistors",
   "view": "full",
   "ep": false,
   "display": {

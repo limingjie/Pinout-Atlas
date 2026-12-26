@@ -18,7 +18,7 @@
     "SOT-23 PMOS GSD"
   ],
   "logo": "",
-  "spec": "Members: AO3401 / SI2301\nP-channel MOSFETs\nVDS 20-30V / ID 3.1-4A",
+  "spec": "Members: AO3401 / SI2301 / DMG3415U\nP-channel MOSFETs\nVDS 20-30V / ID 3.1-4A",
   "view": "full",
   "ep": false,
   "display": {

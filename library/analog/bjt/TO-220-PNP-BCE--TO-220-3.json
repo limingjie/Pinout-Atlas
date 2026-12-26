@@ -18,7 +18,7 @@
     "TO-220 PNP BCE"
   ],
   "logo": "",
-  "spec": "Members: TIP42C / TIP127\nPNP power transistors\n100V / IC 5-6A / Tab = Collector\nTIP127 is a Darlington transistor",
+  "spec": "Members: TIP42C / TIP127 / TIP32C / BD244C / TIP125 / TIP126\nPNP power transistors\n60-100V / IC 3-6A / Tab = Collector\nTIP125 / TIP126 / TIP127 are Darlington transistors",
   "view": "full",
   "ep": false,
   "display": {

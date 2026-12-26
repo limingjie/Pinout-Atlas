@@ -1812,7 +1812,7 @@
     "category": "analog",
     "url": "library/analog/mosfet/SOT-23-NMOS-GSD--SOT-23-3.json",
     "page": "part/SOT-23-NMOS-GSD/",
-    "spec": "Members: 2N7002 / BSS138 / AO3400 / SI2302\nN-channel MOSFETs\nVDS 20-60V / ID 115mA-5.8A"
+    "spec": "Members: 2N7002 / BSS138 / AO3400 / SI2302 / IRLML2402\nN-channel MOSFETs\nVDS 20-60V / ID 115mA-5.8A"
   },
   {
     "part": "SOT-23 NPN BEC",
@@ -1823,7 +1823,7 @@
     "category": "analog",
     "url": "library/analog/bjt/SOT-23-NPN-BEC--SOT-23-3.json",
     "page": "part/SOT-23-NPN-BEC/",
-    "spec": "Members: MMBT3904 / BC847\nGeneral-purpose NPN transistors\nVCEO 40-45V / IC 100-200mA"
+    "spec": "Members: MMBT3904 / BC847 / MMBT2222A / BC817 / MMBT5551\nGeneral-purpose NPN transistors\nVCEO 40-160V / IC 100-600mA"
   },
   {
     "part": "SOT-23 PMOS GSD",
@@ -1834,7 +1834,7 @@
     "category": "analog",
     "url": "library/analog/mosfet/SOT-23-PMOS-GSD--SOT-23-3.json",
     "page": "part/SOT-23-PMOS-GSD/",
-    "spec": "Members: AO3401 / SI2301\nP-channel MOSFETs\nVDS 20-30V / ID 3.1-4A"
+    "spec": "Members: AO3401 / SI2301 / DMG3415U\nP-channel MOSFETs\nVDS 20-30V / ID 3.1-4A"
   },
   {
     "part": "SOT-23 PNP BEC",
@@ -1845,7 +1845,7 @@
     "category": "analog",
     "url": "library/analog/bjt/SOT-23-PNP-BEC--SOT-23-3.json",
     "page": "part/SOT-23-PNP-BEC/",
-    "spec": "Members: MMBT3906 / BC857\nGeneral-purpose PNP transistors\nVCEO 40-45V / IC 100-200mA"
+    "spec": "Members: MMBT3906 / BC857 / MMBT2907A / BC807 / MMBT5401\nGeneral-purpose PNP transistors\nVCEO 40-150V / IC 100-600mA"
   },
   {
     "part": "SparkFun Pro Micro",
@@ -1955,7 +1955,7 @@
     "category": "analog",
     "url": "library/analog/mosfet/TO-92-NMOS-DGS--TO-92-3.json",
     "page": "part/TO-92-NMOS-DGS/",
-    "spec": "Members: BS170\nN-channel MOSFET\n60V / 500mA\nPin order per onsemi — other makers may differ"
+    "spec": "Members: BS170 / VN10LP / ZVN2106A\nN-channel MOSFETs\n60V / 270-500mA\nPin order per onsemi — other makers may differ"
   },
   {
     "part": "TO-92 NMOS SGD",
@@ -1977,7 +1977,7 @@
     "category": "analog",
     "url": "library/analog/bjt/TO-92-NPN-CBE--TO-92-3.json",
     "page": "part/TO-92-NPN-CBE/",
-    "spec": "Members: BC547\nGeneral-purpose NPN transistor\n45V / 100mA"
+    "spec": "Members: BC547 / BC548 / BC546 / BC549 / BC550\nGeneral-purpose NPN transistors\n30-65V / 100mA"
   },
   {
     "part": "TO-92 NPN EBC",
@@ -1988,7 +1988,7 @@
     "category": "analog",
     "url": "library/analog/bjt/TO-92-NPN-EBC--TO-92-3.json",
     "page": "part/TO-92-NPN-EBC/",
-    "spec": "Members: 2N3904 / PN2222A\nGeneral-purpose NPN transistors\n40V / IC 200-600mA\nPN2222A only — P2N2222A is C-B-E, not covered"
+    "spec": "Members: 2N3904 / PN2222A / MPS2222A / BC337 / 2N5551 / SS8050 / MPSA42 / MPSA13 / MPSA14\nGeneral-purpose NPN transistors\n25-300V / IC 200mA-1.5A\nMPSA13 / MPSA14 are Darlington transistors\nPN2222A only — P2N2222A is C-B-E, not covered\nSS8050 only — SS8050S is E-C-B, not covered"
   },
   {
     "part": "TO-92 PNP CBE",
@@ -1999,7 +1999,7 @@
     "category": "analog",
     "url": "library/analog/bjt/TO-92-PNP-CBE--TO-92-3.json",
     "page": "part/TO-92-PNP-CBE/",
-    "spec": "Members: BC557\nGeneral-purpose PNP transistor\n45V / 100mA"
+    "spec": "Members: BC557 / BC558 / BC556 / BC559 / BC560\nGeneral-purpose PNP transistors\n30-65V / 100mA"
   },
   {
     "part": "TO-92 PNP EBC",
@@ -2010,7 +2010,7 @@
     "category": "analog",
     "url": "library/analog/bjt/TO-92-PNP-EBC--TO-92-3.json",
     "page": "part/TO-92-PNP-EBC/",
-    "spec": "Members: 2N3906\nGeneral-purpose PNP transistor\n40V / 200mA"
+    "spec": "Members: 2N3906 / BC327 / MPSA56 / 2N5401 / MPSA92 / MPSA63 / MPSA64\nGeneral-purpose PNP transistors\n30-300V / 200mA-1.2A\nMPSA63 / MPSA64 are Darlington transistors"
   },
   {
     "part": "TO-220 NMOS GDS",
@@ -2021,7 +2021,7 @@
     "category": "analog",
     "url": "library/analog/mosfet/TO-220-NMOS-GDS--TO-220-3.json",
     "page": "part/TO-220-NMOS-GDS/",
-    "spec": "Members: IRF540N / IRLZ44N / IRF3205\nN-channel power MOSFETs\nVDS 55-100V / ID 33-110A / Tab = Drain"
+    "spec": "Members: IRF540N / IRLZ44N / IRF3205 / IRFZ44N / IRF3710 / IRL540N / IRF1405\nN-channel power MOSFETs\nVDS 55-100V / ID 33-169A / Tab = Drain"
   },
   {
     "part": "TO-220 NPN BCE",
@@ -2032,7 +2032,7 @@
     "category": "analog",
     "url": "library/analog/bjt/TO-220-NPN-BCE--TO-220-3.json",
     "page": "part/TO-220-NPN-BCE/",
-    "spec": "Members: TIP41C / TIP122\nNPN power transistors\n100V / IC 5-6A / Tab = Collector\nTIP122 is a Darlington transistor"
+    "spec": "Members: TIP41C / TIP122 / TIP31C / BD243C / MJE3055T / TIP120 / TIP121\nNPN power transistors\n60-100V / IC 3-10A / Tab = Collector\nTIP120 / TIP121 / TIP122 are Darlington transistors"
   },
   {
     "part": "TO-220 PMOS GDS",
@@ -2043,7 +2043,7 @@
     "category": "analog",
     "url": "library/analog/mosfet/TO-220-PMOS-GDS--TO-220-3.json",
     "page": "part/TO-220-PMOS-GDS/",
-    "spec": "Members: IRF9540\nP-channel power MOSFET\n100V / 23A / Tab = Drain"
+    "spec": "Members: IRF9540 / IRF4905 / IRF5305\nP-channel power MOSFETs\n55-100V / 23-74A / Tab = Drain"
   },
   {
     "part": "TO-220 PNP BCE",
@@ -2054,7 +2054,7 @@
     "category": "analog",
     "url": "library/analog/bjt/TO-220-PNP-BCE--TO-220-3.json",
     "page": "part/TO-220-PNP-BCE/",
-    "spec": "Members: TIP42C / TIP127\nPNP power transistors\n100V / IC 5-6A / Tab = Collector\nTIP127 is a Darlington transistor"
+    "spec": "Members: TIP42C / TIP127 / TIP32C / BD244C / TIP125 / TIP126\nPNP power transistors\n60-100V / IC 3-6A / Tab = Collector\nTIP125 / TIP126 / TIP127 are Darlington transistors"
   },
   {
     "part": "ULN2003A",

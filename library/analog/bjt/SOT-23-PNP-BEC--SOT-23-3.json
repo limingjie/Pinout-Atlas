@@ -18,7 +18,7 @@
     "SOT-23 PNP BEC"
   ],
   "logo": "",
-  "spec": "Members: MMBT3906 / BC857\nGeneral-purpose PNP transistors\nVCEO 40-45V / IC 100-200mA",
+  "spec": "Members: MMBT3906 / BC857 / MMBT2907A / BC807 / MMBT5401\nGeneral-purpose PNP transistors\nVCEO 40-150V / IC 100-600mA",
   "view": "full",
   "ep": false,
   "display": {

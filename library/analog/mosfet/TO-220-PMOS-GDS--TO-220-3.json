@@ -18,7 +18,7 @@
     "TO-220 PMOS GDS"
   ],
   "logo": "",
-  "spec": "Members: IRF9540\nP-channel power MOSFET\n100V / 23A / Tab = Drain",
+  "spec": "Members: IRF9540 / IRF4905 / IRF5305\nP-channel power MOSFETs\n55-100V / 23-74A / Tab = Drain",
   "view": "full",
   "ep": false,
   "display": {
