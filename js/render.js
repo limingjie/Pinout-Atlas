@@ -2270,7 +2270,17 @@ export function renderSVG(state, opts = {}) {
     else // empty side is right
       brandHalfFlush = titleWF + 96 + 2 * bw12 - pkgW / 2;
   }
-  let contentHalf = Math.max(pinoutHalf, titleHalf, specContentNeed,
+  // Rotated pose (bands on top/bottom only): pinoutHalf is the
+  // left/right-band formula — it charges the band depth
+  // horizontally even though that depth is spent vertically in
+  // this pose, over-widening the canvas by exactly the band
+  // depth (311 units/side on DIPs). With both side arrays empty
+  // the pinout's horizontal reach is the T/B bands' own reach.
+  // baseContentW below keeps reading pinoutHalf directly, so
+  // the Package Size slider range is unchanged.
+  const pinoutHalfH = (tbLayout && left.length === 0 && right.length === 0)
+    ? tbReachHalf : pinoutHalf;
+  let contentHalf = Math.max(pinoutHalfH, titleHalf, specContentNeed,
     tbReachHalf, brandHalf, brandHalfFlush);
   // One-sided collapse (design v3): a part whose bands sit on ONE
   // side only (a 1-row header on its fixed side, a connector on
