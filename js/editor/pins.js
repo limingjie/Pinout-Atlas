@@ -579,6 +579,13 @@ const assignmentEditable = () => {
 // mirrors the canonical ±400 pt bound at the CURRENT scale
 // (gapKFor from data.js — the one shared pair-pitch scale).
 const gapTotalOf = pin => gapMM(pkgOf(state), pin);
+// Gap values live on the PHYSICAL pins in state.pins. At a turned
+// pose the band lists the editor groups by can carry turnBands
+// CLONES whose gapSet is the chart-frame transformed total —
+// showing or editing those would display chart-frame values and
+// silently lose the edit, so every gap read/write below resolves
+// its pin back to the state pin by number first.
+const statePinOf = pin => state.pins.find(p => p.n === pin.n) || pin;
 const fmtGapMM = v => Math.round((v || 0) * 100) / 100;
 const gapKOf = () => gapKFor(state.style?.chipH || 50,
   pitchMmOf(pkgOf(state)));
@@ -700,7 +707,7 @@ function addGapBelow(pinN) {
   for (const g of pinGroups()) {
     const i = g.pins.findIndex(p => p.n === pinN);
     if (i < 0) continue;
-    const next = g.pins[i + 1];
+    const next = g.pins[i + 1] ? statePinOf(g.pins[i + 1]) : null;
     if (next) {
       const t = gapTotalOf(next);
       if (!t.rows && !t.mm) setGapTotal(next, { rows: 1, mm: 0 });
@@ -1134,6 +1141,7 @@ export function buildPins() {
   // a badge block, so there is no display override to resolve and
   // no duplicate-label detection to run.
   const gapRowEl = (pin, key, idx, val) => {
+    pin = statePinOf(pin); // gap cards edit the physical pin
     // A gap row is a NORMAL pin row (same .pinCard shell, height,
     // zebra, padding) whose content holds settings instead of
     // functions/badges: Rows stepper, mm field, x delete. A pin
@@ -1318,10 +1326,12 @@ export function buildPins() {
     if (g.name) orderedItems.push({ hdr: g.name, key: g.key, pins: g.pins, folded, off: !!g.off });
     const items = [];
     for (const pin of g.pins) {
-      if (pin.n !== 0)
-        gapSeqOf(pin).forEach((gv, gi) => {
-          if (gv.rows || gv.mm) items.push({ gap: pin, key: g.key, idx: gi, val: gv });
+      if (pin.n !== 0) {
+        const spin = statePinOf(pin);
+        gapSeqOf(spin).forEach((gv, gi) => {
+          if (gv.rows || gv.mm) items.push({ gap: spin, key: g.key, idx: gi, val: gv });
         });
+      }
       items.push({ pin, key: g.key });
     }
     if (g.key === "N") {

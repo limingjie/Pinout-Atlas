@@ -4,7 +4,7 @@ import { headerPreset } from "../js/format.js";
 // One of the per-area suites imported by tests/run.mjs
 // (repo-structure Phase 3: tests moved verbatim from the
 // single-file suite, in their original relative order).
-import { assert, fs, PACKAGES, DEFAULT_SETS, DEFAULT_SPACING, blankPart, pkgById, activePins, chartSides, chartBands, physicalBands, rotateSides, twoBandSides, SIDE_KEYS, effGap, gapMM, lineHeightPt, pairPitchPt, gapKFor, orientOf, orientDefault, selSidesOf, sideCapability, canonicalizeState, toJsonV1, jsonV1Text, parseJsonV1, fromJsonV1, renderSVG, renderPackagePreview, footprintBox, pkgOf, editorSides, editorBands, esc, slug, pack, unpack, encodeState, decodeState, THEMES, themeSetColor, contrast, GENERIC_EXAMPLE, LIBRARY_INDEX, CATALOGUE, byPart, EDITOR_FILES, editorSource, test, blocks } from "./harness.mjs";
+import { assert, fs, PACKAGES, DEFAULT_SETS, DEFAULT_SPACING, blankPart, pkgById, activePins, chartSides, chartBands, physicalBands, rotateSides, twoBandSides, SIDE_KEYS, effGap, gapMM, lineHeightPt, pairPitchPt, gapKFor, pitchMmOf, orientOf, orientDefault, selSidesOf, sideCapability, canonicalizeState, toJsonV1, jsonV1Text, parseJsonV1, fromJsonV1, renderSVG, renderPackagePreview, footprintBox, pkgOf, editorSides, editorBands, esc, slug, pack, unpack, encodeState, decodeState, THEMES, themeSetColor, contrast, GENERIC_EXAMPLE, LIBRARY_INDEX, CATALOGUE, byPart, EDITOR_FILES, editorSource, test, blocks } from "./harness.mjs";
 
 await test("library parts + generic example canonicalize and render both views", () => {
   for (const part of [...CATALOGUE, GENERIC_EXAMPLE]) {
@@ -582,6 +582,142 @@ await test("gap scale: one canonical definition (model.js gapKFor), frozen value
   const conv = parseJsonV1(JSON.stringify(obj));
   assert.equal(conv.pins.find(p => p.n === 2).gapSet.mm, 20 / gapKFor(72, 2.54),
     "legacy pt gap converts at gapKFor");
+});
+
+await test("gap sequence turns with the part: pkgGap + user gaps mirror at steps 2/3", async () => {
+  // A gap is a property of the SPACE between two pins on a physical
+  // side, not of a pin (2026-12-25 fix): when a turn reverses a
+  // side's band, the side's whole gap sequence — leading space,
+  // inter-pin spaces, trailing space — reverses with it, so a pin's
+  // rendered slot is its physical slot mirrored in the shared field
+  // (fieldSpan - 1 - slot). Before the fix the gap stayed attached
+  // to its pin and the gapped pair's spacing collapsed by one pitch
+  // at steps 2/3 (SOT-23-3 pins 1-2: 84 units instead of 168).
+  // Slots are accumulated exactly as the renderer does (effGap,
+  // then one pitch per pin) at the default block height.
+  const PITCH = pairPitchPt(50);
+  const slotsOf = (pkg, band) => {
+    const gapK = gapKFor(50, pitchMmOf(pkg));
+    let a = 0; const m = new Map();
+    for (const p of band) {
+      if (!p) { a += PITCH; continue; }
+      const g = effGap(pkg, p, gapK);
+      a += g.rows * PITCH + g.pt;
+      m.set(p.n, a / PITCH);
+      a += PITCH + (((p.rows && p.rows.length) || 1) - 1) * (PITCH - 16);
+    }
+    return { slots: m, span: a / PITCH };
+  };
+  const tagMapOf = k => {
+    let m = { top: { src: "top", rev: false }, right: { src: "right", rev: false },
+              bottom: { src: "bottom", rev: false }, left: { src: "left", rev: false } };
+    for (let i = 0; i < (((k % 4) + 4) % 4); i++)
+      m = { top: { src: m.left.src, rev: !m.left.rev }, right: m.top,
+            bottom: { src: m.right.src, rev: !m.right.rev }, left: m.bottom };
+    return m;
+  };
+  const checkPart = (pkg, numbered, state0, label) => {
+    const phys = physicalBands(pkg, numbered);
+    const physSlots = {}, physSpan = {};
+    for (const k of SIDE_KEYS) {
+      const r = slotsOf(pkg, phys[k]); physSlots[k] = r.slots; physSpan[k] = r.span;
+    }
+    const trail = k => k === "left" ? state0?.gapEnd?.[0]
+      : k === "right" ? state0?.gapEnd?.[1] : null;
+    for (const k of ["left", "right"]) {
+      const t = trail(k);
+      if (t) physSpan[k] += t.rows + t.mm * gapKFor(50, pitchMmOf(pkg)) / PITCH;
+    }
+    const home = new Map();
+    for (const k of SIDE_KEYS) for (const [n, s] of physSlots[k]) home.set(n, { side: k, slot: s });
+    for (let step = 0; step < 4; step++) {
+      const state = { ...state0, pkg: pkg.id, orient: step };
+      const o = orientOf(pkg, state);
+      const tm = tagMapOf(o.k);
+      const bands = chartBands(pkg, numbered, state) ||
+        { ...twoBandSides(pkg, numbered, state), top: [], bottom: [] };
+      for (const side of SIDE_KEYS) {
+        const band = bands[side] || [];
+        if (!band.length) continue;
+        const { slots } = slotsOf(pkg, band);
+        const src = tm[side].src;
+        const field = Math.max(physSpan[src === "left" || src === "right" ? "left" : "top"],
+                               physSpan[src === "left" || src === "right" ? "right" : "bottom"]);
+        for (const [n, got] of slots) {
+          if (n === 0) continue;
+          const h = home.get(n);
+          const pin = numbered.find(p => p.n === n);
+          const hgt = 1 + (((pin.rows && pin.rows.length) || 1) - 1) * (PITCH - 16) / PITCH;
+          const want = tm[side].rev ? field - h.slot - hgt : h.slot;
+          assert(Math.abs(got - want) < 1e-6,
+            `${label} step ${step} pin ${n}@${side}: slot ${got} != ${want}`);
+        }
+      }
+    }
+  };
+  const pinsOf = pkg => {
+    const nums = [...new Set((pkg.sidePins || []).flat())];
+    const max = Math.max(...nums, pkg.pins || 0);
+    const out = [];
+    for (let n = 1; n <= max; n++)
+      out.push({ n, rows: [[{ label: "P" + n, cat: "GPIO" }]] });
+    return out;
+  };
+  // Every catalogue package carrying a built-in pkgGap, all steps.
+  for (const pkg of PACKAGES.filter(p => p.pkgGap))
+    checkPart(pkg, pinsOf(pkg), {}, pkg.id);
+  // Frozen headline cases: SOT-23-3's pair keeps its 2-pitch spacing
+  // (168 units) at EVERY step and pin 3 stays centred; SOT-223's
+  // lone middle pin 4 is the control that must not move.
+  {
+    const pkg = pkgById("SOT-23-3"), numbered = pinsOf(pkg);
+    for (let step = 0; step < 4; step++) {
+      const state = { pkg: pkg.id, orient: step };
+      const bands = chartBands(pkg, numbered, state) ||
+        { ...twoBandSides(pkg, numbered, state), top: [], bottom: [] };
+      const all = {};
+      for (const side of SIDE_KEYS) {
+        const { slots } = slotsOf(pkg, bands[side] || []);
+        for (const [n, s] of slots) all[n] = s;
+      }
+      assert.deepEqual([all[1], all[2]].sort(), [0, 2],
+        `SOT-23-3 step ${step}: pins 1/2 at slots 0 and 2 (spacing 168)`);
+      assert.equal(all[3], 1, `SOT-23-3 step ${step}: pin 3 centred at slot 1`);
+    }
+    const ctl = pkgById("SOT-223"), ctlPins = pinsOf(ctl);
+    for (let step = 0; step < 4; step++) {
+      const state = { pkg: ctl.id, orient: step };
+      const bands = chartBands(ctl, ctlPins, state) ||
+        { ...twoBandSides(ctl, ctlPins, state), top: [], bottom: [] };
+      for (const side of SIDE_KEYS) {
+        const { slots } = slotsOf(ctl, bands[side] || []);
+        if (slots.has(4)) assert.equal(slots.get(4), 1,
+          `SOT-223 step ${step}: pin 4 unmoved at slot 1`);
+      }
+    }
+  }
+  // User-authored gaps go through the same transform: a DIP-14 with
+  // a gap on pin 3 and a trailing gapEnd on the left side.
+  {
+    const pkg = pkgById("DIP-14");
+    const numbered = [];
+    for (let n = 1; n <= 14; n++) {
+      const p = { n, rows: [[{ label: "P" + n, cat: "GPIO" }]] };
+      if (n === 3) p.gap = { rows: 1, mm: 0.5 };
+      if (n === 12) p.gap = { rows: 2, mm: 0 };
+      numbered.push(p);
+    }
+    checkPart(pkg, numbered,
+      { gapEnd: [{ rows: 1, mm: 0 }, null] }, "DIP-14 user gaps");
+  }
+  // The Arduino Uno library part: an Image package whose alignment
+  // was solved with per-pin fine gaps — every pin, every step.
+  {
+    const uno = CATALOGUE.find(p => p.part && p.part.includes("Uno"));
+    assert(uno, "Uno library part present");
+    const pkg = pkgOf(uno);
+    checkPart(pkg, uno.pins.filter(p => p.n > 0), uno, "Arduino Uno");
+  }
 });
 
 await test("chart themes: all 25 render distinct, codec/JSON round-trip, contrast", async () => {
@@ -2602,16 +2738,30 @@ await test("rollout: square-default gaps + all-4 fanout is crossing-free", () =>
   const q2 = structuredClone(q);
   q2.pins.find(p => p.n === pinN).gap = { rows: 1, mm: 0 };
   const after = leadMap(renderSVG(q2));
-  const affected = new Set(leftSeq.slice(3));
+  // The gap-sequence rule (2026-12-25 pkgGap fix) governs which
+  // pins shift: the gap is the SPACE before pinN on its physical
+  // edge; at this default square pose (k = 3) that edge lands on
+  // the chart's left band REVERSED, so in chart band order the
+  // space sits before the NEXT pin (leftSeq[4]) and shifts that
+  // pin and the ones below it. The sibling band shares the field:
+  // the gap grows the field by one pitch and the sibling edge's
+  // field-alignment space (trailing in its physical frame) leads
+  // its turned band, so ALL its pins shift by the same pitch —
+  // corner pins that shared a body coordinate stay aligned
+  // (pin 8 and pin 28 keep one lead y). Before the fix the gap
+  // stayed glued to pinN (pinN itself shifted, the sibling band
+  // did not) and corner alignment broke by one pitch.
+  const affected = new Set([...leftSeq.slice(4), ...rightSeq]);
   // The vertical stack is CENTRED in the all-4 view, so the
   // added pitch also re-centres every band by half a pitch; the
-  // Item C rule is the RELATIVE one — pins of the gap's own side
-  // from the gap pin down move exactly +84 against every other
-  // pin, and no pin moves against its own set.
+  // rule is the RELATIVE one — affected pins move exactly +84
+  // against every other pin, and no pin moves against its own set.
   const base = after[leftSeq[0]] - before[leftSeq[0]];
   for (const [n, y] of Object.entries(before))
     assert.equal(after[n] - y - base, affected.has(+n) ? 84 : 0,
       "square gap: pin " + n + " shifts by its side's gap only (relative to the re-centred stack)");
+  assert.equal(after[leftSeq[leftSeq.length - 1]], after[rightSeq[rightSeq.length - 1]],
+    "square gap: corner pins 28 and 8 stay aligned after the gap");
   assert(rightSeq.length === leftSeq.length, "square bands balanced in this fixture");
   // All four sides selected (the default since Mingjie's ruling;
   // set explicitly here so the fixture is self-contained): no

@@ -2,7 +2,7 @@
 // category columns, overflow wrap lines, shared-pad sub-rows with the lead
 // anchored on one sub-row, rich-text chips, badges, dimension inset, legend.
 import { pkgById, DEFAULT_SETS, fallbackSet, LEAD_COLORS, PKG_COLORS, MARKING_COLORS, activePins } from "./data.js";
-import { chartSides, chartBands, twoBandSides, physicalBands, rotateSides, rotateSideKeys, orientOf, bodyDimsOf, effGap, pitchMmOf, lineHeightPt, gapKFor, ratioCapable } from "./model.js";
+import { chartSides, chartBands, twoBandSides, physicalBands, rotateSides, turnBands, rotateSideKeys, orientOf, bodyDimsOf, effGap, pitchMmOf, lineHeightPt, gapKFor, ratioCapable } from "./model.js";
 import { DEFAULT_SPACING, svgViewBoxSize } from "./format.js";
 import { themeByIndex, themeSetColor, mix } from "./themes.js";
 import { brandGroup, brandWidth } from "./brand.js";
@@ -1192,7 +1192,8 @@ export function renderSVG(state, opts = {}) {
   let padMap = null;
   if (pkg.sides === 4) {
     const P = ORIENT.k
-      ? rotateSides(physicalBands(pkg, numbered), ORIENT.k)
+      ? turnBands(pkg, physicalBands(pkg, numbered), ORIENT.k, state,
+                  { zeroTrail: true })
       : physicalBands(pkg, numbered);
     padMap = new Map();
     // Keep Ratio: a pad's position along its edge is its
@@ -1406,8 +1407,12 @@ export function renderSVG(state, opts = {}) {
     // rows x pitch + mm x gapK — it belongs to the side, not to
     // a pin. The side's bottom is its OWN last pin's bottom (not
     // the stack cursor): a side shorter than the grid must not
-    // overshoot into phantom rows.
-    const t = state.gapEnd?.[side === "L" ? 0 : 1];
+    // overshoot into phantom rows. A turned band carries its own
+    // transformed trailing term (turnBands' .trail — the physical
+    // side's leading gap, moved to the end by the reversal);
+    // unturned bands fall back to the physical gapEnd read.
+    const t = arr.trail !== undefined ? arr.trail
+      : state.gapEnd?.[side === "L" ? 0 : 1];
     const trail = t ? (t.rows || 0) * (LINE_H + 16) + (t.mm || 0) * gapK : 0;
     bodyBottom = Math.max(bodyBottom, pinBot + trail);
   }
@@ -1546,13 +1551,19 @@ export function renderSVG(state, opts = {}) {
       y += (LINE_H + 16) + (p ? linesOf(p).length - 1 : 0) * LINE_H;
       if (p) pinBot = y;
     } return pinBot; };
-  const flatTrailOf = band => { // the gapEnd trail of the physical
-    // side this band came from (gapEnd is indexed by physical side)
+  const flatTrailOf = band => { // the trailing term of this band:
+    // a turned band carries its transformed trail (turnBands'
+    // .trail); an unturned band falls back to the gapEnd trail of
+    // the physical side it came from (gapEnd is indexed by
+    // physical side, found by its first pin's identity)
     if (!band?.length) return 0;
-    const phys = physicalBands(pkg, numbered);
-    const side = phys.left.includes(band[0]) ? 0
-      : phys.right.includes(band[0]) ? 1 : -1;
-    const t = side >= 0 ? state.gapEnd?.[side] : null;
+    let t = band.trail;
+    if (t === undefined) {
+      const phys = physicalBands(pkg, numbered);
+      const side = phys.left.includes(band[0]) ? 0
+        : phys.right.includes(band[0]) ? 1 : -1;
+      t = side >= 0 ? state.gapEnd?.[side] : null;
+    }
     return t ? (t.rows || 0) * (LINE_H + 16) + (t.mm || 0) * gapK : 0;
   };
   const flatLen = flatOdd ? Math.max(

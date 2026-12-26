@@ -542,6 +542,132 @@ export function rotateSides(P, k) {
             bottom: revList(out.right), left: out.bottom };
   return out;
 }
+// ---- Gap-sequence rotation (pkgGap fix, 2026-12-25) ----
+// A gap is a property of the SPACE BETWEEN two pins on a physical
+// side, not of a pin: each side, read in its fixed canonical
+// direction (top/bottom left -> right, left/right top -> bottom),
+// is a sequence [leading space] pin, space, pin, ... pin
+// [trailing space], derived from the package dimensions — physical
+// truth that never changes when the part turns. Rotation only
+// MAPS that sequence onto the chart side it lands on; when the
+// mapping runs the sequence backward, the sequence reverses AS A
+// WHOLE, spaces included. Before this fix rotateSides reversed
+// the pin order but left every pin's gap attached to the pin, so
+// at steps 2/3 (k = 1/2) the space that sat between a pair landed
+// at the head of the band and the pair's spacing collapsed by one
+// pitch (measured: 84 units instead of 168 on SOT-23-3).
+//
+// turnBands is rotateSides + that sequence transform, the ONE
+// place band gaps are re-attached: every band consumer (the L/R
+// stacks, layoutBand, flatStackLen, the quad pad map) accumulates
+// the gaps the pins carry, so transforming the pins at the turn
+// fixes all of them at once, built-in pkgGap and user gaps
+// (pin.gap / gapSet / gapList all feed the same gapMM total)
+// alike. A reversed side's pins are CLONES carrying the
+// transformed total as gapSet (the existing per-pin total
+// override); the clones are rebuilt on every call and never
+// stored — the editor keeps editing the physical pins (pins.js
+// resolves gap cards back to the state pin by number). The
+// reversed band's trailing space (the physical side's leading
+// gap, which has no pin to ride on) is attached to the band
+// array as .trail for the two consumers that read a trailing
+// term (the L/R stacks' body bottom, flatTrailOf); non-reversed
+// bands are returned untouched — same pin objects, no .trail —
+// so every unreversed render path stays byte-identical.
+// The side map a turn applies: for each chart side, which source
+// side it carries and whether the turn reversed it. Derived by
+// simulating rotateSides on tagged sides, never restated.
+function rotateSideMap(k) {
+  let map = { top: { src: "top", rev: false },
+              right: { src: "right", rev: false },
+              bottom: { src: "bottom", rev: false },
+              left: { src: "left", rev: false } };
+  for (let i = 0; i < (((k % 4) + 4) % 4); i++)
+    map = { top: { src: map.left.src, rev: !map.left.rev },
+            right: map.top,
+            bottom: { src: map.right.src, rev: !map.right.rev },
+            left: map.bottom };
+  return map;
+}
+// Reverse ONE band's gap sequence: items keep their order (the
+// caller reverses the pin list); each item takes the gap that
+// FOLLOWED it in the source sequence, the first item takes
+// trailIn (+ slackMm of field alignment, folded into mm), and
+// the source's leading gap comes back as the new trailing term.
+// Gaps move as { rows, mm } totals (gapMM) — no unit conversion
+// except the slack, a pt quantity the caller converts at the
+// render's own gap scale. Returns { gaps, trail } where gaps[i]
+// is the transformed total for band[i] (band in REVERSED order).
+function reverseGapSeq(pkg, band, trailIn, slackMm) {
+  const n = band.length;
+  const totals = band.map(p => p ? gapMM(pkg, p) : { rows: 0, mm: 0 });
+  const gaps = new Array(n);
+  for (let j = 0; j < n; j++) {
+    const m = n - 1 - j; // source index of the item at band position j
+    gaps[j] = j === 0
+      ? { rows: trailIn.rows || 0, mm: (trailIn.mm || 0) + slackMm }
+      : totals[m + 1];
+  }
+  return { gaps, totals, trail: n ? totals[0] : { rows: 0, mm: 0 } };
+}
+// Clone a band pin with its transformed gap total when (and only
+// when) the total actually changes — an untouched total keeps the
+// original pin object, so symmetric bands pass through with their
+// identity intact.
+function gapClone(pin, total, cur) {
+  if (!pin) return pin;
+  if (cur.rows === total.rows && cur.mm === total.mm &&
+      !(pin.gapList && pin.gapList.length)) return pin;
+  return { ...pin, gapSet: { rows: total.rows || 0, mm: total.mm || 0 },
+           gapList: undefined };
+}
+// rotateSides with the gap-sequence transform. bands is the
+// pre-turn assignment { top, left, right, bottom }; state supplies
+// gapEnd (the physical L/R trailing gaps) and the block height
+// the slack is measured at. opts.zeroTrail (the quad pad map):
+// every edge is centred on its own body edge there, so no
+// gapEnd and no field slack enter — a pure sequence reversal.
+export function turnBands(pkg, bands, k, state, opts = {}) {
+  const t = ((k % 4) + 4) % 4;
+  if (!t || !bands) return bands;
+  const map = rotateSideMap(t);
+  if (!Object.values(map).some(m => m.rev)) return bands;
+  const chipH = Math.max(36, Math.min(80, state?.style?.chipH || 50));
+  const pitch = pairPitchPt(chipH), lineH = lineHeightPt(chipH);
+  const gapK = gapKFor(chipH, pitchMmOf(pkg));
+  const heightOf = p => !p ? pitch
+    : pitch + (((p.rows && p.rows.length) || 1) - 1) * lineH;
+  const trailOf = side => opts.zeroTrail ? null
+    : side === "left" ? state?.gapEnd?.[0]
+    : side === "right" ? state?.gapEnd?.[1] : null;
+  const extentOf = side => {
+    let e = 0;
+    for (const p of bands[side] || []) {
+      const g = p ? gapMM(pkg, p) : { rows: 0, mm: 0 };
+      e += g.rows * pitch + g.mm * gapK + heightOf(p);
+    }
+    const tr = trailOf(side);
+    return e + (tr ? tr.rows * pitch + tr.mm * gapK : 0);
+  };
+  const fieldOf = side => Math.max(
+    extentOf(side === "left" || side === "right" ? "left" : "top"),
+    extentOf(side === "left" || side === "right" ? "right" : "bottom"));
+  const out = {};
+  for (const side of SIDE_KEYS) {
+    const { src, rev } = map[side];
+    const band = bands[src] || [];
+    if (!rev || !band.length) { out[side] = band; continue; }
+    const trailIn = trailOf(src) || { rows: 0, mm: 0 };
+    const slackMm = opts.zeroTrail ? 0
+      : (fieldOf(src) - extentOf(src)) / gapK;
+    const { gaps, totals, trail } = reverseGapSeq(pkg, band, trailIn, slackMm);
+    const list = revList(band).map((p, j) =>
+      gapClone(p, gaps[j], totals[band.length - 1 - j]));
+    list.trail = trail;
+    out[side] = list;
+  }
+  return out;
+}
 // The two-band assignment (chart left/right lists) for the state:
 // chartSides as always, EXCEPT a quad part in the diamond family
 // at k > 0, whose bands are the rotated physical edges fanned
@@ -560,12 +686,36 @@ export function rotateSides(P, k) {
 // sideOrder is an orientation-relative override (the editor
 // clears it when the orientation changes), so the rotated path
 // recomputes from the physical assignment.
+// Reverse one band SEGMENT's gap sequence (the diamond two-band
+// path concatenates a reversed top/bottom edge into the L/R
+// bands): the segment mirrors within its own run — its trailing
+// term (trailIn, the band's own .trail when turnBands attached
+// one) becomes the reversed segment's leading gap, and its
+// leading gap comes back as the segment's new trailing term.
+export function reverseBandSegment(pkg, band, trailIn) {
+  if (!band.length) return { list: band, trail: undefined };
+  const { gaps, totals, trail } = reverseGapSeq(pkg, band,
+    trailIn || { rows: 0, mm: 0 }, 0);
+  const list = revList(band).map((p, j) =>
+    gapClone(p, gaps[j], totals[band.length - 1 - j]));
+  return { list, trail };
+}
 export function twoBandSides(pkg, numbered, state) {
   const o = orientOf(pkg, state);
   if (o.family === "diamond" && o.k) {
-    const P = rotateSides(physicalBands(pkg, numbered), o.k);
-    return { left: [...revList(P.top), ...P.left],
-             right: [...P.right, ...revList(P.bottom)] };
+    const P = turnBands(pkg, physicalBands(pkg, numbered), o.k, state);
+    let left = P.left, right = P.right;
+    if (P.top.length) {
+      const seg = reverseBandSegment(pkg, P.top, P.top.trail);
+      left = [...seg.list, ...P.left];
+      if (P.left.trail !== undefined) left.trail = P.left.trail;
+    }
+    if (P.bottom.length) {
+      const seg = reverseBandSegment(pkg, P.bottom, P.bottom.trail);
+      right = [...P.right, ...seg.list];
+      right.trail = seg.trail;
+    }
+    return { left, right };
   }
   return chartSides(pkg, numbered, state?.sideOrder);
 }
@@ -612,7 +762,7 @@ export function chartBands(pkg, numbered, state) {
   // below (the chart-frame copy drives the sideOrder4 guard
   // and the 1-row header branch, which name chart edges).
   const physicalPart = physical;
-  if (o.k) physical = rotateSides(physical, o.k);
+  if (o.k) physical = turnBands(pkg, physical, o.k, state);
   // Bottom-band rule (Mingjie 2026-12-24): "The EP pad is always
   // placed on bottom, if the IC has bottom pins, place it on the
   // left of the left most one on bottom, the same vertical style.
@@ -686,7 +836,7 @@ export function chartBands(pkg, numbered, state) {
       const kept = { top: [], left: [], right: [], bottom: [] };
       for (const k of SIDE_KEYS)
         if (selP.has(k)) kept[k] = physicalPart[k];
-      return withEP(rotateSides(kept, o.k));
+      return withEP(turnBands(pkg, kept, o.k, state));
     }
   }
   // The fanout runs in the PART frame, under the part-frame
@@ -703,7 +853,7 @@ export function chartBands(pkg, numbered, state) {
     : new Set(SIDE_KEYS);
   const forced = o.family === "square" || o.k > 0;
   if (!forced && isLRSelection(sel)) return null;
-  return withEP(rotateSides(fanoutBands(physicalPart, fanSel), o.k));
+  return withEP(turnBands(pkg, fanoutBands(physicalPart, fanSel), o.k, state));
 }
 // Effective gap before a pin: package built-in rows + user gap.
 // Effective gap before a pin: the editor shows ONE total per pin.
