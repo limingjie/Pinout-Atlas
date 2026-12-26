@@ -290,16 +290,27 @@ function wrapLayoutNums() {
     unparkSearch();
   });
 }
-export const COLOR_ZONES = [["leadColor", LEAD_COLORS, "leadColor", "Silver", "Lead Color"],
-                     ["pkgColor", PKG_COLORS, "pkgColor", "Black", "Package Color"],
-                     ["markingColor", MARKING_COLORS, "markingColor", "Auto", "Marking Color"]];
-export const dotBg = (colors, name) => name === "Auto"
+/* Colour zones (format rollout C4, 2026-12-25): since C3 the
+   state carries the paint itself (hex / null / "none" / gradient),
+   so a zone's default below is the default PAINT, the button names
+   the preset whose paint the state holds (a custom paint names
+   itself, as its hex), and the menu (editor/popups.js
+   openColorMenu) writes paints, never names. The data.js tables
+   survive as the preset list + the legacy name map's source. */
+export const COLOR_ZONES = [["leadColor", LEAD_COLORS, "leadColor", "#c0c0c0", "Lead Color"],
+                     ["pkgColor", PKG_COLORS, "pkgColor", "#111111", "Package Color"],
+                     ["markingColor", MARKING_COLORS, "markingColor", null, "Marking Color"]];
+export const colorNameOf = (colors, value) => {
+  for (const [name, v] of Object.entries(colors)) if (v === value) return name;
+  return null;
+};
+export const dotBg = value => value === null
   ? "linear-gradient(135deg,#111 50%,#fff 50%)"
-  : colors[name] === "none"
+  : value === "none"
     ? "repeating-conic-gradient(#c9d2d9 0% 25%, #ffffff 0% 50%) 0 0/8px 8px"
-  : colors[name] === "url(#leadGrad)"
+  : value === "url(#leadGrad)"
     ? "linear-gradient(180deg,#f6e27a,#d4af37 45%,#aa771c 55%,#f6e27a)"
-    : colors[name];
+    : value;
 export function syncColorZones() {
   // Lead Color is disabled for image packages (2026-12-24,
   // Mingjie): an image part has no leads to colour (the renderer
@@ -311,14 +322,15 @@ export function syncColorZones() {
   const leadOff = !!pkgOf(state)?.img;
   for (const [id, colors, key, def, label] of COLOR_ZONES) {
     const btn = $(id); if (!btn) continue;
-    // Image type with no explicit package colour: the body is
-    // transparent (the photo is the body) — show the truth.
-    const name = key === "pkgColor" && !state.style?.[key] &&
-        state.pkgCustom?.type === "IMG" ? "Transparent"
-      : state.style?.[key] || def;
+    // The state's paint, named by its preset when it is one (an
+    // IMG part's "none" names itself Transparent through the
+    // table — the old IMG special case, subsumed); a custom paint
+    // displays as its own hex.
+    const value = state.style?.[key] ?? def;
+    const name = colorNameOf(colors, value) ?? String(value);
     syncCtl(btn, { data: { value: name }, tip: `${label}: ${name}`,
       ...(key === "leadColor" ? { disabled: leadOff } : {}) });
-    btn.innerHTML = `<span class="colorDot" style="background:${dotBg(colors, name)}"></span>` +
+    btn.innerHTML = `<span class="colorDot" style="background:${dotBg(value)}"></span>` +
       `<span class="colorName">${name}</span><span class="colorCaret ddHandle" aria-hidden="true">${DD_SVG}</span>`;
   }
 }

@@ -195,27 +195,86 @@ window.visualViewport?.addEventListener("resize", positionPopup);
 window.visualViewport?.addEventListener("scroll", positionPopup);
 // One popup for every block type. Default: function. Badge and comment
 // are the same popup with different options.
+/* Hex text -> #rrggbb (the function sets' parseHex, sets.js,
+   mirrored here: sets.js imports this module, so it cannot be
+   shared the other way). */
+function parseHex(v) {
+  const m = /^#?([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(v.trim());
+  if (!m) return null;
+  const h = m[1].length === 3 ? [...m[1]].map(c => c + c).join("") : m[1];
+  return "#" + h.toLowerCase();
+}
 export function openColorMenu(id, colors, key, def, label) {
   const btn = $(id);
   if (popupEl?._menuKey === "color:" + id) { closePopup(); return; }
-  const cur = state.style?.[key] || def;
+  const cur = state.style?.[key] ?? def;
   showPopup(btn, pop => {
     pop.classList.add("colorPopup");
     pop.setAttribute("role", "listbox");
     pop.setAttribute("aria-label", label);
     const opts = [];
-    for (const name of Object.keys(colors)) {
+    const values = Object.values(colors);
+    for (const [name, value] of Object.entries(colors)) {
       const o = document.createElement("div");
-      o.className = "colorOption" + (name === cur ? " on" : "");
+      o.className = "colorOption" + (value === cur ? " on" : "");
       o.setAttribute("role", "option"); o.tabIndex = -1;
-      o.setAttribute("aria-selected", String(name === cur));
-      o.innerHTML = `<span class="colorDot" style="background:${dotBg(colors, name)}"></span>` +
-        `<span class="colorName">${name}</span><span class="themeCheck">✓</span>`;
-      o.addEventListener("click", () => pick(name));
+      o.setAttribute("aria-selected", String(value === cur));
+      o.innerHTML = `<span class="colorDot" style="background:${dotBg(value)}"></span>` +
+        `<span class="colorName">${name}</span>` +
+        (key === "markingColor" && value === null
+          ? `<span class="colorHint">white, black on White</span>` : "") +
+        `<span class="themeCheck">✓</span>`;
+      o.addEventListener("click", () => pick(value));
       pop.appendChild(o); opts.push(o);
     }
-    function pick(name) {
-      state.style = { ...(state.style || {}), [key]: name };
+    /* Custom…: the function sets' colour pattern (sets.js
+       makeColorDropdown) — a native colour input + a hex field,
+       applying live. Since C3 the state takes the picked #rrggbb
+       itself; the picker seeds from the current paint when it is
+       a hex, else from the zone's representative preset paint. */
+    const seed = /^#[0-9a-f]{6}$/i.test(cur || "") ? cur
+      : key === "markingColor" ? "#ffffff"
+      : key === "pkgColor" ? "#111111" : "#d4a017";
+    const custom = document.createElement("div");
+    custom.className = "colorOption colorCustom";
+    custom.innerHTML = `<span class="colorName">Custom…</span>` +
+      `<input type="color" class="colorPicker" value="${seed}" aria-label="${label} custom colour">` +
+      `<input class="hexInput" value="${seed.toUpperCase()}" aria-label="${label} custom hex" spellcheck="false">`;
+    const picker = custom.querySelector(".colorPicker");
+    const hex = custom.querySelector(".hexInput");
+    const applyCustom = v => {
+      state.style = { ...(state.style || {}), [key]: v };
+      picker.value = v;
+      if (document.activeElement !== hex) hex.value = v.toUpperCase();
+      hex.classList.remove("invalid"); hex.removeAttribute("aria-invalid");
+      opts.forEach((o, i) => {
+        const on = values[i] === v;
+        o.classList.toggle("on", on);
+        o.setAttribute("aria-selected", String(on));
+      });
+      syncColorZones(); render();
+    };
+    picker.addEventListener("input", e => applyCustom(e.target.value));
+    hex.addEventListener("input", () => {
+      const v = parseHex(hex.value);
+      hex.classList.toggle("invalid", !v);
+      hex.setAttribute("aria-invalid", String(!v));
+      if (v) applyCustom(v);
+    });
+    hex.addEventListener("keydown", e => {
+      e.stopPropagation();
+      if (e.key === "Enter") { e.preventDefault(); hex.blur(); }
+      if (e.key === "Escape") {
+        const cv = state.style?.[key];
+        hex.value = /^#[0-9a-f]{6}$/i.test(cv || "") ? cv.toUpperCase() : seed.toUpperCase();
+        hex.blur();
+      }
+    });
+    hex.addEventListener("pointerdown", e => e.stopPropagation());
+    picker.addEventListener("pointerdown", e => e.stopPropagation());
+    pop.appendChild(custom);
+    function pick(value) {
+      state.style = { ...(state.style || {}), [key]: value };
       closePopup(); syncColorZones(); render(); btn.focus();
     }
     pop.addEventListener("keydown", e => {
@@ -226,7 +285,7 @@ export function openColorMenu(id, colors, key, def, label) {
       else if (e.key === "Home") { e.preventDefault(); opts[0]?.focus(); }
       else if (e.key === "End") { e.preventDefault(); opts[opts.length - 1]?.focus(); }
       else if (e.key === "Enter" || e.key === " ") {
-        e.preventDefault(); if (i >= 0) pick(Object.keys(colors)[i]); }
+        e.preventDefault(); if (i >= 0) pick(values[i]); }
     });
   }, {
     menuKey: "color:" + id, align: "left", liveAnchor: true,

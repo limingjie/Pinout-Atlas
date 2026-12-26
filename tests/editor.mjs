@@ -5,6 +5,7 @@
 import { assert, fs, PACKAGES, DEFAULT_SETS, blankPart, pkgById, CP_FAMILY, activePins, chartSides, physicalBands, effGap, gapMM, canonicalizeState, jsonV1Text, parseJsonV1, parseNumText, fmtNum, stepNumText, CUSTOM_PKG_TYPES, epAvailable, renderSVG, renderPackagePreview, pkgOf, editorSides, pack, unpack, encodeState, decodeState, brandGroup, brandStackedGroup, brandStackW, brandStackH, BRAND_PINOUT_EM, BRAND_ATLAS_EM, GENERIC_EXAMPLE, byPart, EDITOR_FILES, editorSource, sideCapability, SIDE_KEYS, SIDE_DIR_KEYS, test, blocks } from "./harness.mjs";
 import { fileURLToPath } from "node:url";
 import { computeStamp, moduleFiles, verifyIndex } from "../scripts/stamp.mjs";
+import { LEAD_COLORS, PKG_COLORS, MARKING_COLORS } from "../js/data.js";
 
 await test("first load lands on LM358; the retired EXAMPLE fixture still renders", () => {
   // User 2026-12-22 wanted the EXAMPLE as the website default; the
@@ -3546,4 +3547,34 @@ await test("image.src editor surface: Source seg, Apply refusals, export ruling,
     "SVG export of an external src keeps the reference with the warning");
   assert(pkg.includes("if (c.image) c.image.link = null;"),
     "A5: designJson excludes the manufactured share copy from the comparison");
+});
+
+await test("format rollout C4: colour zones carry paints — presets write values, Custom… writes hex (2026-12-25)", () => {
+  const app = fs.readFileSync(new URL("../js/app.js", import.meta.url), "utf8");
+  const pop = fs.readFileSync(new URL("../js/editor/popups.js", import.meta.url), "utf8");
+  assert(app.includes('["leadColor", LEAD_COLORS, "leadColor", "#c0c0c0", "Lead Color"]') &&
+    app.includes('["pkgColor", PKG_COLORS, "pkgColor", "#111111", "Package Color"]') &&
+    app.includes('["markingColor", MARKING_COLORS, "markingColor", null, "Marking Color"]'),
+    "zone defaults are the default paints (the C3 state form)");
+  assert(app.includes("colorNameOf") && app.includes("?? String(value)"),
+    "the zone button names the preset whose paint the state holds; a custom paint names itself");
+  assert(pop.includes("Custom…") && pop.includes('type="color"') && pop.includes("parseHex"),
+    "the menu carries the function sets' Custom… pattern: colour input + hex field");
+  assert(pop.includes("[key]: value") && !pop.includes("[key]: name"),
+    "a preset pick writes the paint value, never the name");
+  // Every preset paint is a first-class state value through the
+  // canonicalize funnel (the menu can only write what the funnel
+  // keeps), and a custom hex round-trips state -> file -> state.
+  for (const [table, key] of [[LEAD_COLORS, "leadColor"], [PKG_COLORS, "pkgColor"], [MARKING_COLORS, "markingColor"]])
+    for (const v of Object.values(table)) {
+      const s = canonicalizeState({ ...blankPart("DIP-8"), style: { [key]: v } });
+      assert.equal(s.style[key], v, `${key} preset ${String(v)} round-trips`);
+    }
+  const custom = canonicalizeState({ ...blankPart("DIP-8"),
+    style: { leadColor: "#123abc", pkgColor: "#0a5c2e", markingColor: "#fed321" } });
+  assert.deepEqual([custom.style.leadColor, custom.style.pkgColor, custom.style.markingColor],
+    ["#123abc", "#0a5c2e", "#fed321"], "custom hex paints are state values");
+  const file = parseJsonV1(jsonV1Text(custom));
+  assert.deepEqual([file.style.leadColor, file.style.pkgColor, file.style.markingColor],
+    ["#123abc", "#0a5c2e", "#fed321"], "custom hex paints reach the downloaded JSON unchanged");
 });
