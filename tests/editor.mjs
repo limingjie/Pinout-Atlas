@@ -2079,9 +2079,15 @@ await test("bundle: unify-move — one Pins-editor row-move model for every pack
   // One side model: quadSides is the single perimeter derivation,
   // chartSides routes quad packages to it and honours a complete
   // sideOrder on them (no sides!==4 carve-out remains anywhere).
+  // Stage 2 re-pin (2026-12-25): the no-carve-out assertion is scoped
+  // to chartSides itself — footprintBox now also lives in model.js
+  // and legitimately tests pkg.sides !== 4 for tab geometry (a data
+  // test in the footprint solver, not a side-model carve-out).
+  const chartSidesSrc = data.slice(data.indexOf("export function chartSides"),
+    data.indexOf("\nexport", data.indexOf("export function chartSides")));
   assert(data.includes("export function quadSides(pkg, numbered)") &&
     data.includes("if (pkg.sides === 4) return quadSides(pkg, numbered);") &&
-    !data.includes("pkg.sides !== 4"),
+    !chartSidesSrc.includes("pkg.sides !== 4"),
     "chartSides: quad derivation + complete-override, no quad carve-out");
   // Editor grouping: editorSides never returns null — every
   // package groups into the chart's Left/Right sides.

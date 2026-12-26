@@ -568,8 +568,12 @@ await test("gap scale: one canonical definition (model.js gapKFor), frozen value
     assert(!src.includes("Math.max(68"), `${name} must not restate the line-height formula`);
   }
   const render = fs.readFileSync(new URL("../js/render.js", import.meta.url), "utf8");
-  assert(render.includes("LINE_H = lineHeightPt(CHIP_H)"),
-    "renderer derives LINE_H from lineHeightPt");
+  // Stage 2 re-pin (2026-12-25): LINE_H is solved by solveBlockMetrics
+  // in model.js (which derives it from lineHeightPt); the renderer
+  // only assigns the solved value to its paint-time alias.
+  assert(render.includes("LINE_H = _metrics.lineH") &&
+    data.includes("lineH: lineHeightPt(chipH)"),
+    "renderer derives LINE_H from lineHeightPt via solveBlockMetrics");
   const app = editorSource();
   assert(app.includes("gapKOf = () => gapKFor("), "editor gapKOf delegates to gapKFor");
   // Behaviour pin: a legacy pt gap converts at the shared scale —
@@ -747,6 +751,72 @@ await test("gap sequence turns with the part: pkgGap + user gaps mirror at steps
     const pkg = pkgOf(uno);
     checkPart(pkg, uno.pins.filter(p => p.n > 0), uno, "Arduino Uno");
   }
+});
+
+await test("Micro-B end gap: the 2.23 mm end space reads at the side's end at every orientation (Mingjie's definitive case, 2026-12-25)", async () => {
+  // Mingjie's definitive test case for the one-path logic
+  // (2026-12-25 22:51-22:53): USB Micro-B Receptacle (USB 2.0).
+  // Pins 4 (ID) and 5 (GND) are ADJACENT; the 2.23 mm space is a
+  // fixed physical END space of the contact side, adjacent to
+  // pin 5's OUTER side. In canonical chart reading order the
+  // side must read, for whichever chart side it lands on:
+  //   0 deg (BOTTOM) and 90 deg (LEFT):  [Gap, 5, 4, 3, 2, 1]
+  //   180 deg (TOP) and 270 deg (RIGHT): [1, 2, 3, 4, 5, Gap]
+  // Poses where the side runs backward against the chart's
+  // canonical reading direction show the end space first; poses
+  // where it runs forward show it last. One physical sequence +
+  // the orientation transform must produce exactly these four.
+  const rawMb = JSON.parse(fs.readFileSync(
+    new URL("../library/connector/usb/Micro-B-USB2--Custom.json", import.meta.url), "utf8"));
+  const totOf = (pkg, p) => { const g = gapMM(pkg, p);
+    return g.rows * pitchMmOf(pkg) + (g.mm || 0); };
+  const trailOf = (pkg, band) => band?.trail
+    ? band.trail.rows * pitchMmOf(pkg) + (band.trail.mm || 0) : 0;
+  const readingOf = (pkg, band) => {
+    const seq = (band || []).filter(Boolean);
+    const order = seq.map(p => p.n).join(",");
+    const g = n => totOf(pkg, seq.find(p => p.n === n));
+    if (order === "5,4,3,2,1" && Math.abs(g(5) - 2.23) < 0.01 && g(4) < 0.01)
+      return "[Gap, 5, 4, 3, 2, 1]";
+    if (order === "1,2,3,4,5" && Math.abs(trailOf(pkg, band) - 2.23) < 0.01 &&
+        g(5) < 0.01 && g(4) < 0.01)
+      return "[1, 2, 3, 4, 5, Gap]";
+    return `[${order}] gap5=${g(5)} gap4=${g(4)} trail=${trailOf(pkg, band)}`;
+  };
+  const CASES = [ // step, degrees, chart side, expected reading
+    [0, 0, "bottom", "[Gap, 5, 4, 3, 2, 1]"],
+    [1, 90, "left", "[Gap, 5, 4, 3, 2, 1]"],
+    [2, 180, "top", "[1, 2, 3, 4, 5, Gap]"],
+    [3, 270, "right", "[1, 2, 3, 4, 5, Gap]"]];
+  for (const [step, deg, side, want] of CASES) {
+    const st = canonicalizeState(parseJsonV1(JSON.stringify(rawMb)));
+    st.orient = step;
+    const pkg = pkgOf(st);
+    assert.equal(orientOf(pkg, st).deg, deg, `step ${step} is ${deg} deg`);
+    const numbered = activePins(st).filter(p => p.n !== 0);
+    for (const [name, bands] of [["chartBands", chartBands(pkg, numbered, st)],
+                                 ["editorBands", editorBands(st)]]) {
+      const band = bands[side];
+      assert(band && band.some(p => p && p.n === 5),
+        `${name} ${deg} deg: contact side is at chart ${side}`);
+      assert.equal(readingOf(pkg, band), want,
+        `${name} ${deg} deg (${side}): contact side reads ${want}`);
+    }
+    // SHELL side: the 1.05 mm space is that side's end space,
+    // adjacent to pin 6's outer side, at every pose.
+    const bands = chartBands(pkg, numbered, st);
+    const shellSide = SIDE_KEYS.find(k => (bands[k] || []).some(p => p && p.n === 6));
+    const shell = bands[shellSide].filter(Boolean);
+    const g6 = totOf(pkg, shell.find(p => p.n === 6));
+    assert(Math.abs(g6 - 1.05) < 0.06 || Math.abs(trailOf(pkg, bands[shellSide]) - 1.05) < 0.01,
+      `${deg} deg: SHELL end space stays adjacent to pin 6 (gap ${g6}, trail ${trailOf(pkg, bands[shellSide])})`);
+  }
+  // The Pins editor renders the head end space's cards after its
+  // pin when a turn carries the pin to the group's tail (the
+  // display half of this case; DOM-verified in Playwright).
+  const pinsSrc = fs.readFileSync(new URL("../js/editor/pins.js", import.meta.url), "utf8");
+  assert(pinsSrc.includes("headAtTail") && pinsSrc.includes("headPinOf"),
+    "editor renders a head end space after its pin at the group tail");
 });
 
 await test("turning: a turned pose is the rigid turn of the classic pose (2026-12-25)", () => {

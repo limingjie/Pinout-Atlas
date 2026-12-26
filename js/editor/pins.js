@@ -1340,19 +1340,47 @@ export function buildPins() {
          pins: pinGroups().flatMap(g => g.pins).sort((a, b) => a.n - b.n) }]
     : pinGroups();
   const offKeys = new Set(viewGroups.filter(g => g.off).map(g => g.key));
+  // The head pin of a group's physical side: its leading gap is
+  // that side's HEAD END SPACE (the space at the sequence's head,
+  // adjacent to the pin's outer side — USB Micro-B pin 5's
+  // 2.23 mm, 2026-12-25). When a turn carries that pin to the
+  // group's LAST position, the space sits at the group's tail
+  // end, so its cards render AFTER the pin, not before it —
+  // before it they would read as an interior gap between it and
+  // its neighbour, and pins 4/5 are adjacent. When the pin leads
+  // the group the cards stay before it ([Gap, 5, 4, 3, 2, 1]);
+  // the whole-item flip below preserves the adjacency either
+  // way. Interior gaps are untouched: they always render before
+  // the pin that follows them in the group.
+  const physBands = physicalBands(pkgOf(state),
+    activePins(state).filter(p => p.n !== 0));
+  const headPinOf = g => {
+    const set = new Set(g.pins.map(p => p.n));
+    for (const side of SIDE_KEYS) {
+      const arr = physBands[side] || [];
+      if (arr.length > 1 && arr.length === set.size &&
+          arr.every(p => set.has(p.n))) return arr[0].n;
+    }
+    return null;
+  };
   for (const g of viewGroups) {
     const folded = !!g.name && sideFolded(g.key);
     if (g.name) orderedItems.push({ hdr: g.name, key: g.key, pins: g.pins, folded, off: !!g.off });
     const items = [];
-    for (const pin of g.pins) {
+    const headN = headPinOf(g);
+    g.pins.forEach((pin, pos) => {
+      const gapItems = [];
       if (pin.n !== 0) {
         const spin = statePinOf(pin);
         gapSeqOf(spin).forEach((gv, gi) => {
-          if (gv.rows || gv.mm) items.push({ gap: spin, key: g.key, idx: gi, val: gv });
+          if (gv.rows || gv.mm) gapItems.push({ gap: spin, key: g.key, idx: gi, val: gv });
         });
       }
+      const headAtTail = pin.n === headN && pos === g.pins.length - 1;
+      if (!headAtTail) items.push(...gapItems);
       items.push({ pin, key: g.key });
-    }
+      if (headAtTail) items.push(...gapItems);
+    });
     if (g.key === "N") {
       if (gapEndOf("L")) items.push({ trail: "L" });
       if (gapEndOf("R")) items.push({ trail: "R" });

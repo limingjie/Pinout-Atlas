@@ -2,13 +2,14 @@
 // category columns, overflow wrap lines, shared-pad sub-rows with the lead
 // anchored on one sub-row, rich-text chips, badges, dimension inset, legend.
 import { pkgById, DEFAULT_SETS, fallbackSet, activePins } from "./data.js";
-import { chartSides, chartBands, twoBandSides, physicalBands, rotateSides, turnBands, rotateSideKeys, orientOf, bodyDimsOf, effGap, pitchMmOf, lineHeightPt, gapKFor, ratioCapable } from "./model.js";
+import { chartSides, chartBands, twoBandSides, physicalBands, rotateSides, turnBands, rotateSideKeys, orientOf, bodyDimsOf, effGap, pitchMmOf, lineHeightPt, gapKFor, ratioCapable, solveBlockMetrics, solvePinLines, solveBadgeReserve, solveBadgeAnchors, solveNumberSlot, solveNumberFs, fitBlockFont, fitCommentFont, pin1DotDiaMm, dipNotchRMm, PIN1_DOT_INSET, DIM_FS, DIM_PAD, DIM_ARROW, DIM_TEXT, dimTextW, DIM_INK_H, DIM_LABEL_GAP, footprintBox } from "./model.js";
 import { DEFAULT_SPACING, svgViewBoxSize } from "./format.js";
 import { themeByIndex, themeSetColor, mix } from "./themes.js";
 import { brandGroup, brandWidth } from "./brand.js";
 
 const FONT = "'Noto Sans','Helvetica Neue',Arial,sans-serif";
 const MONO = "'DejaVu Sans Mono',monospace";
+export { footprintBox };
 export const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 // One uniform block size for every pin function (legend included).
 // Customize via state.style = {chipW, chipH} or the Style controls in the editor.
@@ -30,8 +31,7 @@ function chip(x, cy, fn, dim, legend = false) {
   const label = redacted ? "REDACTED" : fn.label;
   const dash = fn.kind === "r" ? ` stroke="${THEME.ink}" stroke-width="2.5" stroke-dasharray="7 5"` : "";
   const rx = THEME.rx === "pill" ? CHIP_H / 2 : THEME.rx;
-  let fs = BFS, total = label.length * fs * .62;
-  if (total > CHIP_W - 14) { fs = Math.floor(fs * (CHIP_W - 14) / total); total = CHIP_W - 14; }
+  const fs = fitBlockFont(label, BFS, CHIP_W);
   const y = cy - CHIP_H / 2;
   const stroke = dash || (edge ? ` stroke="${edge}" stroke-width="3"`
     : THEME.chipStroke ? ` stroke="${THEME.chipStroke}" stroke-width="${THEME.chipStrokeW || 2.5}"` : "");
@@ -107,22 +107,17 @@ function commentChip(x, cy, pin, comment) {
   const w = CHIP_W;
   const cRedact = REDACT() && pin.n % 2 === 0;
   const cLabel = cRedact ? "REDACTED" : comment;
-  const cFs = Math.min(BFS, Math.floor((w - 14) / (cLabel.length * .62)));
+  const cFs = fitCommentFont(cLabel, BFS, w);
   return `<rect x="${x}" y="${cy - CHIP_H / 2}" width="${w}" height="${CHIP_H}" rx="${THEME.rx === "pill" ? CHIP_H / 2 : Math.min(THEME.rx, 10)}" fill="${cRedact ? "#111" : THEME.bg}" stroke="${THEME.muted}" stroke-width="2"/>` +
     `<text x="${x + w / 2}" y="${(cy + cFs * .36).toFixed(1)}" text-anchor="middle" font-family="${BFONT}" ${textAttrs(STATE, 'block')} font-size="${cFs}" fill="${cRedact ? "#fff" : THEME.muted}">${esc(cLabel)}</text>`;
 }
 // Lines for a pin = its rows. Badges sit at the beginning of a row,
 // a comment (longer text) only at the end, functions/spacers between.
 // The lead row is empty of functions: the physical lead aligns with it.
+// Pin lines are solved in model.js (solvePinLines); this wrapper
+// only binds the chart's badge-visibility state.
 function pinLines(pin, view) {
-  return pin.rows.map(row => ({
-    lead: !!row.lead,
-    badges: STATE?.showBadges === false ? [] : row.filter(b => b.badge || b.badgeSpacer),
-    comment: row.find(b => b.comment)?.comment,
-    fns: row.filter(b => !b.badge && !b.badgeSpacer && !b.comment)
-            .map((b, col) => ({ ...b, col, _src: b }))
-            .filter(b => b.spacer || view === "full" || b.kind !== "r"),
-  }));
+  return solvePinLines(pin, view, STATE?.showBadges);
 }
 
 // Colours are paints in state since format rollout Phase 3
@@ -170,139 +165,9 @@ const GRAD = `<defs><linearGradient id="leadGrad" x1="0" y1="0" x2="0" y2="1">` 
 // [0.45, 0.9] mm (0.64 mm on DIP-8/14, 0.90 at the cap on DIP-40).
 // The notch stays a true carve: it is an arc of the body outline
 // itself, never a filled overlay — only its size rule changes.
-const pin1DotDiaMm = shorterMm => Math.min(1.5, Math.max(0.5, 0.133 * shorterMm));
-const dipNotchRMm = bodyWidthMm => Math.min(0.9, Math.max(0.45, 0.10 * bodyWidthMm));
-const PIN1_DOT_INSET = 2.4; // dot-centre distance from each body edge, in dot radii
 const dimpleDot = (cx, cy, r) =>
   `<circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="${r.toFixed(1)}" fill="url(#dimpleG)" stroke="#595959" stroke-width="${(r * 0.07).toFixed(2)}"/>`;
 
-// Package dimension drawing: true proportions, values only (mm).
-// bx,by = body top-left; S = px per mm; per = leads per side.
-// One geometry source: footprintBox() computes the exact box (per-side
-// reserves from the dimensions actually drawn, label widths included,
-// uniform pad); preview and chart both draw inside that box, so the
-// drawn width always equals the reserved width.
-// DIM_TEXT is the one text-clearance knob: every dimension label's
-// centre sits DIM_TEXT from its dimension line, horizontal and
-// vertical alike (27 crowded the arrowheads).
-const DIM_FS = 60.75, DIM_PAD = 8, DIM_ARROW = 30, DIM_TEXT = 36;
-const dimTextW = s => String(s).length * DIM_FS * 0.60;
-// Dimension-label ink model for the placement solver in
-// footprintGroup: a label's ink is dimTextW wide and ~0.71 x the
-// font size tall (cap height; raster-measured 43 units at DIM_FS
-// in Noto Sans — DIM_INK_H carries a small margin). Two labels
-// sharing a row keep DIM_LABEL_GAP of clear ink between them.
-const DIM_INK_H = 46, DIM_LABEL_GAP = 12;
-export function footprintBox(pkg, label, turns = 0) {
-  const _n = s => parseFloat(String(s).match(/[\d.]+/)?.[0] || 0);
-  let bodyW = _n(pkg.body), bodyL = parseFloat(String(pkg.body).match(/[\d.]+/g)?.[1] || bodyW);
-  // Rotation fix D4: at an odd quarter turn (footTurns, computed
-  // by the callers) the drawing TRANSPOSES — body W and L swap
-  // roles, dimension labels swap with them — so the footprint
-  // stays the axis-aligned physical view in the same pose as the
-  // chart. Only quad parts ever pass a nonzero turns.
-  if (turns % 2 === 1) [bodyW, bodyL] = [bodyL, bodyW];
-  if (pkg.img) {
-    // Image area drawing: the body rectangle only (no leads, no
-    // lead dimensions), Length/Width in mm (real board dimensions).
-    // Reserves cover the two dimension labels that ARE drawn
-    // (length on top, width right).
-    const S = 520 / Math.max(bodyL, 1), bw = bodyL * S, bh = bodyW * S;
-    const sideNeed = DIM_ARROW + DIM_TEXT + DIM_FS / 2;
-    const lenLabel = bodyL + " mm";
-    const left = DIM_PAD + Math.max(0, dimTextW(lenLabel) / 2 - bw / 2);
-    const right = DIM_PAD + sideNeed;
-    const top = DIM_PAD + sideNeed, bottom = top;
-    return { S, bw, bh, stub: 0, leadLen: 0, sameSpan: true,
-             left, right, top, bottom,
-             bd: { x: left, y: top, w: bw, h: bh },
-             width: left + bw + right, height: top + bh + bottom };
-  }
-  const span = _n(pkg.span) || bodyW, pitch = _n(pkg.pitch), leadW = _n(pkg.lead);
-  const S = 520 / Math.max(bodyL, 1), bw = bodyL * S, bh = bodyW * S;
-  const leadLen = Math.max(0, (span - bodyW) / 2) * S;
-  // PLCC (own family, Mingjie 2026-12-24: "PLCC requires a separate
-  // family"): J-leads curl under the body, so the top view shows
-  // only the true protrusion past the body edge — no QFP floor.
-  const stub = pkg.type === "PLCC" ? leadLen
-    : pkg.sides === 4 && span <= bodyW + 0.01 ? 6 : Math.max(leadLen, 14); // QFN pad stub; QFP true lead
-  const sameSpan = span <= bodyW + 0.01;
-  const per = Math.max(1, Math.ceil((pkg.pins || 8) / (pkg.sides === 4 ? 4 : 2)));
-  const topN = pkg.lr ? pkg.lr[1] : per, botN = pkg.lr ? pkg.lr[0] : per;
-  const posB = pkg.leadPos?.[0], posT = pkg.leadPos?.[1];
-  const maxPos = Math.max(...(posT || [topN - 1]), ...(posB || [botN - 1]));
-  const grid0 = bw / 2 - maxPos * pitch * S / 2;
-  const leadXb = k => grid0 + (posB ? posB[k] : botN === 1 && topN > 1 ? .5 : k) * pitch * S;
-  const pitchX0 = leadXb(0), pitchX1 = pitchX0 + pitch * S, lastX = leadXb(botN - 1);
-  const collide = botN > 1 && Math.abs(lastX - (pitchX0 + pitchX1) / 2) < 120;
-  const pitchLabel = pitch.toFixed(2).replace(/0$/, "") + " mm";
-  const leadLabel = leadW + " mm", lenLabel = bodyL + " mm";
-  // horizontal extents of every label/arrow, relative to body left (bx)
-  let lo = Math.min(0, bw / 2 - dimTextW(lenLabel) / 2, leadXb(0) - leadW * S / 2);
-  let hi = Math.max(bw, bw / 2 + dimTextW(lenLabel) / 2, lastX + leadW * S / 2);
-  if (botN > 1) {
-    const pl = collide ? pitchX1 - 6 - dimTextW(pitchLabel)
-                       : (pitchX0 + pitchX1) / 2 - dimTextW(pitchLabel) / 2;
-    const pr = collide ? pitchX1 - 6
-                       : (pitchX0 + pitchX1) / 2 + dimTextW(pitchLabel) / 2;
-    lo = Math.min(lo, pl, pitch * S < 34 ? pitchX0 - DIM_ARROW : pitchX0);
-    hi = Math.max(hi, pr, pitch * S < 34 ? pitchX1 + DIM_ARROW : pitchX1);
-  }
-  const ll = collide ? lastX + leadW * S / 2 + 6 : lastX - dimTextW(leadLabel) / 2;
-  const lr2 = collide ? ll + dimTextW(leadLabel) : lastX + dimTextW(leadLabel) / 2;
-  lo = Math.min(lo, ll, leadW * S < 34 ? lastX - leadW * S / 2 - DIM_ARROW : lastX);
-  hi = Math.max(hi, lr2, leadW * S < 34 ? lastX + leadW * S / 2 + DIM_ARROW : lastX);
-  const sideNeed = DIM_ARROW + DIM_TEXT + DIM_FS / 2; // arrow line + text centre + half text
-  // Left reserve is only what is actually drawn left of the body:
-  // span dimension text (span > body), or the left pads of a 4-sided
-  // package. A 2-sided no-lead package (DFN/WSON) draws nothing there,
-  // so its left reserve is just the pad — no stub, no text reserve.
-  // 4-sided leaded (QFP): side leads occupy stub on left/right too,
-  // so side dimension lines/text sit outside the lead tips exactly
-  // like top/bottom (square box for square packages). QFN sameSpan
-  // keeps its 6-unit pad stub reserve.
-  const sideLead = pkg.sides === 4 && !sameSpan ? stub : 0;
-  const leftBase = sameSpan ? (pkg.sides === 4 ? stub : 0) : sideNeed + sideLead;
-  // pitch/lead labels are clamped inward in footprintGroup, so they never
-  // widen the box beyond the base reserves
-  lo = Math.max(lo, -leftBase);
-  hi = Math.min(hi, bw + sideNeed);
-  const left = DIM_PAD + Math.max(leftBase, -lo);
-  const right = DIM_PAD + Math.max(sideNeed + sideLead, hi - bw);
-  // One-sided protrusion + tab side (generic, data-driven; mirrored
-  // in footprintGroup — one geometry source): a side with no pins
-  // gets no lead row, and a side whose single pin is a tab (tabW +
-  // tabL in the data — a TO-220's thermal tab, package drawing,
-  // not a numbered pin) draws the tab inside the body extent, not
-  // a stub.
-  // Either way that side's stub is 0 and the populated side carries
-  // the whole protrusion (span − body), so the drawn incl.-leads
-  // extent is the true one-sided total (a TO-220's tab-to-tip).
-  // SOT-223's tab carries no tabL: its wide-stub path is untouched.
-  // Two-sided and 4-sided packages keep stubT === stubB === stub.
-  const tabSideFB = pkg.tabW && pkg.tabL && pkg.sides !== 4
-    ? (topN === 1 ? "top" : botN === 1 ? "bottom" : null) : null;
-  let stubT = stub, stubB = stub;
-  const zeroT = topN === 0 || tabSideFB === "top",
-        zeroB = botN === 0 || tabSideFB === "bottom";
-  if (pkg.sides !== 4 && zeroT !== zeroB) {
-    const full = Math.max(0, span - bodyW) * S;
-    stubT = zeroT ? 0 : Math.max(full, 14);
-    stubB = zeroB ? 0 : Math.max(full, 14);
-  }
-  const top = DIM_PAD + stubT + sideNeed, bottom = DIM_PAD + stubB + sideNeed;
-  // The BODY rect footprintGroup itself draws, in box
-  // coordinates — the full body rect, except a drawn tab side
-  // (mirroring footprintGroup's tabSide test, DIP labels excluded)
-  // where the black rect is the body minus the tab strip. Callers
-  // use it as the footprint's placement reference (body centre).
-  const tabDrawn = tabSideFB && !/^DIP/i.test(label) ? tabSideFB : null;
-  const tabPxB = tabDrawn ? pkg.tabL * S : 0;
-  const bd = { x: left, y: top + (tabDrawn === "top" ? tabPxB : 0), w: bw,
-               h: bh - tabPxB };
-  return { S, bw, bh, stub, stubT, stubB, leadLen, sameSpan, left, right, top, bottom,
-           bd, width: left + bw + right, height: top + bh + bottom };
-}
 function footprintGroup(pkg, label, per, bx, by, S, colors = {}, turns = 0) {
   const parts = [];
   const _n = s => parseFloat(String(s).match(/[\d.]+/)?.[0] || 0);
@@ -752,8 +617,7 @@ export function editorBands(state) {
 // prints its true number, even one a package leaves unnumbered;
 // custom text rides in a badge block instead.)
 const pinLabel = pin => String(pin.n);
-const labelFs = (s, base) => s.length <= 1 ? base
-  : s.length === 2 ? Math.round(base * .78) : Math.round(base * .55);
+const labelFs = (s, base) => solveNumberFs(s, base);
 // Natural pixel size of an image (for aspect math): the stored
 // iw/ih when present (set at upload, backfilled by the editor for
 // older files); for SVG bytes the viewBox is the natural frame.
@@ -1318,10 +1182,13 @@ export function renderSVG(state, opts = {}) {
     SP.bottom = Math.max(50, SP.bottom);
   const sideMargin = SP.side;
   SETS = state.sets?.length ? state.sets : DEFAULT_SETS;
-  CHIP_W = Math.max(60, Math.min(260, state.style?.chipW || 150));
-  CHIP_H = Math.max(36, Math.min(80, state.style?.chipH || 50));
-  LINE_H = lineHeightPt(CHIP_H);               // rows never overlap tall blocks
-  BADGE_R = Math.min(27, CHIP_H / 2);          // badges never exceed block height
+  // Block metrics are solved in model.js (solveBlockMetrics);
+  // the module aliases below are paint-time names for its values.
+  const _metrics = solveBlockMetrics(state.style);
+  CHIP_W = _metrics.chipW;
+  CHIP_H = _metrics.chipH;
+  LINE_H = _metrics.lineH;                     // rows never overlap tall blocks
+  BADGE_R = _metrics.badgeR;                   // badges never exceed block height
   const titleFs = Math.round(Math.min(state.style?.titleFs || 100, 1500 / Math.max(1, String(state.part).length) / .52) * TS);
   // Chart subtitle (e.g. CH552 / Advanced 8051 MCU): Sans 42 regular
   // muted by default, subtitle->pinout is titleGap (50). Empty (or
@@ -1796,9 +1663,7 @@ export function renderSVG(state, opts = {}) {
   // one value (Mingjie 2026-12-24 13:37: "Reclaim space like pin
   // numbers"). Chart only: pinLines above drops the badge discs
   // themselves; the editor's pin rows keep theirs.
-  const badgeReserve = state.showBadges === false ? 0
-    : Math.max(0, ...active.filter(p => p.n !== 0).flatMap(p =>
-    p.rows.map(row => row.filter(b => b.badge || b.badgeSpacer).length)));
+  const badgeReserve = solveBadgeReserve(active, state.showBadges);
   const GAP = PITCH() - CHIP_W, BP = BADGE_R * 2 + GAP;
   // The stub / number slot: ONE standard width (76) for every
   // family — the lead stub's length on leaded edges, and the
@@ -1817,13 +1682,9 @@ export function renderSVG(state, opts = {}) {
   // through this slot while on-lead packages kept their 76
   // stub with the number gone, so a DIP reclaimed at 0° (T/B
   // path) but not at 90° (L/R path); now the rule is one.
-  let stubW = 76;
-  if (!pinShown) stubW = 14;
-  let bandEndL = pkgX - stubW;
-  let badge0 = bandEndL - BADGE_R - GAP; // badge-to-stub gap = every other gap
-  let fn0 = badgeReserve
-    ? badge0 - (badgeReserve - 1) * BP - BADGE_R - GAP - CHIP_W
-    : bandEndL - GAP - CHIP_W;
+  let stubW = solveNumberSlot(pinShown).stubW;
+  let { bandEndL, badge0, fn0 } = solveBadgeAnchors(
+    { pkgX, stubW, badgeReserve, badgeR: BADGE_R, gap: GAP, bp: BP, chipW: CHIP_W });
   // ---- four-side band geometry (design v2) ----
   // Each horizontal band's pins stack along its axis with the SAME
   // arithmetic as a vertical side stack (gap before the pin, then
@@ -2021,11 +1882,8 @@ export function renderSVG(state, opts = {}) {
         const dx = (need - pkgW) / 2;
         pkgW = need;
         pkgX -= dx;
-        bandEndL = pkgX - stubW;
-        badge0 = bandEndL - BADGE_R - GAP;
-        fn0 = badgeReserve
-          ? badge0 - (badgeReserve - 1) * BP - BADGE_R - GAP - CHIP_W
-          : bandEndL - GAP - CHIP_W;
+        ({ bandEndL, badge0, fn0 } = solveBadgeAnchors(
+          { pkgX, stubW, badgeReserve, badgeR: BADGE_R, gap: GAP, bp: BP, chipW: CHIP_W }));
       }
     }
     // The tab-body shrink (applyTabBody above): the banded
@@ -2118,11 +1976,8 @@ export function renderSVG(state, opts = {}) {
         const dx = (need - pkgW) / 2;
         pkgW = need;
         pkgX -= dx;
-        bandEndL = pkgX - stubW;
-        badge0 = bandEndL - BADGE_R - GAP;
-        fn0 = badgeReserve
-          ? badge0 - (badgeReserve - 1) * BP - BADGE_R - GAP - CHIP_W
-          : bandEndL - GAP - CHIP_W;
+        ({ bandEndL, badge0, fn0 } = solveBadgeAnchors(
+          { pkgX, stubW, badgeReserve, badgeR: BADGE_R, gap: GAP, bp: BP, chipW: CHIP_W }));
       }
     }
   }

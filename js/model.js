@@ -667,6 +667,227 @@ export function turnSolvedBands(pkg, solved, k, state, opts = {}) {
 // band carries pins; the renderer's centred fallback otherwise),
 // applied by the renderer from this element — not a band member,
 // no slot, no gap, no share of any side's total.
+// ---- Stage 2 solvers (one-path refactor, 2026-12-25) ----
+// The element geometry that used to be re-derived inside the
+// drawing consumers now lives here, next to the sequence solver:
+// block metrics, pin-line decomposition, pin-number sizing, badge
+// anchors, body-detail size rules and the footprint box. The
+// renderer calls these and only draws. Every formula is the
+// historic one, moved verbatim — the length-based width/font
+// estimates (label.length x factor) are part of the geometry
+// contract and are NOT replaced by real text measurement.
+
+// Block metrics: the one derivation of chip size, row height,
+// pitch and badge radius from the style. The renderer keeps its
+// module-level aliases (CHIP_W / CHIP_H / LINE_H / BADGE_R) as
+// paint-time names for these values, assigned from this solver.
+export function solveBlockMetrics(style) {
+  const chipW = Math.max(60, Math.min(260, style?.chipW || 150));
+  const chipH = Math.max(36, Math.min(80, style?.chipH || 50));
+  return { chipW, chipH, lineH: lineHeightPt(chipH),
+           pitch: chipW + 14, gap: 14,
+           badgeR: Math.min(27, chipH / 2) };
+}
+// Lines for a pin = its rows, decomposed for drawing: badges at
+// the beginning of a row, a comment only at the end, functions /
+// spacers between, each function carrying its column. The lead
+// row is empty of functions: the physical lead aligns with it.
+// showBadges is the state's badge visibility (the chart drops the
+// discs when off; the reserve below collapses with it).
+export function solvePinLines(pin, view, showBadges = true) {
+  return pin.rows.map(row => ({
+    lead: !!row.lead,
+    badges: showBadges === false ? [] : row.filter(b => b.badge || b.badgeSpacer),
+    comment: row.find(b => b.comment)?.comment,
+    fns: row.filter(b => !b.badge && !b.badgeSpacer && !b.comment)
+            .map((b, col) => ({ ...b, col, _src: b }))
+            .filter(b => b.spacer || view === "full" || b.kind !== "r"),
+  }));
+}
+// The badge column reserve: the longest badge run anywhere.
+// Show Badges off collapses it to 0 at this one definition, so
+// the bands narrow by the reserve and every consumer reflows
+// through the one value.
+export function solveBadgeReserve(pins, showBadges = true) {
+  if (showBadges === false) return 0;
+  return Math.max(0, ...pins.filter(p => p.n !== 0).flatMap(p =>
+    p.rows.map(row => row.filter(b => b.badge || b.badgeSpacer).length)));
+}
+// The badge / function anchor chain, solved once from the body
+// edge: bandEndL (the stub's outer end), badge0 (first badge
+// centre) and fn0 (first function block's left edge). Every
+// re-basing of the body (ratio width, QFN width) re-solves
+// through here — no consumer keeps its own copy of the formula.
+export function solveBadgeAnchors({ pkgX, stubW, badgeReserve, badgeR, gap, bp, chipW }) {
+  const bandEndL = pkgX - stubW;
+  const badge0 = bandEndL - badgeR - gap; // badge-to-stub gap = every other gap
+  const fn0 = badgeReserve
+    ? badge0 - (badgeReserve - 1) * bp - badgeR - gap - chipW
+    : bandEndL - gap - chipW;
+  return { bandEndL, badge0, fn0 };
+}
+// The pin-number slot: ONE standard width (76) for every family
+// — the lead stub's length on leaded edges, and the circle +
+// leader slot on leadless edges (circle centre 38 from the body
+// edge, visible leader 14). Hidden numbers reclaim the slot on
+// EVERY family: it collapses to one gap (14).
+export function solveNumberSlot(pinShown) {
+  return { stubW: pinShown ? 76 : 14, circOff: 38, leader: 14 };
+}
+// Pin-number glyph size from the label length (1 / 2 / 3+ chars).
+export function solveNumberFs(label, base) {
+  const s = String(label);
+  return s.length <= 1 ? base
+    : s.length === 2 ? Math.round(base * .78) : Math.round(base * .55);
+}
+// Function-block font fit: the length-estimate shrink (factor
+// .62), floored — the block itself is a fixed chipW x chipH.
+export function fitBlockFont(label, bfs, chipW) {
+  let fs = bfs; const total = label.length * fs * .62;
+  if (total > chipW - 14) fs = Math.floor(fs * (chipW - 14) / total);
+  return fs;
+}
+// Comment-chip font fit: same estimate, capped at the base size.
+export function fitCommentFont(label, bfs, chipW) {
+  return Math.min(bfs, Math.floor((chipW - 14) / (label.length * .62)));
+}
+// Pin-1 dot: ONE size rule for every package and BOTH views
+// (chart + footprint): diameter = 13.3% of the body's shorter
+// side, clamped [0.5, 1.5] mm. The centre sits 2.4 radii in from
+// the two edges of pin 1's corner (PIN1_DOT_INSET).
+export const pin1DotDiaMm = shorterMm => Math.min(1.5, Math.max(0.5, 0.133 * shorterMm));
+// DIP notch: ONE size rule for both views: radius = 10% of the
+// body's across-pins width, clamped [0.45, 0.9] mm.
+export const dipNotchRMm = bodyWidthMm => Math.min(0.9, Math.max(0.45, 0.10 * bodyWidthMm));
+export const PIN1_DOT_INSET = 2.4; // dot-centre distance from each body edge, in dot radii
+// Footprint dimension constants: the one text-clearance knob set
+// for the true-proportion package drawing. A label's ink is
+// dimTextW wide and ~0.71 x the font size tall (DIM_INK_H
+// carries a small margin); two labels sharing a row keep
+// DIM_LABEL_GAP of clear ink between them.
+export const DIM_FS = 60.75, DIM_PAD = 8, DIM_ARROW = 30, DIM_TEXT = 36;
+export const dimTextW = s => String(s).length * DIM_FS * 0.60;
+export const DIM_INK_H = 46, DIM_LABEL_GAP = 12;
+// The footprint box: the exact reserved box for the dimension
+// drawing (per-side reserves from the dimensions actually drawn,
+// label widths included, uniform pad), so preview and chart draw
+// inside the same box and the drawn width always equals the
+// reserved width. bx,by in footprintGroup are box-relative; S is
+// px per mm. At an odd quarter turn (turns) the drawing
+// TRANSPOSES — body W and L swap roles, dimension labels swap
+// with them. The returned bd is the BODY rect footprintGroup
+// itself draws, in box coordinates (a drawn tab side shrinks it
+// by the tab strip), used by callers as the placement reference.
+export function footprintBox(pkg, label, turns = 0) {
+  const _n = s => parseFloat(String(s).match(/[\d.]+/)?.[0] || 0);
+  let bodyW = _n(pkg.body), bodyL = parseFloat(String(pkg.body).match(/[\d.]+/g)?.[1] || bodyW);
+  // Rotation fix D4: at an odd quarter turn (footTurns, computed
+  // by the callers) the drawing TRANSPOSES — body W and L swap
+  // roles, dimension labels swap with them — so the footprint
+  // stays the axis-aligned physical view in the same pose as the
+  // chart. Only quad parts ever pass a nonzero turns.
+  if (turns % 2 === 1) [bodyW, bodyL] = [bodyL, bodyW];
+  if (pkg.img) {
+    // Image area drawing: the body rectangle only (no leads, no
+    // lead dimensions), Length/Width in mm (real board dimensions).
+    // Reserves cover the two dimension labels that ARE drawn
+    // (length on top, width right).
+    const S = 520 / Math.max(bodyL, 1), bw = bodyL * S, bh = bodyW * S;
+    const sideNeed = DIM_ARROW + DIM_TEXT + DIM_FS / 2;
+    const lenLabel = bodyL + " mm";
+    const left = DIM_PAD + Math.max(0, dimTextW(lenLabel) / 2 - bw / 2);
+    const right = DIM_PAD + sideNeed;
+    const top = DIM_PAD + sideNeed, bottom = top;
+    return { S, bw, bh, stub: 0, leadLen: 0, sameSpan: true,
+             left, right, top, bottom,
+             bd: { x: left, y: top, w: bw, h: bh },
+             width: left + bw + right, height: top + bh + bottom };
+  }
+  const span = _n(pkg.span) || bodyW, pitch = _n(pkg.pitch), leadW = _n(pkg.lead);
+  const S = 520 / Math.max(bodyL, 1), bw = bodyL * S, bh = bodyW * S;
+  const leadLen = Math.max(0, (span - bodyW) / 2) * S;
+  // PLCC (own family, Mingjie 2026-12-24: "PLCC requires a separate
+  // family"): J-leads curl under the body, so the top view shows
+  // only the true protrusion past the body edge — no QFP floor.
+  const stub = pkg.type === "PLCC" ? leadLen
+    : pkg.sides === 4 && span <= bodyW + 0.01 ? 6 : Math.max(leadLen, 14); // QFN pad stub; QFP true lead
+  const sameSpan = span <= bodyW + 0.01;
+  const per = Math.max(1, Math.ceil((pkg.pins || 8) / (pkg.sides === 4 ? 4 : 2)));
+  const topN = pkg.lr ? pkg.lr[1] : per, botN = pkg.lr ? pkg.lr[0] : per;
+  const posB = pkg.leadPos?.[0], posT = pkg.leadPos?.[1];
+  const maxPos = Math.max(...(posT || [topN - 1]), ...(posB || [botN - 1]));
+  const grid0 = bw / 2 - maxPos * pitch * S / 2;
+  const leadXb = k => grid0 + (posB ? posB[k] : botN === 1 && topN > 1 ? .5 : k) * pitch * S;
+  const pitchX0 = leadXb(0), pitchX1 = pitchX0 + pitch * S, lastX = leadXb(botN - 1);
+  const collide = botN > 1 && Math.abs(lastX - (pitchX0 + pitchX1) / 2) < 120;
+  const pitchLabel = pitch.toFixed(2).replace(/0$/, "") + " mm";
+  const leadLabel = leadW + " mm", lenLabel = bodyL + " mm";
+  // horizontal extents of every label/arrow, relative to body left (bx)
+  let lo = Math.min(0, bw / 2 - dimTextW(lenLabel) / 2, leadXb(0) - leadW * S / 2);
+  let hi = Math.max(bw, bw / 2 + dimTextW(lenLabel) / 2, lastX + leadW * S / 2);
+  if (botN > 1) {
+    const pl = collide ? pitchX1 - 6 - dimTextW(pitchLabel)
+                       : (pitchX0 + pitchX1) / 2 - dimTextW(pitchLabel) / 2;
+    const pr = collide ? pitchX1 - 6
+                       : (pitchX0 + pitchX1) / 2 + dimTextW(pitchLabel) / 2;
+    lo = Math.min(lo, pl, pitch * S < 34 ? pitchX0 - DIM_ARROW : pitchX0);
+    hi = Math.max(hi, pr, pitch * S < 34 ? pitchX1 + DIM_ARROW : pitchX1);
+  }
+  const ll = collide ? lastX + leadW * S / 2 + 6 : lastX - dimTextW(leadLabel) / 2;
+  const lr2 = collide ? ll + dimTextW(leadLabel) : lastX + dimTextW(leadLabel) / 2;
+  lo = Math.min(lo, ll, leadW * S < 34 ? lastX - leadW * S / 2 - DIM_ARROW : lastX);
+  hi = Math.max(hi, lr2, leadW * S < 34 ? lastX + leadW * S / 2 + DIM_ARROW : lastX);
+  const sideNeed = DIM_ARROW + DIM_TEXT + DIM_FS / 2; // arrow line + text centre + half text
+  // Left reserve is only what is actually drawn left of the body:
+  // span dimension text (span > body), or the left pads of a 4-sided
+  // package. A 2-sided no-lead package (DFN/WSON) draws nothing there,
+  // so its left reserve is just the pad — no stub, no text reserve.
+  // 4-sided leaded (QFP): side leads occupy stub on left/right too,
+  // so side dimension lines/text sit outside the lead tips exactly
+  // like top/bottom (square box for square packages). QFN sameSpan
+  // keeps its 6-unit pad stub reserve.
+  const sideLead = pkg.sides === 4 && !sameSpan ? stub : 0;
+  const leftBase = sameSpan ? (pkg.sides === 4 ? stub : 0) : sideNeed + sideLead;
+  // pitch/lead labels are clamped inward in footprintGroup, so they never
+  // widen the box beyond the base reserves
+  lo = Math.max(lo, -leftBase);
+  hi = Math.min(hi, bw + sideNeed);
+  const left = DIM_PAD + Math.max(leftBase, -lo);
+  const right = DIM_PAD + Math.max(sideNeed + sideLead, hi - bw);
+  // One-sided protrusion + tab side (generic, data-driven; mirrored
+  // in footprintGroup — one geometry source): a side with no pins
+  // gets no lead row, and a side whose single pin is a tab (tabW +
+  // tabL in the data — a TO-220's thermal tab, package drawing,
+  // not a numbered pin) draws the tab inside the body extent, not
+  // a stub.
+  // Either way that side's stub is 0 and the populated side carries
+  // the whole protrusion (span − body), so the drawn incl.-leads
+  // extent is the true one-sided total (a TO-220's tab-to-tip).
+  // SOT-223's tab carries no tabL: its wide-stub path is untouched.
+  // Two-sided and 4-sided packages keep stubT === stubB === stub.
+  const tabSideFB = pkg.tabW && pkg.tabL && pkg.sides !== 4
+    ? (topN === 1 ? "top" : botN === 1 ? "bottom" : null) : null;
+  let stubT = stub, stubB = stub;
+  const zeroT = topN === 0 || tabSideFB === "top",
+        zeroB = botN === 0 || tabSideFB === "bottom";
+  if (pkg.sides !== 4 && zeroT !== zeroB) {
+    const full = Math.max(0, span - bodyW) * S;
+    stubT = zeroT ? 0 : Math.max(full, 14);
+    stubB = zeroB ? 0 : Math.max(full, 14);
+  }
+  const top = DIM_PAD + stubT + sideNeed, bottom = DIM_PAD + stubB + sideNeed;
+  // The BODY rect footprintGroup itself draws, in box
+  // coordinates — the full body rect, except a drawn tab side
+  // (mirroring footprintGroup's tabSide test, DIP labels excluded)
+  // where the black rect is the body minus the tab strip. Callers
+  // use it as the footprint's placement reference (body centre).
+  const tabDrawn = tabSideFB && !/^DIP/i.test(label) ? tabSideFB : null;
+  const tabPxB = tabDrawn ? pkg.tabL * S : 0;
+  const bd = { x: left, y: top + (tabDrawn === "top" ? tabPxB : 0), w: bw,
+               h: bh - tabPxB };
+  return { S, bw, bh, stub, stubT, stubB, leadLen, sameSpan, left, right, top, bottom,
+           bd, width: left + bw + right, height: top + bh + bottom };
+}
 export function solveEPElement(pkg, state) {
   const pin = epPinOf(pkg, state);
   return pin ? { kind: "ep", n: 0, pin } : null;
