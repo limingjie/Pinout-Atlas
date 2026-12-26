@@ -513,10 +513,19 @@ function displayPins() {
 // offset elements, or legacy gap data), by number when it
 // doesn't. The header toggle stores an explicit viewer
 // override (localStorage pinSort) that wins over the class
-// default, exactly as the toggle always promised.
+// default on Custom parts. On a CATALOGUE part the stored
+// override no longer follows the viewer across loads
+// (Bug Bundle 1, B5 — Mingjie 2026-12-26: predefined opens
+// by number, by-sides is opt-in): loading one asserts the
+// by-number default, and only a toggle made during THIS
+// part's session (pinSortSession, reset by load()) switches
+// it — the stored value is untouched by the assertion and
+// keeps applying to Custom parts as before.
 let pinSort = null;
 if (storeGet("pinSort") === "number") pinSort = "number";
 if (storeGet("pinSort") === "lr") pinSort = "lr";
+let pinSortSession = null;
+export const resetPinSortSession = () => { pinSortSession = null; };
 const partHasOffsets = () => {
   // P7: offsets are sequence elements only — the legacy gap
   // carriers (pin.gap / gapSet / gapList, state.gapEnd) are
@@ -527,8 +536,14 @@ const partHasOffsets = () => {
       el && typeof el === "object" && "offset" in el)));
 };
 const defaultByNumber = () => state.pkg !== "Custom" || !partHasOffsets();
-const pinSortSorted = () =>
-  (pinSort ?? (defaultByNumber() ? "number" : "lr")) === "number";
+const pinSortSorted = () => {
+  // B5: a catalogue part asserts by-number on load; the
+  // stored override applies only through a toggle made
+  // during this part's own session.
+  if (isCataloguePart())
+    return pinSortSession ? pinSortSession === "number" : true;
+  return (pinSort ?? (defaultByNumber() ? "number" : "lr")) === "number";
+};
 // Side-group folding (2026-12-24, Mingjie: "Make each side
 // expandable"): every named side group collapses from a chevron
 // on its header; the header stays put with its controls live
@@ -1165,6 +1180,7 @@ function removePin(pin) {
 }
 export function buildPins() {
   pruneEmptyPin0(); // empty Pin 0 + EP off: row hidden/pruned
+  syncPinSortBtn(); // B5: the face marks the order THIS list renders in — keep it synced on every build, loads included
   const wrap = $("pinBuilder"); wrap.innerHTML = "";
   // Number order (pinSort): every grip in the list is hidden by
   // one CSS rule keyed off this class — a sort is not a sequence,
@@ -2010,6 +2026,7 @@ export function syncPinSortBtn() {
 $("pinSortBtn").addEventListener("click", e => {
   e.preventDefault(); // a header control, not the section toggle
   pinSort = pinSortSorted() ? "lr" : "number";
+  pinSortSession = pinSort; // B5: the toggle speaks for this part's session
   storeSet("pinSort", pinSort);
   syncPinSortBtn();
   buildPins();

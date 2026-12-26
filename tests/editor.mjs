@@ -3587,3 +3587,64 @@ await test("format rollout C4 + shared colour control: zones carry paints — pr
   assert.deepEqual([file.style.leadColor, file.style.pkgColor, file.style.markingColor],
     ["#123abc", "#0a5c2e", "#fed321"], "custom hex paints reach the downloaded JSON unchanged");
 });
+
+await test("bug bundle 1: B5 predefined load asserts by-number; B4 session mirror; B2 phone chart cap; B3 lead basis", () => {
+  const appJs = fs.readFileSync(new URL("../js/app.js", import.meta.url), "utf8");
+  const pinsJs = fs.readFileSync(new URL("../js/editor/pins.js", import.meta.url), "utf8");
+  const filesJs = fs.readFileSync(new URL("../js/editor/files.js", import.meta.url), "utf8");
+  const css = fs.readFileSync(new URL("../css/style.css", import.meta.url), "utf8");
+  // B5: the catalogue branch of pinSortSorted asserts by-number
+  // unless this part's own session toggled; load() resets the
+  // session; the toggle records it. The stored localStorage
+  // override keeps governing Custom parts only.
+  assert(pinsJs.includes("if (isCataloguePart())") &&
+    pinsJs.includes("return pinSortSession ? pinSortSession === \"number\" : true;"),
+    "B5: catalogue parts assert by-number on load, session toggle excepted");
+  assert(pinsJs.includes("export const resetPinSortSession = () => { pinSortSession = null; };") &&
+    pinsJs.includes("pinSortSession = pinSort;"),
+    "B5: the session choice is reset by load and set by the toggle");
+  assert(appJs.includes("resetPinSortSession(); // B5:"),
+    "B5: load() resets the pin-sort session");
+  assert(pinsJs.includes("syncPinSortBtn(); // B5: the face marks the order"),
+    "B5: buildPins syncs the toggle face with the order the list renders");
+  // B4: updateShareLink mirrors the open state into
+  // sessionStorage on every refresh; startup reads the mirror
+  // and restores it (no-hash branch) before the LM358 landing,
+  // while a present hash still decodes through its own branch.
+  assert(filesJs.includes('storeSet("sessionStateV1", JSON.stringify({ version: 1, frag, state, view }), true);'),
+    "B4: the link refresh writes the session mirror");
+  assert(appJs.includes('storeGet("sessionStateV1", true)') &&
+    appJs.includes("if (!hashFrag && session?.state && session.frag !== draft?.frag) {"),
+    "B4: startup restores the session mirror when the URL has no hash");
+  assert(appJs.indexOf("session?.state && session.frag") <
+    appJs.indexOf('const lm358 = (await libraryReady)'),
+    "B4: the session restore runs before the fresh-landing fallback");
+  // B2: inside the phone-portrait query the chart SVG is capped
+  // by a vh length, so the 56vh wrap cap binds the SVG itself
+  // instead of letting a tall chart overflow over the editor
+  // (percentage heights do not resolve through the clamped
+  // flex wrap — measured). Scoped to the query: desktop CSS
+  // is untouched.
+  const pq = css.indexOf("@media(max-width:600px) and (orientation:portrait)");
+  assert(pq > 0 && css.indexOf('body:not(.readOnly) #chart svg{max-height:calc(56vh - 56px)}', pq) > pq,
+    "B2: the portrait phone query caps the chart SVG by a vh length");
+  // B3 basis: an IMG part's chart and preview are byte-identical
+  // across lead colours (the renderer paints no lead-coloured
+  // element for image packages — the Lead zone's IMG gate is
+  // consistent), while a plain SOIC part's chart DOES follow
+  // leadColor (the control's value is the render's value).
+  for (const name of ["ESP32-WROOM-32", "Raspberry Pi Pico"]) {
+    const base = canonicalizeState(structuredClone(byPart(name)));
+    const recoloured = canonicalizeState(structuredClone(
+      { ...byPart(name), style: { ...(byPart(name).style || {}), leadColor: "#12ab34" } }));
+    assert.equal(renderSVG(recoloured, { view: "full" }), renderSVG(base, { view: "full" }),
+      `B3: ${name} chart ignores leadColor (IMG)`);
+    assert.equal(renderPackagePreview(recoloured), renderPackagePreview(base),
+      `B3: ${name} preview ignores leadColor (IMG)`);
+  }
+  const lm = canonicalizeState(structuredClone(byPart("LM358")));
+  const lmGold = canonicalizeState(structuredClone(
+    { ...byPart("LM358"), style: { ...(byPart("LM358").style || {}), leadColor: "#d4a017" } }));
+  assert.notEqual(renderSVG(lmGold, { view: "full" }), renderSVG(lm, { view: "full" }),
+    "B3: LM358 chart follows leadColor");
+});

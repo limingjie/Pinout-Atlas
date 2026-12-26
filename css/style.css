@@ -1540,12 +1540,30 @@ html[data-theme="dark"] #tip{background:#0d1117;border:1px solid #30363d}
    measured at 320-390px widths), it only guards tall charts.
    The panel keeps the grid's 4px rhythm as a top margin.
    Read-Only keeps its own layout (guarded out): there is no
-   editor to scroll past there. */
+   editor to scroll past there.
+   Bug Bundle 1, B2 (2026-12-26): the cap bound the WRAP but
+   not the chart — the <=1020 rule's #chart svg{height:auto}
+   sizes the SVG from its width, so a tall chart (a 40-pin
+   header turned to 0 degrees) rendered 505px inside the
+   473px cap and the overflow painted over the panel under
+   the sticky wrap's stacking, putting the editor's first
+   steps beyond reach at any scroll position (measured:
+   elementFromPoint over the first step hits the chart SVG
+   even at maximum scroll). The svg rule below caps the SVG
+   itself in this query only. The cap is a vh length, not a
+   percentage: percentage heights do not resolve through the
+   clamped flex wrap (measured — height:100% inline leaves
+   the SVG at 505px), while a vh length always binds. 56px
+   is the wrap's own chrome inside the 56vh: #chart's 24px
+   of vertical padding, a status line (~26px) and slack —
+   so the SVG can never outgrow its wrap, status showing or
+   not, and the editor scrolls in the clear strip below. */
 @media(max-width:600px) and (orientation:portrait){
   html:not([data-read-only="1"]) body:not(.readOnly) main{flex:none;display:block}
   html:not([data-read-only="1"]) body:not(.readOnly) #panel{margin-top:4px}
   html:not([data-read-only="1"]) body:not(.readOnly) #chartWrap{
     position:sticky;top:6px;z-index:30;background:var(--bg);max-height:56vh}
+  html:not([data-read-only="1"]) body:not(.readOnly) #chart svg{max-height:calc(56vh - 56px)}
 }
 
 /* (3) Landscape phone: side by side again. The <=1020 stack is

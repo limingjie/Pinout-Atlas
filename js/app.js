@@ -7,7 +7,7 @@ import { pkgOf, renderPackagePreview, renderSVG } from "./render.js";
 import { brandGroup, brandStackH, brandStackW, brandStackedGroup, brandWidth } from "./brand.js";
 import { closePopup, popupEl, positionPopup, showConfirm, showPopup } from "./editor/popups.js";
 import { makeColorControl } from "./editor/colorctl.js";
-import { buildPins, caret, setCaret, sortGroupsFixed, syncPinSortBtn } from "./editor/pins.js";
+import { buildPins, caret, resetPinSortSession, setCaret, sortGroupsFixed, syncPinSortBtn } from "./editor/pins.js";
 import { buildSets, openCleanupConfirm, openLibraryPopup, setSelectedSet, syncCleanupBtn } from "./editor/sets.js";
 import { classifyPkg, designJson, examplesBtn, fetchLibraryPart, fillMidSel, fillPkgVariants, growMarking, initPackageFields, libraryJsons, libraryReady, pkgBranch, syncCustomPkg, syncHeaderCfg } from "./editor/package.js";
 import { initImageFields, svgNaturalDims, syncImageCfg, syncImgFields } from "./editor/image.js";
@@ -848,6 +848,7 @@ function buildEditor() {
 export function load(newState) {
   history = []; caretHistory = []; historyIdx = -1; lastSnapAt = 0; // audit B2: caretHistory resets with history
   draftEdited = false; // audit #3: a loaded state is not the user's draft until they edit it
+  resetPinSortSession(); // B5: a fresh load re-asserts the Pins order class default
   state = canonicalizeState(structuredClone(newState));
   prevPkg = state.pkg;
   view = state.view || "full";
@@ -1081,6 +1082,15 @@ window.addEventListener("hashchange", async () => {
     try { draft.state = canonicalizeState(draft.state); }
     catch (e) { draftError = e; draft = null; }
   }
+  // B4: the session mirror of the last open part (written by
+  // updateShareLink in files.js). A damaged mirror is ignored
+  // silently — it is a safety net, never the only copy.
+  let session = null;
+  try { session = JSON.parse(storeGet("sessionStateV1", true)); } catch {}
+  if (session?.state) {
+    try { session.state = canonicalizeState(session.state); }
+    catch { session = null; }
+  }
   const hashFrag = location.hash.replace(/^#/, "");
   // The draft wins only when the URL names the draft itself (no hash,
   // or the hash the draft was saved under): a refresh then restores
@@ -1097,6 +1107,18 @@ window.addEventListener("hashchange", async () => {
       await Promise.all(Object.values(CP_REFERENCE)
         .map(id => ensurePackage(id).catch(() => {})));
   };
+  // B4: no hash of the URL's own and the session mirror names
+  // a DIFFERENT part than the draft — the mirror is the part
+  // this tab last had open (loaded after the draft was saved,
+  // or never edited into a draft at all), so it is the
+  // current part a refresh must restore. The draft itself is
+  // left stored, untouched: a fresh tab (empty session) still
+  // lands on it below. A mirror naming the draft's own frag
+  // is the same work — the draft branch handles it, fresher.
+  if (!hashFrag && session?.state && session.frag !== draft?.frag) {
+    await ensureForState(session.state);
+    load({ ...session.state, view: session.view || session.state.view }); return;
+  }
   if (draft?.state && (!hashFrag || hashFrag === draft.frag)) {
     await ensureForState(draft.state);
     load({ ...draft.state, view: draft.view || draft.state.view }); return;
