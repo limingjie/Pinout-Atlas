@@ -18,7 +18,7 @@
     "TO-92 PNP EBC"
   ],
   "logo": "",
-  "spec": "Members: 2N3906 / BC327 / MPSA56 / 2N5401 / MPSA92 / MPSA63 / MPSA64\nGeneral-purpose PNP transistors\n30-300V / 200mA-1.2A\nMPSA63 / MPSA64 are Darlington transistors",
+  "spec": "Members: 2N3906 / MPSA56 / 2N5401 / S9012 / S9015 / MPSA92 / MPSA63 / MPSA64\nGeneral-purpose PNP transistors\n20-300V / 100mA-600mA\nMPSA63 / MPSA64 are Darlington transistors\n2N5401 only — 2N5401-C is E-C-B, not covered",
   "view": "full",
   "ep": false,
   "display": {

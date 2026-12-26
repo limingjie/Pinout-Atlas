@@ -18,7 +18,7 @@
     "TO-92 NPN EBC"
   ],
   "logo": "",
-  "spec": "Members: 2N3904 / PN2222A / MPS2222A / BC337 / 2N5551 / SS8050 / MPSA42 / MPSA13 / MPSA14\nGeneral-purpose NPN transistors\n25-300V / IC 200mA-1.5A\nMPSA13 / MPSA14 are Darlington transistors\nPN2222A only — P2N2222A is C-B-E, not covered\nSS8050 only — SS8050S is E-C-B, not covered",
+  "spec": "Members: 2N3904 / PN2222A / MPS2222A / 2N5551 / SS8050 / S9013 / S9014 / MPSA42 / MPSA13 / MPSA14\nGeneral-purpose NPN transistors\n20-300V / IC 100mA-1.5A\nMPSA13 / MPSA14 are Darlington transistors\nPN2222A only — P2N2222A is C-B-E, not covered\nSS8050 only — SS8050S is E-C-B, not covered",
   "view": "full",
   "ep": false,
   "display": {

@@ -18,7 +18,7 @@
     "SOT-23 NPN BEC"
   ],
   "logo": "",
-  "spec": "Members: MMBT3904 / BC847 / MMBT2222A / BC817 / MMBT5551\nGeneral-purpose NPN transistors\nVCEO 40-160V / IC 100-600mA",
+  "spec": "Members: MMBT3904 / BC847 / MMBT2222A / BC817 / MMBT5551\nGeneral-purpose NPN transistors\nVCEO 40-160V / IC 100-600mA\nBC817 per Nexperia — other makers may differ",
   "view": "full",
   "ep": false,
   "display": {

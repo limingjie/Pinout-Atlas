@@ -18,7 +18,7 @@
     "SOT-23 NMOS GSD"
   ],
   "logo": "",
-  "spec": "Members: 2N7002 / BSS138 / AO3400 / SI2302 / IRLML2402\nN-channel MOSFETs\nVDS 20-60V / ID 115mA-5.8A",
+  "spec": "Members: 2N7002 / BSS138 / AO3400 / SI2302 / SI2300 / IRLML2402\nN-channel MOSFETs\nVDS 20-60V / ID 115mA-5.8A",
   "view": "full",
   "ep": false,
   "display": {
