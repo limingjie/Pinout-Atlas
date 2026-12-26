@@ -3,9 +3,14 @@ import { createHash } from "node:crypto";
 // One of the per-area suites imported by tests/run.mjs
 // (repo-structure Phase 3: tests moved verbatim from the
 // single-file suite, in their original relative order).
-import { assert, fs, PACKAGES, DEFAULT_SETS, DEFAULT_SET_COLORS, fallbackSet, blankPart, epOf, pkgById, CP_FAMILY, CP_REFERENCE, takeByNumber, canonicalizeState, jsonV1Text, parseJsonV1, renderSVG, renderPackagePreview, footprintBox, collectEntries, pack, unpack, encodeState, decodeState, GENERIC_EXAMPLE, LIBRARY_INDEX, CATALOGUE, editorSource, test } from "./harness.mjs";
+import { assert, fs, PACKAGES, PLACEHOLDER_PACKAGE, PKG_INDEX, allPackages, hasPackage, DEFAULT_SETS, DEFAULT_SET_COLORS, fallbackSet, blankPart, epOf, pkgById, CP_FAMILY, CP_REFERENCE, takeByNumber, canonicalizeState, jsonV1Text, parseJsonV1, renderSVG, renderPackagePreview, footprintBox, collectEntries, pack, unpack, encodeState, decodeState, GENERIC_EXAMPLE, LIBRARY_INDEX, CATALOGUE, editorSource, test } from "./harness.mjs";
 
-await test("library index matches files, sorted, part/pkg/meta agree", () => {
+await test("P7: the inline placeholder package equals packages/SOP-16.json verbatim", () => {
+  const file = JSON.parse(fs.readFileSync(new URL("../packages/SOP-16.json", import.meta.url), "utf8"));
+  assert.deepEqual(PLACEHOLDER_PACKAGE, file);
+});
+
+test("library index matches files, sorted, part/pkg/meta agree", () => {
   const files = [];
   (function walk(d, rel) { for (const e of fs.readdirSync(d, { withFileTypes: true })) {
     const r = rel ? rel + "/" + e.name : e.name;
@@ -82,7 +87,34 @@ await test("library states identical to the pre-rollout states (format rollout f
   // gap mm 1.43 on pins 1 and 16, credit spec line and
   // meta.source/meta.license per the image-credit convention);
   // only the NodeMCU entry was re-hashed from its corrected
-  // state; every other entry is untouched.
+  // state; every other entry is untouched. Regenerated again,
+  // deliberately, for the silkRot amendment (Mingjie
+  // 2026-12-26): the 24 Custom IMG/HDR library parts whose
+  // pkgCustom now DECLARES its marking direction
+  // (pkgCustom.silkRot: 90 — the value the retired per-family
+  // code fallback used to supply) were re-hashed from their
+  // new states; their canonical style.silkRot is 90 before
+  // and after, so the change is representation only; every
+  // other entry is untouched.
+  // Regenerated again, deliberately, for the package `orient`
+  // amendment (Mingjie 2026-12-26): the 9 Custom parts that stored
+  // a part-level "orient": 0 (the 8 USB connector files plus BBC
+  // micro:bit) now declare it as their package's default
+  // (pkgCustom.orient: 0) and the part field is dropped; their
+  // canonical states resolve step 0 before and after —
+  // representation only; every other entry is untouched.
+  // Regenerated again, deliberately, for Function 7 P6 (Run 4,
+  // Mingjie's fix-first decision 2026-12-26): the 21 Custom
+  // library parts migrated to the filled-sequence definition —
+  // pkgCustom.sides carries each side's sequence (the per-pin
+  // {"gap": ...} trailers are gone; their totals live in the
+  // sequences' offset elements), and the stored sidePins4 is
+  // dropped (canonicalize derives the identical assignment from
+  // the sequences). Only those 21 entries were re-hashed, from
+  // their migrated states; the golden sweep proves their
+  // renders unchanged beyond the named stored-precision /
+  // float-order / pin-0-seating classes; every other entry is
+  // untouched.
   const hashes = JSON.parse(fs.readFileSync(
     new URL("./fixtures/pre-rollout-state-hashes.json", import.meta.url), "utf8"));
   const stable = v => JSON.stringify(v, (k, val) =>
@@ -94,6 +126,54 @@ await test("library states identical to the pre-rollout states (format rollout f
     const h = createHash("sha256").update(stable(parseJsonV1(text))).digest("hex");
     assert.equal(h, hashes[c.url], c.url + " canonical state unchanged by the format rollout");
   }
+});
+
+await test("library Custom parts: pkgCustom.sides fill their axes and keep every centre inside the body (Q7, Function 7 P6)", () => {
+  // The Q7 gate for the Custom-package form of the filled
+  // sequences: every library part that carries pkgCustom.sides
+  // must fill each side's axis (an omitted interior offset reads
+  // as exactly one pitch, §2.2), keep every pin centre inside
+  // the body range (Q10), and seat pin 0 at side A's centre
+  // when it carries one (Q5). Canonicalize already enforces the
+  // grammar and the one-side-per-pin rule; this test enforces
+  // the geometry, the same properties the package-file suite
+  // enforces for catalogue packages.
+  const EPS = 0.0051; // stored 2dp half-up precision (§2.3)
+  let checked = 0;
+  for (const c of LIBRARY_INDEX) {
+    const text = fs.readFileSync(new URL("../" + c.url, import.meta.url), "utf8");
+    const st = parseJsonV1(text);
+    const pc = st.pkgCustom;
+    if (!pc?.sides) continue;
+    checked++;
+    const axisOf = k => (k === "A" || k === "C") ? pc.bodyL : pc.bodyW;
+    for (const k of ["A", "B", "C", "D"]) {
+      const seq = pc.sides[k], axis = axisOf(k);
+      if (!seq.some(el => typeof el === "number" || "pin" in el)) continue; // a pin-less side fills vacuously
+      let ref = 0, pending = null;
+      const centres = [];
+      for (const el of seq) {
+        if (typeof el === "number" || "pin" in el) {
+          const centre = ref + (pending ?? pc.pitch);
+          centres.push([typeof el === "number" ? el : el.pin, centre]);
+          ref = centre; pending = null;
+        } else pending = el.offset;
+      }
+      const filled = ref + (pending ?? pc.pitch);
+      assert(Math.abs(filled - axis) <= EPS,
+        `${c.part} side ${k}: fills its axis (Σ ${filled.toFixed(3)} vs ${axis})`);
+      for (const [n, centre] of centres) {
+        assert(centre >= -EPS && centre <= axis + EPS,
+          `${c.part} side ${k}: pin ${n} centre ${centre.toFixed(2)} inside the body`);
+        if (n === 0) {
+          assert.equal(k, "A", `${c.part}: pin 0 rides in side A`);
+          assert(Math.abs(centre - axis / 2) <= 0.01,
+            `${c.part}: pin 0 centred in side A (${centre.toFixed(2)} vs ${(axis / 2).toFixed(2)})`);
+        }
+      }
+    }
+  }
+  assert.equal(checked, 21, "the 21 migrated Custom parts carry pkgCustom.sides");
 });
 
 await test("blankPart SOP-16: + New blank start (no sample content)", () => {
@@ -675,4 +755,103 @@ await test("bundle: LQFP/TQFP, custom defaults (Auto removed), SEO library layer
   for (const u of lib) { const s = parseJsonV1(fs.readFileSync(u,"utf8"));
     assert(["Verified","Community"].includes(s.meta.layer), "layer");
     assert(["CC0-1.0","CC BY-SA 4.0 (photo)"].includes(s.meta.license), "CC0 data / CC photo"); }
+});
+
+/* Function 7 Q7: fill + schema validation for the package FILES.
+   Runs inside the suite, so check.sh fails on a non-filling or
+   schema-invalid package (PLAN-REVISED §1.9). The structural checks
+   mirror docs/package-v1.schema.json; the fill checks are the ones a
+   schema cannot state: per populated side, Σ offsets (an omitted
+   interior offset reads as exactly one pitch) = the side's length
+   within 0.005 mm at stored precision; every pin centre inside its
+   side; pin numbers unique with count == pins; pin 0 at most once,
+   in side A, centred; no negative offsets. */
+await test("package files: schema shape + fill + inside-body (Q7)", () => {
+  const idx = JSON.parse(fs.readFileSync(new URL("../packages/index.json", import.meta.url), "utf8"));
+  assert.equal(idx.length, 107, "107 packages in the index");
+  assert.deepEqual(idx.map(e => e.id), PACKAGES.map(p => p.id),
+    "index order = the catalogue order (append-only)");
+  const mmOf = s => { const m = String(s).match(/[\d.]+/); return m ? +m[0] : NaN; };
+  for (const e of idx) {
+    const f = JSON.parse(fs.readFileSync(new URL("../" + e.url, import.meta.url), "utf8"));
+    assert.equal(f.id, e.id, e.id + " file id matches index + filename");
+    assert.equal(f.type, e.type, e.id + " type");
+    assert.equal(f.pins, e.pins, e.id + " pins");
+    for (const k of ["aliases", "body", "span", "pitch", "lead"])
+      assert(f[k] !== undefined, `${e.id}: required field ${k}`);
+    // silkRot (amendment, 2026-12-26): the schema's enum field.
+    // The generator rule: every non-DIP package declares its
+    // effective marking direction explicitly (90); DIP packages
+    // OMIT the field (omission = the default 0). No other value
+    // ships in the catalogue — an exception is a deliberate
+    // data edit to one file, which this assertion then flags
+    // for a matching test update.
+    if (f.type === "DIP")
+      assert(!("silkRot" in f), `${e.id}: DIP packages omit silkRot (= 0)`);
+    else {
+      assert([0, 90, 180, 270].includes(f.silkRot), `${e.id}: silkRot in the schema enum`);
+      assert.equal(f.silkRot, 90, `${e.id}: non-DIP packages declare silkRot 90`);
+    }
+    // orient (amendment 2, 2026-12-26): optional STEP INDEX,
+    // range-checked against the package's side structure (Q7) —
+    // 0-3 two-sided, 0-7 four-sided. Absent = class default.
+    if ("orient" in f) {
+      assert(Number.isInteger(f.orient), `${e.id}: orient is an integer step`);
+      assert(f.orient >= 0 && f.orient <= (e.sides === 4 ? 7 : 3),
+        `${e.id}: orient in range for its side structure`);
+    }
+    assert(Array.isArray(f.aliases), e.id + " aliases is an array");
+    const dims = f.body.match(/([\d.]+)\s*×\s*([\d.]+)/);
+    assert(dims, e.id + " body is a W × L measure");
+    const [W, L] = [+dims[1], +dims[2]], pitch = mmOf(f.pitch);
+    const sideLen = { A: L, C: L, B: W, D: W }; // §1.2: A/C along L, B/D along W
+    assert.deepEqual(Object.keys(f.sides).sort(), ["A", "B", "C", "D"], e.id + " ABCD sides");
+    const seen = new Map(); let pin0 = null;
+    for (const s of ["A", "B", "C", "D"]) {
+      const seq = f.sides[s]; assert(Array.isArray(seq), `${e.id}/${s} sequence is an array`);
+      let acc = 0; const centres = [];
+      seq.forEach((el, i) => {
+        if (el && typeof el === "object" && "offset" in el) {
+          assert.deepEqual(Object.keys(el), ["offset"], `${e.id}/${s} offset element shape`);
+          assert(typeof el.offset === "number" && el.offset >= 0, `${e.id}/${s} offset >= 0`);
+          acc += el.offset; return;
+        }
+        const n = typeof el === "number" ? el : el?.pin;
+        assert(Number.isInteger(n) && n >= 0, `${e.id}/${s} pin element is a pin number or {pin,rows}`);
+        if (el && typeof el === "object") assert(Number.isInteger(el.rows) && el.rows >= 1, `${e.id}/${s} rows >= 1`);
+        const prev = seq[i - 1];
+        if (i > 0 && (typeof prev === "number" || (prev && "pin" in prev))) acc += pitch; // omitted interior = pitch
+        centres.push([n, acc]); seen.set(n, (seen.get(n) || 0) + 1);
+        if (n === 0) pin0 = { side: s, centre: acc };
+      });
+      if (!centres.length) continue;
+      assert(Math.abs(acc - sideLen[s]) <= 0.0051,
+        `${e.id}/${s} fills: Σ offsets ${acc.toFixed(4)} vs side length ${sideLen[s]}`);
+      for (const [n, c] of centres)
+        assert(c >= 0 && c <= sideLen[s], `${e.id}/${s} pin ${n} centre ${c} inside body`);
+    }
+    const numbered = [...seen.keys()].filter(n => n !== 0);
+    assert.equal(numbered.length, f.pins, `${e.id}: sequence carries exactly pins numbered pins`);
+    for (const [n, c] of seen) assert.equal(c, 1, `${e.id}: pin ${n} appears exactly once`);
+    if (f.ep) {
+      assert(pin0 && pin0.side === "A", `${e.id}: EP package carries pin 0 in side A (Q5)`);
+      // Stored offsets are rounded to 0.01 mm (§2.3), so the stored
+      // pin-0 centre can sit up to one rounding step off the exact
+      // midpoint (SOP-8: 2.51 vs 2.50); P1's solver-space check was exact.
+      assert(Math.abs(pin0.centre - L / 2) <= 0.0101, `${e.id}: pin 0 centred in side A`);
+    } else assert(!pin0, `${e.id}: no pin 0 without an EP`);
+  }
+});
+
+await test("package registry serves the files as source of truth (P2)", () => {
+  assert.equal(allPackages().length, 107, "registry holds all 107 packages");
+  for (const p of PACKAGES) {
+    const r = pkgById(p.id);
+    assert(r.sidesABCD, p.id + " registry entry carries sidesABCD");
+    for (const k of Object.keys(p))
+      assert.deepEqual(r[k], p[k], `${p.id}: registry field ${k} matches the file-derived value`);
+  }
+  assert(hasPackage("SOT-23-3") && !hasPackage("NOPE-1"), "hasPackage");
+  assert.deepEqual(pkgById("SOT-23-3").sidesABCD.A,
+    [{ offset: 0.5 }, 1, { offset: 1.9 }, 2, { offset: 0.5 }], "SOT-23-3 side A per PLAN §2.2");
 });

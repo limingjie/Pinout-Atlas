@@ -1,0 +1,36 @@
+{
+ "id": "DIP-6",
+ "type": "DIP",
+ "aliases": [],
+ "pins": 6,
+ "sides": {
+  "A": [
+   {
+    "offset": 1.26
+   },
+   1,
+   2,
+   3,
+   {
+    "offset": 1.26
+   }
+  ],
+  "B": [],
+  "C": [
+   {
+    "offset": 1.26
+   },
+   6,
+   5,
+   4,
+   {
+    "offset": 1.26
+   }
+  ],
+  "D": []
+ },
+ "body": "6.35 × 7.6 mm",
+ "span": "7.62 mm rows",
+ "pitch": "2.54 mm",
+ "lead": "0.5 mm"
+}

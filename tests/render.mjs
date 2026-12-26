@@ -4,7 +4,7 @@ import { headerPreset } from "../js/format.js";
 // One of the per-area suites imported by tests/run.mjs
 // (repo-structure Phase 3: tests moved verbatim from the
 // single-file suite, in their original relative order).
-import { assert, fs, PACKAGES, DEFAULT_SETS, DEFAULT_SPACING, blankPart, pkgById, activePins, chartSides, chartBands, physicalBands, rotateSides, twoBandSides, SIDE_KEYS, effGap, gapMM, lineHeightPt, pairPitchPt, gapKFor, pitchMmOf, orientOf, orientDefault, selSidesOf, sideCapability, bodyDimsOf, canonicalizeState, toJsonV1, jsonV1Text, parseJsonV1, fromJsonV1, renderSVG, renderPackagePreview, footprintBox, pkgOf, editorSides, editorBands, esc, slug, pack, unpack, encodeState, decodeState, THEMES, themeSetColor, contrast, GENERIC_EXAMPLE, LIBRARY_INDEX, CATALOGUE, byPart, EDITOR_FILES, editorSource, test, blocks } from "./harness.mjs";
+import { assert, fs, PACKAGES, DEFAULT_SETS, DEFAULT_SPACING, blankPart, pkgById, activePins, chartSides, chartBands, physicalBands, rotateSides, twoBandSides, SIDE_KEYS, lineHeightPt, pairPitchPt, gapKFor, pitchMmOf, orientOf, orientDefault, selSidesOf, sideCapability, bodyDimsOf, solveSideSequences, turnBands, canonicalizeState, toJsonV1, jsonV1Text, parseJsonV1, fromJsonV1, renderSVG, renderPackagePreview, footprintBox, pkgOf, editorSides, editorBands, esc, slug, pack, unpack, encodeState, decodeState, THEMES, themeSetColor, contrast, GENERIC_EXAMPLE, LIBRARY_INDEX, CATALOGUE, byPart, EDITOR_FILES, editorSource, test, blocks } from "./harness.mjs";
 
 await test("library parts + generic example canonicalize and render both views", () => {
   for (const part of [...CATALOGUE, GENERIC_EXAMPLE]) {
@@ -117,7 +117,10 @@ await test("2026-12-22 defaults: Title/Block/Spec bold, silk normal, blocks 150x
   assert(!svg.replace(/<g data-brand="1"[\s\S]*?<\/g>/, "").includes('font-weight="600"'),
     "no 600 block weight (chart brand mark excepted)");
   assert(/rotate\(90 [^)]*\)"><text[^>]*font-weight="400"/.test(svg), "silkscreen normal by default");
-  const silkBold = structuredClone(s); silkBold.style = { bold:{ silk:true } };
+  // (silkRot amendment: the style replacement below carries
+  // the resolved 90 explicitly — solveSilkMetrics' bare
+  // fallback is 0 now that canonicalize owns the resolution.)
+  const silkBold = structuredClone(s); silkBold.style = { bold:{ silk:true }, silkRot: 90 };
   assert(/rotate\(90 [^)]*\)"><text[^>]*font-weight="700"/.test(renderSVG(silkBold)), "explicit silk bold renders bold");
   const silkBack = await decodeState(await encodeState(silkBold));
   assert.equal(silkBack.style.bold.silk, true, "explicit silk bold survives link");
@@ -407,17 +410,20 @@ await test("No Remapping badge removed; GND pad is Pin 0 (bottom-band overlay at
     assert(!svg.includes(">*</text>"), view + ": no * pin number");
     assert(svg.includes(">0</text>"), view + ": pin 0 labelled 0");
     // Default (square, all four sides since Mingjie's ruling):
-    // the bottom band carries pins 1-7, so the bottom-band rule
-    // (Mingjie 2026-12-24) puts Pin 0 IN that band as its first
-    // entry — the fallback strip below the band no longer runs.
-    // (The centred fallback is pinned in the EP test via an
-    // explicit {L,R} selection on an image part.)
+    // side A lands on the chart bottom, so Pin 0 seats IN that
+    // band at its sequence position (RE-PIN, P3d + Q5 amendment,
+    // Function 7 Run 3 — the 2026-12-24 "first entry" rule is
+    // superseded): the SOP-8 side-A sequence runs 1,2,3,4 with
+    // pin 0 centred mid-sequence, and CH592F's is the same
+    // shape, so the band reads 1,2,3,4,0,5,6,7. The fallback
+    // strip below the band no longer runs. (The centred
+    // fallback is pinned in the EP test via an image part.)
     assert(!svg.includes('data-pin0-band="1"'), view + ": no fallback pin-0 strip at the square default");
     const bGlyphs = [...svg.matchAll(/<g data-band4="B"[^>]*>([\s\S]*?)<\/g>/g)]
       .map(m => m[1]).find(c => c.includes('r="24"'));
     const bNums = [...bGlyphs.matchAll(/<text[^>]*>([^<]*)<\/text>/g)].map(m => m[1]);
-    assert.deepEqual(bNums.slice(0, 2), ["0", "1"],
-      view + ": pin 0 is the bottom band's first entry, left of pin 1");
+    assert.deepEqual(bNums, ["1", "2", "3", "4", "0", "5", "6", "7"],
+      view + ": pin 0 seated at its sequence position in the bottom band");
   }
   // Diamond step (orient 3 = 135°): EP Rule 1 (Mingjie
   // 2026-12-24, EP bundle) — the diamond pose has no bottom
@@ -459,33 +465,39 @@ await test("No Remapping badge removed; GND pad is Pin 0 (bottom-band overlay at
   const circle = svg.match(/data-pin0-circle="1" cx="([\d.]+)" cy="([\d.]+)" r="24"/);
   assert(circle && +circle[1] === +line[1], "circled 0 on the line");
   assert.equal(+line[4], +circle[2], "line ends at the circle centre (Mingjie 2026-12-24 13:07)");
-  assert.equal(+circle[2] - 24 - +line[2], 14, "circle 14 clear of body (centred 38 into the 76 slot)");
-  assert.equal(+band[2] - (+circle[2] + 24), 14, "circle 14 clear of band");
-  assert.equal(+svg.match(/data-pin0-band-top="([\d.]+)"/)[1] - +line[2], 76,
+  // RE-PIN (P3c, Function 7 Run 3): the clearances are still
+  // 14 by construction, but the measures body is fractional at
+  // k = 84/1.27, so the printed (0.1-rounded) values carry the
+  // fraction — tolerance replaces the stack era's exact
+  // integers (the comment on the state above).
+  assert(Math.abs(+circle[2] - 24 - +line[2] - 14) <= 0.5, "circle 14 clear of body (centred 38 into the 76 slot)");
+  assert(Math.abs(+band[2] - (+circle[2] + 24) - 14) <= 0.5, "circle 14 clear of band");
+  assert(Math.abs(+svg.match(/data-pin0-band-top="([\d.]+)"/)[1] - +line[2] - 76) <= 0.5,
     "connector row = the standard 76 number slot (the L/R stubW), GND band = next row");
-  // footer-share squeeze: footprint starts at GND band top, legend
-  // stays centred in a footer grown so its top keeps the layout
-  // margin (footerGap) below the GND band, chart height 1020 (the
-  // EP bundle's 76 connector slot in place of the old 68 row adds
-  // 8; the always-centred clearance ruling, Mingjie 2026-12-24,
-  // replaced the off-centre push to GND bottom + 25 / height 901)
-  assert.equal(+svg.match(/data-foot-y="([\d.]+)"/)[1], +band[2], "squeeze: footY = GND band top");
-  assert.equal(+svg.match(/data-legend-spec-y="([\d.]+)"/)[1], +band[2] + 68 + 50,
-    "legend centred with GND bottom + footerGap clearance when it would collide");
-  assert.equal(+svg.match(/height="([\d.]+)"/)[1], 1020, "squeezed height");
+  // RE-PIN (P3d, Function 7 Run 3): the footer-share squeeze
+  // is deleted with the EP apparatus — the footer takes its
+  // own row again: footY = GND band bottom + footerGap, chart
+  // height 1031 (the measures body is 10.7 taller than the
+  // stack body and the footer row is dedicated again; the
+  // squeeze read footY = band top / height 1020).
+  assert(Math.abs(+svg.match(/data-foot-y="([\d.]+)"/)[1] - (+band[2] + 68 + 50)) <= 1,
+    "footY = GND band bottom + footerGap (squeeze deleted, P3d)");
+  assert(Math.abs(+svg.match(/data-legend-spec-y="([\d.]+)"/)[1] - 746.5) <= 1,
+    "legend position in the dedicated footer (measured)");
+  assert.equal(+svg.match(/height="([\d.]+)"/)[1], 1031, "chart height (measures body, dedicated footer row)");
   // enlarging footerGap past LINE_H pushes footer down 1:1
   const gap = structuredClone(s);
   gap.style = { ...(gap.style || {}), spacing: { ...(gap.style?.spacing || {}), footerGap: 150 } };
-  assert.equal(+renderSVG(gap).match(/data-foot-y="([\d.]+)"/)[1], +band[2] + 82,
-    "footerGap 150: footer 150 below last pin band");
+  assert(Math.abs(+renderSVG(gap).match(/data-foot-y="([\d.]+)"/)[1] - (+band[2] + 68 + 150)) <= 1,
+    "footerGap 150: footer 150 below the GND band bottom");
   // footprint overlapping the band (wide EP + huge footW) falls back
   const wide = structuredClone(s);
   wide.pins = wide.pins.filter(p => p.n !== 0);
   wide.pins.push({ n: 0, rows: [[{ label: "GND", cat: "Ground" }, { label: "AGND", cat: "Ground" },
     { label: "PGND", cat: "Ground" }, { label: "DGND", cat: "Ground" }]] });
   wide.style = { ...(wide.style || {}), footW: 900 };
-  assert.equal(+renderSVG(wide).match(/data-foot-y="([\d.]+)"/)[1], +band[2] + 68 + 50,
-    "overlap: dedicated rows fallback (pinout bottom + footerGap)");
+  assert(Math.abs(+renderSVG(wide).match(/data-foot-y="([\d.]+)"/)[1] - (+band[2] + 68 + 50)) <= 1,
+    "overlap: dedicated rows (pinout bottom + footerGap)");
   const hidden = structuredClone(s); hidden.ep = false;
   assert(!renderSVG(hidden).includes(">0</text>"), "merged EP option off hides Pin 0");
   const noBands = structuredClone(s); noBands.showPinBands = false;
@@ -560,8 +572,12 @@ await test("gap scale: one canonical definition (model.js gapKFor), frozen value
   // former sites import and call it.
   const data = fs.readFileSync(new URL("../js/model.js", import.meta.url), "utf8");
   assert(data.includes("export const gapKFor"), "model.js defines gapKFor");
+  // RE-PINNED (Function 7 P7): format.js no longer imports
+  // gapKFor — the load-time pt->mm conversion it served is
+  // deleted with the gap carriers. The renderer and the editor
+  // still share the one definition.
   for (const [file, spec, name] of [["render.js", "./model.js", "renderer"],
-      ["format.js", "./model.js", "format"], ["editor/pins.js", "../model.js", "editor"]]) {
+      ["editor/pins.js", "../model.js", "editor"]]) {
     const src = fs.readFileSync(new URL("../js/" + file, import.meta.url), "utf8");
     assert(new RegExp(`import \\{[^}]*gapKFor[^}]*\\} from "${spec.replace(/\./g, "\\.")}"`).test(src),
       `${name} imports gapKFor from model.js`);
@@ -590,8 +606,11 @@ await test("gap scale: one canonical definition (model.js gapKFor), frozen value
   if (trailer) trailer.gapSet = { rows: 1, pt: 20 };
   else pin2.push({ gapSet: { rows: 1, pt: 20 } });
   const conv = parseJsonV1(JSON.stringify(obj));
-  assert.equal(conv.pins.find(p => p.n === 2).gapSet.mm, 20 / gapKFor(72, 2.54),
-    "legacy pt gap converts at gapKFor");
+  // RE-PINNED (Function 7 P7): the legacy pt gap is no longer
+  // converted — the carrier is deleted (V1 reset); the trailer
+  // is accepted and the gap dropped, unread.
+  assert.equal(conv.pins.find(p => p.n === 2).gapSet, undefined,
+    "legacy pt gap carrier dropped on load (P7)");
 });
 
 await test("gap sequence turns with the part: pkgGap + user gaps mirror at steps 2/3", async () => {
@@ -639,23 +658,53 @@ await test("gap sequence turns with the part: pkgGap + user gaps mirror at steps
             bottom: { src: m.right.src, rev: !m.right.rev }, left: m.bottom };
     return m;
   };
+  // RE-PIN (P3b/c + A2, Function 7 Run 3): slots are read from
+  // the SOLVER's entries, not accumulated from pin gap data.
+  // A2 deleted the gap-carrying clone pins, and P3b/c deleted
+  // the shared pair FIELD: each side is solved in its own
+  // frame and a reversal mirrors within THAT side's own total
+  // (band.total), not a pair field. A pin's slot is its solved
+  // centre in pitch units less the half-cell the old
+  // accumulation counted from the block start:
+  // slot = centre / PITCH - 0.5. The mirror law is unchanged:
+  // turned slot = frame - home slot - height. For image parts
+  // the frame is the side's mm area axis exactly (band.total);
+  // the old +8/+8 origin constants went with the P3f frame
+  // inset. Bands without solved entries (none in the
+  // catalogue today) fall back to the historic accumulation.
+  // The solved entries behind a chart band, wherever the band
+  // came from: chartBands/twoBandSides bands carry their own;
+  // a classic-pose band (chartBands null, chartSides via
+  // twoBandSides) is the physical band itself or the solver's
+  // turn of it — the same entries the renderer consumes.
+  const entriesFor = (pkg, phys, physSolved, state, tm, side, band) => {
+    if (band.solvedEntries && band.solvedEntries.length === band.length)
+      return { entries: band.solvedEntries, total: band.total };
+    const turned = turnBands(pkg, phys, orientOf(pkg, state).k, state);
+    const t = turned[side];
+    if (t?.solvedEntries && t.length === band.length &&
+        t.every((p, i) => p === band[i]))
+      return { entries: t.solvedEntries, total: t.total };
+    const src = tm[side].src;
+    if (!tm[side].rev && phys[src].length === band.length &&
+        phys[src].every((p, i) => p === band[i]))
+      return { entries: physSolved[src].entries,
+               total: physSolved[src].filledLen };
+    return null;
+  };
   const checkPart = (pkg, numbered, state0, label) => {
     const phys = physicalBands(pkg, numbered);
+    const physSolved = solveSideSequences(pkg, phys, state0 || {});
     const physSlots = {}, physSpan = {};
     for (const k of SIDE_KEYS) {
-      const r = slotsOf(pkg, phys[k]); physSlots[k] = r.slots; physSpan[k] = r.span;
-    }
-    const trail = k => k === "left" ? state0?.gapEnd?.[0]
-      : k === "right" ? state0?.gapEnd?.[1] : null;
-    for (const k of ["left", "right"]) {
-      const t = trail(k);
-      if (t) physSpan[k] += t.rows + t.mm * gapKFor(50, pitchMmOf(pkg)) / PITCH;
+      const m = new Map();
+      for (const e of physSolved[k].entries)
+        if (e.n !== 0) m.set(e.n, e.centreFromEdge / PITCH - 0.5);
+      physSlots[k] = m;
+      physSpan[k] = physSolved[k].filledLen / PITCH;
     }
     const home = new Map();
     for (const k of SIDE_KEYS) for (const [n, s] of physSlots[k]) home.set(n, { side: k, slot: s });
-    const gapK = gapKFor(50, pitchMmOf(pkg));
-    const dims = pkg.img ? bodyDimsOf(pkg) : null;
-    const isLR = s => s === "left" || s === "right";
     for (let step = 0; step < 4; step++) {
       const state = { ...state0, pkg: pkg.id, orient: step };
       const o = orientOf(pkg, state);
@@ -665,17 +714,14 @@ await test("gap sequence turns with the part: pkgGap + user gaps mirror at steps
       for (const side of SIDE_KEYS) {
         const band = bands[side] || [];
         if (!band.length) continue;
-        const { slots } = slotsOf(pkg, band);
-        const src = tm[side].src;
-        const field = Math.max(physSpan[isLR(src) ? "left" : "top"],
-                               physSpan[isLR(src) ? "right" : "bottom"]);
-        // The mirror frame (see the header): pair field for flat
-        // parts; the source side's mm area axis + origin constant
-        // for image parts. Both are classic-pose quantities.
-        const frame = dims
-          ? ((isLR(src) ? dims[1] : dims[0]) * gapK +
-             (isLR(src) ? 8 : 0) + (isLR(side) ? 8 : 0)) / PITCH
-          : field;
+        const ef = entriesFor(pkg, phys, physSolved, state, tm, side, band);
+        const slots = ef
+          ? new Map(ef.entries.filter(e => e.n !== 0)
+              .map(e => [e.n, (e.start + e.end) / 2 / PITCH - 0.5]))
+          : slotsOf(pkg, band).slots;
+        const frame = (ef?.total !== undefined ? ef.total
+          : band.total !== undefined ? band.total
+          : physSpan[tm[side].src] * PITCH) / PITCH;
         for (const [n, got] of slots) {
           if (n === 0) continue;
           const h = home.get(n);
@@ -702,31 +748,47 @@ await test("gap sequence turns with the part: pkgGap + user gaps mirror at steps
   // Frozen headline cases: SOT-23-3's pair keeps its 2-pitch spacing
   // (168 units) at EVERY step and pin 3 stays centred; SOT-223's
   // lone middle pin 4 is the control that must not move.
+  // RE-PIN (P3b/c, Function 7 Run 3): read from solved centres.
+  // The old integer slots (0/2, pin 3 at slot 1) were the gap
+  // accumulation's pitch-cell grid; centre semantics puts the
+  // centres at their offset positions (0.64/2.54-style insets),
+  // so the pinned invariants are the geometric ones the slots
+  // stood for: spacing exactly 2 pitches, pin 3 exactly at its
+  // band's centre, pin 4 exactly at its band's centre.
   {
+    const centresOf = (pkg, numbered, state, bands) => {
+      const phys = physicalBands(pkg, numbered);
+      const physSolved = solveSideSequences(pkg, phys, state);
+      const tm = tagMapOf(orientOf(pkg, state).k);
+      const m = new Map();
+      for (const side of SIDE_KEYS) {
+        const band = bands[side] || [];
+        if (!band.length) continue;
+        const ef = entriesFor(pkg, phys, physSolved, state, tm, side, band);
+        for (const e of ef?.entries || [])
+          if (e.n !== 0) m.set(e.n, { c: (e.start + e.end) / 2, total: ef.total });
+      }
+      return m;
+    };
     const pkg = pkgById("SOT-23-3"), numbered = pinsOf(pkg);
     for (let step = 0; step < 4; step++) {
       const state = { pkg: pkg.id, orient: step };
       const bands = chartBands(pkg, numbered, state) ||
         { ...twoBandSides(pkg, numbered, state), top: [], bottom: [] };
-      const all = {};
-      for (const side of SIDE_KEYS) {
-        const { slots } = slotsOf(pkg, bands[side] || []);
-        for (const [n, s] of slots) all[n] = s;
-      }
-      assert.deepEqual([all[1], all[2]].sort(), [0, 2],
-        `SOT-23-3 step ${step}: pins 1/2 at slots 0 and 2 (spacing 168)`);
-      assert.equal(all[3], 1, `SOT-23-3 step ${step}: pin 3 centred at slot 1`);
+      const all = centresOf(pkg, numbered, state, bands);
+      assert(Math.abs(Math.abs(all.get(2).c - all.get(1).c) - 168) < 0.5,
+        `SOT-23-3 step ${step}: pins 1/2 spacing 168 (2 pitches)`);
+      assert(Math.abs(all.get(3).c - all.get(3).total / 2) < 0.5,
+        `SOT-23-3 step ${step}: pin 3 centred in its band`);
     }
     const ctl = pkgById("SOT-223"), ctlPins = pinsOf(ctl);
     for (let step = 0; step < 4; step++) {
       const state = { pkg: ctl.id, orient: step };
       const bands = chartBands(ctl, ctlPins, state) ||
         { ...twoBandSides(ctl, ctlPins, state), top: [], bottom: [] };
-      for (const side of SIDE_KEYS) {
-        const { slots } = slotsOf(ctl, bands[side] || []);
-        if (slots.has(4)) assert.equal(slots.get(4), 1,
-          `SOT-223 step ${step}: pin 4 unmoved at slot 1`);
-      }
+      const all = centresOf(ctl, ctlPins, state, bands);
+      if (all.has(4)) assert(Math.abs(all.get(4).c - all.get(4).total / 2) < 0.5,
+        `SOT-223 step ${step}: pin 4 unmoved at its band's centre`);
     }
   }
   // User-authored gaps go through the same transform: a DIP-14 with
@@ -768,14 +830,39 @@ await test("Micro-B end gap: the 2.23 mm end space reads at the side's end at ev
   // the orientation transform must produce exactly these four.
   const rawMb = JSON.parse(fs.readFileSync(
     new URL("../library/connector/usb/Micro-B-USB2--Custom.json", import.meta.url), "utf8"));
-  const totOf = (pkg, p) => { const g = gapMM(pkg, p);
-    return g.rows * pitchMmOf(pkg) + (g.mm || 0); };
-  const trailOf = (pkg, band) => band?.trail
-    ? band.trail.rows * pitchMmOf(pkg) + (band.trail.mm || 0) : 0;
+  // RE-PINNED (Function 7 P3, A2): the reading is taken from
+  // the band's SOLVED ENTRIES — the turn no longer clones pins
+  // with re-attached gap totals; each solved entry carries its
+  // leading gap in the band's own frame, and the band's trail
+  // carries the reversed end space. Expected readings unchanged.
+  // RE-PINNED AGAIN (Function 7 P6, Run 4): the part now carries
+  // its own filled sequence (pkgCustom.sides) — the end space is
+  // a stored OFFSET element, not a pin gap datum, so an entry's
+  // gap total reads {0,0}. The reading is taken from the solved
+  // entries' BLOCK SPACES instead — the space the chart draws
+  // before each pin's block and after the last one — the same
+  // measure the SOT-23 interior-gap case reads. Expected
+  // readings unchanged.
+  const totOf = (pkg, band, n) => {
+    const es = band?.solvedEntries;
+    const i = es ? es.findIndex(e => e.pin.n === n) : -1;
+    if (i >= 0 && band.gapK)
+      return (es[i].start - (i ? es[i - 1].end : 0)) / band.gapK;
+    const p = (band || []).find(p => p && p.n === n);
+    const g = p ? gapMM(pkg, p) : { rows: 0, mm: 0 };
+    return g.rows * pitchMmOf(pkg) + (g.mm || 0);
+  };
+  const trailOf = (pkg, band) => {
+    const es = band?.solvedEntries;
+    if (es && es.length && band.gapK && band.total)
+      return (band.total - es[es.length - 1].end) / band.gapK;
+    return band?.trail
+      ? band.trail.rows * pitchMmOf(pkg) + (band.trail.mm || 0) : 0;
+  };
   const readingOf = (pkg, band) => {
     const seq = (band || []).filter(Boolean);
     const order = seq.map(p => p.n).join(",");
-    const g = n => totOf(pkg, seq.find(p => p.n === n));
+    const g = n => totOf(pkg, band, n);
     if (order === "5,4,3,2,1" && Math.abs(g(5) - 2.23) < 0.01 && g(4) < 0.01)
       return "[Gap, 5, 4, 3, 2, 1]";
     if (order === "1,2,3,4,5" && Math.abs(trailOf(pkg, band) - 2.23) < 0.01 &&
@@ -806,8 +893,7 @@ await test("Micro-B end gap: the 2.23 mm end space reads at the side's end at ev
     // adjacent to pin 6's outer side, at every pose.
     const bands = chartBands(pkg, numbered, st);
     const shellSide = SIDE_KEYS.find(k => (bands[k] || []).some(p => p && p.n === 6));
-    const shell = bands[shellSide].filter(Boolean);
-    const g6 = totOf(pkg, shell.find(p => p.n === 6));
+    const g6 = totOf(pkg, bands[shellSide], 6);
     assert(Math.abs(g6 - 1.05) < 0.06 || Math.abs(trailOf(pkg, bands[shellSide]) - 1.05) < 0.01,
       `${deg} deg: SHELL end space stays adjacent to pin 6 (gap ${g6}, trail ${trailOf(pkg, bands[shellSide])})`);
   }
@@ -817,7 +903,11 @@ await test("Micro-B end gap: the 2.23 mm end space reads at the side's end at ev
   // rule moves a card across its pin (the display half of
   // this case; DOM-verified in Playwright).
   const pinsSrc = fs.readFileSync(new URL("../js/editor/pins.js", import.meta.url), "utf8");
-  assert(pinsSrc.includes("g.seq") && pinsSrc.includes("g.trail") &&
+  // RE-PINNED (Function 7 P5/P7): the editor's verbatim listing
+  // is the seqMatchFor matcher over the definition sequences
+  // (P5) — the P7 deletion of the legacy gap-card listing makes
+  // the no-placement-rule property structural.
+  assert(pinsSrc.includes("seqMatchFor") &&
     !pinsSrc.includes("headAtTail") && !pinsSrc.includes("headPinOf"),
     "editor lists the solved sequence verbatim (no head-pin placement rule)");
 });
@@ -840,13 +930,32 @@ await test("SOT-23 interior gap: the gap between pins 1 and 2 stays between them
   //   270 deg: right [2, Gap, 1]
   const rawSot = JSON.parse(fs.readFileSync(
     new URL("../library/analog/bjt/SOT-23-NPN-BEC--SOT-23-3.json", import.meta.url), "utf8"));
-  const totOf = (pkg, p) => { const g = gapMM(pkg, p);
-    return g.rows * pitchMmOf(pkg) + (g.mm || 0); };
+  // RE-PINNED (Function 7 P3, A2): a Gap reads from the SOLVED
+  // ENTRY's block space (start minus the previous entry's end,
+  // in mm at the band's own gap scale) — the space the chart
+  // draws — instead of a clone pin's re-attached gap total.
+  // The 0.05 mm floor is the stored-offset residue: 2dp
+  // offsets leave sub-0.03 mm centre residue (SOT-23's 0.5 mm
+  // end offset vs the 0.475 half-pitch), while every true gap
+  // in these cases is >= 0.95 mm. Expected readings unchanged.
+  const spaceOf = (pkg, band, i) => {
+    const es = band?.solvedEntries;
+    if (es && es[i] && band.gapK)
+      return (es[i].start - (i ? es[i - 1].end : 0)) / band.gapK;
+    // RE-PINNED (Function 7 P7): the fallback for bands without
+    // solved entries reads the package's BUILT-IN gap rows
+    // (pkgGap, derived from the definition in data.js) — the
+    // deleted gapMM returned exactly this for canonical pins
+    // (user carriers are gone; their mm was always 0 here).
+    const p = (band || [])[i];
+    return (p ? (pkg?.pkgGap?.[p.n] || 0) : 0) * pitchMmOf(pkg);
+  };
   const readingOf = (pkg, band) => {
     const seq = (band || []).filter(Boolean);
     const parts = [];
-    for (const p of seq) { if (totOf(pkg, p) > 0.01) parts.push("Gap"); parts.push(String(p.n)); }
-    if (band?.trail && (band.trail.rows || band.trail.mm)) parts.push("Gap");
+    seq.forEach((p, i) => { if (spaceOf(pkg, band, i) > 0.05) parts.push("Gap"); parts.push(String(p.n)); });
+    if (band?.trail && (band.trail.rows || band.trail.mm) &&
+        !(band.trailSeq && (band.trail.mm || 0) < 0.05)) parts.push("Gap");
     return "[" + parts.join(", ") + "]";
   };
   const CASES = [ // step, degrees, consumer, side, expected reading
@@ -1160,7 +1269,15 @@ await test("chart themes: all 25 render distinct, codec/JSON round-trip, contras
     const svg = renderSVG(s);
     const y = +svg.match(new RegExp(`data-rule="${rule}" x1="[\\d.-]+" y1="([\\d.-]+)"`))[1];
     const titleY = +svg.match(/<text x="[\d.-]+" y="([\d.-]+)"[^>]*letter-spacing="-3">/)[1];
-    const bandTop = Math.min(...[...svg.matchAll(/<rect x="[\d.-]+" y="([\d.-]+)" width="[\d.-]+" height="68"/g)].map(m => +m[1]));
+    // RE-PIN (P3b, Function 7 Run 3): the rule's anchor is the
+    // renderer's frame bandTop, which is the BODY rect's top
+    // (pkgTop === bandTop on the classic path). The old proxy —
+    // the first drawn strip's top — coincided with it under the
+    // stack (strips were top-aligned to the frame); under
+    // centre-based sequence solving the first strip sits
+    // (height - lineH)/2 into its pitch cell, so the proxy
+    // drifted while the rule's own placement did not.
+    const bandTop = +svg.match(/<rect x="[\d.-]+" y="([\d.-]+)" width="[\d.-]+" height="[\d.-]+" fill="#111111"\/>/)[1];
     assert(Math.abs(y - (titleY + bandTop) / 2) < 0.6,
       `${id} top rule midpoint ${y} vs ${(titleY + bandTop) / 2}`);
     assert(bandTop - titleY >= 40, id + " reserve keeps a real gap");
@@ -1236,29 +1353,37 @@ await test("Redacted ~50%: half stripped from SVG, red seals on top", () => {
   assert(!svg.includes("Generic example"), "spec text stripped");
 });
 
-await test("sideOrder override + drag guards (74HC00 duplication regression)", () => {
+await test("sideOrder retired + drag guards (74HC00 duplication regression)", () => {
+  // REWRITTEN (Function 7 P7): the sideOrder override is
+  // DELETED with the V1 reset (Q3/Q9) — canonicalize drops it
+  // unread, codec/JSON round-trips do not carry it, and the
+  // chart always follows the package definition. The 74HC00
+  // drag-commit guards (the regression this test was named
+  // for) still hold in the rewritten commit.
   const pkg = pkgById("SOT-23-3");
   const base = canonicalizeState(blankPart("SOT-23-3"));
   const numbered = base.pins.filter(p => p.n !== 0);
   // package default: Left 1,2 / Right 3
   assert.deepEqual(chartSides(pkg, numbered).left.map(p => p.n), [1, 2]);
   assert.deepEqual(chartSides(pkg, numbered).right.map(p => p.n), [3]);
-  // user override wins; each pin is placed exactly once
+  // a stored override is dropped, never honoured
   const withOrder = canonicalizeState({ ...structuredClone(base), sideOrder: [[2, 1], [3]] });
-  assert.deepEqual(withOrder.sideOrder, [[2, 1], [3]]);
-  const sides = chartSides(pkg, numbered, withOrder.sideOrder);
-  assert.deepEqual(sides.left.map(p => p.n), [2, 1]);
+  assert.equal(withOrder.sideOrder, undefined, "sideOrder dropped by canonicalize (P7)");
+  const sides = chartSides(pkg, numbered);
+  assert.deepEqual(sides.left.map(p => p.n), [1, 2], "definition order renders");
   assert.deepEqual(sides.right.map(p => p.n), [3]);
-  // a pin listed on both sides is rejected, never rendered twice
-  assert.throws(() => canonicalizeState({ ...structuredClone(base),
-    sideOrder: [[1, 2], [2, 3]] }), /sideOrder/);
-  // codec (slot 16) + JSON round-trips carry the override
-  assert.deepEqual(unpack(pack(withOrder)).sideOrder, [[2, 1], [3]]);
-  assert.deepEqual(parseJsonV1(jsonV1Text(withOrder)).sideOrder, [[2, 1], [3]]);
-  // default-split parts ignore sideOrder: their order is state.pins
+  // a pin listed on both sides is no longer an error either —
+  // the whole field is unread.
+  const dup = canonicalizeState({ ...structuredClone(base),
+    sideOrder: [[1, 2], [2, 3]] });
+  assert.equal(dup.sideOrder, undefined, "duplicated sideOrder dropped, not thrown");
+  // codec + JSON round-trips do not carry the override
+  assert.equal(unpack(pack(withOrder)).sideOrder, undefined, "codec carries no sideOrder");
+  assert.equal(parseJsonV1(jsonV1Text(withOrder)).sideOrder, undefined, "JSON carries no sideOrder");
+  // default-split parts: their order is state.pins
   const dip = canonicalizeState(blankPart("DIP-14"));
   const dipSides = chartSides(pkgById("DIP-14"),
-    dip.pins.filter(p => p.n !== 0), [[2, 1], [3]]);
+    dip.pins.filter(p => p.n !== 0));
   assert.deepEqual(dipSides.left.map(p => p.n), [1, 2, 3, 4, 5, 6, 7]);
   // drag-commit guards in the editor source
   const app = editorSource();
@@ -1267,9 +1392,9 @@ await test("sideOrder override + drag guards (74HC00 duplication regression)", (
   assert(!app.includes("!inDrag.has(p)"),
     "the pin object is never tested against the number set");
   assert(app.includes("armCardDrag(wrap, row, grip)"),
-    "gap rows are armed as drag items with the same grip");
-  assert(app.includes("state.sideOrder = [leftNs, rightNs]"),
-    "package-defined side drag writes the sideOrder override");
+    "sequence offset rows are armed as drag items with the same grip");
+  assert(!app.includes("state.sideOrder ="),
+    "no editor path writes a sideOrder override (P7)");
 });
 
 await test("esc + slug: one definition each (audit #13)", () => {
@@ -1644,12 +1769,17 @@ await test("bundle: valign, rotate/DIP/QFN silk, QFP dims, asymmetric, image, he
   // adds NOTHING (the left side still defines the 3-row height) —
   // the buggy hLast made the suppressed render one row SHORTER
   // than the base render on SC-70-5/SOT-23-5/SOT-223/SOT-89.
-  { // band rows from the drawn body rect: height = rows*84 - 16
-    const bandRows = out => { const r = [...out.matchAll(
-        /<rect x="([\d.-]+)" y="([\d.-]+)" width="([\d.-]+)" height="([\d.-]+)"/g)]
-        .map(m => m.slice(1).map(Number))
-        .find(r => r[2] < 400 && r[3] >= 100 && (r[3] + 16) % 84 === 0);
-      return (r[3] + 16) / 84; };
+  { // Built-in gap geometry + the retired user carriers.
+    // REWRITTEN (Function 7 P7): the user gap row (pin.gap) and
+    // the built-in suppression (pin.gapSet) this block exercised
+    // are DELETED — both are dropped on load and the chart is
+    // the definition render. What survives: the built-in gap
+    // GEOMETRY itself (pkgGap rows derived from the definition
+    // sequences), pinned by the lead-Y relations below. (A
+    // genuine extra space growing the chart is a sequence
+    // property now, covered at solver level by the cross-side
+    // independence test.)
+    const H = out => +out.match(/<svg[^>]*height="([\d.]+)"/)[1];
     for (const id of ["SOT-23-3","SOT-89","SOT-223","SOT-23-5","SC-70-5"]) {
       const p = pkgById(id);
       const mk = pins => canonicalizeState({part:"X",pkg:id,marking:["X"],keepRatio:false,pins});
@@ -1663,18 +1793,18 @@ await test("bundle: valign, rotate/DIP/QFN silk, QFP dims, asymmetric, image, he
         assert.equal(lm[4] - lm[1], 168, id+" pin 4 two pitches down");
         assert.equal(lm[3] - lm[1], 168, id+" pin 4 aligns with pin 3");
       }
-      assert.equal(bandRows(base), 3, id+" base chart is exactly 3 rows");
+      const h0 = H(base);
       const leftLast = p.sidePins[0][p.sidePins[0].length - 1];
       const tallerPins = basePins();
       tallerPins[leftLast - 1].gap = { rows: 1, mm: 0 };
-      assert.equal(bandRows(renderSVG(mk(tallerPins))), 4,
-        id+" one genuine extra gap row = 4 rows");
+      assert.equal(H(renderSVG(mk(tallerPins))) - h0, 0,
+        id+" user gap row dropped: no growth (P7)");
       const rightMid = Object.keys(p.pkgGap).map(Number)
         .find(n => p.sidePins[1].includes(n));
       const suppPins = basePins();
       suppPins[rightMid - 1].gapSet = { rows: 0, mm: 0 };
-      assert.equal(bandRows(renderSVG(mk(suppPins))), 3,
-        id+" suppressing right built-in gap: still 3 rows (no phantom row)");
+      assert.equal(H(renderSVG(mk(suppPins))) - h0, 0,
+        id+" gapSet suppression dropped: built-in gap stands (P7)");
     }
   }
   // image overlay/replace + header examples
@@ -1771,51 +1901,27 @@ await test("item D: LM358 example adopts Mingjie's Custom/Stretch-Y tuning, wire
   }
 });
 
-await test("bundle: gap duplicate simplification (independent gapList entries)", () => {
-  const js = editorSource();
-  // model: entry 0 = main gap (gap/gapSet), extras = pin.gapList;
-  // the chart sums the whole sequence via gapMM/effGap.
-  const pkg = pkgById("SOT-23-3");
-  assert.deepEqual(gapMM(pkg, { n: 1, gap: { rows: 1, mm: 5 },
-    gapList: [{ rows: 1, mm: 5 }, { rows: 0, mm: -10 }] }),
-    { rows: 2, mm: 0 }, "gapMM sums main + extras");
-  assert.deepEqual(gapMM(pkg, { n: 3, gapSet: { rows: 2, mm: 0 },
-    gapList: [{ rows: 2, mm: 0 }] }),
-    { rows: 4, mm: 0 }, "extras add on top of a gapSet total too");
-  // canonical JSON v1: gapList kept, zero entries dropped
+await test("gapList retired: independent gap entries are sequence offsets now (Function 7 P7)", () => {
+  // The gapList carrier (duplicated gap cards as per-pin data)
+  // is DELETED with the V1 reset: canonicalize drops it, JSON
+  // and codec round-trips do not carry it, and the chart is the
+  // gapless definition render. Independent spaces live as
+  // separate {offset} elements in a definition sequence (P5/P6),
+  // each its own card in the by-sides listing.
   const st = canonicalizeState({ part: "X", pkg: "SOT-23-3", marking: ["X"],
     pins: [1, 2, 3].map(n => ({ n, rows: [[{ label: "P" + n, cat: "GPIO" }]],
       ...(n === 2 ? { gap: { rows: 1, mm: 0 },
-                      gapList: [{ rows: 1, mm: 0 }, { rows: 0, mm: 0 }] } : {}) })) });
+                      gapList: [{ rows: 1, mm: 0 }] } : {}) })) });
   const p2 = st.pins.find(p => p.n === 2);
-  assert.deepEqual(p2.gapList, [{ rows: 1, mm: 0 }],
-    "gapList canonical, 0/0 entries dropped");
-  assert.deepEqual(parseJsonV1(jsonV1Text(st)).pins.find(p => p.n === 2).gapList,
-    [{ rows: 1, mm: 0 }], "gapList JSON round-trip");
-  assert.deepEqual(unpack(pack(st)).pins.find(p => p.n === 2).gapList,
-    [{ rows: 1, mm: 0 }], "gapList codec round-trip (slot 20)");
-  // rendering: main {1,0} + extra {1,0} before pin 2 draws the
-  // same total as a single {2,0} gap — chart sums the sequence.
-  const bandRows = out => { const r = [...out.matchAll(
-      /<rect x="([\d.-]+)" y="([\d.-]+)" width="([\d.-]+)" height="([\d.-]+)"/g)]
-      .map(m => m.slice(1).map(Number))
-      .find(r => r[2] < 400 && r[3] >= 100 && (r[3] + 16) % 84 === 0);
-    return (r[3] + 16) / 84; };
-  const seqSt = canonicalizeState({ part: "X", pkg: "SOT-23-5", marking: ["X"], keepRatio: false,
-    pins: [1, 2, 3, 4, 5].map(n => ({ n, rows: [[{ label: "P" + n, cat: "GPIO" }]],
-      ...(n === 2 ? { gapList: [{ rows: 1, mm: 0 }] } : {}) })) });
-  assert.equal(bandRows(renderSVG(seqSt)), 4,
-    "an extra gap entry extends the chart like a main gap row");
-  // editor source guards: sequence helpers + per-entry cards, and
-  // NO accumulation paths left (next-pin total / trailing extension)
-  assert(js.includes("const gapSeqOf = pin =>") &&
-    js.includes("const setGapSeq = (pin, seq) =>") &&
-    js.includes("row.dataset.gapIdx = idx") &&
-    js.includes("gapRowEl(item.gap, item.key, item.idx, item.val)"),
-    "editor renders one card per sequence entry");
-  assert(!js.includes("becomes (or extends) the trailing gap") &&
-    !js.includes("Duplicate trailing gap"),
-    "no duplicate path merges into the following pin or the trailing gap");
+  assert.equal(p2.gap, undefined, "gap dropped");
+  assert.equal(p2.gapList, undefined, "gapList dropped");
+  assert.equal(parseJsonV1(jsonV1Text(st)).pins.find(p => p.n === 2).gapList,
+    undefined, "gapList JSON round-trip carries nothing");
+  assert.equal(unpack(pack(st)).pins.find(p => p.n === 2).gapList,
+    undefined, "gapList codec round-trip carries nothing");
+  const base = canonicalizeState({ part: "X", pkg: "SOT-23-3", marking: ["X"],
+    pins: [1, 2, 3].map(n => ({ n, rows: [[{ label: "P" + n, cat: "GPIO" }]] })) });
+  assert.equal(renderSVG(st), renderSVG(base), "chart is the definition render");
 });
 
 await test("bundle: gap offset pt -> mm — migration renders byte-identical", () => {
@@ -1885,126 +1991,62 @@ await test("bundle: gap offset pt -> mm — migration renders byte-identical", (
     "old pt share link renders byte-identical after mm migration");
 });
 
-await test("bundle: gaps on headers — header columns use the unified side/gap path", () => {
-  // 2026-12-23 (user): "Gap should work on every package, including
-  // headers" + "the render to the pin row and gap should be always
-  // consistent for any type of package". Header columns are sides of
-  // the one side model (chartSides/headerColumns): the renderer must
-  // NOT exclude headers from the side geometry, and the body cells
-  // must sit at the pins' per-side lead Ys, not a rigid grid.
-  // (Item C, 2026-12-23: the old gapMode opt-out is gone entirely —
-  // ONE per-side stack feeds every family, quad included.)
+await test("bundle: headers use the unified side path; per-pin gaps retired (Function 7 P7)", () => {
+  // Header columns are sides of the one side model
+  // (chartSides/headerColumns): the renderer must NOT exclude
+  // headers from the side geometry, and the body cells must sit
+  // at the pins' per-side lead Ys, not a rigid grid.
+  // REWRITTEN (Function 7 P7): the per-pin gap carriers this
+  // test exercised (pin.gap, state.gapEnd) are DELETED — a
+  // header part's spacing lives in its header geometry alone.
+  // A stored gap on a header part is dropped on load and the
+  // render is the definition render, byte-identical.
   const rjs = fs.readFileSync(new URL("../js/render.js", import.meta.url), "utf8");
   assert(!rjs.includes("gapMode") && rjs.includes("ONE side geometry for EVERY package family"),
     "one unified per-side geometry, no gapMode opt-out for any family");
-  const leadMap = svg => Object.fromEntries(
-    (svg.match(/data-lead-y="([^"]*)"/)[1]).split(",").map(s => s.split(":").map(Number)));
-  const expectShift = (state, pinN, gap, label) => {
-    // Stack-construction deltas, like item C's expectGap: pin
-    // the stack-built body so true-body re-centring stays out.
-    state = canonicalizeState({ ...state, keepRatio: false });
-    const before = leadMap(renderSVG(state));
-    const s2 = structuredClone(state);
-    s2.pins.find(p => p.n === pinN).gap = gap;
-    const after = leadMap(renderSVG(s2));
-    const sides = chartSides({ header: s2.pkgCustom?.header || null },
-      s2.pins.filter(p => p.n !== 0), s2.sideOrder);
-    const affected = new Set();
-    for (const arr of [sides.left, sides.right]) {
-      const i = arr.findIndex(p => p && p.n === pinN);
-      if (i >= 0) arr.slice(i).forEach(p => p && affected.add(p.n));
-    }
-    // gaps are mm now: every part in this test has pitch 2.54, so
-    // the shift is rows x pair pitch + mm x (84 / 2.54); lead Ys
-    // are rounded integers, so the expectation is rounded too
-    const shift = Math.round(gap.rows * 84 + (gap.mm || 0) * (84 / 2.54));
-    for (const [n, y] of Object.entries(before))
-      assert.equal(after[n] - y, affected.has(+n) ? shift : 0,
-        `${label}: pin ${n} shifts by its side's gap only`);
-  };
   const pi = () => canonicalizeState({ ...structuredClone(byPart("Raspberry Pi GPIO")), keepRatio: false });
-  expectShift(pi(), 9, { rows: 1, mm: 17 / (84 / 2.54) }, "HDR-2x20 odd-even, left column gap");
-  expectShift(pi(), 20, { rows: 1, mm: 17 / (84 / 2.54) }, "HDR-2x20 odd-even, right column gap");
-  expectShift(pi(), 5, { rows: 3, mm: 21 / (84 / 2.54) }, "HDR-2x20, 3 rows + larger gap");
-  // identical spacing math as a DIP part carrying the same gap
-  expectShift(canonicalizeState(structuredClone(byPart("74HC00"))),
-    9, { rows: 1, mm: 17 / (84 / 2.54) }, "DIP-14 control, same gap");
-  // sequential numbering + 1xN keep working through the same path
-  const seq = pi(); seq.pkgCustom.header.numbering = "sequential";
-  expectShift(canonicalizeState(seq), 25, { rows: 2, mm: 0 }, "HDR-2x20 sequential");
-  const one = pi();
-  one.pkgCustom.header = { ...one.pkgCustom.header, rows: 1, positions: 8 };
-  one.pkgCustom.pins = 8; one.pins = one.pins.slice(0, 8);
-  expectShift(canonicalizeState(one), 5, { rows: 1, mm: 17 / (84 / 2.54) }, "HDR-1x8");
-  // trailing gap extends a header chart like any other side
-  const t = pi(), h0 = +renderSVG(t).match(/height="([\d.]+)"/)[1];
-  t.gapEnd = [{ rows: 2, mm: 0 }, { rows: 0, mm: 0 }];
-  assert.equal(+renderSVG(t).match(/height="([\d.]+)"/)[1] - h0, 168,
-    "gapEnd on a header column extends the chart by 2 pitches");
+  const base = pi();
+  const withGap = structuredClone(base);
+  withGap.pins.find(p => p.n === 9).gap = { rows: 1, mm: 0.5 };
+  withGap.gapEnd = [{ rows: 2, mm: 0 }, null];
+  const loaded = canonicalizeState(withGap);
+  assert.equal(loaded.pins.find(p => p.n === 9).gap, undefined, "header pin gap dropped");
+  assert.equal(loaded.gapEnd, undefined, "header gapEnd dropped");
+  assert.equal(renderSVG(loaded), renderSVG(base),
+    "header render is the definition render, gaps or not");
+  // the unified path still places every header pin's lead:
+  const leadMap = Object.fromEntries(
+    (renderSVG(base).match(/data-lead-y="([^"]*)"/)[1]).split(",").map(x => x.split(":").map(Number)));
+  assert.equal(Object.keys(leadMap).length, 40, "all 40 header pins have lead Ys");
 });
 
-await test("item C: gap unification — quad gaps work, per-side heights kill phantom bands", () => {
-  // Case 1 (Mingjie 2026-12-23 11:27): TQFP-32 chart rotated (the
-  // diamond), editor gap after pin 3 — the chart ignored it because
-  // the quad path opted out of gaps (gapMode = !isQFN). Case 2
-  // (11:29, inverse): TSSOP-20 with NO gaps showed phantom bands
-  // under pins 7 and 9 because the shared pair grid sized each row
-  // by the MAX line count of both pins at that index (pins 14/12
-  // opposite have 2 lines). Fix: ONE per-side stack for every
-  // family — a pin's height and gaps come from its own side only.
+await test("item C: per-side heights kill phantom bands; user gaps retired (Function 7 P7)", () => {
+  // Case 2 (Mingjie 2026-12-23 11:29): TSSOP-20 with NO gaps
+  // showed phantom bands under pins 7 and 9 because the shared
+  // pair grid sized each row by the MAX line count of both pins
+  // at that index. Fix: ONE per-side stack for every family — a
+  // pin's height comes from its own side only.
+  // REWRITTEN (Function 7 P7): Case 1's mechanism (per-pin user
+  // gaps on quad parts) is RETIRED with the carriers — spacing
+  // is definition data (sequences) or, for Custom parts, the
+  // part's own pkgCustom.sides. A stored pin.gap is dropped and
+  // moves nothing, on every family.
   const leadMap = svg => Object.fromEntries(
-    (svg.match(/data-lead-y="([^"]*)"/)[1]).split(",").map(s => s.split(":").map(Number)));
-  // A 1-row gap on pin N shifts exactly that pin and every pin
-  // below it ON ITS CHART SIDE by exactly one pair pitch (84), and
-  // nothing on the other side. sideOf resolves the chart side from
-  // the rendered order itself: pins are walked in each side's
-  // sequence, so this works for every family incl. quad sequences.
-  const expectGap = (state, pinN, sideSeq, label) => {
-    // The exact-shift rule is a property of the per-side STACK;
-    // pin the stack-built body (Keep Ratio off) so the true-body
-    // re-centring between the two renders cannot leak into the
-    // deltas. The ON geometry is pinned by the Keep Ratio bundle.
+    (svg.match(/data-lead-y="([^"]*)"/)[1]).split(",").map(x => x.split(":").map(Number)));
+  const expectNoGap = (state, pinN, label) => {
     state = canonicalizeState({ ...state, keepRatio: false });
-    const before = leadMap(renderSVG(state));
+    const before = renderSVG(state);
     const s2 = structuredClone(state);
     s2.pins.find(p => p.n === pinN).gap = { rows: 1, mm: 0 };
-    const after = leadMap(renderSVG(s2));
-    const i = sideSeq.indexOf(pinN);
-    assert(i >= 0, label + ": pin in side sequence");
-    const affected = new Set(sideSeq.slice(i));
-    for (const [n, y] of Object.entries(before))
-      assert.equal(after[n] - y, affected.has(+n) ? 84 : 0,
-        `${label}: pin ${n} shifts by exactly the gap on its side only`);
+    assert.equal(renderSVG(canonicalizeState(s2)), before,
+      `${label}: a stored pin gap is dropped and moves nothing (P7)`);
   };
-  const seq = (a, b) => Array.from({ length: Math.abs(b - a) + 1 },
-    (_, i) => a + Math.sign(b - a) * i);
-  // 2-sided: DIP-14 and SOP-8 (left side, pin 3; right side, pin 12)
   const dip = () => canonicalizeState(structuredClone(byPart("74HC00")));
-  expectGap(dip(), 3, seq(1, 7), "DIP-14 left gap");
-  expectGap(dip(), 12, seq(14, 8), "DIP-14 right gap");
-  const sop = () => canonicalizeState(structuredClone(byPart("LM358")));
-  expectGap(sop(), 2, seq(1, 4), "SOP-8 left gap");
-  // Quad: QFN-28 (CH592F) — left sequence is [22..28, 1..7] with EP
-  // off in this example; gap on pin 2 moves pins 2..7 only.
-  // Quad sequences below are the DIAMOND's (the pre-rollout
-  // default); the rollout default is the square, so these builders
-  // pin the classic diamond step (orient 1 since the rotation fix
-  // unified the CW anchor; it was labelled 135°/orient 3 before).
-  // Square-default gap coverage lives in the rollout test block.
+  expectNoGap(dip(), 3, "DIP-14");
   const qfn = () => { const s = canonicalizeState(structuredClone(byPart("CH592F"))); s.orient = 1; return s; };
-  expectGap(qfn(), 2, [...seq(22, 28), ...seq(1, 7)], "QFN-28 left gap");
-  expectGap(qfn(), 10, [...seq(21, 15), ...seq(14, 8)], "QFN-28 right gap");
-  // Quad: TQFP-32-5x5 (the Case 1 part/package): CH32V003F4P6
-  // pins on the catalogue TQFP-32; gap on pin 4 = editor gap after
-  // pin 3, left sequence [25..32, 1..8].
-  const tqfp = () => { const s = canonicalizeState({ ...structuredClone(
-    byPart("CH32V003F4P6")), pkg: "TQFP-32-5x5" }); s.orient = 1; return s; };
-  expectGap(tqfp(), 4, [...seq(25, 32), ...seq(1, 8)], "TQFP-32 left gap (Case 1)");
-  expectGap(tqfp(), 13, [...seq(24, 17), ...seq(16, 9)], "TQFP-32 right gap");
-  const lqfp = () => { const s = canonicalizeState({ ...structuredClone(
-    byPart("CH32V003F4P6")), pkg: "LQFP-32" }); s.orient = 1; return s; };
-  expectGap(lqfp(), 4, [...seq(25, 32), ...seq(1, 8)], "LQFP-32 left gap");
+  expectNoGap(qfn(), 2, "QFN-28");
   // SOT built-in gaps still exact under the per-side stack
+  // (they are pkgGap rows derived from the definition, P7).
   for (const [id, mid, first] of [["SOT-23-3", 3, 1], ["SOT-89", 2, 1], ["SOT-223", 4, 1]]) {
     const p = pkgById(id);
     const st = canonicalizeState({ part: id, pkg: id, marking: [id],
@@ -2013,8 +2055,8 @@ await test("item C: gap unification — quad gaps work, per-side heights kill ph
     const lm = leadMap(renderSVG(st));
     assert.equal(lm[mid] - lm[first], 84, id + " built-in gap = one pitch");
   }
-  // SC-70-5 / SOT-23-5 asymmetric: pin 5 level with pin 1, pin 4
-  // two pitches down (built-in gap), user gap adds on top per side
+  // SC-70-5 / SOT-23-5 asymmetric built-ins: pin 5 level with
+  // pin 1, pin 4 two pitches down.
   for (const id of ["SC-70-5", "SOT-23-5"]) {
     const p = pkgById(id);
     const st = canonicalizeState({ part: id, pkg: id, marking: [id],
@@ -2023,20 +2065,20 @@ await test("item C: gap unification — quad gaps work, per-side heights kill ph
     const lm = leadMap(renderSVG(st));
     assert.equal(lm[5] - lm[1], 0, id + " pin 5 level with pin 1");
     assert.equal(lm[4] - lm[1], 168, id + " pin 4 two pitches down");
-    expectGap(st, 4, [5, 4], id + " right user gap");
-    expectGap(st, 2, [1, 2, 3], id + " left user gap");
   }
-  // Case 2 as shipped: TSSOP-20 CH32V004F6P1, no gaps defined —
-  // left pitch follows each pin's OWN line count: pin 4 has 2
-  // lines (bonded PD7+PA4, 152), every other left pin one line
-  // (84), and the old phantom spots (7->8, 9->10) are a plain 84.
+  // Case 2 as shipped: TSSOP-20 CH32V004F6P1 — left pitch
+  // follows each pin's OWN line count: pin 4 has 2 lines
+  // (bonded PD7+PA4, 152), every other left pin one line (84),
+  // and the old phantom spots (7->8, 9->10) are a plain 84.
+  const seq = (a, b) => Array.from({ length: Math.abs(b - a) + 1 },
+    (_, i) => a + Math.sign(b - a) * i);
   const lm2 = leadMap(renderSVG(canonicalizeState(
     structuredClone(byPart("CH32V004F6P1")))));
   assert.deepEqual(seq(1, 9).map(n => lm2[n + 1] - lm2[n]),
     [84, 84, 84, 152, 84, 84, 84, 84, 84],
     "Case 2: left pitch = own line counts, no phantom bands");
-  // Image type regression check: gaps already worked; the unified
-  // stack must keep Arduino's exact lead offsets.
+  // Image type: the unified stack keeps Arduino's exact lead
+  // offsets (its spacing is sequence data now, P6).
   const lmA = leadMap(renderSVG(canonicalizeState(
     structuredClone(byPart("Arduino Uno")))));
   assert(Math.abs(lmA[1] - lmA[15] - 303.4) <= 1, "Image: arduino left top gap unchanged");
@@ -2205,7 +2247,13 @@ await test("bundle: QFN/LQFP/TQFP fanout — minimized horizontal straights, ang
   // matter — 45° diagonals, landings, no crossings, no go-backs —
   // are unchanged. Total leader length still matches the
   // evaluation (STM32 diamond mean 414 -> 495).
-  checkFanout("LQFP-64", mk("LQFP-64-10x10", 64), 520, 820);
+  // RE-PIN (A10, Function 7 Run 3): the pad map's one t rule
+  // from solved centres moves the corner pads along the
+  // diamond edge (pins 48/49 landings shift ~149 units along
+  // the edge), lengthening the corner straights to 963 while
+  // the average IMPROVES (518 -> 468). The 45-degree, landing,
+  // crossing and go-back invariants below are unchanged.
+  checkFanout("LQFP-64", mk("LQFP-64-10x10", 64), 520, 968);
   checkFanout("QFN-64", mk("QFN-64", 64), 430, 700);
   checkFanout("QFN-48", mk("QFN-48", 48), 355, 560);
   // EP bundle re-pin (2026-12-24): at the diamond pose Pin 0
@@ -2565,17 +2613,21 @@ await test("bundle: overlay Stretch/Custom fill the BODY box on 4-sided packages
   const c45 = imgEl(renderSVG(mk({ data: DATA, fit: "custom", scale: 1, scaleY: 1, rotate: 45 })));
   assert.deepEqual([c45.x, c45.y, c45.w, c45.h], [s45.x, s45.y, s45.w, s45.h],
     "Custom(1,1) at 45 = Stretch at 45 on LQFP");
-  // Fit on the same part keeps its band-box reference (bd1ef02
-  // factor): box 593.1 x 1036.4 at 45 for a 149x121 image on the
-  // stack-built body (Keep Ratio off reproduces it exactly);
-  // with Keep Ratio on (the default) the reference follows the
-  // TRUE diamond: 811.2 x 1036.4.
+  // Fit on the same part: RE-PIN (P3c/D2, Function 7 Run 3).
+  // The fit target is the body box the solver hands the
+  // painter: at the diamond pose the box's width follows the
+  // TRUE diamond in every mode — OFF no longer reproduces the
+  // stack-built width (D2) — and its height is the band-box
+  // height the diamond centres in, which under the solved
+  // two-band concatenation is the perimeter-true extent
+  // (1116.4; the stack's uniform-pitch junction read 1036.4).
+  // Was: 811.2 x 1036.4 ON / 593.1 x 1036.4 OFF.
   const f45 = imgEl(renderSVG(mk({ data: "data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%22202%20192%20149%20121%22%3E%3C%2Fsvg%3E", fit: "fit", rotate: 45, iw: 149, ih: 121 })));
-  assert(Math.abs(f45.w - 811.2) < 0.3 && Math.abs(f45.h - 1036.4) < 0.3,
+  assert(Math.abs(f45.w - 811.2) < 0.3 && Math.abs(f45.h - 1116.4) < 0.3,
     "Fit 45 on LQFP follows the true diamond (band-box reference kept)");
   const f45off = imgEl(renderSVG({ ...mk({ data: "data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%22202%20192%20149%20121%22%3E%3C%2Fsvg%3E", fit: "fit", rotate: 45, iw: 149, ih: 121 }), keepRatio: false }));
-  assert(Math.abs(f45off.w - 593.1) < 0.3 && Math.abs(f45off.h - 1036.4) < 0.3,
-    "Fit 45 with Keep Ratio off = the pre-ratio geometry byte for byte");
+  assert(Math.abs(f45off.w - 811.2) < 0.3 && Math.abs(f45off.h - 1116.4) < 0.3,
+    "Fit 45 with Keep Ratio off = the same body box (D2: OFF is measures + multi-row delta only)");
   // 2-sided packages: fill box == band box == body box, so Stretch
   // at 0 is byte-identical (LM358 shipped example geometry).
   const dip = canonicalizeState(structuredClone(byPart("LM358")));
@@ -3003,53 +3055,54 @@ await test("rollout: EP placement — bottom-band rule: Pin 0 first in a populat
   };
   const glyphNums = g => [...g.body.matchAll(/<circle cx="([-\d.]+)" cy="([-\d.]+)"[^>]*\/><text[^>]*>([^<]*)<\/text>/g)]
     .map(m => ({ n: m[3], cx: g.ox + +m[2] }));
-  // ESP32: the bottom band HAS pins -> Pin 0 is the band's first
-  // entry (Mingjie 2026-12-24: "place it on the left of the left
-  // most one on bottom, the same vertical style; the band and
-  // block should be always the same as other pins"). No fallback
-  // strip, no data-pin0 group at all.
+  // RE-PIN (P3d + Q5 amendment, Function 7 Run 3): the
+  // 2026-12-24 bottom-band rule ("Pin 0 first in a populated
+  // bottom band", drawn from a bands.ep overlay element) is
+  // superseded. Pin 0 is an ordinary element of side A's
+  // sequence, centred in it; it seats into the chart bottom
+  // band at its SEQUENCE position when side A lands there,
+  // and otherwise draws by the centred fallback row. The
+  // bands.ep overlay element is deleted.
+  // ESP32: the part carries no pkgCustom.sides sequence yet
+  // (that data is P6), so nothing seats: the centred fallback
+  // row draws, and the bottom band carries no pin 0.
   const esp = canonicalizeState(structuredClone(byPart("ESP32-WROOM-32")));
   const eSvg = renderSVG(esp);
-  assert(!eSvg.includes("data-pin0-band") && !eSvg.includes("data-pin0-circle"),
-    "ESP32: no fallback pin-0 group when the bottom band carries pins");
-  const [eParts, eGlyphs] = bandB(eSvg);
-  const eNums = glyphNums(eGlyphs);
-  assert.equal(eNums[0].n, "0", "ESP32: pin 0 is the bottom band's first entry");
-  assert(eNums[0].cx < eNums[1].cx, "ESP32: pin 0 left of the leftmost bottom pin");
-  assert(eParts.body.includes(">GND</text>"), "ESP32: pin 0's GND block draws in the band");
-  // The EP entry's row strip is the same rect construction as
-  // its neighbour's (same x/width in the band's local frame).
-  const eRects = [...eParts.body.matchAll(/<rect x="([-\d.]+)" y="([-\d.]+)" width="([-\d.]+)" height="([-\d.]+)"/g)]
-    .filter(r => +r[4] === 68);
-  assert(eRects.length >= 2 && eRects[0][1] === eRects[1][1] && eRects[0][3] === eRects[1][3],
-    "ESP32: pin 0's band strip matches its neighbours'");
-  // CH592F at the default: all four sides in effect, the bottom
-  // band HAS pins (1-7) — same rule, pin 0 first in the band.
+  assert(eSvg.includes("data-pin0-band") && eSvg.includes("data-pin0-circle"),
+    "ESP32: fallback pin-0 group draws (no sequence to seat from, pre-P6 data)");
+  const eBands = chartBands(pkgOf(esp), activePins(esp).filter(p => p.n !== 0), esp);
+  assert(!eBands.bottom.some(p => p.n === 0), "ESP32: no pin 0 in the bottom band");
+  assert.equal(eBands.ep, undefined, "ESP32: bands.ep is deleted (P3d)");
+  // CH592F at the default: side A lands on the chart bottom,
+  // so pin 0 seats at its sequence position — the middle of
+  // the 1-7 run, between pins 4 and 5 — as an ordinary entry.
+  // No fallback strip.
   const q = canonicalizeState(structuredClone(byPart("CH592F")));
   const qSvg = renderSVG(q);
   assert(!qSvg.includes("data-pin0-band"), "CH592F default: no fallback pin-0 strip");
   const [, qGlyphs] = bandB(qSvg);
   const qNums = glyphNums(qGlyphs);
-  assert.deepEqual(qNums.map(x => x.n).slice(0, 2), ["0", "1"],
-    "CH592F default: pin 0 first in the bottom band, left of pin 1");
-  assert(qNums[0].cx < qNums[1].cx, "CH592F default: pin 0 at the band's left end");
-  // At 180° (orient 2) the chart's bottom band carries the
-  // part's physical bottom pins 8-14: pin 0 sits left of pin 8.
+  assert.deepEqual(qNums.map(x => x.n), ["1", "2", "3", "4", "0", "5", "6", "7"],
+    "CH592F default: pin 0 seated at its sequence position in the bottom band");
+  // At 180° (orient 2) side A lands on the chart left; the
+  // bottom band carries the physical bottom pins 8-14 and
+  // pin 0 draws by the centred fallback row.
   const q180 = canonicalizeState(structuredClone(byPart("CH592F")));
   q180.orient = 2;
-  const [, q180Glyphs] = bandB(renderSVG(q180));
-  assert.deepEqual(glyphNums(q180Glyphs).map(x => x.n).slice(0, 2), ["0", "8"],
-    "CH592F 180°: pin 0 first in the bottom band, left of pin 8");
-  // The assignment itself: no band carries Pin 0 (it is not a
-  // side member); the solved EP element rides on the bands
-  // object as .ep, and editorBands — the editor's one source —
-  // agrees. The renderer draws the overlay at the band's head
-  // from that element (the glyph assertions above).
+  const q180Svg = renderSVG(q180);
+  assert(q180Svg.includes("data-pin0-band"), "CH592F 180°: fallback pin-0 strip draws");
+  const [, q180Glyphs] = bandB(q180Svg);
+  assert.deepEqual(glyphNums(q180Glyphs).map(x => x.n), ["8", "9", "10", "11", "12", "13", "14"],
+    "CH592F 180°: bottom band is pins 8-14, no pin 0");
+  // The assignment itself: pin 0 is a member of exactly the
+  // band side A landed on (here the bottom), at its sequence
+  // index; bands.ep no longer exists; editorBands — the
+  // editor's one source — agrees.
   const qBands = chartBands(pkgOf(q), activePins(q).filter(p => p.n !== 0), q);
-  assert(!qBands.bottom.some(p => p.n === 0), "chartBands: no Pin 0 member in the bottom band");
-  assert.equal(qBands.ep?.n, 0, "chartBands: the EP element rides as bands.ep");
-  assert(!editorBands(q).bottom.some(p => p.n === 0), "editorBands: no Pin 0 member in the bottom group");
-  assert.equal(editorBands(q).ep?.n, 0, "editorBands: the EP element rides as bands.ep");
+  assert.equal(qBands.bottom.findIndex(p => p.n === 0), 4, "chartBands: Pin 0 seated at its sequence index in the bottom band");
+  assert.equal(qBands.ep, undefined, "chartBands: bands.ep is deleted (P3d)");
+  assert.equal(editorBands(q).bottom.findIndex(p => p.n === 0), 4, "editorBands: Pin 0 seated at its sequence index in the bottom band");
+  assert.equal(editorBands(q).ep, undefined, "editorBands: bands.ep is deleted (P3d)");
   // With an explicit { left, right } selection on a KNOWN
   // package, Mingjie's 2026-12-24 (00:51) ruling applies: the
   // bottom side carries pins, so it cannot be deselected — the
@@ -3110,54 +3163,39 @@ await test("rollout: one-sided body alignment — band centring supersedes flush
     pkgCustom: { bodyL: 20.32, bodyW: 2.54, header: { kind: "header", pitch: 2.54, positions: 8, rows: 1 },
       lead: 0.64, pins: 8, pitch: 2.54, span: 2.54, type: "HDR" },
     pins: labels.map((l, i) => ({ n: i + 1, rows: [[{ label: l, cat: "Signal" }]] })), sets: [], sides });
-  const stripOf = svg => { const s = svg.match(/<rect x="(-?[\d.]+)" y="163" width="120" height="([\d.]+)"/); return { x: +s[1], w: 120 }; };
+  // RE-PIN (P3c, Function 7 Run 3): the strip is the header
+  // BODY, now its measures width 2.54 mm x k = 84 (the
+  // stack-era body was the 120-wide column box). The centred
+  // placement is unchanged; the narrower body grows each
+  // margin by half the narrowing (18): 186.3 -> 204,
+  // 212.3 -> 230.5.
+  const stripOf = svg => { const s = svg.match(/<rect x="(-?[\d.]+)" y="163" width="84" height="([\d.]+)"/); return { x: +s[1], w: 84 }; };
   const hrSvg = renderSVG(hdr(["right"])), [hvx, , hvw] = vb(hrSvg), hStrip = stripOf(hrSvg);
-  assert(Math.abs(hStrip.x - hvx - 186.3) < 1, "HDR-1x8 {Right}: strip centred, not flush (margin 186.3, was 50)");
+  assert(Math.abs(hStrip.x - hvx - 204) < 1, "HDR-1x8 {Right}: strip centred, not flush (margin 204, was 50)");
   const hlSvg = renderSVG(hdr(["left"])), [hlx, , hlw] = vb(hlSvg), hlStrip = stripOf(hlSvg);
-  assert(Math.abs(hlx + hlw - (hlStrip.x + hlStrip.w) - 212.3) < 1, "HDR-1x8 {Left}: strip centred, not flush (margin 212.3, was 50)");
+  assert(Math.abs(hlx + hlw - (hlStrip.x + hlStrip.w) - 230.5) < 1, "HDR-1x8 {Left}: strip centred, not flush (margin 230.5, was 50)");
 });
 
-await test("rollout: square-default gaps + all-4 fanout is crossing-free", () => {
+await test("rollout: square-default all-4 fanout is crossing-free; user gaps retired (P7)", () => {
   const leadMap = svg => Object.fromEntries(
     (svg.match(/data-lead-y="([^"]*)"/)[1]).split(",").map(s => s.split(":").map(Number)));
   const leadOrder = svg => (svg.match(/data-lead-y="([^"]*)"/)[1]).split(",").map(s => +s.split(":")[0]);
-  // Gaps on the square path: derive the band sequences from the
-  // render itself (data-lead-y lists the two VERTICAL bands —
-  // in the all-4 default view, CH592F's left 22-28 and right
-  // 14-8), then the Item C rule — a gap shifts exactly its own
-  // side's pins from that pin down by one pitch (84).
+  // REWRITTEN (Function 7 P7): the square-path user gap this
+  // block exercised is retired twice over — the pin.gap carrier
+  // is deleted AND the shared FIELD it coupled through is gone
+  // (P3b: each side solves independently against the body
+  // centre). A stored gap on a catalogue quad is dropped and
+  // the render is byte-identical; corner alignment is a
+  // property of the definition solve, pinned by the definitive
+  // cases and the cross-side independence test.
   const q = canonicalizeState(structuredClone(byPart("CH592F")));
   const order = leadOrder(renderSVG(q));
   const leftSeq = order.slice(0, order.length / 2), rightSeq = order.slice(order.length / 2);
   const pinN = leftSeq[3];
-  const before = leadMap(renderSVG(q));
   const q2 = structuredClone(q);
   q2.pins.find(p => p.n === pinN).gap = { rows: 1, mm: 0 };
-  const after = leadMap(renderSVG(q2));
-  // The gap-sequence rule (2026-12-25 pkgGap fix) governs which
-  // pins shift: the gap is the SPACE before pinN on its physical
-  // edge; at this default square pose (k = 3) that edge lands on
-  // the chart's left band REVERSED, so in chart band order the
-  // space sits before the NEXT pin (leftSeq[4]) and shifts that
-  // pin and the ones below it. The sibling band shares the field:
-  // the gap grows the field by one pitch and the sibling edge's
-  // field-alignment space (trailing in its physical frame) leads
-  // its turned band, so ALL its pins shift by the same pitch —
-  // corner pins that shared a body coordinate stay aligned
-  // (pin 8 and pin 28 keep one lead y). Before the fix the gap
-  // stayed glued to pinN (pinN itself shifted, the sibling band
-  // did not) and corner alignment broke by one pitch.
-  const affected = new Set([...leftSeq.slice(4), ...rightSeq]);
-  // The vertical stack is CENTRED in the all-4 view, so the
-  // added pitch also re-centres every band by half a pitch; the
-  // rule is the RELATIVE one — affected pins move exactly +84
-  // against every other pin, and no pin moves against its own set.
-  const base = after[leftSeq[0]] - before[leftSeq[0]];
-  for (const [n, y] of Object.entries(before))
-    assert.equal(after[n] - y - base, affected.has(+n) ? 84 : 0,
-      "square gap: pin " + n + " shifts by its side's gap only (relative to the re-centred stack)");
-  assert.equal(after[leftSeq[leftSeq.length - 1]], after[rightSeq[rightSeq.length - 1]],
-    "square gap: corner pins 28 and 8 stay aligned after the gap");
+  assert.equal(renderSVG(canonicalizeState(q2)), renderSVG(q),
+    "square path: a stored user gap is dropped, render unchanged (P7)");
   assert(rightSeq.length === leftSeq.length, "square bands balanced in this fixture");
   // All four sides selected (the default since Mingjie's ruling;
   // set explicitly here so the fixture is self-contained): no
@@ -3368,18 +3406,18 @@ await test("bundle: unified side model — one four-side assignment for every pa
   for (const lbl of ["SWCLK", "GND", "SWDIO"]) assert(picoSvg.includes(lbl), `pico: chart shows ${lbl}`);
   for (const num of ["41", "42", "43"])
     assert(picoSvg.includes(`>${num}</text>`), `pico: chart prints true number ${num}`);
-  // (5) sideOrder4 is a chart-frame assignment override,
-  // honoured where the band path is in play. At a DIP's default
-  // pose (the two-band world) it would name a side the part
-  // does not have, so it is ignored there; on a quad part it
-  // wins outright. And a DIP turned to 0° presents its own two
-  // sides on the chart's top/bottom bands (sides live in the
-  // part's frame; rotation maps them).
+  // (5) REWRITTEN (Function 7 P7): sideOrder4 is DELETED with
+  // the V1 reset — canonicalize drops it unread and the chart
+  // follows the package definition at every pose. A DIP turned
+  // to 0° still presents its own two sides on the chart's
+  // top/bottom bands (sides live in the part's frame; rotation
+  // maps them).
   const lm = byPart("LM358");
   const moved = canonicalizeState({ ...structuredClone(lm),
     sideOrder4: { top: [1], left: [2, 3, 4], right: [8, 7, 6, 5], bottom: [] } });
+  assert.equal(moved.sideOrder4, undefined, "sideOrder4 dropped by canonicalize (P7)");
   assert.equal(chartBands(pkgOf(moved), activePins(moved), moved), null,
-    "sideOrder4 ignored at a DIP's default two-band pose");
+    "no override at a DIP's default two-band pose");
   const turned = canonicalizeState({ ...structuredClone(lm), orient: 0 });
   const tb = editorBands(turned);
   assert(tb && tb.top.length === 4 && tb.bottom.length === 4 &&
@@ -3391,8 +3429,9 @@ await test("bundle: unified side model — one four-side assignment for every pa
   const so4 = { top: [phys.left[0].n], left: phys.left.slice(1).map(p => p.n),
     right: phys.right.map(p => p.n), bottom: phys.bottom.map(p => p.n) };
   const qmoved = canonicalizeState({ ...structuredClone(ch592), sideOrder4: so4 });
-  assert.deepEqual(chartBands(pkgOf(qmoved), activePins(qmoved), qmoved).top.map(p => p.n),
-    so4.top, "sideOrder4 honoured on a quad part");
+  assert.equal(qmoved.sideOrder4, undefined, "quad sideOrder4 dropped too (P7)");
+  assert.equal(renderSVG(qmoved), renderSVG(ch592),
+    "quad chart follows the definition, not the dropped override");
   // (6) The two-band projection of a four-side part is its own
   // left/right lists, not the numeric default split.
   const esp = byPart("ESP32-WROOM-32");
@@ -3487,7 +3526,7 @@ await test("bundle: unified side model — one four-side assignment for every pa
     "Orientation offers exactly the part's own sides, rotated into chart position (capability model)");
 });
 
-await test("Pico bottom anchors: debug pins land on their pads via pin 41's leading gap (Mingjie 2026-12-24)", () => {
+await test("Pico bottom anchors: debug pins land on their pads via side B's leading end offset (Mingjie 2026-12-24)", () => {
   // The Pico's bottom side is a centred 3-pad debug group
   // (SWCLK / GND / SWDIO at 7.96 / 10.50 / 13.04 mm from the
   // board's left edge — the datasheet group, centred on the
@@ -3498,12 +3537,19 @@ await test("Pico bottom anchors: debug pins land on their pads via pin 41's lead
   // started half a pitch from the left corner and every bottom
   // leader landed ~6.7 mm left of its pad (Mingjie: "Pico bottom
   // pins are not pointing to the right places").
+  // RE-PINNED (Function 7 P6, Run 4): the anchor datum is no
+  // longer a pin gap — the P6 migration stores it as side B's
+  // filled sequence: a 7.96 mm leading end offset (pin 41's
+  // centre; 6.69 mm of block space before its block) and the
+  // matching 7.96 mm trailing end offset as a stored element.
+  // The ESP32's anchor is the same mechanism in its side A.
   const pico = canonicalizeState(structuredClone(byPart("Raspberry Pi Pico")));
-  assert.deepEqual(pico.pins.find(p => p.n === 41).gap, { rows: 2, mm: 1.61 },
-    "pico: pin 41 carries the leading gap (2 rows + 1.61 mm = the 6.69 mm group offset)");
+  assert.deepEqual(pico.pkgCustom.sides.B,
+    [{ offset: 7.96 }, 41, 42, 43, { offset: 7.96 }],
+    "pico: side B's sequence carries both end offsets as stored elements");
   const esp = byPart("ESP32-WROOM-32");
-  assert.deepEqual(esp.pins.find(p => p.n === 15).gap, { rows: 2, mm: 0.08 },
-    "esp32: the same anchor mechanism, untouched");
+  assert.deepEqual(esp.pkgCustom.sides.A[0], { offset: 7.23 },
+    "esp32: the same anchor mechanism, as side A's leading offset");
   // Rendered geometry at the default pose: the three bottom
   // leaders are the vertical polylines ending on the area's
   // bottom edge; their x positions, in mm from the area's left
@@ -3923,11 +3969,12 @@ await test("bug fix: image packages rotate through the one body-bottom anchor �
       if (bands) {
         const [, bGlyphs] = bandGroups(svg, "B");
         const [, tGlyphs] = bandGroups(svg, "T");
-        const epShown0 = !!st.ep && !!(activePins(st).find(p => p.n === 0) || pkg.ep);
-        const expBottom = epShown0 && bands.bottom.length
-          ? [0, ...bands.bottom.map(p => p.n)] : bands.bottom.map(p => p.n);
+        // RE-PIN (P3d, Function 7 Run 3): chartBands already
+        // carries pin 0 at its sequence position when it seats
+        // into the bottom band — no overlay head entry is added.
+        const expBottom = bands.bottom.map(p => p.n);
         assert.deepEqual(bGlyphs ? glyphNums(bGlyphs) : [], expBottom,
-          `${part} step ${step}: drawn bottom band equals chartBands (EP overlay at the head when shown)`);
+          `${part} step ${step}: drawn bottom band equals chartBands (pin 0 seated in sequence when present)`);
         assert.deepEqual(tGlyphs ? glyphNums(tGlyphs) : [], bands.top.map(p => p.n),
           `${part} step ${step}: drawn top band equals chartBands`);
       }
@@ -3939,7 +3986,7 @@ await test("bug fix: image packages rotate through the one body-bottom anchor �
         `${part} step ${step}: exactly ${epShown ? "one" : "no"} Pin 0 glyph`);
       assert((svg.match(/data-pin0-circle/g) || []).length <= 1,
         `${part} step ${step}: at most one fallback Pin 0 circle`);
-      if (epShown && bands && bands.bottom.length)
+      if (epShown && bands && bands.bottom.some(p => p.n === 0))
         assert(!(svg.includes("data-pin0-circle") || svg.includes("data-pin0-band")),
           `${part} step ${step}: populated bottom band suppresses the EP fallback`);
       // (3) No crossed bands: when a bottom band exists, its edge
@@ -4001,7 +4048,12 @@ await test("unification: the side selection is part-frame — every side rotates
     const numbered = activePins(st0).filter(p => p.n !== 0);
     const quad = pkg.sides === 4;
     const classicStep = quad ? 2 : 1; // k = 0 for both classes
-    const defStep = quad ? 0 : 1;
+    // The step an ABSENT orient field means for this part: the
+    // RESOLVED default (package `orient` amendment, 2026-12-26 —
+    // part > package > class), not the hardcoded class default:
+    // the 9 USB / micro:bit Custom parts declare pkgCustom
+    // .orient 0, so their absence is step 0, not the classic 1.
+    const defStep = orientDefault(pkg);
     const cst = structuredClone(st0);
     if (classicStep === defStep) delete cst.orient; else cst.orient = classicStep;
     const bandsAt = st => {
@@ -4049,7 +4101,10 @@ await test("unification: the side selection is part-frame — every side rotates
     "Pico 0°: the debug pins sit on the chart right, turned from the bottom edge");
   assert.deepEqual(p0.bottom.map(p => p.n), Array.from({ length: 20 }, (_, i) => i + 1),
     "Pico 0°: bottom band is the part's left edge, turned");
-  assert.deepEqual(p0.left, [], "Pico 0°: no band is fanned into the left");
+  // (Compared by pin number like its neighbours: a solved band
+  // array also carries its solved entries/total as properties,
+  // which a raw deepEqual against [] would trip on.)
+  assert.deepEqual(p0.left.map(p => p.n), [], "Pico 0°: no band is fanned into the left");
   assert.deepEqual([...selSidesOf({ ...pico, orient: 0 }, pkgOf(pico))], ["top", "right", "bottom"],
     "Pico 0°: the effective selection the control reads is the turned { top, right, bottom }");
   const esp = canonicalizeState(structuredClone(byPart("ESP32-WROOM-32")));
@@ -4057,15 +4112,23 @@ await test("unification: the side selection is part-frame — every side rotates
   const e0 = chartBands(pkgOf(esp), espNum, { ...esp, orient: 0 });
   assert.deepEqual(e0.top.map(p => p.n), Array.from({ length: 14 }, (_, i) => 38 - i),
     "ESP32 0°: top band is the part's right edge, turned");
-  assert.deepEqual(e0.bottom.map(p => p.n), Array.from({ length: 14 }, (_, i) => i + 1),
-    "ESP32 0°: bottom band is the part's left edge");
+  assert.deepEqual(e0.bottom.map(p => p.n), [1, 2, 3, 4, 5, 0, 6, 7, 8, 9, 10, 11, 12, 13, 14],
+    "ESP32 0°: bottom band is the part's left edge — side A, pin 0 seated at its sequence position (P6)");
   assert.deepEqual(e0.right.map(p => p.n), Array.from({ length: 10 }, (_, i) => 24 - i),
     "ESP32 0°: right band is the part's bottom edge, turned — numbered pins only");
-  assert(!SIDE_KEYS.some(k => e0[k].some(p => p.n === 0)) && e0.ep?.n === 0,
-    "ESP32 0°: Pin 0 is the special EP element (bands.ep), in no side's sequence (Mingjie 2026-12-25 22:16)");
+  // RE-PIN (P3d + Q5 amendment, Function 7 Run 3): the special
+  // EP element (bands.ep) is deleted. Pin 0 is an ordinary
+  // element of side A's sequence; this part carries no
+  // pkgCustom.sides sequence yet (P6 data), so no band carries
+  // it and bands.ep does not exist.
+  // RE-PINNED AGAIN (Function 7 P6, Run 4): the migration
+  // landed — the part's pkgCustom.sides seats pin 0 in side A
+  // between pins 5 and 6 (the assertion above); bands.ep stays
+  // deleted.
+  assert(e0.ep === undefined, "ESP32 0°: bands.ep stays deleted (P3d)");
 });
 
-await test("one-path refactor: Micro-B bands carry each pin once; WROOM Pin 0 is the EP element at every step (2026-12-25)", () => {
+await test("one-path refactor: Micro-B bands carry each pin once; WROOM Pin 0 is an ordinary side-A element at every step (2026-12-25)", () => {
   // Mingjie's spot check (2026-12-25 22:14): the Micro-B Pins
   // editor listed 9+ rows for a 6-pin part — pins 1, 5, 6 twice.
   // Root cause: pinGroups deduped by object identity while
@@ -4085,19 +4148,49 @@ await test("one-path refactor: Micro-B bands carry each pin once; WROOM Pin 0 is
   const allNums = SIDE_KEYS.flatMap(k => mbBands[k].map(p => p.n));
   assert.deepEqual([...allNums].sort((a, b) => a - b), [1, 2, 3, 4, 5, 6],
     "Micro-B: every pin exactly once across all groups — no duplicates");
-  // WROOM acceptance (Mingjie 2026-12-25 22:16): Pin 0 is a
-  // special element at EVERY step — never inside a side's band
-  // sequence, always available as bands.ep for the EP display
-  // rules and the editor's top listing.
+  // WROOM acceptance, RE-PINNED (P3d + Q5 amendment, Function
+  // 7 Run 3): the 2026-12-25 "special EP element" contract is
+  // superseded — bands.ep is deleted and Pin 0 is an ordinary
+  // element of side A's sequence.
+  // RE-PINNED AGAIN (Function 7 P6, Run 4): the migration
+  // landed — the part's pkgCustom.sides seats pin 0 in side A
+  // between pins 5 and 6. The seating contract (P3d): pin 0
+  // joins the chart BOTTOM band at its sequence position when
+  // the turn lands side A there (step 0 for this part); at the
+  // other poses it is in no band and the renderer draws it by
+  // the centred fallback — exactly one glyph at every pose,
+  // and the display toggle hides it without moving any other
+  // pin (the definitive-cases pin-0 checks, on this part).
   const wr = canonicalizeState(structuredClone(byPart("ESP32-WROOM-32")));
   const wrNum = activePins(wr).filter(p => p.n !== 0);
+  const glyphs = svg => [...svg.matchAll(/<circle[^>]*r="24"[^>]*\/>\s*<text[^>]*>([^<]*)<\/text>/g)]
+    .map(m => ({ n: m[1],
+      x: +m[0].match(/cx="([\d.-]+)"/)[1], y: +m[0].match(/cy="([\d.-]+)"/)[1] }));
   for (let s = 0; s < 4; s++) {
     const st = { ...wr, orient: s };
     const bands = chartBands(pkgOf(st), wrNum, st);
-    assert(bands && bands.ep?.n === 0, `WROOM step ${s}: EP element present as bands.ep`);
-    assert(!SIDE_KEYS.some(k => bands[k].some(p => p.n === 0)),
-      `WROOM step ${s}: Pin 0 in no side's band sequence`);
-    const nums = SIDE_KEYS.flatMap(k => bands[k].map(p => p.n));
+    assert(bands && bands.ep === undefined, `WROOM step ${s}: bands.ep deleted (P3d)`);
+    const hosts = SIDE_KEYS.map(k => bands[k]).filter(b => b.some(p => p.n === 0));
+    if (s === 0) {
+      assert.equal(hosts.length, 1, "WROOM step 0: Pin 0 seated in exactly one band");
+      assert.deepEqual(hosts[0].map(p => p.n),
+        [1, 2, 3, 4, 5, 0, 6, 7, 8, 9, 10, 11, 12, 13, 14],
+        "WROOM step 0: bottom band is side A with pin 0 between pins 5 and 6");
+    } else {
+      assert.equal(hosts.length, 0,
+        `WROOM step ${s}: Pin 0 in no band (centred fallback pose)`);
+    }
+    const g = glyphs(renderSVG(st));
+    assert.equal(g.filter(x => x.n === "0").length, 1,
+      `WROOM step ${s}: exactly one pin 0 glyph`);
+    const off = glyphs(renderSVG({ ...st, ep: false }));
+    assert.equal(off.filter(x => x.n === "0").length, 0,
+      `WROOM step ${s}: toggle hides pin 0`);
+    for (const o of off) {
+      const same = g.find(x => x.n === o.n && x.x === o.x && x.y === o.y);
+      assert(same, `WROOM step ${s}: pin ${o.n} unmoved by the toggle`);
+    }
+    const nums = SIDE_KEYS.flatMap(k => bands[k].map(p => p.n)).filter(n => n !== 0);
     assert.equal(new Set(nums).size, nums.length,
       `WROOM step ${s}: no numbered pin duplicated across bands`);
   }
@@ -4107,18 +4200,21 @@ await test("bundle: Keep Ratio — true body geometry; OFF is the stack body; in
   const bodyRect = svg => { const m = [...svg.matchAll(
       /<rect x="([\d.-]+)" y="([\d.-]+)" width="([\d.-]+)" height="([\d.-]+)" fill="#111111"\/>/g)]
       .map(x => x.slice(1).map(Number)); return m[0]; };
-  // STM32 classic pose (evaluation headline): OFF body is
-  // today's 1140 x 1140 stack body; ON is the true 7 x 7 mm at
-  // k = 168 -> 1176 x 1176.
+  // RE-PIN (D2, Function 7 Run 3): the body is the measures
+  // body in EVERY mode — OFF is no longer the stack body. OFF
+  // adds only the multi-row delta (solver pair axes); none of
+  // these parts has multi-row pins, so OFF == ON throughout.
+  // STM32 classic pose: the true 7 x 7 mm at k = 168 ->
+  // 1176 x 1176 in both modes.
   const stmOff = canonicalizeState({ ...structuredClone(byPart("STM32F103C8T6")), keepRatio: false });
   const stmOn = canonicalizeState(structuredClone(byPart("STM32F103C8T6")));
-  assert.deepEqual(bodyRect(renderSVG(stmOff)).slice(2).map(Math.round), [1140, 1140], "STM32 OFF body 1140 x 1140");
+  assert.deepEqual(bodyRect(renderSVG(stmOff)).slice(2).map(Math.round), [1176, 1176], "STM32 OFF body 1176 x 1176 (measures, D2)");
   assert.deepEqual(bodyRect(renderSVG(stmOn)).slice(2).map(Math.round), [1176, 1176], "STM32 ON body 1176 x 1176 (true L x W)");
-  // CH592F square pose: 666 x 666 today, 840 x 840 true (4 x 4
-  // mm at k = 210); diamond bounding 1188 x 1188.
+  // CH592F square pose: 840 x 840 true (4 x 4 mm at k = 210)
+  // in both modes; diamond bounding 1188 x 1188.
   const qOff = canonicalizeState({ ...structuredClone(byPart("CH592F")), keepRatio: false });
   const qOn = canonicalizeState(structuredClone(byPart("CH592F")));
-  assert.deepEqual(bodyRect(renderSVG(qOff)).slice(2).map(Math.round), [666, 666], "CH592F OFF body 666 x 666");
+  assert.deepEqual(bodyRect(renderSVG(qOff)).slice(2).map(Math.round), [840, 840], "CH592F OFF body 840 x 840 (measures, D2)");
   assert.deepEqual(bodyRect(renderSVG(qOn)).slice(2).map(Math.round), [840, 840], "CH592F ON body 840 x 840");
   const diaBox = svg => { const p = svg.match(/<polygon points="([^"]+)"/)[1]
       .split(" ").map(pt => pt.split(",").map(Number));
@@ -4127,24 +4223,25 @@ await test("bundle: Keep Ratio — true body geometry; OFF is the stack body; in
   const qDia = canonicalizeState(structuredClone(byPart("CH592F"))); qDia.orient = 1;
   assert.deepEqual(diaBox(renderSVG(qDia)).map(Math.round), [1188, 1188],
     "CH592F diamond bounding = the true rectangle turned (1188)");
-  // RECT-32 (the evaluation's synthetic 7 x 5 Custom QFN): OFF
-  // is today's 656 square; ON is 1176 x 840 — the 7:5 body.
+  // RECT-32 (the evaluation's synthetic 7 x 5 Custom QFN):
+  // 1176 x 840 — the 7:5 measures body — in both modes (D2).
   const rect32 = kr => canonicalizeState({ part: "RECT-32", pkg: "Custom", keepRatio: kr,
     pkgCustom: { pins: 32, bodyW: 7, bodyL: 5, span: 7, pitch: 0.5, lead: 0.25, type: "QFN",
       sidePins4: { left: [1, 2, 3, 4, 5, 6, 7, 8], bottom: [9, 10, 11, 12, 13, 14, 15, 16],
                    right: [17, 18, 19, 20, 21, 22, 23, 24], top: [25, 26, 27, 28, 29, 30, 31, 32] } },
     pins: Array.from({ length: 32 }, (_, i) => ({ n: i + 1, rows: [[{ label: "P" + (i + 1), cat: "GPIO" }]] })), sets: [] });
-  assert.deepEqual(bodyRect(renderSVG(rect32(false))).slice(2), [656, 656], "RECT-32 OFF body 656 x 656");
+  assert.deepEqual(bodyRect(renderSVG(rect32(false))).slice(2), [1176, 840], "RECT-32 OFF body at 7:5 (measures, D2)");
   assert.deepEqual(bodyRect(renderSVG(rect32(true))).slice(2), [1176, 840], "RECT-32 ON body at 7:5");
-  // DIP-8: 210 x 324 true vs 208 x 320 stack (evaluation table).
-  // The shipped example's body rect carries no fill attribute.
+  // DIP-8: 210 x 324 measures body in both modes (D2; the
+  // stack-era OFF was 208 x 320). The shipped example's body
+  // rect carries no fill attribute.
   const dipBody = svg => { const m = svg.match(
       /<rect x="([\d.-]+)" y="([\d.-]+)" width="([\d.-]+)" height="([\d.-]+)"\/>/);
     return [Math.round(+m[3]), Math.round(+m[4] * 100) / 100]; };
   const dipOff = canonicalizeState({ ...structuredClone(byPart("LM358")), keepRatio: false });
   const dipOn = canonicalizeState(structuredClone(byPart("LM358")));
   assert.deepEqual(dipBody(renderSVG(dipOn)), [210, 324.09], "DIP-8 ON body 210 x 324");
-  assert.deepEqual(dipBody(renderSVG(dipOff)), [208, 320], "DIP-8 OFF body 208 x 320");
+  assert.deepEqual(dipBody(renderSVG(dipOff)), [210, 324.09], "DIP-8 OFF body 210 x 324 (measures, D2)");
   // Incapable parts render IDENTICALLY with the field on or off
   // (coerced): J4M6 (multi-row) and Pico (Image), every step.
   for (const part of ["CH32V003J4M6", "Raspberry Pi Pico"]) {
@@ -4527,9 +4624,12 @@ await test("band centring: bands extend only for symmetry, pinout centred when t
   const rjs = fs.readFileSync(new URL("../js/render.js", import.meta.url), "utf8");
   assert(rjs.includes("bandEndL - stripLen"), "R1: the L strip spans stripLen");
   assert(rjs.includes('THEME.id !== "notebook"'), "R2: notebook exempt");
+  // RE-PIN (P3d, Function 7 Run 3): the EP squeeze is deleted
+  // with the rest of the EP apparatus, so the source-order
+  // assertion becomes: R2 present, the squeeze gone entirely.
   assert(rjs.indexOf("Band centring R2") > -1 &&
-         rjs.indexOf("Band centring R2") < rjs.indexOf("EP squeeze (footer-share)"),
-    "R2 shift runs BEFORE the EP squeeze, so its overlap test reads shifted geometry");
+         rjs.indexOf("EP squeeze (footer-share)") === -1,
+    "R2 present; the EP squeeze is deleted (P3d)");
 
   // Corpus sweep (the prototype's 288: every part x orient 0..7
   // x numbers shown/hidden): the pinout is centred whenever the
@@ -4544,8 +4644,13 @@ await test("band centring: bands extend only for symmetry, pinout centred when t
       const at = `${part.part} k${k} ${nums}`;
       assert(Math.abs(off) <= 5.5, `${at}: |offset| ${off.toFixed(1)} <= 5.5 (estimate tolerance)`);
       if (["CH32V003J4M6", "CH32V004F6P1", "CH32V005F6P6", "CH32V006F8P6", "CH32X033F8P6"].includes(part.part)) {
-        if (k % 2 === 0) assert(off >= -5.5 && off <= -2.5, `${at}: residual pinned ~-4, got ${off.toFixed(1)}`);
-        else assert(Math.abs(off) <= 1, `${at}: centred, got ${off.toFixed(1)}`);
+        // RE-PIN (P3e, Function 7 Run 3): the ~-4 even-k
+        // residual was the estimate's unmodelled multi-row
+        // leader overhang under stack geometry. The solver's
+        // multi-row advance is exact, the estimate reads the
+        // solved totals, and these parts now centre exactly
+        // at every step (measured 0.0).
+        assert(Math.abs(off) <= 1, `${at}: centred, got ${off.toFixed(1)}`);
       } else if (pkgOf(s).img && k % 4 === 2) {
         // Turning fix (2026-12-25): an image part's half-turn
         // puts its sides on the chart T/B bands, whose length is
@@ -4713,8 +4818,11 @@ await test("disabled side on an image part: pins omitted, never fanned out; EP h
   // Move-to action; re-enable restores exactly; every side alike).
   const modelSrc = fs.readFileSync(new URL("../js/model.js", import.meta.url), "utf8");
   const renderSrc = fs.readFileSync(new URL("../js/render.js", import.meta.url), "utf8");
-  assert(modelSrc.includes("never drawn — its pins are omitted, not fanned out"),
-    "model: the sideOrder4 branch omits a deselected image side's pins");
+  // RE-PINNED (Function 7 P7): the omission rule lives in
+  // chartBands' physical-assignment path now (the sideOrder4
+  // branch that first carried it is deleted).
+  assert(modelSrc.includes("keeps its pins as"),
+    "model: a deselected image side's pins are assignment only");
   assert(modelSrc.includes("ASSIGNMENT ONLY"),
     "model: the fanout path is bypassed for a deselected image side");
   assert(renderSrc.includes("if (isImg && gndBottom)"),
@@ -4727,8 +4835,13 @@ await test("disabled side on an image part: pins omitted, never fanned out; EP h
     "editor: a deselected pinned side keeps its group, greyed, with the disabled tag");
   assert(!/grip\.dataset\.tip|dataset\.tip = "Drag/.test(pinsSrc),
     "editor: the greyed group's grips carry no tip (dragging-tooltip removal bd8e532 intact)");
-  assert(editorSource().includes("if (!pkg?.img) delete state.sideOrder4;"),
-    "editor: the sides toggle preserves sideOrder4 on image packages, so re-enabling a side restores the dragged assignment exactly (other packages keep the blanket clear)");
+  // RE-PINNED (Function 7 P7): there is no override left for the
+  // toggle to clear — a Custom part's assignment lives in
+  // pkgCustom (sidePins4 / sides), which the sides toggle never
+  // touches, so re-enabling a side restores the dragged
+  // assignment exactly by construction.
+  assert(!editorSource().includes("delete state.sideOrder4"),
+    "editor: the sides toggle clears no assignment override (P7)");
 
   const bandNums = bands => SIDE_KEYS.flatMap(k => (bands?.[k] || []).map(p => p.n));
   // ESP32, Bottom deselected: pins 15-24 are in NO band at any
@@ -4774,14 +4887,13 @@ await test("disabled side on an image part: pins omitted, never fanned out; EP h
   // EP geometry, ESP32 bottom-off at the classic pose: the
   // fallback Pin 0 band hangs from the IMAGE bottom (the pin0
   // connector starts at bodyBot() = 1900, the photo bottom).
-  // The footer SHARES the band's row under the UNIFIED EP
-  // squeeze (2026-12-24, Mingjie — one gate for every family;
-  // image parts included): footY == band top, so the gap
-  // against the band's bottom is -(band height). Before the
-  // unification this state took dedicated rows (gap ==
-  // footerGap 50); before the disabled-side fix: band top
-  // 1877.7 (overlapping the photo), connector from the L/R
-  // stack bottom, footer pulled up 200.2.
+  // RE-PIN (P3d, Function 7 Run 3): the UNIFIED EP squeeze
+  // (2026-12-24) is deleted with the rest of the EP apparatus,
+  // so the footer takes its own row again: footY == band
+  // bottom + footerGap (gap == +50, the pre-unification
+  // dedicated-rows behaviour). Before the disabled-side fix:
+  // band top 1877.7 (overlapping the photo), connector from
+  // the L/R stack bottom, footer pulled up 200.2.
   {
     const st = structuredClone(esp); st.sides = ["left", "right"]; delete st.orient;
     const svg = renderSVG(st, { view: "full" });
@@ -4793,10 +4905,10 @@ await test("disabled side on an image part: pins omitted, never fanned out; EP h
     assert(+band[2] > +line[2], "ESP32 bottom-off: the EP band hangs below the image bottom, not across it");
     const footY = +svg.match(/data-foot-y="([\d.-]+)"/)[1];
     const gap = footY - (+band[2] + +band[4]);
-    assert(Math.abs(footY - +band[2]) <= 1,
-      `ESP32 bottom-off: footY ${footY} == EP band top ${band[2]} (unified squeeze: the footer shares the band row)`);
-    assert(Math.abs(gap - -68) <= 1.5,
-      `ESP32 bottom-off: footer gap ${gap.toFixed(1)} == -68 (squeezed; was footerGap 50 before the 2026-12-24 unification)`);
+    assert(Math.abs(footY - (+band[2] + +band[4] + 50)) <= 1,
+      `ESP32 bottom-off: footY ${footY} == EP band bottom ${+band[2] + +band[4]} + footerGap 50 (squeeze deleted, P3d)`);
+    assert(Math.abs(gap - 50) <= 1.5,
+      `ESP32 bottom-off: footer gap ${gap.toFixed(1)} == footerGap 50 (the EP squeeze is deleted, P3d)`);
   }
   // Control: a KNOWN (non-image) package is untouched by the
   // rule — STM32 keeps all four bands at its default.
@@ -5033,4 +5145,223 @@ await test("badges always upright: T/B-band glyphs counter-rotated in circle + s
   const jam = tip(THEMES.findIndex(t => t.id === "bread"));
   assert(jam.length === 3 && !jam.some(spun),
     "Bread (jam): shaped badges keep the frame rotation — none counter-rotated");
+});
+
+await test("cross-side independence: bit-exact opposite sides (P3b)", () => {
+  // The solver solves each side independently against the body
+  // centre (P3b: the shared pair FIELD is deleted). Editing one
+  // side's sequence offset must leave the opposite side's pin
+  // coordinates rel body centre BIT-IDENTICAL (===, not
+  // approximately), at every orientation step.
+  const sot = pkgById("SOT-23-3");
+  const sotState = canonicalizeState({ part: "T", pkg: "SOT-23-3",
+    pins: [1, 2, 3].map(n => ({ n, rows: [[{ label: "P" + n, cat: "GPIO" }]] })), sets: [] });
+  const sotNum = activePins(sotState);
+  const solve = pkg => solveSideSequences(pkg, physicalBands(pkg, sotNum), sotState);
+  const base = solve(sot);
+  const edited = { ...sot, sidesABCD: { ...sot.sidesABCD,
+    A: [{ offset: 1.0 }, 1, { offset: 1.9 }, 2, { offset: 0.5 }] } };
+  const after = solve(edited);
+  assert(after.left.entries[0].centre !== base.left.entries[0].centre,
+    "SOT-23: the edited side's centres moved (the edit took effect)");
+  assert.equal(after.right.entries.length, base.right.entries.length, "SOT-23: opposite side entry count");
+  for (let i = 0; i < base.right.entries.length; i++)
+    assert(after.right.entries[i].centre === base.right.entries[i].centre &&
+           after.right.entries[i].start === base.right.entries[i].start &&
+           after.right.entries[i].end === base.right.entries[i].end,
+      `SOT-23: pin 3 (opposite side) entry ${i} bit-identical after side A edit`);
+  assert(after.right.entries[0].centre === 0, "SOT-23: pin 3 centred rel body centre (Δ=0 by construction)");
+  // All four orientation steps: the turned bands are transforms
+  // of the one physical solve, so the bit-identity propagates.
+  for (let k = 0; k < 4; k++) {
+    const tA = turnBands(sot, physicalBands(sot, sotNum), k, sotState);
+    const tB = turnBands(edited, physicalBands(edited, sotNum), k, sotState);
+    for (const side of SIDE_KEYS) {
+      const ea = tA[side].solvedEntries, eb = tB[side].solvedEntries;
+      if (!ea || !eb) continue;
+      const pin3A = ea.find(e => e.pin.n === 3), pin3B = eb.find(e => e.pin.n === 3);
+      if (!pin3A || !pin3B) continue;
+      assert(pin3A.start === pin3B.start && pin3A.end === pin3B.end,
+        `SOT-23 step ${k}: pin 3 turned entry bit-identical`);
+    }
+  }
+  // DIP case (REWRITTEN, Function 7 P7): the per-pin gap
+  // carriers this half used (pin.gapSet) are deleted — the
+  // one-side edit is a sequence edit now, exercised at solver
+  // level through the package's side-A sequence (a widened
+  // offset before pin 3), exactly like the SOT-23 half above.
+  const dip = canonicalizeState(structuredClone(byPart("74HC00")));
+  const dipPkg = pkgOf(dip);
+  const dipNum = activePins(dip).filter(p => p.n !== 0);
+  const dipSolve = (st, pkg) => solveSideSequences(pkg, physicalBands(pkg, dipNum), st);
+  const dBase = dipSolve(dip, dipPkg);
+  const dipEdited = { ...dipPkg, sidesABCD: { ...dipPkg.sidesABCD,
+    A: dipPkg.sidesABCD.A.map(el => el === 3 ? [{ offset: 5.08 }, 3] : [el]).flat() } };
+  const dGap = dipSolve(dip, dipEdited);
+  assert(dGap.left.entries.find(e => e.pin.n === 4).centre !==
+         dBase.left.entries.find(e => e.pin.n === 4).centre,
+    "DIP-14: the left-side offset edit moved the pins below it on the left");
+  for (const e of dBase.right.entries) {
+    const o = dGap.right.entries.find(x => x.pin.n === e.pin.n);
+    assert(o && o.centre === e.centre && o.start === e.start && o.end === e.end,
+      `DIP-14: right pin ${e.pin.n} centre bit-identical with a left offset edit present`);
+  }
+  // Custom part (REWRITTEN, Function 7 P7): the one-side edit
+  // is an offset edit in the part's own pkgCustom.sides.
+  const cust = canonicalizeState({ ...structuredClone(GENERIC_EXAMPLE), pkg: "Custom",
+    pkgCustom: { pins: 8, bodyW: 4, bodyL: 5, span: 6, pitch: 1.27, lead: 0.4, type: "SOIC",
+      sidePins4: { top: [], left: [1, 2, 3, 4], right: [8, 7, 6, 5], bottom: [] },
+      sides: { A: [{ offset: 1.27 }, 1, 2, 3, 4, { offset: 1.27 }], B: [],
+               C: [{ offset: 1.27 }, 8, 7, 6, 5, { offset: 1.27 }], D: [] } } });
+  const custPkg = pkgOf(cust);
+  const custNum = activePins(cust);
+  const cSolve = st => solveSideSequences(custPkg, physicalBands(custPkg, custNum), st);
+  const cBase = cSolve(cust);
+  const custGapC = structuredClone(cust);
+  custGapC.pkgCustom.sides = { ...custGapC.pkgCustom.sides,
+    A: [{ offset: 1.27 }, 1, { offset: 3.81 }, 2, 3, 4, { offset: 1.27 }] };
+  const custPkg2 = pkgOf(custGapC);
+  const cGap = solveSideSequences(custPkg2,
+    physicalBands(custPkg2, activePins(custGapC)), custGapC);
+  for (const e of cBase.right.entries) {
+    const o = cGap.right.entries.find(x => x.pin.n === e.pin.n);
+    assert(o && o.centre === e.centre,
+      `Custom: right pin ${e.pin.n} centre bit-identical with a left gap present`);
+  }
+});
+
+await test("definitive cases at P3: Micro-B, SOT-23, pin 0 in side A, Pico debug cluster", () => {
+  // Micro-B: the gap reading at every orientation step, chart
+  // and editor agreeing.
+  const mb = canonicalizeState(structuredClone(byPart("USB Micro-B Receptacle (USB 2.0)")));
+  const mbPkg = pkgOf(mb);
+  const mbNum = activePins(mb).filter(p => p.n !== 0);
+  const GAP_EPS = 0.05; // mm: stored-precision residue is not a gap card
+  // RE-PINNED (Function 7 P6, Run 4): the reading is taken
+  // from the part's own filled sequence (pkgCustom.sides.A):
+  // each pin's LEADING BLOCK SPACE in the definition (its
+  // offset element, less the block it spaces from) is the
+  // pin's gap; the sequence's trailing offset is the fill
+  // remainder and reads as no gap. The band's pin order says
+  // which way the definition runs: forward, a pin's gap
+  // prints before it; turned, the same physical space prints
+  // after it. Expected readings unchanged.
+  const leadSpace = {};
+  {
+    const pitch = pitchMmOf(mbPkg);
+    let ref = 0, pending = null, prevCentre = null;
+    for (const el of mb.pkgCustom.sides.A) {
+      if (typeof el === "object" && "offset" in el) { pending = el.offset; continue; }
+      const n = typeof el === "number" ? el : el.pin;
+      const centre = ref + (pending ?? pitch);
+      leadSpace[n] = prevCentre == null ? centre - pitch / 2
+        : centre - prevCentre - pitch;
+      ref = centre; prevCentre = centre; pending = null;
+    }
+  }
+  const readingOf = band => {
+    const order = band.map(p => p.n);
+    const defOrder = [5, 4, 3, 2, 1];
+    const fwd = order.join() === defOrder.join();
+    const out = [];
+    for (const n of order) {
+      const sp = leadSpace[n] || 0;
+      if (fwd) { if (sp > GAP_EPS) out.push("Gap"); out.push(n); }
+      else { out.push(n); if (sp > GAP_EPS) out.push("Gap"); }
+    }
+    return out;
+  };
+  for (const [step, want] of [[0, ["Gap", 5, 4, 3, 2, 1]], [1, ["Gap", 5, 4, 3, 2, 1]],
+                              [2, [1, 2, 3, 4, 5, "Gap"]], [3, [1, 2, 3, 4, 5, "Gap"]]]) {
+    const st = { ...mb, orient: step };
+    const bands = chartBands(mbPkg, mbNum, st);
+    const sideName = SIDE_KEYS.find(k => bands[k].some(p => p.n === 5) && bands[k].some(p => p.n === 1));
+    const band = bands[sideName];
+    assert(band.solvedEntries, `Micro-B step ${step}: contact band is sequence-solved`);
+    const reading = readingOf(band);
+    assert.deepEqual(reading, want, `Micro-B step ${step}: reading ${JSON.stringify(want)}`);
+    const i4 = reading.indexOf(4), i5 = reading.indexOf(5);
+    assert(Math.abs(i4 - i5) === 1, `Micro-B step ${step}: pins 4/5 adjacent`);
+    const eb = editorBands(st);
+    assert(eb && SIDE_KEYS.some(k => eb[k].some(p => p.n === 5) && eb[k].some(p => p.n === 1)),
+      `Micro-B step ${step}: editor lists pins 1-5 together`);
+  }
+  // SOT-23: an offset between pins 1-2 at every pose; pin 3
+  // centred opposite (its block midpoint is its band's midpoint).
+  const sotSt = canonicalizeState(structuredClone(byPart("SOT-23 NPN BEC")));
+  const sotPkg = pkgOf(sotSt);
+  const sotNum = activePins(sotSt).filter(p => p.n !== 0);
+  for (let step = 0; step < 4; step++) {
+    const st = { ...sotSt, orient: step };
+    const bands = chartBands(sotPkg, sotNum, st);
+    if (!bands) {
+      // Classic two-band pose: the physical solve's own sides
+      // carry the same entries (pin 3's centre is 0 there —
+      // asserted bit-exactly in the cross-side test above).
+      const phys = solveSideSequences(sotPkg, physicalBands(sotPkg, sotNum), st);
+      const e1 = phys.left.entries.find(e => e.pin.n === 1);
+      const e2 = phys.left.entries.find(e => e.pin.n === 2);
+      assert(e2.start - e1.end > 30, `SOT-23 step ${step}: offset space between pins 1 and 2 (classic pose)`);
+      assert(phys.right.entries[0].centre === 0, `SOT-23 step ${step}: pin 3 centred (classic pose)`);
+      continue;
+    }
+    for (const k of SIDE_KEYS) {
+      const b = bands[k];
+      if (!b.solvedEntries) continue;
+      const e1 = b.solvedEntries.find(e => e.pin.n === 1);
+      const e2 = b.solvedEntries.find(e => e.pin.n === 2);
+      const e3 = b.solvedEntries.find(e => e.pin.n === 3);
+      if (e1 && e2) {
+        const [lo, hi] = e1.start < e2.start ? [e1, e2] : [e2, e1];
+        assert(hi.start - lo.end > 30,
+          `SOT-23 step ${step}: a real offset space between pins 1 and 2 (${(hi.start - lo.end).toFixed(1)} units)`);
+      }
+      if (e3)
+        assert(Math.abs((e3.start + e3.end) / 2 - (b.total || 0) / 2) <= 0.01,
+          `SOT-23 step ${step}: pin 3 centred in its band`);
+    }
+  }
+  // Pin 0 in side A (the WROOM case's mechanism, on catalogue
+  // data — the WROOM part's own pkgCustom.sides lands at P6):
+  // CH592F's pin 0 seats at its sequence position when side A
+  // is the chart bottom, draws exactly one glyph at every
+  // pose, and the toggle hides it without moving any other pin.
+  const q = canonicalizeState(structuredClone(byPart("CH592F")));
+  const glyphs = svg => [...svg.matchAll(/<circle[^>]*r="24"[^>]*\/>\s*<text[^>]*>([^<]*)<\/text>/g)]
+    .map(m => ({ n: m[1],
+      x: +m[0].match(/cx="([\d.-]+)"/)[1], y: +m[0].match(/cy="([\d.-]+)"/)[1] }));
+  for (let step = 0; step < 8; step++) {
+    const st = { ...q, orient: step };
+    const g = glyphs(renderSVG(st));
+    assert.equal(g.filter(x => x.n === "0").length, 1, `pin-0 case step ${step}: exactly one pin 0 glyph`);
+    const off = glyphs(renderSVG({ ...st, ep: false }));
+    assert.equal(off.filter(x => x.n === "0").length, 0, `pin-0 case step ${step}: toggle hides pin 0`);
+    for (const o of off) {
+      const same = g.find(x => x.n === o.n && x.x === o.x && x.y === o.y);
+      assert(same, `pin-0 case step ${step}: pin ${o.n} unmoved by the toggle`);
+    }
+  }
+  // Pico: the debug cluster (41-43) is centred on its side at
+  // every step. RE-PINNED (Function 7 P6, Run 4): the P6
+  // migration landed — BOTH end offsets are now stored
+  // elements of side B's filled sequence (7.96 mm centre
+  // offsets; 6.69 mm of block space before pin 41's block),
+  // completing the case's data half.
+  const pico = canonicalizeState(structuredClone(byPart("Raspberry Pi Pico")));
+  const picoPkg = pkgOf(pico);
+  const picoNum = activePins(pico).filter(p => p.n !== 0);
+  assert.deepEqual(pico.pkgCustom.sides.B,
+    [{ offset: 7.96 }, 41, 42, 43, { offset: 7.96 }],
+    "Pico: side B's sequence stores both end offsets as elements");
+  for (let step = 0; step < 4; step++) {
+    const st = { ...pico, orient: step };
+    const bands = chartBands(picoPkg, picoNum, st);
+    const host = SIDE_KEYS.map(k => bands[k]).find(b => b.some(p => p.n === 42));
+    assert(host && host.some(p => p.n === 41) && host.some(p => p.n === 43),
+      `Pico step ${step}: debug cluster together on one side`);
+    const es = host.solvedEntries.filter(e => [41, 42, 43].includes(e.pin.n));
+    assert.equal(es.length, 3, `Pico step ${step}: cluster solved entries present`);
+    const mid = (es[0].centre + es[es.length - 1].centre) / 2;
+    assert(Math.abs(mid) < 0.6, `Pico step ${step}: debug cluster centred rel body centre (mid ${mid.toFixed(2)})`);
+  }
 });

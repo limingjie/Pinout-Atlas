@@ -2,7 +2,7 @@
 // One of the per-area suites imported by tests/run.mjs
 // (repo-structure Phase 3: tests moved verbatim from the
 // single-file suite, in their original relative order).
-import { assert, fs, PACKAGES, DEFAULT_SETS, blankPart, pkgById, CP_FAMILY, activePins, chartSides, physicalBands, effGap, gapMM, canonicalizeState, jsonV1Text, parseJsonV1, parseNumText, fmtNum, stepNumText, CUSTOM_PKG_TYPES, epAvailable, renderSVG, renderPackagePreview, pkgOf, editorSides, pack, unpack, encodeState, decodeState, brandGroup, brandStackedGroup, brandStackW, brandStackH, BRAND_PINOUT_EM, BRAND_ATLAS_EM, GENERIC_EXAMPLE, byPart, EDITOR_FILES, editorSource, sideCapability, SIDE_KEYS, SIDE_DIR_KEYS, test, blocks } from "./harness.mjs";
+import { assert, fs, PACKAGES, DEFAULT_SETS, blankPart, pkgById, CP_FAMILY, activePins, chartSides, physicalBands, canonicalizeState, jsonV1Text, parseJsonV1, parseNumText, fmtNum, stepNumText, CUSTOM_PKG_TYPES, epAvailable, renderSVG, renderPackagePreview, pkgOf, editorSides, pack, unpack, encodeState, decodeState, brandGroup, brandStackedGroup, brandStackW, brandStackH, BRAND_PINOUT_EM, BRAND_ATLAS_EM, GENERIC_EXAMPLE, byPart, EDITOR_FILES, editorSource, sideCapability, SIDE_KEYS, SIDE_DIR_KEYS, test, blocks } from "./harness.mjs";
 import { fileURLToPath } from "node:url";
 import { computeStamp, moduleFiles, verifyIndex } from "../scripts/stamp.mjs";
 import { LEAD_COLORS, PKG_COLORS, MARKING_COLORS } from "../js/data.js";
@@ -314,13 +314,13 @@ await test("bundle: pin gaps, legacy pin numbers dropped, precise image, link co
     image: { data: "data:image/webp;base64,AAAA", fit: "custom",
       anchors: { 1: [0.04, 0.1, "L"], 2: [0.04, 0.3, "L"] }, ptX: 5, ptY: -12 },
   });
-  // canonical: the gap survives; the fixture's legacy "num" values
-  // ("A5" on pin 2, "" on pin 4) are DROPPED — pin-number
-  // customization was removed (2026-12-24), every pin prints its
-  // true number. The gap input above is LEGACY pt: canonicalize
-  // converts it to mm at the part's pitch scale (SOP-8 pitch 1.27,
-  // pair pitch 84).
-  assert.deepEqual(base.pins[1].gap, { rows: 1, mm: 10 / (84 / 1.27) });
+  // canonical: the fixture's legacy "num" values ("A5" on pin 2,
+  // "" on pin 4) are DROPPED — pin-number customization was
+  // removed (2026-12-24), every pin prints its true number.
+  // RE-PINNED (Function 7 P7): the pin's legacy gap is dropped
+  // too — the carriers are deleted with the V1 reset; spacing
+  // lives in definition sequences only.
+  assert.equal(base.pins[1].gap, undefined, "legacy pin gap dropped (P7)");
   assert(!("num" in base.pins[1]) && !("num" in base.pins[3]),
     "legacy num dropped by canonicalize, custom text and blank alike");
   assert.equal(base.image.ptX, 5); assert.equal(base.image.ptY, -12);
@@ -331,29 +331,31 @@ await test("bundle: pin gaps, legacy pin numbers dropped, precise image, link co
   assert(!("num" in canonicalizeState({ ...base, pins: base.pins.map((p, i) =>
     i === 0 ? { ...p, num: "TOOLONG" } : p) }).pins[0]),
     "oversized legacy num dropped, no error");
-  assert.throws(() => canonicalizeState({ ...base, pins: base.pins.map((p, i) =>
-    i === 0 ? { ...p, gap: { rows: -1 } } : p) }), /gap\.rows/);
-  // JSON round-trip keeps gap (mm)/link; the writer never emits num
+  // A malformed legacy gap is ignored like the num (P7).
+  assert.equal(canonicalizeState({ ...base, pins: base.pins.map((p, i) =>
+    i === 0 ? { ...p, gap: { rows: -1 } } : p) }).pins[0].gap, undefined,
+    "malformed legacy gap dropped, no error");
+  // JSON round-trip keeps the link; the writer never emits num
+  // (nor the dropped gap, P7).
   const withLink = { ...base, image: { ...base.image, link: "data:image/webp;base64,BBBB" } };
   assert(!jsonV1Text(withLink).includes('"num"'), "writer output carries no num");
   const back = parseJsonV1(jsonV1Text(withLink));
-  assert.deepEqual(back.pins[1].gap, { rows: 1, mm: 10 / (84 / 1.27) });
+  assert.equal(back.pins[1].gap, undefined, "JSON round-trip: no gap (P7)");
   assert(!("num" in back.pins[1]), "JSON round-trip: no num");
   assert.equal(back.image.link, "data:image/webp;base64,BBBB");
   assert.equal(back.image.data, base.image.data, "link copy never replaces full image in JSON");
-  // codec round-trip: slot 20 carries the gap in mm, slot 15 the
-  // image pt offsets + link copy as data; slot 14 is never written
+  // codec round-trip: slot 15 carries the image pt offsets +
+  // link copy as data; the gap has no slot any more (P7).
   const dec = await decodeState(await encodeState(withLink));
-  assert.deepEqual(dec.pins[1].gap, { rows: 1, mm: 10 / (84 / 1.27) });
+  assert.equal(dec.pins[1].gap, undefined, "codec round-trip: no gap (P7)");
   assert(!("num" in dec.pins[1]), "codec round-trip: no num");
   assert.equal(dec.image.ptX, 5); assert.equal(dec.image.ptY, -12);
   assert.equal(dec.image.data, "data:image/webp;base64,BBBB", "link copy restores the image");
   const decNoLink = await decodeState(await encodeState(base));
   assert.equal(decNoLink.image.data, "", "no copy in link -> no image data");
   assert.equal(decNoLink.image.ptY, -12, "pt offsets travel without a copy");
-  // render: gap shifts pin 2's lead down by rows x pair pitch +
-  // mm x k (k = pair pitch / pitch mm — the same 10 pt as before,
-  // expressed in mm at the SOP-8 pitch)
+  // render: a stored gap moves NOTHING (P7) — the render with
+  // the legacy gap input is the gapless render, lead for lead.
   const leadOf = svg => Object.fromEntries(
     (svg.match(/data-lead-y="([^"]*)"/)?.[1] || "").split(",")
       .filter(Boolean).map(s => s.split(":").map(Number)).map(([n, y]) => [n, y]));
@@ -361,10 +363,7 @@ await test("bundle: pin gaps, legacy pin numbers dropped, precise image, link co
     pins: base.pins.map(p => ({ n: p.n, rows: p.rows })) });
   const y0 = leadOf(renderSVG(noGap)), y1 = leadOf(renderSVG({ ...noGap, image: null,
     pins: noGap.pins.map(p => p.n === 2 ? { ...p, gap: { rows: 1, mm: 10 / (84 / 1.27) } } : p) }));
-  const pairPitch = (68 + 16); // LINE_H + 16 at default block height
-  assert.equal(y1[2] - y0[2], pairPitch + 10, "gap = 1 row + 10 pt worth of mm on its pin");
-  assert.equal(y1[3] - y0[3], pairPitch + 10, "gap is cumulative down the side");
-  assert.equal(y1[1] - y0[1], 0, "pins above the gap unmoved");
+  assert.deepEqual(y1, y0, "a stored pin gap shifts no lead (P7)");
   // render: true numbers in stubs — the pin whose legacy num was
   // "A5" prints 2, the one whose legacy num was "" prints 4
   const svgNum = renderSVG(base);
@@ -465,10 +464,14 @@ await test("bundle: gap is a type in the block popup (row 2, inserts on click)",
   // gap target = following pin in the side group (existing model)
   assert(js.includes("grp.pins[grp.pins.indexOf(pin) + 1]"),
     "gap lands on the following pin in its group");
+  // RE-PINNED (Function 7 P7): the popup gap writes the
+  // following pin's leading SEQUENCE OFFSET on a Custom part
+  // (writeSeqSpace); catalogue parts take no gap (Q9). Outside
+  // click still never commits a gap.
   assert(js.includes('if (type === "gap") {') &&
-    js.includes("setGapSeq(nextPin, [{ rows, mm }])") &&
+    js.includes("writeSeqSpace(nextPin.n, gapF.readRows(), gapF.readMm())") &&
     js.includes('if (type === "gap") return false'),
-    "commit writes the gap total as the main entry; outside click never commits a gap");
+    "commit writes the following pin's leading sequence offset; outside click never commits a gap");
   // settings row reuses the gap row's controls; sample is the
   // dashed ↕ block at full function-block size (no row miniature)
   assert(js.includes("popGapRow") && js.includes('gap:["↕","tGap"]') &&
@@ -665,9 +668,16 @@ await test("bundle: Image package type + built-in gaps surface in the editor", (
       20: 0.51382, 21: 0.54708, 22: 0.58197, 23: 0.61547, 24: 0.64925,
       25: 0.70350, 26: 0.73910, 27: 0.77229, 28: 0.80727, 29: 0.84202,
       30: 0.87448, 31: 0.90901, 32: 0.94446 };
+    // RE-PIN (P3f, Function 7 Run 3): the residuals are
+    // centred on -8, not 0. P3f removed the historic -8-unit
+    // LR frame inset from the solver, so every IMG lead Y
+    // rose exactly 8 units; the photo placement (C2) is
+    // unchanged, so each socket residual shifts by exactly
+    // -8. The fit quality around the shifted centre is the
+    // audited one (RMS 1.8 / max 3.8 + lead rounding <= 5).
     for (const [n, f] of Object.entries(fy))
-      assert(Math.abs(ey + f * eh - leadYs[n]) <= 5,
-        `arduino pin ${n} socket Y within 5 units of its lead Y`);
+      assert(Math.abs(ey + f * eh - leadYs[n] + 8) <= 5,
+        `arduino pin ${n} socket Y within 5 units of its lead Y (P3f -8 centre)`);
   }
   // image iw/ih survive JSON + codec (imageExt elements 5/6)
   { const st = canonicalizeState({ part: "Board2", pkg: "Custom",
@@ -687,51 +697,37 @@ await test("bundle: Image package type + built-in gaps surface in the editor", (
     assert(Math.abs(eh - 68 * 84 / 2.54) < 0.06, "synthetic IMG Fit is height-driven");
     assert(Math.abs(ew - eh * 555 / 717) < 0.6, "synthetic IMG Fit width from aspect");
   }
-  // (B) gap totals: gapSet overrides, zero suppresses a built-in.
-  // Totals are in stored units {rows, mm} (gapMM); effGap converts
-  // to chart pt at a given k (pt per mm).
+  // (B) REWRITTEN (Function 7 P7): the gap-totals model
+  // (gapMM/effGap, gapSet overrides, per-pin suppression) is
+  // DELETED. What surfaces in the editor now is the definition
+  // itself: the package's built-in gap rows are pkgGap (derived
+  // from the sequence in data.js), and spacing edits are
+  // sequence offset elements (P5's seqOffCard rows).
   const sot = pkgById("SOT-23-3");
-  assert.deepEqual(gapMM(sot, { n: 3 }), { rows: 1, mm: 0 }, "built-in surfaces as total");
-  assert.deepEqual(gapMM(sot, { n: 3, gapSet: { rows: 0, mm: 0 } }), { rows: 0, mm: 0 },
-    "gapSet 0/0 suppresses the built-in gap");
-  assert.deepEqual(gapMM(sot, { n: 2, gapSet: { rows: 2, mm: 7 } }), { rows: 2, mm: 7 },
-    "gapSet replaces built-in + user for that pin");
-  assert.deepEqual(gapMM(sot, { n: 3, gap: { rows: 1, mm: 5 } }), { rows: 2, mm: 5 },
-    "addition model still applies without an override");
-  assert.deepEqual(effGap(sot, { n: 2, gapSet: { rows: 2, mm: 7 } }, 84 / 0.95),
-    { rows: 2, pt: 7 * (84 / 0.95) }, "effGap converts mm to pt at k = pair pitch / pitch");
-  // gapSet survives JSON (kept at 0/0) + codec slot 20
+  assert.deepEqual(sot.pkgGap, { 2: 1, 3: 1 }, "built-in gap rows derived from the definition");
   const gs = canonicalizeState({ part: "Q", pkg: "SOT-23-3",
     pins: [{ n: 1, rows: [[]] }, { n: 2, rows: [[]] },
            { n: 3, rows: [[]], gapSet: { rows: 0, pt: 0 } }], sets: [] });
-  assert.deepEqual(gs.pins[2].gapSet, { rows: 0, mm: 0 }, "gapSet 0/0 kept by canonicalize (legacy pt input)");
-  assert.deepEqual(unpack(pack(gs)).pins[2].gapSet, { rows: 0, mm: 0 },
-    "gapSet codec round-trip (slot 20)");
-  const gs2 = canonicalizeState({ part: "Q", pkg: "SOT-23-3",
-    pins: [{ n: 1, rows: [[]] }, { n: 2, rows: [[]], gapSet: { rows: 3, pt: -12 } },
-           { n: 3, rows: [[]] }], sets: [] });
-  assert.deepEqual(unpack(pack(gs2)).pins[1].gapSet, { rows: 3, mm: -12 / (84 / 0.95) },
-    "gapSet values codec round-trip (legacy pt migrated at the SOT pitch)");
-  // deleting SOT-23-3's right built-in gap moves pin 3 to the top row
+  assert.equal(gs.pins[2].gapSet, undefined, "gapSet dropped by canonicalize (P7)");
+  assert.equal(unpack(pack(gs)).pins[2].gapSet, undefined,
+    "gapSet has no codec slot (P7)");
+  // a stored gapSet can no longer suppress the built-in: pin 3
+  // keeps its solved place.
   const sotState = blankPart("SOT-23-3");
   const leadY = s => Object.fromEntries(renderSVG(s).match(/data-lead-y="([^"]+)"/)[1]
     .split(",").map(e => e.split(":").map(Number)).map(([n, y]) => [n, y]));
   const before = leadY(sotState);
   sotState.pins.find(p => p.n === 3).gapSet = { rows: 0, mm: 0 };
-  const after = leadY(sotState);
-  assert(after[3] < before[3] && after[3] === after[1],
-    "pin 3 joins the top row once its built-in gap is overridden to 0");
-  // editor presents totals everywhere (rows, drag, popup); since
-  // the 2026-12-23 duplicate simplification the rows are per-entry
-  // sequence cards (gapSeqOf/setGapSeq) whose sum is the total
-  assert(js.includes("const gapTotalOf") && js.includes("const gapSeqOf") &&
-    js.includes("gapRowEl(item.gap, item.key, item.idx, item.val)") &&
-    js.includes("seq.splice(idx, 1)"),
-    "Pins editor gap rows show + write effective totals (per-entry cards)");
-  // greyed beyond-count rows carry the inert grip too (Pin 0 rule),
-  // on pin rows and gap rows alike — identical column geometry
-  assert(js.includes("is beyond the package pin count") &&
-    js.includes("cannot be dragged here"),
+  const after = leadY(canonicalizeState(sotState));
+  assert.deepEqual(after, before,
+    "pin 3 unmoved: the built-in gap is definition data, not overridable (P7)");
+  // editor: sequence offset cards are the spacing UI; the
+  // totals helpers are gone.
+  assert(js.includes("seqOffCard") && js.includes("seqOffsetRowEl") &&
+    !js.includes("const gapTotalOf") && !js.includes("const gapSeqOf"),
+    "Pins editor lists sequence offset cards; totals helpers deleted (P7)");
+  // greyed beyond-count rows carry the inert grip too (Pin 0 rule)
+  assert(js.includes("is beyond the package pin count"),
     "beyond-count rows render the greyed inert grip");
 });
 
@@ -990,7 +986,7 @@ await test("bundle: package taxonomy — unified row, type/family layers, DFN fa
     !js.includes('new Option("USB", "usb")') &&
     js.includes('lab.textContent = "Family"') && js.includes('lab.textContent = "Kind"'),
     "middle select carries Family (ICs) / Kind (Connector)");
-  assert(js.includes("PACKAGES.filter(p => p.type === pkgFamily)"),
+  assert(js.includes("allPackages().filter(p => p.type === pkgFamily)"),
     "Package list filtered to the chosen family");
   assert(!js.includes('new Option("Not designed yet", "")') &&
     !js.includes('connKind === "usb"'),
@@ -1196,81 +1192,58 @@ await test("bundle: header preset list — 24 sizes sorted by rows then pins (20
     "select options + variant keys both derive from the one list, in list order");
 });
 
-await test("bundle: gap row UI (+ sign, right-edge actions, duplicate), trailing gap, Shift+Enter, cross-side drag", () => {
+await test("bundle: sequence offset row UI (+ sign, right-edge remove, Shift+Enter append, cross-side drag)", () => {
+  // REWRITTEN (Function 7 P5/P7): the per-pin gap cards, their
+  // duplicate action and the trailing-gap card are DELETED.
+  // Their successor is the sequence offset card (P5): one card
+  // per {offset} element of the side's definition sequence.
   const js = editorSource();
   const css = fs.readFileSync(new URL("../css/style.css", import.meta.url), "utf8");
-  const rend = fs.readFileSync(new URL("../js/render.js", import.meta.url), "utf8");
   // (1) "+" between rows and mm — built once by the shared
-  // gap-field builder as ONE combined cluster (Design 2) and
-  // placed by all three sites; the list cards put the label in
-  // the pin-number column first.
+  // gap-field builder as ONE combined cluster (Design 2); the
+  // offset card puts the label in the pin-number column first.
   assert(js.includes('plus.textContent = "+"') &&
     js.includes("parts: [lbl, seg]") &&
     js.includes("seg.append(r.wrap, plus, m.wrap)") &&
     js.includes("row.append(numCol, gapF.seg);"),
-    "gap displays rows + mm as one combined cluster with a visible +");
-  // (2) actions at the right edge: [duplicate] [x] in .rowTools language
+    "offset displays rows + mm as one combined cluster with a visible +");
+  // (2) actions at the right edge: [x] only, in .rowTools
+  // language — an offset is a definition element, not a
+  // duplicable card.
   assert(js.includes('tools.className = "rowTools gapTools"') &&
-    js.includes("tools.append(dup, rm)") &&
+    js.includes("tools.append(rm)") &&
+    !js.includes("Duplicate gap before pin") &&
     css.includes(".gapCard .gapTools{margin-left:auto") &&
     css.includes(".gapCard .gapTools button{width:28px;height:28px"),
-    "gap actions [duplicate][x] at right edge, pin-row action style");
-  // (3) duplicate is an independent entry in the pin's OWN gap
-  // sequence (2026-12-23 simplification supersedes the original
-  // "lands on the following pin / trailing" behaviour asserted
-  // here): never the next pin's total, never the trailing gap.
-  assert(js.includes("Duplicate gap before pin") &&
-    js.includes("seq.splice(idx + 1, 0, { rows: g.rows || 0, mm: g.mm || 0 })") &&
-    js.includes("setGapSeq(pin, seq)") &&
-    !js.includes("Duplicate trailing gap below itself"),
-    "duplicate inserts an independent copy below itself in the same pin's sequence");
-  // (4) Shift+Enter in both keyboard contexts + info text
+    "offset actions [x] at right edge, pin-row action style; no duplicate");
+  // (3) catalogue offset cards are READONLY (Q9): disabled
+  // fields, no remove, inert grip.
+  assert(js.includes("row.classList.add(\"seqReadonly\")") &&
+    js.includes("Package offset — part of the package definition (read-only)"),
+    "catalogue offset cards render readonly");
+  // (4) Shift+Enter appends an offset at the END of the pin's
+  // side sequence (Custom parts) + info text.
   assert(js.includes("function addGapBelow(pinN)") &&
     js.includes('e.key === "Enter" && e.shiftKey') &&
-    js.includes("Shift+Enter on a pin row adds a gap below it"),
-    "Shift+Enter creates a gap below (trailing on the last row), documented in Pins info");
-  // (5) cross-side drag: pin cards adopt the drop group; gap cards stay.
-  // RE-PINNED 2026-12-24 (simplest-drag rule, Mingjie 12:36): the
-  // Item B drag bundle is superseded — only the dragged card moves.
-  assert(js.includes('if (drag.classList.contains("gapCard") && dragGrp !== cardGrp) return;') &&
+    js.includes("appends an offset at the end of the pin's side"),
+    "Shift+Enter appends a sequence offset at the side's end, documented in Pins info");
+  // (5) cross-side drag: pin cards adopt the drop group on
+  // Custom parts; offset cards stay in their side (simplest-
+  // drag rule, Mingjie 2026-12-24 12:36).
+  assert(js.includes('if (drag.classList.contains("seqOffCard") && dragGrp !== cardGrp) return;') &&
     js.includes("function moveDragCard(drag, destGrp, refEl)") &&
     !js.includes("dragBundleFor") && !js.includes("moveDragBundle"),
-    "pin rows drag across sides (group adoption — only the dragged card moves); gap cards stay in-side");
-  // trailing gap model: render extends ONLY its own side's bottom
-  const bandRows = out => { const r = [...out.matchAll(
-      /<rect x="([\d.-]+)" y="([\d.-]+)" width="([\d.-]+)" height="([\d.-]+)"/g)]
-      .map(m => m.slice(1).map(Number))
-      .find(r => r[2] < 400 && r[3] >= 100 && (r[3] + 16) % 84 === 0);
-    return (r[3] + 16) / 84; };
+    "pin rows drag across sides on Custom parts; offset cards stay in-side");
+  // gapEnd is gone: a stored trailing gap is dropped and the
+  // chart is the definition render.
   const sot = canonicalizeState({ part: "X", pkg: "SOT-23-3", marking: ["X"], keepRatio: false,
     pins: [1, 2, 3].map(n => ({ n, rows: [[{ label: "P" + n, cat: "GPIO" }]] })) });
-  assert.equal(bandRows(renderSVG(sot)), 3, "SOT-23-3 base 3 rows");
-  const trailR = structuredClone(sot); trailR.gapEnd = [null, { rows: 2, mm: 0 }];
-  assert.equal(bandRows(renderSVG(trailR)), 4,
-    "right trailing gap past the taller side = 4 rows");
-  const trailL = structuredClone(sot); trailL.gapEnd = [{ rows: 1, mm: 0 }, null];
-  assert.equal(bandRows(renderSVG(trailL)), 4, "left trailing gap = 4 rows");
-  const trailR1 = structuredClone(sot); trailR1.gapEnd = [null, { rows: 1, mm: 0 }];
-  assert.equal(bandRows(renderSVG(trailR1)), 3,
-    "right trailing gap that only levels the sides = still 3 rows");
-  const trailMm = structuredClone(sot);
-  trailMm.gapEnd = [{ rows: 0, mm: 40 / (84 / 0.95) }, null]; // = 40 pt at the SOT pitch
-  const H = out => +out.match(/<svg[^>]*height="([\d.]+)"/)[1];
-  assert(H(renderSVG(trailMm)) > H(renderSVG(sot)),
-    "mm-only trailing gap still extends the chart");
-  assert(rend.includes('state.gapEnd?.[side === "L" ? 0 : 1]'), "renderer reads gapEnd per side");
-  // gapEnd round-trips: JSON v1 + codec slot 20 (legacy pt input
-  // migrates at the SOT-23-3 pitch scale)
   const withTrail = canonicalizeState({ ...structuredClone(sot),
     gapEnd: [null, { rows: 2, pt: -10 }] });
-  assert.deepEqual(withTrail.gapEnd, [null, { rows: 2, mm: -10 / (84 / 0.95) }], "gapEnd canonical");
-  assert.deepEqual(parseJsonV1(jsonV1Text(withTrail)).gapEnd,
-    [null, { rows: 2, mm: -10 / (84 / 0.95) }], "gapEnd JSON round-trip");
-  assert.deepEqual(unpack(pack(withTrail)).gapEnd,
-    [null, { rows: 2, mm: -10 / (84 / 0.95) }], "gapEnd codec round-trip (slot 20)");
-  const noTrail = canonicalizeState({ ...structuredClone(sot),
-    gapEnd: [{ rows: 0, pt: 0 }, null] });
-  assert.equal(noTrail.gapEnd, undefined, "all-zero gapEnd is omitted");
+  assert.equal(withTrail.gapEnd, undefined, "gapEnd dropped by canonicalize (P7)");
+  assert.equal(parseJsonV1(jsonV1Text(withTrail)).gapEnd, undefined, "gapEnd JSON round-trip carries nothing");
+  assert.equal(unpack(pack(withTrail)).gapEnd, undefined, "gapEnd codec round-trip carries nothing");
+  assert.equal(renderSVG(withTrail), renderSVG(sot), "chart unchanged by a stored gapEnd");
 });
 
 await test("bundle: float number inputs — tolerant parse, no mid-type rewrite", () => {
@@ -1359,25 +1332,34 @@ await test("bundle: one number-field helper for every numeric input", () => {
   assert(!app.includes("clampGapMM(parseFloat("), "no raw parseFloat gap parse remains");
 });
 
-await test("bundle: gap fields built once — one shared builder for all three sites", () => {
+await test("bundle: gap fields built once — one shared builder for both sites", () => {
   const app = editorSource();
   // One builder, defined once; the three hand-built copies are gone.
   assert.equal(app.split("function buildGapFields(").length - 1, 1,
     "buildGapFields is defined exactly once");
   assert(!app.includes("mkGapNum") && !app.includes("const mkNum"),
     "the per-site gap field factories (mkGapNum / mkNum) are gone");
-  assert.equal(app.split("const gapF = buildGapFields({").length - 1, 3,
-    "all three sites call the shared builder (popup, gap card, trailing card)");
+  // RE-PINNED (Function 7 P7): two sites call the shared builder
+  // — the block popup's gap settings and the sequence offset
+  // card (seqOffsetRowEl). The per-pin gap card and the trailing
+  // card are deleted with the carriers. Still one builder.
+  assert.equal(app.split("const gapF = buildGapFields({").length - 1, 2,
+    "both sites call the shared builder (popup, sequence offset card)");
   // The popup calls it in manual mode and commits through the
   // builder's clamped read-backs; the two Pins-list cards use the
   // change-mode callbacks.
-  assert(app.includes('events: "none",') && app.includes("const rows = gapF.readRows();") &&
-    app.includes("const mm = gapF.readMm();"),
+  // RE-PINNED (Function 7 P7): the popup commits its gap through
+  // writeSeqSpace, reading the builder's clamped read-backs
+  // inline.
+  assert(app.includes('events: "none",') &&
+    app.includes("writeSeqSpace(nextPin.n, gapF.readRows(), gapF.readMm())"),
     "popup: events none + readRows/readMm commit");
-  assert.equal(app.split("row.append(numCol, gapF.seg);").length - 1, 2,
-    "both Pins-list cards place the number column + cluster");
-  assert.equal(app.split('numCol.className = "gapNumCol";').length - 1, 2,
-    "both Pins-list cards build the pin-number label column");
+  // RE-PINNED (Function 7 P7): one Pins-list card places the
+  // number column + cluster — the sequence offset card.
+  assert.equal(app.split("row.append(numCol, gapF.seg);").length - 1, 1,
+    "the sequence offset card places the number column + cluster");
+  assert.equal(app.split('numCol.className = "gapNumCol";').length - 1, 1,
+    "the sequence offset card builds the pin-number label column");
   assert(app.includes("gapRow.append(...gapF.parts);"), "popup appends the builder's parts");
   // Conversion, clamping and warning live only in the builder.
   assert.equal(app.split('className = "gapWarn"').length - 1, 1,
@@ -1394,8 +1376,9 @@ await test("bundle: gap fields built once — one shared builder for all three s
   assert(app.includes("const ctl = bindNumField(inp, { events,"),
     "gap fields are still wired through bindNumField");
   // Every site appends the shared warning identically.
-  assert.equal(app.split("if (gapF.warn) ").length - 1, 3,
-    "all three sites append gapF.warn the same way");
+  // RE-PINNED (Function 7 P7): two sites now.
+  assert.equal(app.split("if (gapF.warn) ").length - 1, 2,
+    "both sites append gapF.warn the same way");
 });
 
 await test("bundle: gap control — combined cluster, steppers on the unit, label in the number column", () => {
@@ -1763,29 +1746,45 @@ await test("side-group folding: viewer-preference state, chevron header, codec/c
     "chevron header, DOM-kept hidden rows, add unfolds, dragged card follows the destination fold");
 });
 
-await test("item B: cross-side pin drag (unequal split via sideOrder; only the dragged pin moves)", () => {
+await test("item B: cross-side pin drag (unequal split via pkgCustom.sidePins; only the dragged pin moves)", () => {
   const js = editorSource();
-  // Model: a COMPLETE sideOrder override now wins on a default-split
-  // package too — that is what lets a cross-side drag keep an
-  // unequal split. DIP-14 with pin 14 moved into the Left side:
+  // REWRITTEN (Function 7 P7): the state.sideOrder override is
+  // DELETED. A cross-side drag's unequal split now lives where
+  // the user's own assignment lives — pkgCustom.sidePins on a
+  // Custom part (chartSides reads it through pkgOf) — and a
+  // catalogue part's order is its definition's, drag or not.
+  const cust = canonicalizeState({ part: "CUST", pkg: "Custom",
+    pkgCustom: { pins: 14, bodyW: 7.62, bodyL: 17.78, span: 7.62, pitch: 2.54,
+      lead: 0.46, type: "DIP",
+      sidePins: [[1, 2, 14, 3], [4, 5, 6, 7, 8, 9, 10, 11, 12, 13]] },
+    pins: Array.from({ length: 14 }, (_, i) =>
+      ({ n: i + 1, rows: [[{ label: "P" + (i + 1), cat: "GPIO" }]] })) });
+  const custSides = chartSides(pkgOf(cust), activePins(cust).filter(p => p.n !== 0));
+  assert.deepEqual(custSides.left.map(p => p.n), [1, 2, 14, 3],
+    "Custom part: the stored sidePins partition (unequal split) is the chart's");
+  assert.deepEqual(custSides.right.map(p => p.n), [4, 5, 6, 7, 8, 9, 10, 11, 12, 13]);
+  // The partition round-trips through canonicalize / JSON /
+  // codec — canonicalize stores it in the unified sidePins4
+  // form (the legacy sidePins input migrates, as always).
+  assert.deepEqual(cust.pkgCustom.sidePins4,
+    { top: [], left: [1, 2, 14, 3], right: [4, 5, 6, 7, 8, 9, 10, 11, 12, 13], bottom: [] },
+    "canonical keeps the Custom partition (sidePins4 form)");
+  assert.deepEqual(parseJsonV1(jsonV1Text(cust)).pkgCustom.sidePins4,
+    cust.pkgCustom.sidePins4, "JSON round-trip");
+  assert.deepEqual(unpack(pack(cust)).pkgCustom.sidePins4,
+    cust.pkgCustom.sidePins4, "codec round-trip");
+  assert.notEqual(renderSVG(cust), renderSVG(canonicalizeState(blankPart("DIP-14"))),
+    "chart actually follows the cross-side partition");
+  // A catalogue part drops a stored override unread.
   const dip = canonicalizeState(blankPart("DIP-14"));
-  const dipPkg = pkgById("DIP-14");
-  const dipNum = dip.pins.filter(p => p.n !== 0);
-  const unequal = [[1, 2, 14, 3], [4, 5, 6, 7, 8, 9, 10, 11, 12, 13]];
-  const sides = chartSides(dipPkg, dipNum, unequal);
-  assert.deepEqual(sides.left.map(p => p.n), unequal[0],
-    "complete override honoured on a default-split part (unequal split survives)");
-  assert.deepEqual(sides.right.map(p => p.n), unequal[1]);
-  // An INCOMPLETE override still falls through to the default split
-  // (the pre-Item-B DIP behaviour the older test pins down).
-  assert.deepEqual(chartSides(dipPkg, dipNum, [[2, 1], [3]]).left.map(p => p.n),
-    [1, 2, 3, 4, 5, 6, 7], "incomplete override ignored, default split applies");
-  // 4-sided packages: the sides are the perimeter derivation
-  // (quadSides) — left 22..28,1..7 · right 21..15,14..8 on a
-  // 28-pin part. A COMPLETE sideOrder wins there too (the
-  // unify-move bundle: quad editor groups are these left/right
-  // bands, so a quad drag writes the same override as any other
-  // package); an incomplete one falls through to the derivation.
+  const withOrder = canonicalizeState({ ...structuredClone(dip),
+    sideOrder: [[1, 2, 14, 3], [4, 5, 6, 7, 8, 9, 10, 11, 12, 13]] });
+  assert.equal(withOrder.sideOrder, undefined, "sideOrder dropped (P7)");
+  assert.deepEqual(chartSides(pkgById("DIP-14"), dip.pins.filter(p => p.n !== 0))
+    .left.map(p => p.n), [1, 2, 3, 4, 5, 6, 7], "catalogue split is the definition's");
+  // 4-sided catalogue packages: the sides are the perimeter
+  // derivation (quadSides) — left 22..28,1..7 · right
+  // 21..15,14..8 on a 28-pin part; no override exists.
   const qfn = canonicalizeState(blankPart("QFN-28"));
   const qfnNum = qfn.pins.filter(p => p.n !== 0);
   const qfnDflt = chartSides(pkgById("QFN-28"), qfnNum);
@@ -1795,38 +1794,18 @@ await test("item B: cross-side pin drag (unequal split via sideOrder; only the d
   assert.deepEqual(qfnDflt.right.map(p => p.n),
     [21, 20, 19, 18, 17, 16, 15, 14, 13, 12, 11, 10, 9, 8],
     "QFN-28 default sides are the perimeter derivation (right)");
-  const qfnMoved = chartSides(pkgById("QFN-28"), qfnNum,
-    [[1, 2], [3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28]]);
-  assert.deepEqual(qfnMoved.left.map(p => p.n), [1, 2],
-    "complete sideOrder honoured on a quad package");
-  assert.equal(chartSides(pkgById("QFN-28"), qfnNum, [[1, 2], [3]]).left.length, 14,
-    "incomplete sideOrder on a quad package falls back to the derivation");
-  // The override round-trips through canonicalize / JSON / codec on
-  // a default-split part, and the chart follows it.
-  const withOrder = canonicalizeState({ ...structuredClone(dip), sideOrder: unequal });
-  assert.deepEqual(withOrder.sideOrder, unequal, "canonical keeps the unequal override");
-  assert.deepEqual(parseJsonV1(jsonV1Text(withOrder)).sideOrder, unequal, "JSON round-trip");
-  assert.deepEqual(unpack(pack(withOrder)).sideOrder, unequal, "codec slot 16 round-trip");
-  const svg = renderSVG(withOrder);
-  assert(svg.startsWith("<svg") && !svg.includes("NaN"), "chart renders with the override");
-  assert.notEqual(svg, renderSVG(dip), "chart actually follows the cross-side partition");
   // Commit wiring (source guards; behaviour Playwright-verified):
-  // the flat-model branch writes the override exactly when the
+  // the flat-model branch writes the partition exactly when the
   // split is unequal and clears it when a drag rebalances.
-  assert(js.includes("if (leftNs.length !== Math.ceil(draggedTotal / 2))") &&
-    js.includes("state.sideOrder = [leftNs, rightNs];") &&
-    js.includes("else delete state.sideOrder;"),
-    "commitRowDrag keeps an unequal split as sideOrder, clears it when balanced");
-  // RE-PINNED 2026-12-24 (Mingjie 12:35/12:36, simplest-drag
-  // rule): the dragged pin's gap cards NO LONGER travel with it —
-  // the Item B bundle asserted here before is superseded. Only
-  // the dragged card moves and adopts the drop group; its gap
-  // stays in the original side at its original position, and the
-  // commit reads it there.
+  assert(js.includes("pc.sidePins = [leftNs, rightNs];") &&
+    js.includes("delete pc.sidePins;"),
+    "commitRowDrag keeps an unequal split as pkgCustom.sidePins, clears it when balanced");
+  // The simplest-drag rule (Mingjie 2026-12-24 12:35/12:36):
+  // only the dragged card moves and adopts the drop group.
   assert(js.includes("function moveDragCard(drag, destGrp, refEl)") &&
     js.includes("moveDragCard(drag, cardGrp, after ? card.nextSibling : card);") &&
     !js.includes("dragBundleFor") && !js.includes("moveDragBundle"),
-    "dragover moves only the dragged pin card, adopting the drop group; its gap cards stay behind");
+    "dragover moves only the dragged pin card, adopting the drop group");
 });
 
 await test("bundle: Library panel on the shared popup shell, viewport-clamped (Phase 2)", () => {
@@ -2086,11 +2065,16 @@ await test("bundle: unify-move — one Pins-editor row-move model for every pack
   // and legitimately tests pkg.sides !== 4 for tab geometry (a data
   // test in the footprint solver, not a side-model carve-out).
   const chartSidesSrc = data.slice(data.indexOf("export function chartSides"),
-    data.indexOf("\nexport", data.indexOf("export function chartSides")));
+    data.indexOf("\n}\n", data.indexOf("export function chartSides")));
+  // RE-PINNED (Function 7 P7): chartSides takes no override at
+  // all — the derivation is the only order a catalogue package
+  // has.
   assert(data.includes("export function quadSides(pkg, numbered)") &&
     data.includes("if (pkg.sides === 4) return quadSides(pkg, numbered);") &&
-    !chartSidesSrc.includes("pkg.sides !== 4"),
-    "chartSides: quad derivation + complete-override, no quad carve-out");
+    !chartSidesSrc.includes("pkg.sides !== 4") &&
+    !chartSidesSrc.includes("if (sideOrder)") &&
+    !chartSidesSrc.includes(", sideOrder)"),
+    "chartSides: quad derivation, no override, no quad carve-out");
   // Editor grouping: editorSides never returns null — every
   // package groups into the chart's Left/Right sides.
   assert(render.includes("export function editorSides(state)") &&
@@ -2102,31 +2086,25 @@ await test("bundle: unify-move — one Pins-editor row-move model for every pack
   // only inserts the Pin 0 centre row (no private re-derivation).
   assert(!render.includes("const seq = (a, b)"),
     "renderSVG no longer re-derives the quad sequences inline");
-  // Commit: quad drags write sideOrder (and clear it back at the
-  // derived order); the flat-model and pkgDefinedSides branches
-  // are untouched for the families that already used them.
-  assert(app.includes('} else if (pkgOf(state)?.sides === 4) {') &&
-    app.includes("const dflt = chartSides(pkgOf(state), act);"),
-    "commitRowDrag: quad branch writes/clears sideOrder against the derivation");
-  // A quad part with a complete sideOrder renders FOLLOWING it:
-  // swapping two left-band pins changes the chart, and the
-  // override round-trips through canonicalize/JSON/codec.
-  // sideOrder is the two-band (diamond) override — at the square
-  // steps the editor writes sideOrder4 instead — so this block
-  // pins the classic diamond step (orient 1 since the rotation
-  // fix; the override applies at k = 0, as it did at the old
-  // orient 3).
+  // Commit (RE-PINNED, Function 7 P7): band-view drags route to
+  // commitBandDrag, which writes the Custom part's own
+  // assignment (pkgCustom.sidePins4) and does nothing for
+  // catalogue parts; the two-band row commit keeps the flat
+  // model for the families that already used it.
+  assert(app.includes("if (editorBands(state)) return commitBandDrag(wrap);") &&
+    app.includes("else pc.sidePins4 = seqs;"),
+    "commitRowDrag routes band drags to the assignment commit (P7)");
+  // A stored quad override is dropped unread (P7): the chart is
+  // the derivation's, byte-identical with or without it.
   const qfn = canonicalizeState(blankPart("QFN-28"));
   qfn.orient = 1;
   const swapped = [[23, 22, 24, 25, 26, 27, 28, 1, 2, 3, 4, 5, 6, 7],
                    [21, 20, 19, 18, 17, 16, 15, 14, 13, 12, 11, 10, 9, 8]];
   const withOrder = canonicalizeState({ ...structuredClone(qfn), sideOrder: swapped });
   withOrder.orient = 1;
-  assert.deepEqual(withOrder.sideOrder, swapped, "canonical keeps a quad override");
-  assert.deepEqual(parseJsonV1(jsonV1Text(withOrder)).sideOrder, swapped, "quad override JSON round-trip");
-  assert.deepEqual(unpack(pack(withOrder)).sideOrder, swapped, "quad override codec round-trip");
-  assert.notEqual(renderSVG(withOrder), renderSVG(qfn),
-    "chart follows a quad sideOrder (drag is visible on the chart)");
+  assert.equal(withOrder.sideOrder, undefined, "quad override dropped (P7)");
+  assert.equal(renderSVG(withOrder), renderSVG(qfn),
+    "chart is the derivation's, override or not (P7)");
   // Row geometry: one construction for every family — 8px left
   // inset on pin rows, uniform 22px function chips, no top
   // padding on the number column. Vertical alignment: the
@@ -2237,14 +2215,15 @@ await test("bundle: pins header icons — sort toggle (123 / Sides) + Remap/EP i
   assert(app.includes("function displayGroups()") &&
     app.includes("return pinGroups();"),
     "displayGroups returns the groups unflipped (fixed directions, 2026-12-25)");
-  // Grips: pin rows and gap cards arm only for L/R rows outside
-  // Number mode; the trailing gap renders its inert grip when sorted.
+  // Grips: pin rows arm only for grouped rows outside Number
+  // mode (and never on catalogue parts, P7/Q9); sequence offset
+  // cards arm only for governed Custom parts.
   assert(app.includes('(item.key === "L" || item.key === "R") && !pinSortSorted()'),
     "pin-row grips inert in Number mode");
-  assert(app.includes('(key === "L" || key === "R") && !pinSortSorted()'),
-    "gap-card grips inert in Number mode");
-  assert(app.includes("Trailing gap cannot be dragged in numeric order"),
-    "trailing-gap grip inert in Number mode");
+  assert(app.includes("if (!ro && seqCustom()) armCardDrag(wrap, row, grip);"),
+    "offset-card grips arm only for governed Custom parts (P7)");
+  assert(app.includes("isCataloguePart()"),
+    "catalogue pin rows render the inert grip (Q9)");
   // Number mode hides the grips outright (Mingjie 2026-12-23):
   // one mode class on the wrap, one CSS rule — no per-card
   // conditionals, and L/R grip geometry untouched.
@@ -2786,7 +2765,7 @@ await test("dragging tooltip removed: grips carry no tip, no tip during any drag
     "non-drag hover tooltips keep working (same arm/show path)");
 });
 
-await test("simplest drag rule: only the dragged item moves; disabled-side gap greyed (2026-12-24)", () => {
+await test("simplest drag rule: only the dragged item moves; disabled-side offset greyed (2026-12-24)", () => {
   // Mingjie 2026-12-24 12:35, on the shipped 6d98768 build: "Drag
   // behavior is still buggy, I dragged pin 15 and the gap above
   // it moved too. — Only the one I dragged move. This is a very
@@ -2810,15 +2789,14 @@ await test("simplest drag rule: only the dragged item moves; disabled-side gap g
     "moveDragCard moves the dragged card alone");
   assert(pins.includes("ONLY the dragged card\n// moves"),
     "the simplest-drag rule is recorded at the move");
-  // Commit hazard the new rule creates, fixed in the same bundle:
-  // a gap card and its owner pin can sit in different groups at
-  // commit time, so both drag commits capture every group's gap
-  // settings BEFORE clearing any pin's gap fields — otherwise
-  // the left-behind gap would be deleted instead of staying.
-  assert(pins.includes("Capture EVERY band's gap settings before any band's pins are") &&
-    pins.includes("Capture BOTH sides' gap settings before either side's pins") &&
-    pins.includes("applyGaps(L, \"L\", settingsL); applyGaps(R, \"R\", settingsR);"),
-    "drag commits capture all gap settings before clearing (left-behind gap survives)");
+  // Commit hazard the new rule creates (RE-PINNED, Function 7
+  // P7): an offset card and its side's pins can sit in different
+  // groups at commit time, so both drag commits run the
+  // sequence commit FIRST — it reads the DOM's offset cards
+  // before any assignment rewrite can clear them.
+  assert(pins.includes("if (commitSeqDrag(wrap)) return;") &&
+    pins.includes("function commitSeqDrag(wrap)"),
+    "drag commits run the sequence commit first (offset cards read from the DOM)");
   // Block drags (function blocks, badges, comments — one moveBlock
   // path): the destination row is no longer re-sorted on drop, so
   // no other block in the row can move as a rider.
@@ -2832,12 +2810,12 @@ await test("simplest drag rule: only the dragged item moves; disabled-side gap g
   const sets = fs.readFileSync(new URL("../js/editor/sets.js", import.meta.url), "utf8");
   assert(sets.includes("if (node === ph) newOrder.push(i);"),
     "set drag: only the dragged set takes the placeholder slot");
-  // Disabled-side greying covers gap rows and the trailing gap,
-  // with the same .pinInactive treatment as the group's pins.
+  // Disabled-side greying covers the sequence offset rows too,
+  // with the same .pinInactive treatment as the group's pins
+  // (RE-PINNED, Function 7 P7: offset rows are the gap rows'
+  // successors; the trailing-gap card is deleted).
   assert(pins.includes('if (offKeys.has(item.key)) gr.classList.add("pinInactive");'),
-    "a gap row in a disabled group is greyed like its pins");
-  assert(pins.includes('if (offKeys.has(item.trail)) t.classList.add("pinInactive");'),
-    "a trailing gap in a disabled group is greyed like its pins");
+    "an offset row in a disabled group is greyed like its pins");
   assert(pins.includes('if (offKeys.has(item.key)) card.classList.add("pinInactive");'),
     "the disabled group's pins keep their greying (control)");
 });

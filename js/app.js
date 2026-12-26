@@ -1,4 +1,4 @@
-import { DEFAULT_SETS, LEAD_COLORS, MARKING_COLORS, PKG_COLORS, blankPart, epOf, fallbackSet, pkgById, pkgPinCount } from "./data.js";
+import { CP_REFERENCE, DEFAULT_SETS, LEAD_COLORS, MARKING_COLORS, PKG_COLORS, blankPart, ensurePackage, epOf, fallbackSet, loadPackageIndex, pkgById, pkgPinCount } from "./data.js";
 import { SIDE_KEYS, bodyDimsOf, defaultSidesOf, orientDefault, orientOf, rotateSideKeys, selSidesOf, sideCapability } from "./model.js";
 import { DEFAULT_SPACING, canonicalizeState, parseNumText, stepNumText } from "./format.js";
 import { decodeState } from "./codec.js";
@@ -683,7 +683,6 @@ export function migrateOrientLW() {
   if (d && d[0] !== d[1]) {
     const step = state.orient - 1;
     if (step === orientDefault(pkg)) delete state.orient; else state.orient = step;
-    delete state.sideOrder; delete state.sideOrder4;
   }
 }
 function setOrient(step) {
@@ -693,7 +692,6 @@ function setOrient(step) {
   // The diamond family forces { left, right }: drop any stored
   // selection on entry so the state stays honest.
   if (pkg?.sides === 4 && step % 2 === 1) delete state.sides;
-  delete state.sideOrder; delete state.sideOrder4;
   buildPins(); render();
 }
 $("orientSel").addEventListener("change", () => setOrient(+$("orientSel").value));
@@ -708,7 +706,6 @@ $("sideSel").addEventListener("click", e => {
   if (pkgOf(state)?.header?.rows === 1) { // exactly one fixed side
     if (key !== "left" && key !== "right") return;
     state.sides = [key];
-    delete state.sideOrder4;
     buildPins(); render();
     return;
   }
@@ -725,15 +722,6 @@ $("sideSel").addEventListener("click", e => {
   const ordered = SIDE_KEYS.filter(k => partSel.has(k));
   if (ordered.join() === defaultSidesOf(pkg, state).join()) delete state.sides;
   else state.sides = ordered;
-  // Disabled-side exception (2026-12-24, Mingjie): on an IMAGE
-  // package the sideOrder4 override is the assignment the
-  // disabled-side feature keeps as data — a pin dragged out of a
-  // greyed side lives there, and re-enabling the side must
-  // restore the assignment exactly, not the physical default.
-  // The toggle does not change the orientation, so the override's
-  // chart frame stays valid; other packages keep the blanket
-  // clear above (the frame note at the head of this section).
-  if (!pkg?.img) delete state.sideOrder4;
   buildPins(); render();
 });
 export function render() {
@@ -838,8 +826,8 @@ function buildEditor() {
     $("pkg").dispatchEvent(new Event("change"));
   $("marking").value = [...(state.marking || []), ...(state.logo ? [state.logo] : [])].join("\n");
   growMarking();
-  $("silkRotate").setAttribute("aria-label", `Rotate marking text (${state.style?.silkRot ?? 90}°)`);
-  $("silkRotate").querySelector("svg").style.transform = `rotate(${state.style?.silkRot ?? 90}deg)`;
+  $("silkRotate").setAttribute("aria-label", `Rotate marking text (${state.style?.silkRot ?? 0}°)`);
+  $("silkRotate").querySelector("svg").style.transform = `rotate(${state.style?.silkRot ?? 0}deg)`;
   $("spec").value = state.spec || "";
   syncEpControls();
   syncRemapView();
@@ -1067,6 +1055,7 @@ window.addEventListener("hashchange", async () => {
   const seq = ++hashNavSeq;
   try {
     const next = await decodeState(location.hash);
+    await ensurePackage(next.pkg).catch(() => {});
     if (seq !== hashNavSeq || location.hash.replace(/^#/, "") !== frag) return;
     load(next);
   } catch (e) {
@@ -1075,6 +1064,12 @@ window.addEventListener("hashchange", async () => {
 });
 
 (async () => {
+  // Q11: the package index loads at startup; each package file is
+  // fetched lazily by ensurePackage before a state that needs it is
+  // loaded. The SOP-16 blank placeholder's package is ensured up
+  // front (P7: no in-code table remains to render it from).
+  loadPackageIndex().catch(() => {});
+  await ensurePackage("SOP-16").catch(() => {});
   // Draft rescue: current drafts live under draftV3 {version:3,...}.
   // (The pre-cleanup "draft" key is no longer read: the one-time
   // migrateLegacyState rescue was removed on 2026-12-25, Mingjie
@@ -1094,14 +1089,25 @@ window.addEventListener("hashchange", async () => {
   // fresh one (audit #2; the old sameTab rule let the draft beat any
   // differing hash on a same-tab load, so the link was ignored and
   // the URL then overwritten with the draft's own frag).
+  // A Custom state seeds from the CP reference packages (P7 lazy
+  // CP_FAMILY): ensure them before loading one.
+  const ensureForState = async st => {
+    await ensurePackage(st?.pkg).catch(() => {});
+    if (st?.pkg === "Custom")
+      await Promise.all(Object.values(CP_REFERENCE)
+        .map(id => ensurePackage(id).catch(() => {})));
+  };
   if (draft?.state && (!hashFrag || hashFrag === draft.frag)) {
+    await ensureForState(draft.state);
     load({ ...draft.state, view: draft.view || draft.state.view }); return;
   }
   if (location.hash.length > 4) {
-    try { load(await decodeState(location.hash)); return; }
+    try { const st = await decodeState(location.hash);
+      await ensureForState(st); load(st); return; }
     catch (e) {
       // Old/damaged link: explicit error, and fall back to the saved
       // draft when there is one instead of overwriting it.
+      if (draft?.state) await ensureForState(draft.state);
       load(draft?.state ? { ...draft.state, view: draft.view || draft.state.view }
                         : blankPart("SOP-16"));
       showError(e.message +
@@ -1138,7 +1144,7 @@ window.addEventListener("hashchange", async () => {
     Package: "<b>Package</b> — type + package, preview, then Lead / Package / Marking colors (Marking Auto = white, black on White). The Orientation row shows for every package: the LRTB selector chooses which chart sides carry bands and the degree list turns the part — headers and connectors included (a 1-row header's Left/Right choice picks the strip edge its row sits on, in the part's own frame, and the degree list turns that with the part). On a defined IC package or connector, which pin sits on which side is the package's own and fixed; on an Image package — library boards included — and on your own Custom parts, the assignment starts from the package data and is yours to change in Pins. Custom = your own Pins / Body sizes in mm, seeded with the type's defaults (family pitch / lead / width, Length from the pin rows) and plain values from there — there is no Auto/Manual; edit any field directly. The Image type starts at 16 pins (8 a side), 2.54 mm pitch, 20.32 x 12.7 mm, lead 0; Length / Width are the board's real size in mm and Pitch (mm) defines the pin row height — one scale for the rows and the image area — while Lead / Span are greyed out and Lead Color is disabled (an image area has no leads) and the body is Transparent unless you pick a colour (the photo is the body). Pin Header / Socket: the top row squeezes Type / Kind / Package into one row; the only size fields are Pitch and Lead Size (a named variant) or [1 | 2] × [N], Pitch and Lead Size (Custom), with Numbering under Pins — strip, post and socket sizes derive from the pitch, the pin 1 marker is always shown, and headers have no marking. Exposed pad is toggled in Pins (EP).",
     "Image Overlay": "<b>Image Overlay</b> — an image on the part; there is no mode to pick: on an IC package it is an overlay clipped inside the body (transparent artwork — own marking / internal structure); on the Image package type it fills the area defined by Length × Width (mm, scaled by the pitch) in the Package section. Fit = on an IC package, largest size inside the body keeping the ratio; on the Image type, the image height fills the area height exactly (width follows the ratio), so a board photo cropped to the board outline aligns at the entered Length × Width and Pitch. Stretch = fill both axes, Custom = your Scale % (X), Stretch Y % and Move X/Y in pt (math coordinates: +X right, +Y up; steppers ±1, Shift+arrow ±10, drag/wheel on the chart for coarse moves — dragging switches to Custom, which starts from the current Fit/Stretch geometry with Move at 0). At a diagonal Rotate angle, Fit shrinks the image by the exact factor that keeps its rotated outline inside the body/area. Opacity is a percent slider with the same control set as Scale and Stretch Y. The title-bar buttons mirror the image (Flip X / Flip Y, highlighted when on); the Centre button in the Move row centres it (Move back to 0, keeping Scale/Stretch). The − / + buttons at the ends of the Scale, Stretch Y and Opacity sliders step by 1%. Pin gaps in the Pins section line the rows up with a board photo's contacts.",
     "Function Sets": "<b>Function Sets</b> — colour groups you define; legend is built from sets actually used. Click centre to edit, drag to reorder legend, left ⧉ duplicate, right × remove. A set in use shows a plain lock and cannot be removed until its blocks are gone; the broom in the title bar cleans up all unused sets at once (asks first).",
-    Pins: "<b>Pins</b> — one row per pin, blocks in definition order.<br>Centre click edit · drag move · left ⧉ duplicate · right × remove.<br>Click empty row for cursor · Space = spacer · type = new function.<br>+ add block · ↵ new row (× joins next row) · double-click empty space to add.<br>Badge ears duplicate/remove. Greyed pins exceed the package or have EP off; data is kept.<br>The number cell shows the pin's true number — every pin prints it, even one a package leaves unnumbered; for custom text by a pin, add a badge block. Pins are grouped by side in chart order, mirroring Orientation in Package — groups appear in a fixed order (Left, Bottom, Right, Top) and are exactly the sides the part has; on an Image package or your own Custom part, a selected side with no pins yet also shows, as a drop zone. In the + add-block popup, the Gap type (after Newline) adds a gap below that pin's row — it lands on the next pin in the side (a normal row holding Rows + mm settings; cumulative down its side) to line blocks up with a photo's contacts. Shift+Enter on a pin row adds a gap below it too — on the last row of a side it adds a trailing gap at that side's end. Drag a row by its ⠿ grip to reorder within its side. On an Image package or your own Custom part you can also drag a pin row into another side group to move the pin to that side, add a pin with the + in a side header, and remove one with the × at a row's right edge; on a defined IC package or connector the assignment is fixed, so rows stay in their side. Every group header carries a direction toggle beside the side name: the arrow shows the way the list's numbers run along that side on the chart, and the text beside it gives the side's first → last pin numbers — tap it to reverse that side only. Every side reads ascending until you flip it, and your flips are saved with the part. It changes only the editor list order — the chart and the pin data never move.",
+    Pins: "<b>Pins</b> — one row per pin, blocks in definition order.<br>Centre click edit · drag move · left ⧉ duplicate · right × remove.<br>Click empty row for cursor · Space = spacer · type = new function.<br>+ add block · ↵ new row (× joins next row) · double-click empty space to add.<br>Badge ears duplicate/remove. Greyed pins exceed the package or have EP off; data is kept.<br>The number cell shows the pin's true number — every pin prints it, even one a package leaves unnumbered; for custom text by a pin, add a badge block. Pins are grouped by side in chart order, mirroring Orientation in Package — groups appear in a fixed order (Left, Bottom, Right, Top) and are exactly the sides the part has; on an Image package or your own Custom part, a selected side with no pins yet also shows, as a drop zone. In the + add-block popup, the Gap type (after Newline) sets the space before the next pin in its side — on your own Custom part it writes that side's sequence offset (Rows + mm at the side's pitch, shown as an offset row in the Sides list); on a defined package the offsets are the package's own and cannot be changed. Shift+Enter on a pin row appends an offset at the end of the pin's side (Custom parts). Drag a row by its ⠿ grip to reorder within its side. On an Image package or your own Custom part you can also drag a pin row into another side group to move the pin to that side, add a pin with the + in a side header, and remove one with the × at a row's right edge; on a defined IC package or connector the assignment is fixed, so rows stay in their side. Every group header carries a direction toggle beside the side name: the arrow shows the way the list's numbers run along that side on the chart, and the text beside it gives the side's first → last pin numbers — tap it to reverse that side only. Every side reads ascending until you flip it, and your flips are saved with the part. It changes only the editor list order — the chart and the pin data never move.",
     Display: "<b>Display</b> — chart theme, Package Width, fonts (B/I/U), Block Dimension. Layout diagram = chart areas in pt: margins and gaps are the small number boxes, switches show/hide Package, Legend, Spec, Pin Bands and Pin Numbers, ⇤/⇥ move Package and Legend/Spec. Pin Numbers is one switch for every package: on, each number sits on the lead where the package has leads, and in a circle with a leader line where it has none (perimeter pads, connectors, images); off, no numbers anywhere and the space goes to the function blocks. Brand sits in the title row.",
     Share: "<b>Share</b> — the link is the file; nothing is stored on a server. Editor link opens editable, read-only link opens distraction-free. JSON reopens with Import (nav bar) or drag-drop. With an IC image, a downscaled copy rides in the link while the whole link stays under 16,000 characters (Auto picks the largest that fits); when it cannot fit, a warning shows and the link goes out without the image — the JSON always keeps the full image. Verify against the datasheet.",
   };

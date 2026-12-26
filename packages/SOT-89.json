@@ -1,0 +1,37 @@
+{
+ "id": "SOT-89",
+ "type": "SOT",
+ "silkRot": 90,
+ "aliases": [],
+ "pins": 3,
+ "sides": {
+  "A": [
+   {
+    "offset": 0.75
+   },
+   1,
+   {
+    "offset": 3
+   },
+   3,
+   {
+    "offset": 0.75
+   }
+  ],
+  "B": [],
+  "C": [
+   {
+    "offset": 2.25
+   },
+   2,
+   {
+    "offset": 2.25
+   }
+  ],
+  "D": []
+ },
+ "body": "2.5 × 4.5 mm",
+ "span": "4.1 mm",
+ "pitch": "1.5 mm",
+ "lead": "0.45 mm"
+}

@@ -1,0 +1,39 @@
+{
+ "id": "SOT-23-6",
+ "type": "SOT",
+ "silkRot": 90,
+ "aliases": [
+  "SOT23-6"
+ ],
+ "pins": 6,
+ "sides": {
+  "A": [
+   {
+    "offset": 0.5
+   },
+   1,
+   2,
+   3,
+   {
+    "offset": 0.5
+   }
+  ],
+  "B": [],
+  "C": [
+   {
+    "offset": 0.5
+   },
+   6,
+   5,
+   4,
+   {
+    "offset": 0.5
+   }
+  ],
+  "D": []
+ },
+ "body": "1.6 × 2.9 mm",
+ "span": "2.8 mm",
+ "pitch": "0.95 mm",
+ "lead": "0.4 mm"
+}

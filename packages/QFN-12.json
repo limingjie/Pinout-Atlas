@@ -1,0 +1,62 @@
+{
+ "id": "QFN-12",
+ "ep": "inherent",
+ "type": "QFN",
+ "silkRot": 90,
+ "aliases": [],
+ "pins": 12,
+ "sides": {
+  "A": [
+   {
+    "offset": 0.6
+   },
+   1,
+   2,
+   {
+    "offset": 0
+   },
+   0,
+   3,
+   {
+    "offset": 0.6
+   }
+  ],
+  "B": [
+   {
+    "offset": 0.6
+   },
+   4,
+   5,
+   6,
+   {
+    "offset": 0.6
+   }
+  ],
+  "C": [
+   {
+    "offset": 0.6
+   },
+   9,
+   8,
+   7,
+   {
+    "offset": 0.6
+   }
+  ],
+  "D": [
+   {
+    "offset": 0.6
+   },
+   12,
+   11,
+   10,
+   {
+    "offset": 0.6
+   }
+  ]
+ },
+ "body": "2.0 × 2.0 mm",
+ "span": "2.0 mm",
+ "pitch": "0.4 mm",
+ "lead": "0.2 mm"
+}

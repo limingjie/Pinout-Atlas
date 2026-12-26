@@ -33,25 +33,6 @@
       },
       "type": "object"
     },
-    "gap": {
-      "additionalProperties": false,
-      "description": "A gap value: whole skipped rows plus an mm fine trim (the trim converts to chart pt at the part's pitch scale; its chart size stays within ±400 pt). Legacy {rows, pt} inputs are accepted by the loader and converted to mm; pt is never written.",
-      "properties": {
-        "mm": {
-          "type": "number"
-        },
-        "pt": {
-          "description": "Legacy chart-pt offset, accepted on input only; converted to mm on load.",
-          "type": "number"
-        },
-        "rows": {
-          "maximum": 99,
-          "minimum": 0,
-          "type": "integer"
-        }
-      },
-      "type": "object"
-    },
     "fontMap": {
       "additionalProperties": false,
       "description": "Combined per-role font settings (format rollout 2026-12-25): each role is [family, size, attrs] — attrs \"B\"/\"I\"/\"BI\", omitted when neither; silk's size is null when unset (auto). A plain family-name string per role is the legacy form, accepted on read.",
@@ -185,19 +166,6 @@
           },
           "type": "array"
         },
-        "gap": {
-          "$ref": "#/$defs/gap",
-          "description": "Gap before this pin in the two-sided arrangement: whole rows + mm trim, cumulative down its side. The mm trim converts to chart pt at the part's pitch scale (k = pair pitch / pitch); its chart size stays within ±400 pt. Legacy {rows, pt} inputs are accepted by the loader and converted to mm."
-        },
-        "gapSet": {
-          "$ref": "#/$defs/gap",
-          "description": "Total gap override for this pin (the editor's single-total model): replaces the package built-in gap plus the user gap. Kept even at {rows: 0, mm: 0} — zero is how a built-in gap is suppressed per pin."
-        },
-        "gapList": {
-          "description": "Independent extra gaps before this pin (duplicated gap cards); the chart sums them with the main gap above.",
-          "items": { "$ref": "#/$defs/gap" },
-          "type": "array"
-        },
         "num": {
           "description": "Legacy key, accepted on input and dropped: the retired per-pin custom display number (removed 2026-12-24). Every pin prints its true n; new files never write this.",
           "type": "string",
@@ -212,18 +180,8 @@
     },
     "pinTrailer": {
       "additionalProperties": false,
-      "description": "Trailing object of a positional pin: the pin's gap fields (the rest of the pin object). Rows are arrays, so a plain object in last position is unambiguous.",
+      "description": "Trailing object of a positional pin: legacy keys only (\"num\"; the retired gap fields are accepted on input and dropped). Rows are arrays, so a plain object in last position is unambiguous.",
       "properties": {
-        "gap": {
-          "$ref": "#/$defs/gap"
-        },
-        "gapList": {
-          "items": { "$ref": "#/$defs/gap" },
-          "type": "array"
-        },
-        "gapSet": {
-          "$ref": "#/$defs/gap"
-        },
         "num": {
           "description": "Legacy key, accepted on input and dropped.",
           "maxLength": 3,
@@ -280,6 +238,32 @@
         { "pattern": "^#[0-9a-fA-F]{3}([0-9a-fA-F]{3})?$", "type": "string" }
       ],
       "type": "array"
+    },
+    "sequence": {
+      "description": "A filled side sequence (the one grammar shared by package files and pkgCustom.sides, identical to docs/package-v1.schema.json's sequence): pin numbers, {\"offset\": mm} centre-offset elements and {\"pin\", \"rows\"} multi-row pins.",
+      "items": {
+        "anyOf": [
+          { "minimum": 0, "type": "integer" },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "offset": { "type": "number" }
+            },
+            "required": ["offset"],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "pin": { "minimum": 0, "type": "integer" },
+              "rows": { "minimum": 1, "type": "integer" }
+            },
+            "required": ["pin", "rows"],
+            "type": "object"
+          }
+        ]
+      },
+      "type": "array"
     }
   },
   "$id": "pinout-atlas-v1.schema.json",
@@ -332,18 +316,6 @@
     },
     "format": {
       "const": "pinout-atlas"
-    },
-    "gapEnd": {
-      "description": "Trailing gap below the last pin of a side: [left, right], each a gap object or null. Omitted when neither side has one.",
-      "items": {
-        "anyOf": [
-          { "$ref": "#/$defs/gap" },
-          { "type": "null" }
-        ]
-      },
-      "maxItems": 2,
-      "minItems": 2,
-      "type": "array"
     },
     "logo": {
       "type": "string"
@@ -467,6 +439,28 @@
             }
           },
           "type": "object"
+        },
+        "orient": {
+          "description": "The custom package's default orientation as a STEP INDEX with the part-orient meaning (0-3 two-sided, 0-7 four-sided), NOT degrees. Resolution: part orient > pkgCustom.orient > class default (orient amendment, 2026-12-26).",
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 7
+        },
+        "sides": {
+        "additionalProperties": false,
+        "description": "The part's own filled side sequences (Function 7): the definition for a Custom part, in the package grammar. When present it governs — sidePins4 is derived from it and never written alongside.",
+        "properties": {
+          "A": { "$ref": "#/$defs/sequence" },
+          "B": { "$ref": "#/$defs/sequence" },
+          "C": { "$ref": "#/$defs/sequence" },
+          "D": { "$ref": "#/$defs/sequence" }
+        },
+        "type": "object"
+      },
+      "silkRot": {
+          "description": "The custom package's declared marking direction in degrees; the part's style.silkRot default resolves from it (silkRot amendment, 2026-12-26).",
+          "enum": [0, 90, 180, 270],
+          "type": "integer"
         },
         "span": {
           "exclusiveMinimum": 0,
@@ -599,39 +593,6 @@
         "left": { "const": "desc" },
         "right": { "const": "desc" },
         "top": { "const": "desc" }
-      },
-      "type": "object"
-    },
-    "sideOrder": {
-      "description": "User side-order override for two-side packages (Pins editor row drags): [[left pin numbers in chart order], [right pin numbers in chart order]]. Package defaults are unchanged; this only records the user's order.",
-      "items": {
-        "items": { "minimum": 1, "type": "integer" },
-        "type": "array"
-      },
-      "maxItems": 2,
-      "minItems": 2,
-      "type": "array"
-    },
-    "sideOrder4": {
-      "additionalProperties": false,
-      "description": "Row-drag order override for the four chart bands of a four-side package: pin numbers per side in chart order. Absent = the derived band order.",
-      "properties": {
-        "bottom": {
-          "items": { "type": "integer" },
-          "type": "array"
-        },
-        "left": {
-          "items": { "type": "integer" },
-          "type": "array"
-        },
-        "right": {
-          "items": { "type": "integer" },
-          "type": "array"
-        },
-        "top": {
-          "items": { "type": "integer" },
-          "type": "array"
-        }
       },
       "type": "object"
     },

@@ -5,8 +5,8 @@
 // editor state is the canonical shape produced here. There is no
 // compatibility shim: the one-time legacy draft rescue
 // (migrateLegacyState) was removed on 2026-12-25 (see decisions.md).
-import { PACKAGES, DEFAULT_SETS, DEFAULT_SET_COLORS, fallbackSet, LEAD_COLORS, PKG_COLORS, MARKING_COLORS, pkgById, epOf, pkgPinCount, pinHasContent } from "./data.js";
-import { SIDE_KEYS, pitchMmOf, gapKFor, defaultRightOrder, ratioCapable } from "./model.js";
+import { allPackages, knownPackageIds, DEFAULT_SETS, DEFAULT_SET_COLORS, fallbackSet, LEAD_COLORS, PKG_COLORS, MARKING_COLORS, pkgById, epOf, pkgPinCount, pinHasContent } from "./data.js";
+import { SIDE_KEYS, defaultRightOrder, degradeQuadStep, ratioCapable } from "./model.js";
 import { THEMES } from "./themes.js";
 import { checkSvgSafety, FONT_NAME_RE } from "./svgsafe.js";
 export { FONT_NAME_RE };
@@ -322,8 +322,12 @@ export function canonicalizeState(input) {
   const errs = [];
   if (!isObj(input)) fail(["Pinout data must be an object."]);
   if (typeof input.part !== "string") errs.push('Missing "part" (part name).');
-  const pkgIds = PACKAGES.map(p => p.id);
-  if (typeof input.pkg !== "string" || (input.pkg !== "Custom" && !pkgIds.includes(input.pkg)))
+  const pkgIds = [...knownPackageIds()];
+  // With no catalogue source at all (module-load placeholder
+  // states before the index/registry exist) the check is skipped
+  // rather than guessed; every real load path registers or
+  // fetches the index first (P7 loader fix).
+  if (typeof input.pkg !== "string" || (input.pkg !== "Custom" && pkgIds.length && !pkgIds.includes(input.pkg)))
     errs.push(`Unknown package "${input.pkg}". Use a catalogue package (${pkgIds.slice(0, 4).join(", ")}, …) or "Custom" with pkgCustom dimensions.`);
   const strArr = (v, name) => {
     if (v == null) return [];
@@ -463,10 +467,18 @@ export function canonicalizeState(input) {
     leadColor: leadColor ?? STYLE_DEFAULTS.leadColor,
     pkgColor: pkgColor ?? STYLE_DEFAULTS.pkgColor,
     markingColor: markingColor ?? STYLE_DEFAULTS.markingColor,
-    // Marking direction default is per family (datasheet audit):
-    // DIP notch-top text horizontal (0), others 90 CW (pin 1 top-left).
+    // Marking direction (silkRot amendment, 2026-12-26): the
+    // part's own style.silkRot wins; absent, the default is the
+    // PACKAGE's declared direction — the catalogue package's
+    // "silkRot" field, or pkgCustom.silkRot for a Custom part —
+    // and 0 when the package declares none. There is NO
+    // per-family fallback: the catalogue generator writes the
+    // effective direction into every non-DIP package file (90)
+    // and DIP files omit the field (= 0), so an exception is a
+    // data edit in a package file, never code.
     silkRot: ((num(st.silkRot, "silkRot",
-      (input.pkgCustom?.type === "DIP" || /^DIP/.test(input.pkg || "")) ? 0 : 90,
+      input.pkg === "Custom" ? (input.pkgCustom?.silkRot ?? 0)
+        : (pkgById(input.pkg)?.silkRot ?? 0),
       { min: -Infinity }) % 360) + 360) % 360,
     titleFs: num(fsIn.title, "titleFs", STYLE_DEFAULTS.titleFs, { exclusive: true }),
     subtitleFs: num(fsIn.subtitle, "subtitleFs", STYLE_DEFAULTS.subtitleFs, { exclusive: true }),
@@ -507,6 +519,29 @@ export function canonicalizeState(input) {
       // states and new files never carry it, like pin "num".
       pkgCustom = { pins: c.pins, bodyW: c.bodyW, bodyL: c.bodyL, span: c.span,
         pitch: c.pitch, lead: c.lead, type };
+      // Package marking direction (silkRot amendment,
+      // 2026-12-26): the same key as the package files and the
+      // part style; canonicalize resolves the part's default
+      // from it (see the style block above). Absent = 0.
+      if (c.silkRot != null) {
+        if (![0, 90, 180, 270].includes(c.silkRot))
+          errs.push('"pkgCustom.silkRot" must be 0, 90, 180 or 270.');
+        else pkgCustom.silkRot = c.silkRot;
+      }
+      // Package default orientation (package `orient` amendment,
+      // 2026-12-26): a STEP INDEX with the part-orient meaning —
+      // 0-3 two-sided, 0-7 four-sided (Q7 range vs side structure).
+      // Four-sided here = a quad type, or a stored assignment /
+      // sequence populating the B/D (top/bottom) sides.
+      if (c.orient != null) {
+        const quadC = ["QFN", "QFP", "PLCC"].includes(type)
+          || !!(c.sidePins4 && (c.sidePins4.top?.length || c.sidePins4.bottom?.length))
+          || !!(c.sides && (c.sides.B?.length || c.sides.D?.length));
+        if (!Number.isInteger(c.orient) || c.orient < 0
+            || c.orient > (quadC ? 7 : 3))
+          errs.push(`"pkgCustom.orient" must be an integer step index (${quadC ? "0-7, 45° steps" : "0-3, 90° steps"}).`);
+        else pkgCustom.orient = c.orient;
+      }
       // Tab fields (phase (a2)): a TO custom may declare its tab
       // as drawing geometry, with the catalogue's own field names
       // (tabW / tabL / tabHole / tabHoleQ / tabSide / tabPlastic)
@@ -577,6 +612,74 @@ export function canonicalizeState(input) {
           errs.push('"pkgCustom.sidePins4" lists a pin more than once; each pin belongs to exactly one side.');
         else pkgCustom.sidePins4 = Object.fromEntries(
           keys.map(k => [k, [...(b[k] || [])]]));
+      }
+      // Filled ABCD sequences (Function 7 P6): pkgCustom.sides is
+      // the Custom package's own definition, in exactly the
+      // package-file grammar (§1.4): a bare number is a pin,
+      // {"offset": mm} is a standalone centre-offset element,
+      // {"pin": n, "rows": r} is a multi-row pin. When present it
+      // IS the side assignment: the assignment is DERIVED from
+      // the sequences (A = left, B = bottom, C = right, D = top —
+      // the SEQ_OF_SIDE mapping), superseding any stored
+      // sidePins4 / sidePins form, so every consumer that reads
+      // sidePins4 reads the sequences' own assignment and the
+      // file writes the definition only (sparsePkgCustom drops
+      // the derived assignment). Pin 0 is an ordinary sequence
+      // element (Q5): it belongs to no assignment list — it seats
+      // from its solved entry — and may appear at most once.
+      // A negative offset is legal only as a side's LAST element
+      // (the editor-appended end offset, the signed fill
+      // remainder of §5.2); anywhere else it is a data error.
+      if (c.sides != null) {
+        const SKEYS = ["A", "B", "C", "D"];
+        if (!isObj(c.sides) || Object.keys(c.sides).some(k => !SKEYS.includes(k)) ||
+            SKEYS.some(k => c.sides[k] != null && !Array.isArray(c.sides[k])))
+          errs.push('"pkgCustom.sides" must be { A, B, C, D } arrays of sequence elements (pin numbers, {"offset": mm}, {"pin", "rows"}).');
+        else {
+          const seen = new Set();
+          let badEl = false, dup = false, badNeg = false;
+          const sides = {};
+          for (const k of SKEYS) {
+            const arr = c.sides[k] || [];
+            sides[k] = arr.map((el, i) => {
+              if (Number.isInteger(el)) {
+                if (el < 0 || el > c.pins) badEl = true;
+                else { if (seen.has(el)) dup = true; seen.add(el); }
+                return el;
+              }
+              if (isObj(el) && Object.keys(el).length === 1 && "offset" in el) {
+                const v = el.offset;
+                if (typeof v !== "number" || !Number.isFinite(v)) badEl = true;
+                else if (v < 0 && i !== arr.length - 1) badNeg = true;
+                return { offset: v };
+              }
+              if (isObj(el) && "pin" in el && "rows" in el &&
+                  Object.keys(el).length === 2) {
+                const n = el.pin, r = el.rows;
+                if (!Number.isInteger(n) || n < 0 || n > c.pins ||
+                    !Number.isInteger(r) || r < 1) badEl = true;
+                else { if (seen.has(n)) dup = true; seen.add(n); }
+                return { pin: n, rows: r };
+              }
+              badEl = true; return el;
+            });
+          }
+          if (badEl)
+            errs.push('"pkgCustom.sides" elements must be pin numbers within the pin count, {"offset": mm} or {"pin": n, "rows": r}.');
+          else if (dup)
+            errs.push('"pkgCustom.sides" lists a pin more than once; each pin belongs to exactly one side.');
+          else if (badNeg)
+            errs.push('"pkgCustom.sides": a negative offset is only legal as a side\'s last element (the appended end offset).');
+          else {
+            pkgCustom.sides = sides;
+            const pinsOf = seq => seq.flatMap(e =>
+              typeof e === "number" ? (e === 0 ? [] : [e])
+              : (e && "pin" in e && e.pin !== 0) ? [e.pin] : []);
+            pkgCustom.sidePins4 = { top: pinsOf(sides.D),
+              left: pinsOf(sides.A), right: pinsOf(sides.C),
+              bottom: pinsOf(sides.B) };
+          }
+        }
       }
       // Quad customs (QFN/QFP/PLCC) derive their pin placement
       // from the perimeter (physicalBands), never from a stored
@@ -803,45 +906,11 @@ export function canonicalizeState(input) {
     seenSets.add(s.name);
   }
 
-  // Gap fine offsets are stored in MILLIMETRES (2026-12-23 unit
-  // conversion — only the gap offset changed units; page/layout
-  // values stay pt, font sizes stay pt). The load-time scale
-  // gapK (pt per mm) converts a LEGACY {rows, pt} gap value to
-  // mm: gapKFor(style.chipH, pitch) from data.js — the ONE shared
-  // definition of the pair-pitch scale, the same scale the
-  // renderer applies in reverse, so a migrated chart renders
-  // identically at its own settings.
-  // The pitch is the part's own: pkgCustom.pitch for custom parts
-  // (the header pitch for HDR, set above), the catalogue pitch
-  // otherwise — one rule for 2-sided, perimeter and header parts.
-  const gapPitchMm = pkgCustom ? pkgCustom.pitch
-    : pitchMmOf(pkgById(input.pkg));
-  const gapK = gapKFor(style.chipH, gapPitchMm);
-  // One gap value {rows, pt|mm} -> canonical {rows, mm}. "mm"
-  // wins when both are present; a legacy "pt" converts at gapK.
-  // The offset bound is the historical ±400 pt, expressed at this
-  // state's scale (|mm x gapK| <= 400). mm keeps FULL precision
-  // (no rounding): the renderer converts back with the same gapK,
-  // so a migrated value returns to its exact pt and the chart
-  // renders byte-identically; the editor displays 2 decimals.
-  const canonGap = (g, path) => {
-    const rows = g.rows ?? 0;
-    if (!Number.isInteger(rows) || rows < 0 || rows > 99)
-      errs.push(`${path}.rows" must be an integer 0-99.`);
-    let mm = 0;
-    if (g.mm != null) {
-      if (typeof g.mm !== "number" || !Number.isFinite(g.mm) ||
-          Math.abs(g.mm * gapK) > 400.001)
-        errs.push(`${path}.mm" must be a number whose chart size stays within ±400 pt.`);
-      else mm = g.mm || 0;
-    } else if (g.pt != null) {
-      if (typeof g.pt !== "number" || !Number.isFinite(g.pt) ||
-          Math.abs(g.pt) > 400)
-        errs.push(`${path}.pt" must be a number within ±400.`);
-      else mm = g.pt / gapK || 0;
-    }
-    return { rows: Number.isInteger(rows) && rows >= 0 && rows <= 99 ? rows : 0, mm };
-  };
+  // (Function 7 P7: the per-pin gap carriers {gap, gapSet,
+  // gapList} and their {rows, pt|mm} values are DELETED with the
+  // V1 reset — pin spacing lives only in the definition
+  // sequences (packages' "sides", pkgCustom.sides). A gap key in
+  // an input is ignored, unread, exactly like the legacy "num".)
 
   // pins
   const pins = [];
@@ -878,40 +947,6 @@ export function canonicalizeState(input) {
                 ...blocks.filter(b => b.comment)];
       });
       const out = { n: pin.n, rows: rows.length ? rows : [[]] };
-      // Gap before this pin (image-mode alignment): whole skipped
-      // rows + an mm fine trim, cumulative down the pin's side.
-      // Zero/absent = no gap; the object is omitted when both are 0.
-      if (pin.gap != null) {
-        if (!isObj(pin.gap)) errs.push(`Pin ${pin.n}: "gap" must be an object {rows, mm}.`);
-        else {
-          const g = canonGap(pin.gap, `Pin ${pin.n}: "gap`);
-          if (g.rows || g.mm) out.gap = g;
-        }
-      }
-      // Total gap override (editor's single-total model): replaces
-      // the package built-in gap + user gap for this pin. Kept even
-      // at 0/0 — zero is how a built-in gap is suppressed per pin.
-      if (pin.gapSet != null) {
-        if (!isObj(pin.gapSet)) errs.push(`Pin ${pin.n}: "gapSet" must be an object {rows, mm}.`);
-        else out.gapSet = canonGap(pin.gapSet, `Pin ${pin.n}: "gapSet`);
-      }
-      // Independent extra gap rows before this pin (duplicated
-      // gap cards): each entry is its own {rows, mm}; the chart
-      // sums them with the main gap above (see gapMM in data.js).
-      // Zero entries are dropped — an extra gap of 0/0 is no gap.
-      if (pin.gapList != null) {
-        if (!Array.isArray(pin.gapList))
-          errs.push(`Pin ${pin.n}: "gapList" must be an array of {rows, mm}.`);
-        else {
-          const list = [];
-          pin.gapList.forEach((g, gi) => {
-            if (!isObj(g)) { errs.push(`Pin ${pin.n}: "gapList[${gi}]" must be an object {rows, mm}.`); return; }
-            const c = canonGap(g, `Pin ${pin.n}: "gapList[${gi}]`);
-            if (c.rows || c.mm) list.push(c);
-          });
-          if (list.length) out.gapList = list;
-        }
-      }
       // The pin's display number is always its true n (pin-number
       // customization removed 2026-12-24). A legacy "num" key in the
       // input is accepted (it stays in JSON_PIN_KEYS and the schema)
@@ -932,23 +967,6 @@ export function canonicalizeState(input) {
     sets.push(...structuredClone(DEFAULT_SETS.filter(s =>
       ["GPIO", "Power", "Ground", "Default"].includes(s.name))));
 
-  // User side-order override (Pins editor row drags on packages
-  // whose side assignment is package-defined: sidePins / header).
-  // [[left pin numbers in chart order], [right ...]]; package
-  // defaults are unchanged — this only records the user's order.
-  let sideOrder;
-  if (input.sideOrder != null) {
-    const so = input.sideOrder;
-    if (!Array.isArray(so) || so.length !== 2 ||
-        so.some(s => !Array.isArray(s) ||
-          s.some(n => !Number.isInteger(n) || n < 1)))
-      errs.push('"sideOrder" must be [[left pin numbers], [right pin numbers]] of positive integers.');
-    else if (new Set([...so[0], ...so[1]]).size !== so[0].length + so[1].length)
-      errs.push('"sideOrder" lists a pin more than once; each pin belongs to exactly one side.');
-    else if (so[0].length || so[1].length)
-      sideOrder = [ [...so[0]], [...so[1]] ];
-  }
-
   // Side capability belongs to the package STYLE, not to the
   // data (2026-12-24): DIP means dual-inline — exactly two
   // sides — for a Custom part as much as for a catalogue one.
@@ -957,10 +975,7 @@ export function canonicalizeState(input) {
   // one: top/bottom lists in a stored sidePins4 empty out
   // (their pins stay unplaced, visible in the editor's
   // ungrouped group), so no file or link can put a pin on a
-  // side the style does not have. (sideOrder4 is a CHART-frame
-  // override — at 0° a DIP's own two sides sit on the chart's
-  // top/bottom — so it is kept here and honoured by chartBands
-  // exactly where the band path is in play.) IMG parts are the
+  // side the style does not have. IMG parts are the
   // exception — an image board's sides are the user's to
   // define — and quad styles keep all four.
   const styleHasFourSides = isQuadPkg(input.pkg, pkgCustom) ||
@@ -969,40 +984,31 @@ export function canonicalizeState(input) {
     pkgCustom.sidePins4.top = [];
     pkgCustom.sidePins4.bottom = [];
   }
-  // Four-band override (Pins editor drags under a non-{L,R} side
-  // selection): { top, left, right, bottom } pin numbers in band
-  // order — the four-band analogue of sideOrder above. Package
-  // defaults and the selection are unchanged; this only records
-  // the user's band order.
-  let sideOrder4;
-  if (input.sideOrder4 != null) {
-    const so = input.sideOrder4, keys = SIDE_KEYS;
-    if (!isObj(so) || Object.keys(so).some(k => !keys.includes(k)) ||
-        keys.some(k => so[k] != null && (!Array.isArray(so[k]) ||
-          so[k].some(n => !Number.isInteger(n) || n < 1))))
-      errs.push('"sideOrder4" must be { top, left, right, bottom } arrays of positive integers.');
-    else if (new Set(keys.flatMap(k => so[k] || [])).size !==
-             keys.reduce((a, k) => a + (so[k] || []).length, 0))
-      errs.push('"sideOrder4" lists a pin more than once; each pin belongs to exactly one band.');
-    else if (keys.some(k => (so[k] || []).length))
-      sideOrder4 = Object.fromEntries(keys.map(k => [k, [...(so[k] || [])]]));
-  }
-
   // The effective orientation step, after the L=W migration
   // (rotation fix): the diamond steps exist only for a square
   // body, so a stored diamond step on a rectangular quad migrates
   // DOWN to the preceding square step (45° -> 0°, 135° -> 90°,
   // 225° -> 180°, 315° -> 270°) before the sides default and the
   // orient field below are computed — both must see the migrated
-  // step, not the stored one. orientOf applies the same rule to
-  // in-memory states.
+  // step, not the stored one. The rule itself is the shared
+  // degradeQuadStep (model.js); orientOf calls it for in-memory
+  // states.
   const quadPkg = isQuadPkg(input.pkg, pkgCustom);
+  // Package `orient` resolution (amendment, 2026-12-26): part
+  // orient > package orient > class default. The package value is
+  // the catalogue package file's "orient" field, or
+  // pkgCustom.orient for a Custom part; orientDefault (model.js)
+  // remains only the class fallback.
+  const pkgOrientRaw = input.pkg === "Custom" ? pkgCustom?.orient
+    : pkgById(input.pkg)?.orient;
+  const pkgOrient = Number.isInteger(pkgOrientRaw)
+    && pkgOrientRaw >= 0 && pkgOrientRaw <= (quadPkg ? 7 : 3)
+    ? pkgOrientRaw : null;
+  const resolvedOrientDefault = pkgOrient ?? (quadPkg ? 0 : 1);
   let effStep = Number.isInteger(input.orient) ? input.orient
-    : (quadPkg ? 0 : 1);
-  if (quadPkg && effStep % 2 === 1) {
-    const lw = quadBodyLW(input.pkg, pkgCustom);
-    if (lw && lw[0] !== lw[1]) effStep -= 1;
-  }
+    : resolvedOrientDefault;
+  if (quadPkg) effStep = degradeQuadStep(effStep,
+    quadBodyLW(input.pkg, pkgCustom));
 
   // Side selection (2026-12-23 design v2; default amended by
   // Mingjie's 2026-12-23 ruling on the rollout screenshot): any
@@ -1056,24 +1062,7 @@ export function canonicalizeState(input) {
     if (!Number.isInteger(input.orient) || input.orient < 0 ||
         input.orient > (quad ? 7 : 3))
       errs.push(`"orient" must be an integer step index (${quad ? "0-7, 45° steps" : "0-3, 90° steps"}).`);
-    else if (effStep !== (quad ? 0 : 1)) orient = effStep;
-  }
-
-  // Trailing gaps: a gap BELOW the last pin of a side (Shift+Enter
-  // on the side's last row). [left, right], each {rows, mm} or
-  // null; the field is omitted when neither side has one.
-  let gapEnd;
-  if (input.gapEnd != null) {
-    const ge = input.gapEnd;
-    if (!Array.isArray(ge) || ge.length !== 2 ||
-        ge.some(t => t != null && !isObj(t)))
-      errs.push('"gapEnd" must be [{rows, mm} | null, {rows, mm} | null] (Left, Right).');
-    else {
-      const ends = ge.map((t, i) => t == null ? null
-        : canonGap(t, `"gapEnd[${i}]`));
-      if (ends.some(t => t && (t.rows || t.mm)))
-        gapEnd = ends.map(t => t && (t.rows || t.mm) ? t : null);
-    }
+    else if (effStep !== resolvedOrientDefault) orient = effStep;
   }
 
   // Per-side editor direction (see SIDE_DIR_KEYS above): keep
@@ -1131,10 +1120,7 @@ export function canonicalizeState(input) {
   // (incl. "#111111") is respected.
   if (pkgCustom?.type === "IMG" && input.style?.pkgColor == null)
     state.style.pkgColor = "none";
-  if (sideOrder) state.sideOrder = sideOrder;
-  if (sideOrder4) state.sideOrder4 = sideOrder4;
   if (orient != null) state.orient = orient;
-  if (gapEnd) state.gapEnd = gapEnd;
   if (state.ep && !epAvailable(state) && !pins.some(p => p.n === 0))
     state.ep = false; // stale EP flag: no EP, no Pin 0 data
   // Empty Pin 0 + EP unchecked: prune the row entirely (editor hides
@@ -1177,7 +1163,7 @@ export function canonicalizeState(input) {
 // data-format.md is the full spec): spec is an array of lines (like
 // marking); sets are [name, fg, bg]; pins are [n, row, …] with
 // tagged blocks (["f",…]/["fr",…]/["b",…]/["c",…]/["fs"]/["bs"])
-// and a trailing gap object when the pin carries one; style.fonts
+// (a legacy trailing gap object is ignored on read, P7); style.fonts
 // combines family/size/attrs per role ([family, size, "B"|"I"|"BI"]);
 // positions are "L"/"C"/"R". The writer is SPARSE: jsonV1Text omits
 // every field equal to the v1 default for the part's package
@@ -1195,15 +1181,7 @@ const blockToFile = b => b.spacer ? ["fs"] : b.badgeSpacer ? ["bs"]
   : typeof b.badge === "string" ? ["b", b.badge, b.cat]
   : typeof b.comment === "string" ? ["c", b.comment]
   : b.kind === "r" ? ["fr", b.label, b.cat] : ["f", b.label, b.cat];
-const pinToFile = pin => {
-  const out = [pin.n, ...pin.rows.map(row => row.map(blockToFile))];
-  const trailer = {};
-  if (pin.gap) trailer.gap = pin.gap;
-  if (pin.gapSet) trailer.gapSet = pin.gapSet;
-  if (pin.gapList) trailer.gapList = pin.gapList;
-  if (Object.keys(trailer).length) out.push(trailer);
-  return out;
-};
+const pinToFile = pin => [pin.n, ...pin.rows.map(row => row.map(blockToFile))];
 const FONT_SIZE_FIELD = { title: "titleFs", subtitle: "subtitleFs",
   block: "blockFs", spec: "specFs", silk: "silkFs" };
 const fontsToFile = st => Object.fromEntries(FONT_KEYS.map(k => {
@@ -1235,12 +1213,9 @@ export function toJsonV1(input) {
     },
     sets: s.sets.map(x => [x.name, x.fg, x.bg]),
     pins: s.pins.map(pinToFile),
-    ...(s.sideOrder ? { sideOrder: s.sideOrder } : {}),
-    ...(s.sideOrder4 ? { sideOrder4: s.sideOrder4 } : {}),
     ...(s.sides ? { sides: s.sides } : {}),
     ...(s.orient != null ? { orient: s.orient } : {}),
     ...(s.sideDir ? { sideDir: s.sideDir } : {}),
-    ...(s.gapEnd ? { gapEnd: s.gapEnd } : {}),
     ...(s.image ? { image: s.image } : {}),
   };
 }
@@ -1264,8 +1239,14 @@ function defaultJsonFor(state) {
   if (_defJsonCache.has(key)) return _defJsonCache.get(key);
   const minimal = { format: "pinout-atlas", version: 1, part: "", pkg: state.pkg,
     pins: [{ n: 1, rows: [] }], sets: [] };
-  if (state.pkg === "Custom")
+  if (state.pkg === "Custom") {
     minimal.pkgCustom = { pins: 2, bodyW: 10, bodyL: 10, span: 10, pitch: 2.54, lead: 0.5, type };
+    // The package's declared marking direction is package
+    // context (silkRot amendment): the minimal state carries
+    // it, so a part style that merely restates it strips.
+    if (state.pkgCustom?.silkRot != null)
+      minimal.pkgCustom.silkRot = state.pkgCustom.silkRot;
+  }
   const d = toJsonV1(parseJsonV1(JSON.stringify(minimal)));
   _defJsonCache.set(key, d);
   return d;
@@ -1303,6 +1284,10 @@ function sparsePkgCustom(c) {
   const out = {};
   for (const k of Object.keys(c)) {
     const v = c[k];
+    // The derived assignment is not file data: when the filled
+    // sequences (sides) define the package, the file writes the
+    // definition only and canonicalize re-derives sidePins4.
+    if (k === "sidePins4" && c.sides) continue;
     if (k === "type") { if (v !== "SOIC") out[k] = v; continue; }
     if (k === "tabSide") { if (!(v === "right" && c.tabW != null && c.tabL != null)) out[k] = v; continue; }
     if (k === "header" && isObj(v)) { out[k] = sparseHeader(v); continue; }
@@ -1359,7 +1344,7 @@ function stripDefaults(obj, state) {
       continue;
     }
     if (k in D) { const r = sparsifyValue(v, D[k]); if (r !== REMOVE) out[k] = r; }
-    else out[k] = v; // sideOrder/sides/orient/...: no default entry — content, keep
+    else out[k] = v; // sides/orient/...: no default entry — content, keep
   }
   return out;
 }
@@ -1380,16 +1365,15 @@ const unknownKeys = (obj, allowed, where, errs) => {
 // tables and asserts the schema's properties match them, so the
 // published schema can no longer drift from the loader silently.
 export const JSON_TOP_KEYS = ["format", "version", "meta", "part", "subtitle", "pkg", "pkgCustom",
-  "marking", "logo", "spec", "view", "ep", "display", "style", "sets", "pins", "sideOrder", "sideOrder4", "sides", "orient", "sideDir", "rightOrder", "gapEnd", "image"];
+  "marking", "logo", "spec", "view", "ep", "display", "style", "sets", "pins", "sides", "orient", "sideDir", "rightOrder", "image"];
 export const JSON_DISPLAY_KEYS = ["footprint", "legend", "spec", "pinBands", "showBadges", "pinNums", "keepRatio", "gndPad", "brand"];
 export const JSON_STYLE_KEYS = ["chipW", "chipH", "leadColor", "pkgColor", "markingColor", "silkRot",
   "fonts", "underline", "footPos", "legendPos", "footW", "spacing", "chartTheme"];
-export const JSON_PKG_CUSTOM_KEYS = ["pins", "bodyW", "bodyL", "span", "pitch", "lead", "type", "auto", "header", "sidePins", "sidePins4", "tabW", "tabL", "tabHole", "tabHoleQ", "tabSide", "tabPlastic"];
+export const JSON_PKG_CUSTOM_KEYS = ["pins", "bodyW", "bodyL", "span", "pitch", "lead", "type", "auto", "header", "sidePins", "sidePins4", "tabW", "tabL", "tabHole", "tabHoleQ", "tabSide", "tabPlastic", "silkRot", "orient", "sides"];
 export const JSON_HEADER_KEYS = ["rows", "positions", "pitch", "kind", "numbering", "head", "slot", "stripW", "stripH", "post", "socketH", "rowSpacing", "pin1"];
 export const JSON_IMAGE_KEYS = ["mode", "data", "src", "missing", "name", "fit", "opacity", "scale", "scaleY", "offsetX", "offsetY", "ptX", "ptY", "iw", "ih", "link", "rotate", "flip", "flipX", "flipY", "marking", "showNumbers", "leaders", "anchors"];
 export const JSON_SET_KEYS = ["name", "bg", "fg"];
-export const JSON_PIN_KEYS = ["n", "rows", "gap", "num", "gapSet", "gapList"];
-export const JSON_GAP_KEYS = ["rows", "mm", "pt"];
+export const JSON_PIN_KEYS = ["n", "rows", "num"];
 export const JSON_BLOCK_KEYS = ["label", "cat", "kind", "badge", "comment", "spacer", "badgeSpacer"];
 export function fromJsonV1(obj) {
   const errs = [];
@@ -1453,19 +1437,20 @@ export function fromJsonV1(obj) {
   };
   if (Array.isArray(obj.pins)) obj.pins.forEach((pin, pi) => {
     if (Array.isArray(pin)) {
-      // Positional pin [n, row, …, gap-trailer?]: rows are arrays;
-      // a trailing plain object is the trailer (gap fields only).
+      // Positional pin [n, row, …]: rows are arrays; a trailing
+      // plain object is the legacy trailer (its keys are checked
+      // against JSON_PIN_KEYS and otherwise ignored, P7).
       if (!Number.isInteger(pin[0]) || pin[0] < 0)
         errs.push(`pins[${pi}]: a positional pin starts with its number (integer >= 0).`);
       const rest = pin.slice(1);
       const trailer = rest.length && isObj(rest[rest.length - 1]) ? rest[rest.length - 1] : null;
       const rows = trailer ? rest.slice(0, -1) : rest;
       if (trailer) {
-        unknownKeys(trailer, JSON_PIN_KEYS, `pins[${pi}] trailer`, errs);
-        unknownKeys(trailer.gap, JSON_GAP_KEYS, `pins[${pi}].gap`, errs);
-        unknownKeys(trailer.gapSet, JSON_GAP_KEYS, `pins[${pi}].gapSet`, errs);
-        (trailer.gapList || []).forEach((g, gi) =>
-          unknownKeys(g, JSON_GAP_KEYS, `pins[${pi}].gapList[${gi}]`, errs));
+        // P7: the legacy gap keys are accepted in a trailer and
+        // ignored (never read, never re-emitted) — the same
+        // treatment as "num". Their inner keys are not checked.
+        unknownKeys(trailer, [...JSON_PIN_KEYS, "gap", "gapSet", "gapList"],
+          `pins[${pi}] trailer`, errs);
       }
       rows.forEach((row, ri) => {
         if (!Array.isArray(row)) { errs.push(`pins[${pi}] row ${ri + 1}: row must be an array of blocks.`); return; }
@@ -1473,13 +1458,9 @@ export function fromJsonV1(obj) {
       });
       return;
     }
-    unknownKeys(pin, JSON_PIN_KEYS, `pins[${pi}]`, errs);
-    // "pt" stays an accepted input key: it is the legacy gap unit,
-    // converted to mm by canonicalizeState (never emitted).
-    unknownKeys(pin?.gap, JSON_GAP_KEYS, `pins[${pi}].gap`, errs);
-    unknownKeys(pin?.gapSet, JSON_GAP_KEYS, `pins[${pi}].gapSet`, errs);
-    (pin?.gapList || []).forEach((g, gi) =>
-      unknownKeys(g, JSON_GAP_KEYS, `pins[${pi}].gapList[${gi}]`, errs));
+    // P7: the legacy gap keys on an object-form pin are accepted
+    // and ignored, like "num" — they are not unknown keys.
+    unknownKeys(pin, [...JSON_PIN_KEYS, "gap", "gapSet", "gapList"], `pins[${pi}]`, errs);
     if (Array.isArray(pin?.rows)) pin.rows.forEach((row, ri) => {
       if (Array.isArray(row)) row.forEach((b, bi) =>
         checkBlock(b, `pin ${pin.n} row ${ri + 1} block ${bi + 1}`));
@@ -1513,13 +1494,11 @@ export function fromJsonV1(obj) {
       legendPos: st.legendPos, showSpec: d.spec,
       footW: st.footW ?? undefined, spacing: st.spacing, chartTheme: st.chartTheme,
     },
-    sets: obj.sets, pins: obj.pins, sideOrder: obj.sideOrder ?? undefined,
-    sideOrder4: obj.sideOrder4 ?? undefined,
+    sets: obj.sets, pins: obj.pins,
     sides: obj.sides ?? undefined,
     orient: obj.orient ?? undefined,
     sideDir: obj.sideDir ?? undefined,
     rightOrder: obj.rightOrder ?? undefined,
-    gapEnd: obj.gapEnd ?? undefined,
     image: obj.image ?? null,
   });
 }

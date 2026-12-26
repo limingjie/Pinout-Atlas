@@ -42,7 +42,7 @@ via the browser's built-in `CompressionStream`.
  pkgCustom,     // 0, or [pins, bodyW, bodyL, span, pitch, lead,
                 // typeIndex, autoMask]
  pins,          // rows of blocks, below
- pinNumbers,    // 0 if sequential from 1, else [n, …] (Pin 0, gaps,
+ pinNumbers,    // 0 if sequential from 1, else [n, …] (Pin 0,
                 // greyed beyond-count pins)
  subtitle?]     // chart subtitle, omitted when empty
 ```
@@ -216,12 +216,28 @@ silently change what a file means).
     chart order], [right pin numbers in chart order]] is still
     accepted on input and canonicalizes to `sidePins4` with
     top/bottom empty — the identical assignment; new files never
-    write it. (Catalogue asymmetric packages carry `sidePins` +
-    built-in `pkgGap` rows in js/data.js as their package
-    definition, which the same model reads; offsets always come
-    from pin gaps.) In the share-link pkgCustom tuple, `sidePins4`
-    rides after the legacy `sidePins` slot, and a TO custom's tab
-    tuple rides in slot 11 after it.
+    write it. (Catalogue packages carry their definition in
+    `packages/<id>.json` — filled side sequences, below; the
+    runtime `sidePins` lists and built-in `pkgGap` rows are
+    DERIVED from those sequences at load, in js/data.js.) In the
+    share-link pkgCustom tuple, `sidePins4` rides after the
+    legacy `sidePins` slot, and a TO custom's tab tuple rides in
+    slot 11 after it.
+  - `sides` (optional): the part's own filled side sequences —
+    the definition for a Custom part, in the package grammar
+    (docs/package-format.md): `{A, B, C, D}` arrays of pin
+    numbers, `{"offset": mm}` centre-offset elements and
+    `{"pin": n, "rows": r}` multi-row pins. At 0° A = Bottom,
+    B = Right, C = Top, D = Left. Each side's offsets sum to the
+    side's body length; an interior offset equal to the pitch is
+    omitted (a missing interior offset means exactly one pitch);
+    the end offsets are always written. When `sides` is present
+    it GOVERNS: `sidePins4` is derived from it (never written
+    alongside), and the Pins editor lists the sequences verbatim
+    — offsets editable, appended at the side's end. In the
+    share-link pkgCustom tuple, `sides` rides in slot 13 (a pin
+    as its number, an offset as `[-1, mm]`, a multi-row pin as
+    `[n, rows]`); slot 10 is then written 0.
   - `auto` (legacy, accepted and dropped): the retired per-field
     Auto list; new files never write it.
 - `marking`: array of the package's printed lines, top to bottom
@@ -264,7 +280,7 @@ silently change what a file means).
     Pinout): `true` (default) draws the chart body at the
     package's true Length × Width — one mm scale, k = row pitch ÷
     pitch in mm, pin anchors at their physical slots centred per
-    side, the exposed pad unchanged, gaps at true size, diamond
+    side, the exposed pad unchanged, offsets at true size, diamond
     poses the same rectangle rotated. `false` draws the historic
     stack-built body. The option cannot apply where a pin stacks
     over multiple rows (the remapping class — in the library,
@@ -297,8 +313,14 @@ silently change what a file means).
     | leadColor | Silver `#c0c0c0` · Gold `#d4a017` · Warm silver `#c9bfae` · Copper `#b87333` · Shiny gold `url(#leadGrad)` |
     | pkgColor | Black `#111111` · Charcoal `#2b2b2b` · Dark blue `#1a237e` · Dark green `#1b3a2a` · White `#f5f5f5` · Transparent `"none"` |
     | markingColor | Auto `null` · White `#ffffff` · Grey `#9e9e9e` · Black `#111111` · Gold `#d4a017` |
-  - `silkRot`: marking direction in degrees. Default is per
-    family: 0 for DIP packages, 90 otherwise.
+  - `silkRot`: marking direction in degrees. Resolution:
+    the part's own value, else the PACKAGE's declared
+    direction (package-file `silkRot`, or `pkgCustom.silkRot`
+    for Custom parts), else 0. Package files carry the field
+    explicitly — every non-DIP catalogue package declares
+    `"silkRot": 90`; DIP package files omit it (omission = 0).
+    There is no per-family code fallback (amendment
+    2026-12-26).
   - `fonts`: **one combined object** keyed by role (`title`,
     `subtitle`, `block`, `spec`, `silk`). Each role is
     `[family, size, attrs]`: family name; size in pt (silk's size
@@ -345,10 +367,10 @@ silently change what a file means).
 
   Each pin is **positional: `[n, row, row, …]`** — the pin number
   (0 = the exposed pad, Pin 0 / GND; numbers are unique), then its
-  rows in order. A pin that carries a gap appends **one trailing
-  object** with the gap fields (`{"gap": {…}, "gapSet": {…},
-  "gapList": […]}` — any subset; rows are arrays, so a plain object
-  in last position is unambiguous). An empty pin is `[n, []]`.
+  rows in order. An empty pin is `[n, []]`. (A trailing plain
+  object is the legacy trailer: its `num` key is accepted and
+  dropped, and the retired gap fields are accepted and dropped
+  with it — see the gap note under Rules.)
   Each row is an array of blocks; each block is a **tagged array**
   whose first element is its type tag:
 
@@ -363,49 +385,17 @@ silently change what a file means).
 
   `cat` names the block's function set. Badges lead the row, at
   most one comment ends it (the canonicalizer enforces the order).
-  Pin gaps: `gap` is `{rows, mm}` — a gap BEFORE this pin in the
-  standard two-sided arrangement: whole rows (one row = one pair
-  pitch) plus an mm trim, cumulative down its side only; sides are
-  independent. The mm trim is a physical distance: the renderer
-  converts it at the part's own pitch scale, k = pair pitch (pt) ÷
-  pitch (mm) — the same k as the Image area — so it means the same
-  thing on every package type (2-sided, perimeter, header) and at
-  any block height. Bands split at ≥ 1 row or ≥ ½ pitch. Applies
-  through the one side model to every package type; only the QFN
-  diamond keeps its own geometry and ignores user gaps. (Legacy
-  `{rows, pt}` values in old files/links are converted to mm on
-  load at the file's own scale — see the migration note below.)
-  `gapSet` is the total-gap override (replaces the package built-in
-  gap + user gap for this pin; kept even at `{rows: 0, mm: 0}` —
-  zero is how a built-in gap is suppressed per pin). `gapList` is
-  `[{rows, mm}, ...]` — independent EXTRA gap rows before the same
-  pin, created only by duplicating a gap card in the editor; each
-  entry is its own editable card and the chart sums them with
-  `gap`/`gapSet` (codec slot 20). Pin `num` (legacy, accepted and
-  dropped): the retired per-pin custom display number. Files and
-  links written before its removal (2026-12-24) may carry it; the
-  loader ignores it — every pin prints its true `n`, even one a
-  package leaves unnumbered, and custom text by a pin is a badge
-  block. New files never write it, and share links no longer carry
-  it (codec slot 14 is decode-only).
-- `sideOrder` (optional, top level): `[[left pin numbers in chart
-  order], [right pin numbers in chart order]]` — the user's
-  row-drag order override for packages whose sides are
-  package-defined (`sidePins` / header columns). Created by
-  dragging a pin or gap row in the Pins editor; the package
-  default order is unchanged for new parts. Default-split packages
-  ignore it (their order is the `pins` array order). Each pin may
-  appear at most once across both sides. Share links carry it in
-  codec slot 16.
-- `sideOrder4` (optional, top level): `{top, left, right, bottom}`
-  pin-number arrays — the user's four-side assignment override,
-  on any package whose assignment is theirs to edit (Image
-  packages and their own Custom parts): a stored `sideOrder4` IS
-  the assignment — numbered pins it does not list are unplaced.
-  Written by the Pins editor's band drags and side-group pin
-  adds; changing the side selection or the orientation clears
-  it. Share links carry it in codec slot 23 as positional
-  [top, left, right, bottom] arrays.
+  Pin spacing is NOT pin data (Function 7, 2026-12-26): the
+  per-pin gap fields (`gap`, `gapSet`, `gapList`) are retired —
+  accepted on input and dropped, never written. Spacing lives
+  only in the definition sequences: a package's `sides` (in its
+  package file) or a Custom part's `pkgCustom.sides`. Pin `num`
+  (legacy, accepted and dropped): the retired per-pin custom
+  display number. Files and links written before its removal
+  (2026-12-24) may carry it; the loader ignores it — every pin
+  prints its true `n`, even one a package leaves unnumbered,
+  and custom text by a pin is a badge block. New files never
+  write it, and share links no longer carry it.
 - `sides` (optional, top level): the selected chart sides, a
   subset of `["top", "left", "right", "bottom"]` in that canonical
   order. Pins on a deselected side fan out into the next selected
@@ -429,17 +419,29 @@ silently change what a file means).
   pin 1 on the BOTTOM edge: a four-side package's default is
   step 0 (0°, square, pin 1 on the bottom, marking upright); a
   2-side IC's unchanged classic pose is step 1 (90°). The class
-  default is stored as the field's ABSENCE. Share links carry it
+  default is stored as the field's ABSENCE. Resolution (package
+  `orient` amendment, 2026-12-26): part `orient` > package
+  `orient` > class default. A package may declare its own default
+  step with the same key — a package file's optional top-level
+  `orient`, or `pkgCustom.orient` for a Custom part — a STEP
+  INDEX with exactly this field's meaning (0–3 two-sided, 0–7
+  four-sided; NOT degrees — `silkRot` is the degrees field).
+  The field is written only where a package's natural pose
+  differs from its class default: the USB connector Custom
+  packages and the BBC micro:bit Custom package declare
+  `pkgCustom.orient: 0`. Share links carry it
   in codec slot 25; when slot 25 is present without a stored
   selection, slot 24 carries the class-default mask — 15 (all
   four) for a square-family four-side package, 6 (left + right)
-  otherwise — which decodes back to the `sides` absence.
+  otherwise — which decodes back to the `sides` absence. A slot
+  25 forced to exist by a later slot carries the RESOLVED
+  default step for the part's package, not the class default.
 - `sideDir` (optional, top level): an object mapping a side name
   (`"top"`, `"left"`, `"right"`, `"bottom"`) to `"desc"` — the
   sides whose Pins-editor group the user flipped to read
   descending. Only flipped sides are listed; absent = every side
   reads ascending. Editor/readout display only: it never changes
-  the chart, the pin data or `sideOrder`. Share links carry it in
+  the chart or the pin data. Share links carry it in
   codec slot 26 (a bitmask: top 1, left 2, right 4, bottom 8;
   omitted when no side is flipped — except that a state whose
   retired-model default was Reverse writes the slot as 0, a
@@ -455,12 +457,6 @@ silently change what a file means).
   `sideDir: { right: "desc" }` baked in, reproducing the editor
   order the old site showed for it; JSON files never bake (the
   file format carries no such default).
-- `gapEnd` (optional, top level): `[{rows, mm} | null, {rows, mm} | null]`
-  — the trailing gap at the END of the Left / Right side: a gap
-  BELOW the side's last pin (created by Shift+Enter on the side's
-  last row, or by dragging a gap row to the end of its group). It
-  extends that side's chart height by rows × pitch + mm × k. Share
-  links carry it in codec slot 20.
 - `image` (optional): `{mode, data, name, fit, opacity,
   scale, scaleY, offsetX/Y, ptX, ptY, iw, ih, link, rotate, flipX, flipY,
   marking:"over"|"under"|"hidden"}`. Image fields are content: the
@@ -503,8 +499,8 @@ silently change what a file means).
   they ride as imageExt's optional 5th/6th elements. Legacy `contain`/`cover` migrate:
   contain → fit, or custom when a real transform is stored;
   cover → custom. On an Image part the pins stay in the normal
-  left/right rows and the photo is lined up with pin `gap`s +
-  Scale/Move only — no anchor dots, and NO leads: the Image type
+  left/right rows and the photo is lined up with the side
+  sequences' offsets + Scale/Move only — no anchor dots, and NO leads: the Image type
   draws no lead stubs; its pin numbers use the QFP fanout style
   (number in a circle at the band edge, leader line to the pin's
   row position on the area edge), and Lead/Span are ignored.
@@ -545,19 +541,15 @@ silently change what a file means).
 - Schema: [pinout-atlas-v1.schema.json](pinout-atlas-v1.schema.json).
   The site validator is stricter than the schema in places
   (duplicate names/pins, unknown package/fields).
-- Gap unit migration (2026-12-23): the gap fine offset was pt
-  before this date and is mm now — the ONLY unit that changed
-  (page/layout values stay pt, font sizes stay pt). Canonical
-  files/links carry `{rows, mm}` only (codec slot 20 holds all
-  four gap carriers in mm; slots 14/17/18/19 no longer carry gap
-  payloads when writing). On load, a legacy `{rows, pt}` value —
-  in a JSON file or in an old link's pt slots — is converted with
-  mm = pt ÷ k at the FILE's own scale (its pitch and its block
-  height), and the renderer converts back with the same k, so a
-  migrated chart renders byte-identically at its own settings.
-  mm keeps full precision internally; editor fields display 2
-  decimals. The offset bound is unchanged in effect: |mm × k| ≤
-  400 pt at the file's scale.
+- Gap carriers retired (Function 7, 2026-12-26): the per-pin
+  gap fields (`gap` / `gapSet` / `gapList` on a pin, in either
+  `{rows, mm}` or legacy `{rows, pt}` form), the top-level
+  `gapEnd`, the order overrides `sideOrder` / `sideOrder4`, and
+  codec slots 14/16/17/18/19/20/23 are deleted with the V1
+  format reset. They are accepted on input and dropped — never
+  converted, never written. Pin spacing is definition data:
+  the `{offset}` elements of a package's or a Custom part's
+  side sequences.
 
 ### Reader contract (what a reader must accept)
 
@@ -579,7 +571,8 @@ file, download, saved state or link ever becomes unreadable:
   funnel — see the table under `style`);
 - the legacy keys named above (`meta.author`, `display.gndPad` /
   `brand`, `style.underline`, pin `num`, `pkgCustom.auto` /
-  `sidePins`, gap `{rows, pt}`).
+  `sidePins`); the retired gap keys and order overrides named
+  in the Rules are likewise accepted and dropped (not converted).
 
 Every entry path — file load, editor state, localStorage, link
 decode — funnels through `canonicalizeState` in js/format.js,

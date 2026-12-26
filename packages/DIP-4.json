@@ -1,0 +1,36 @@
+{
+ "id": "DIP-4",
+ "type": "DIP",
+ "aliases": [
+  "PDIP-4"
+ ],
+ "pins": 4,
+ "sides": {
+  "A": [
+   {
+    "offset": 1.03
+   },
+   1,
+   2,
+   {
+    "offset": 1.03
+   }
+  ],
+  "B": [],
+  "C": [
+   {
+    "offset": 1.03
+   },
+   4,
+   3,
+   {
+    "offset": 1.03
+   }
+  ],
+  "D": []
+ },
+ "body": "6.5 × 4.6 mm",
+ "span": "7.62 mm rows",
+ "pitch": "2.54 mm",
+ "lead": "0.5 mm"
+}

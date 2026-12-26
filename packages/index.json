@@ -1,0 +1,858 @@
+[
+ {
+  "id": "SOP-8",
+  "type": "SOIC",
+  "pins": 8,
+  "sides": 2,
+  "body": "3.9 × 5.0 mm",
+  "url": "packages/SOP-8.json"
+ },
+ {
+  "id": "SOP-14",
+  "type": "SOIC",
+  "pins": 14,
+  "sides": 2,
+  "body": "3.9 × 8.7 mm",
+  "url": "packages/SOP-14.json"
+ },
+ {
+  "id": "SOP-16",
+  "type": "SOIC",
+  "pins": 16,
+  "sides": 2,
+  "body": "3.9 × 9.9 mm",
+  "url": "packages/SOP-16.json"
+ },
+ {
+  "id": "SOP-16W",
+  "type": "SOIC",
+  "pins": 16,
+  "sides": 2,
+  "body": "7.5 × 10.3 mm",
+  "url": "packages/SOP-16W.json"
+ },
+ {
+  "id": "SOP-20W",
+  "type": "SOIC",
+  "pins": 20,
+  "sides": 2,
+  "body": "7.5 × 12.8 mm",
+  "url": "packages/SOP-20W.json"
+ },
+ {
+  "id": "SOP-28W",
+  "type": "SOIC",
+  "pins": 28,
+  "sides": 2,
+  "body": "7.5 × 17.9 mm",
+  "url": "packages/SOP-28W.json"
+ },
+ {
+  "id": "SSOP-20",
+  "type": "SSOP",
+  "pins": 20,
+  "sides": 2,
+  "body": "5.3 × 7.2 mm",
+  "url": "packages/SSOP-20.json"
+ },
+ {
+  "id": "SSOP-28",
+  "type": "SSOP",
+  "pins": 28,
+  "sides": 2,
+  "body": "5.3 × 10.2 mm",
+  "url": "packages/SSOP-28.json"
+ },
+ {
+  "id": "SSOP-36",
+  "type": "SSOP",
+  "pins": 36,
+  "sides": 2,
+  "body": "7.6 × 10.3 mm",
+  "url": "packages/SSOP-36.json"
+ },
+ {
+  "id": "TSSOP-14",
+  "type": "TSSOP",
+  "pins": 14,
+  "sides": 2,
+  "body": "4.4 × 5.0 mm",
+  "url": "packages/TSSOP-14.json"
+ },
+ {
+  "id": "TSSOP-16",
+  "type": "TSSOP",
+  "pins": 16,
+  "sides": 2,
+  "body": "4.4 × 5.0 mm",
+  "url": "packages/TSSOP-16.json"
+ },
+ {
+  "id": "TSSOP-20",
+  "type": "TSSOP",
+  "pins": 20,
+  "sides": 2,
+  "body": "4.4 × 6.5 mm",
+  "url": "packages/TSSOP-20.json"
+ },
+ {
+  "id": "TSSOP-24",
+  "type": "TSSOP",
+  "pins": 24,
+  "sides": 2,
+  "body": "4.4 × 7.8 mm",
+  "url": "packages/TSSOP-24.json"
+ },
+ {
+  "id": "TSSOP-28",
+  "type": "TSSOP",
+  "pins": 28,
+  "sides": 2,
+  "body": "4.4 × 9.7 mm",
+  "url": "packages/TSSOP-28.json"
+ },
+ {
+  "id": "MSOP-8",
+  "type": "MSOP",
+  "pins": 8,
+  "sides": 2,
+  "body": "3.0 × 3.0 mm",
+  "url": "packages/MSOP-8.json"
+ },
+ {
+  "id": "MSOP-10",
+  "type": "MSOP",
+  "pins": 10,
+  "sides": 2,
+  "body": "3.0 × 3.0 mm",
+  "url": "packages/MSOP-10.json"
+ },
+ {
+  "id": "DIP-8",
+  "type": "DIP",
+  "pins": 8,
+  "sides": 2,
+  "body": "6.35 × 9.8 mm",
+  "url": "packages/DIP-8.json"
+ },
+ {
+  "id": "DIP-14",
+  "type": "DIP",
+  "pins": 14,
+  "sides": 2,
+  "body": "6.35 × 19.05 mm",
+  "url": "packages/DIP-14.json"
+ },
+ {
+  "id": "DIP-16",
+  "type": "DIP",
+  "pins": 16,
+  "sides": 2,
+  "body": "6.35 × 19.05 mm",
+  "url": "packages/DIP-16.json"
+ },
+ {
+  "id": "DIP-18",
+  "type": "DIP",
+  "pins": 18,
+  "sides": 2,
+  "body": "6.35 × 22.9 mm",
+  "url": "packages/DIP-18.json"
+ },
+ {
+  "id": "DIP-20",
+  "type": "DIP",
+  "pins": 20,
+  "sides": 2,
+  "body": "6.35 × 25.4 mm",
+  "url": "packages/DIP-20.json"
+ },
+ {
+  "id": "DIP-24",
+  "type": "DIP",
+  "pins": 24,
+  "sides": 2,
+  "body": "13.8 × 30.5 mm",
+  "url": "packages/DIP-24.json"
+ },
+ {
+  "id": "DIP-28",
+  "type": "DIP",
+  "pins": 28,
+  "sides": 2,
+  "body": "13.8 × 35.6 mm",
+  "url": "packages/DIP-28.json"
+ },
+ {
+  "id": "DIP-28N",
+  "type": "DIP",
+  "pins": 28,
+  "sides": 2,
+  "body": "7.3 × 34.7 mm",
+  "url": "packages/DIP-28N.json"
+ },
+ {
+  "id": "DIP-40",
+  "type": "DIP",
+  "pins": 40,
+  "sides": 2,
+  "body": "13.7 × 52.3 mm",
+  "url": "packages/DIP-40.json"
+ },
+ {
+  "id": "DIP-64",
+  "type": "DIP",
+  "pins": 64,
+  "sides": 2,
+  "body": "20.4 × 81.5 mm",
+  "url": "packages/DIP-64.json"
+ },
+ {
+  "id": "QFN-16",
+  "type": "QFN",
+  "pins": 16,
+  "sides": 4,
+  "body": "3.0 × 3.0 mm",
+  "url": "packages/QFN-16.json"
+ },
+ {
+  "id": "QFN-20",
+  "type": "QFN",
+  "pins": 20,
+  "sides": 4,
+  "body": "3.0 × 3.0 mm",
+  "url": "packages/QFN-20.json"
+ },
+ {
+  "id": "QFN-24",
+  "type": "QFN",
+  "pins": 24,
+  "sides": 4,
+  "body": "4.0 × 4.0 mm",
+  "url": "packages/QFN-24.json"
+ },
+ {
+  "id": "QFN-28",
+  "type": "QFN",
+  "pins": 28,
+  "sides": 4,
+  "body": "4.0 × 4.0 mm",
+  "url": "packages/QFN-28.json"
+ },
+ {
+  "id": "QFN-32",
+  "type": "QFN",
+  "pins": 32,
+  "sides": 4,
+  "body": "5.0 × 5.0 mm",
+  "url": "packages/QFN-32.json"
+ },
+ {
+  "id": "QFN-48",
+  "type": "QFN",
+  "pins": 48,
+  "sides": 4,
+  "body": "7.0 × 7.0 mm",
+  "url": "packages/QFN-48.json"
+ },
+ {
+  "id": "SOT-23-6",
+  "type": "SOT",
+  "pins": 6,
+  "sides": 2,
+  "body": "1.6 × 2.9 mm",
+  "url": "packages/SOT-23-6.json"
+ },
+ {
+  "id": "SOT-23-8",
+  "type": "SOT",
+  "pins": 8,
+  "sides": 2,
+  "body": "1.6 × 2.9 mm",
+  "url": "packages/SOT-23-8.json"
+ },
+ {
+  "id": "TO-220-3",
+  "type": "TO",
+  "pins": 3,
+  "sides": 2,
+  "body": "15.0 × 10.2 mm",
+  "url": "packages/TO-220-3.json"
+ },
+ {
+  "id": "TO-220-2",
+  "type": "TO",
+  "pins": 2,
+  "sides": 2,
+  "body": "15.0 × 10.2 mm",
+  "url": "packages/TO-220-2.json"
+ },
+ {
+  "id": "TO-220-5",
+  "type": "TO",
+  "pins": 5,
+  "sides": 2,
+  "body": "15.0 × 10.2 mm",
+  "url": "packages/TO-220-5.json"
+ },
+ {
+  "id": "TO-220F-3",
+  "type": "TO",
+  "pins": 3,
+  "sides": 2,
+  "body": "15.9 × 10.2 mm",
+  "url": "packages/TO-220F-3.json"
+ },
+ {
+  "id": "TO-220F-2",
+  "type": "TO",
+  "pins": 2,
+  "sides": 2,
+  "body": "15.9 × 10.2 mm",
+  "url": "packages/TO-220F-2.json"
+ },
+ {
+  "id": "TO-252-3",
+  "type": "TO",
+  "pins": 3,
+  "sides": 2,
+  "body": "6.1 × 6.5 mm",
+  "url": "packages/TO-252-3.json"
+ },
+ {
+  "id": "TO-252-3C",
+  "type": "TO",
+  "pins": 2,
+  "sides": 2,
+  "body": "6.1 × 6.5 mm",
+  "url": "packages/TO-252-3C.json"
+ },
+ {
+  "id": "TO-252-5",
+  "type": "TO",
+  "pins": 5,
+  "sides": 2,
+  "body": "6.1 × 6.5 mm",
+  "url": "packages/TO-252-5.json"
+ },
+ {
+  "id": "TO-263-3",
+  "type": "TO",
+  "pins": 3,
+  "sides": 2,
+  "body": "9.1 × 10.2 mm",
+  "url": "packages/TO-263-3.json"
+ },
+ {
+  "id": "TO-263-3C",
+  "type": "TO",
+  "pins": 2,
+  "sides": 2,
+  "body": "9.1 × 10.2 mm",
+  "url": "packages/TO-263-3C.json"
+ },
+ {
+  "id": "TO-263-5",
+  "type": "TO",
+  "pins": 5,
+  "sides": 2,
+  "body": "9.1 × 10.2 mm",
+  "url": "packages/TO-263-5.json"
+ },
+ {
+  "id": "TO-126",
+  "type": "TO",
+  "pins": 3,
+  "sides": 2,
+  "body": "10.8 × 7.5 mm",
+  "url": "packages/TO-126.json"
+ },
+ {
+  "id": "TO-218-3",
+  "type": "TO",
+  "pins": 3,
+  "sides": 2,
+  "body": "20.3 × 15.0 mm",
+  "url": "packages/TO-218-3.json"
+ },
+ {
+  "id": "TO-247-3",
+  "type": "TO",
+  "pins": 3,
+  "sides": 2,
+  "body": "21.0 × 15.9 mm",
+  "url": "packages/TO-247-3.json"
+ },
+ {
+  "id": "TO-251-3",
+  "type": "TO",
+  "pins": 3,
+  "sides": 2,
+  "body": "7.2 × 6.5 mm",
+  "url": "packages/TO-251-3.json"
+ },
+ {
+  "id": "TO-262-3",
+  "type": "TO",
+  "pins": 3,
+  "sides": 2,
+  "body": "10.7 × 10.2 mm",
+  "url": "packages/TO-262-3.json"
+ },
+ {
+  "id": "TO-92-3",
+  "type": "TO",
+  "pins": 3,
+  "sides": 2,
+  "body": "5.2 × 4.5 mm",
+  "url": "packages/TO-92-3.json"
+ },
+ {
+  "id": "SOT-223",
+  "type": "SOT",
+  "pins": 4,
+  "sides": 2,
+  "body": "3.5 × 6.5 mm",
+  "url": "packages/SOT-223.json"
+ },
+ {
+  "id": "SOT-23-3",
+  "type": "SOT",
+  "pins": 3,
+  "sides": 2,
+  "body": "1.3 × 2.9 mm",
+  "url": "packages/SOT-23-3.json"
+ },
+ {
+  "id": "SOT-23-5",
+  "type": "SOT",
+  "pins": 5,
+  "sides": 2,
+  "body": "1.6 × 2.9 mm",
+  "url": "packages/SOT-23-5.json"
+ },
+ {
+  "id": "SC-70-5",
+  "type": "SOT",
+  "pins": 5,
+  "sides": 2,
+  "body": "1.25 × 2.0 mm",
+  "url": "packages/SC-70-5.json"
+ },
+ {
+  "id": "SC-70-6",
+  "type": "SOT",
+  "pins": 6,
+  "sides": 2,
+  "body": "1.25 × 2.0 mm",
+  "url": "packages/SC-70-6.json"
+ },
+ {
+  "id": "SOT-89",
+  "type": "SOT",
+  "pins": 3,
+  "sides": 2,
+  "body": "2.5 × 4.5 mm",
+  "url": "packages/SOT-89.json"
+ },
+ {
+  "id": "DFN-6",
+  "type": "DFN",
+  "pins": 6,
+  "sides": 2,
+  "body": "2.0 × 2.0 mm",
+  "url": "packages/DFN-6.json"
+ },
+ {
+  "id": "DFN-8",
+  "type": "DFN",
+  "pins": 8,
+  "sides": 2,
+  "body": "2.0 × 3.0 mm",
+  "url": "packages/DFN-8.json"
+ },
+ {
+  "id": "DFN-10",
+  "type": "DFN",
+  "pins": 10,
+  "sides": 2,
+  "body": "3.0 × 3.0 mm",
+  "url": "packages/DFN-10.json"
+ },
+ {
+  "id": "WSON-8",
+  "type": "DFN",
+  "pins": 8,
+  "sides": 2,
+  "body": "2.0 × 2.0 mm",
+  "url": "packages/WSON-8.json"
+ },
+ {
+  "id": "VSSOP-8",
+  "type": "MSOP",
+  "pins": 8,
+  "sides": 2,
+  "body": "3.0 × 3.0 mm",
+  "url": "packages/VSSOP-8.json"
+ },
+ {
+  "id": "VSSOP-10",
+  "type": "MSOP",
+  "pins": 10,
+  "sides": 2,
+  "body": "3.0 × 3.0 mm",
+  "url": "packages/VSSOP-10.json"
+ },
+ {
+  "id": "SOP-24W",
+  "type": "SOIC",
+  "pins": 24,
+  "sides": 2,
+  "body": "7.5 × 15.4 mm",
+  "url": "packages/SOP-24W.json"
+ },
+ {
+  "id": "SSOP-16",
+  "type": "SSOP",
+  "pins": 16,
+  "sides": 2,
+  "body": "5.3 × 6.2 mm",
+  "url": "packages/SSOP-16.json"
+ },
+ {
+  "id": "SSOP-24",
+  "type": "SSOP",
+  "pins": 24,
+  "sides": 2,
+  "body": "5.3 × 8.2 mm",
+  "url": "packages/SSOP-24.json"
+ },
+ {
+  "id": "TSSOP-8",
+  "type": "TSSOP",
+  "pins": 8,
+  "sides": 2,
+  "body": "4.4 × 3.0 mm",
+  "url": "packages/TSSOP-8.json"
+ },
+ {
+  "id": "TSSOP-38",
+  "type": "TSSOP",
+  "pins": 38,
+  "sides": 2,
+  "body": "4.4 × 9.7 mm",
+  "url": "packages/TSSOP-38.json"
+ },
+ {
+  "id": "DIP-6",
+  "type": "DIP",
+  "pins": 6,
+  "sides": 2,
+  "body": "6.35 × 7.6 mm",
+  "url": "packages/DIP-6.json"
+ },
+ {
+  "id": "DIP-4",
+  "type": "DIP",
+  "pins": 4,
+  "sides": 2,
+  "body": "6.5 × 4.6 mm",
+  "url": "packages/DIP-4.json"
+ },
+ {
+  "id": "DIP-24N",
+  "type": "DIP",
+  "pins": 24,
+  "sides": 2,
+  "body": "6.35 × 31.75 mm",
+  "url": "packages/DIP-24N.json"
+ },
+ {
+  "id": "QFN-40",
+  "type": "QFN",
+  "pins": 40,
+  "sides": 4,
+  "body": "5.0 × 5.0 mm",
+  "url": "packages/QFN-40.json"
+ },
+ {
+  "id": "QFN-64",
+  "type": "QFN",
+  "pins": 64,
+  "sides": 4,
+  "body": "9.0 × 9.0 mm",
+  "url": "packages/QFN-64.json"
+ },
+ {
+  "id": "LQFP-32",
+  "type": "LQFP",
+  "pins": 32,
+  "sides": 4,
+  "body": "7.0 × 7.0 mm",
+  "url": "packages/LQFP-32.json"
+ },
+ {
+  "id": "LQFP-44",
+  "type": "LQFP",
+  "pins": 44,
+  "sides": 4,
+  "body": "10.0 × 10.0 mm",
+  "url": "packages/LQFP-44.json"
+ },
+ {
+  "id": "LQFP-48",
+  "type": "LQFP",
+  "pins": 48,
+  "sides": 4,
+  "body": "7.0 × 7.0 mm",
+  "url": "packages/LQFP-48.json"
+ },
+ {
+  "id": "LQFP-52",
+  "type": "LQFP",
+  "pins": 52,
+  "sides": 4,
+  "body": "10.0 × 10.0 mm",
+  "url": "packages/LQFP-52.json"
+ },
+ {
+  "id": "LQFP-64-10x10",
+  "type": "LQFP",
+  "pins": 64,
+  "sides": 4,
+  "body": "10.0 × 10.0 mm",
+  "url": "packages/LQFP-64-10x10.json"
+ },
+ {
+  "id": "LQFP-80",
+  "type": "LQFP",
+  "pins": 80,
+  "sides": 4,
+  "body": "12.0 × 12.0 mm",
+  "url": "packages/LQFP-80.json"
+ },
+ {
+  "id": "LQFP-100",
+  "type": "LQFP",
+  "pins": 100,
+  "sides": 4,
+  "body": "14.0 × 14.0 mm",
+  "url": "packages/LQFP-100.json"
+ },
+ {
+  "id": "LQFP-128",
+  "type": "LQFP",
+  "pins": 128,
+  "sides": 4,
+  "body": "14.0 × 14.0 mm",
+  "url": "packages/LQFP-128.json"
+ },
+ {
+  "id": "LQFP-144",
+  "type": "LQFP",
+  "pins": 144,
+  "sides": 4,
+  "body": "20.0 × 20.0 mm",
+  "url": "packages/LQFP-144.json"
+ },
+ {
+  "id": "LQFP-176",
+  "type": "LQFP",
+  "pins": 176,
+  "sides": 4,
+  "body": "20.0 × 20.0 mm",
+  "url": "packages/LQFP-176.json"
+ },
+ {
+  "id": "TQFP-32-5x5",
+  "type": "TQFP",
+  "pins": 32,
+  "sides": 4,
+  "body": "5.0 × 5.0 mm",
+  "url": "packages/TQFP-32-5x5.json"
+ },
+ {
+  "id": "TQFP-44",
+  "type": "TQFP",
+  "pins": 44,
+  "sides": 4,
+  "body": "10.0 × 10.0 mm",
+  "url": "packages/TQFP-44.json"
+ },
+ {
+  "id": "TQFP-48",
+  "type": "TQFP",
+  "pins": 48,
+  "sides": 4,
+  "body": "7.0 × 7.0 mm",
+  "url": "packages/TQFP-48.json"
+ },
+ {
+  "id": "TQFP-64-10x10",
+  "type": "TQFP",
+  "pins": 64,
+  "sides": 4,
+  "body": "10.0 × 10.0 mm",
+  "url": "packages/TQFP-64-10x10.json"
+ },
+ {
+  "id": "TQFP-80",
+  "type": "TQFP",
+  "pins": 80,
+  "sides": 4,
+  "body": "12.0 × 12.0 mm",
+  "url": "packages/TQFP-80.json"
+ },
+ {
+  "id": "TQFP-100",
+  "type": "TQFP",
+  "pins": 100,
+  "sides": 4,
+  "body": "14.0 × 14.0 mm",
+  "url": "packages/TQFP-100.json"
+ },
+ {
+  "id": "TQFP-128",
+  "type": "TQFP",
+  "pins": 128,
+  "sides": 4,
+  "body": "14.0 × 14.0 mm",
+  "url": "packages/TQFP-128.json"
+ },
+ {
+  "id": "TQFP-144",
+  "type": "TQFP",
+  "pins": 144,
+  "sides": 4,
+  "body": "16.0 × 16.0 mm",
+  "url": "packages/TQFP-144.json"
+ },
+ {
+  "id": "TQFP-176",
+  "type": "TQFP",
+  "pins": 176,
+  "sides": 4,
+  "body": "20.0 × 20.0 mm",
+  "url": "packages/TQFP-176.json"
+ },
+ {
+  "id": "QFN-28-5x5",
+  "type": "QFN",
+  "pins": 28,
+  "sides": 4,
+  "body": "5.0 × 5.0 mm",
+  "url": "packages/QFN-28-5x5.json"
+ },
+ {
+  "id": "QFN-28-4x4-045",
+  "type": "QFN",
+  "pins": 28,
+  "sides": 4,
+  "body": "4.0 × 4.0 mm",
+  "url": "packages/QFN-28-4x4-045.json"
+ },
+ {
+  "id": "QFN-56",
+  "type": "QFN",
+  "pins": 56,
+  "sides": 4,
+  "body": "7.0 × 7.0 mm",
+  "url": "packages/QFN-56.json"
+ },
+ {
+  "id": "QFN-60",
+  "type": "QFN",
+  "pins": 60,
+  "sides": 4,
+  "body": "7.0 × 7.0 mm",
+  "url": "packages/QFN-60.json"
+ },
+ {
+  "id": "QFN-48-6x6",
+  "type": "QFN",
+  "pins": 48,
+  "sides": 4,
+  "body": "6.0 × 6.0 mm",
+  "url": "packages/QFN-48-6x6.json"
+ },
+ {
+  "id": "PLCC-52",
+  "type": "PLCC",
+  "pins": 52,
+  "sides": 4,
+  "body": "19.1 × 19.1 mm",
+  "url": "packages/PLCC-52.json"
+ },
+ {
+  "id": "QFN-32-4x4",
+  "type": "QFN",
+  "pins": 32,
+  "sides": 4,
+  "body": "4.0 × 4.0 mm",
+  "url": "packages/QFN-32-4x4.json"
+ },
+ {
+  "id": "QFN-48-5x5",
+  "type": "QFN",
+  "pins": 48,
+  "sides": 4,
+  "body": "5.0 × 5.0 mm",
+  "url": "packages/QFN-48-5x5.json"
+ },
+ {
+  "id": "QFN-12",
+  "type": "QFN",
+  "pins": 12,
+  "sides": 4,
+  "body": "2.0 × 2.0 mm",
+  "url": "packages/QFN-12.json"
+ },
+ {
+  "id": "QFN-68",
+  "type": "QFN",
+  "pins": 68,
+  "sides": 4,
+  "body": "8.0 × 8.0 mm",
+  "url": "packages/QFN-68.json"
+ },
+ {
+  "id": "QFN-60-6x6",
+  "type": "QFN",
+  "pins": 60,
+  "sides": 4,
+  "body": "6.0 × 6.0 mm",
+  "url": "packages/QFN-60-6x6.json"
+ },
+ {
+  "id": "QFN-88",
+  "type": "QFN",
+  "pins": 88,
+  "sides": 4,
+  "body": "10.0 × 10.0 mm",
+  "url": "packages/QFN-88.json"
+ },
+ {
+  "id": "QFN-128",
+  "type": "QFN",
+  "pins": 128,
+  "sides": 4,
+  "body": "12.3 × 12.3 mm",
+  "url": "packages/QFN-128.json"
+ },
+ {
+  "id": "QSOP-24",
+  "type": "QSOP",
+  "pins": 24,
+  "sides": 2,
+  "body": "3.9 × 8.7 mm",
+  "url": "packages/QSOP-24.json"
+ },
+ {
+  "id": "QSOP-28",
+  "type": "QSOP",
+  "pins": 28,
+  "sides": 2,
+  "body": "3.9 × 9.9 mm",
+  "url": "packages/QSOP-28.json"
+ }
+]

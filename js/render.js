@@ -2,7 +2,7 @@
 // category columns, overflow wrap lines, shared-pad sub-rows with the lead
 // anchored on one sub-row, rich-text chips, badges, dimension inset, legend.
 import { pkgById, DEFAULT_SETS, fallbackSet, activePins } from "./data.js";
-import { chartSides, chartBands, twoBandSides, physicalBands, rotateSides, turnBands, rotateSideKeys, orientOf, bodyDimsOf, effGap, pitchMmOf, lineHeightPt, gapKFor, ratioCapable, solveBlockMetrics, solvePinLines, solveBadgeReserve, solveBadgeAnchors, solveNumberSlot, solveNumberFs, fitBlockFont, fitCommentFont, pin1DotDiaMm, dipNotchRMm, PIN1_DOT_INSET, DIM_FS, DIM_PAD, DIM_ARROW, DIM_TEXT, dimTextW, DIM_INK_H, DIM_LABEL_GAP, footprintBox, solvePadMap, padPointIn, solveTabElement, tabReachOf, solveTabPlate, solveChartFrame, solveFooter, solveInkExtent, solveEPSqueeze, solveBandLayout, solveTextMetrics, solveSilkMetrics, solveSilkPlacement, solveBrandReserve, solveBrandPlacement, bodyWidthFor, solveBodyBase, solveDiamondHalfH, diaCornersAt, diaPolyAt, solveEPAnchorY, solveTabBodyRect, solveRatioCentreDy, solveDiamondGrow, solveBodyResize, footprintScaleOf, footprintLeadGrid, footprintTabSides, footprintTabSplit, sideLabelSlide, solveBottomRow, footprintHeaderCells, footprintHeaderDimsOf, footprintDipShoulder, footprintTabHole, footprintLeadRects, footprintPads, footprintBodyOf, footprintPin1Dot, footprintMarking, footprintDimsOf } from "./model.js";
+import { chartSides, chartBands, twoBandSides, physicalBands, solveSideSequences, rotateSides, turnBands, rotateSideKeys, orientOf, bodyDimsOf, pitchMmOf, lineHeightPt, gapKFor, ratioCapable, solveBlockMetrics, solvePinLines, solveBadgeReserve, solveBadgeAnchors, solveNumberSlot, solveNumberFs, fitBlockFont, fitCommentFont, pin1DotDiaMm, dipNotchRMm, PIN1_DOT_INSET, DIM_FS, DIM_PAD, DIM_ARROW, DIM_TEXT, dimTextW, DIM_INK_H, DIM_LABEL_GAP, footprintBox, solvePadMap, padPointIn, solveTabElement, tabReachOf, solveTabPlate, solveChartFrame, solveFooter, solveInkExtent, solveBandLayout, solveTextMetrics, solveSilkMetrics, solveSilkPlacement, solveBrandReserve, solveBrandPlacement, solveBodyBase, solveDiamondHalfH, diaCornersAt, diaPolyAt, solveTabBodyRect, solveBodyResize, footprintScaleOf, footprintLeadGrid, footprintTabSides, footprintTabSplit, pkgIsDip, sideLabelSlide, solveBottomRow, footprintHeaderCells, footprintHeaderDimsOf, footprintDipShoulder, footprintTabHole, footprintLeadRects, footprintPads, footprintBodyOf, footprintPin1Dot, footprintMarking, footprintDimsOf } from "./model.js";
 import { DEFAULT_SPACING, svgViewBoxSize } from "./format.js";
 import { themeByIndex, themeSetColor, mix } from "./themes.js";
 import { brandGroup, brandWidth } from "./brand.js";
@@ -255,7 +255,7 @@ function footprintGroup(pkg, label, per, bx, by, S, colors = {}, turns = 0) {
       parts.push(vDim(by, by + bh, bx + bw + DIM_ARROW, bodyW + " mm"));
       return parts.join("\n");
     }
-    const isDIP = /^DIP/i.test(label), isQFN = pkg.sides === 4;
+    const isDIP = pkgIsDip(pkg), isQFN = pkg.sides === 4;
     const { shoulderW, shoulderLen } = footprintDipShoulder(fp, isDIP);
     // Tab classification + stub split: the shared solvers
     // (footprintTabSides / footprintTabSplit in model.js),
@@ -362,8 +362,10 @@ export function pkgOf(state) {
     // tall. No leads anywhere (footprint, dimensions, chart).
     if (c.type === "IMG")
       return { id: "IMG", img: true,
+        ...(c.orient != null ? { orient: c.orient } : {}),
         pins: c.pins, header: null, sidePins: c.sidePins || undefined,
         sidePins4: c.sidePins4 || undefined,
+        sidesABCD: c.sides || undefined,
         body: `${c.bodyW} × ${c.bodyL} mm`, span: `${c.bodyW} mm`,
         pitch: `${c.pitch} mm`, lead: `${c.lead} mm`,
         sides: 2, ep: undefined };
@@ -372,6 +374,7 @@ export function pkgOf(state) {
       // and preview key the PLCC J-lead stub off pkg.type, as they
       // do for the catalogue PLCC entry. No other branch reads it.
       type: c.type || "SOIC",
+      ...(c.orient != null ? { orient: c.orient } : {}),
       pins: c.pins,
       // Tab pass-through (phase (a2)): a TO custom's canonical tab
       // fields reach the renderer with the catalogue's field names,
@@ -389,6 +392,7 @@ export function pkgOf(state) {
         state.sides?.length === 1 && state.sides[0] === "left" } : null,
       sidePins: c.sidePins || undefined,
       sidePins4: c.sidePins4 || undefined,
+      sidesABCD: c.sides || undefined,
       body: `${c.bodyW} × ${c.bodyL} mm`, span: `${c.span} mm`,
       pitch: `${c.pitch} mm`, lead: `${c.lead} mm`,
       sides: ["QFN", "QFP", "PLCC"].includes(c.type) ? 4 : 2,
@@ -402,7 +406,7 @@ export function pkgOf(state) {
 // Editor grouping: the same sides the chart draws, for EVERY
 // package — 2-sided, header, Image and perimeter (quad) parts
 // alike; a quad part's pins group into the chart's left/right
-// bands (quadSides in data.js), never a top/bottom section.
+// bands (quadSides in model.js), never a top/bottom section.
 export function editorSides(state) {
   const pkg = pkgOf(state);
   const numbered = activePins(state).filter(p => p.n !== 0);
@@ -858,7 +862,7 @@ export function renderSVG(state, opts = {}) {
   // number-derived pad formula exactly (verified in the tests);
   // at 135°/225°/315° and in the square family it is what turns
   // the pads with the part instead of leaving them behind.
-  const padMap = solvePadMap(pkg, numbered, state, ORIENT, useRatio);
+  const padMap = solvePadMap(pkg, numbered, state, ORIENT);
   const padPoint = (pin, V) => padMap ? padPointIn(padMap, pin, V) : null;
   // Four-side path (2026-12-23 design v2): a side selection other
   // than { left, right } replaces the two-band assignment with the
@@ -868,6 +872,8 @@ export function renderSVG(state, opts = {}) {
   // byte-identically.
   const bands4 = chartBands(pkg, numbered, state);
   if (bands4) { left = bands4.left; right = bands4.right; }
+  // Function 7 P3(a): the classic stacks below consume the SOLVER's
+  // solved sequences — see classicSolved at the stack loop.
   // Pin 0 (exposed pad): the single merged EP option (state.ep) decides.
   // On with no Pin 0 data synthesizes GND (editor also creates the row);
   // off hides Pin 0 but keeps its data. Name is 0 / GND, never *.
@@ -880,22 +886,19 @@ export function renderSVG(state, opts = {}) {
   // circled 0 on the line. In four-side mode the QFN centre row
   // gives way to that same bottom centre row (anchored below the
   // bottom band — see the bands4 geometry block below).
-  // Bottom-band rule (Mingjie 2026-12-24): when the bottom band
-  // carries pins, chartBands has already seated Pin 0 in it as
-  // the band's first entry, and the band draws it like every
-  // other bottom pin — the fallback group below is suppressed.
-  // The fallback (centre row / centred band) runs only when the
-  // bottom band is empty.
-  // Phase 0 prototype: Pin 0 turns with its physical side, so
-  // the in-band test looks at every band, not only the chart's
-  // bottom (at the classic pose the two are the same band).
-  const epInBand = !!(bands4 && showGndPad && bands4.ep &&
-    bands4.bottom.length);
-  // TWO EP behaviours only (Mingjie 2026-12-24 12:28, prototype):
+  // Bottom-band rule (Mingjie 2026-12-24; P3d form): when the
+  // turn lands side A on the chart's bottom band, chartBands has
+  // already seated Pin 0 in it at its sequence position, and the
+  // band draws it like every other bottom pin — the fallback
+  // group below is suppressed. The fallback (centre row /
+  // centred band) runs only when no band carries Pin 0.
+  const epInBand = !!(bands4 && showGndPad &&
+    bands4.bottom.some(p => p && p.n === 0));
+  // TWO EP behaviours only (Mingjie 2026-12-24 12:28; P3d form):
   // (1) no bottom pins -> the fallback centred band on the
   // bottom (gndBottom below) — INCLUDING a 4-side part at a
   // diamond step, which has no bottom band; (2) bottom pins ->
-  // the EP overlay at the head of the bottom band (layoutBand).
+  // Pin 0 as an ordinary entry of the bottom band (layoutBand).
   // The diamond centre row is retired: a diamond's Pin 0 no
   // longer slots into the left sequence (it sat on the left and
   // shifted every left pin below it by one pitch).
@@ -982,49 +985,58 @@ export function renderSVG(state, opts = {}) {
   const sideTop = { L: [], R: [] }, sideLead = { L: [], R: [] };
   let gridTop = SP.top + titleFs * 0.72 + subtitleExtra + SP.titleGap - chipInset;
   let bodyBottom = gridTop;
+  // P3(b): ONE physical solve for the whole render — the stacks
+  // and the body both consume it. A side's solved entries are in
+  // the side's own edge frame (start = distance from the body's
+  // starting edge); the stack places them at bodyTopAbs + start.
+  // Bands built by chartBands / turnBands carry their own solved
+  // entries (band.solvedEntries); the two-band path falls back
+  // to the physical solve when the stack's band IS the physical
+  // band (pin-object identity verified before use).
+  const solvedPhys = solveSideSequences(pkg,
+    physicalBands(pkg, numbered), state);
+  const classicSolved = !bands4 ? solvedPhys : null;
+  const bodyTopAbs = gridTop + 8;
+  const solvedEntriesFor = (arr, sideKey) => {
+    if (arr.solvedEntries && arr.solvedEntries.length === arr.length &&
+        arr.every((p, i) => p && arr.solvedEntries[i].pin === p))
+      return { entries: arr.solvedEntries,
+               trailUnits: arr.trailUnits || 0 };
+    const seq = classicSolved?.[sideKey];
+    if (!seq || seq.entries.length !== arr.length) return null;
+    return arr.every((p, i) => p && seq.entries[i].pin === p) ? seq : null;
+  };
   for (const [side, arr] of [["L", left], ["R", right]]) {
     let y = gridTop, pinBot = gridTop;
-    const epIdx = [];
+    const solvedSeq = solvedEntriesFor(arr, side === "L" ? "left" : "right");
     for (let i = 0; i < rows; i++) {
       const p = arr[i];
-      // Phase 0 prototype: a turned Pin 0 (flagged __ep by
-      // chartBands) is an OVERLAY in this stack too — it consumes
-      // no slot (no gap advance, no height, no pinBot), exactly
-      // as in layoutBand's T/B overlay; its position is filled in
-      // after the loop from its numbered neighbours.
-      if (p?.__ep) { epIdx.push(i); sideTop[side].push(y); sideLead[side].push(y); continue; }
-      if (p) { const g = effGap(pkg, p, gapK);
-        y += g.rows * (LINE_H + 16) + g.pt; }
+      const ent = solvedSeq && i < solvedSeq.entries.length
+        ? solvedSeq.entries[i] : null;
+      if (ent) y = bodyTopAbs + ent.start;
+      else if (p) y += (pkg?.pkgGap?.[p.n] || 0) * (LINE_H + 16);
       sideTop[side].push(y);
       sideLead[side].push(y + 8 + (p ? leadIdxOf(p) : 0) * LINE_H + LINE_H / 2);
-      y += (LINE_H + 16) + (p ? linesOf(p).length - 1 : 0) * LINE_H;
+      if (ent) y = bodyTopAbs + ent.end;
+      else y += (LINE_H + 16) + (p ? linesOf(p).length - 1 : 0) * LINE_H;
       if (p) pinBot = y;
     }
-    for (const i of epIdx) {
-      const p = arr[i], epH = (LINE_H + 16) + (linesOf(p).length - 1) * LINE_H;
-      let top = null;
-      for (let j = i + 1; j < rows && top === null; j++)
-        if (arr[j] && !arr[j].__ep) top = sideTop[side][j] - epH;
-      for (let j = i - 1; j >= 0 && top === null; j--)
-        if (arr[j] && !arr[j].__ep)
-          top = sideTop[side][j] + (LINE_H + 16) + (linesOf(arr[j]).length - 1) * LINE_H;
-      if (top === null) top = gridTop;
-      sideTop[side][i] = top;
-      sideLead[side][i] = top + 8 + leadIdxOf(p) * LINE_H + LINE_H / 2;
-    }
-    // Trailing gap (state.gapEnd, per side): a gap BELOW the
-    // side's last pin extends that side's bottom by its own
-    // rows x pitch + mm x gapK — it belongs to the side, not to
-    // a pin. The side's bottom is its OWN last pin's bottom (not
-    // the stack cursor): a side shorter than the grid must not
-    // overshoot into phantom rows. A turned band carries its own
-    // transformed trailing term (turnBands' .trail — the physical
-    // side's leading gap, moved to the end by the reversal);
-    // unturned bands fall back to the physical gapEnd read.
-    const t = arr.trail !== undefined ? arr.trail
-      : state.gapEnd?.[side === "L" ? 0 : 1];
-    const trail = t ? (t.rows || 0) * (LINE_H + 16) + (t.mm || 0) * gapK : 0;
-    bodyBottom = Math.max(bodyBottom, pinBot + trail);
+    // Trailing term: a turned band carries its own transformed
+    // trailing term (turnBands' .trail — the physical side's
+    // leading gap datum, moved to the end by the reversal); an
+    // unturned band has none (P7: state.gapEnd is deleted — a
+    // side's trailing space is its sequence's end offset,
+    // already inside the solved entries).
+    const t = arr.trail;
+    const trail = solvedSeq ? solvedSeq.trailUnits
+      : t ? (t.rows || 0) * (LINE_H + 16) + (t.mm || 0) * gapK : 0;
+    // A trailing term only ever EXTENDS its side's bottom: a
+    // turned band's trailing term can be negative (the mirror
+    // of a source leading start past the body edge — a first
+    // pin whose centre sits closer than half its height to the
+    // side's end), and the side's bottom is then its last
+    // pin's bottom, never less.
+    bodyBottom = Math.max(bodyBottom, pinBot, pinBot + trail);
   }
   const qfnSd = isQFN ? Math.max(1, Math.round(pkg.pins / 4)) : 0;
   let W = isQFN ? Math.max(3600, 2400 + qfnSd * 280) : 2800; // widened below if content needs it
@@ -1057,6 +1069,18 @@ export function renderSVG(state, opts = {}) {
     ? (linesOf(gndBottom).flatMap(ln => ln.fns).filter(f => !f.spacer).length
         ? linesOf(gndBottom).flatMap(ln => ln.fns).filter(f => !f.spacer)
         : [{ label: "GND", cat: "Ground" }]) : [];
+  // ONE emission for the GND band chip row (P8/A16): the flat
+  // path and the four-band path both call this — the band rect
+  // plus the chip row, identical terms.
+  const emitGndBandChips = () => {
+    const chips = gndChips;
+    const totalW = chips.length * PITCH() - GAP;
+    if (state.showPinBands !== false)
+      out.push(`<rect data-pin0-band="1" x="${(W/2 - totalW/2 - 14).toFixed(0)}" y="${gndBandTop.toFixed(0)}" width="${totalW + 28}" height="${LINE_H}" fill="${THEME.band}"/>`);
+    chips.forEach((fn, i) =>
+      out.push(chip(W/2 - totalW/2 + i * PITCH(), gndCy, fn,
+        query && !(fn.label.toLowerCase().includes(query) || (fn.cat||"").toLowerCase().includes(query)))));
+  };
   const showFoot = state.showFootprint !== false;
   let footY = pinoutBottom + SP.footerGap;
   const _n = s => parseFloat(String(s).match(/[\d.]+/)?.[0] || 0);
@@ -1142,64 +1166,59 @@ export function renderSVG(state, opts = {}) {
   // pins sit in the T/B bands the flatLen construction below
   // measures, like every two-side part's.
   const flatOdd = ORIENT.family === "flat" && ORIENT.k % 2 === 1 && !isImg;
-  // Rotated two-side body (verification fix, 2026-12-24): the body
-  // in the turned pose is the CLASSIC body turned, on both axes —
-  // its long axis is the classic stack length, computed with the
-  // exact per-side stack arithmetic the unrotated pose's
-  // bodyBottom uses (per-pin gaps, multi-line heights, the side's
-  // gapEnd trail), and its cross axis is the classic width formula
-  // on that length. The old mm formula (_bl at pitch scale) was a
-  // second, unrelated construction: it overshot the DIP-14 stack
-  // by 56 (628 vs 572), undershot DIP-16 by 28, and put the cross
-  // axis at 210 where the classic pose draws 192 (Mingjie: "the
-  // body is longer than expected").
-  const flatStackLen = band => { let y = 0, pinBot = 0;
-    for (const p of band || []) {
-      if (p?.n === 0) continue; // Pin 0 rides the bottom band; it
-      // is not part of the physical stack the body derives from.
-      if (p) { const g = effGap(pkg, p, gapK); y += g.rows * (LINE_H + 16) + g.pt; }
-      y += (LINE_H + 16) + (p ? linesOf(p).length - 1 : 0) * LINE_H;
-      if (p) pinBot = y;
-    } return pinBot; };
-  const flatTrailOf = band => { // the trailing term of this band:
-    // a turned band carries its transformed trail (turnBands'
-    // .trail); an unturned band falls back to the gapEnd trail of
-    // the physical side it came from (gapEnd is indexed by
-    // physical side, found by its first pin's identity)
-    if (!band?.length) return 0;
-    let t = band.trail;
-    if (t === undefined) {
-      const phys = physicalBands(pkg, numbered);
-      const side = phys.left.includes(band[0]) ? 0
-        : phys.right.includes(band[0]) ? 1 : -1;
-      t = side >= 0 ? state.gapEnd?.[side] : null;
-    }
-    return t ? (t.rows || 0) * (LINE_H + 16) + (t.mm || 0) * gapK : 0;
-  };
-  const flatLen = flatOdd ? Math.max(
-    flatStackLen(bands4?.top) + flatTrailOf(bands4?.top),
-    flatStackLen(bands4?.bottom) + flatTrailOf(bands4?.bottom)) : 0;
-  // The classic width formula, shared by the unrotated pose
-  // (on the stack length) and the turned pose (on flatLen):
-  // each package class's own clamp — a header's [120, 260],
-  // every other flat part's [150, 300] — so a turned part's
-  // cross axis is its classic width, headers included
-  // (unification completion, 2026-12-24: the turned-pose
-  // formula as landed carried only the generic clamp, which
-  // put a 1-row header's cross axis at 150 where its classic
-  // pose draws 120).
-  const widthFor = len => bodyWidthFor(len, _bw, _bl, hdr);
-  const _base = solveBodyBase({ W, isImg, imgOdd,
-    imgBodyW: state.pkgCustom?.bodyW, imgBodyL: state.pkgCustom?.bodyL,
-    imgK, isQFN, qfnSd, hdr, bw: _bw, bl: _bl,
-    stackH: pkgBot - pkgTop, flatOdd, useRatio, flatLen,
-    lineH: LINE_H, pitchMm: pitchMmOf(pkg), pkgTop, gapK });
+  // Body from MEASURES only (P3c): solveBodyBase takes the
+  // solved pair body axes — no stack-built length enters the
+  // body any more (flatStackLen / flatTrailOf / widthFor are
+  // deleted with the constructions they served).
+  const _base = solveBodyBase({ W, isImg, imgOdd,    imgBodyW: state.pkgCustom?.bodyW, imgBodyL: state.pkgCustom?.bodyL,
+    imgK, quadDiamond, flatOdd,
+    bodyAxisLR: solvedPhys.bodyAxisLR,
+    bodyAxisTB: solvedPhys.bodyAxisTB, bw: _bw, bl: _bl,
+    pkgTop, gapK });
   let pkgW = _base.pkgW;
   let pkgX = _base.pkgX;
   if (flatOdd) {
     pkgBot = _base.pkgBot;
     pinoutBottom = Math.max(pinoutBottom, pkgBot);
+  } else if (quadDiamond) {
+    // The diamond's SIZE is the measures diamond (pkgW from
+    // solveBodyBase, bbox pkgW x pkgW), but its PLACEMENT
+    // anchor is the layout frame: pkgBot stays the band-box
+    // bottom the two band segments were laid out in, so the
+    // diamond centres on the band box (midY = (pkgTop +
+    // pkgBot)/2) and its vertices land on the segment corners
+    // — forcing pkgBot = pkgTop + pkgW here shifted the whole
+    // diamond up by (bandBox - pkgW)/2 against its own bands
+    // (LQFP-64 diamond: vertex 149 above the pin-64/pin-1
+    // corner, pads following it, pin 64's leader going back).
+    pkgBot = bandBottom;
+    pinoutBottom = Math.max(pinoutBottom, pkgBot);
+  } else if (!isImg) {
+    // The body's vertical extent in this pose: the pair axis
+    // across the body's vertical sides. The k parity rule is
+    // frame-dependent: a two-side part at k odd has its
+    // physical L/R sides on the chart's T/B bands (vertical
+    // extent = bodyAxisTB), while a true quad at k odd is
+    // untransposed (its left edge is the chart's left edge;
+    // vertical extent = bodyAxisLR) — the two frames' k
+    // origins sit a quarter-turn apart. bandBottom follows
+    // the body exactly (historically pkgBot === bandBottom
+    // on this path).
+    pkgBot = pkgTop + ((ORIENT.k % 2 === 1) !== (pkg.sides === 4)
+      ? solvedPhys.bodyAxisTB : solvedPhys.bodyAxisLR);
+    bandBottom = pkgBot;
+    // The pinout bottom follows the BODY when the measures
+    // body runs past the stack extent (historically pkgBot WAS
+    // the stack bottom, so this was automatic): the footer gap
+    // is measured from the lower of body and pins.
+    pinoutBottom = Math.max(pinoutBottom, pkgBot);
   }
+  // footY was first derived from the stack pinout bottom above
+  // (before the body existed); on the two-band path nothing
+  // re-derives it afterwards, so re-derive it from the final
+  // pinout bottom here. (The bands4 block re-derives it from
+  // the same live value at its own end.)
+  if (!bands4) footY = pinoutBottom + SP.footerGap;
   // Diamond body geometry (rotation fix D4): the diamond is the
   // part's TRUE L x W rectangle turned 45°. The scale anchors the
   // longer stored edge to pkgW/sqrt(2); for a square body the
@@ -1219,28 +1238,18 @@ export function renderSVG(state, opts = {}) {
   const diaPoly = (cx, cy) => diaPolyAt(pkgW, _bw, _bl, cx, cy);
   // The Rule-1 EP line's top anchor: the body bottom the line
   // must TOUCH (Mingjie 2026-12-24 12:56, panel 6: "Link the
-  // line to the IC body, there is a gap now"). Non-diamond:
-  // bodyBot(). Diamond: the drawn polygon's lower boundary at
-  // the EP's x (W/2) — the bottom vertex for a square body.
-  // The stack-built pkgBot sits BELOW the inscribed diamond
-  // (STM32 at a diamond step: pkgBot 2163 vs vertex 1994.6),
-  // so a line starting at pkgBot floated 168.4 short of the
-  // visible body. Read live (final W / pkgTop / pkgBot), so
-  // the paint sites below call it directly.
-  const epAnchorY = () => solveEPAnchorY({ quadDiamond,
-    bodyBotY: bodyBot(), W, pkgTop, pkgBot, bw: _bw, bl: _bl, pkgW });
-  // Keep Ratio, two-band poses (the classic flat pose and the
-  // quad diamond): the body takes its TRUE extents, centred on
-  // the pin-stack box. A body taller than the stack grows the
-  // chart symmetrically around the stack — the whole pinout
-  // shifts down by half the growth and the body extends the
-  // other half below it, so the field stays centred on the
-  // body; a shorter body simply shrinks inside the stack box.
-  // The diamond's pkgW is the scale diaCorners anchors on:
-  // sqrt(2) x k x the longer edge makes its corners the true
-  // rectangle's (bounding box (W + L) x k / sqrt(2)) — and the
-  // stack box grows to contain that bounding box when the
-  // two perimeter sequences are shorter than it.
+  // line to the IC body, there is a gap now"). With the body
+  // from measures (P3c), bodyBot() IS that bottom in every
+  // pose — for a diamond, pkgBot is the bottom vertex by
+  // construction (pkgTop + 2 x halfH). Read live, so the paint
+  // sites below call it directly. (solveEPAnchorY is deleted,
+  // P3d.)
+  // The EP fallback line anchors on the body's bottom OUTLINE:
+  // the rect's bottom edge, or — at a diamond pose — the
+  // diamond's lower vertex (midY + halfH; pkgBot there is the
+  // band box the diamond centres in, not the vertex).
+  const epAnchorY = () => quadDiamond
+    ? (pkgTop + pkgBot) / 2 + diaHalfH : bodyBot();
   let bodyCxShift = 0; // black-body centre offset
   // from the chart centre, set by the tab-body correction below
   // (the silk text recentres on the BLACK body, not the silhouette).
@@ -1272,20 +1281,23 @@ export function renderSVG(state, opts = {}) {
   // anchors the shrink would have moved.
   const applyTabBody = () => {
     const r = solveTabBodyRect({ pkgX, pkgW, pkgTop, pkgBot, bodyCxShift },
-      { useRatio, isImg, quadDiamond, plate: tabPlateDraw,
-        edge: tabEdge, flatOdd, tabL: pkg.tabL, gapK });
+      { plate: tabPlateDraw, edge: tabEdge, flatOdd,
+        tabL: pkg.tabL, gapK });
     pkgX = r.pkgX; pkgW = r.pkgW; pkgTop = r.pkgTop;
     pkgBot = r.pkgBot; bodyCxShift = r.bodyCxShift;
   };
-  // Keep-Ratio centre growth, one shape at every site, in two
-  // halves so each site can interleave its pinoutBottom read
-  // exactly where the historic code did: the layout shift
-  // (accumulators += d) and the rect step. The rect step keeps
-  // the historic op order (shiftPinout's pkgTop/pkgBot += d,
-  // then the site's pkgTop -= d / pkgBot += d) — float
-  // addition order is load-bearing at the last bit, so the
-  // net-zero top op is NOT elided, and the bands4 sites read
-  // pkgBot + 2 * d BETWEEN the halves, as the inline code did.
+  // Centre growth, one shape at every site, in two halves so
+  // each site can interleave its pinoutBottom read exactly
+  // where the historic code did: the layout shift (accumulators
+  // += d) and the rect step. The rect step keeps the historic
+  // op order (shiftPinout's pkgTop/pkgBot += d, then the site's
+  // pkgTop -= d / pkgBot += d) — float addition order is
+  // load-bearing at the last bit, so the net-zero top op is NOT
+  // elided, and the bands4 sites read pkgBot + 2 * d BETWEEN
+  // the halves, as the inline code did. (Only the diamond
+  // containment still grows: with the measures body its grow
+  // is identically 0 — diaGrow measures the diamond's own
+  // half-extent against itself.)
   const centreGrowLayout = d => {
     gridTop += d; bodyBottom += d;
     for (const s of ["L", "R"]) {
@@ -1299,32 +1311,17 @@ export function renderSVG(state, opts = {}) {
     pkgTop += d; pkgBot += d;
     pkgTop -= d; pkgBot += d;
   };
-  if (useRatio && !bands4 && !isImg) {
-    if (isQFN) {
-      pkgW = Math.SQRT2 * gapK * Math.max(_bw, _bl);
-      pkgX = W / 2 - pkgW / 2;
-      const grow = solveDiamondGrow(gapK, _bw, _bl, pkgBot - pkgTop);
-      if (grow > 0) {
-        centreGrowLayout(grow); centreGrowRect(grow);
-        pinoutBottom = Math.max(pinoutBottom + grow, pkgBot);
-        footY = pinoutBottom + SP.footerGap;
-      }
-    } else {
-      pkgW = _bw * gapK;
-      pkgX = W / 2 - pkgW / 2;
-      // The tab-body shrink (applyTabBody above): on this
-      // classic path the pin-side edge does not move, so pins
-      // 1-3 are untouched; the plate re-attaches at the body's
-      // new edge and body + plate total the catalogue length.
-      applyTabBody();
-      const dy = solveRatioCentreDy(_bl * gapK, pkgBot - pkgTop);
-      if (dy > 0) {
-        centreGrowLayout(dy); centreGrowRect(dy);
-        pinoutBottom = Math.max(pinoutBottom + dy, pkgBot);
-        footY = pinoutBottom + SP.footerGap;
-      } else if (dy < 0) { pkgTop -= dy; pkgBot += dy; }
-    }
-  }
+  // Keep-Ratio whole-stack recentring is DELETED (P3c): the
+  // body is the measures body in every pose and mode (D2), and
+  // no dy shift re-centres the stack on it. The tab-body shrink
+  // runs on the classic path in EVERY mode (A26 — the gate that
+  // used to select it is gone with the stack-built body): the
+  // pin-side edge does not move, so pins 1-3 are untouched; the
+  // plate re-attaches at the body's new edge and body + plate
+  // total the catalogue length. The diamond's pkgW already
+  // comes from solveBodyBase (the same sqrt(2) x k x max-edge
+  // formula the deleted Keep-Ratio override restated).
+  if (!bands4 && !isImg) applyTabBody();
   const _silk = solveSilkMetrics(state,
     { pkgW, bodyH: pkgBot - pkgTop, redact: REDACT() });
   const silk = _silk.lines, silkRot = _silk.rot, silkFs = _silk.fs;
@@ -1374,16 +1371,10 @@ export function renderSVG(state, opts = {}) {
   // squeeze below mistook the GND band for a legend row: the
   // squeeze is skipped for bands4 parts further down).
   let tbLayout = null;
-  let epSlotB = 0; // EP OVERLAY (prototype, Mingjie 2026-12-24):
-  // Pin 0 is NOT an additional pin of the bottom side — it
-  // consumes no slot at all (no gap advance, no rows, no band
-  // length, no body width), so this stays 0 and every numbered
-  // bottom pin renders exactly where it renders with EP off.
-  // layoutBand instead parks Pin 0's entry as an overlay whose
-  // span ends where the first numbered pin's span begins (see
-  // there). The variable and its read sites are kept so the
-  // overlay diff stays separable: every former slot correction
-  // below now reads 0.
+  // (epSlotB is retired, P3d: Pin 0 is an ordinary entry of
+  // side A's sequence — when seated in the bottom band it takes
+  // its solved place like any pin, and no slot correction
+  // exists anywhere.)
   let diaGrow = 0; // set by the diamond containment in the block below
   // The T/B bands' number-slot geometry IS the L/R geometry —
   // one slot source for both paths. tbLeaded is drawPin's branch
@@ -1417,12 +1408,12 @@ export function renderSVG(state, opts = {}) {
   const tbFnDist = pkgX - tbFn0;
   const tbBadgeDist = pkgX - tbBadge0;
   if (bands4) {
-    const layoutBand = (band, isBottom = false, epPin = null) =>
+    const layoutBand = (band, isBottom = false) =>
       solveBandLayout(band, { pkg, gapK, lineH: LINE_H, isBottom,
-        epPin, linesOf, chipW: CHIP_W, gap: GAP, pitch: PITCH(),
+        linesOf, chipW: CHIP_W, gap: GAP, pitch: PITCH(),
         fnDist: tbFnDist });
     tbLayout = { top: bands4.top.length ? layoutBand(bands4.top) : null,
-                 bottom: bands4.bottom.length ? layoutBand(bands4.bottom, true, epInBand ? bands4.ep : null) : null };
+                 bottom: bands4.bottom.length ? layoutBand(bands4.bottom, true) : null };
     // Symmetry (A2, every band path — verification fix
     // 2026-12-24): opposite bands share ONE extent — the pair
     // max — so the two horizontal bands' strips are mirror-deep.
@@ -1438,33 +1429,17 @@ export function renderSVG(state, opts = {}) {
       const ex = Math.max(tbLayout.top.ext, tbLayout.bottom.ext);
       tbLayout.top.ext = ex; tbLayout.bottom.ext = ex;
     }
-    // Keep Ratio (quad square pose): the body height is the
-    // true L x k, centred on the L/R stack box — grow/shrink
-    // exactly as the two-band poses do — and the A2 width rule
-    // below takes need = W x k instead of the band-derived
-    // margin. The diamond containment does not run: there is no
-    // diamond at a square step, and the true height replaces
-    // the square-body growth it used to perform.
-    if (isQFN && useRatio) {
-      const dy = solveRatioCentreDy(_bl * gapK, pkgBot - pkgTop);
-      if (dy > 0) {
-        centreGrowLayout(dy);
-        pinoutBottom = Math.max(pinoutBottom + dy, pkgBot + 2 * dy);
-        centreGrowRect(dy);
-      } else if (dy < 0) { pkgTop -= dy; pkgBot += dy; }
-    }
+    // (The quad square pose's Keep-Ratio dy is deleted with the
+    // rest of the whole-stack recentring, P3c: the body height
+    // is the solved pair axis, set at solveBodyBase above, and
+    // the A2 width rule below takes the same axis as its need.)
     // A flat part at the half-turn (its bands back on L/R, no
-    // T/B layout): the same true extents as its classic pose —
-    // height centred on the stack box, width W x k with the
-    // band anchors re-based by the shared formulas below.
-    if (useRatio && !isQFN && !isImg && !flatOdd) {
-      const dy = solveRatioCentreDy(_bl * gapK, pkgBot - pkgTop);
-      if (dy > 0) {
-        centreGrowLayout(dy);
-        pinoutBottom = Math.max(pinoutBottom + dy, pkgBot + 2 * dy);
-        centreGrowRect(dy);
-      } else if (dy < 0) { pkgTop -= dy; pkgBot += dy; }
-      const need = _bw * gapK;
+    // T/B layout): the same measures body as its classic pose —
+    // width = the solved horizontal axis (bodyAxisTB at an even
+    // step), with the band anchors re-based by the shared
+    // formulas below.
+    if (!isQFN && !isImg && !flatOdd) {
+      const need = solvedPhys.bodyAxisTB;
       const _rz = solveBodyResize(pkgW, need);
       if (_rz) {
         pkgW = _rz.pkgW;
@@ -1480,26 +1455,14 @@ export function renderSVG(state, opts = {}) {
     // the shrink runs here too, before the T/B band shifts
     // below anchor on pkgTop/pkgBot.
     applyTabBody();
-    // Diamond containment FIRST (quad parts): when the L/R stacks
-    // hold one edge each, the band box can come out shorter than
-    // the diamond. Shift the whole pinout down by the growth, then
-    // grow the box symmetrically about its (shifted) centre — the
-    // diamond's top vertex lands exactly on the old band top, its
-    // bottom vertex the growth below the stack bottom, and the
-    // centre (the fanout pads' midY) moves with the shift.
-    if (isQFN && !useRatio) {
-      // The grow the diamond containment needs (rotation fix:
-      // measured to the diamond's TRUE bounding half-extent
-      // diaHalfH, not pkgW/2 — identical for square bodies). The
-      // A2 margin rule below reuses it as the body's end margin.
-      diaGrow = Math.max(0, diaHalfH - (pkgBot - pkgTop) / 2);
-      const grow = diaGrow;
-      if (grow > 0) {
-        centreGrowLayout(grow);
-        pinoutBottom = Math.max(pinoutBottom + grow, pkgBot + 2 * grow);
-        centreGrowRect(grow);
-      }
-    }
+    // (The stack-era diamond containment growth is DELETED,
+    // P3c/D2: it grew the stack-built band box until the
+    // diamond fit inside it. The body is the measures body in
+    // every mode now — OFF adds only the multi-row delta,
+    // which the solver's pair axes already carry — and the
+    // diamond pose itself is drawn from solveBodyBase's
+    // diamond extents, so there is no box left to contain it.
+    // diaGrow stays 0.)
     if (tbLayout.top) {
       const sh = tbLayout.top.ext + 8;
       gridTop += sh; bodyBottom += sh;
@@ -1548,10 +1511,11 @@ export function renderSVG(state, opts = {}) {
     // anchors (stub zone, badge column, function origin) follow,
     // since their offsets from the body edges are invariant.
     if (isQFN) {
-      const need = useRatio ? _bw * gapK
-        : Math.max(tbLayout.top?.len || 0,
-          (tbLayout.bottom?.len || 0) - epSlotB)
-        - 16 + 2 * diaGrow;
+      // Quad frame (see the body-extent rule above): at k odd
+      // the quad is untransposed, so the horizontal axis is
+      // bodyAxisTB; at k even it is bodyAxisLR.
+      const need = ORIENT.k % 2 === 1
+        ? solvedPhys.bodyAxisTB : solvedPhys.bodyAxisLR;
       const _rz2 = solveBodyResize(pkgW, need);
       if (_rz2) {
         pkgW = _rz2.pkgW;
@@ -1669,12 +1633,18 @@ export function renderSVG(state, opts = {}) {
       footY = pinoutBottom + SP.footerGap;
     }
   }
-  let maxExtent = 1;
-  for (const pin of bands4 ? [...left, ...right] : active) { if (pin.n === 0) continue; for (const ln of linesOf(pin)) {
-    const cols = ln.fns.reduce((m,f)=>Math.max(m,f.col+1),0);
-    const commentCols = ln.comment ? Math.max(1, Math.ceil((CHIP_W + GAP) / PITCH())) : 0;
-    maxExtent = Math.max(maxExtent, cols + commentCols);
-  } }
+  // ONE line-extent walk in the painter (P8/A22): sideMaxExt is
+  // the single implementation; maxExtent and the strip naturals
+  // both read it. (solveBandLayout's walk in the solver consumes
+  // solved entries — a different layer's input, not a copy.)
+  const sideMaxExt = arr => { let m = 1;
+    for (const pin of arr) { if (!pin || pin.n === 0) continue;
+      for (const ln of linesOf(pin)) {
+        const cols = ln.fns.reduce((mm, f) => Math.max(mm, f.col + 1), 0);
+        const cc = ln.comment ? Math.max(1, Math.ceil((CHIP_W + GAP) / PITCH())) : 0;
+        m = Math.max(m, cols + cc);
+      } } return m; };
+  const maxExtent = sideMaxExt(bands4 ? [...left, ...right] : active);
   // Band centring R1 (Mingjie 2026-12-24 10:41: "Extend bands only
   // for symmetry. If the canvas is wider, always place the pinout
   // chart horizontally center."; one-sided reading ruled 11:17 —
@@ -1690,13 +1660,6 @@ export function renderSVG(state, opts = {}) {
   // here. The T/B bands already follow this rule (lay.ext is the
   // A2 pair max); the L/R strips are the ones that stretched to
   // the content edge.
-  const sideMaxExt = arr => { let m = 1;
-    for (const pin of arr) { if (!pin || pin.n === 0) continue;
-      for (const ln of linesOf(pin)) {
-        const cols = ln.fns.reduce((mm, f) => Math.max(mm, f.col + 1), 0);
-        const cc = ln.comment ? Math.max(1, Math.ceil((CHIP_W + GAP) / PITCH())) : 0;
-        m = Math.max(m, cols + cc);
-      } } return m; };
   const natStrip = arr => (bandEndL - fn0) + (sideMaxExt(arr) - 1) * PITCH() + 7;
   const stripLen = left.length && right.length
     ? Math.max(natStrip(left), natStrip(right))
@@ -1735,7 +1698,7 @@ export function renderSVG(state, opts = {}) {
     styleFootW: state.style?.footW, pitch: PITCH(), maxExtent,
     tbTopLen: tbLayout?.top ? tbLayout.top.len : null,
     tbBottomLen: tbLayout?.bottom ? tbLayout.bottom.len : null,
-    isQFN, isImg, useRatio, epSlotB,
+    isQFN, isImg, useRatio,
     leftLen: left.length, rightLen: right.length, pkgW,
     brandHalf, brandHalfFlush,
     tbEmpty: !bands4 || (!bands4.top.length && !bands4.bottom.length),
@@ -1825,7 +1788,7 @@ export function renderSVG(state, opts = {}) {
         epOvTop: tbLayout.top.entries.find(e => e.overlay)?.top ?? null } : null,
       tbBottom: tbLayout?.bottom ? { len: tbLayout.bottom.len,
         epOvTop: tbLayout.bottom.entries.find(e => e.overlay)?.top ?? null } : null,
-      isQFN, useRatio, epSlotB, gndBottom,
+      isQFN, useRatio, gndBottom,
       gndCount: gndChips.length, pitch: PITCH(), gap: GAP,
       isImg, img: img?.data ? img : null,
       imgBodyW: state.pkgCustom?.bodyW,
@@ -1836,42 +1799,11 @@ export function renderSVG(state, opts = {}) {
       W += 2 * s; pkgX += s; bandEndL += s; badge0 += s; fn0 += s;
     }
   }
-  // EP squeeze (footer-share): the GND band row shares the footer top
-  // row when nothing overlaps it. Footprint starts at the GND band
-  // top (left or right); legend/spec stays centred beside it and is
-  // pushed below the GND band only if its actual extent would hit
-  // the band. The connector row doubles as the footer gap: enlarging
-  // footerGap past LINE_H pushes the footer down 1:1 (gap measured
-  // from the last pin band), so the user can always add space.
-  // Footprint overlapping the band (wide multi-chip EP, huge footW)
-  // falls back to the dedicated rows above.
-  // Clearance ruling (Mingjie 2026-12-24): when the block's extent
-  // reaches the GND band, the minimum space kept between the ground
-  // pin and the top of the legend is the layout margin SP.footerGap
-  // (NOT the old hard-coded 25), and the footprint + legend/spec
-  // stay vertically centred in the footer: instead of pushing the
-  // block off-centre inside a fixed footer, the footer GROWS by
-  // twice the deficit so the centred block top lands exactly on
-  // the clearance line — the squeeze stays as close as possible.
-  // footOffY centres the footprint in the grown footer (0 whenever
-  // no growth happened).
+  // The EP footer squeeze is DELETED (P3d, with solveEPSqueeze
+  // in model.js): the footer never shares the GND band's row —
+  // footOffY stays 0 and the footer keeps its dedicated rows
+  // below the band.
   let footOffY = 0;
-  if (gndBottom && footerH) {
-    // The EP squeeze is the explicit second footer call
-    // (solveEPSqueeze in model.js): it may move the footer up
-    // to the GND band and grow the footer for clearance.
-    const _sq = solveEPSqueeze({ W, footerH, footH,
-      gndCount: gndChips.length, pitch: PITCH(), gap: GAP,
-      footerGap: SP.footerGap, lineH: LINE_H, pinoutBottom,
-      showFoot, footX, footW, gndBandTop, legendSpecH, footY,
-      legendPos: lpos, areaL, areaR, areaW, perRow,
-      itemsCount: items.length, specCount: specLines.length,
-      specTotalW });
-    footY = _sq.footY;
-    if (_sq.legendSpecY != null) legendSpecY = _sq.legendSpecY;
-    footerH = _sq.footerH;
-    footOffY = _sq.footOffY;
-  }
   // Footprint placement (Mingjie, 2026-12-25, REVISED later the
   // same day): the footprint DRAWING BOX is centred vertically in
   // the footer area — the whole footprint as drawn (body, leads,
@@ -2025,7 +1957,7 @@ export function renderSVG(state, opts = {}) {
       return { top, lines };
     }
     if (isQFN) {
-      const midY0 = (gridTop + bodyBottom) / 2, R = pkgW / 2;
+      const midY0 = (pkgTop + pkgBot) / 2, R = pkgW / 2;
       let ex, ey;
       if (pin.n === 0) {
         // The centre-row fanout starts at the diamond's left
@@ -2136,13 +2068,7 @@ export function renderSVG(state, opts = {}) {
   right.forEach((p,i) => { if (p) drawn[p.n] = drawPin(p,i,"R"); });
   if (gndBottom && !bands4) { // rule-1 EP, horizontal: narrow
     // band row, solid line, circled 0 on the line (drawn below)
-    const chips = gndChips;
-    const totalW = chips.length * PITCH() - GAP;
-    if (state.showPinBands !== false)
-      out.push(`<rect data-pin0-band="1" x="${(W/2 - totalW/2 - 14).toFixed(0)}" y="${gndBandTop.toFixed(0)}" width="${totalW + 28}" height="${LINE_H}" fill="${THEME.band}"/>`);
-    chips.forEach((fn, i) =>
-      out.push(chip(W/2 - totalW/2 + i * PITCH(), gndCy, fn,
-        query && !(fn.label.toLowerCase().includes(query) || (fn.cat||"").toLowerCase().includes(query)))));
+    emitGndBandChips();
     // No lead: solid connector body bottom -> circle centre
     // (below) and circled 0 in the connector row when numbers
     // are shown — hidden numbers reclaim the slot and draw
@@ -2180,7 +2106,7 @@ export function renderSVG(state, opts = {}) {
     // ox that centres its one slot on the body centre.
     const ox = oxOverride ?? (isQFN ? Math.round(W / 2 - lay.len / 2)
       : useRatio ? pkgX + (pkgW - lay.len) / 2
-      : pkgX - (side === "B" ? epSlotB : 0));
+      : pkgX);
     const sgn = side === "B" ? -1 : 1; // local outward sign
     const chipX = col => sgn < 0
       ? -tbFnDist - col * PITCH()
@@ -2347,7 +2273,7 @@ export function renderSVG(state, opts = {}) {
   const midY = (pkgTop + pkgBot) / 2;
   const bodyShape = quadDiamond
     ? `<polygon points="${diaPoly(W / 2, midY)}" fill="${pkgFill(state)}"/>`
-    : /^DIP/i.test(state.pkg) || pkg.id === "DIP"
+    : pkgIsDip(pkg)
       ? (() => { const nr = dipNotchRMm(_bw) * (flatOdd ? (pkgBot - pkgTop) / _bw : pkgW / _bw);
           // The notch is part of the rigid body (design v3): at
           // k = 0 it sits on the top edge (historic path); the
@@ -2536,13 +2462,7 @@ export function renderSVG(state, opts = {}) {
     if (tbLayout.bottom) out.push(bandGroupB);
     if (tbLayout.top) out.push(bandGroupT);
     if (gndBottom) { // GND band chips, below the bottom band
-      const chips = gndChips;
-      const totalW = chips.length * PITCH() - GAP;
-      if (state.showPinBands !== false)
-        out.push(`<rect data-pin0-band="1" x="${(W/2 - totalW/2 - 14).toFixed(0)}" y="${gndBandTop.toFixed(0)}" width="${totalW + 28}" height="${LINE_H}" fill="${THEME.band}"/>`);
-      chips.forEach((fn, i) =>
-        out.push(chip(W/2 - totalW/2 + i * PITCH(), gndCy, fn,
-          query && !(fn.label.toLowerCase().includes(query) || (fn.cat||"").toLowerCase().includes(query)))));
+      emitGndBandChips();
     }
   }
   // Leader lines flush BEFORE the number glyphs (the shared

@@ -1,0 +1,35 @@
+{
+ "id": "TO-220F-3",
+ "tabW": 10.2,
+ "tabL": 6.7,
+ "tabHole": 3.2,
+ "tabHoleQ": 3.3,
+ "tabSide": "C",
+ "tabPlastic": true,
+ "type": "TO",
+ "silkRot": 90,
+ "aliases": [
+  "TO-220FP"
+ ],
+ "pins": 3,
+ "sides": {
+  "A": [
+   {
+    "offset": 2.56
+   },
+   1,
+   2,
+   3,
+   {
+    "offset": 2.56
+   }
+  ],
+  "B": [],
+  "C": [],
+  "D": []
+ },
+ "body": "15.9 × 10.2 mm",
+ "span": "29.6 mm",
+ "pitch": "2.54 mm",
+ "lead": "0.8 mm"
+}

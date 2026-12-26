@@ -5,21 +5,12 @@
 // Tuple: [part, pkg, marking, logo, spec, view, style, flags, sets,
 //         pkgCustom, pins, pinNumbers?, subtitle?, image?,
 //         pinExtras?, imageExt?]
-// Slot 16 (appended 2026-12-22 grip/side-order bundle, omitted when
-// absent): sideOrder = [[left pin numbers], [right pin numbers]] —
-// the user's row-drag order override for package-defined sides.
-// Slot 17 (appended 2026-12-22 gap-total bundle, omitted when no
-// pin carries one): gapSet extras = [[pinIndex, rows, pt], ...] —
-// per-pin TOTAL gap overrides (replace built-in + user gap).
-// Slot 18 (appended 2026-12-22 trailing-gap bundle, omitted when
-// neither side has one): gapEnd = [[rows, pt], [rows, pt]] — the
-// trailing gap at the END of the Left / Right side (a gap below
-// the side's last pin; [0, 0] = none on that side).
-// Slot 19 (appended 2026-12-23 gap-duplicate simplification,
-// omitted when no pin carries one): gapList extras =
-// [[pinIndex, [[rows, pt], ...]], ...] — independent extra gap
-// rows before a pin (duplicated gap cards; the chart sums them
-// with the pin's main gap, see effGap in data.js).
+// Slots 14, 16, 17, 18, 19, 20 and 23 are DELETED (Function 7
+// P7, V1 format reset): pinExtras, sideOrder, gapSet, gapEnd,
+// gapList, the gapMm bundle and sideOrder4. They are never
+// written and never read — the values they carried live in the
+// definition model now (package/pkgCustom sequences and the
+// pkgCustom assignment). Surviving slots keep their numbers.
 // Slot 21 (appended 2026-12-23 pin number styles, omitted when
 // shown so default links stay byte-identical): pin numbers
 // shown/hidden. Originally an index into the four-style list
@@ -33,9 +24,7 @@
 // index — 1 natural, 2 reverse, the retired editor-only display
 // preference for the RIGHT Pins group. unpack passes it through
 // canonicalizeState, which migrates it to state.sideDir (reverse
-// -> { right: "desc" }); pack never writes it any more. It was
-// never slot 16 sideOrder, which records the chart side order
-// from row drags and drives the renderer.
+// -> { right: "desc" }); pack never writes it any more.
 // Slot 26 (appended 2026-12-24 side-order bundle, omitted when
 // nothing is flipped and no marker is owed): per-side editor
 // direction (state.sideDir) as a bitmask — top 1, left 2,
@@ -60,33 +49,12 @@
 // it off for parts the option cannot apply to (a pin stacking
 // over multiple rows, or an Image package), so a link naming
 // such a part never carries an effective lie either way.
-// Slot 23 (appended 2026-12-23 four-side design v2, omitted when
-// absent): sideOrder4, the Pins editor's band order under a
-// non-{L,R} side selection, as positional [top, left, right,
-// bottom] pin-number arrays.
-// Slot 24 (appended 2026-12-23 four-side design v2, omitted when
+// Slot 24// Slot 24 (appended 2026-12-23 four-side design v2, omitted when
 // the selection is the package-class default — {left, right}, or
 // all four for a square-family quad): the side selection as a
 // bitmask — top 1, left 2, right 4, bottom 8.
-// Slot 20 (appended 2026-12-23 gap mm conversion, omitted when
-// no gap exists): gapMm = [gapExtras, gapSetExtras, gapEndPair,
-// gapListExtras] — the four gap carriers with their fine offset
-// in MILLIMETRES: [[pinIndex, rows, mm], ...],
-// [[pinIndex, rows, mm], ...], [[rows, mm], [rows, mm]] or 0,
-// [[pinIndex, [[rows, mm], ...]], ...]; a sub-list is 0 when
-// empty. Slot 20 supersedes the pt payloads of slots 14 (gap
-// part), 17, 18 and 19: new links write gaps ONLY here. The pt
-// slots remain decode-only for old links — unpack passes their
-// {rows, pt} values through and canonicalizeState converts them
-// to mm at the file's own pitch scale, so old links render
-// identically.
-// Slots 14/15 (appended 2026-12-22 image-gap bundle, omitted when
-// empty): pinExtras = [[pinIndex, gapRows, gapPt, numOr0], ...]
-// (DECODE-ONLY since the 2026-12-24 pin-number removal: pack
-// never writes slot 14 any more — the gap part is legacy since
-// slot 20, and the num part is retired with pin-number
-// customization; unpack still reads old gap payloads and drops
-// the num unread, so old links print true numbers); imageExt =
+// Slot 15 (appended 2026-12-22 image-gap bundle, omitted when
+// empty): imageExt =
 // [ptX, ptY, linkDataOr0] — precise pt offsets plus the optional
 // downscaled image copy that rides in the link when it fits.
 // imageExt gained an optional 4th element (2026-12-23): flipY (1 =
@@ -169,16 +137,27 @@ const tabTuple = c => [c.tabW, c.tabL, c.tabHole || 0, c.tabHoleQ || 0,
   SIDE_KEYS.indexOf(c.tabSide || "right"), c.tabPlastic ? 1 : 0];
 // The pkgCustom tuple: slots 0-7 are the frozen base (dimensions
 // + type index + the retired Auto slot, written 0); slot 8 header,
-// 9 legacy sidePins, 10 sidePins4, 11 tab — each optional slot is
-// present only up to the last one the custom actually carries,
-// with 0 filling any gap, so every pre-(a2) link keeps its shape.
+// 9 legacy sidePins, 10 sidePins4, 11 tab, 12 silkRot (silkRot
+// amendment, 2026-12-26; written as its degree value, 0/absent
+// both read as the default 0), 13 sides (Function 7 P6: the
+// filled ABCD sequences — each side an array of elements, a pin
+// as its bare number, an offset as [-1, mm], a multi-row pin as
+// [n, rows]; when sides ride, slot 10 is written 0 because the
+// assignment is derived from the sequences) — each optional slot
+// is present only up to the last one the custom actually
+// carries, with 0 filling any gap, so every pre-(a2) link keeps
+// its shape.
+const seqElTuple = el => typeof el === "number" ? el
+  : "offset" in el ? [-1, el.offset] : [el.pin, el.rows];
 const pkgCustomTuple = c => {
   const t = [c.pins, c.bodyW, c.bodyL, c.span, c.pitch, c.lead,
     CUSTOM_PKG_TYPES.indexOf(c.type), 0];
   const extras = [c.header ? headerTuple(c.header) : 0,
     c.sidePins || 0,
-    c.sidePins4 ? SIDE_KEYS.map(k => [...c.sidePins4[k]]) : 0,
-    c.tabW ? tabTuple(c) : 0];
+    c.sides ? 0 : c.sidePins4 ? SIDE_KEYS.map(k => [...c.sidePins4[k]]) : 0,
+    c.tabW ? tabTuple(c) : 0,
+    c.silkRot != null ? c.silkRot : 0,
+    c.sides ? ["A", "B", "C", "D"].map(k => c.sides[k].map(seqElTuple)) : 0];
   let last = extras.length - 1;
   while (last >= 0 && !extras[last]) last--;
   if (last >= 0) t.push(...extras.slice(0, last + 1));
@@ -261,13 +240,11 @@ export function pack(input) {
     ...(state.subtitle || state.image
       ? [state.subtitle || "", ...(state.image ? [imageTuple(state.image)] : [])] : []),
   ];
-  // Slot 14 (pinExtras) is decode-only since the pin-number
-  // removal (2026-12-24): pack never writes it. The empty list
-  // stays so the slot-15 padding below keeps its shape when only
-  // imageExt is present.
-  const pinExtras = [];
-  const im = state.image;
-  const imageExt = (() => {
+  // Slot 14 is never written (Function 7 P7: its pinExtras
+  // payload — per-pin gap + retired display numbers — is
+  // deleted). A 0 placeholder keeps slot 15 (imageExt) in
+  // position when present.
+  const im = state.image;  const imageExt = (() => {
     if (!im || !(im.ptX || im.ptY || im.link || im.flipY || im.src ||
         (im.iw > 0 && im.ih > 0))) return null;
     const out = [im.ptX || 0, im.ptY || 0, im.src ? 0 : im.link || 0];
@@ -279,34 +256,9 @@ export function pack(input) {
     if (im.src) out[6] = im.src; // optional 7th element: linked source
     return out;
   })();
-  if (pinExtras.length || imageExt) {
+  if (imageExt) {
     while (tuple.length < 14) tuple.push(tuple.length === 12 ? "" : 0);
-    tuple.push(pinExtras.length ? pinExtras : 0);
-    if (imageExt) tuple.push(imageExt);
-  }
-  if (state.sideOrder) {
-    while (tuple.length < 16) tuple.push(tuple.length === 12 ? "" : 0);
-    tuple.push(state.sideOrder.map(s => [...s]));
-  }
-  // Slot 20 (see header): ALL gap carriers in one slot, fine
-  // offsets in mm. Slots 17/18/19 are no longer written.
-  const gapMmExtras = [], gapSetMmExtras = [], gapListMmExtras = [];
-  state.pins.forEach((p, i) => {
-    if (p.gap) gapMmExtras.push([i, p.gap.rows || 0, p.gap.mm || 0]);
-    if (p.gapSet) gapSetMmExtras.push([i, p.gapSet.rows || 0, p.gapSet.mm || 0]);
-    if (p.gapList?.length)
-      gapListMmExtras.push([i, p.gapList.map(g => [g.rows || 0, g.mm || 0])]);
-  });
-  const ge = state.gapEnd;
-  const gapEndMm = ge && ge.some(t => t && (t.rows || t.mm))
-    ? ge.map(t => t ? [t.rows || 0, t.mm || 0] : [0, 0]) : 0;
-  if (gapMmExtras.length || gapSetMmExtras.length || gapEndMm ||
-      gapListMmExtras.length) {
-    while (tuple.length < 20) tuple.push(tuple.length === 12 ? "" : 0);
-    tuple.push([gapMmExtras.length ? gapMmExtras : 0,
-                gapSetMmExtras.length ? gapSetMmExtras : 0,
-                gapEndMm,
-                gapListMmExtras.length ? gapListMmExtras : 0]);
+    tuple.push(0, imageExt);
   }
   // Slot 21: pin numbers hidden (omitted when shown, the default —
   // index 1 is "hidden" in PIN_NUM_STYLES, the same slot the old
@@ -321,15 +273,6 @@ export function pack(input) {
   // any tuple long enough to reach it, which unpack reads as
   // "absent", exactly as the slot-23/24 writers have always
   // zero-padded it.
-  // Slot 23: four-band editor override (sideOrder4) as positional
-  // [top, left, right, bottom] pin-number arrays. Appended last,
-  // so every link written before this slot existed decodes
-  // unchanged and links without a 4-band override stay identical.
-  if (state.sideOrder4) {
-    while (tuple.length < 23) tuple.push(tuple.length === 12 ? "" : 0);
-    tuple.push(SIDE_KEYS.map(
-      k => [...(state.sideOrder4[k] || [])]));
-  }
   // Slot 24: side selection as a bitmask (top 1, left 2, right 4,
   // bottom 8). canonicalizeState stores a selection only when it
   // differs from the class default ({ left, right }, or all four
@@ -373,7 +316,7 @@ export function pack(input) {
     if (tuple.length === 24)
       tuple.push(isQuadPkg(state.pkg, state.pkgCustom) ? 15 : 6);
     if (tuple.length === 25)
-      tuple.push(isQuadPkg(state.pkg, state.pkgCustom) ? 0 : 1);
+      tuple.push(resolvedOrientStep(state));
     tuple.push(sdMask);
   }
   // Slot 27: Keep Ratio off (see header). Written only when the
@@ -395,7 +338,7 @@ export function pack(input) {
     if (tuple.length === 24)
       tuple.push(isQuadPkg(state.pkg, state.pkgCustom) ? 15 : 6);
     if (tuple.length === 25)
-      tuple.push(isQuadPkg(state.pkg, state.pkgCustom) ? 0 : 1);
+      tuple.push(resolvedOrientStep(state));
     if (tuple.length === 26) tuple.push(0);
     tuple.push(1);
   }
@@ -410,7 +353,7 @@ export function pack(input) {
     if (tuple.length === 24)
       tuple.push(isQuadPkg(state.pkg, state.pkgCustom) ? 15 : 6);
     if (tuple.length === 25)
-      tuple.push(isQuadPkg(state.pkg, state.pkgCustom) ? 0 : 1);
+      tuple.push(resolvedOrientStep(state));
     if (tuple.length === 26) tuple.push(0);
     if (tuple.length === 27) tuple.push(0);
     tuple.push(1);
@@ -418,6 +361,18 @@ export function pack(input) {
   return tuple;
 }
 
+// Resolved orientation default for slot-25 padding (package
+// `orient` amendment, 2026-12-26): part > package > class — a slot
+// forced to exist beside a later slot must pad slot 25 with the
+// step an absent field decodes to for THIS package, which is the
+// package's declared orient when it carries one.
+const resolvedOrientStep = state => {
+  const q = isQuadPkg(state.pkg, state.pkgCustom);
+  const po = state.pkg === "Custom" ? state.pkgCustom?.orient
+    : pkgById(state.pkg)?.orient;
+  return Number.isInteger(po) && po >= 0 && po <= (q ? 7 : 3)
+    ? po : (q ? 0 : 1);
+};
 const bad = msg => { throw new Error(`This share link is damaged or uses unsupported data (${msg}).`); };
 const isNum = v => typeof v === "number" && Number.isFinite(v);
 
@@ -498,7 +453,7 @@ export function unpack(a) {
 
   let pkgCustom;
   if (pkgCustomRaw !== 0) {
-    if (!Array.isArray(pkgCustomRaw) || ![8, 9, 10, 11, 12].includes(pkgCustomRaw.length) ||
+    if (!Array.isArray(pkgCustomRaw) || ![8, 9, 10, 11, 12, 13, 14].includes(pkgCustomRaw.length) ||
         pkgCustomRaw.slice(0, 6).some((v, i) => !isNum(v) ||
           // Slot 5 (lead) may be 0 for IMG only — no leads there.
           (i === 5 && CUSTOM_PKG_TYPES[pkgCustomRaw[6]] === "IMG" ? v < 0 : v <= 0)) ||
@@ -521,7 +476,7 @@ export function unpack(a) {
         bad("sidePins");
       pkgCustom.sidePins = sp;
     }
-    if (pkgCustomRaw[10] != null) {
+    if (pkgCustomRaw[10] != null && pkgCustomRaw[10] !== 0) {
       const b = pkgCustomRaw[10];
       if (!Array.isArray(b) || b.length !== 4 ||
           b.some(s => !Array.isArray(s) || s.some(n => !Number.isInteger(n) || n < 1)) ||
@@ -544,6 +499,32 @@ export function unpack(a) {
       if (t[3]) pkgCustom.tabHoleQ = t[3];
       pkgCustom.tabSide = SIDE_KEYS[t[4]];
       if (t[5]) pkgCustom.tabPlastic = true;
+    }
+    if (pkgCustomRaw[12] != null && pkgCustomRaw[12] !== 0) {
+      // silkRot (amendment, 2026-12-26): the package's declared
+      // marking direction; canonicalizeState validates the enum.
+      if (![0, 90, 180, 270].includes(pkgCustomRaw[12])) bad("silkRot");
+      pkgCustom.silkRot = pkgCustomRaw[12];
+    }
+    if (pkgCustomRaw[13] != null && pkgCustomRaw[13] !== 0) {
+      // sides (Function 7 P6): the filled ABCD sequences; element
+      // forms mirror seqElTuple. canonicalizeState validates the
+      // grammar and derives the side assignment from them.
+      const sd = pkgCustomRaw[13];
+      if (!Array.isArray(sd) || sd.length !== 4 ||
+          sd.some(s => !Array.isArray(s))) bad("sides");
+      const decEl = el => {
+        if (Number.isInteger(el) && el >= 0) return el;
+        if (Array.isArray(el) && el.length === 2 && el[0] === -1 && isNum(el[1]))
+          return { offset: el[1] };
+        if (Array.isArray(el) && el.length === 2 &&
+            Number.isInteger(el[0]) && el[0] >= 0 &&
+            Number.isInteger(el[1]) && el[1] >= 1)
+          return { pin: el[0], rows: el[1] };
+        bad("sides element");
+      };
+      pkgCustom.sides = { A: sd[0].map(decEl), B: sd[1].map(decEl),
+        C: sd[2].map(decEl), D: sd[3].map(decEl) };
     }
     if (pkgCustomRaw[8]) {
       const h = pkgCustomRaw[8];
@@ -584,122 +565,12 @@ export function unpack(a) {
       }) };
   });
 
-  // Slots 14/15: per-pin gap extras (legacy) + image pt offsets/
-  // link copy. The entry's 4th element was the custom display
-  // number — still shape-validated, but dropped unread since the
-  // pin-number removal (2026-12-24): old links print true numbers.
-  if (pinExtras != null && pinExtras !== 0) {
-    if (!Array.isArray(pinExtras)) bad("pin extras");
-    for (const e of pinExtras) {
-      if (!Array.isArray(e) || e.length !== 4 || !Number.isInteger(e[0]) ||
-          e[0] < 0 || e[0] >= pins.length ||
-          !Number.isInteger(e[1]) || e[1] < 0 || e[1] > 99 ||
-          !isNum(e[2]) || Math.abs(e[2]) > 400 ||
-          !(e[3] === 0 || (typeof e[3] === "string" && e[3].length <= 3)))
-        bad("pin extras");
-      if (e[1] || e[2]) pins[e[0]].gap = { rows: e[1], pt: e[2] };
-    }
-  }
-  // Slot 17: per-pin total gap overrides (kept even at 0/0 — zero
-  // suppresses a package built-in gap for that pin).
-  if (gapSetRaw != null && gapSetRaw !== 0) {
-    if (!Array.isArray(gapSetRaw)) bad("gap set extras");
-    for (const e of gapSetRaw) {
-      if (!Array.isArray(e) || e.length !== 3 || !Number.isInteger(e[0]) ||
-          e[0] < 0 || e[0] >= pins.length ||
-          !Number.isInteger(e[1]) || e[1] < 0 || e[1] > 99 ||
-          !isNum(e[2]) || Math.abs(e[2]) > 400)
-        bad("gap set extras");
-      pins[e[0]].gapSet = { rows: e[1], pt: e[2] };
-    }
-  }
-  // Slot 18: trailing gaps at the end of the Left / Right side.
-  let gapEnd;
-  if (gapEndRaw != null && gapEndRaw !== 0) {
-    if (!Array.isArray(gapEndRaw) || gapEndRaw.length !== 2 ||
-        gapEndRaw.some(t => !Array.isArray(t) || t.length !== 2 ||
-          !Number.isInteger(t[0]) || t[0] < 0 || t[0] > 99 ||
-          !isNum(t[1]) || Math.abs(t[1]) > 400))
-      bad("gap end");
-    gapEnd = gapEndRaw.map(t => (t[0] || t[1]) ? { rows: t[0], pt: t[1] } : null);
-    if (!gapEnd.some(Boolean)) gapEnd = undefined;
-  }
-  // Slot 19: independent extra gap rows before a pin (duplicated
-  // gap cards), each entry its own {rows, pt}; zero entries drop.
-  if (gapListRaw != null && gapListRaw !== 0) {
-    if (!Array.isArray(gapListRaw)) bad("gap list extras");
-    for (const e of gapListRaw) {
-      if (!Array.isArray(e) || e.length !== 2 || !Number.isInteger(e[0]) ||
-          e[0] < 0 || e[0] >= pins.length || !Array.isArray(e[1]) ||
-          e[1].some(g => !Array.isArray(g) || g.length !== 2 ||
-            !Number.isInteger(g[0]) || g[0] < 0 || g[0] > 99 ||
-            !isNum(g[1]) || Math.abs(g[1]) > 400))
-        bad("gap list extras");
-      const list = e[1].filter(g => g[0] || g[1])
-        .map(g => ({ rows: g[0], pt: g[1] }));
-      if (list.length) pins[e[0]].gapList = list;
-    }
-  }
-  // Slot 20: ALL gap carriers with mm fine offsets (see header).
-  // Applied after the legacy pt slots, so it supersedes them when
-  // a payload somehow carries both; canonicalizeState validates
-  // the mm magnitudes against the part's pitch scale.
-  if (gapMmRaw != null && gapMmRaw !== 0) {
-    if (!Array.isArray(gapMmRaw) || gapMmRaw.length !== 4) bad("gap mm extras");
-    const [gGap, gSet, gEnd, gList] = gapMmRaw;
-    const pair = e => Array.isArray(e) && e.length === 2 &&
-      Number.isInteger(e[0]) && e[0] >= 0 && e[0] <= 99 &&
-      isNum(e[1]) && Math.abs(e[1]) <= 400;
-    const ext = x => x === 0 || (Array.isArray(x) && x.every(e =>
-      Array.isArray(e) && e.length === 3 && Number.isInteger(e[0]) &&
-      e[0] >= 0 && e[0] < pins.length && pair([e[1], e[2]])));
-    if (!ext(gGap) || !ext(gSet) ||
-        !(gEnd === 0 || (Array.isArray(gEnd) && gEnd.length === 2 &&
-          gEnd.every(pair))) ||
-        !(gList === 0 || (Array.isArray(gList) && gList.every(e =>
-          Array.isArray(e) && e.length === 2 && Number.isInteger(e[0]) &&
-          e[0] >= 0 && e[0] < pins.length && Array.isArray(e[1]) &&
-          e[1].every(pair)))))
-      bad("gap mm extras");
-    if (gGap) for (const e of gGap)
-      if (e[1] || e[2]) pins[e[0]].gap = { rows: e[1], mm: e[2] };
-    if (gSet) for (const e of gSet)
-      pins[e[0]].gapSet = { rows: e[1], mm: e[2] };
-    if (gEnd) {
-      const m = gEnd.map(t => (t[0] || t[1]) ? { rows: t[0], mm: t[1] } : null);
-      if (m.some(Boolean)) gapEnd = m;
-    }
-    if (gList) for (const e of gList) {
-      const list = e[1].filter(g => g[0] || g[1])
-        .map(g => ({ rows: g[0], mm: g[1] }));
-      if (list.length) pins[e[0]].gapList = list;
-    }
-  }
-  // Slot 16: user side-order override for package-defined sides.
-  let sideOrder;
-  if (sideOrderRaw != null && sideOrderRaw !== 0) {
-    if (!Array.isArray(sideOrderRaw) || sideOrderRaw.length !== 2 ||
-        sideOrderRaw.some(s => !Array.isArray(s) ||
-          s.some(n => !Number.isInteger(n) || n < 1)) ||
-        new Set([...sideOrderRaw[0], ...sideOrderRaw[1]]).size !==
-          sideOrderRaw[0].length + sideOrderRaw[1].length)
-      bad("side order");
-    sideOrder = sideOrderRaw;
-  }
-  // Slot 23: four-band override, positional [top, left, right,
-  // bottom] on the wire, keyed object in state (canonicalizeState
-  // re-validates the shape).
-  let sideOrder4;
-  if (sideOrder4Raw != null && sideOrder4Raw !== 0) {
-    if (!Array.isArray(sideOrder4Raw) || sideOrder4Raw.length !== 4 ||
-        sideOrder4Raw.some(s => !Array.isArray(s) ||
-          s.some(n => !Number.isInteger(n) || n < 1)) ||
-        new Set(sideOrder4Raw.flat()).size !==
-          sideOrder4Raw.reduce((a, s) => a + s.length, 0))
-      bad("side order 4");
-    sideOrder4 = { top: sideOrder4Raw[0], left: sideOrder4Raw[1],
-                   right: sideOrder4Raw[2], bottom: sideOrder4Raw[3] };
-  }
+  // Slots 14/16/17/18/19/20/23 are DELETED (Function 7 P7):
+  // their payloads (per-pin gaps in pt and mm forms, gapSet,
+  // gapEnd, gapList, sideOrder, sideOrder4) are not read — a
+  // tuple carrying them decodes as if they were absent, and
+  // canonicalizeState would drop the fields regardless. Slot 15
+  // (imageExt) is decoded below, after the side selection.
   // Slot 24: side selection bitmask (validated above); the
   // class-default mask (6 = { left, right }, or 15 = all four for
   // a square-family quad) decodes to "absent" in
@@ -802,8 +673,8 @@ export function unpack(a) {
     showBadges: showBadgesRaw ? false : undefined,
     rightOrder: rightOrderRaw ? ["natural", "reverse"][rightOrderRaw - 1] : undefined,
     sideDir: sideDirFromSlot,
-    sets, pkgCustom, pins, image, sideOrder, sideOrder4, sides,
-    orient: orientRaw ?? undefined, gapEnd,
+    sets, pkgCustom, pins, image, sides,
+    orient: orientRaw ?? undefined,
   });
   // Legacy link (no slot 26) with NO explicit slot 22, for a
   // package whose retired-model default was Reverse (Image

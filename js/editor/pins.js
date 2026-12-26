@@ -1,7 +1,7 @@
 // Pins editor: pin builder rows, side groups, gaps, drag,
 // caret and the block popup (repo-structure Phase 2, split from app.js).
 import { activePins, pkgPinCount } from "../data.js";
-import { SIDE_KEYS, chartBands, chartSides, gapKFor, gapMM, orientOf, physicalBands, pitchMmOf, quadSides, rotateSides, selSidesOf } from "../model.js";
+import { SIDE_KEYS, chartBands, chartSides, gapKFor, orientOf, physicalBands, pitchMmOf, quadSides, rotateSides, selSidesOf, solveBadgeReserve, solveSideSequences } from "../model.js";
 import { editorBands, editorSides, pkgOf } from "../render.js";
 import { $, DD_SVG, bindNumField, caretHistory, historyIdx, pruneEmptyPin0, render, restore, setOf, state, view } from "../app.js";
 import { closePopup, phoneView, popupEl, positionPopup, showPopup } from "./popups.js";
@@ -126,15 +126,18 @@ function openBlockPopup(pin, ri, ci, block, anchor, startType, initLabel) {
       dashed = !dashed;
       styleSw.setAttribute("aria-checked", String(dashed)); paint(); });
     styleRow.append(styleLbl, styleSw);
-    // Gap settings row: the SAME combined control as the gap row
-    // in the Pins list (Gap label + the [rows + mm] cluster, same
-    // clamps), prefilled from the following pin's
-    // EFFECTIVE total gap when there is one (built-in + user, or
-    // its override — so the popup also edits built-in gaps).
+    // Gap settings row: the SAME combined control as the offset
+    // cards in the Pins list (Gap label + the [rows + mm]
+    // cluster, same clamps), prefilled from the following pin's
+    // current block SPACE — its leading offset element minus
+    // one pitch (P7: the popup's Gap type edits that sequence
+    // element; the per-pin gap carriers are deleted).
     const gapRow = document.createElement("div"); gapRow.className = "popGapRow";
-    const nextTotal = nextPin ? gapTotalOf(nextPin) : null;
-    const gapInit = nextTotal && (nextTotal.rows || nextTotal.mm)
-      ? nextTotal : { rows: 1, mm: 0 };
+    const lead = nextPin ? leadingSeqEl(nextPin.n) : null;
+    const spaceMm = lead?.offset != null
+      ? lead.offset - (pitchMmOf(pkgOf(state)) || 2.54) : 0;
+    const gapInit = spaceMm > 0.004
+      ? decomposeOffset(spaceMm) : { rows: 1, mm: 0 };
     // Shared gap-field builder, manual mode: the popup's own
     // commit reads the fields back through the builder's clamped
     // readRows()/readMm() (the helper's commit parse), so no
@@ -182,18 +185,16 @@ function openBlockPopup(pin, ri, ci, block, anchor, startType, initLabel) {
     const commit = next => {
       const label = input.value.trim();
       if (type === "gap") {
-        // Insert (or update) the gap on the FOLLOWING pin: its gap
-        // row renders immediately below this pin's row in the group.
-        // Converting an existing block removes the block — a gap is
-        // a row, not a block. Zero rows + zero mm removes the gap,
-        // same rule as the gap row's own fields.
+        // Insert (or update) the gap on the FOLLOWING pin: the
+        // offset element before it in its side's sequence (P7).
+        // Converting an existing block removes the block — a gap
+        // is a row, not a block. Zero rows + zero mm removes the
+        // element (the omission rule). Catalogue parts take no
+        // gap from the popup at all (Q9: their offsets are the
+        // package definition).
+        if (isCataloguePart()) { closePopup(); return; }
         if (nextPin) {
-          const rows = gapF.readRows();
-          const mm = gapF.readMm();
-          // Writes the TOTAL as the pin's single main entry
-          // (override when built-in); any duplicated extra entries
-          // fold into it — the popup edits the whole gap at once.
-          setGapSeq(nextPin, [{ rows, mm }]);
+          writeSeqSpace(nextPin.n, gapF.readRows(), gapF.readMm());
           if (block) pin.rows[ri].splice(ci, 1);
           caret = { pin: nextPin.n, ri: 0, ci: 0, side: "func" };
         }
@@ -376,9 +377,13 @@ function pinGroups() {
   // exactly the cloned pins "unseen" and withExtra below would
   // append them a second time as an ungrouped extra group
   // (USB Micro-B, 2026-12-25: pins 1, 5, 6 listed twice — 9
-  // rows for a 6-pin part). Pin 0 is consumed here but never
-  // grouped: it is the special EP element, listed on top of
-  // the groups by displayPins, never inside a side group.
+  // rows for a 6-pin part).
+  // Pin 0 (Function 7 P5, §1.6/§5.1): an ordinary element of
+  // side A's sequence — when the band carries it (the chart's
+  // bottom-band seating), it groups WITH its side like any
+  // pin, at its sequence position; it is no longer pulled out
+  // as a special on-top element. When no band carries it,
+  // displayPins still leads the list with it, as before.
   const once = (pins, seqSink) => {
     const out = [];
     for (const p of pins || []) {
@@ -386,7 +391,7 @@ function pinGroups() {
       const sp = statePinOf(p);
       if (seen.has(sp.n)) continue;
       seen.add(sp.n);
-      if (sp.n !== 0) { out.push(sp); if (seqSink) seqSink.push(p); }
+      out.push(sp); if (seqSink) seqSink.push(p);
     }
     return out;
   };
@@ -400,7 +405,9 @@ function pinGroups() {
   const mkGroup = (name, key, band) => {
     const seq = [];
     const pins = once(band, seq);
-    return { name, key, pins, seq, trail: band?.trail || null };
+    return { name, key, pins, seq, trail: band?.trail || null,
+             trailSeq: !!band?.trailSeq,
+             seqsolved: band?.solvedEntries || null };
   };
   const withExtra = groups => {
     const extra = numbered.filter(p => !seen.has(p.n));
@@ -453,7 +460,8 @@ function pinGroups() {
             !sel.has(side)) {
           const seq = [];
           const pins = once(physChart[side], seq);
-          return { ...g, pins, seq, trail: null, off: true };
+          return { ...g, pins, seq, trail: null, seqsolved: null,
+                   off: true };
         }
         return g;
       })
@@ -491,27 +499,36 @@ function displayPins() {
 // 2026-12-25 23:45): TWO listing modes. "sides" is the
 // grouped band view (L, B, R, T group order). "number" is
 // ONE ungrouped list, pins ascending 1->N top to down. The
-// mode is chosen BY THE PART: a part with no gaps anywhere
-// — no built-in package gaps, no pin gap totals, no
-// trailing gaps — lists by number AUTOMATICALLY (the
-// by-number view is its default, not a manual toggle); a
-// part with gaps lists by sides. The header toggle remains
-// a viewer preference (localStorage pinSort) for gapped
-// parts. The mode never enters the part's state, the JSON
-// or a share link, and the chart never changes. In Number
-// mode every grip renders inert — a sort is not a sequence,
-// so dragging cannot rewrite the band order from the
+// mode never enters the part's state, the JSON or a share
+// link, and the chart never changes. In Number mode every
+// grip renders inert — a sort is not a sequence, so
+// dragging cannot rewrite the band order from the
 // numeric view.
-let pinSort = "lr";
+// Mode DEFAULT (Function 7 P5, Q9 + §5.4 — supersedes the
+// gapless heuristic): the default follows WHO OWNS THE
+// GEOMETRY. A catalogue part lists BY NUMBER — its geometry
+// is the package's definition, there is nothing to
+// rearrange (its by-sides view exists, READ-ONLY). A Custom
+// part lists BY SIDES when it carries offsets (sequence
+// offset elements, or legacy gap data), by number when it
+// doesn't. The header toggle stores an explicit viewer
+// override (localStorage pinSort) that wins over the class
+// default, exactly as the toggle always promised.
+let pinSort = null;
 if (storeGet("pinSort") === "number") pinSort = "number";
-const partGapless = () => {
+if (storeGet("pinSort") === "lr") pinSort = "lr";
+const partHasOffsets = () => {
+  // P7: offsets are sequence elements only — the legacy gap
+  // carriers (pin.gap / gapSet / gapList, state.gapEnd) are
+  // deleted, so nothing else can make a part "have offsets".
   const pkg = pkgOf(state);
-  if (pkg?.pkgGap && Object.values(pkg.pkgGap).some(v => v)) return false;
-  if (state.gapEnd?.some(g => g && (g.rows || g.mm))) return false;
-  return state.pins.every(p => {
-    const g = gapMM(pkg, p); return !g.rows && !g.mm; });
+  return !!(pkg?.sidesABCD && Object.values(pkg.sidesABCD).some(seq =>
+    Array.isArray(seq) && seq.some(el =>
+      el && typeof el === "object" && "offset" in el)));
 };
-const pinSortSorted = () => partGapless() || pinSort === "number";
+const defaultByNumber = () => state.pkg !== "Custom" || !partHasOffsets();
+const pinSortSorted = () =>
+  (pinSort ?? (defaultByNumber() ? "number" : "lr")) === "number";
 // Side-group folding (2026-12-24, Mingjie: "Make each side
 // expandable"): every named side group collapses from a chevron
 // on its header; the header stays put with its controls live
@@ -549,24 +566,24 @@ function displayGroups() {
 // the grip and drags within its own side group — the same
 // operation for every package, quad parts included (their editor
 // groups are the chart's left/right bands, never top/bottom).
-// What a commit writes depends on where the side order lives:
+// What a commit writes depends on where the side order lives
+// (Function 7 P7 — the state-level order overrides are retired):
 // - default-split packages: the order IS state.pins order, so the
 //   pins are rewritten (Left as shown, then Right reversed back,
 //   since the chart shows the right side top->bottom in reverse;
-//   Pin 0 stays last). EXCEPTION (Item B): a cross-side drag makes
-//   the split unequal, which the flat order cannot represent, so
-//   the exact partition is kept as state.sideOrder until a drag
-//   balances the split again (see commitRowDrag).
-// - package-defined sides (sidePins / header columns, incl.
-//   pkgCustom ones like the Arduino): a drag creates a user
-//   override, state.sideOrder = [[left chart order], [right chart
-//   order]]; the package default is unchanged for new parts.
-// - perimeter (quad) packages: the chart order is the perimeter
-//   derivation (quadSides), so a drag that departs from it writes
-//   the same state.sideOrder override; a drag back to the derived
-//   order clears it (the Item B rebalance rule, one level up).
-// Gap rows are items in the same sequence: a gap's settings travel
-// with its card and land on the pin that follows it in the group.
+//   Pin 0 stays last). A cross-side drag makes the split unequal,
+//   which the flat order cannot represent, so the exact partition
+//   is kept as pkgCustom.sidePins until a drag balances the split
+//   again (see commitRowDrag).
+// - Custom parts with their own assignment (pkgCustom.sidePins /
+//   sidePins4, incl. header columns): a drag rewrites THAT
+//   assignment; the package default is unchanged for new parts.
+// - governed Custom parts (pkgCustom.sides): the sequence IS
+//   the order; the sequence commit writes it (commitSeqDrag).
+// - catalogue parts: no drag is armed at all (Q9) — the order
+//   is the package definition's.
+// Sequence offset cards are items in the same listing: an
+// offset's value travels with its card inside its side.
 function pkgDefinedSides() {
   const p = pkgOf(state);
   return !!(p.sidePins || p.sidePins4 || p.header);
@@ -592,19 +609,163 @@ const assignmentEditable = () => {
   if (state.pkg !== "Custom") return false;
   return !(state.meta && state.meta.vendor);
 };
-// One gap TOTAL per pin in the editor (gapMM in data.js): a
-// package built-in gap (pkgGap, e.g. SOT-23-3's middle pin) and a
-// user gap present as ONE row showing the total — never a hidden
-// pkg+user addition the user cannot see. Editing writes the total
-// back as a per-pin override (pin.gapSet) when the pin has a
-// built-in gap, so what the editor shows is always exactly what
-// the chart draws.
-// The gap fine offset is in MILLIMETRES (2026-12-23): fields show
-// it rounded to 2 decimals, but the stored value keeps its full
-// precision until the user edits the field. The entry limit
-// mirrors the canonical ±400 pt bound at the CURRENT scale
-// (gapKFor from data.js — the one shared pair-pitch scale).
-const gapTotalOf = pin => gapMM(pkgOf(state), pin);
+// ---- Function 7 P5: sequence-governed parts ----
+// A part is SEQUENCE-GOVERNED when its package carries the
+// filled ABCD sequences (a catalogue package's sidesABCD, or
+// a Custom part's pkgCustom.sides — pkgOf exposes both as
+// sidesABCD). For those parts the by-sides listing is the
+// DEFINITION ITSELF, posed by the orientation transform —
+// offset cards are sequence elements, never projections of
+// per-pin totals (the pre-P5 sides view re-derived its cards
+// from pin gap data, so a migrated part's offsets — Pico's
+// two end offsets above all — appeared nowhere, and a
+// catalogue part's structural offset could be edited or
+// deleted as if it were user data: the SOT-23 failure mode).
+// Catalogue (Q9): the by-sides view is READ-ONLY in full —
+// offset cards render but cannot be edited, dragged,
+// duplicated or deleted; pins cannot be dragged; pin order
+// cannot change. Custom (§5.2): the sequence is the user's
+// own data — offset cards edit the elements in place, new
+// offsets are appended at the END of a side's list, and drag
+// commits write the sequence itself.
+const seqDefOf = () => pkgOf(state)?.sidesABCD || null;
+// The offset element before a pin in the governing sequence
+// (P7: the block popup's Gap type reads/writes THIS element —
+// the per-pin gap carriers it used to write are deleted).
+// Returns { side, seq, pinIdx, offIdx, offset } or null; offIdx
+// is -1 and offset null when the pin's leading offset is the
+// omitted-at-pitch one (no element).
+const leadingSeqEl = n => {
+  const defs = seqDefOf();
+  if (!defs) return null;
+  for (const side of ["A", "B", "C", "D"]) {
+    const seq = defs[side];
+    if (!Array.isArray(seq)) continue;
+    for (let i = 0; i < seq.length; i++) {
+      const el = seq[i];
+      if ((typeof el === "number" ? el : el?.pin) !== n) continue;
+      const prev = i > 0 ? seq[i - 1] : null;
+      const has = prev && typeof prev === "object" && "offset" in prev;
+      return { side, seq, pinIdx: i,
+        offIdx: has ? i - 1 : -1, offset: has ? prev.offset : null };
+    }
+  }
+  return null;
+};
+// Write a block SPACE (rows + mm, the popup's gap semantics)
+// as the offset element before a Custom pin: the element's
+// centre offset becomes pitch + space; a zero space removes
+// the element (the omission rule makes it exactly one pitch).
+const writeSeqSpace = (n, rows, mm) => {
+  if (!state.pkgCustom) return;
+  if (!state.pkgCustom.sides) materialiseSides();
+  const lead = leadingSeqEl(n);
+  if (!lead) return;
+  const pitch = pitchMmOf(pkgOf(state)) || 2.54;
+  const target = round2(pitch + rows * pitch + mm);
+  const seq = state.pkgCustom.sides[lead.side];
+  if (lead.offIdx >= 0) {
+    if (rows === 0 && mm === 0) seq.splice(lead.offIdx, 1);
+    else seq[lead.offIdx] = { offset: target };
+  } else if (target > pitch + 0.005) {
+    seq.splice(lead.pinIdx, 0, { offset: target });
+  }
+};
+const isCataloguePart = () => state.pkg !== "Custom";
+const seqCustom = () => !isCataloguePart() && !!state.pkgCustom?.sides;
+const sidesReadonly = () => isCataloguePart() && !!seqDefOf() && !pinSortSorted();
+// The Q2 decomposition of an offset value (mm, centre
+// semantics) into the editor's rows + mm calculated view:
+// rows = the whole pitches nearest the value, mm = the
+// signed remainder within ±½ pitch.
+const decomposeOffset = mm => {
+  const pitch = pitchMmOf(pkgOf(state)) || 1;
+  const rows = Math.round(mm / pitch);
+  return { rows, mm: Math.round((mm - rows * pitch) * 100) / 100 };
+};
+const round2 = v => Math.round(v * 100) / 100;
+// The signed fill remainder of a definition side (D1): the
+// side's axis minus what its elements already fill (offsets
+// sum; a pin advances one pitch from the previous reference,
+// an omitted offset reading as exactly one pitch, §1.4).
+// Negative when the side is over-full — the appended end
+// offset carries it signed.
+const seqRemainder = side => {
+  const pc = state.pkgCustom;
+  const seq = pc?.sides?.[side] || [];
+  const axis = (side === "A" || side === "C") ? pc.bodyL : pc.bodyW;
+  let ref = 0, pending = null, prevPin = false;
+  for (const el of seq) {
+    if (el && typeof el === "object" && "offset" in el) {
+      pending = (pending ?? 0) + el.offset; prevPin = false; continue;
+    }
+    ref += pending ?? (prevPin ? pc.pitch : 0);
+    pending = null; prevPin = true;
+  }
+  return axis - (ref + (pending ?? 0));
+};
+// Group key -> { side, reversed } for every editor group the
+// listing built from a definition sequence (populated by
+// buildPins, read by the sequence drag commit).
+const seqGroups = new Map();
+// Append an offset element at the END of a Custom side's
+// list (§5.2's one discipline), valued at the signed fill
+// remainder. Materialises pkgCustom.sides first when the
+// part doesn't carry it yet (§5.3).
+const appendSeqOffset = side => {
+  if (isCataloguePart()) return;
+  if (!state.pkgCustom?.sides) materialiseSides();
+  if (!state.pkgCustom?.sides) return;
+  const v = round2(seqRemainder(side));
+  state.pkgCustom.sides[side] = [...state.pkgCustom.sides[side], { offset: v }];
+  buildPins(); render();
+};
+// §5.3 materialisation: a user Custom package's sequences are
+// derived from its parameters until the first offset edit —
+// that edit writes them into the part (pkgCustom.sides) via
+// the same centre-extraction the P6 migration used (centres
+// from the current solver, buildSeq semantics: 2dp half-up,
+// trailing absorbs the residual, interior == pitch omitted).
+function materialiseSides() {
+  const pc = state.pkgCustom;
+  if (!pc || pc.sides) return;
+  const pkg = pkgOf(state);
+  const bands = physicalBands(pkg,
+    activePins(state).filter(p => p.n !== 0));
+  if (!bands) return;
+  const solved = solveSideSequences(pkg, bands, state);
+  if (!solved) return;
+  const byN = new Map(state.pins.map(p => [p.n, p]));
+  const sides = {};
+  for (const [screen, key] of [["left", "A"], ["bottom", "B"], ["right", "C"], ["top", "D"]]) {
+    const s = solved[screen];
+    const axis = (key === "A" || key === "C") ? pc.bodyL : pc.bodyW;
+    const centres = new Map();
+    for (const e of s?.entries || []) centres.set(e.pin.n, e.centreFromEdge / solved.gapK);
+    if (s?.epEntry) centres.set(0, s.epEntry.entry.centreFromEdge / solved.gapK);
+    const pins = (bands[screen] || []).filter(Boolean).map(p => p.n);
+    if (s?.epEntry) pins.splice(s.epEntry.index, 0, 0);
+    const els = [];
+    let prev = 0;
+    const pushOff = v => { const r = round2(v); if (els.length && els.at(-1)?.offset != null) els.at(-1).offset = round2(els.at(-1).offset + r); else els.push({ offset: r }); };
+    pins.forEach((n, i) => {
+      const c = centres.get(n);
+      if (c == null) return;
+      const d = c - prev;
+      if (i === 0 || Math.abs(d - pc.pitch) > 0.004) pushOff(d);
+      const pin = byN.get(n);
+      const rows = pin?.rows?.length || 1;
+      els.push(rows > 1 && n !== 0 ? { pin: n, rows } : n);
+      prev = c;
+    });
+    // Trailing: the residual, so the side fills its axis
+    // exactly (pushOff merges it into a trailing offset the
+    // walk already emitted, the solver's accumulation rule).
+    pushOff(axis - prev);
+    sides[key] = els;
+  }
+  pc.sides = sides;
+}
 // Gap values live on the PHYSICAL pins in state.pins. At a turned
 // pose the band lists the editor groups by can carry turnBands
 // CLONES whose gapSet is the chart-frame transformed total —
@@ -676,285 +837,134 @@ function buildGapFields({ rows = 0, mm = 0, rowsLabel, mmLabel,
     readRows: () => clampGapRows(r.ctl.read()),
     readMm: () => clampGapMM(m.ctl.read()) };
 }
-const setGapTotal = (pin, t) => {
-  const builtIn = pkgOf(state)?.pkgGap?.[pin.n] || 0;
-  if (builtIn) { pin.gapSet = { rows: t.rows || 0, mm: t.mm || 0 }; delete pin.gap; }
-  else { delete pin.gapSet;
-    if (t.rows || t.mm) pin.gap = { rows: t.rows || 0, mm: t.mm || 0 };
-    else delete pin.gap; }
-};
-// A pin's gap SEQUENCE (2026-12-23 duplicate simplification):
-// entry 0 is the pin's main gap — for a pin WITHOUT extras it is
-// the effective total (gapTotalOf, built-in inclusive); entries
-// 1.. are independent extra gap rows (pin.gapList), each its own
-// editable card, created ONLY by duplicating a gap card. The copy
-// sits directly below the original in the sequence; it never
-// merges into a following pin's total and never extends the
-// trailing gap. The chart sums the sequence (gapMM), so
-// rendering is unchanged. When extras exist, entry 0 stores only
-// the FIRST entry's share of the total (setGapTotal writes it as
-// the pin's main gap; gapMM adds the extras back on top).
-const gapSeqOf = pin => {
-  const extras = (pin.gapList || []).map(g => ({ rows: g.rows || 0, mm: g.mm || 0 }));
-  if (!extras.length) return [gapTotalOf(pin)];
-  const total = gapTotalOf(pin);
-  return [{ rows: total.rows - extras.reduce((a, g) => a + g.rows, 0),
-            mm: total.mm - extras.reduce((a, g) => a + g.mm, 0) },
-          ...extras];
-};
-const setGapSeq = (pin, seq) => {
-  const [main, ...rest] = seq;
-  setGapTotal(pin, main || { rows: 0, mm: 0 });
-  const extras = rest.filter(g => g.rows || g.mm)
-    .map(g => ({ rows: g.rows || 0, mm: g.mm || 0 }));
-  if (extras.length) pin.gapList = extras; else delete pin.gapList;
-};
-// Trailing gap: a gap BELOW the last pin of a side (state.gapEnd
-// [Left, Right]) — the one place a gap cannot live on a following
-// pin, because there is none. Created by Shift+Enter on the side's
-// last row, or by dragging a gap card to the end of its group.
-// (Duplicating a gap card no longer creates/extends it — the copy
-// stays inside the owner's own sequence, 2026-12-23.)
-const gapEndOf = key => state.gapEnd?.[key === "L" ? 0 : 1] || null;
-const setGapEnd = (key, t) => {
-  const ge = [state.gapEnd?.[0] || null, state.gapEnd?.[1] || null];
-  ge[key === "L" ? 0 : 1] =
-    t && (t.rows || t.mm) ? { rows: t.rows || 0, mm: t.mm || 0 } : null;
-  if (ge[0] || ge[1]) state.gapEnd = ge; else delete state.gapEnd;
-};
-// Shift+Enter on a pin row: create a gap BELOW that row. On any
-// pin but the side's last, the gap lands on the following pin
-// (the usual model, default 1 row + 0 pt when none exists yet);
-// on the side's LAST pin it creates the side's trailing gap —
-// the case the + popup cannot reach (its Gap type needs a pin
-// below). The new gap card's Rows field is focused so the size
-// can be typed immediately.
+// Shift+Enter on a pin row: create an offset for the pin's
+// side. Offsets are sequence elements (P7: the per-pin gap
+// carriers are deleted), and the one birth rule is §5.2's: a
+// new offset is APPENDED at the end of the side's list — for
+// a Custom part, in either listing mode; a part without
+// sequences materialises them first (§5.3). Catalogue parts
+// take no new offsets at all (Q9: their geometry is the
+// package definition). The new card's Rows field is focused
+// so the size can be typed immediately.
 function addGapBelow(pinN) {
-  for (const g of pinGroups()) {
-    const i = g.pins.findIndex(p => p.n === pinN);
-    if (i < 0) continue;
-    const next = g.pins[i + 1] ? statePinOf(g.pins[i + 1]) : null;
-    if (next) {
-      const t = gapTotalOf(next);
-      if (!t.rows && !t.mm) setGapTotal(next, { rows: 1, mm: 0 });
-      buildPins(); render();
-      focusGapRows(`.gapCard[data-gap-for="${next.n}"]`);
-    } else if (g.key === "L" || g.key === "R") {
-      if (!gapEndOf(g.key)) setGapEnd(g.key, { rows: 1, mm: 0 });
-      buildPins(); render();
-      focusGapRows(`.gapCard[data-gap-trail="${g.key}"]`);
+  if (isCataloguePart()) return;
+  if (!state.pkgCustom) return;
+  if (!state.pkgCustom.sides) materialiseSides();
+  const sides = state.pkgCustom.sides;
+  if (!sides) return;
+  for (const side of ["A", "B", "C", "D"]) {
+    if ((sides[side] || []).some(el =>
+        (typeof el === "number" ? el : el?.pin) === pinN)) {
+      appendSeqOffset(side);
+      focusGapRows(`.seqOffCard[data-seq-side="${side}"]` +
+        `[data-seq-idx="${(state.pkgCustom.sides[side].length - 1)}"]`);
+      return;
     }
-    return;
   }
 }
 const focusGapRows = sel => requestAnimationFrame(() => {
   const inp = document.querySelector(`${sel} input`);
   if (inp) { inp.focus(); inp.select(); }
 });
-// Four-band drag commit (parts under a non-{L,R} side selection):
-// the same transport rules as commitRowDrag — gap sequences travel
-// with their cards and land on the next pin of the band — but the
-// order lives in state.sideOrder4 ({ top, left, right, bottom }),
-// written only when the drop departs from the effective bands and
-// cleared when a drag restores them. Two simplifications vs the
-// two-band path: gap parts left over at a band's end fold into the
-// band's last pin as one extra entry (the chart sums the sequence,
-// so the drawn displacement is identical), and the L/R-only
-// trailing gap (state.gapEnd) is left untouched.
+// Sequence drag commit (Function 7 P5, §5.2): on a governed
+// Custom part, a drag in the by-sides listing writes the
+// SEQUENCE ITSELF — there is no sideOrder/sideOrder4
+// translation layer for these parts any more. Each governed
+// group's DOM cards, in listing order, ARE its side's
+// elements posed by the turn: pin cards contribute their pin
+// element (a {pin, rows} element keeps its form), offset
+// cards their stored value; the list is reversed back when
+// the group reads reversed, and written to pkgCustom.sides.
+// Pin 0 is an element like any other. Groups the listing did
+// not build from a definition (fanout) are not written —
+// their cards keep the legacy commits' behaviour, and a pin
+// dragged out of a governed group into one leaves the
+// sequence (it lists as ungrouped until dragged back).
+function commitSeqDrag(wrap) {
+  if (!seqCustom()) return false;
+  let wrote = false;
+  for (const [key, m] of seqGroups) {
+    const cards = [...wrap.querySelectorAll(
+      `.pinCard[data-group="${key}"]`)];
+    if (!cards.length) continue;
+    const cur = state.pkgCustom.sides[m.side] || [];
+    const formOf = n => {
+      const el = cur.find(e => e === n ||
+        (e && typeof e === "object" && e.pin === n));
+      return el && typeof el === "object" ? { ...el } : n;
+    };
+    const els = [];
+    for (const c of cards) {
+      if (c.dataset.seqOff) els.push({ offset: +c.dataset.seqMm });
+      else if (c.dataset.n != null) els.push(formOf(+c.dataset.n));
+    }
+    if (m.reversed) els.reverse();
+    state.pkgCustom.sides[m.side] = els;
+    wrote = true;
+  }
+  if (wrote) { buildPins(); render(); }
+  return wrote;
+}
+// Four-band drag commit (Custom parts under a non-{L,R} side
+// selection): the band order is the part's own assignment,
+// written to pkgCustom.sidePins4 (P7: state.sideOrder4 is a
+// retired mechanism), and cleared when a drag restores the
+// derived default. Pin 0 never enters the stored assignment:
+// its band placement is derived by chartBands (bottom-band
+// rule), so the commit records numbered pins only — and the
+// default comparison reads the default bands the same way.
+// Catalogue parts never reach here (their grips are inert).
 function commitBandDrag(wrap) {
+  if (commitSeqDrag(wrap)) return; // governed Custom: the sequence is the commit (P5)
+  if (isCataloguePart() || !state.pkgCustom) { buildPins(); render(); return; }
   const itemsOf = key => [...wrap.querySelectorAll(
-    `.pinCard[data-group="${key}"]`)].map(c => c.classList.contains("gapCard")
-      ? (c.dataset.gapTrail ? { gapTrail: c.dataset.gapTrail }
-         : { gapFor: +c.dataset.gapFor, gapIdx: +(c.dataset.gapIdx || 0) })
-      : { n: +c.dataset.n });
-  const byN = n => state.pins.find(p => p.n === n);
-  const groups = pinGroups();
-  const pkg = pkgOf(state);
-  const builtInOf = p => pkg?.pkgGap?.[p.n] || 0;
-  const captureSettings = items => {
-    const settings = new Map();
-    for (const it of items) if (it.gapFor != null) {
-      const owner = byN(it.gapFor);
-      if (!owner) continue;
-      const entry = gapSeqOf(owner)[it.gapIdx || 0];
-      if (!entry) continue;
-      const part = (it.gapIdx || 0) === 0
-        ? { rows: entry.rows - builtInOf(owner), mm: entry.mm || 0 }
-        : { rows: entry.rows || 0, mm: entry.mm || 0 };
-      if (!settings.has(it.gapFor)) settings.set(it.gapFor, []);
-      settings.get(it.gapFor).push(part);
-    }
-    return settings;
-  };
-  // Capture EVERY band's gap settings before any band's pins are
-  // cleared below (simplest-drag rule, 2026-12-24): a pin dragged
-  // out of its side leaves its gap card behind in the old side,
-  // so at commit time a gap card and its owner pin can sit in
-  // DIFFERENT bands — clearing the owner's new band first would
-  // delete the gap before its own band's pass could read it, and
-  // the gap that should have stayed would silently vanish.
-  const captured = {};
-  for (const key of ["T", "L", "R", "B"]) {
-    const items = itemsOf(key);
-    captured[key] = { items, settings: captureSettings(items) };
-  }
+    `.pinCard[data-group="${key}"]`)].map(c => ({ n: +c.dataset.n }));
   const seqs = {};
-  for (const [key, name] of [["T", "top"], ["L", "left"], ["R", "right"], ["B", "bottom"]]) {
-    const { items, settings } = captured[key];
-    const bandPins = items.filter(i => i.n != null)
-      .map(i => byN(i.n)).filter(Boolean);
-    for (const p of bandPins) { delete p.gap; delete p.gapSet; delete p.gapList; }
-    let pending = [], lastPin = null;
-    const assigned = new Set();
-    for (const it of items) {
-      if (it.gapFor != null) {
-        const parts = settings.get(it.gapFor);
-        if (parts?.length) pending.push(parts.shift());
-        continue;
-      }
-      if (it.gapTrail) continue; // gapEnd is L/R state; untouched here
-      const p = byN(it.n); if (!p) continue;
-      if (pending.length) {
-        const [first, ...rest] = pending;
-        setGapSeq(p, [{ rows: builtInOf(p) + first.rows, mm: first.mm },
-                      ...rest.map(({ rows, mm }) => ({ rows, mm }))]);
-        assigned.add(p.n); pending = [];
-      }
-      lastPin = p;
-    }
-    if (pending.length && lastPin) {
-      const seq = gapSeqOf(lastPin);
-      seq.push({ rows: pending.reduce((a, g) => a + (g.rows || 0), 0),
-                 mm: pending.reduce((a, g) => a + (g.mm || 0), 0) });
-      setGapSeq(lastPin, seq);
-    }
-    for (const n of settings.keys())
-      if (!assigned.has(n)) { const p = byN(n); if (p) setGapSeq(p, []); }
-    // Pin 0 never enters the stored assignment: its band
-    // placement is derived by chartBands (bottom-band rule),
-    // so the drag commit records numbered pins only — and the
-    // default comparison below reads the default bands the
-    // same way.
-    seqs[name] = items.filter(i => i.n != null && i.n !== 0).map(i => i.n);
-  }
-  const dflt = editorBands({ ...state, sideOrder4: undefined });
+  for (const [key, name] of [["T", "top"], ["L", "left"], ["R", "right"], ["B", "bottom"]])
+    seqs[name] = itemsOf(key).filter(i => i.n != null && i.n !== 0).map(i => i.n);
+  const pc = state.pkgCustom;
+  const keep = pc.sidePins4;
+  delete pc.sidePins4;
+  const dflt = editorBands(state);
+  if (keep) pc.sidePins4 = keep;
   const same = dflt && SIDE_KEYS.every(k =>
     seqs[k].join() === dflt[k].filter(p => p.n !== 0).map(p => p.n).join());
-  if (same) delete state.sideOrder4;
-  else state.sideOrder4 = seqs;
+  if (same) delete pc.sidePins4;
+  else pc.sidePins4 = seqs;
   buildPins(); render();
 }
+
 function commitRowDrag(wrap) {
+  if (seqCustom() && commitSeqDrag(wrap)) return; // governed Custom (P5)
   if (editorBands(state)) return commitBandDrag(wrap);
+  if (isCataloguePart()) { buildPins(); render(); return; }
   const itemsOf = key => [...wrap.querySelectorAll(
-    `.pinCard[data-group="${key}"]`)].map(c => c.classList.contains("gapCard")
-      ? (c.dataset.gapTrail ? { gapTrail: c.dataset.gapTrail }
-         : { gapFor: +c.dataset.gapFor, gapIdx: +(c.dataset.gapIdx || 0) })
-      : { n: +c.dataset.n });
+    `.pinCard[data-group="${key}"]`)].map(c => ({ n: +c.dataset.n }));
   const L = itemsOf("L"), R = itemsOf("R");
   if (!L.length && !R.length) return;
   // The DOM lists the bands in chart order under the fixed
-  // reading directions, so the commit below reads the item
-  // sequences exactly as listed — no display translation at
-  // this boundary (the per-side display flip is cancelled,
-  // 2026-12-25 23:45).
+  // reading directions, so the commit reads the item sequences
+  // exactly as listed — no display translation at this
+  // boundary (the per-side display flip is cancelled,
+  // 2026-12-25 23:45). P7: gaps no longer travel with drags —
+  // offsets are sequence elements, moved by the sequence
+  // commit on governed parts and by nothing here.
   const byN = n => state.pins.find(p => p.n === n);
-  // Gaps first, as SEQUENCES (gapSeqOf): each gap card transports
-  // its USER part — entry 0 carries (its share of the total minus
-  // its owner's built-in rows), an extra entry (a duplicated card)
-  // carries its own value — and the parts keep their DOM order.
-  // Landing on a pin writes built-in(that pin) + first part as
-  // the new main entry and the remaining parts as that pin's
-  // extra entries, via setGapSeq. Clear each side's gap fields,
-  // reassign by item walk — gap cards' settings land on the next
-  // pin card in their group. A pin whose gap cards moved away and
-  // got nothing keeps NO gap: setGapSeq([]) suppresses a built-in
-  // that would resurrect.
-  const pkg = pkgOf(state);
-  const builtInOf = p => pkg?.pkgGap?.[p.n] || 0;
-  const captureSettings = items => {
-    const settings = new Map();
-    for (const it of items) if (it.gapFor != null) {
-      const owner = byN(it.gapFor);
-      if (!owner) continue;
-      const entry = gapSeqOf(owner)[it.gapIdx || 0];
-      if (!entry) continue;
-      const part = (it.gapIdx || 0) === 0
-        ? { rows: entry.rows - builtInOf(owner), mm: entry.mm || 0 }
-        : { rows: entry.rows || 0, mm: entry.mm || 0 };
-      if (!settings.has(it.gapFor)) settings.set(it.gapFor, []);
-      settings.get(it.gapFor).push(part);
-    }
-    return settings;
-  };
-  // Capture BOTH sides' gap settings before either side's pins
-  // are cleared (same cross-group hazard as commitBandDrag: a
-  // pin dragged across sides leaves its gap card behind, and the
-  // first side's clear would delete that gap before the second
-  // side's pass read it).
-  const settingsL = captureSettings(L), settingsR = captureSettings(R);
-  const applyGaps = (items, key, settings) => {
-    // A trailing gap card transports its FULL value (no built-in
-    // anywhere at the end of a side); capture before clearing.
-    const trailItem = items.find(i => i.gapTrail);
-    const trailVal = trailItem ? gapEndOf(key) : null;
-    const sidePins = items.filter(i => i.n != null)
-      .map(i => byN(i.n)).filter(Boolean);
-    for (const p of sidePins) { delete p.gap; delete p.gapSet; delete p.gapList; }
-    setGapEnd(key, null); // rewritten below if a gap ends trailing
-    let pending = [], lastPin = null;
-    const assigned = new Set();
-    for (const it of items) {
-      if (it.gapFor != null) {
-        const parts = settings.get(it.gapFor);
-        if (parts?.length) pending.push(parts.shift());
-        continue;
-      }
-      if (it.gapTrail) {
-        if (trailVal) pending.push({ rows: trailVal.rows || 0,
-                                  mm: trailVal.mm || 0, isTotal: true });
-        continue;
-      }
-      const p = byN(it.n); if (!p) continue;
-      if (pending.length) {
-        const [first, ...rest] = pending;
-        const main = first.isTotal ? { rows: first.rows, mm: first.mm }
-          : { rows: builtInOf(p) + first.rows, mm: first.mm };
-        setGapSeq(p, [main, ...rest.map(({ rows, mm }) => ({ rows, mm }))]);
-        assigned.add(p.n); pending = [];
-      }
-      lastPin = p;
-    }
-    // Gap entries left over at the end of the group become the
-    // side's TRAILING gap (gapEnd) — they no longer merge into
-    // the last pin's own gap (that moved the pin instead of
-    // extending the side below it). gapEnd holds ONE value, so a
-    // dragged sequence sums into it; that merge is drag-only —
-    // duplicating a card never touches the trailing gap.
-    if (pending.length) setGapEnd(key, {
-      rows: pending.reduce((a, g) => a + (g.rows || 0), 0),
-      mm: pending.reduce((a, g) => a + (g.mm || 0), 0) });
-    for (const n of settings.keys())
-      if (!assigned.has(n)) { const p = byN(n); if (p) setGapSeq(p, []); }
-  };
-  applyGaps(L, "L", settingsL); applyGaps(R, "R", settingsR);
-  const pinSeq = items => items.filter(i => i.n != null).map(i => i.n);
-  const leftNs = pinSeq(L), rightNs = pinSeq(R);
-  if (pkgDefinedSides()) {
-    state.sideOrder = [leftNs, rightNs];
+  const leftNs = L.filter(i => i.n != null).map(i => i.n);
+  const rightNs = R.filter(i => i.n != null).map(i => i.n);
+  const pc = state.pkgCustom;
+  if (pc && pc.sidePins) {
+    // Custom part with a stored two-side assignment: the drag
+    // IS the assignment (pkgCustom.sidePins — the retired
+    // state.sideOrder's successor for the user's own parts).
+    pc.sidePins = [leftNs, rightNs];
   } else if (pkgOf(state)?.sides === 4) {
-    // Perimeter (quad) packages: the flat state.pins order does
-    // not drive the chart (the perimeter derivation does), so a
-    // drag lives in state.sideOrder, like package-defined sides.
-    // Written only when the drop order actually departs from the
-    // derivation; a drag back to the derived order clears it, so
-    // a no-op drag on a pristine quad part changes nothing.
-    const act = activePins(state).filter(p => p.n !== 0);
-    const dflt = chartSides(pkgOf(state), act);
-    if (leftNs.join() === dflt.left.map(p => p.n).join() &&
-        rightNs.join() === dflt.right.map(p => p.n).join())
-      delete state.sideOrder;
-    else state.sideOrder = [leftNs, rightNs];
+    // Perimeter (quad) Custom part in the two-band view: the
+    // view's L/R bands are a projection of the four-side
+    // assignment, not the assignment itself — a drag here has
+    // no honest home and changes nothing (the four-band view
+    // edits pkgCustom.sidePins4). Rebuild and return.
+    buildPins(); render(); return;
   } else {
     const numbered = [...leftNs, ...[...rightNs].reverse()]
       .map(byN).filter(Boolean);
@@ -970,20 +980,22 @@ function commitRowDrag(wrap) {
     // Cross-side drag (Item B, 2026-12-23): the flat state.pins
     // order re-splits at ceil(N/2), so it can only represent a
     // BALANCED split. A cross-side move makes the split unequal,
-    // and the re-split silently moved the boundary pin of the
-    // fuller side across to the other side on commit (the pin the
-    // user never touched changed sides). Keep the exact partition
-    // as a sideOrder override instead — chartSides honours a
-    // complete override on every 2-sided package. A drag back to
-    // the balanced split clears the override and the part returns
-    // to the pure flat model, byte-identical to before.
+    // and the re-split would silently move the boundary pin of
+    // the fuller side across. Keep the exact partition as the
+    // part's own sidePins assignment instead (pkgCustom is
+    // always present on this path — the part is Custom); a
+    // drag back to the balanced split clears it and the part
+    // returns to the pure flat model.
     const draggedTotal = leftNs.length + rightNs.length;
-    if (leftNs.length !== Math.ceil(draggedTotal / 2))
-      state.sideOrder = [leftNs, rightNs];
-    else delete state.sideOrder;
+    if (pc) {
+      if (leftNs.length !== Math.ceil(draggedTotal / 2))
+        pc.sidePins = [leftNs, rightNs];
+      else delete pc.sidePins;
+    }
   }
   buildPins(); render();
 }
+
 // Arm one card (pin row or gap row) as a drag item: the grip is the
 // only drag source; dragstart/dragend/dragover are shared so pin
 // rows and gap rows behave identically within their side group.
@@ -993,8 +1005,7 @@ function armCardDrag(wrap, card, grip) {
   card.addEventListener("dragstart", e => {
     card.classList.add("dragging");
     e.dataTransfer.effectAllowed = "move";
-    e.dataTransfer.setData("text/plain",
-      card.classList.contains("gapCard") ? `gap:${card.dataset.gapFor}` : String(card.dataset.n));
+    e.dataTransfer.setData("text/plain", String(card.dataset.n));
   });
   card.addEventListener("dragend", () => {
     card.classList.remove("dragging"); card.draggable = false;
@@ -1005,17 +1016,13 @@ function armCardDrag(wrap, card, grip) {
     if (!drag || drag === card) return;
     const dragGrp = drag.dataset.group, cardGrp = card.dataset.group;
     if (!dragGrp || !cardGrp) return;
-    // Gap cards stay within their own side (a gap belongs to its
-    // side's sequence). PIN rows may also be dragged into the
-    // OTHER side group: the card adopts the group it is dropped
-    // into, and commitRowDrag rewrites both sides from the DOM
-    // (sideOrder for package-defined sides, the state.pins split
-    // for default parts) — the chart follows the same model.
-    if (drag.classList.contains("gapCard") && dragGrp !== cardGrp) return;
-    // Known packages' assignments are fixed (2026-12-24
-    // refinement): a pin row may reorder within its own side
-    // group only — crossing into another group is reserved for
-    // the user's own Custom parts (assignmentEditable).
+    // Offset cards stay within their own side group (an offset
+    // belongs to its side's sequence). PIN rows may also be
+    // dragged into the OTHER side group on Custom parts: the
+    // card adopts the group it is dropped into, and the drag
+    // commit rewrites the assignment from the DOM. Catalogue
+    // pin rows are never armed (Q9: order is the definition's).
+    if (drag.classList.contains("seqOffCard") && dragGrp !== cardGrp) return;
     if (dragGrp !== cardGrp && !assignmentEditable()) return;
     e.preventDefault();
     const r = card.getBoundingClientRect();
@@ -1064,48 +1071,61 @@ function addPinToSide(key) {
                 ...(gnd ? [gnd] : [])];
   if (state.pkgCustom && n > (state.pkgCustom.pins || 0))
     state.pkgCustom.pins = n;
+  // Governed Custom (P5): the assignment IS the sequence —
+  // the new pin element lands at the end of the group it was
+  // added from (the sequence's end, or its start when the
+  // group reads reversed), and no legacy carrier is written.
+  if (seqCustom() && seqGroups.has(key)) {
+    const m = seqGroups.get(key);
+    const seq = state.pkgCustom.sides[m.side];
+    if (m.reversed) seq.unshift(n); else seq.push(n);
+    buildPins(); render();
+    return;
+  }
   const name = { T: "top", L: "left", R: "right", B: "bottom" }[key];
   const strip = arr => arr.filter(m => m !== n);
+  const pc = state.pkgCustom;
   const bands = editorBands(state);
   if (bands) {
     // Pin 0 is derived placement (bottom-band rule), never a
-    // stored assignment entry — keep it out of sideOrder4.
-    const seqs = { top: strip(bands.top.map(p => p.n)).filter(n => n !== 0),
-      left: strip(bands.left.map(p => p.n)).filter(n => n !== 0),
-      right: strip(bands.right.map(p => p.n)).filter(n => n !== 0),
-      bottom: strip(bands.bottom.map(p => p.n)).filter(n => n !== 0) };
+    // stored assignment entry — keep it out of sidePins4.
+    const seqs = { top: strip(bands.top.map(p => p.n)).filter(m => m !== 0),
+      left: strip(bands.left.map(p => p.n)).filter(m => m !== 0),
+      right: strip(bands.right.map(p => p.n)).filter(m => m !== 0),
+      bottom: strip(bands.bottom.map(p => p.n)).filter(m => m !== 0) };
     seqs[name].push(n); // unplaced pins stay unplaced (not listed)
-    state.sideOrder4 = seqs;
-  } else if (state.sideOrder4) {
-    // Two-band path with a stored band assignment (the chart
-    // honours it): extend the target side in place.
-    const so = { top: strip(state.sideOrder4.top || []),
-      left: strip(state.sideOrder4.left || []),
-      right: strip(state.sideOrder4.right || []),
-      bottom: strip(state.sideOrder4.bottom || []) };
+    if (pc) pc.sidePins4 = seqs;
+  } else if (pc?.sidePins4) {
+    // Two-band path with a stored band assignment: extend the
+    // target side in place.
+    const so = { top: strip(pc.sidePins4.top || []),
+      left: strip(pc.sidePins4.left || []),
+      right: strip(pc.sidePins4.right || []),
+      bottom: strip(pc.sidePins4.bottom || []) };
     so[name].push(n);
-    state.sideOrder4 = so;
+    pc.sidePins4 = so;
   } else {
     // Two-band path: the same writes a cross-side drag commit
-    // makes (commitRowDrag) — package-defined sides record a
-    // sideOrder, a quad records it against the perimeter
-    // derivation, the flat model rewrites state.pins and keeps
-    // an unequal split as a sideOrder. Only Left/Right groups
-    // exist on this path, so the target is one of those.
+    // makes (commitRowDrag) — a stored side assignment records
+    // the partition in pkgCustom.sidePins, the flat model
+    // rewrites state.pins and keeps an unequal split the same
+    // way. Only Left/Right groups exist on this path, so the
+    // target is one of those.
     const sides2 = editorSides(state);
     const leftNs = strip(sides2.left.filter(Boolean).map(p => p.n));
     const rightNs = strip(sides2.right.filter(Boolean).map(p => p.n));
     (name === "left" ? leftNs : rightNs).push(n);
     const byN = m => state.pins.find(p => p.n === m);
-    if (pkgDefinedSides()) {
-      state.sideOrder = [leftNs, rightNs];
+    if (pc && pc.sidePins) {
+      pc.sidePins = [leftNs, rightNs];
     } else if (pkgOf(state)?.sides === 4) {
-      const act = activePins(state).filter(p => p.n !== 0);
-      const dflt = chartSides(pkgOf(state), act);
-      if (leftNs.join() === dflt.left.map(p => p.n).join() &&
-          rightNs.join() === dflt.right.map(p => p.n).join())
-        delete state.sideOrder;
-      else state.sideOrder = [leftNs, rightNs];
+      // Quad part in the two-band view: the pin joins the
+      // four-side assignment's matching chart-side list.
+      if (pc) {
+        const sp4 = pc.sidePins4 || { top: [], left: [], right: [], bottom: [] };
+        (name === "left" ? sp4.left : sp4.right).push(n);
+        pc.sidePins4 = sp4;
+      }
     } else {
       const numbered = [...leftNs, ...[...rightNs].reverse()]
         .map(byN).filter(Boolean);
@@ -1115,9 +1135,11 @@ function addPinToSide(key) {
       const rest = state.pins.filter(p => p.n !== 0 && !inDrag.has(p.n));
       const pin0 = state.pins.filter(p => p.n === 0);
       state.pins = [...uniq, ...rest, ...pin0];
-      if (leftNs.length !== Math.ceil((leftNs.length + rightNs.length) / 2))
-        state.sideOrder = [leftNs, rightNs];
-      else delete state.sideOrder;
+      if (pc) {
+        if (leftNs.length !== Math.ceil((leftNs.length + rightNs.length) / 2))
+          pc.sidePins = [leftNs, rightNs];
+        else delete pc.sidePins;
+      }
     }
   }
   buildPins(); render();
@@ -1126,20 +1148,14 @@ function removePin(pin) {
   if (!assignmentEditable() || pin.n === 0) return;
   const n = pin.n;
   state.pins = state.pins.filter(p => p !== pin);
+  // Governed Custom (P5): the pin's element leaves its
+  // sequence (the derived assignment follows).
+  if (seqCustom())
+    for (const side of ["A", "B", "C", "D"])
+      state.pkgCustom.sides[side] = state.pkgCustom.sides[side]
+        .filter(el => el !== n &&
+          !(el && typeof el === "object" && el.pin === n));
   const strip = arr => (arr || []).filter(m => m !== n);
-  if (state.sideOrder) {
-    const so = [strip(state.sideOrder[0]), strip(state.sideOrder[1])];
-    if (so[0].length || so[1].length) state.sideOrder = so;
-    else delete state.sideOrder;
-  }
-  if (state.sideOrder4) {
-    const so = { top: strip(state.sideOrder4.top),
-      left: strip(state.sideOrder4.left),
-      right: strip(state.sideOrder4.right),
-      bottom: strip(state.sideOrder4.bottom) };
-    if (Object.values(so).some(a => a.length)) state.sideOrder4 = so;
-    else delete state.sideOrder4;
-  }
   if (state.pkgCustom?.sidePins4)
     for (const k of SIDE_KEYS)
       state.pkgCustom.sidePins4[k] = strip(state.pkgCustom.sidePins4[k]);
@@ -1155,164 +1171,138 @@ export function buildPins() {
   // so the inert greyed grips are pure noise there. Sides mode
   // removes the class and grips render exactly as before.
   wrap.classList.toggle("pinsNumber", pinSortSorted());
-  // Every pin's number cell shows its true n — pin-number
-  // customization was removed (2026-12-24); custom text rides in
-  // a badge block, so there is no display override to resolve and
-  // no duplicate-label detection to run.
-  const gapRowEl = (pin, key, idx, val) => {
-    pin = statePinOf(pin); // gap cards edit the physical pin
-    // A gap row is a NORMAL pin row (same .pinCard shell, height,
-    // zebra, padding) whose content holds settings instead of
-    // functions/badges: Rows stepper, mm field, x delete. A pin
-    // with a single gap shows ONE card with its EFFECTIVE total —
-    // including rows that exist only because of a package built-in
-    // gap (pkgGap, e.g. SOT-23-3's middle pin), visually identical
-    // to user gap rows, in the correct side group and position.
-    // A pin whose gap was DUPLICATED shows one card per sequence
-    // entry (gapSeqOf): entry 0 is the main share of the total,
-    // the rest are independent extras — every card shows exactly
-    // its own value and the chart draws the sum, so there is still
-    // no hidden addition. Editing or deleting writes that entry
-    // back (setGapSeq). It is a drag item in its side group
-    // exactly like a pin row — same grip; dragging it moves the
-    // gap within the side and the Rows/mm settings travel with it.
-    const g = val, row = document.createElement("div");
-    row.className = "pinCard gapCard"; row.dataset.n = pin.n;
-    row.dataset.gapFor = pin.n; row.dataset.gapIdx = idx;
-    if (((key === "L" || key === "R") && !pinSortSorted()) ||
-        ((key === "T" || key === "B") && !pinSortSorted())) {
+  // Sequence offset card (Function 7 P5): a card for ONE
+  // offset ELEMENT of a definition sequence — the datum
+  // itself, at its own position in the listing. The fields
+  // show the Q2 calculated view (rows + mm decomposed from
+  // the stored centre offset). Catalogue: read-only in full
+  // (Q9) — fields disabled, no duplicate/delete, inert grip.
+  // Custom: the fields write the element in place (the total
+  // recomposed from the edited component and the element's
+  // current other component), × removes the element, and
+  // the grip drags it within its side (the sequence drag
+  // commit rewrites the side from the DOM).
+  const seqOffsetRowEl = ({ side, idx, mm }, key) => {
+    const ro = isCataloguePart();
+    const row = document.createElement("div");
+    row.className = "pinCard gapCard seqOffCard"; row.dataset.seqOff = "1";
+    row.dataset.seqSide = side; row.dataset.seqIdx = idx;
+    row.dataset.seqMm = String(mm);
+    if (!pinSortSorted()) {
       row.dataset.group = key;
       const grip = document.createElement("span");
-      grip.className = "pinGrip"; grip.textContent = "⠿";
-      grip.setAttribute("aria-label", `Drag gap before pin ${pin.n} within its side`);
+      if (ro || !seqCustom()) {
+        grip.className = "pinGrip pinGripOff"; grip.textContent = "⠿";
+        grip.setAttribute("aria-label", "Package offset cannot be dragged");
+      } else {
+        grip.className = "pinGrip"; grip.textContent = "⠿";
+        grip.setAttribute("aria-label", "Drag offset within its side");
+      }
       row.appendChild(grip);
-      armCardDrag(wrap, row, grip);
-    } else if (editorSides(state)) {
-      // Ungrouped gap row in a grouped list: inert greyed grip, so
-      // it aligns with the pin rows (same rule as Pin 0 / greyed
-      // beyond-count pin rows).
-      const gripX = document.createElement("span");
-      gripX.className = "pinGrip pinGripOff"; gripX.textContent = "⠿";
-      gripX.setAttribute("aria-label", `Gap before pin ${pin.n} cannot be dragged here`);
-      row.appendChild(gripX);
+      if (!ro && seqCustom()) armCardDrag(wrap, row, grip);
     }
-    // Shared gap-field builder, change mode: the callbacks receive
-    // the already-clamped values (rows integer 0..99, mm clamped),
-    // never the raw field text.
+    const seq = () => state.pkgCustom?.sides?.[side] || [];
+    const posName = idx === 0 ? "Leading offset"
+      : idx === seq().length - 1 ? "End offset" : "Offset";
     const gapF = buildGapFields({
-      rows: g.rows || 0, mm: g.mm || 0,
-      rowsLabel: `Gap rows before pin ${pin.n}`,
-      mmLabel: `Gap mm before pin ${pin.n}`,
+      ...decomposeOffset(mm),
+      rowsLabel: `${posName} rows, side ${side}`,
+      mmLabel: `${posName} mm, side ${side}`,
+      labelTip: ro
+        ? "Package offset — part of the package definition (read-only)"
+        : "Offset element of this side's sequence (centre distance, mm)",
       onRows: v => {
-        const seq = gapSeqOf(pin);
-        seq[idx] = { rows: v, mm: g.mm || 0 };
-        setGapSeq(pin, seq);
-        buildPins(); render(); },
+        const d = decomposeOffset(seq()[idx]?.offset ?? mm);
+        writeSeqOffset(side, idx, v * (pitchMmOf(pkgOf(state)) || 1) + d.mm, row);
+      },
       onMm: v => {
-        const seq = gapSeqOf(pin);
-        seq[idx] = { rows: g.rows || 0, mm: v };
-        setGapSeq(pin, seq);
-        buildPins(); render(); } });
-    // Row actions at the RIGHT edge, in the pin rows' action
-    // language (.rowTools, 28px borderless): [duplicate] [x].
-    const tools = document.createElement("span");
-    tools.className = "rowTools gapTools";
-    const dup = document.createElement("button"); dup.type = "button";
-    dup.textContent = "⧉";
-    dup.setAttribute("aria-label", `Duplicate gap before pin ${pin.n} below itself`);
-    dup.dataset.tip = "Duplicate this gap below";
-    dup.addEventListener("click", () => {
-      // The copy is an identical, INDEPENDENT entry placed
-      // directly below this card in the pin's own gap sequence
-      // (2026-12-23 simplification) — it does NOT add into the
-      // following pin's total and does NOT become or extend the
-      // trailing gap, even on the side's last pin.
-      const seq = gapSeqOf(pin);
-      seq.splice(idx + 1, 0, { rows: g.rows || 0, mm: g.mm || 0 });
-      setGapSeq(pin, seq);
+        const d = decomposeOffset(seq()[idx]?.offset ?? mm);
+        writeSeqOffset(side, idx, d.rows * (pitchMmOf(pkgOf(state)) || 1) + v, row);
+      } });
+    if (ro) {
+      for (const el of gapF.seg.querySelectorAll("input, button"))
+        el.disabled = true;
+      row.classList.add("seqReadonly");
+    }
+    const numCol = document.createElement("div");
+    numCol.className = "gapNumCol";
+    numCol.appendChild(gapF.label);
+    row.append(numCol, gapF.seg);
+    if (gapF.warn) row.appendChild(gapF.warn);
+    if (!ro && seqCustom()) {
+      const tools = document.createElement("span");
+      tools.className = "rowTools gapTools";
+      const rm = document.createElement("button"); rm.type = "button";
+      rm.textContent = "×";
+      rm.setAttribute("aria-label", `Remove offset from side ${side}`);
+      rm.addEventListener("click", () => {
+        state.pkgCustom.sides[side].splice(idx, 1);
+        buildPins(); render();
+      });
+      tools.append(rm);
+      row.appendChild(tools);
+    }
+    return row;
+  };
+  const writeSeqOffset = (side, idx, total, rowEl) => {
+    const v = round2(total);
+    const el = state.pkgCustom?.sides?.[side]?.[idx];
+    if (!el || !("offset" in el)) return;
+    el.offset = v;
+    if (rowEl) rowEl.dataset.seqMm = String(v);
+    buildPins(); render();
+  };
+  // End-append row (Function 7 P5, §5.2/§5.3): the ONE place
+  // a new offset is born — appended at the END of the side's
+  // list, valued at the signed fill remainder (shown on the
+  // new card by the listing rebuild). For a part that doesn't
+  // carry its sequences yet, the click materialises them
+  // first (§5.3), then appends to the side this group is.
+  const seqAppendRowEl = (side, key) => {
+    const row = document.createElement("div");
+    row.className = "pinCard seqAppendCard";
+    const btn = document.createElement("button"); btn.type = "button";
+    btn.className = "seqAppendBtn";
+    btn.textContent = "+ Add offset at end of side";
+    btn.setAttribute("aria-label", `Append an offset at the end of side ${side}`);
+    btn.addEventListener("click", () => appendSeqOffset(side));
+    row.appendChild(btn);
+    return row;
+  };
+  const seqAppendNewRowEl = (pinNums, key) => {
+    const row = document.createElement("div");
+    row.className = "pinCard seqAppendCard";
+    const btn = document.createElement("button"); btn.type = "button";
+    btn.className = "seqAppendBtn";
+    btn.textContent = "+ Add offset at end of side";
+    btn.setAttribute("aria-label", "Append an offset at the end of this side (materialises the package sequences)");
+    btn.addEventListener("click", () => {
+      materialiseSides();
+      const sides = state.pkgCustom?.sides;
+      if (!sides) return;
+      const want = new Set(pinNums.filter(n => n !== 0));
+      for (const side of ["A", "B", "C", "D"]) {
+        const have = new Set((sides[side] || [])
+          .filter(el => typeof el === "number" || (el && "pin" in el))
+          .map(el => typeof el === "number" ? el : el.pin)
+          .filter(n => n !== 0));
+        if (have.size === want.size && [...want].every(n => have.has(n))) {
+          appendSeqOffset(side);
+          return;
+        }
+      }
       buildPins(); render();
     });
-    const rm = document.createElement("button"); rm.type = "button";
-    rm.textContent = "×";
-    rm.setAttribute("aria-label", `Remove gap before pin ${pin.n}`);
-    rm.addEventListener("click", () => {
-      const seq = gapSeqOf(pin);
-      seq.splice(idx, 1);
-      setGapSeq(pin, seq);
-      buildPins(); render(); });
-    tools.append(dup, rm);
-    // The "Gap" label sits in the pin-number column (Mingjie
-    // 2026-12-23): a .gapNumCol box with the .pinNum column's own
-    // metrics, so the combined control starts where a pin row's
-    // content starts and gap rows share the pin rows' column grid.
-    const numCol = document.createElement("div");
-    numCol.className = "gapNumCol";
-    numCol.appendChild(gapF.label);
-    row.append(numCol, gapF.seg);
-    if (gapF.warn) row.appendChild(gapF.warn);
-    row.appendChild(tools);
+    row.appendChild(btn);
     return row;
   };
-  // Trailing gap row: the gap BELOW a side's last pin (gapEnd).
-  // Same normal-row shell and controls as a gap row; its settings
-  // live in state.gapEnd, not on a pin. Draggable within its side
-  // like any gap card — dragging it up turns it into a normal gap
-  // on the pin it lands before (commitRowDrag).
-  const gapTrailEl = key => {
-    const t = gapEndOf(key) || { rows: 0, mm: 0 };
-    const row = document.createElement("div");
-    row.className = "pinCard gapCard"; row.dataset.gapTrail = key;
-    row.dataset.group = key;
-    const grip = document.createElement("span");
-    if (pinSortSorted()) {
-      // Number order: inert greyed grip, like Pin 0's — a sort is
-      // not a sequence, so nothing in this view drags.
-      grip.className = "pinGrip pinGripOff"; grip.textContent = "⠿";
-      grip.setAttribute("aria-label", "Trailing gap cannot be dragged in numeric order");
-    } else {
-      grip.className = "pinGrip"; grip.textContent = "⠿";
-      grip.setAttribute("aria-label", `Drag the trailing gap of the ${key === "L" ? "left" : "right"} side within its side`);
-      armCardDrag(wrap, row, grip);
-    }
-    row.appendChild(grip);
-    // Shared gap-field builder, change mode (same clamped
-    // callbacks as the Pins-list gap card).
-    const gapF = buildGapFields({
-      rows: t.rows || 0, mm: t.mm || 0,
-      rowsLabel: `Trailing gap rows, ${key} side`,
-      mmLabel: `Trailing gap mm, ${key} side`,
-      labelTip: "Trailing gap — below the last pin of this side",
-      onRows: v => {
-        setGapEnd(key, { rows: v, mm: t.mm || 0 });
-        buildPins(); render(); },
-      onMm: v => {
-        setGapEnd(key, { rows: t.rows || 0, mm: v });
-        buildPins(); render(); } });
-    const tools = document.createElement("span");
-    tools.className = "rowTools gapTools";
-    // No duplicate button here (2026-12-23): the trailing gap is
-    // the LAST item of its side — there is no row below it for an
-    // independent copy to land on, and the old button just added
-    // the values into the trailing gap itself (the accumulation
-    // the user asked to remove). Only x remains.
-    const rm = document.createElement("button"); rm.type = "button";
-    rm.textContent = "×";
-    rm.setAttribute("aria-label", "Remove trailing gap");
-    rm.addEventListener("click", () => { setGapEnd(key, null); buildPins(); render(); });
-    tools.append(rm);
-    // Label in the pin-number column, exactly as the gap card
-    // above (one column grid for every row kind).
-    const numCol = document.createElement("div");
-    numCol.className = "gapNumCol";
-    numCol.appendChild(gapF.label);
-    row.append(numCol, gapF.seg);
-    if (gapF.warn) row.appendChild(gapF.warn);
-    row.appendChild(tools);
-    return row;
-  };
-  // badge reserve like the chart: every row pads to the longest badge run
-  const badgeReserve = Math.max(0, ...activePins(state).flatMap(p =>
-    p.rows.map(r => r.filter(b => b.badge || b.badgeSpacer).length)));
+  // Badge reserve (A28, Function 7 P5): the editor READS the
+  // solver's one computation (solveBadgeReserve — the same
+  // value the chart's layout consumes) instead of re-deriving
+  // it here. The editor's rows keep their badges even when
+  // the chart's Show Badges is off, so it reads with badges
+  // shown (the solver's default).
+  const badgeReserve = solveBadgeReserve(activePins(state), true);
   // Build order: Pin 0 first (no header) — or, when the
   // bottom-band rule places it in the Bottom group (chartBands
   // carries it in the band assignment), as that group's first
@@ -1320,120 +1310,117 @@ export function buildPins() {
   // Left -> Bottom -> Right -> Top order), gap row directly
   // above its pin.
   const orderedItems = [];
-  const pin0Grouped = pinGroups().some(g => g.pins.some(p => p.n === 0));
+  // Pin 0 groups when a band seats it (pinGroups) OR when a
+  // sequence-governed listing carries it in its side-A group
+  // (§1.6 — the listing shows the definition, pin 0 included,
+  // at every pose); only an ungrouped pin 0 leads the list.
+  const pin0Grouped = pinGroups().some(g => g.pins.some(p => p.n === 0)) ||
+    (() => {
+      const defs = seqDefOf();
+      if (!defs || pinSortSorted()) return false;
+      const sideA = defs.A;
+      if (!Array.isArray(sideA) || !sideA.some(el => el === 0 ||
+          (el && typeof el === "object" && el.pin === 0))) return false;
+      const want = new Set(sideA
+        .filter(el => typeof el === "number" || (el && "pin" in el))
+        .map(el => typeof el === "number" ? el : el.pin)
+        .filter(n => n !== 0));
+      return pinGroups().some(g => {
+        const have = new Set(g.pins.filter(p => p.n !== 0).map(p => p.n));
+        return have.size === want.size && [...want].every(n => have.has(n));
+      });
+    })();
   for (const pin of state.pins.filter(p => p.n === 0 && !pin0Grouped))
     orderedItems.push({ pin, key: "0" });
-  // Per group, items are built in CHART order (one gap item
-  // per gap-sequence entry, directly before its pin; the
-  // trailing gap last) and listed exactly so — the fixed
-  // reading directions (2026-12-25 23:45) mean the listed
-  // order IS the chart order; nothing is flipped for display.
-  // Number order (pinSort): the groups merge into ONE list sorted
-  // ascending by pin number — no side headers; per-side trailing
-  // gaps trail the merged list (Left's, then Right's), still
-  // editable. L/R order iterates pinGroups() exactly as before.
+  // Per group, items are built in CHART order and listed
+  // exactly so — the fixed reading directions (2026-12-25
+  // 23:45) mean the listed order IS the chart order; nothing
+  // is flipped for display. Number order (pinSort): the groups
+  // merge into ONE list sorted ascending by pin number — no
+  // side headers. L/R order iterates pinGroups() exactly as
+  // before.
   const viewGroups = pinSortSorted()
     ? [{ name: null, key: "N",
          pins: pinGroups().flatMap(g => g.pins).sort((a, b) => a.n - b.n) }]
     : pinGroups();
   const offKeys = new Set(viewGroups.filter(g => g.off).map(g => g.key));
-  // A turned band's FIRST entry carries, folded into its
-  // gapSet total, the source side's trailing term PLUS the
-  // frame slack (the pair-field / image-area alignment space
-  // the mirror centres the band in). The slack is frame
-  // geometry, not sequence data — it is never a gap card.
-  // trailInOf recovers the real part: the source side's
-  // trailing term (state.gapEnd for a physical Left/Right
-  // source, none for Top/Bottom), found by matching the
-  // group's pin set against the physical bands. undefined
-  // when no physical side matches (a fanned band) — the
-  // caller then keeps the entry's full total.
-  const physNow = physicalBands(pkgOf(state),
-    activePins(state).filter(p => p.n !== 0));
-  const trailInOf = g => {
-    const set = new Set(g.pins.map(p => p.n));
-    for (const side of SIDE_KEYS) {
-      const arr = physNow[side] || [];
-      if (arr.length && arr.length === set.size &&
-          arr.every(p => set.has(p.n)))
-        return side === "left" ? (state.gapEnd?.[0] || null)
-          : side === "right" ? (state.gapEnd?.[1] || null) : null;
+  // SEQUENCE-GOVERNED groups (Function 7 P5): when the
+  // package carries the filled ABCD sequences, a group whose
+  // numbered pins are exactly one definition side's numbered
+  // pins (in the side's order, or reversed by the turn) lists
+  // THE DEFINITION VERBATIM: every offset element is a card
+  // at its own position — both end offsets included (A8: the
+  // trail has a position of its own) — and pin 0 lists at
+  // its sequence position in side A (§1.6), whether or not
+  // this pose seats it in the chart's bottom band. Matching
+  // is by pin NUMBER against the definition, so the listing
+  // and the chart read the same solved sequences at every
+  // orientation step (the orientation control and the sides
+  // view share the one core). Groups that match no side
+  // (fanout under a deselected side) keep the legacy listing.
+  const seqMatchFor = groupPins => {
+    const defs = seqDefOf();
+    if (!defs || pinSortSorted() || !groupPins.length) return null;
+    const order = groupPins.filter(p => p.n !== 0).map(p => p.n);
+    if (!order.length) return null;
+    for (const side of ["A", "B", "C", "D"]) {
+      const seq = defs[side];
+      if (!Array.isArray(seq)) continue;
+      const pins = seq.filter(el => typeof el === "number" || (el && "pin" in el))
+        .map(el => typeof el === "number" ? el : el.pin)
+        .filter(n => n !== 0);
+      if (pins.length !== order.length || !pins.every((n, i) => n === order[i]) &&
+          !pins.every((n, i) => n === order[order.length - 1 - i])) continue;
+      const reversed = pins.length > 1 &&
+        pins.every((n, i) => n === order[order.length - 1 - i]) &&
+        !pins.every((n, i) => n === order[i]);
+      return { side, seq, reversed };
     }
-    return undefined;
+    return null;
   };
-  // The listing IS the solved sequence (one-path item 7,
-  // 2026-12-25, Mingjie's SOT-23 case): gap cards come from
-  // each band entry's OWN solved leading gap — the attachment
-  // chartBands / editorSides produced, turned clones
-  // included — never re-derived from the state pin's physical
-  // gap sequence, and no placement rule moves a card across
-  // its pin. An unturned entry IS its state pin, so its cards
-  // are the pin's gap sequence as always. A turned entry (a
-  // gap clone) carries its leading gap as ONE solved total
-  // (gapSet, the summed sequence the chart draws); the card's
-  // editing owner is the pin whose physical gap that total
-  // is: reverseGapSeq gives turned entry j the source
-  // leading total of the pin at turned position j-1, so the
-  // owner is the PREVIOUS entry's pin. At the sequence head
-  // (the source side's trailing term + field slack, which
-  // has no pin owner) the card rides the entry's own pin,
-  // as the pre-verbatim builder did for that slot. The band's
-  // solved trailing term (.trail — the source side's head
-  // end space, carried to the tail by the turn) renders
-  // after the last pin, owned by that pin (the source
-  // side's head pin). Interior gaps stay interior and end
-  // spaces stay at the ends at every pose, for every part,
-  // because the sequence says so — Micro-B's 2.23 mm end
-  // space and SOT-23's interior gap alike.
+  // (The group key -> { side, reversed } map for the drag
+  // commit is the module-level seqGroups, populated below.)
+  seqGroups.clear();
   for (const g of viewGroups) {
     const folded = !!g.name && sideFolded(g.key);
     if (g.name) orderedItems.push({ hdr: g.name, key: g.key, pins: g.pins, folded, off: !!g.off });
     const items = [];
-    const seq = g.seq && g.seq.length === g.pins.length ? g.seq : null;
-    g.pins.forEach((pin, pos) => {
-      const gapItems = [];
-      if (pin.n !== 0) {
-        const entry = seq ? seq[pos] : null;
-        if (entry && entry !== statePinOf(entry)) {
-          const T = gapMM(pkgOf(state), entry);
-          const lead = pos === 0 ? trailInOf(g) : T;
-          const val = lead === undefined ? T : lead;
-          if (val && (val.rows || val.mm)) {
-            const owner = pos > 0
-              ? statePinOf(seq[pos - 1]) : statePinOf(entry);
-            gapItems.push({ gap: owner, key: g.key, idx: 0,
-              val: { rows: val.rows || 0, mm: val.mm || 0 } });
-          }
-        } else {
-          const spin = statePinOf(pin);
-          gapSeqOf(spin).forEach((gv, gi) => {
-            if (gv.rows || gv.mm) gapItems.push({ gap: spin, key: g.key, idx: gi, val: gv });
-          });
+    const gov = seqMatchFor(g.pins);
+    if (gov) {
+      // Verbatim definition listing (P5): the sequence's own
+      // elements in the group's reading order — offset cards
+      // at their own positions (both end offsets included),
+      // pins at theirs, pin 0 among them. A Custom group also
+      // carries the end-append row (§5.2).
+      seqGroups.set(g.key, { side: gov.side, reversed: gov.reversed });
+      const els = gov.seq.map((el, idx) => ({ el, idx }));
+      if (gov.reversed) els.reverse();
+      for (const { el, idx } of els) {
+        if (el && typeof el === "object" && "offset" in el)
+          items.push({ seqOff: { side: gov.side, idx, mm: el.offset }, key: g.key });
+        else {
+          const n = typeof el === "number" ? el : el.pin;
+          const pin = state.pins.find(p => p.n === n);
+          if (pin) items.push({ pin, key: g.key });
         }
       }
-      items.push(...gapItems);
-      items.push({ pin, key: g.key });
-    });
-    if (seq && g.trail && (g.trail.rows || g.trail.mm) &&
-        g.pins.length) {
-      const trailCard = { gap: statePinOf(seq[seq.length - 1]),
-        key: g.key, idx: 0,
-        val: { rows: g.trail.rows || 0, mm: g.trail.mm || 0 } };
-      // A one-pin band's turned trail is that pin's own
-      // leading gap come full circle (the mirror of a
-      // one-entry sequence fixes its pin; the gap datum is
-      // the pin's leading gap in the side's own sequence,
-      // e.g. SOT-23's [Gap, 3]) — it lists in front of its
-      // pin. Multi-pin bands carry the trail at the tail
-      // (Micro-B's end space after pin 5).
-      if (g.pins.length === 1) items.splice(items.length - 1, 0, trailCard);
-      else items.push(trailCard);
+      if (seqCustom() && !g.off)
+        items.push({ seqAppend: gov.side, key: g.key });
+    } else {
+    // Ungoverned listing (fanout groups, header parts, the
+    // by-number merge): pin cards only. P7 deleted the legacy
+    // gap cards that used to interleave here — their data
+    // (per-pin gap totals, turned-entry gap datums, trailing
+    // gapEnd) has no carrier any more; offsets live in the
+    // governed verbatim listing above, as sequence elements.
+    for (const pin of g.pins) items.push({ pin, key: g.key });
+    // A user Custom package that doesn't carry its sequences
+    // yet (§5.3): the end-append row materialises them on
+    // first use, then appends like any governed Custom side.
+    if (!isCataloguePart() && state.pkgCustom && !state.pkgCustom.sides &&
+        assignmentEditable() && g.name && !pinSortSorted() && g.pins.length)
+      items.push({ seqAppendNew: g.pins.map(p => p.n), key: g.key });
     }
-    if (g.key === "N") {
-      if (gapEndOf("L")) items.push({ trail: "L" });
-      if (gapEndOf("R")) items.push({ trail: "R" });
-    } else if ((g.key === "L" || g.key === "R") && gapEndOf(g.key))
-      items.push({ trail: g.key });
     if (folded) for (const it of items) it.folded = true;
     orderedItems.push(...items);
     // A selected side with nothing in it still gets a presence:
@@ -1564,24 +1551,20 @@ export function buildPins() {
       }
       wrap.appendChild(h); continue;
     }
-    if (item.trail) {
-      const t = gapTrailEl(item.trail);
-      if (item.folded) t.classList.add("pinFoldedRow");
-      // A trailing gap in a disabled group greys exactly like
-      // that group's pins (same .pinInactive treatment; its grip
-      // and fields behave as the greyed pins' do).
-      if (offKeys.has(item.trail)) t.classList.add("pinInactive");
-      wrap.appendChild(t); continue;
-    }
-    if (item.gap) {
-      const gr = gapRowEl(item.gap, item.key, item.idx, item.val);
+    if (item.seqOff) {
+      const gr = seqOffsetRowEl(item.seqOff, item.key);
       if (item.folded) gr.classList.add("pinFoldedRow");
-      // A gap row in a disabled group greys exactly like that
-      // group's pins (Mingjie 2026-12-24: "The gap in the bottom
-      // side should be greyed out too") — same .pinInactive
-      // treatment; its grip stays live and its fields behave as
-      // the greyed pins' fields do.
       if (offKeys.has(item.key)) gr.classList.add("pinInactive");
+      wrap.appendChild(gr); continue;
+    }
+    if (item.seqAppend) {
+      const gr = seqAppendRowEl(item.seqAppend, item.key);
+      if (item.folded) gr.classList.add("pinFoldedRow");
+      wrap.appendChild(gr); continue;
+    }
+    if (item.seqAppendNew) {
+      const gr = seqAppendNewRowEl(item.seqAppendNew, item.key);
+      if (item.folded) gr.classList.add("pinFoldedRow");
       wrap.appendChild(gr); continue;
     }
     const pin = item.pin;
@@ -1615,16 +1598,33 @@ export function buildPins() {
     // sidePins, headers, quad perimeter bands). Blocks/caret/
     // keyboard inside the row are untouched (drag is armed from
     // the grip alone).
-    // Pin 0 gets the same grip, greyed out and inert (Pin 0 is not
-    // draggable), so its number/badges/blocks share the exact column
-    // geometry of every other row instead of shifting left.
+    // Pin 0 gets the same grip, so its number/badges/blocks share
+    // the exact column geometry of every other row instead of
+    // shifting left. On a governed Custom part it drags like any
+    // pin (§5.2 — it is an ordinary sequence element, and the
+    // sequence commit writes it); everywhere else the grip is
+    // greyed out and inert.
     if (pin.n === 0) {
-      if (editorSides(state)) {
-        const grip0 = document.createElement("span");
+      const grip0 = document.createElement("span");
+      if (seqCustom() && !pinSortSorted() && item.key !== "N") {
+        grip0.className = "pinGrip"; grip0.textContent = "⠿";
+        grip0.setAttribute("aria-label", "Drag pin 0 within its side");
+        card.appendChild(grip0);
+        armCardDrag(wrap, card, grip0);
+      } else {
         grip0.className = "pinGrip pinGripOff"; grip0.textContent = "⠿";
         grip0.setAttribute("aria-label", "Pin 0 cannot be dragged");
         card.appendChild(grip0);
       }
+    } else if (isCataloguePart()) {
+      // Catalogue (Q9): pin order is the package's definition
+      // in every view — the grip renders inert, no drag is
+      // armed. (P7: the sideOrder writers a catalogue drag
+      // used to feed are retired; there is nothing to write.)
+      const gripR = document.createElement("span");
+      gripR.className = "pinGrip pinGripOff"; gripR.textContent = "⠿";
+      gripR.setAttribute("aria-label", `Pin ${pin.n} cannot be dragged (package definition)`);
+      card.appendChild(gripR);
     } else if (((item.key === "L" || item.key === "R") && !pinSortSorted()) ||
                ((item.key === "T" || item.key === "B") && !pinSortSorted())) {
       const grip = document.createElement("span");

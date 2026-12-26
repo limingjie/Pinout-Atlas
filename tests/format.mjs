@@ -2,7 +2,7 @@
 // One of the per-area suites imported by tests/run.mjs
 // (repo-structure Phase 3: tests moved verbatim from the
 // single-file suite, in their original relative order).
-import { assert, fs, DEFAULT_SETS, LEAD_COLORS, PKG_COLORS, MARKING_COLORS, activePins, pinHasContent, defaultRightOrder, effectiveRightOrder, ratioCapable, pkgOf, canonicalizeState, toJsonV1, jsonV1Text, parseJsonV1, fromJsonV1, rederiveSides, CUSTOM_AUTO_KEYS, CUSTOM_PKG_TYPES, SPACING_KEYS, DEFAULT_SPACING, STYLE_DEFAULTS, LINK_SPACING_KEYS, legacyDefaultOrder, svgViewBoxSize, FONT_KEYS, VIEW_VALUES, META_KEYS, PIN_NUM_STYLES, RIGHT_ORDERS, SIDE_DIR_KEYS, JSON_TOP_KEYS, JSON_DISPLAY_KEYS, JSON_STYLE_KEYS, JSON_PKG_CUSTOM_KEYS, JSON_HEADER_KEYS, JSON_IMAGE_KEYS, JSON_SET_KEYS, JSON_PIN_KEYS, JSON_GAP_KEYS, JSON_BLOCK_KEYS, renderSVG, pack, unpack, encodeState, decodeState, THEMES, GENERIC_EXAMPLE, CATALOGUE, byPart, editorSource, test, blocks, canonEq } from "./harness.mjs";
+import { assert, fs, DEFAULT_SETS, LEAD_COLORS, PKG_COLORS, MARKING_COLORS, activePins, pinHasContent, defaultRightOrder, effectiveRightOrder, ratioCapable, pkgOf, orientOf, orientDefault, canonicalizeState, toJsonV1, jsonV1Text, parseJsonV1, fromJsonV1, rederiveSides, CUSTOM_AUTO_KEYS, CUSTOM_PKG_TYPES, SPACING_KEYS, DEFAULT_SPACING, STYLE_DEFAULTS, LINK_SPACING_KEYS, legacyDefaultOrder, svgViewBoxSize, FONT_KEYS, VIEW_VALUES, META_KEYS, PIN_NUM_STYLES, RIGHT_ORDERS, SIDE_DIR_KEYS, JSON_TOP_KEYS, JSON_DISPLAY_KEYS, JSON_STYLE_KEYS, JSON_PKG_CUSTOM_KEYS, JSON_HEADER_KEYS, JSON_IMAGE_KEYS, JSON_SET_KEYS, JSON_PIN_KEYS, JSON_BLOCK_KEYS, renderSVG, pack, unpack, encodeState, decodeState, THEMES, GENERIC_EXAMPLE, CATALOGUE, byPart, editorSource, test, blocks, canonEq } from "./harness.mjs";
 
 await test("badges lead rows, comments end rows, after canonicalize", () => {
   for (const part of CATALOGUE) {
@@ -461,8 +461,10 @@ await test("format rollout: positional sets/pins/blocks read + written, legacy f
   assert.deepEqual(blocks[3], { label: "RX_", cat: "GPIO", kind: "r" }, "fr = remap");
   assert.deepEqual(blocks[4], { spacer: true }, "fs = spacer");
   assert.deepEqual(blocks[5], { comment: "3.3V" });
-  assert.deepEqual(s.pins[1].gap, { rows: 1, mm: 0.5 }, "gap trailer merges");
-  assert.deepEqual(s.pins[1].gapSet, { rows: 0, mm: 0 }, "gapSet trailer merges");
+  // RE-PINNED (Function 7 P7): the gap carriers are deleted —
+  // the trailer is accepted and its gap fields dropped, unread.
+  assert.equal(s.pins[1].gap, undefined, "gap trailer dropped (P7)");
+  assert.equal(s.pins[1].gapSet, undefined, "gapSet trailer dropped (P7)");
   assert.equal(s.style.fonts.title, "Serif");
   assert.equal(s.style.titleFs, 90, "combined size splits to the flat field");
   assert.equal(s.style.bold.title, true); assert.equal(s.style.italic.title, true, "\"BI\" splits");
@@ -564,11 +566,14 @@ await test("JSON v1 schema states format.js's key tables + enums (audit #8)", ()
   eqSet(P(schema.properties.image), JSON_IMAGE_KEYS, "image");
   eqSet(P(schema.$defs.setObject), JSON_SET_KEYS, "sets[] object form");
   eqSet(P(schema.$defs.pinObject), JSON_PIN_KEYS, "pins[] object form");
-  eqSet(P(schema.$defs.pinTrailer), ["gap", "gapSet", "gapList", "num"], "pins[] gap trailer");
-  eqSet(P(schema.$defs.gap), JSON_GAP_KEYS, "gap objects");
+  // RE-PINNED (Function 7 P7): the gap trailer keys and the gap
+  // value def are deleted with the carriers — the trailer carries
+  // only the legacy "num".
+  eqSet(P(schema.$defs.pinTrailer), ["num"], "pins[] trailer");
+  assert(!("gap" in schema.$defs), "schema: no gap def");
   eqSet(P(schema.$defs.block), JSON_BLOCK_KEYS, "blocks");
   eqSet(P(schema.properties.pkgCustom.properties.sidePins4), SIDE_DIR_KEYS, "sidePins4 sides");
-  eqSet(P(schema.properties.sideOrder4), SIDE_DIR_KEYS, "sideOrder4 sides");
+  // (sideOrder4 deleted with the carriers, P7.)
   eqSet(P(schema.properties.sideDir), SIDE_DIR_KEYS, "sideDir sides");
   // meta is the one open object: known keys pinned, extras allowed
   // (the loader preserves them verbatim).
@@ -1017,14 +1022,16 @@ await test("bundle: empty-pin cleanup — beyond-count pins dropped only when em
   // (c) empty pins WITHIN the count are untouched.
   const within = mkPart("DIP-8", Array.from({ length: 8 }, (_, i) => emptyPin(i + 1)));
   assert.equal(within.pins.length, 8, "within-count empty pins kept");
-  // (d) a beyond-count pin whose only content is a gap or a comment
-  // (or a gap override / spacer / badge) is KEPT.
+  // (d) a beyond-count pin whose only content is a comment (or a
+  // spacer / badge) is KEPT. RE-PINNED (Function 7 P7): a pin
+  // whose only extra is a gap carrier is NO LONGER kept — the
+  // carriers are deleted, so the pin is empty like the num case.
   for (const extra of [{ gap: { rows: 1, mm: 0 } }, { gapSet: { rows: 0, mm: 0 } },
                        { gapList: [{ rows: 2, mm: 0 }] }]) {
     const kept = mkPart("DIP-8", [...Array.from({ length: 8 }, (_, i) => fnPin(i + 1)),
       { n: 9, rows: [[]], ...extra }]);
-    assert(kept.pins.some(p => p.n === 9),
-      "pin 9 with only " + Object.keys(extra)[0] + " kept");
+    assert(!kept.pins.some(p => p.n === 9),
+      "pin 9 with only " + Object.keys(extra)[0] + " dropped as empty (P7)");
   }
   // A beyond-count pin whose only extra is a legacy "num" is NOT
   // kept: pin-number customization was removed (2026-12-24), so the
@@ -1285,4 +1292,69 @@ await test("SVG safety unification: one svgsafe rule at the import gate (2026-12
     "danger scan leaves convertible CSS to clean+warn");
   assert.equal(svgDanger('<svg><style>@import "https://evil.example/x.css";</style></svg>').length, 1,
     "danger scan names a <style> @import");
+});
+
+await test("package orient resolution: part > package > class default (amendment 2, 2026-12-26)", () => {
+  // Class default only: an ordinary 2-side part with no package
+  // orient stores no orient field (absence = step 1).
+  const plain = canonicalizeState(structuredClone(byPart("LM358")));
+  assert(!("orient" in plain), "LM358: no package orient, absence = class default 1");
+  assert.equal(orientOf(pkgOf(plain), plain).steps, 1, "LM358 resolves class default step 1");
+  // Package beats class: a Custom IMG package declaring orient 0
+  // (the USB / micro:bit pose) resolves step 0 with NO part field.
+  const usb = canonicalizeState({ ...structuredClone(byPart("USB Micro-B Receptacle (USB 2.0)")) });
+  assert.equal(usb.pkgCustom.orient, 0, "Micro-B USB2: pkgCustom.orient 0 carried");
+  assert(!("orient" in usb), "Micro-B USB2: part field dropped — it equals the package default");
+  assert.equal(orientOf(pkgOf(usb), usb).steps, 0, "Micro-B USB2 resolves package step 0");
+  assert.equal(orientDefault(pkgOf(usb)), 0, "orientDefault reads the package value before the class fallback");
+  // Part beats package: an explicit part orient wins and is stored.
+  const over = canonicalizeState({ ...structuredClone(byPart("USB Micro-B Receptacle (USB 2.0)")), orient: 2 });
+  assert.equal(over.orient, 2, "part orient 2 beats pkgCustom.orient 0 and is stored");
+  assert.equal(orientOf(pkgOf(over), over).steps, 2, "part orient 2 is the effective step");
+  // Range validation vs side structure (Q7): a two-sided Custom
+  // package rejects step 4; a four-sided one accepts up to 7.
+  assert.throws(() => canonicalizeState({ ...structuredClone(GENERIC_EXAMPLE), pkg: "Custom",
+    pkgCustom: { pins: 8, bodyW: 4, bodyL: 5, span: 6, pitch: 1.27, lead: 0.4,
+      type: "SOIC", orient: 4 } }),
+    /pkgCustom\.orient/, "two-sided pkgCustom.orient 4 is rejected");
+  const quad = canonicalizeState({ ...structuredClone(GENERIC_EXAMPLE), pkg: "Custom",
+    pkgCustom: { pins: 28, bodyW: 5, bodyL: 5, span: 5, pitch: 0.5, lead: 0.25,
+      type: "QFN", orient: 5 } });
+  assert.equal(quad.pkgCustom.orient, 5, "four-sided pkgCustom.orient 5 is accepted and carried");
+});
+
+await test("silkRot resolution: part style > package field > 0 (amendment 2026-12-26)", () => {
+  // Package beats the bare default: a SOP-8 part with no style
+  // value resolves the package file's declared 90; a DIP-8 part
+  // resolves 0 (DIP files omit the field — omission IS 0).
+  const sop = canonicalizeState(structuredClone(GENERIC_EXAMPLE));
+  assert.equal(sop.style.silkRot, 90, "SOP-8: package silkRot 90 is the default");
+  const dip = canonicalizeState(structuredClone(byPart("LM358")));
+  assert.equal(dip.style.silkRot, 0, "LM358 (DIP-8): omitted package field resolves 0");
+  // Part beats package: an explicit style value wins over the
+  // package's 90 — the three library parts storing
+  // style.silkRot: 0 on 90-packages keep their override.
+  const over = canonicalizeState({ ...structuredClone(GENERIC_EXAMPLE),
+    style: { silkRot: 0 } });
+  assert.equal(over.style.silkRot, 0, "part style.silkRot 0 beats package 90");
+  for (const name of ["CY8C29466", "STM8S103F3", "W25Q32"])
+    assert.equal(canonicalizeState(structuredClone(
+      CATALOGUE.find(p => p.part.startsWith(name)))).style.silkRot, 0,
+      `${name}: stored part override 0 survives canonicalize`);
+  // Custom packages: pkgCustom.silkRot is the package value;
+  // absent, the default is 0 for EVERY type — there is no
+  // per-family fallback (a Custom SOIC without the field is 0,
+  // not the old code rule's 90).
+  const cust = canonicalizeState({ ...structuredClone(GENERIC_EXAMPLE), pkg: "Custom",
+    pkgCustom: { pins: 8, bodyW: 4, bodyL: 5, span: 6, pitch: 1.27, lead: 0.4,
+      type: "SOIC", silkRot: 180 } });
+  assert.equal(cust.style.silkRot, 180, "Custom: pkgCustom.silkRot is the package default");
+  assert.equal(cust.pkgCustom.silkRot, 180, "Custom: pkgCustom.silkRot is carried");
+  const custBare = canonicalizeState({ ...structuredClone(GENERIC_EXAMPLE), pkg: "Custom",
+    pkgCustom: { pins: 8, bodyW: 4, bodyL: 5, span: 6, pitch: 1.27, lead: 0.4, type: "SOIC" } });
+  assert.equal(custBare.style.silkRot, 0, "Custom SOIC without silkRot resolves 0 (no family fallback)");
+  assert.throws(() => canonicalizeState({ ...structuredClone(GENERIC_EXAMPLE), pkg: "Custom",
+    pkgCustom: { pins: 8, bodyW: 4, bodyL: 5, span: 6, pitch: 1.27, lead: 0.4,
+      type: "SOIC", silkRot: 45 } }),
+    /silkRot/, "pkgCustom.silkRot outside the enum is rejected");
 });

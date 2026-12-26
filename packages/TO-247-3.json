@@ -1,0 +1,34 @@
+{
+ "id": "TO-247-3",
+ "tabW": 14.5,
+ "tabL": 7.3,
+ "tabHole": 3.6,
+ "tabHoleQ": 5.5,
+ "tabSide": "C",
+ "type": "TO",
+ "silkRot": 90,
+ "aliases": [
+  "TO-247AC"
+ ],
+ "pins": 3,
+ "sides": {
+  "A": [
+   {
+    "offset": 2.5
+   },
+   1,
+   2,
+   3,
+   {
+    "offset": 2.5
+   }
+  ],
+  "B": [],
+  "C": [],
+  "D": []
+ },
+ "body": "21.0 × 15.9 mm",
+ "span": "33.9 mm",
+ "pitch": "5.45 mm",
+ "lead": "1.2 mm"
+}

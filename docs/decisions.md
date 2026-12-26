@@ -3722,3 +3722,199 @@ with the item-7 verbatim listing above:
   end-space readings at all four steps from the same
   mechanism. NO special USB-only code exists: the listing is
   the solver's bands verbatim for every part.
+- PACKAGE silkRot FIELD (2026-12-26, Mingjie amendment to the
+  Function 7 run): marking direction is package DATA, not a
+  code rule. Package files gain optional top-level `silkRot`
+  ∈ {0, 90, 180, 270} (schema enum added); the same key exists
+  in `pkgCustom`. Resolution: part `style.silkRot` (editor ⟳
+  override) > package `silkRot` > 0. The catalogue generator
+  wrote the effective direction explicitly — every non-DIP
+  package file declares `"silkRot": 90`, DIP files OMIT the
+  field (omission = 0, the documented choice) — and the
+  per-family fallback in canonicalize (DIP → 0, others → 90)
+  is REMOVED. Marking stays centred on the body centre; no
+  position fields. Rendering for existing parts is unchanged
+  (the 3 parts storing `style.silkRot: 0` — CY8C29466,
+  STM8S103F3, W25Q32 — keep overriding via their part value).
+
+## Package + offset standardisation: packages are files, offsets are centre-semantics sequence elements, all formats reset to V1 (2026-12-26)
+
+Mingjie's rulings of 2026-12-26 (00:22–01:58, ABCD / D1 / D2 / Q1–Q11 /
+Pin 0 amendment), executed by the Function desk end to end (Q6) under a
+code freeze and shipped as ONE push (phases P0–P8 internal, not separate
+ships). This entry supersedes, where they conflict: the 2026-12-25
+22:16 EP ruling ("EP is a special pin listed on top, part of no side"),
+the unified-gap bundle's pin-attached gap model, and every earlier
+statement that package geometry lives in code. The full revised plan is
+`~/workspace/pa-function7/PLAN-REVISED.md` (Function 7 desk record).
+
+- Packages are data, not code: one JSON file per package under
+  `packages/<id>.json` (107 packages) plus a generated
+  `packages/index.json` (index order = the old `PACKAGES` array order,
+  append-only thereafter). The `PACKAGES` table in js/data.js is
+  deleted. Runtime loading is index-at-startup + lazy per-package fetch
+  on first use, cached for the session; no preload-all, no generated
+  bundle (Q11). Tests and check.sh read the files from disk.
+- ABCD sides, fixed to the part: at 0°, A = Bottom, B = Right,
+  C = Top, D = Left. Rotation never renames A/B/C/D; Left/Right/Top/
+  Bottom are screen sides and exist only after the orientation
+  transform. Pose table: 0° A=Bottom B=Right C=Top D=Left · 90° A=Left
+  B=Bottom C=Right D=Top · 180° A=Top B=Left C=Bottom D=Right ·
+  270° A=Right B=Top C=Left D=Bottom. Sequences never change under
+  rotation; the renderer maps A/B/C/D onto screen sides via the pose
+  table and reads screen Top/Bottom left→right, Left/Right top→bottom.
+- The sequence grammar: each side of a package (and of a Custom part's
+  `pkgCustom.sides`) is a filled sequence, `"sides": {"A": […], "B":
+  […], "C": […], "D": […]}`, mixing exactly three element forms: a
+  bare number = a pin; `{"offset": mm}` = a standalone offset element;
+  `{"pin": n, "rows": r}` = a multi-row pin (live in the grammar from
+  day one, Q8 — it advances the pins after it by its extra travel and
+  feeds the Keep Ratio OFF delta, D2). A pin's label rows in a part
+  file (`pin.rows`) are a different mechanism and are untouched.
+- OFFSETS, CENTRE SEMANTICS (Q1): an offset is a standalone sequence
+  element, never a pin attribute. It is the distance from the previous
+  reference point (the body edge, or the previous pin's centre) to the
+  next pin's centre; the final offset runs from the last centre to the
+  far edge; Σ offsets = the side's length, exactly. Lead width is a
+  drawing property only and never enters positioning math. OMISSION
+  RULE: an interior offset at exactly the pitch is omitted (two
+  consecutive pins with no offset element between them are one pitch
+  apart, NOT zero apart); end offsets are always written explicitly.
+  Offsets are stored as mm only (Q2); the editor's rows+mm presentation
+  is a calculated view at the part's pitch, never stored, with negative
+  remainders shown signed and an omitted interior offset shown as no
+  card. A negative offset is a data error everywhere except a Custom
+  part's editor-appended end offset, which is the signed fill remainder
+  when a side is over-full.
+- ALL FORMATS RESET TO V1 (Q3): part files, the package format, and the
+  share-link format (new links are the v1 `#p3.` format). The site was
+  never published, so there is no compatibility burden: NO
+  translation-on-read, NO legacy decode-only carriers, no `#p4.`. The
+  old carriers are deleted, not retained: `pkgGap`, `pin.gap`,
+  `pin.gapSet`, `pin.gapList`, `state.gapEnd`, `sideOrder`,
+  `sideOrder4`, `pkgCustom.sidePins4` / `sidePins`, `leadPos`, `lr`,
+  `sidePins`, and codec slots 14/16/17/18/19/20/23 including the
+  `{rows, pt}` conversion.
+- Pin 0 is an ordinary pin (amendment 2026-12-26 01:31 + Q5): written
+  `0` in a side's sequence like any pin number; for every EP
+  package/part (all 32) it sits CENTRED in abstract side A's sequence —
+  one rule, no per-part placement decisions. The package `ep` field
+  keeps only its size semantics. The editor show/hide toggle for pin 0
+  stays (a display switch; hiding never moves another pin). In Custom /
+  image packages the user can drag pin 0 like any pin. ALL special EP
+  render logic is removed: solveEPElement, the EP anchor sites and
+  unification pass, solveEPSqueeze, the EP overlay, EP-specific
+  orientation rules, epSlotB. Pin 0 lists in its side-A editor group,
+  no longer on top.
+- Predefined packages are READONLY definition (Q9): the Pins editor
+  shows catalogue parts by pin number by default; the by-sides view is
+  readonly in full — offsets cannot be edited, dragged, duplicated or
+  deleted, pins adjacent to a package offset cannot be dragged, and pin
+  order cannot be changed at all. The catalogue `sideOrder`
+  drag-reorder override is retired. Users can only add offsets on
+  Custom / image parts. Custom library parts edit freely, with ONE
+  discipline: new offsets are always appended at the END of the side's
+  list (the appended end offset is the signed fill remainder). Custom
+  packages: sequences are pre-calculated from the parameters by the
+  same formulas as the catalogue generator, and the user CAN change
+  them; the first offset edit materialises `pkgCustom.sides`.
+- D1 (sequence vs measures): user edits are left as-is — the sequence
+  governs, no re-anchoring to measures. Image parts: the offset is
+  calculated from the edge, not carried twice; the trailing space is
+  the subtraction remainder (in the filled format both end offsets
+  appear in the stored sequence as one completed fill fact, generated
+  by subtraction and recomputed as the signed remainder in the editor —
+  never two independent stored values, never recovered at runtime).
+  D1's third case (authored pitch × count ≠ body) is closed by Q10.
+- D2 (Keep Ratio): the mode is kept. ON: body = package measures,
+  fixed; a multi-row pin pushes the following pins down or right inside
+  the fixed body. OFF: body = measures + the multi-row delta ONLY
+  ((rows − 1) × pitch on the affected axis); no offset total, opposite
+  side, or pair field may change the body. The stack-built body
+  (`pkgW = flatLen − 16` and its siblings) is deleted.
+- Solver (one path, completing decision 58c0edd): the definition is
+  the only statement of where a pin is; each abstract side is solved
+  independently against the body centre as a running sum of its
+  offsets; body from measures alone; orientation is a transform of the
+  solved result, never a rebuild. Deleted with it: the shared pair
+  FIELD, reverseGapSeq and the gap-clone mechanism, trailInOf,
+  flatTrailOf, solveRatioCentreDy, the solvedScope quad carve-out,
+  solvePadMap's zeroTrail mode and dual t rule. Every consumer — chart
+  bands, Pins editor, footprint, pad map, previews — reads the one
+  solved output.
+- Footprint (Q4, also closing D4): the footprint derives from the SAME
+  solved sequences as the chart; `leadPos` is retired as stored data;
+  the TO tab stub's slot is a derived value of the tab fields plus the
+  solved sequences. A Custom part's footprint therefore follows its
+  authored offsets.
+- Validation gates check.sh (Q7 + Q10): `docs/package-v1.schema.json`
+  is new (the package format's first schema) and
+  `docs/pinout-atlas-v1.schema.json` gains `pkgCustom.sides`; the gap
+  definitions are deleted with the carriers. A suite test loads every
+  package file and every library Custom part's `pkgCustom.sides`,
+  checks schema conformance, verifies Σ offsets = side length at
+  stored precision (omitted interiors read as pitch), verifies every
+  pin centre falls INSIDE its side's length (Q10 — all pins inside the
+  body; a violation is a data error), pin uniqueness / exactly-once,
+  and the negative-offset rule. check.sh fails on any violation.
+- Generation and verification (P1 gate): package offsets were
+  calculated from the old data (leadPos slots win for positions;
+  pkgGap is corroboration; rounding 2 dp half-up with the trailing end
+  offset absorbing the residual, flagged beyond 0.05 mm) and the
+  generated sequences were proven BEFORE the code switch to reproduce
+  the previous solved pin centres for all 200 library parts within
+  0.01 mm at every orientation step, with the computed offsets for all
+  107 packages listed in the generation report. Catalogue part files
+  (179) are unchanged; the 21 Custom/image part files were migrated
+  (`pkgCustom.sides` in, per-pin gap trailers out, both end offsets
+  stored — e.g. the Pico debug side's trailing 6.69 mm, previously
+  stored nowhere, is now a stored element).
+- Definitive cases, re-verified at the solver switch and the editor
+  switch, all four steps, chart + editor: USB Micro-B — [Offset, 5, 4,
+  3, 2, 1] at 0°/90°, [1, 2, 3, 4, 5, Offset] at 180°/270°, pins 4/5
+  adjacent everywhere; SOT-23 — the offset stays between pins 1 and 2
+  at every pose with pin 3 centred opposite it, and the offset is
+  package definition: present, readonly, not deletable (the old
+  edit-based repro is superseded — predefined offsets cannot be
+  edited); ESP32-WROOM-32 — pin 0 in side A's sequence, centred, every
+  pose, one glyph, listed in its group, toggleable; Raspberry Pi Pico
+  — the debug side's both end offsets stored and listed at all poses;
+  cross-side independence — editing one side's offset on a Custom part
+  leaves the opposite side's pin coordinates bit-identical relative to
+  the body centre at all four steps.
+- Audit closure: this push lands the one-path audit's A1–A30 mapping
+  (solver A+B at the solver switch, ABCD/format C at the rename,
+  editor D at the editor switch, painter E last, byte-identical bar).
+  Named exceptions C1 (solveSilkPlacement's two branches) and C2
+  (imagePlacement/imageDims in render.js) stand as documented; C5
+  (solveEPSqueeze) is closed by removal with the EP apparatus; the
+  Feather −4.0 ink-estimate class (C4) stays pinned as a bounded class.
+- New-package rule (from 58c0edd, restated for the new format): a new
+  package is a new file under `packages/` plus a regenerated index
+  entry, with filled ABCD sequences that pass the validation gate; if
+  a package cannot be expressed by the general algorithm and format,
+  generalise the algorithm/format first — never add a per-package code
+  path.
+
+- PACKAGE orient FIELD (2026-12-26, Mingjie amendment to the
+  Function 7 run): the default orientation step is package
+  DATA, not a code rule. Same key name as the part-side field
+  (`orient` in part files); the value is a STEP INDEX with the
+  part-orient meaning (0–3 two-sided, 0–7 four-sided), NOT
+  degrees — `silkRot` is the degrees field. A package file may
+  declare a top-level `orient`; a Custom part declares
+  `pkgCustom.orient`. Resolution: part `orient` > package
+  `orient` > class default (`orientDefault` survives only as
+  the final fallback). NO catalogue package file declares
+  `orient` (every catalogue package's natural pose is its class
+  default); nine Custom library packages declare
+  `pkgCustom.orient: 0` (BBC micro:bit, Micro-B USB2/USB3,
+  Mini-B, USB-A USB2/USB3, USB-B USB2/USB3, USB-C), and their
+  parts' redundant part-level `"orient": 0` was dropped — the
+  renders are unchanged (sweep-proven). Share links: the
+  pkgCustom tuple does NOT carry `pkgCustom.orient`; a link
+  preserves the pose by materialising the resolved step as the
+  part's own slot-25 `orient` on decode, and slot-25 padding
+  uses the package-aware resolved step. Package COLOURS were
+  considered in the same amendment and are explicitly OUT:
+  only 4 of 200 parts override any colour, all part-specific.

@@ -1,0 +1,33 @@
+{
+ "id": "TO-252-5",
+ "tabW": 5.3,
+ "tabSide": "C",
+ "type": "TO",
+ "silkRot": 90,
+ "aliases": [
+  "DPAK"
+ ],
+ "pins": 5,
+ "sides": {
+  "A": [
+   {
+    "offset": 0.71
+   },
+   1,
+   2,
+   3,
+   4,
+   5,
+   {
+    "offset": 0.71
+   }
+  ],
+  "B": [],
+  "C": [],
+  "D": []
+ },
+ "body": "6.1 × 6.5 mm",
+ "span": "9.9 mm",
+ "pitch": "1.27 mm",
+ "lead": "0.5 mm"
+}

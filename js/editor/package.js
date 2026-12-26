@@ -1,6 +1,6 @@
 // Package section: taxonomy, library browser, custom-package
 // and header field sync (repo-structure Phase 2, split from app.js).
-import { CP_FAMILY, PACKAGES, blankPart, pinHasContent, pkgById, pkgPinCount } from "../data.js";
+import { CP_FAMILY, allPackages, blankPart, ensurePackage, pinHasContent, pkgById, pkgPinCount } from "../data.js";
 import { CUSTOM_PKG_TYPES, canonicalizeState, fmtNum, headerPreset, parseJsonV1, rederiveSides } from "../format.js";
 import { $, bindNumField, colorZoneCtls, confirmReplace, currentEp, history, load, migrateOrientLW, prevPkg, render, restoring, setPrevPkg, setState, showError, state, syncColorZones, syncCtl, syncEpControls, view } from "../app.js";
 import { closePopup, popupEl, showPopup } from "./popups.js";
@@ -250,7 +250,7 @@ export function syncCustomPkg() {
 export let pkgBranch = "ics";   // "ics" | "image" | "connector"
 export let connKind = "header"; // "header" | "socket"
 export let pkgFamily = "SOIC";  // a PACKAGES preset type
-const PKG_FAMILIES = [...new Set(PACKAGES.map(p => p.type))]
+const pkgFamilies = () => [...new Set(allPackages().map(p => p.type))]
   .sort((x, y) => x.localeCompare(y, undefined, { numeric: true }));
 export const engineType = () => pkgBranch === "image" ? "Image"
   : pkgBranch === "connector" ? "Header" : pkgFamily;
@@ -271,7 +271,7 @@ export function fillMidSel() {
     lab.textContent = "Family"; lab.hidden = false;
     sel.setAttribute("aria-label", "Family"); sel.dataset.tip = "Family";
     sel.hidden = false;
-    for (const f of PKG_FAMILIES) sel.add(new Option(f, f));
+    for (const f of pkgFamilies()) sel.add(new Option(f, f));
     sel.value = pkgFamily;
   }
   $("pkgRow").classList.toggle("connMode", pkgBranch === "connector");
@@ -313,7 +313,7 @@ export function fillPkgVariants(keep) {
     return;
   }
   sel.disabled = false;
-  const famPkgs = PACKAGES.filter(p => p.type === pkgFamily)
+  const famPkgs = allPackages().filter(p => p.type === pkgFamily)
     .sort((x,y)=>x.id.localeCompare(y.id,undefined,{numeric:true}));
   for (const p of famPkgs)
     sel.add(new Option(`${p.id} (${p.pins} pins)`, p.id));
@@ -360,7 +360,15 @@ let libraryEntries = [];
 export const fetchLibraryPart = async c => {
   const r = await fetch(c.url);
   if (!r.ok) throw new Error(`Could not load ${c.part} (${r.status})`);
-  return parseJsonV1(await r.text());
+  const text = await r.text();
+  // Ensure BEFORE parsing (P7 loader fix): canonicalize validates
+  // the package id against the catalogue, so the package must be
+  // registered first — the raw pkg field is read from the JSON
+  // text for the ensure, then the real parse runs.
+  let rawPkg = null;
+  try { rawPkg = JSON.parse(text)?.pkg; } catch {}
+  if (rawPkg) await ensurePackage(rawPkg).catch(() => {});
+  return parseJsonV1(text);
 };
 /* designJson of every state loaded from the library, untouched:
    such a state holds nothing the library cannot give back, so
@@ -746,7 +754,7 @@ $("subtitle").addEventListener("input", e => {
   state.subtitle = e.target.value; syncLayoutChart(); render(); });
 export function growMarking() { growText($("marking")); }
 $("silkRotate").addEventListener("click", () => {
-  const rot = ((state.style?.silkRot ?? 90) + 90) % 360;
+  const rot = ((state.style?.silkRot ?? 0) + 90) % 360;
   state.style = { ...(state.style || {}), silkRot: rot };
   $("silkRotate").setAttribute("aria-label", `Rotate marking text (${rot}°)`);
   $("silkRotate").querySelector("svg").style.transform = `rotate(${rot}deg)`;
@@ -777,6 +785,10 @@ $("pkg").addEventListener("change", e => {
     return;
   }
   state.pkg = e.target.value;
+  // Q11 lazy load: fetch the package file on first use; the staged
+  // PACKAGES fallback renders identically until it lands, then the
+  // registry entry (with sidesABCD) serves later solves.
+  ensurePackage(state.pkg).then(() => { if (state.pkg === e.target.value) render(); }).catch(() => {});
   // Switching to a package with no EP and no Pin 0 data clears the
   // flag; canonicalizeState enforces the same on save/share.
   if (state.ep && !currentEp() && !state.pins.some(p => p.n === 0)) state.ep = false;

@@ -8,9 +8,9 @@
 // the code below moved verbatim.)
 import assert from "node:assert";
 import fs from "node:fs";
-import { PACKAGES, DEFAULT_SETS, DEFAULT_SET_COLORS, fallbackSet, blankPart, epOf, pkgById, CP_FAMILY, CP_REFERENCE, LEAD_COLORS, PKG_COLORS, MARKING_COLORS, activePins, pinHasContent } from "../js/data.js";
-import { chartSides, chartBands, physicalBands, rotateSides, rotateSideKeys, twoBandSides, takeByNumber, SIDE_KEYS, effGap, gapMM, defaultRightOrder, effectiveRightOrder, lineHeightPt, pairPitchPt, gapKFor, pitchMmOf, orientOf, orientDefault, selSidesOf, sideCapability, ratioCapable, bodyDimsOf } from "../js/model.js";
-import { canonicalizeState, toJsonV1, jsonV1Text, parseJsonV1, fromJsonV1, parseNumText, fmtNum, stepNumText, CUSTOM_AUTO_KEYS, CUSTOM_PKG_TYPES, SPACING_KEYS, DEFAULT_SPACING, STYLE_DEFAULTS, LINK_SPACING_KEYS, legacyDefaultOrder, svgViewBoxSize, FONT_KEYS, VIEW_VALUES, META_KEYS, PIN_NUM_STYLES, RIGHT_ORDERS, SIDE_DIR_KEYS, JSON_TOP_KEYS, JSON_DISPLAY_KEYS, JSON_STYLE_KEYS, JSON_PKG_CUSTOM_KEYS, JSON_HEADER_KEYS, JSON_IMAGE_KEYS, JSON_SET_KEYS, JSON_PIN_KEYS, JSON_GAP_KEYS, JSON_BLOCK_KEYS, rederiveSides, epAvailable } from "../js/format.js";
+import { DEFAULT_SETS, DEFAULT_SET_COLORS, fallbackSet, blankPart, epOf, pkgById, registerPackages, allPackages, hasPackage, CP_FAMILY, CP_REFERENCE, PLACEHOLDER_PACKAGE, LEAD_COLORS, PKG_COLORS, MARKING_COLORS, activePins, pinHasContent } from "../js/data.js";
+import { chartSides, chartBands, physicalBands, rotateSides, rotateSideKeys, twoBandSides, takeByNumber, SIDE_KEYS, defaultRightOrder, effectiveRightOrder, lineHeightPt, pairPitchPt, gapKFor, pitchMmOf, orientOf, orientDefault, selSidesOf, sideCapability, ratioCapable, bodyDimsOf, solveSideSequences, turnBands } from "../js/model.js";
+import { canonicalizeState, toJsonV1, jsonV1Text, parseJsonV1, fromJsonV1, parseNumText, fmtNum, stepNumText, CUSTOM_AUTO_KEYS, CUSTOM_PKG_TYPES, SPACING_KEYS, DEFAULT_SPACING, STYLE_DEFAULTS, LINK_SPACING_KEYS, legacyDefaultOrder, svgViewBoxSize, FONT_KEYS, VIEW_VALUES, META_KEYS, PIN_NUM_STYLES, RIGHT_ORDERS, SIDE_DIR_KEYS, JSON_TOP_KEYS, JSON_DISPLAY_KEYS, JSON_STYLE_KEYS, JSON_PKG_CUSTOM_KEYS, JSON_HEADER_KEYS, JSON_IMAGE_KEYS, JSON_SET_KEYS, JSON_PIN_KEYS, JSON_BLOCK_KEYS, rederiveSides, epAvailable } from "../js/format.js";
 
 /* The retired built-in EXAMPLE state, kept as a local fixture (the
    editor no longer ships it — first load lands on the LM358 library
@@ -37,6 +37,21 @@ const GENERIC_EXAMPLE = {
 // Library parts are standalone JSON (the submission format); tests
 // load the same committed index + files the site loads, so a broken
 // submission fails here.
+// Package registry (Function 7 P2): tests register every package
+// from disk — packages/index.json + packages/<id>.json — so the
+// suite runs with the package FILES as the source of truth, the
+// synchronous disk-backed counterpart of the app's lazy fetch.
+const PKG_INDEX = JSON.parse(fs.readFileSync(new URL("../packages/index.json", import.meta.url), "utf8"));
+{
+  const filesById = {};
+  for (const e of PKG_INDEX)
+    filesById[e.id] = JSON.parse(fs.readFileSync(new URL("../" + e.url, import.meta.url), "utf8"));
+  registerPackages(PKG_INDEX, filesById);
+}
+// The catalogue list the suites assert against (P7: the in-code
+// PACKAGES table is deleted; the registered packages, in index
+// order, are the same list).
+const PACKAGES = allPackages();
 const LIBRARY_INDEX = JSON.parse(fs.readFileSync(new URL("../library/index.json", import.meta.url), "utf8"));
 const CATALOGUE = LIBRARY_INDEX.map(c =>
   parseJsonV1(fs.readFileSync(new URL("../" + c.url, import.meta.url), "utf8")));
@@ -69,7 +84,7 @@ const blocks = s => s.pins.flatMap(p => p.rows.flat());
 const canonEq = (a, b, msg) =>
   assert.equal(JSON.stringify(canonicalizeState(a)), JSON.stringify(canonicalizeState(b)), msg);
 
-export { assert, fs, PACKAGES, DEFAULT_SETS, DEFAULT_SET_COLORS, fallbackSet, blankPart, epOf, pkgById, CP_FAMILY, CP_REFERENCE, LEAD_COLORS, PKG_COLORS, MARKING_COLORS, activePins, pinHasContent, chartSides, chartBands, physicalBands, rotateSides, rotateSideKeys, twoBandSides, takeByNumber, SIDE_KEYS, effGap, gapMM, defaultRightOrder, effectiveRightOrder, lineHeightPt, pairPitchPt, gapKFor, pitchMmOf, orientOf, orientDefault, selSidesOf, sideCapability, ratioCapable, bodyDimsOf, rederiveSides, canonicalizeState, toJsonV1, jsonV1Text, parseJsonV1, fromJsonV1, parseNumText, fmtNum, stepNumText, CUSTOM_AUTO_KEYS, CUSTOM_PKG_TYPES, SPACING_KEYS, DEFAULT_SPACING, STYLE_DEFAULTS, LINK_SPACING_KEYS, legacyDefaultOrder, svgViewBoxSize, FONT_KEYS, VIEW_VALUES, META_KEYS, PIN_NUM_STYLES, RIGHT_ORDERS, SIDE_DIR_KEYS, JSON_TOP_KEYS, JSON_DISPLAY_KEYS, JSON_STYLE_KEYS, JSON_PKG_CUSTOM_KEYS, JSON_HEADER_KEYS, JSON_IMAGE_KEYS, JSON_SET_KEYS, JSON_PIN_KEYS, JSON_GAP_KEYS, JSON_BLOCK_KEYS, epAvailable, renderSVG, renderPackagePreview, footprintBox, pkgOf, editorSides, editorBands, esc, collectEntries, slug, pack, unpack, encodeState, decodeState, THEMES, themeSetColor, contrast, brandGroup, brandStackedGroup, brandStackW, brandStackH, BRAND_PINOUT_EM, BRAND_ATLAS_EM, GENERIC_EXAMPLE, LIBRARY_INDEX, CATALOGUE, byPart, EDITOR_FILES, editorSource, test, blocks, canonEq };
+export { assert, fs, PACKAGES, PLACEHOLDER_PACKAGE, PKG_INDEX, allPackages, hasPackage, DEFAULT_SETS, DEFAULT_SET_COLORS, fallbackSet, blankPart, epOf, pkgById, CP_FAMILY, CP_REFERENCE, LEAD_COLORS, PKG_COLORS, MARKING_COLORS, activePins, pinHasContent, chartSides, chartBands, physicalBands, rotateSides, rotateSideKeys, twoBandSides, takeByNumber, SIDE_KEYS, defaultRightOrder, effectiveRightOrder, lineHeightPt, pairPitchPt, gapKFor, pitchMmOf, orientOf, orientDefault, selSidesOf, sideCapability, ratioCapable, bodyDimsOf, solveSideSequences, turnBands, rederiveSides, canonicalizeState, toJsonV1, jsonV1Text, parseJsonV1, fromJsonV1, parseNumText, fmtNum, stepNumText, CUSTOM_AUTO_KEYS, CUSTOM_PKG_TYPES, SPACING_KEYS, DEFAULT_SPACING, STYLE_DEFAULTS, LINK_SPACING_KEYS, legacyDefaultOrder, svgViewBoxSize, FONT_KEYS, VIEW_VALUES, META_KEYS, PIN_NUM_STYLES, RIGHT_ORDERS, SIDE_DIR_KEYS, JSON_TOP_KEYS, JSON_DISPLAY_KEYS, JSON_STYLE_KEYS, JSON_PKG_CUSTOM_KEYS, JSON_HEADER_KEYS, JSON_IMAGE_KEYS, JSON_SET_KEYS, JSON_PIN_KEYS, JSON_BLOCK_KEYS, epAvailable, renderSVG, renderPackagePreview, footprintBox, pkgOf, editorSides, editorBands, esc, collectEntries, slug, pack, unpack, encodeState, decodeState, THEMES, themeSetColor, contrast, brandGroup, brandStackedGroup, brandStackW, brandStackH, BRAND_PINOUT_EM, BRAND_ATLAS_EM, GENERIC_EXAMPLE, LIBRARY_INDEX, CATALOGUE, byPart, EDITOR_FILES, editorSource, test, blocks, canonEq };
 export function report() {
   console.log(`\n${passed} passed, ${failed} failed`);
   process.exit(failed ? 1 : 0);

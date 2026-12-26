@@ -1,0 +1,47 @@
+{
+ "id": "WSON-8",
+ "ep": "inherent",
+ "type": "DFN",
+ "silkRot": 90,
+ "aliases": [],
+ "pins": 8,
+ "sides": {
+  "A": [
+   {
+    "offset": 0.25
+   },
+   1,
+   2,
+   {
+    "offset": 0.25
+   },
+   0,
+   {
+    "offset": 0.25
+   },
+   3,
+   4,
+   {
+    "offset": 0.25
+   }
+  ],
+  "B": [],
+  "C": [
+   {
+    "offset": 0.25
+   },
+   8,
+   7,
+   6,
+   5,
+   {
+    "offset": 0.25
+   }
+  ],
+  "D": []
+ },
+ "body": "2.0 × 2.0 mm",
+ "span": "2.0 mm",
+ "pitch": "0.5 mm",
+ "lead": "0.25 mm"
+}

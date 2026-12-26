@@ -20,6 +20,7 @@
     "pitch": 2.54,
     "lead": 0.64,
     "type": "HDR",
+    "silkRot": 90,
     "header": {
       "rows": 1,
       "positions": 16,

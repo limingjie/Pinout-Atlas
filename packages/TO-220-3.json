@@ -1,0 +1,34 @@
+{
+ "id": "TO-220-3",
+ "tabW": 7.9,
+ "tabL": 6,
+ "tabHole": 3.7,
+ "tabHoleQ": 2.79,
+ "tabSide": "C",
+ "type": "TO",
+ "silkRot": 90,
+ "aliases": [
+  "TO-220"
+ ],
+ "pins": 3,
+ "sides": {
+  "A": [
+   {
+    "offset": 2.56
+   },
+   1,
+   2,
+   3,
+   {
+    "offset": 2.56
+   }
+  ],
+  "B": [],
+  "C": [],
+  "D": []
+ },
+ "body": "15.0 × 10.2 mm",
+ "span": "28.8 mm",
+ "pitch": "2.54 mm",
+ "lead": "0.8 mm"
+}

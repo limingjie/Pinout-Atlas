@@ -1276,6 +1276,16 @@ html[data-theme="dark"] #tip{background:#0d1117;border:1px solid #30363d}
 .gapCard .gapTools button{width:28px;height:28px;min-width:28px;padding:0;border:none;background:transparent;color:var(--ink);border-radius:6px;display:inline-grid;place-items:center;font-size:16px;line-height:1;cursor:pointer}
 .gapCard .gapTools button:hover{background:var(--hover)}
 .gapCard .gapWarn{color:#b26a00;margin-left:8px}
+/* Sequence offset cards + end-append row (Function 7 P5):
+   an offset card is a gap card whose datum is a sequence
+   element; read-only ones (catalogue by-sides, Q9) dim their
+   fields. The append row is a quiet full-width button row. */
+.seqReadonly .gapSeg{opacity:.55}
+.seqAppendCard{align-items:center;height:35px;box-sizing:border-box}
+.seqAppendBtn{border:1px dashed var(--border,#c8d2dc);background:transparent;
+  color:var(--muted);border-radius:6px;font-size:12px;padding:4px 10px;
+  cursor:pointer;margin-left:43px}
+.seqAppendBtn:hover{background:var(--hover);color:var(--ink)}
 /* "Gap" label in the pin-number column (Mingjie 2026-12-23):
    the box mirrors .pinNum's metrics — the 34px number pill,
    its 8px right padding and the 1px divider make a 43px
