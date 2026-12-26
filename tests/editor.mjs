@@ -577,6 +577,7 @@ await test("bundle: Image package type + built-in gaps surface in the editor", (
   const js = editorSource();
   const html = fs.readFileSync(new URL("../index.html", import.meta.url), "utf8");
   const rend = fs.readFileSync(new URL("../js/render.js", import.meta.url), "utf8");
+  const model = fs.readFileSync(new URL("../js/model.js", import.meta.url), "utf8");
   const data = fs.readFileSync(new URL("../js/data.js", import.meta.url), "utf8");
   // (A) Image is a package branch whose only variant is Custom
   // (taxonomy layer 2026-12-23: engineType() reports "Image" for
@@ -587,7 +588,8 @@ await test("bundle: Image package type + built-in gaps surface in the editor", (
     data.includes("IMG:{bodyW:12.7,bodyL:20.32,span:12.7"), "Image type plumbing (branch, variants, maps, IMG defaults)");
   assert(rend.includes('const isImg = state.pkg === "Custom" && state.pkgCustom?.type === "IMG"') &&
     rend.includes("const imgK = isImg ? (LINE_H + 16) / Math.max(state.pkgCustom.pitch") &&
-    rend.includes("let pkgW = isImg ? (imgOdd ? state.pkgCustom.bodyL : state.pkgCustom.bodyW) * imgK") &&
+    model.includes("let pkgW = isImg ? (imgOdd ? imgBodyL : imgBodyW) * imgK") &&
+    rend.includes("solveBodyBase({ W, isImg, imgOdd,") &&
     rend.includes("const imgAreaH = isImg") &&
     rend.includes("imageEl(img, pkgX, pkgTop, pkgW, areaH, true)") &&
     rend.includes("rotate(${90 * ORIENT.k}") &&

@@ -3,6 +3,7 @@
 // Moved out of data.js (repo-structure Phase 2); data.js keeps
 // the catalogue, sets, colours and package helpers.
 import { activePins, epPinOf } from "./data.js";
+import { brandWidth } from "./brand.js";
 
 // ---- Unified side model (2026-12-22 gap bundle) ----
 // Every 2-sided package resolves to the same shape: each side is a
@@ -542,6 +543,631 @@ export function rotateSides(P, k) {
             bottom: revList(out.right), left: out.bottom };
   return out;
 }
+// ---- Text metrics, marking, brand (Stage 3) ----
+// Title / subtitle / spec metrics: font sizes and the
+// descender allowance, from the state's strings and style.
+// All width math is the historic length x factor estimates
+// (.52 title/subtitle, .30 spec cap width, .60 spec ink) —
+// there is no real text measurement anywhere in the app,
+// and substituting any would change output bytes. `redact`
+// and `serifTitle` are theme verdicts the caller passes in.
+export function solveTextMetrics(state, { ts = 1, subtitleGap = 0,
+    redact = false, serifTitle = false } = {}) {
+  const titleFs = Math.round(Math.min(state.style?.titleFs || 100,
+    1500 / Math.max(1, String(state.part).length) / .52) * ts);
+  const subtitle = redact ? "" : String(state.subtitle || "").trim();
+  const subtitleFs = subtitle ? Math.round(Math.min(state.style?.subtitleFs || 42,
+    1500 / Math.max(1, subtitle.length) / .52) * ts) : 0;
+  const titleDescends = /[gjpqy\/()[\]{}]/.test(String(state.part || "")) ||
+    (serifTitle && /[QJ34579]/.test(String(state.part || "")));
+  const subtitleExtra = subtitle
+    ? (titleDescends ? titleFs * 0.22 : 0) + subtitleGap + subtitleFs * 0.72
+    : 0;
+  const specLines = state.style?.showSpec === false ? []
+    : redact ? ["SPECIFICATION WITHHELD PENDING CLEARANCE"]
+    : String(state.spec || "").split("\n").filter(s => s.trim());
+  const specFs = Math.round(Math.min(state.style?.specFs || 36,
+    1500 / Math.max(1, ...specLines.map(s => s.length), 1) / .30) * ts);
+  const specLineH = Math.max(52, Math.ceil(specFs * 1.35));
+  const specTotalW = Math.max(0, ...specLines.map(s => s.length)) * specFs * 0.60;
+  return { titleFs, subtitle, subtitleFs, titleDescends, subtitleExtra,
+           specLines, specFs, specLineH, specTotalW };
+}
+// Marking (silk) set + size: the lines (part name under
+// Redacted; marking lines + the logo line otherwise) and the
+// fitted size over the body extents.
+export function solveSilkMetrics(state, { pkgW, bodyH, redact = false }) {
+  const lines = redact ? [state.part]
+    : [...(state.marking || []), ...(state.logo ? [state.logo] : [])].filter(Boolean);
+  const rot = state.style?.silkRot ?? 90; // default 90° CW
+  const vertical = rot % 180 !== 0;
+  const fs = Math.max(16, Math.min(state.style?.silkFs || 54,
+    ((vertical ? bodyH : pkgW) - 24) / Math.max(1, ...lines.map(s => s.length)) / 0.58,
+    ((vertical ? pkgW : bodyH) - 40) / Math.max(1, lines.length) / 1.25));
+  return { lines, rot, vertical, fs };
+}
+// Marking placement — TWO divergent branches, kept divergent
+// on purpose (do NOT unify): the normal branch turns the
+// marking with the part (silkRot + 90k, diamond -45) about
+// the body centre (chart centre + the tab body shift); the
+// Image-area branch rotates by the raw silkRot about the
+// area centre. Line baselines step fs x 1.25 about the centre.
+export function solveSilkPlacement(metrics, mode, ctx) {
+  const { lines, rot, fs } = metrics;
+  const ys = lines.map((m, i) =>
+    ctx.cy + (i - (lines.length - 1) / 2) * fs * 1.25 + fs * .36);
+  if (mode === "area")
+    return { ang: rot, cx: ctx.cx, cy: ctx.cy, ys };
+  const ang = ((rot + 90 * ctx.k - (ctx.quadDiamond ? 45 : 0)) % 360 + 360) % 360;
+  return { ang, cx: ctx.cx, cy: ctx.cy, ys };
+}
+
+// Chart brand, phase 1 (reserve): the brand's floor size is
+// a content width — the wordmark shrinks to the width beside
+// the title but never below fs 12, so the content must always
+// hold title + the 48 gap + the floor-size brand. The flush
+// (one-sided) form seats the brand's bound on the crop edge;
+// which flush formula applies depends on the title alignment
+// and which side is empty. Ordering is load-bearing: this
+// reserve feeds the frame's contentHalf BEFORE the frame is
+// solved; placement (phase 2) runs after the crop exists.
+export function solveBrandReserve({ align, titleWF, pkgW, sideMargin,
+    oneSide }) {
+  const brandHalf = align === "left"
+    ? (titleWF + 48 + brandWidth(12)) / 2
+    : titleWF / 2 + 48 + brandWidth(12);
+  let brandHalfFlush = 0;
+  if (oneSide) {
+    const bw12 = brandWidth(12);
+    if (align === "left") {
+      if (!oneSide.emptyLeft) // empty side is right
+        brandHalfFlush = titleWF + pkgW / 2 - sideMargin + 72 + bw12;
+    } else if (oneSide.emptyLeft) // empty side is left
+      brandHalfFlush = titleWF + 144 + 2 * bw12 - pkgW / 2 - 2 * sideMargin;
+    else // empty side is right
+      brandHalfFlush = titleWF + 96 + 2 * bw12 - pkgW / 2;
+  }
+  return { brandHalf, brandHalfFlush };
+}
+// Chart brand, phase 2 (placement): bounds keep the wordmark
+// inside the crop/banner frame and follow the content edge;
+// the size shrinks to the available width beside the title,
+// floored at 12; cap-top aligned with the title (the caller
+// computes base from titleY).
+export function solveBrandPlacement({ leftTitle, contentX, contentW,
+    cropLeft, cropRight, titleW, titleCx, titleFs }) {
+  const boundL = Math.max(contentX, cropLeft + 24);
+  const boundR = Math.min(contentX + contentW, cropRight - 24);
+  const avail = leftTitle
+    ? boundR - (contentX + titleW + 48)
+    : (titleCx - titleW / 2 - 48) - boundL;
+  const fs = Math.max(12, Math.min(titleFs * 0.42, avail / brandWidth(1)));
+  const x = leftTitle ? boundR - brandWidth(fs) : boundL;
+  return { boundL, boundR, avail, fs, x };
+}
+
+// ---- Chart body rect (Stage 3) ----
+// The body rect's mutation chain (base size, flat transpose,
+// tab shrink, Keep-Ratio centres, quad width) is order-
+// sensitive: byte-identity depends on the mutations applying
+// in the historic order. The solvers below are therefore
+// pure snapshot-in / snapshot-out steps — each takes the
+// current rect and returns the stepped rect (plus the layout
+// shift the step carries, where it has one); the renderer
+// applies the steps at the historic sites, in the historic
+// order, and applies each returned shift to its layout
+// accumulators exactly where the inline code did.
+// The classic width formula, shared by the unrotated pose
+// (on the stack length) and the turned pose (on flatLen):
+// each package class's own clamp — a header's [120, 260],
+// every other flat part's [150, 300].
+export function bodyWidthFor(len, bw, bl, hdr) {
+  return hdr
+    ? Math.max(120, Math.min(260, len * (bw / Math.max(bl, .1))))
+    : Math.max(150, Math.min(300, len * (bw / Math.max(bl, .1))));
+}
+// Base size: the even-rounded width (QFN seed, header/flat
+// width formula, flat-transpose mm width, Image area width),
+// centred on the canvas; at a flat odd turn the transposed
+// bottom from the true/ratio/stack cross axis. Returns
+// pkgBot only for the flatOdd case (null otherwise).
+export function solveBodyBase(o) {
+  const { W, isImg, imgOdd, imgBodyW, imgBodyL, imgK, isQFN, qfnSd,
+          hdr, bw, bl, stackH, flatOdd, useRatio, flatLen,
+          lineH, pitchMm, pkgTop, gapK } = o;
+  let pkgW = isImg ? (imgOdd ? imgBodyL : imgBodyW) * imgK
+    : 2 * Math.round((isQFN ? Math.max(420, qfnSd * 95)
+    : hdr ? bodyWidthFor(stackH, bw, bl, hdr)
+    : flatOdd ? bl * ((lineH + 16) / pitchMm)
+    : bodyWidthFor(stackH, bw, bl, hdr)) / 2);
+  // NOT through the even-rounding above: the classic body
+  // length is an unrounded stack sum (fractional gap offsets
+  // included), and the turned pose must reproduce it exactly.
+  // Keep Ratio: the turned pose is the classic TRUE body
+  // turned — long axis L x k along the chart's x.
+  if (flatOdd && useRatio) pkgW = bl * gapK;
+  else if (flatOdd && flatLen > 0) pkgW = flatLen - 16;
+  const pkgX = W / 2 - pkgW / 2;
+  const pkgBot = flatOdd ? pkgTop + (useRatio ? bw * gapK
+    : flatLen > 0
+    ? 2 * Math.round(bodyWidthFor(flatLen - 16, bw, bl, hdr) / 2)
+    : bw * ((lineH + 16) / pitchMm)) : null;
+  return { pkgW, pkgX, pkgBot };
+}
+// Diamond geometry (rotation fix D4): the diamond is the
+// part's TRUE L x W rectangle turned 45°. The scale anchors
+// the longer stored edge to pkgW/sqrt(2); for a square body
+// the corners are exactly the axis points (half-extent
+// pkgW/2). Corners come in the pad-walk order padPoint
+// interpolates (left edge start, bottom, right, top).
+export function solveDiamondHalfH(bw, bl, pkgW) {
+  return bw === bl ? pkgW / 2
+    : pkgW * (bw + bl) / (4 * Math.max(bw, bl));
+}
+export function diaCornersAt(pkgW, bw, bl, cx, cy) {
+  if (bw === bl)
+    return [[cx - pkgW / 2, cy], [cx, cy + pkgW / 2],
+            [cx + pkgW / 2, cy], [cx, cy - pkgW / 2]];
+  const mx = Math.max(bw, bl);
+  const hw = pkgW * bw / (2 * Math.SQRT2 * mx);
+  const hl = pkgW * bl / (2 * Math.SQRT2 * mx);
+  const a = (hw + hl) / Math.SQRT2, b = (hw - hl) / Math.SQRT2;
+  return [[cx - a, cy + b], [cx - b, cy + a],
+          [cx + a, cy - b], [cx + b, cy - a]];
+}
+export function diaPolyAt(pkgW, bw, bl, cx, cy) {
+  const V = diaCornersAt(pkgW, bw, bl, cx, cy);
+  return `${V[3][0]},${V[3][1]} ${V[2][0]},${V[2][1]} ${V[1][0]},${V[1][1]} ${V[0][0]},${V[0][1]}`;
+}
+// The Rule-1 EP line's top anchor: the body bottom the line
+// must TOUCH. Non-diamond: bodyBot(). Diamond: the drawn
+// polygon's lower boundary at the EP's x (W/2) — the bottom
+// vertex for a square body.
+export function solveEPAnchorY({ quadDiamond, bodyBotY, W, pkgTop, pkgBot, bw, bl, pkgW }) {
+  if (!quadDiamond) return bodyBotY;
+  const cx = W / 2, V = diaCornersAt(pkgW, bw, bl, cx, (pkgTop + pkgBot) / 2);
+  let y = -Infinity;
+  for (const [a, b] of [[V[0], V[1]], [V[1], V[2]]]) {
+    if (cx < Math.min(a[0], b[0]) - 1e-9 ||
+        cx > Math.max(a[0], b[0]) + 1e-9) continue;
+    const t = b[0] === a[0] ? 0 : (cx - a[0]) / (b[0] - a[0]);
+    y = Math.max(y, a[1] + (b[1] - a[1]) * t);
+  }
+  return y;
+}
+// The tab-body shrink (THE BODY RULE): the black body is the
+// catalogue length MINUS the tab length on the package's
+// declared tab edge, and the plate drawing fills exactly the
+// strip the body gave up. Snapshot in/out; returns the rect
+// unchanged when the rule does not apply. bodyCxShift is the
+// black-body centre offset from the chart centre (the silk
+// text recentres on the BLACK body, not the silhouette).
+export function solveTabBodyRect(rect, o) {
+  const { useRatio, isImg, quadDiamond, plate, edge, flatOdd,
+          tabL, gapK } = o;
+  if (!useRatio || isImg || quadDiamond) return rect;
+  if (!plate) return rect;
+  const tabLenU = tabL * gapK;
+  const out = { ...rect };
+  if (!flatOdd) {
+    const side = edge === "right" ? "R" : edge === "left" ? "L" : null;
+    if (!side) return rect;
+    if (side === "L") out.pkgX += tabLenU;
+    out.pkgW -= tabLenU;
+    out.bodyCxShift = (side === "R" ? -tabLenU : tabLenU) / 2;
+  } else {
+    const side = edge === "top" ? "T" : edge === "bottom" ? "B" : null;
+    if (!side) return rect;
+    if (side === "T") out.pkgTop += tabLenU; else out.pkgBot -= tabLenU;
+  }
+  return out;
+}
+// Keep-Ratio centre step: dy > 0 grows the chart about the
+// stack centre (the caller shifts its layout accumulators by
+// dy and the rect's bottom by 2dy, top unchanged); dy < 0
+// shrinks the body inside the stack box (top -= dy, bottom
+// += dy, no layout shift). The diamond containment grow is
+// the same shape with its own amount.
+export const solveRatioCentreDy = (trueH, height) => (trueH - height) / 2;
+export const solveDiamondGrow = (gapK, bw, bl, height) =>
+  Math.max(0, gapK * (bw + bl) / (2 * Math.SQRT2) - height / 2);
+// A body width resize (quad A2 / flat half-turn): the body
+// stays centred — pkgX shifts by half the change and the
+// band anchors follow (the caller re-solves them).
+export function solveBodyResize(pkgW, need) {
+  return need !== pkgW ? { pkgW: need, dx: (need - pkgW) / 2 } : null;
+}
+
+// ---- Chart frame + footer (Stage 3) ----
+// The frame cascade is sequential: each widening shift is
+// computed from the canvas the previous shifts produced. The
+// solver simulates the whole cascade on its own copies and
+// returns the final frame values PLUS the ordered shift list
+// — the renderer applies each shift to its live anchors at
+// the historic sites, in the historic order (collapse,
+// widen-to-margin, T/B widen), so every intermediate read in
+// the renderer sees exactly the historic geometry. All width
+// math is the historic length x factor estimates; all
+// rounding stays at the historic sites.
+export function solveChartFrame(o) {
+  const { sideMargin, themeId, titleFs, subtitleFs, partLen,
+    subtitleLen, specCount, specTotalW, showFoot, styleFootW,
+    pitch, maxExtent, fn0: fn0In, tbTopLen, tbBottomLen, isQFN,
+    isImg, useRatio, epSlotB, leftLen, rightLen, pkgW,
+    brandHalf, brandHalfFlush, tbEmpty, tabEdge, tabReach,
+    stubW, besideNeed, legendOrSpec, chipW } = o;
+  let W = o.W, pkgX = o.pkgX;
+  let bandEndL = o.bandEndL, badge0 = o.badge0, fn0 = fn0In;
+  const titleHalf = Math.max(partLen * titleFs * 0.30,
+    subtitleLen * subtitleFs * 0.30);
+  const specContentNeed = specCount
+    ? (showFoot ? (styleFootW ? specTotalW + styleFootW + 40
+                               : (specTotalW + 40) * 6 / 5)
+                : specTotalW) / 2 : 0;
+  const pinoutHalf = W / 2 - (fn0 - (maxExtent - 1) * pitch - 7);
+  // Edge-anchored T/B bands' reach from the chart centre (see
+  // the solver-era comment in git history: a long fanned band
+  // must widen the content itself; the symmetric widening
+  // branch cannot supply it). Centred (QFN) bands keep 0 here.
+  let tbReachHalf = 0;
+  if ((tbTopLen != null || tbBottomLen != null) && !isQFN) {
+    if (tbTopLen != null)
+      tbReachHalf = Math.max(tbReachHalf, tbTopLen - pkgW / 2);
+    if (tbBottomLen != null)
+      tbReachHalf = Math.max(tbReachHalf,
+        tbBottomLen - epSlotB - pkgW / 2, pkgW / 2 + epSlotB);
+  }
+  const hasTB = tbTopLen != null || tbBottomLen != null;
+  const pinoutHalfH = (hasTB && leftLen === 0 && rightLen === 0)
+    ? tbReachHalf : pinoutHalf;
+  const contentHalf = Math.max(pinoutHalfH, titleHalf,
+    specContentNeed, tbReachHalf, brandHalf, brandHalfFlush);
+  const shifts = { collapse: null, widen: 0, tb: [null, null] };
+  // Shift 1 — one-sided collapse: translate the assembly
+  // toward the empty side by half the extent difference. The
+  // content half-extent is NOT shrunk (the crop cuts the
+  // empty side; shrinking pulled the populated band's blocks
+  // past the content edge).
+  if (tbEmpty && !isQFN && (leftLen === 0) !== (rightLen === 0)) {
+    const emptyLeft = leftLen === 0;
+    const extentFull = pinoutHalf;
+    const emptyReach = (emptyLeft && tabEdge === "left") ||
+      (!emptyLeft && tabEdge === "right") ? tabReach : stubW;
+    const extentEmpty = emptyLeft
+      ? W / 2 - pkgX + emptyReach : pkgX + pkgW + emptyReach - W / 2;
+    const shX = (extentFull - extentEmpty) / 2 * (emptyLeft ? -1 : 1);
+    shifts.collapse = shX;
+    W += 2 * shX; pkgX += shX; bandEndL += shX; badge0 += shX; fn0 += shX;
+  }
+  // Width independent of footW (pinout/title/spec only): the
+  // Package Size slider max derives from this.
+  const baseContentW = Math.round(2 * Math.max(pinoutHalf, titleHalf,
+    specCount ? specTotalW / 2 : 0));
+  const contentX0 = Math.round(W / 2 - contentHalf);
+  let contentX = contentX0;
+  // Shift 2 — widen-to-margin: many columns widen the canvas,
+  // margins kept.
+  if (contentX < sideMargin + 8) {
+    const shift = sideMargin + 8 - contentX;
+    shifts.widen = shift;
+    W += shift * 2; pkgX += shift; bandEndL += shift;
+    badge0 += shift; fn0 += shift; contentX += shift;
+  }
+  // Shift 3 — T/B bands longer than the content widen the
+  // canvas symmetrically, top band first, then bottom.
+  if (hasTB) {
+    const bands = [[tbTopLen, false], [tbBottomLen, true]];
+    for (let i = 0; i < 2; i++) {
+      const [len, isBottom] = bands[i];
+      if (len == null) continue;
+      const over = isImg || !isQFN
+        ? (useRatio ? pkgX + (pkgW + len) / 2
+                     : pkgX - (isBottom ? epSlotB : 0) + len) - (W - contentX)
+        : len / 2 - (W / 2 - contentX);
+      if (over > 0) {
+        const shift = Math.ceil(over);
+        shifts.tb[i] = shift;
+        W += shift * 2; pkgX += shift; bandEndL += shift;
+        badge0 += shift; fn0 += shift; contentX += shift;
+      }
+    }
+  }
+  const contentW = W - contentX * 2;
+  const pageLeftExtra = themeId === "notebook"
+    ? Math.max(0, 250 - sideMargin) : 0;
+  let cropLeft = contentX - sideMargin - pageLeftExtra;
+  let cropRight = W - (contentX - sideMargin);
+  // One-sided body alignment: the crop edge on the empty side
+  // is the BODY's edge (tab silhouette included), the title
+  // re-centres on the crop. Notebook keeps its page crop.
+  const oneSide = (leftLen === 0) !== (rightLen === 0)
+    ? { emptyLeft: leftLen === 0 } : null;
+  let cropFlush = false, titleCx = W / 2;
+  if (oneSide && themeId !== "notebook") {
+    cropFlush = true;
+    if (oneSide.emptyLeft) cropLeft = pkgX -
+      (tabEdge === "left" ? tabReach : 0) - sideMargin;
+    else cropRight = pkgX + pkgW +
+      (tabEdge === "right" ? tabReach : 0) + sideMargin;
+    if (hasTB) {
+      const bands = [[tbTopLen, false], [tbBottomLen, true]];
+      for (const [len, isBottom] of bands) {
+        if (len == null) continue;
+        const oxB = isQFN ? Math.round(W / 2 - len / 2)
+          : useRatio ? pkgX + (pkgW - len) / 2
+          : pkgX - (isBottom ? epSlotB : 0);
+        if (oneSide.emptyLeft)
+          cropLeft = Math.min(cropLeft, oxB - sideMargin);
+        else cropRight = Math.max(cropRight, oxB + len + sideMargin);
+      }
+    }
+    titleCx = (cropLeft + cropRight) / 2;
+  }
+  // Composed-row fit (flush layouts): the footer row is a
+  // composed row of its own; when it is wider than the packed
+  // crop, the crop grows on the EMPTY side until the row fits
+  // (iterating because the auto footer width grows with the
+  // crop). Then both crop edges snap to integers, once, here.
+  if (cropFlush) {
+    if (showFoot || besideNeed) {
+      for (let i = 0; i < 6; i++) {
+        const cropW2 = cropRight - cropLeft;
+        const fw = Math.min(
+          Math.max(80, cropW2 - (legendOrSpec ? 40 + chipW : 0)),
+          Math.max(80, styleFootW || Math.round(cropW2 / 6)));
+        const need = 2 * sideMargin + (showFoot ? fw : 0) +
+          (showFoot && besideNeed ? 40 : 0) + besideNeed;
+        if (need <= cropW2) break;
+        if (oneSide.emptyLeft) cropLeft -= need - cropW2;
+        else cropRight += need - cropW2;
+      }
+    }
+    titleCx = (cropLeft + cropRight) / 2;
+    cropLeft = Math.round(cropLeft); cropRight = Math.round(cropRight);
+    titleCx = (cropLeft + cropRight) / 2;
+  }
+  return { titleHalf, specContentNeed, pinoutHalf, tbReachHalf,
+    pinoutHalfH, contentHalf, baseContentW, shifts, contentX0,
+    contentX, contentW, cropLeft, cropRight, cropFlush, titleCx,
+    oneSide };
+}
+// Footer geometry: the footprint width (auto = content width
+// / 6, user value overrides, floored at 80 and capped so the
+// beside block keeps its 40 + chip), its scale and position —
+// in a flush layout the footer spans the asymmetric crop —
+// and the legend/spec beside-area metrics the painters read.
+export function solveFooter(o) {
+  const { contentW, contentX, W, cropFlush, cropLeft, cropRight,
+    sideMargin, boxW, boxH, showFoot, footPos, styleFootW,
+    legendOrSpec, itemsCount, specCount, specFs, specLineH,
+    legendSpecGap, chipW, chipH, gap, pitch } = o;
+  const footWAuto = Math.round(contentW / 6);
+  const maxFootW = Math.max(80,
+    contentW - (legendOrSpec ? 40 + chipW : 0));
+  let footW = Math.min(maxFootW,
+    Math.max(80, styleFootW || footWAuto));
+  let footK = footW / boxW;
+  let footH = showFoot ? boxH * footK : 0;
+  let footX = footPos === "right" ? W - contentX - footW : contentX;
+  if (cropFlush) { // the footer spans the (asymmetric) crop
+    const cropW2 = cropRight - cropLeft;
+    footW = Math.min(
+      Math.max(80, cropW2 - (legendOrSpec ? 40 + chipW : 0)),
+      Math.max(80, styleFootW || Math.round(cropW2 / 6)));
+    footK = footW / boxW;
+    footH = showFoot ? boxH * footK : 0;
+    footX = footPos === "right"
+      ? cropRight - sideMargin - footW : cropLeft + sideMargin;
+  }
+  let areaL = showFoot && footPos !== "right"
+    ? contentX + footW + 40 : contentX;
+  let areaR = showFoot && footPos === "right"
+    ? W - contentX - footW - 40 : W - contentX;
+  if (cropFlush) {
+    areaL = showFoot && footPos !== "right"
+      ? footX + footW + 40 : cropLeft + sideMargin;
+    areaR = showFoot && footPos === "right"
+      ? footX - 40 : cropRight - sideMargin;
+  }
+  const areaW = Math.max(chipW, areaR - areaL);
+  const perRow = Math.max(1, Math.floor((areaW + gap) / pitch));
+  const legendRows = itemsCount ? Math.ceil(itemsCount / perRow) : 0;
+  const legendH = legendRows
+    ? legendRows * chipH + (legendRows - 1) * gap : 0;
+  const specBlockH = specCount
+    ? specFs + (specCount - 1) * specLineH : 0;
+  const legendSpecH = legendH +
+    (legendH && specBlockH ? legendSpecGap : 0) + specBlockH;
+  const footerH = Math.max(footH, legendSpecH);
+  return { footW, footK, footH, footX, areaL, areaR, areaW,
+    perRow, legendRows, legendH, specBlockH, legendSpecH, footerH };
+}
+// Band centring R2 ink extent: the pinout group's painted
+// x-extent estimated from the same anchors the painters use —
+// body (+ tab silhouette), the R1 strip (always; bands hidden
+// is paint only), the T/B bands' axis extents (+ a Pin 0
+// overlay overhang), the Pin 0 band, and an image part's
+// turned photo box. The image placement helper is injected
+// (it lives with the painters). Returns the extent and the
+// centring shift s; the renderer applies s at the R2 site
+// (W += 2s, anchors += s) when |s| >= 0.5.
+export function solveInkExtent(o, imagePlacement) {
+  const { W, pkgX, pkgW, pkgTop, imgAreaH, tabEdge, tabReach,
+    leftLen, rightLen, bandEndL, stripLen, tbTop, tbBottom,
+    isQFN, useRatio, epSlotB, gndBottom, gndCount, pitch, gap,
+    isImg, img, imgBodyW, imgBodyL, imgK, orientK,
+    cropLeft, cropRight } = o;
+  let inkL = pkgX, inkR = pkgX + pkgW;
+  if (tabEdge === "left") inkL = Math.min(inkL, pkgX - tabReach);
+  if (tabEdge === "right")
+    inkR = Math.max(inkR, pkgX + pkgW + tabReach);
+  if (leftLen) inkL = Math.min(inkL, bandEndL - stripLen);
+  if (rightLen) inkR = Math.max(inkR, W - bandEndL + stripLen);
+  for (const [lay, isB] of [[tbTop, false], [tbBottom, true]]) {
+    if (!lay) continue;
+    const oxB = isQFN ? W / 2 - lay.len / 2
+      : useRatio ? pkgX + (pkgW - lay.len) / 2
+      : pkgX - (isB ? epSlotB : 0);
+    inkL = Math.min(inkL, oxB); inkR = Math.max(inkR, oxB + lay.len);
+    if (lay.epOvTop != null && lay.epOvTop < 0)
+      inkL = Math.min(inkL, oxB + lay.epOvTop + 8);
+  }
+  if (gndBottom) {
+    const tw = gndCount * pitch - gap + 28;
+    inkL = Math.min(inkL, W / 2 - tw / 2);
+    inkR = Math.max(inkR, W / 2 + tw / 2);
+  }
+  if (isImg && img) {
+    const pfW = imgBodyW * imgK, pfH = imgBodyL * imgK;
+    const pl = imagePlacement(img, pkgX, pkgTop, pfW, pfH, true);
+    const rot = ((img.rotate || 0) % 360 + 360) % 360;
+    let x0 = pl.ex, y0 = pl.ey, x1 = pl.ex + pl.ew, y1 = pl.ey + pl.eh;
+    const bcx = pl.ex + pl.ew / 2, bcy = pl.ey + pl.eh / 2;
+    if (rot % 180 === 90) {
+      x0 = bcx - pl.eh / 2; x1 = bcx + pl.eh / 2;
+      y0 = bcy - pl.ew / 2; y1 = bcy + pl.ew / 2;
+    } else if (rot % 90 !== 0) {
+      const r = rot * Math.PI / 180,
+            c = Math.abs(Math.cos(r)), s2 = Math.abs(Math.sin(r)),
+            bw = pl.ew * c + pl.eh * s2, bh = pl.ew * s2 + pl.eh * c;
+      x0 = bcx - bw / 2; x1 = bcx + bw / 2;
+      y0 = bcy - bh / 2; y1 = bcy + bh / 2;
+    }
+    const pcx = pkgX + pfW / 2, pcy = pkgTop + pfH / 2;
+    const ccx = pkgX + pkgW / 2, ccy = pkgTop + imgAreaH / 2,
+          k = orientK % 4;
+    const turn = (x, y) => { const dx = x - pcx, dy = y - pcy;
+      return k === 1 ? [ccx - dy, ccy + dx]
+           : k === 2 ? [ccx - dx, ccy - dy]
+           : k === 3 ? [ccx + dy, ccy - dx] : [x, y]; };
+    const xs = [[x0, y0], [x1, y0], [x0, y1], [x1, y1]]
+      .map(([x, y]) => turn(x, y)[0]);
+    inkL = Math.min(inkL, ...xs); inkR = Math.max(inkR, ...xs);
+  }
+  const s = ((cropLeft + cropRight) - (inkL + inkR)) / 2;
+  return { inkL, inkR, s };
+}
+// EP squeeze (footer-share), the explicit second footer
+// call: when the GND band row can share the footer top row
+// without overlap, the footer moves up to the band; the
+// legend/spec block is pushed below the band only if its
+// actual extent would hit it — and then the footer GROWS by
+// twice the deficit so the centred block keeps the
+// SP.footerGap clearance (Mingjie 2026-12-24). Returns the
+// (possibly unchanged) footY / legendSpecY / footerH and
+// footOffY, the footprint's centring offset in a grown footer.
+export function solveEPSqueeze(o) {
+  const { W, footerH, footH, gndCount, pitch, gap, footerGap,
+    lineH, pinoutBottom, showFoot, footX, footW, gndBandTop,
+    legendSpecH, footY, legendPos, areaL, areaR, areaW, perRow,
+    itemsCount, specCount, specTotalW } = o;
+  const gndTotalW = gndCount * pitch - gap;
+  const bandPad = 14; // bands-hidden is paint only
+  const gL = W / 2 - gndTotalW / 2 - bandPad,
+        gR = W / 2 + gndTotalW / 2 + bandPad;
+  const candY = gndBandTop + Math.max(0, footerGap - lineH);
+  const footHits = showFoot && footX < gR && footX + footW > gL &&
+    candY < pinoutBottom && candY + footH > gndBandTop;
+  let outFootY = footY, outLegendSpecY = null,
+      outFooterH = footerH, footOffY = 0;
+  if (!footHits) {
+    outFootY = candY;
+    outLegendSpecY = outFootY + (footerH - legendSpecH) / 2;
+    if (legendSpecH) {
+      const rowW = Math.min(perRow, itemsCount) * pitch - gap;
+      const legL = legendPos === "left" ? areaL
+        : legendPos === "right" ? areaR - rowW
+        : areaL + Math.max(0, (areaW - rowW) / 2);
+      const specL = legendPos === "left" ? areaL
+        : legendPos === "right" ? areaR - specTotalW
+        : (areaL + areaR) / 2 - specTotalW / 2;
+      const extL = Math.min(itemsCount ? legL : Infinity,
+        specCount ? specL : Infinity);
+      const extR = Math.max(itemsCount ? legL + rowW : -Infinity,
+        specCount ? specL + specTotalW : -Infinity);
+      if (extL < gR && extR > gL &&
+          outLegendSpecY < pinoutBottom + footerGap) {
+        const deficit = pinoutBottom + footerGap - outLegendSpecY;
+        outFooterH += 2 * deficit;
+        outLegendSpecY = outFootY + (outFooterH - legendSpecH) / 2;
+        footOffY = (outFooterH - footH) / 2;
+      }
+    }
+  }
+  return { footY: outFootY, legendSpecY: outLegendSpecY,
+    footerH: outFooterH, footOffY };
+}
+
+// T/B band entry layout (Stage 3): a turned band's entries
+// along its axis — each pin's top offset (its leading gap
+// first: gap rows x pair pitch + gap points), its lead centre,
+// and the band's length and strip extent. The EP overlay
+// entry takes NO axis advance: parked before the first
+// numbered pin (inside its leading gap when it fits, else
+// overhanging the head, top negative) — or, when a reversal
+// carried it to the band's end, after the last numbered pin.
+// A turned band's length is its SOLVED total (turnBands'
+// .total, trailing space included); an unturned band keeps
+// the accumulated length exactly. linesOf is injected (it
+// lives with the painters' state access).
+export function solveBandLayout(band, o) {
+  const { pkg, gapK, lineH, isBottom = false, epPin = null,
+    linesOf, chipW, gap, pitch, fnDist } = o;
+  const leadIdx = lines =>
+    Math.max(0, lines.findIndex(l => l.badges.length));
+  const entries = [];
+  let a = 0, epEntry = null;
+  for (const p of band) {
+    if (p.n === 0 && (p.__ep || isBottom)) {
+      epEntry = { pin: p, top: 0, lines: linesOf(p), lead: 0,
+        overlay: true };
+      entries.push(epEntry);
+      continue;
+    }
+    const g = effGap(pkg, p, gapK);
+    a += g.rows * (lineH + 16) + g.pt;
+    const lines = linesOf(p);
+    entries.push({ pin: p, top: a, lines,
+      lead: a + 8 + leadIdx(lines) * lineH + lineH / 2 });
+    a += (lineH + 16) + (lines.length - 1) * lineH;
+  }
+  if (epPin && !epEntry) {
+    // The solved EP element (bands.ep): Pin 0 is not a band
+    // member; the overlay entry is built from the element and
+    // parked at the band's head.
+    epEntry = { pin: epPin, top: 0, lines: linesOf(epPin),
+      lead: 0, overlay: true };
+    entries.unshift(epEntry);
+  }
+  if (epEntry) {
+    const epH = (lineH + 16) + (epEntry.lines.length - 1) * lineH;
+    const numbered = entries.filter(e => e !== epEntry);
+    const first = numbered[0];
+    if (entries[entries.length - 1] === epEntry && numbered.length) {
+      const last = numbered[numbered.length - 1];
+      epEntry.top = last.top + (lineH + 16) +
+        (last.lines.length - 1) * lineH;
+    } else {
+      epEntry.top = (first ? first.top : epH) - epH;
+    }
+    epEntry.lead = epEntry.top + 8 + leadIdx(epEntry.lines) *
+      lineH + lineH / 2;
+  }
+  let m = 1;
+  for (const e of entries) {
+    if (e === epEntry) continue; // the overlay adds no depth
+    for (const ln of e.lines) {
+      const cols = ln.fns.reduce((mm, f) => Math.max(mm, f.col + 1), 0);
+      const cc = ln.comment
+        ? Math.max(1, Math.ceil((chipW + gap) / pitch)) : 0;
+      m = Math.max(m, cols + cc);
+    }
+  }
+  return { entries,
+    len: band.total !== undefined ? band.total : a,
+    ext: fnDist + (m - 1) * pitch + 7 };
+}
+
 // ---- Centre-frame solver (one-path refactor, 2026-12-25) ----
 // The solver is the single geometry source for side sequences.
 // It solves every physical side ONCE in the part's own frame:
@@ -778,15 +1404,333 @@ export const DIM_INK_H = 46, DIM_LABEL_GAP = 12;
 // with them. The returned bd is the BODY rect footprintGroup
 // itself draws, in box coordinates (a drawn tab side shrinks it
 // by the tab strip), used by callers as the placement reference.
-export function footprintBox(pkg, label, turns = 0) {
+// ---- Footprint internals (Stage 3) ----
+// footprintBox and footprintGroup used to carry two copies of
+// the scale / lead-grid / tab-split arithmetic (the audit's
+// DUP flags); both now consume the one solver set below.
+// footprintScaleOf: the true-proportion scale — body parse,
+// odd-turn transposition, px-per-mm S, body pixel size, lead
+// length and the stub rule (PLCC true protrusion; 4-sided
+// same-span pad stub 6; else leadLen floored at 14).
+export function footprintScaleOf(pkg, turns = 0, S = null) {
   const _n = s => parseFloat(String(s).match(/[\d.]+/)?.[0] || 0);
-  let bodyW = _n(pkg.body), bodyL = parseFloat(String(pkg.body).match(/[\d.]+/g)?.[1] || bodyW);
-  // Rotation fix D4: at an odd quarter turn (footTurns, computed
-  // by the callers) the drawing TRANSPOSES — body W and L swap
-  // roles, dimension labels swap with them — so the footprint
-  // stays the axis-aligned physical view in the same pose as the
-  // chart. Only quad parts ever pass a nonzero turns.
-  if (turns % 2 === 1) [bodyW, bodyL] = [bodyL, bodyW];
+  const rawW = _n(pkg.body),
+        rawL = parseFloat(String(pkg.body).match(/[\d.]+/g)?.[1] || rawW);
+  const bodyW = turns % 2 === 1 ? rawL : rawW,
+        bodyL = turns % 2 === 1 ? rawW : rawL,
+        span = _n(pkg.span) || bodyW,
+        pitch = _n(pkg.pitch), leadW = _n(pkg.lead);
+  if (S == null) S = 520 / Math.max(bodyL, 1);
+  const bw = bodyL * S, bh = bodyW * S;
+  const leadLen = Math.max(0, (span - bodyW) / 2) * S;
+  const stub = pkg.type === "PLCC" ? leadLen
+    : pkg.sides === 4 && span <= bodyW + 0.01 ? 6 : Math.max(leadLen, 14);
+  const sameSpan = span <= bodyW + 0.01;
+  return { pkg, rawW, rawL, bodyW, bodyL, span, pitch, leadW,
+           S, bw, bh, leadLen, stub, sameSpan };
+}
+// The lead grid over the body: lead centres per side from the
+// centred pitch grid over maxPos (the widest leadPos span).
+// Coordinates are body-relative (body left = 0); consumers add
+// their box origin. leadXp is the per-count grid the DIP
+// shoulders ride on.
+export function footprintLeadGrid(fp, topN, botN, posT, posB, per, originX = 0) {
+  const { bw, pitch, S } = fp;
+  const maxPos = Math.max(...(posT || [topN - 1]), ...(posB || [botN - 1]));
+  // The origin folds into grid0 itself (not added per lead):
+  // the historic sites built grid0 with bx already inside,
+  // and float addition order is load-bearing at the last bit.
+  const grid0 = originX + bw / 2 - maxPos * pitch * S / 2;
+  const leadXt = k => grid0 + (posT ? posT[k] : k) * pitch * S;
+  const leadXb = k => grid0 + (posB ? posB[k]
+    : botN === 1 && topN > 1 ? .5 : k) * pitch * S;
+  const pitchX0 = leadXb(0), pitchX1 = pitchX0 + pitch * S;
+  const leadXp = k => originX + bw / 2 - ((per ?? topN) - 1) * pitch * S / 2 + k * pitch * S;
+  return { maxPos, grid0, leadXt, leadXb, leadXp, pitchX0, pitchX1,
+           lastX: leadXb(botN - 1) };
+}
+// Which footprint side carries the tab (a side whose single
+// pin IS the tab: tabW + tabL in the data), and the SMD plate
+// side (tabW + declared tabSide, no tabL). tabSideAny is the
+// DIP-inclusive classification footprintBox's stub split
+// reads; tabSide excludes DIP labels (a DIP's tabW/tabL data
+// is not a drawn tab), which is the side footprintGroup draws
+// and footprintBox's bd mirrors.
+export function footprintTabSides(fp, topN, botN, isDIP) {
+  const { pkg, S } = fp;
+  const tabSideAny = pkg.tabW && pkg.tabL && pkg.sides !== 4
+    ? (topN === 1 ? "top" : botN === 1 ? "bottom" : null) : null;
+  const tabSide = tabSideAny && !isDIP ? tabSideAny : null;
+  const tabPx = tabSide ? pkg.tabL * S : 0;
+  const tabSmdSide = !tabSide && pkg.tabSide && pkg.tabW && !pkg.tabL &&
+      pkg.sides !== 4 && !isDIP
+    ? (topN === 1 ? "top" : botN === 1 ? "bottom" : null) : null;
+  return { tabSideAny, tabSide, tabPx, tabSmdSide };
+}
+// One-sided protrusion split: a side with no pins (or the tab
+// side) gets no stub; the populated side carries the whole
+// (span - body) protrusion, floored at 14. `tabSide` is the
+// caller's classification for ITS split (footprintBox passes
+// tabSideAny, footprintGroup its DIP-excluded tabSide — the
+// two historic sites differ exactly there).
+export function footprintTabSplit(fp, topN, botN, tabSide) {
+  let stubT = fp.stub, stubB = fp.stub;
+  const zeroT = topN === 0 || tabSide === "top",
+        zeroB = botN === 0 || tabSide === "bottom";
+  if (fp.pkg.sides !== 4 && zeroT !== zeroB) {
+    const full = Math.max(0, fp.span - fp.bodyW) * fp.S;
+    stubT = zeroT ? 0 : Math.max(full, 14);
+    stubB = zeroB ? 0 : Math.max(full, 14);
+  }
+  return { stubT, stubB, zeroT, zeroB };
+}
+// Dimension-label placement solvers (moved verbatim from
+// footprintGroup): sideLabelSlide slides a rotated side label
+// along its own axis to clear the label rows it spills into;
+// solveBottomRow separates the bottom-row labels in centre
+// space inside the box clamps. Both work in estimated ink
+// space (dimTextW x DIM_INK_H); when nothing collides they
+// return dy 0 / null and the callers emit their historic
+// placement byte-identically.
+const FP_INK_HALF = DIM_INK_H / 2;
+export function sideLabelSlide(cx, cy0, label, botBandTop, topBandBot, botInk, lenInk, boxTop, boxBot) {
+  const half = dimTextW(label) / 2, colL = cx - FP_INK_HALF, colR = cx + FP_INK_HALF;
+  const hitBot = botInk.some(([l, r]) => colR > l && colL < r);
+  const hitTop = colR > lenInk[0] && colL < lenInk[1];
+  const spillB = hitBot ? (cy0 + half) - (botBandTop - DIM_LABEL_GAP) : 0;
+  const spillT = hitTop ? (topBandBot + DIM_LABEL_GAP) - (cy0 - half) : 0;
+  let dy = 0;
+  if (spillB > 0 && spillT > 0) dy = spillB <= spillT ? -spillB : spillT;
+  else if (spillB > 0) dy = -spillB;
+  else if (spillT > 0) dy = spillT;
+  dy = Math.max(dy, boxTop + 2 - (cy0 - half));
+  dy = Math.min(dy, boxBot - 2 - (cy0 + half));
+  const obstacle = hitBot && (cy0 + dy + half) > botBandTop - DIM_LABEL_GAP
+    ? [colL - DIM_LABEL_GAP, colR + DIM_LABEL_GAP] : null;
+  return { dy, obstacle };
+}
+export function solveBottomRow(items, obstacles, lo, hi) {
+  const ink = items.map(it => [it.c - it.w / 2, it.c + it.w / 2]);
+  const clear = (a, b) => a[1] + DIM_LABEL_GAP <= b[0] || b[1] + DIM_LABEL_GAP <= a[0];
+  let engaged = items.length === 2 && !clear(ink[0], ink[1]);
+  for (let i = 0; i < items.length && !engaged; i++)
+    for (const ob of obstacles)
+      if (ob && !clear(ink[i], ob)) { engaged = true; break; }
+  if (!engaged) return null;
+  const cs = items.map(it => it.c);
+  const separate = () => {
+    if (items.length !== 2) return;
+    const deficit = (cs[0] + items[0].w / 2 + DIM_LABEL_GAP) - (cs[1] - items[1].w / 2);
+    if (deficit > 0) { cs[0] -= deficit / 2; cs[1] += deficit / 2; }
+  };
+  separate();
+  for (let i = 0; i < items.length; i++) {
+    for (const ob of obstacles) {
+      if (!ob) continue;
+      const l = cs[i] - items[i].w / 2, r = cs[i] + items[i].w / 2;
+      if (r > ob[0] && l < ob[1])
+        cs[i] = cs[i] <= (ob[0] + ob[1]) / 2 ? ob[0] - items[i].w / 2 : ob[1] + items[i].w / 2;
+    }
+    cs[i] = Math.min(Math.max(cs[i], lo + items[i].w / 2), hi - items[i].w / 2);
+  }
+  separate(); // an obstacle push or clamp may have re-closed the pair
+  for (let i = 0; i < items.length; i++)
+    cs[i] = Math.min(Math.max(cs[i], lo + items[i].w / 2), hi - items[i].w / 2);
+  return cs;
+}
+// Header footprint cells: pitch cells over the body, post /
+// slot centred, sized off the smaller of head/slot and the
+// cell fractions.
+export function footprintHeaderCells(fp, bx, by) {
+  const h = fp.pkg.header;
+  const cellX = fp.bw / h.positions, stripH = fp.bh / h.rows;
+  const sz = Math.min((h.kind === "socket" ? h.slot : h.head) * fp.S,
+    cellX * .8, stripH * .8);
+  const cells = [];
+  for (let r = 0; r < h.positions; r++) for (let c = 0; c < h.rows; c++)
+    cells.push({ cx: bx + cellX * (r + .5), cy: by + stripH * (c + .5),
+                 kind: h.kind });
+  return { cellX, stripH, sz, cells };
+}
+// Header dimension placements: bottom-row candidates, the
+// width side-label slide and the solved row (see the solvers
+// above).
+export function footprintHeaderDimsOf(fp, bx, by, stub, hc) {
+  const { bw, bh, bodyW, bodyL, pitch } = fp;
+  const h = fp.pkg.header;
+  const dimY = by + bh + DIM_ARROW;
+  const p0 = bx + hc.cellX / 2, lastCx = bx + hc.cellX * (h.positions - .5);
+  const pitchLblH = pitch + " mm",
+        headLblH = (h.kind === "socket" ? h.slot : h.head) + " mm";
+  const wpH = dimTextW(pitchLblH), whH = dimTextW(headLblH);
+  const pitchC0H = Math.max(p0 + hc.cellX / 2, DIM_PAD + wpH / 2);
+  const headC0H = Math.min(lastCx, bx + bw + DIM_ARROW + DIM_TEXT + DIM_FS / 2 - dimTextW("0.64 mm") / 2);
+  const sideNeedH = DIM_ARROW + DIM_TEXT + DIM_FS / 2;
+  const wSlideH = sideLabelSlide(bx + bw + DIM_ARROW + DIM_TEXT, by + bh / 2, bodyW + " mm",
+    dimY + DIM_TEXT - FP_INK_HALF, by - DIM_ARROW - DIM_TEXT + FP_INK_HALF,
+    [[pitchC0H - wpH / 2, pitchC0H + wpH / 2], [headC0H - whH / 2, headC0H + whH / 2]],
+    [bx + bw / 2 - dimTextW(bodyL + " mm") / 2, bx + bw / 2 + dimTextW(bodyL + " mm") / 2],
+    by - (DIM_PAD + stub + sideNeedH), by + bh + (DIM_PAD + stub + sideNeedH));
+  const solvedH = solveBottomRow([{ c: pitchC0H, w: wpH }, { c: headC0H, w: whH }],
+    [wSlideH.obstacle], DIM_PAD, bx + bw + DIM_ARROW + DIM_TEXT + DIM_FS / 2);
+  return { dimY, p0, lastCx, pitchLblH, headLblH, pitchC0H, headC0H,
+           wSlideDy: wSlideH.dy, solvedH };
+}
+// DIP shoulder geometry (wide shoulder at the body, narrow
+// leg beyond the bend).
+export function footprintDipShoulder(fp, isDIP) {
+  return { shoulderW: isDIP ? Math.min(fp.pitch * .72, 1.55) * fp.S : 0,
+           shoulderLen: isDIP ? fp.stub * .55 : 0 };
+}
+// Through-hole tab geometry: the plate rect and the mounting
+// hole (a true cutout in the drawing). Null unless a tab side
+// is drawn and the package declares a hole.
+export function footprintTabHole(fp, bx, by, tabSide, tabPx) {
+  const { pkg, bw, bh, S } = fp;
+  if (!tabSide || !pkg.tabHole) return null;
+  return { tx: bx + (bw - pkg.tabW * S) / 2,
+           ty: tabSide === "top" ? by : by + bh - tabPx,
+           tw: pkg.tabW * S, tabPx,
+           r: pkg.tabHole * S / 2, cx: bx + bw / 2,
+           cy: tabSide === "top" ? by + (pkg.tabHoleQ || pkg.tabL / 2) * S
+                                 : by + bh - (pkg.tabHoleQ || pkg.tabL / 2) * S };
+}
+// The footprint lead loop as rect descriptors, one group per
+// grid index k in emission order: [SMD plate at k = 0] + top
+// lead + bottom lead + [DIP shoulders]. The tab side's single
+// pin IS the tab: no lead rect on that side; the SMD plate
+// replaces the wide stub the loop used to emit (centred on
+// the body edge, one stub long).
+export function footprintLeadRects(fp, grid, bx, by, o) {
+  const { pkg, bw, bh, S, leadW } = fp;
+  const { topN, botN, tabSide, tabSmdSide, stubT, stubB,
+          shoulderW, shoulderLen, isDIP } = o;
+  const groups = [];
+  if (pkg.sides === 4) return groups;
+  const smd = tabSmdSide ? { x: bx + (bw - pkg.tabW * S) / 2,
+    y: tabSmdSide === "top" ? by - stubT : by + bh,
+    w: pkg.tabW * S, h: tabSmdSide === "top" ? stubT : stubB } : null;
+  for (let k = 0; k < Math.max(topN, botN); k++) {
+    const tw = pkg.tabW && topN === 1 ? pkg.tabW : leadW;
+    const rects = [];
+    if (k === 0 && smd) rects.push(smd);
+    if (k < topN && tabSide !== "top" && tabSmdSide !== "top")
+      rects.push({ x: grid.leadXt(k) - tw * S / 2, y: by - stubT,
+                   w: tw * S, h: stubT });
+    if (k < botN && tabSide !== "bottom" && tabSmdSide !== "bottom")
+      rects.push({ x: grid.leadXb(k) - leadW * S / 2, y: by + bh,
+                   w: leadW * S, h: stubB });
+    if (isDIP) {
+      rects.push({ x: grid.leadXp(k) - shoulderW / 2, y: by - shoulderLen,
+                   w: shoulderW, h: shoulderLen });
+      rects.push({ x: grid.leadXp(k) - shoulderW / 2, y: by + bh,
+                   w: shoulderW, h: shoulderLen });
+    }
+    groups.push(rects);
+  }
+  return groups;
+}
+// QFN/QFP pads on all four sides, as rect descriptors in
+// emission order (top, bottom, left, right per index).
+export function footprintPads(fp, bx, by, per) {
+  const { pkg, bw, bh, S, pitch, leadW, stub } = fp;
+  const side = Math.max(1, Math.round((pkg.pins || per * 2) / 4));
+  const rects = [];
+  for (let k = 0; k < side; k++) {
+    const cx = bx + bw / 2 - (side - 1) * pitch * S / 2 + k * pitch * S;
+    const cy = by + bh / 2 - (side - 1) * pitch * S / 2 + k * pitch * S;
+    rects.push({ x: cx - leadW * S / 2, y: by - stub, w: leadW * S, h: stub });
+    rects.push({ x: cx - leadW * S / 2, y: by + bh, w: leadW * S, h: stub });
+    rects.push({ x: bx - stub, y: cy - leadW * S / 2, w: stub, h: leadW * S });
+    rects.push({ x: bx + bw, y: cy - leadW * S / 2, w: stub, h: leadW * S });
+  }
+  return rects;
+}
+// The footprint body outline: DIP notch path geometry, the
+// tab-shrunk body rect, or the plain body rect.
+export function footprintBodyOf(fp, bx, by, tabSide, tabPx, isDIP) {
+  const { bw, bh } = fp;
+  if (isDIP)
+    return { kind: "dip", nr: dipNotchRMm(fp.rawW) * fp.S, cy: by + bh / 2,
+             rect: { x: bx, y: by, w: bw, h: bh } };
+  if (tabSide)
+    return { kind: "tab", rect: { x: bx, y: tabSide === "top" ? by + tabPx : by,
+             w: bw, h: bh - tabPx } };
+  return { kind: "rect", rect: { x: bx, y: by, w: bw, h: bh } };
+}
+// Pin-1 dimple placement in the footprint: the shared rule
+// (pin1DotDiaMm), at pin 1's corner (footprint bottom-left),
+// drawn as the shaded dimple — the same physical dot as the
+// chart's.
+export function footprintPin1Dot(fp, bx, by) {
+  const dr = pin1DotDiaMm(Math.min(fp.rawW, fp.rawL)) / 2 * fp.S,
+        off = PIN1_DOT_INSET * dr;
+  return { cx: bx + off, cy: by + fp.bh - off, r: dr };
+}
+// Package-name marking in the footprint: size off the body,
+// centred on the DRAWN body rect (net of a tab strip), so a
+// tab package's name sits on the black body's centre.
+export function footprintMarking(fp, label, bx, by, tabSide, tabPx) {
+  const { bw, bh } = fp;
+  const fs = Math.min(84, (bw - 48) / Math.max(1, label.length) / .58, bh * .32);
+  const bdY = tabSide === "top" ? by + tabPx : by,
+        bdH = tabSide ? bh - tabPx : bh;
+  return { fs, x: bx + bw / 2, y: bdY + bdH / 2 + fs * .36 };
+}
+// Main-branch dimension placements: pitch / lead label
+// candidate centres, the two side-label slides and the
+// solved bottom row.
+export function footprintDimsOf(fp, grid, bx, by, o) {
+  const { pkg, bw, bh, S, pitch, leadW, span, bodyW, bodyL, stub, sameSpan } = fp;
+  const { botN, stubT, stubB } = o;
+  const pitchX0 = grid.pitchX0, pitchX1 = grid.pitchX1,
+        lastX = grid.lastX;
+  const dimY = by + bh + stubB + DIM_ARROW + 5;
+  const sideLead = pkg.sides === 4 && !sameSpan ? stub : 0;
+  const dimLineY = by + bh + stubB + DIM_ARROW;
+  const pitchCx = botN > 1 ? (pitchX0 + pitchX1) / 2 : 0;
+  const collide = botN > 1 && Math.abs(lastX - pitchCx) < 120;
+  const pitchLabel = pitch.toFixed(2).replace(/0$/, "") + " mm";
+  const labelLo = DIM_PAD,
+        labelHi = bx + bw + sideLead + DIM_ARROW + DIM_TEXT + DIM_FS / 2;
+  const leadLabel = leadW + " mm";
+  const wpL = dimTextW(pitchLabel), wlL = dimTextW(leadLabel);
+  const pitchC0 = botN > 1 ? (collide
+    ? Math.max(pitchX1 - 6, labelLo + wpL) - wpL / 2
+    : Math.max(pitchCx, labelLo + wpL / 2)) : null;
+  const leadC0 = collide
+    ? Math.min(lastX + leadW * S / 2 + 6, labelHi - wlL) + wlL / 2
+    : Math.min(lastX, labelHi - wlL / 2);
+  const sideNeedG = DIM_ARROW + DIM_TEXT + DIM_FS / 2;
+  const botBandTop = dimLineY + DIM_TEXT - FP_INK_HALF;
+  const topBandBot = by - stubT - DIM_ARROW - DIM_TEXT + FP_INK_HALF;
+  const lenInk = [bx + bw / 2 - dimTextW(bodyL + " mm") / 2,
+                  bx + bw / 2 + dimTextW(bodyL + " mm") / 2];
+  const botInk = botN > 1 ? [[pitchC0 - wpL / 2, pitchC0 + wpL / 2],
+                             [leadC0 - wlL / 2, leadC0 + wlL / 2]]
+                          : [[leadC0 - wlL / 2, leadC0 + wlL / 2]];
+  const boxTopG = by - stubT - DIM_PAD - sideNeedG,
+        boxBotG = by + bh + stubB + DIM_PAD + sideNeedG;
+  const wSlide = sideLabelSlide(bx + bw + sideLead + DIM_ARROW + DIM_TEXT,
+    by + bh / 2, bodyW + " mm", botBandTop, topBandBot, botInk, lenInk,
+    boxTopG, boxBotG);
+  const sSlide = !sameSpan ? sideLabelSlide(bx - sideLead - DIM_ARROW - DIM_TEXT,
+    (2 * by + bh + stubB - stubT) / 2, span + " mm", botBandTop, topBandBot,
+    botInk, lenInk, boxTopG, boxBotG) : { dy: 0, obstacle: null };
+  const solved = solveBottomRow(
+    botN > 1 ? [{ c: pitchC0, w: wpL }, { c: leadC0, w: wlL }]
+             : [{ c: leadC0, w: wlL }],
+    [sSlide.obstacle, wSlide.obstacle], labelLo, labelHi);
+  return { pitchX0, pitchX1, lastX, dimY, sideLead, dimLineY, pitchCx,
+           collide, pitchLabel, leadLabel, labelLo, labelHi,
+           wSlide, sSlide, solved };
+}
+export function footprintBox(pkg, label, turns = 0) {
+  // The scale (body parse + odd-turn transposition included)
+  // is footprintScaleOf's; the IMG branch below reads the
+  // transposed dims from it like every other consumer.
+  const _fpDims = footprintScaleOf(pkg, turns);
+  const bodyW = _fpDims.bodyW, bodyL = _fpDims.bodyL;
   if (pkg.img) {
     // Image area drawing: the body rectangle only (no leads, no
     // lead dimensions), Length/Width in mm (real board dimensions).
@@ -803,22 +1747,18 @@ export function footprintBox(pkg, label, turns = 0) {
              bd: { x: left, y: top, w: bw, h: bh },
              width: left + bw + right, height: top + bh + bottom };
   }
-  const span = _n(pkg.span) || bodyW, pitch = _n(pkg.pitch), leadW = _n(pkg.lead);
-  const S = 520 / Math.max(bodyL, 1), bw = bodyL * S, bh = bodyW * S;
-  const leadLen = Math.max(0, (span - bodyW) / 2) * S;
-  // PLCC (own family, Mingjie 2026-12-24: "PLCC requires a separate
-  // family"): J-leads curl under the body, so the top view shows
-  // only the true protrusion past the body edge — no QFP floor.
-  const stub = pkg.type === "PLCC" ? leadLen
-    : pkg.sides === 4 && span <= bodyW + 0.01 ? 6 : Math.max(leadLen, 14); // QFN pad stub; QFP true lead
-  const sameSpan = span <= bodyW + 0.01;
+  // Scale, lead grid and tab split are the shared solvers
+  // (footprintScaleOf / footprintLeadGrid / footprintTabSides /
+  // footprintTabSplit above) — footprintGroup consumes the
+  // same objects, so the box reserves and the drawing can no
+  // longer diverge by copy-paste.
+  const fp = footprintScaleOf(pkg, turns);
+  const { span, pitch, leadW, S, bw, bh, leadLen, stub, sameSpan } = fp;
   const per = Math.max(1, Math.ceil((pkg.pins || 8) / (pkg.sides === 4 ? 4 : 2)));
   const topN = pkg.lr ? pkg.lr[1] : per, botN = pkg.lr ? pkg.lr[0] : per;
   const posB = pkg.leadPos?.[0], posT = pkg.leadPos?.[1];
-  const maxPos = Math.max(...(posT || [topN - 1]), ...(posB || [botN - 1]));
-  const grid0 = bw / 2 - maxPos * pitch * S / 2;
-  const leadXb = k => grid0 + (posB ? posB[k] : botN === 1 && topN > 1 ? .5 : k) * pitch * S;
-  const pitchX0 = leadXb(0), pitchX1 = pitchX0 + pitch * S, lastX = leadXb(botN - 1);
+  const { leadXb, pitchX0, pitchX1, lastX } =
+    footprintLeadGrid(fp, topN, botN, posT, posB, per);
   const collide = botN > 1 && Math.abs(lastX - (pitchX0 + pitchX1) / 2) < 120;
   const pitchLabel = pitch.toFixed(2).replace(/0$/, "") + " mm";
   const leadLabel = leadW + " mm", lenLabel = bodyL + " mm";
@@ -865,16 +1805,8 @@ export function footprintBox(pkg, label, turns = 0) {
   // extent is the true one-sided total (a TO-220's tab-to-tip).
   // SOT-223's tab carries no tabL: its wide-stub path is untouched.
   // Two-sided and 4-sided packages keep stubT === stubB === stub.
-  const tabSideFB = pkg.tabW && pkg.tabL && pkg.sides !== 4
-    ? (topN === 1 ? "top" : botN === 1 ? "bottom" : null) : null;
-  let stubT = stub, stubB = stub;
-  const zeroT = topN === 0 || tabSideFB === "top",
-        zeroB = botN === 0 || tabSideFB === "bottom";
-  if (pkg.sides !== 4 && zeroT !== zeroB) {
-    const full = Math.max(0, span - bodyW) * S;
-    stubT = zeroT ? 0 : Math.max(full, 14);
-    stubB = zeroB ? 0 : Math.max(full, 14);
-  }
+  const tabSideFB = footprintTabSides(fp, topN, botN, false).tabSideAny;
+  const { stubT, stubB } = footprintTabSplit(fp, topN, botN, tabSideFB);
   const top = DIM_PAD + stubT + sideNeed, bottom = DIM_PAD + stubB + sideNeed;
   // The BODY rect footprintGroup itself draws, in box
   // coordinates — the full body rect, except a drawn tab side
@@ -887,6 +1819,129 @@ export function footprintBox(pkg, label, turns = 0) {
                h: bh - tabPxB };
   return { S, bw, bh, stub, stubT, stubB, leadLen, sameSpan, left, right, top, bottom,
            bd, width: left + bw + right, height: top + bh + bottom };
+}
+// Perimeter pad map (Stage 3): pin -> the edge it sits on (of
+// the ROTATED physical assignment) and its position t along
+// that edge's drawing walk (left: top->bottom, bottom:
+// left->right, right: bottom->top, top: right->left). Moved
+// verbatim from renderSVG; the Keep-Ratio scale is recomputed
+// LOCALLY from the style-clamped chipH (the padK rule), NOT
+// read from the render's later gapK — the two are equal by
+// construction but the local recompute is the historic site
+// and stays.
+export function solvePadMap(pkg, numbered, state, orient, useRatio) {
+  if (pkg.sides !== 4) return null;
+  const P = orient.k
+    ? turnBands(pkg, physicalBands(pkg, numbered), orient.k, state,
+                { zeroTrail: true })
+    : physicalBands(pkg, numbered);
+  const padMap = new Map();
+  const padDims = useRatio ? bodyDimsOf(pkg) : null;
+  const padChipH = Math.max(36, Math.min(80, state?.style?.chipH || 50));
+  const padK = padDims ? gapKFor(padChipH, pitchMmOf(pkg)) : 0;
+  const padPitch = padK ? lineHeightPt(padChipH) + 16 : 0;
+  for (const edge of ["left", "bottom", "right", "top"]) {
+    const list = P[edge];
+    if (padDims) {
+      const ei = { left: 0, bottom: 1, right: 2, top: 3 }[edge];
+      const edgeLen = ((ei + orient.k) % 2 === 0
+        ? padDims[1] : padDims[0]) * padK;
+      let total = 0;
+      for (const p of list) {
+        const g = effGap(pkg, p, padK);
+        total += g.rows * padPitch + g.pt + padPitch;
+      }
+      let cum = (edgeLen - total) / 2;
+      list.forEach(p => {
+        const g = effGap(pkg, p, padK);
+        cum += g.rows * padPitch + g.pt;
+        const frac = edgeLen > 0
+          ? (cum + padPitch / 2) / edgeLen : .5;
+        padMap.set(p.n, { edge, t: edge === "left" || edge === "bottom"
+          ? frac : 1 - frac });
+        cum += padPitch;
+      });
+    } else
+      list.forEach((p, i) => padMap.set(p.n, {
+        edge, t: edge === "left" || edge === "bottom"
+          ? (i + .5) / list.length : 1 - (i + .5) / list.length }));
+  }
+  return padMap;
+}
+// Interpolate a solved pad over a corner/vertex list V (the
+// pad-walk order: left edge start, bottom, right, top).
+export function padPointIn(padMap, pin, V) {
+  const e = padMap.get(pin.n);
+  if (!e) return null;
+  const ei = { left: 0, bottom: 1, right: 2, top: 3 }[e.edge];
+  const a = V[ei], b = V[(ei + 1) % 4];
+  return [a[0] + (b[0] - a[0]) * e.t, a[1] + (b[1] - a[1]) * e.t];
+}
+// The package TAB as a special element (Stage 3, on the
+// solveEPElement pattern): classification + reach + plate
+// geometry, solved in model.js; the renderer keeps only the
+// two emission forms (direct path vs rotated group) and the
+// fill selection. A package declares its tab's physical edge
+// in pkg.tabSide next to the tab geometry (tabW / tabL /
+// tabHole / tabHoleQ); the edge turns with the orientation
+// (rotateSideKeys — the same cycle rotateSides applies to
+// the pin bands), so the plate turns with the part. Two
+// constructions, told apart by the data: a through-hole tab
+// (tabL + tabHole: the body gives up a tabL strip and the
+// plate fills it, hole a true cutout) and an SMD tab (tabW
+// only: a plate one stub long on the tab edge). SOT-223
+// declares tabW but no tabSide: its numbered wide-stub pin
+// is a different, industry-numbered model and is untouched.
+export function solveTabElement(pkg, orientK) {
+  const edge = pkg.tabSide && pkg.sides !== 4
+    ? [...rotateSideKeys(new Set([pkg.tabSide]), orientK)][0] : null;
+  // A tabL plate draws with or without a hole: TO-251 /
+  // TO-262 carry a short hole-less lug (tabW + tabL, no
+  // tabHole) — the plate and the body shrink are the tabL
+  // construction; only the cutout is the hole's.
+  const plate = !!(edge && pkg.tabW && pkg.tabL);
+  return { edge, plate, hole: !!(plate && pkg.tabHole),
+           smd: !!(edge && pkg.tabW && !pkg.tabL) };
+}
+// How far the tab DRAWING reaches past the body edge on its
+// side: a through-hole plate fills the strip the body gave
+// up (tabL at the chart's mm scale — the silhouette edge is
+// the unshrunk body edge); an SMD plate stands one stub (76,
+// the shown stubW) proud of the body.
+export const tabReachOf = (tab, pkg, gapK) =>
+  tab.plate ? pkg.tabL * gapK : tab.smd ? 76 : 0;
+// Chart tab-plate geometry against the solved body rect
+// { x, w, top, bot }: through-hole plate rect + hole centre,
+// or the SMD plate rect. LR form is chart-absolute; the TB
+// form is the band-frame geometry (the caller wraps it in
+// translate(pkgX, edgeY) rotate(-90)).
+export function solveTabPlate(pkg, tab, body, gapK) {
+  if (tab.plate) {
+    const w = pkg.tabL * gapK, h = pkg.tabW * gapK,
+          r = pkg.tabHole ? pkg.tabHole * gapK / 2 : 0,
+          q = (pkg.tabHoleQ != null ? pkg.tabHoleQ : pkg.tabL / 2) * gapK;
+    if (tab.edge === "left" || tab.edge === "right") {
+      const plateX = tab.edge === "left" ? body.x - w : body.x + body.w;
+      return { kind: "lr", w, h, r, plateX,
+               holeCx: tab.edge === "left" ? plateX + q : plateX + w - q,
+               cy: (body.top + body.bot) / 2 };
+    }
+    return { kind: "tb", w, h, r,
+             edgeY: tab.edge === "top" ? body.top : body.bot,
+             x0: tab.edge === "top" ? 0 : -w,
+             holeX: (tab.edge === "top" ? 1 : -1) * (w - q),
+             y0: body.w / 2 - h / 2, cy: body.w / 2 };
+  }
+  if (tab.smd) {
+    const t = pkg.tabW * gapK, L = 76;
+    if (tab.edge === "left" || tab.edge === "right")
+      return { kind: "smd-lr", t, L,
+               x: tab.edge === "left" ? body.x - L : body.x + body.w,
+               cy: (body.top + body.bot) / 2 };
+    return { kind: "smd-tb", t, L, cx: body.x + body.w / 2,
+             y: tab.edge === "top" ? body.top - L : body.bot };
+  }
+  return null;
 }
 export function solveEPElement(pkg, state) {
   const pin = epPinOf(pkg, state);
