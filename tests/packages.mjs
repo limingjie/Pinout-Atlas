@@ -60,7 +60,12 @@ await test("library states identical to the pre-rollout states (format rollout f
   // regulator entries (78xx, 79xx, LM317, LM337, AMS1117) were
   // re-hashed from their recategorised states — INPUT/VIN pins now
   // wear Input, OUTPUT/VOUT pins wear Output, P badges dropped;
-  // every other entry is untouched.
+  // every other entry is untouched. Regenerated again, deliberately,
+  // for the ESP32-WROOM-32 RTC_GPIOx addition (Mingjie 2026-12-25,
+  // decision delegated to a datasheet check): only the WROOM-32
+  // entry was re-hashed from its new state — the 16 RTC_GPIOx blocks
+  // from ESP32-WROOM-32 Datasheet v3.8 Table 2, wearing a new RTC
+  // set; every other entry is untouched.
   const hashes = JSON.parse(fs.readFileSync(
     new URL("./fixtures/pre-rollout-state-hashes.json", import.meta.url), "utf8"));
   const stable = v => JSON.stringify(v, (k, val) =>

@@ -103,6 +103,11 @@
       "#26a69a"
     ],
     [
+      "RTC",
+      "#ffffff",
+      "#ec008c"
+    ],
+    [
       "SPI",
       "#ffffff",
       "#0d2a6b"
@@ -232,6 +237,11 @@
           "f",
           "ADC1_CH0",
           "ADC"
+        ],
+        [
+          "f",
+          "RTC_GPIO0",
+          "RTC"
         ]
       ]
     ],
@@ -262,6 +272,11 @@
           "f",
           "ADC1_CH3",
           "ADC"
+        ],
+        [
+          "f",
+          "RTC_GPIO3",
+          "RTC"
         ]
       ]
     ],
@@ -287,6 +302,11 @@
           "f",
           "ADC1_CH6",
           "ADC"
+        ],
+        [
+          "f",
+          "RTC_GPIO4",
+          "RTC"
         ]
       ]
     ],
@@ -312,6 +332,11 @@
           "f",
           "ADC1_CH7",
           "ADC"
+        ],
+        [
+          "f",
+          "RTC_GPIO5",
+          "RTC"
         ]
       ]
     ],
@@ -347,6 +372,11 @@
           "f",
           "TOUCH9",
           "Touch"
+        ],
+        [
+          "f",
+          "RTC_GPIO9",
+          "RTC"
         ]
       ]
     ],
@@ -382,6 +412,11 @@
           "f",
           "TOUCH8",
           "Touch"
+        ],
+        [
+          "f",
+          "RTC_GPIO8",
+          "RTC"
         ]
       ]
     ],
@@ -412,6 +447,11 @@
           "f",
           "ADC2_CH8",
           "ADC"
+        ],
+        [
+          "f",
+          "RTC_GPIO6",
+          "RTC"
         ],
         [
           "f",
@@ -450,6 +490,11 @@
         ],
         [
           "f",
+          "RTC_GPIO7",
+          "RTC"
+        ],
+        [
+          "f",
           "EMAC_RXD1",
           "EMAC"
         ]
@@ -485,6 +530,11 @@
         ],
         [
           "f",
+          "RTC_GPIO17",
+          "RTC"
+        ],
+        [
+          "f",
           "EMAC_RX_DV",
           "EMAC"
         ]
@@ -517,6 +567,11 @@
           "f",
           "TOUCH6",
           "Touch"
+        ],
+        [
+          "f",
+          "RTC_GPIO16",
+          "RTC"
         ],
         [
           "f",
@@ -572,6 +627,11 @@
           "f",
           "TOUCH5",
           "Touch"
+        ],
+        [
+          "f",
+          "RTC_GPIO15",
+          "RTC"
         ],
         [
           "f",
@@ -651,6 +711,11 @@
           "f",
           "TOUCH4",
           "Touch"
+        ],
+        [
+          "f",
+          "RTC_GPIO14",
+          "RTC"
         ],
         [
           "f",
@@ -977,6 +1042,11 @@
         ],
         [
           "f",
+          "RTC_GPIO13",
+          "RTC"
+        ],
+        [
+          "f",
           "HS2_CMD",
           "SD"
         ],
@@ -1019,6 +1089,11 @@
           "f",
           "TOUCH2",
           "Touch"
+        ],
+        [
+          "f",
+          "RTC_GPIO12",
+          "RTC"
         ],
         [
           "f",
@@ -1067,6 +1142,11 @@
         ],
         [
           "f",
+          "RTC_GPIO11",
+          "RTC"
+        ],
+        [
+          "f",
           "CLK_OUT1",
           "System"
         ],
@@ -1104,6 +1184,11 @@
           "f",
           "TOUCH0",
           "Touch"
+        ],
+        [
+          "f",
+          "RTC_GPIO10",
+          "RTC"
         ],
         [
           "f",
