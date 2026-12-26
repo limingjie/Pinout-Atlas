@@ -2,10 +2,8 @@
   "format": "pinout-atlas",
   "version": 1,
   "meta": {
-    "author": "",
     "source": "https://www.ti.com/lit/ds/symlink/ads1115.pdf",
     "license": "CC0-1.0",
-    "notes": "",
     "family": "adc",
     "layer": "Community",
     "vendor": "generic"
@@ -13,225 +11,158 @@
   "part": "ADS1115",
   "subtitle": "16-Bit ADC",
   "pkg": "MSOP-10",
-  "pkgCustom": null,
   "marking": [
     "ADS1115"
   ],
-  "logo": "",
-  "spec": "16-bit delta-sigma ADC / 4 channels / I²C / PGA",
-  "view": "full",
-  "ep": false,
-  "display": {
-    "footprint": true,
-    "legend": true,
-    "spec": true,
-    "pinBands": true,
-    "showBadges": true,
-    "pinNums": "shown",
-    "keepRatio": true
-  },
-  "style": {
-    "chipW": 150,
-    "chipH": 50,
-    "leadColor": "Silver",
-    "pkgColor": "Black",
-    "markingColor": "Auto",
-    "silkRot": 90,
-    "fonts": {
-      "title": "Sans",
-      "subtitle": "Sans",
-      "block": "Mono",
-      "spec": "Sans",
-      "silk": "Mono"
-    },
-    "fontSizes": {
-      "title": 100,
-      "subtitle": 42,
-      "block": 36,
-      "spec": 36,
-      "silk": null
-    },
-    "bold": {
-      "title": true,
-      "subtitle": false,
-      "block": true,
-      "spec": true,
-      "silk": false
-    },
-    "italic": {
-      "title": false,
-      "subtitle": false,
-      "block": false,
-      "spec": false,
-      "silk": false
-    },
-    "footPos": "left",
-    "legendPos": "centre",
-    "footW": null,
-    "spacing": {
-      "top": 50,
-      "bottom": 50,
-      "side": 50,
-      "titleGap": 50,
-      "footerGap": 50,
-      "legendSpecGap": 25,
-      "subtitleGap": 20
-    },
-    "chartTheme": 0
-  },
+  "spec": [
+    "16-bit delta-sigma ADC / 4 channels / I²C / PGA"
+  ],
   "sets": [
-    {
-      "name": "Power",
-      "bg": "#ff0000",
-      "fg": "#ffffff"
-    },
-    {
-      "name": "Ground",
-      "bg": "#424242",
-      "fg": "#ffffff"
-    },
-    {
-      "name": "Input",
-      "bg": "#607d8b",
-      "fg": "#ffffff"
-    },
-    {
-      "name": "Output",
-      "bg": "#37474f",
-      "fg": "#ffffff"
-    },
-    {
-      "name": "Analog",
-      "bg": "#7e57c2",
-      "fg": "#ffffff"
-    },
-    {
-      "name": "I2C",
-      "bg": "#c04df0",
-      "fg": "#ffffff"
-    }
+    [
+      "Power",
+      "#ffffff",
+      "#ff0000"
+    ],
+    [
+      "Ground",
+      "#ffffff",
+      "#424242"
+    ],
+    [
+      "Input",
+      "#ffffff",
+      "#607d8b"
+    ],
+    [
+      "Output",
+      "#ffffff",
+      "#37474f"
+    ],
+    [
+      "Analog",
+      "#ffffff",
+      "#7e57c2"
+    ],
+    [
+      "I2C",
+      "#ffffff",
+      "#c04df0"
+    ]
   ],
   "pins": [
-    {
-      "n": 1,
-      "rows": [
+    [
+      1,
+      [
         [
-          {
-            "label": "ADDR",
-            "cat": "Input"
-          }
+          "f",
+          "ADDR",
+          "Input"
         ]
       ]
-    },
-    {
-      "n": 2,
-      "rows": [
+    ],
+    [
+      2,
+      [
         [
-          {
-            "label": "ALERT/RDY",
-            "cat": "Output"
-          }
+          "f",
+          "ALERT/RDY",
+          "Output"
         ]
       ]
-    },
-    {
-      "n": 3,
-      "rows": [
+    ],
+    [
+      3,
+      [
         [
-          {
-            "badge": "G",
-            "cat": "Ground"
-          },
-          {
-            "label": "GND",
-            "cat": "Ground"
-          }
+          "b",
+          "G",
+          "Ground"
+        ],
+        [
+          "f",
+          "GND",
+          "Ground"
         ]
       ]
-    },
-    {
-      "n": 4,
-      "rows": [
+    ],
+    [
+      4,
+      [
         [
-          {
-            "label": "AIN0",
-            "cat": "Analog"
-          }
+          "f",
+          "AIN0",
+          "Analog"
         ]
       ]
-    },
-    {
-      "n": 5,
-      "rows": [
+    ],
+    [
+      5,
+      [
         [
-          {
-            "label": "AIN1",
-            "cat": "Analog"
-          }
+          "f",
+          "AIN1",
+          "Analog"
         ]
       ]
-    },
-    {
-      "n": 6,
-      "rows": [
+    ],
+    [
+      6,
+      [
         [
-          {
-            "label": "AIN2",
-            "cat": "Analog"
-          }
+          "f",
+          "AIN2",
+          "Analog"
         ]
       ]
-    },
-    {
-      "n": 7,
-      "rows": [
+    ],
+    [
+      7,
+      [
         [
-          {
-            "label": "AIN3",
-            "cat": "Analog"
-          }
+          "f",
+          "AIN3",
+          "Analog"
         ]
       ]
-    },
-    {
-      "n": 8,
-      "rows": [
+    ],
+    [
+      8,
+      [
         [
-          {
-            "badge": "P",
-            "cat": "Power"
-          },
-          {
-            "label": "VDD",
-            "cat": "Power"
-          },
-          {
-            "comment": "2.0-5.5V"
-          }
+          "b",
+          "P",
+          "Power"
+        ],
+        [
+          "f",
+          "VDD",
+          "Power"
+        ],
+        [
+          "c",
+          "2.0-5.5V"
         ]
       ]
-    },
-    {
-      "n": 9,
-      "rows": [
+    ],
+    [
+      9,
+      [
         [
-          {
-            "label": "SDA",
-            "cat": "I2C"
-          }
+          "f",
+          "SDA",
+          "I2C"
         ]
       ]
-    },
-    {
-      "n": 10,
-      "rows": [
+    ],
+    [
+      10,
+      [
         [
-          {
-            "label": "SCL",
-            "cat": "I2C"
-          }
+          "f",
+          "SCL",
+          "I2C"
         ]
       ]
-    }
+    ]
   ]
 }

@@ -2,10 +2,8 @@
   "format": "pinout-atlas",
   "version": 1,
   "meta": {
-    "author": "",
     "source": "https://www.silabs.com/documents/public/data-sheets/CP2102-9.pdf",
     "license": "CC0-1.0",
-    "notes": "",
     "family": "usb-uart",
     "layer": "Community",
     "vendor": "silabs"
@@ -13,463 +11,380 @@
   "part": "CP2102",
   "subtitle": "USB to UART Bridge",
   "pkg": "QFN-28-5x5",
-  "pkgCustom": null,
   "marking": [
     "CP2102"
   ],
-  "logo": "",
-  "spec": "USB 2.0 to UART bridge / Integrated regulator / No crystal needed",
-  "view": "full",
-  "ep": true,
-  "display": {
-    "footprint": true,
-    "legend": true,
-    "spec": true,
-    "pinBands": true,
-    "showBadges": true,
-    "pinNums": "shown",
-    "keepRatio": true
-  },
-  "style": {
-    "chipW": 150,
-    "chipH": 50,
-    "leadColor": "Silver",
-    "pkgColor": "Black",
-    "markingColor": "Auto",
-    "silkRot": 90,
-    "fonts": {
-      "title": "Sans",
-      "subtitle": "Sans",
-      "block": "Mono",
-      "spec": "Sans",
-      "silk": "Mono"
-    },
-    "fontSizes": {
-      "title": 100,
-      "subtitle": 42,
-      "block": 36,
-      "spec": 36,
-      "silk": null
-    },
-    "bold": {
-      "title": true,
-      "subtitle": false,
-      "block": true,
-      "spec": true,
-      "silk": false
-    },
-    "italic": {
-      "title": false,
-      "subtitle": false,
-      "block": false,
-      "spec": false,
-      "silk": false
-    },
-    "footPos": "left",
-    "legendPos": "centre",
-    "footW": null,
-    "spacing": {
-      "top": 50,
-      "bottom": 50,
-      "side": 50,
-      "titleGap": 50,
-      "footerGap": 50,
-      "legendSpecGap": 25,
-      "subtitleGap": 20
-    },
-    "chartTheme": 0
-  },
+  "spec": [
+    "USB 2.0 to UART bridge / Integrated regulator / No crystal needed"
+  ],
   "sets": [
-    {
-      "name": "Power",
-      "bg": "#ff0000",
-      "fg": "#ffffff"
-    },
-    {
-      "name": "Ground",
-      "bg": "#424242",
-      "fg": "#ffffff"
-    },
-    {
-      "name": "Input",
-      "bg": "#607d8b",
-      "fg": "#ffffff"
-    },
-    {
-      "name": "Output",
-      "bg": "#37474f",
-      "fg": "#ffffff"
-    },
-    {
-      "name": "I/O",
-      "bg": "#546e7a",
-      "fg": "#ffffff"
-    },
-    {
-      "name": "USB",
-      "bg": "#90a4ae",
-      "fg": "#ffffff"
-    },
-    {
-      "name": "UART",
-      "bg": "#5e35b1",
-      "fg": "#ffffff"
-    },
-    {
-      "name": "XTAL",
-      "bg": "#bbdefb",
-      "fg": "#0d2a6b"
-    },
-    {
-      "name": "Default",
-      "bg": "#78909c",
-      "fg": "#ffffff"
-    }
+    [
+      "Power",
+      "#ffffff",
+      "#ff0000"
+    ],
+    [
+      "Ground",
+      "#ffffff",
+      "#424242"
+    ],
+    [
+      "Input",
+      "#ffffff",
+      "#607d8b"
+    ],
+    [
+      "Output",
+      "#ffffff",
+      "#37474f"
+    ],
+    [
+      "I/O",
+      "#ffffff",
+      "#546e7a"
+    ],
+    [
+      "USB",
+      "#ffffff",
+      "#90a4ae"
+    ],
+    [
+      "UART",
+      "#ffffff",
+      "#5e35b1"
+    ],
+    [
+      "XTAL",
+      "#0d2a6b",
+      "#bbdefb"
+    ],
+    [
+      "Default",
+      "#ffffff",
+      "#78909c"
+    ]
   ],
   "pins": [
-    {
-      "n": 1,
-      "rows": [
+    [
+      1,
+      [
         [
-          {
-            "label": "DCD",
-            "cat": "UART"
-          }
+          "f",
+          "DCD",
+          "UART"
         ]
       ]
-    },
-    {
-      "n": 2,
-      "rows": [
+    ],
+    [
+      2,
+      [
         [
-          {
-            "label": "RI",
-            "cat": "UART"
-          }
+          "f",
+          "RI",
+          "UART"
         ]
       ]
-    },
-    {
-      "n": 3,
-      "rows": [
+    ],
+    [
+      3,
+      [
         [
-          {
-            "badge": "G",
-            "cat": "Ground"
-          },
-          {
-            "label": "GND",
-            "cat": "Ground"
-          }
+          "b",
+          "G",
+          "Ground"
+        ],
+        [
+          "f",
+          "GND",
+          "Ground"
         ]
       ]
-    },
-    {
-      "n": 4,
-      "rows": [
+    ],
+    [
+      4,
+      [
         [
-          {
-            "label": "D+",
-            "cat": "USB"
-          }
+          "f",
+          "D+",
+          "USB"
         ]
       ]
-    },
-    {
-      "n": 5,
-      "rows": [
+    ],
+    [
+      5,
+      [
         [
-          {
-            "label": "D-",
-            "cat": "USB"
-          }
+          "f",
+          "D-",
+          "USB"
         ]
       ]
-    },
-    {
-      "n": 6,
-      "rows": [
+    ],
+    [
+      6,
+      [
         [
-          {
-            "badge": "P",
-            "cat": "Power"
-          },
-          {
-            "label": "VDD",
-            "cat": "Power"
-          },
-          {
-            "comment": "3.0-3.6V"
-          }
+          "b",
+          "P",
+          "Power"
+        ],
+        [
+          "f",
+          "VDD",
+          "Power"
+        ],
+        [
+          "c",
+          "3.0-3.6V"
         ]
       ]
-    },
-    {
-      "n": 7,
-      "rows": [
+    ],
+    [
+      7,
+      [
         [
-          {
-            "badge": "P",
-            "cat": "Power"
-          },
-          {
-            "label": "REGIN",
-            "cat": "Power"
-          },
-          {
-            "comment": "5V"
-          }
+          "b",
+          "P",
+          "Power"
+        ],
+        [
+          "f",
+          "REGIN",
+          "Power"
+        ],
+        [
+          "c",
+          "5V"
         ]
       ]
-    },
-    {
-      "n": 8,
-      "rows": [
+    ],
+    [
+      8,
+      [
         [
-          {
-            "label": "VBUS",
-            "cat": "USB"
-          }
+          "f",
+          "VBUS",
+          "USB"
         ]
       ]
-    },
-    {
-      "n": 9,
-      "rows": [
+    ],
+    [
+      9,
+      [
         [
-          {
-            "label": "RST",
-            "cat": "Input"
-          }
+          "f",
+          "RST",
+          "Input"
         ]
       ]
-    },
-    {
-      "n": 10,
-      "rows": [
+    ],
+    [
+      10,
+      [
         [
-          {
-            "label": "NC",
-            "cat": "Default"
-          }
+          "f",
+          "NC",
+          "Default"
         ]
       ]
-    },
-    {
-      "n": 11,
-      "rows": [
+    ],
+    [
+      11,
+      [
         [
-          {
-            "label": "SUSPEND'",
-            "cat": "Output"
-          }
+          "f",
+          "SUSPEND'",
+          "Output"
         ]
       ]
-    },
-    {
-      "n": 12,
-      "rows": [
+    ],
+    [
+      12,
+      [
         [
-          {
-            "label": "SUSPEND",
-            "cat": "Output"
-          }
+          "f",
+          "SUSPEND",
+          "Output"
         ]
       ]
-    },
-    {
-      "n": 13,
-      "rows": [
+    ],
+    [
+      13,
+      [
         [
-          {
-            "label": "NC",
-            "cat": "Default"
-          }
+          "f",
+          "NC",
+          "Default"
         ]
       ]
-    },
-    {
-      "n": 14,
-      "rows": [
+    ],
+    [
+      14,
+      [
         [
-          {
-            "label": "NC",
-            "cat": "Default"
-          }
+          "f",
+          "NC",
+          "Default"
         ]
       ]
-    },
-    {
-      "n": 15,
-      "rows": [
+    ],
+    [
+      15,
+      [
         [
-          {
-            "label": "NC",
-            "cat": "Default"
-          }
+          "f",
+          "NC",
+          "Default"
         ]
       ]
-    },
-    {
-      "n": 16,
-      "rows": [
+    ],
+    [
+      16,
+      [
         [
-          {
-            "label": "NC",
-            "cat": "Default"
-          }
+          "f",
+          "NC",
+          "Default"
         ]
       ]
-    },
-    {
-      "n": 17,
-      "rows": [
+    ],
+    [
+      17,
+      [
         [
-          {
-            "label": "NC",
-            "cat": "Default"
-          }
+          "f",
+          "NC",
+          "Default"
         ]
       ]
-    },
-    {
-      "n": 18,
-      "rows": [
+    ],
+    [
+      18,
+      [
         [
-          {
-            "label": "NC",
-            "cat": "Default"
-          }
+          "f",
+          "NC",
+          "Default"
         ]
       ]
-    },
-    {
-      "n": 19,
-      "rows": [
+    ],
+    [
+      19,
+      [
         [
-          {
-            "label": "NC",
-            "cat": "Default"
-          }
+          "f",
+          "NC",
+          "Default"
         ]
       ]
-    },
-    {
-      "n": 20,
-      "rows": [
+    ],
+    [
+      20,
+      [
         [
-          {
-            "label": "NC",
-            "cat": "Default"
-          }
+          "f",
+          "NC",
+          "Default"
         ]
       ]
-    },
-    {
-      "n": 21,
-      "rows": [
+    ],
+    [
+      21,
+      [
         [
-          {
-            "label": "NC",
-            "cat": "Default"
-          }
+          "f",
+          "NC",
+          "Default"
         ]
       ]
-    },
-    {
-      "n": 22,
-      "rows": [
+    ],
+    [
+      22,
+      [
         [
-          {
-            "label": "NC",
-            "cat": "Default"
-          }
+          "f",
+          "NC",
+          "Default"
         ]
       ]
-    },
-    {
-      "n": 23,
-      "rows": [
+    ],
+    [
+      23,
+      [
         [
-          {
-            "label": "CTS",
-            "cat": "UART"
-          }
+          "f",
+          "CTS",
+          "UART"
         ]
       ]
-    },
-    {
-      "n": 24,
-      "rows": [
+    ],
+    [
+      24,
+      [
         [
-          {
-            "label": "RTS",
-            "cat": "UART"
-          }
+          "f",
+          "RTS",
+          "UART"
         ]
       ]
-    },
-    {
-      "n": 25,
-      "rows": [
+    ],
+    [
+      25,
+      [
         [
-          {
-            "label": "RXD",
-            "cat": "UART"
-          }
+          "f",
+          "RXD",
+          "UART"
         ]
       ]
-    },
-    {
-      "n": 26,
-      "rows": [
+    ],
+    [
+      26,
+      [
         [
-          {
-            "label": "TXD",
-            "cat": "UART"
-          }
+          "f",
+          "TXD",
+          "UART"
         ]
       ]
-    },
-    {
-      "n": 27,
-      "rows": [
+    ],
+    [
+      27,
+      [
         [
-          {
-            "label": "DSR",
-            "cat": "UART"
-          }
+          "f",
+          "DSR",
+          "UART"
         ]
       ]
-    },
-    {
-      "n": 28,
-      "rows": [
+    ],
+    [
+      28,
+      [
         [
-          {
-            "label": "DTR",
-            "cat": "UART"
-          }
+          "f",
+          "DTR",
+          "UART"
         ]
       ]
-    },
-    {
-      "n": 0,
-      "rows": [
+    ],
+    [
+      0,
+      [
         [
-          {
-            "badgeSpacer": true
-          },
-          {
-            "badge": "G",
-            "cat": "Ground"
-          },
-          {
-            "label": "GND",
-            "cat": "Ground"
-          }
+          "bs"
+        ],
+        [
+          "b",
+          "G",
+          "Ground"
+        ],
+        [
+          "f",
+          "GND",
+          "Ground"
         ]
       ]
-    }
+    ]
   ]
 }

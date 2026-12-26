@@ -2,7 +2,6 @@
   "format": "pinout-atlas",
   "version": 1,
   "meta": {
-    "author": "",
     "source": "https://www.vishay.com/docs/91078/91078.pdf",
     "license": "CC0-1.0",
     "notes": "Family part: the member shares this pinout (1 = Gate, 2 = Drain, 3 = Source; the tab is the Drain). Verified against the Vishay IRF9540 datasheet (document 91078). IRF9540N added 2026-12-25: 1 = Gate, 2 = Drain, 3 = Source, tab = Drain per Infineon IRF9540NPbF (PD-94790A) lead assignments — the current-die complement of IRF540N, distinct from the Vishay IRF9540 above.",
@@ -13,134 +12,76 @@
   "part": "TO-220 PMOS GDS",
   "subtitle": "P-Channel MOSFET",
   "pkg": "TO-220-3",
-  "pkgCustom": null,
   "marking": [
     "TO-220 PMOS GDS"
   ],
-  "logo": "",
-  "spec": "Members: IRF4905 / IRF5305 / IRF9540 / IRF9540N\nP-channel power MOSFETs\nTab = Drain",
-  "view": "full",
-  "ep": false,
-  "display": {
-    "footprint": true,
-    "legend": true,
-    "spec": true,
-    "pinBands": true,
-    "showBadges": true,
-    "pinNums": "shown",
-    "keepRatio": true
-  },
-  "style": {
-    "chipW": 150,
-    "chipH": 50,
-    "leadColor": "Silver",
-    "pkgColor": "Black",
-    "markingColor": "Auto",
-    "silkRot": 90,
-    "fonts": {
-      "title": "Sans",
-      "subtitle": "Sans",
-      "block": "Mono",
-      "spec": "Sans",
-      "silk": "Mono"
-    },
-    "fontSizes": {
-      "title": 100,
-      "subtitle": 42,
-      "block": 36,
-      "spec": 36,
-      "silk": null
-    },
-    "bold": {
-      "title": true,
-      "subtitle": false,
-      "block": true,
-      "spec": true,
-      "silk": false
-    },
-    "italic": {
-      "title": false,
-      "subtitle": false,
-      "block": false,
-      "spec": false,
-      "silk": false
-    },
-    "footPos": "left",
-    "legendPos": "centre",
-    "footW": null,
-    "spacing": {
-      "top": 50,
-      "bottom": 50,
-      "side": 50,
-      "titleGap": 50,
-      "footerGap": 50,
-      "legendSpecGap": 25,
-      "subtitleGap": 20
-    },
-    "chartTheme": 0
-  },
+  "spec": [
+    "Members: IRF4905 / IRF5305 / IRF9540 / IRF9540N",
+    "P-channel power MOSFETs",
+    "Tab = Drain"
+  ],
   "sets": [
-    {
-      "name": "Gate",
-      "bg": "#1b7a43",
-      "fg": "#ffffff"
-    },
-    {
-      "name": "Drain",
-      "bg": "#3949ab",
-      "fg": "#ffffff"
-    },
-    {
-      "name": "Source",
-      "bg": "#bf360c",
-      "fg": "#ffffff"
-    }
+    [
+      "Gate",
+      "#ffffff",
+      "#1b7a43"
+    ],
+    [
+      "Drain",
+      "#ffffff",
+      "#3949ab"
+    ],
+    [
+      "Source",
+      "#ffffff",
+      "#bf360c"
+    ]
   ],
   "pins": [
-    {
-      "n": 1,
-      "rows": [
+    [
+      1,
+      [
         [
-          {
-            "badge": "G",
-            "cat": "Gate"
-          },
-          {
-            "label": "GATE",
-            "cat": "Gate"
-          }
+          "b",
+          "G",
+          "Gate"
+        ],
+        [
+          "f",
+          "GATE",
+          "Gate"
         ]
       ]
-    },
-    {
-      "n": 2,
-      "rows": [
+    ],
+    [
+      2,
+      [
         [
-          {
-            "badge": "D",
-            "cat": "Drain"
-          },
-          {
-            "label": "DRAIN",
-            "cat": "Drain"
-          }
+          "b",
+          "D",
+          "Drain"
+        ],
+        [
+          "f",
+          "DRAIN",
+          "Drain"
         ]
       ]
-    },
-    {
-      "n": 3,
-      "rows": [
+    ],
+    [
+      3,
+      [
         [
-          {
-            "badge": "S",
-            "cat": "Source"
-          },
-          {
-            "label": "SOURCE",
-            "cat": "Source"
-          }
+          "b",
+          "S",
+          "Source"
+        ],
+        [
+          "f",
+          "SOURCE",
+          "Source"
         ]
       ]
-    }
+    ]
   ]
 }

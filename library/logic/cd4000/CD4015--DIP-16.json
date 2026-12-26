@@ -2,10 +2,8 @@
   "format": "pinout-atlas",
   "version": 1,
   "meta": {
-    "author": "",
     "source": "https://www.ti.com/lit/ds/symlink/cd4015b.pdf",
     "license": "CC0-1.0",
-    "notes": "",
     "family": "cd4000",
     "layer": "Community",
     "vendor": "generic"
@@ -13,281 +11,208 @@
   "part": "CD4015",
   "subtitle": "Dual 4-Bit Shift Register",
   "pkg": "DIP-16",
-  "pkgCustom": null,
   "marking": [
     "CD4015"
   ],
-  "logo": "",
-  "spec": "Dual 4-bit static shift register / Serial-in parallel-out / 3-18V",
-  "view": "full",
-  "ep": false,
-  "display": {
-    "footprint": true,
-    "legend": true,
-    "spec": true,
-    "pinBands": true,
-    "showBadges": true,
-    "pinNums": "shown",
-    "keepRatio": true
-  },
-  "style": {
-    "chipW": 150,
-    "chipH": 50,
-    "leadColor": "Silver",
-    "pkgColor": "Black",
-    "markingColor": "Auto",
-    "silkRot": 0,
-    "fonts": {
-      "title": "Sans",
-      "subtitle": "Sans",
-      "block": "Mono",
-      "spec": "Sans",
-      "silk": "Mono"
-    },
-    "fontSizes": {
-      "title": 100,
-      "subtitle": 42,
-      "block": 36,
-      "spec": 36,
-      "silk": null
-    },
-    "bold": {
-      "title": true,
-      "subtitle": false,
-      "block": true,
-      "spec": true,
-      "silk": false
-    },
-    "italic": {
-      "title": false,
-      "subtitle": false,
-      "block": false,
-      "spec": false,
-      "silk": false
-    },
-    "footPos": "left",
-    "legendPos": "centre",
-    "footW": null,
-    "spacing": {
-      "top": 50,
-      "bottom": 50,
-      "side": 50,
-      "titleGap": 50,
-      "footerGap": 50,
-      "legendSpecGap": 25,
-      "subtitleGap": 20
-    },
-    "chartTheme": 0
-  },
+  "spec": [
+    "Dual 4-bit static shift register / Serial-in parallel-out / 3-18V"
+  ],
   "sets": [
-    {
-      "name": "Power",
-      "bg": "#ff0000",
-      "fg": "#ffffff"
-    },
-    {
-      "name": "Ground",
-      "bg": "#424242",
-      "fg": "#ffffff"
-    },
-    {
-      "name": "Input",
-      "bg": "#607d8b",
-      "fg": "#ffffff"
-    },
-    {
-      "name": "Output",
-      "bg": "#37474f",
-      "fg": "#ffffff"
-    }
+    [
+      "Power",
+      "#ffffff",
+      "#ff0000"
+    ],
+    [
+      "Ground",
+      "#ffffff",
+      "#424242"
+    ],
+    [
+      "Input",
+      "#ffffff",
+      "#607d8b"
+    ],
+    [
+      "Output",
+      "#ffffff",
+      "#37474f"
+    ]
   ],
   "pins": [
-    {
-      "n": 1,
-      "rows": [
+    [
+      1,
+      [
         [
-          {
-            "label": "CLK B",
-            "cat": "Input"
-          }
+          "f",
+          "CLK B",
+          "Input"
         ]
       ]
-    },
-    {
-      "n": 2,
-      "rows": [
+    ],
+    [
+      2,
+      [
         [
-          {
-            "label": "Q4B",
-            "cat": "Output"
-          }
+          "f",
+          "Q4B",
+          "Output"
         ]
       ]
-    },
-    {
-      "n": 3,
-      "rows": [
+    ],
+    [
+      3,
+      [
         [
-          {
-            "label": "Q3A",
-            "cat": "Output"
-          }
+          "f",
+          "Q3A",
+          "Output"
         ]
       ]
-    },
-    {
-      "n": 4,
-      "rows": [
+    ],
+    [
+      4,
+      [
         [
-          {
-            "label": "Q2A",
-            "cat": "Output"
-          }
+          "f",
+          "Q2A",
+          "Output"
         ]
       ]
-    },
-    {
-      "n": 5,
-      "rows": [
+    ],
+    [
+      5,
+      [
         [
-          {
-            "label": "Q1A",
-            "cat": "Output"
-          }
+          "f",
+          "Q1A",
+          "Output"
         ]
       ]
-    },
-    {
-      "n": 6,
-      "rows": [
+    ],
+    [
+      6,
+      [
         [
-          {
-            "label": "RESET A",
-            "cat": "Input"
-          }
+          "f",
+          "RESET A",
+          "Input"
         ]
       ]
-    },
-    {
-      "n": 7,
-      "rows": [
+    ],
+    [
+      7,
+      [
         [
-          {
-            "label": "DATA A",
-            "cat": "Input"
-          }
+          "f",
+          "DATA A",
+          "Input"
         ]
       ]
-    },
-    {
-      "n": 8,
-      "rows": [
+    ],
+    [
+      8,
+      [
         [
-          {
-            "badge": "G",
-            "cat": "Ground"
-          },
-          {
-            "label": "VSS",
-            "cat": "Ground"
-          }
+          "b",
+          "G",
+          "Ground"
+        ],
+        [
+          "f",
+          "VSS",
+          "Ground"
         ]
       ]
-    },
-    {
-      "n": 9,
-      "rows": [
+    ],
+    [
+      9,
+      [
         [
-          {
-            "label": "CLK A",
-            "cat": "Input"
-          }
+          "f",
+          "CLK A",
+          "Input"
         ]
       ]
-    },
-    {
-      "n": 10,
-      "rows": [
+    ],
+    [
+      10,
+      [
         [
-          {
-            "label": "Q4A",
-            "cat": "Output"
-          }
+          "f",
+          "Q4A",
+          "Output"
         ]
       ]
-    },
-    {
-      "n": 11,
-      "rows": [
+    ],
+    [
+      11,
+      [
         [
-          {
-            "label": "Q3B",
-            "cat": "Output"
-          }
+          "f",
+          "Q3B",
+          "Output"
         ]
       ]
-    },
-    {
-      "n": 12,
-      "rows": [
+    ],
+    [
+      12,
+      [
         [
-          {
-            "label": "Q2B",
-            "cat": "Output"
-          }
+          "f",
+          "Q2B",
+          "Output"
         ]
       ]
-    },
-    {
-      "n": 13,
-      "rows": [
+    ],
+    [
+      13,
+      [
         [
-          {
-            "label": "Q1B",
-            "cat": "Output"
-          }
+          "f",
+          "Q1B",
+          "Output"
         ]
       ]
-    },
-    {
-      "n": 14,
-      "rows": [
+    ],
+    [
+      14,
+      [
         [
-          {
-            "label": "RESET B",
-            "cat": "Input"
-          }
+          "f",
+          "RESET B",
+          "Input"
         ]
       ]
-    },
-    {
-      "n": 15,
-      "rows": [
+    ],
+    [
+      15,
+      [
         [
-          {
-            "label": "DATA B",
-            "cat": "Input"
-          }
+          "f",
+          "DATA B",
+          "Input"
         ]
       ]
-    },
-    {
-      "n": 16,
-      "rows": [
+    ],
+    [
+      16,
+      [
         [
-          {
-            "badge": "P",
-            "cat": "Power"
-          },
-          {
-            "label": "VDD",
-            "cat": "Power"
-          },
-          {
-            "comment": "3-18V"
-          }
+          "b",
+          "P",
+          "Power"
+        ],
+        [
+          "f",
+          "VDD",
+          "Power"
+        ],
+        [
+          "c",
+          "3-18V"
         ]
       ]
-    }
+    ]
   ]
 }

@@ -2,7 +2,6 @@
   "format": "pinout-atlas",
   "version": 1,
   "meta": {
-    "author": "",
     "source": "https://learn.adafruit.com/adafruit-feather/feather-specification",
     "license": "CC0-1.0",
     "notes": "The shared Feather standard header pinout, from Adafruit's Feather Specification — positions and names are fixed for every Feather mainboard; the silicon GPIO behind each name varies by board. Classic Feather size 22.86 × 50.8 mm; the 12-pin strip is offset 4 positions from the 16-pin strip (gap on the first right-side pin). D7/D8 do not exist in the standard. No board photo stored.",
@@ -58,565 +57,516 @@
       "bottom": []
     }
   },
-  "marking": [],
-  "logo": "",
-  "spec": "Feather standard headers: 16 + 12 pins / 3.3V logic\nOne pinout for all Feather mainboards and Wings",
-  "view": "full",
-  "ep": false,
-  "display": {
-    "footprint": true,
-    "legend": true,
-    "spec": true,
-    "pinBands": true,
-    "showBadges": true,
-    "pinNums": "shown",
-    "keepRatio": false
-  },
-  "style": {
-    "chipW": 150,
-    "chipH": 50,
-    "leadColor": "Silver",
-    "pkgColor": "Transparent",
-    "markingColor": "Auto",
-    "silkRot": 90,
-    "fonts": {
-      "title": "Sans",
-      "subtitle": "Sans",
-      "block": "Mono",
-      "spec": "Sans",
-      "silk": "Mono"
-    },
-    "fontSizes": {
-      "title": 100,
-      "subtitle": 42,
-      "block": 36,
-      "spec": 36,
-      "silk": null
-    },
-    "bold": {
-      "title": true,
-      "subtitle": false,
-      "block": true,
-      "spec": true,
-      "silk": false
-    },
-    "italic": {
-      "title": false,
-      "subtitle": false,
-      "block": false,
-      "spec": false,
-      "silk": false
-    },
-    "footPos": "left",
-    "legendPos": "centre",
-    "footW": null,
-    "spacing": {
-      "top": 50,
-      "bottom": 50,
-      "side": 50,
-      "titleGap": 50,
-      "footerGap": 50,
-      "legendSpecGap": 25,
-      "subtitleGap": 20
-    },
-    "chartTheme": 0
-  },
+  "spec": [
+    "Feather standard headers: 16 + 12 pins / 3.3V logic",
+    "One pinout for all Feather mainboards and Wings"
+  ],
   "sets": [
-    {
-      "name": "GPIO",
-      "bg": "#1e9bf0",
-      "fg": "#ffffff"
-    },
-    {
-      "name": "Power",
-      "bg": "#ff0000",
-      "fg": "#ffffff"
-    },
-    {
-      "name": "Ground",
-      "bg": "#424242",
-      "fg": "#ffffff"
-    },
-    {
-      "name": "ADC",
-      "bg": "#ffc400",
-      "fg": "#111111"
-    },
-    {
-      "name": "I2C",
-      "bg": "#c04df0",
-      "fg": "#ffffff"
-    },
-    {
-      "name": "UART",
-      "bg": "#5e35b1",
-      "fg": "#ffffff"
-    },
-    {
-      "name": "SPI",
-      "bg": "#0d2a6b",
-      "fg": "#ffffff"
-    },
-    {
-      "name": "Reset",
-      "bg": "#ff0000",
-      "fg": "#ffffff"
-    },
-    {
-      "name": "System",
-      "bg": "#78909c",
-      "fg": "#ffffff"
-    },
-    {
-      "name": "Default",
-      "bg": "#78909c",
-      "fg": "#ffffff"
-    }
+    [
+      "GPIO",
+      "#ffffff",
+      "#1e9bf0"
+    ],
+    [
+      "Power",
+      "#ffffff",
+      "#ff0000"
+    ],
+    [
+      "Ground",
+      "#ffffff",
+      "#424242"
+    ],
+    [
+      "ADC",
+      "#111111",
+      "#ffc400"
+    ],
+    [
+      "I2C",
+      "#ffffff",
+      "#c04df0"
+    ],
+    [
+      "UART",
+      "#ffffff",
+      "#5e35b1"
+    ],
+    [
+      "SPI",
+      "#ffffff",
+      "#0d2a6b"
+    ],
+    [
+      "Reset",
+      "#ffffff",
+      "#ff0000"
+    ],
+    [
+      "System",
+      "#ffffff",
+      "#78909c"
+    ],
+    [
+      "Default",
+      "#ffffff",
+      "#78909c"
+    ]
   ],
   "pins": [
-    {
-      "n": 1,
-      "rows": [
+    [
+      1,
+      [
         [
-          {
-            "label": "RST",
-            "cat": "Reset"
-          },
-          {
-            "comment": "Active low"
-          }
+          "f",
+          "RST",
+          "Reset"
+        ],
+        [
+          "c",
+          "Active low"
         ]
       ]
-    },
-    {
-      "n": 2,
-      "rows": [
+    ],
+    [
+      2,
+      [
         [
-          {
-            "badge": "P",
-            "cat": "Power"
-          },
-          {
-            "label": "3V3",
-            "cat": "Power"
-          },
-          {
-            "comment": "Regulator output"
-          }
+          "b",
+          "P",
+          "Power"
+        ],
+        [
+          "f",
+          "3V3",
+          "Power"
+        ],
+        [
+          "c",
+          "Regulator output"
         ]
       ]
-    },
-    {
-      "n": 3,
-      "rows": [
+    ],
+    [
+      3,
+      [
         [
-          {
-            "label": "AREF",
-            "cat": "System"
-          },
-          {
-            "comment": "May be not-connected"
-          }
+          "f",
+          "AREF",
+          "System"
+        ],
+        [
+          "c",
+          "May be not-connected"
         ]
       ]
-    },
-    {
-      "n": 4,
-      "rows": [
+    ],
+    [
+      4,
+      [
         [
-          {
-            "badge": "G",
-            "cat": "Ground"
-          },
-          {
-            "label": "GND",
-            "cat": "Ground"
-          }
+          "b",
+          "G",
+          "Ground"
+        ],
+        [
+          "f",
+          "GND",
+          "Ground"
         ]
       ]
-    },
-    {
-      "n": 5,
-      "rows": [
+    ],
+    [
+      5,
+      [
         [
-          {
-            "badge": "A",
-            "cat": "ADC"
-          },
-          {
-            "label": "A0",
-            "cat": "ADC"
-          }
+          "b",
+          "A",
+          "ADC"
+        ],
+        [
+          "f",
+          "A0",
+          "ADC"
         ]
       ]
-    },
-    {
-      "n": 6,
-      "rows": [
+    ],
+    [
+      6,
+      [
         [
-          {
-            "badge": "A",
-            "cat": "ADC"
-          },
-          {
-            "label": "A1",
-            "cat": "ADC"
-          }
+          "b",
+          "A",
+          "ADC"
+        ],
+        [
+          "f",
+          "A1",
+          "ADC"
         ]
       ]
-    },
-    {
-      "n": 7,
-      "rows": [
+    ],
+    [
+      7,
+      [
         [
-          {
-            "badge": "A",
-            "cat": "ADC"
-          },
-          {
-            "label": "A2",
-            "cat": "ADC"
-          }
+          "b",
+          "A",
+          "ADC"
+        ],
+        [
+          "f",
+          "A2",
+          "ADC"
         ]
       ]
-    },
-    {
-      "n": 8,
-      "rows": [
+    ],
+    [
+      8,
+      [
         [
-          {
-            "badge": "A",
-            "cat": "ADC"
-          },
-          {
-            "label": "A3",
-            "cat": "ADC"
-          }
+          "b",
+          "A",
+          "ADC"
+        ],
+        [
+          "f",
+          "A3",
+          "ADC"
         ]
       ]
-    },
-    {
-      "n": 9,
-      "rows": [
+    ],
+    [
+      9,
+      [
         [
-          {
-            "badge": "A",
-            "cat": "ADC"
-          },
-          {
-            "label": "A4",
-            "cat": "ADC"
-          },
-          {
-            "comment": "Or D24"
-          }
+          "b",
+          "A",
+          "ADC"
+        ],
+        [
+          "f",
+          "A4",
+          "ADC"
+        ],
+        [
+          "c",
+          "Or D24"
         ]
       ]
-    },
-    {
-      "n": 10,
-      "rows": [
+    ],
+    [
+      10,
+      [
         [
-          {
-            "badge": "A",
-            "cat": "ADC"
-          },
-          {
-            "label": "A5",
-            "cat": "ADC"
-          },
-          {
-            "comment": "Or D25"
-          }
+          "b",
+          "A",
+          "ADC"
+        ],
+        [
+          "f",
+          "A5",
+          "ADC"
+        ],
+        [
+          "c",
+          "Or D25"
         ]
       ]
-    },
-    {
-      "n": 11,
-      "rows": [
+    ],
+    [
+      11,
+      [
         [
-          {
-            "badge": "IO",
-            "cat": "GPIO"
-          },
-          {
-            "label": "SCK",
-            "cat": "SPI"
-          }
+          "b",
+          "IO",
+          "GPIO"
+        ],
+        [
+          "f",
+          "SCK",
+          "SPI"
         ]
       ]
-    },
-    {
-      "n": 12,
-      "rows": [
+    ],
+    [
+      12,
+      [
         [
-          {
-            "badge": "IO",
-            "cat": "GPIO"
-          },
-          {
-            "label": "MO",
-            "cat": "SPI"
-          }
+          "b",
+          "IO",
+          "GPIO"
+        ],
+        [
+          "f",
+          "MO",
+          "SPI"
         ]
       ]
-    },
-    {
-      "n": 13,
-      "rows": [
+    ],
+    [
+      13,
+      [
         [
-          {
-            "badge": "IO",
-            "cat": "GPIO"
-          },
-          {
-            "label": "MI",
-            "cat": "SPI"
-          }
+          "b",
+          "IO",
+          "GPIO"
+        ],
+        [
+          "f",
+          "MI",
+          "SPI"
         ]
       ]
-    },
-    {
-      "n": 14,
-      "rows": [
+    ],
+    [
+      14,
+      [
         [
-          {
-            "badge": "IO",
-            "cat": "GPIO"
-          },
-          {
-            "label": "RX",
-            "cat": "UART"
-          },
-          {
-            "comment": "Or D0"
-          }
+          "b",
+          "IO",
+          "GPIO"
+        ],
+        [
+          "f",
+          "RX",
+          "UART"
+        ],
+        [
+          "c",
+          "Or D0"
         ]
       ]
-    },
-    {
-      "n": 15,
-      "rows": [
+    ],
+    [
+      15,
+      [
         [
-          {
-            "badge": "IO",
-            "cat": "GPIO"
-          },
-          {
-            "label": "TX",
-            "cat": "UART"
-          },
-          {
-            "comment": "Or D1"
-          }
+          "b",
+          "IO",
+          "GPIO"
+        ],
+        [
+          "f",
+          "TX",
+          "UART"
+        ],
+        [
+          "c",
+          "Or D1"
         ]
       ]
-    },
-    {
-      "n": 16,
-      "rows": [
+    ],
+    [
+      16,
+      [
         [
-          {
-            "label": "*",
-            "cat": "Default"
-          },
-          {
-            "comment": "Free pin — varies by board"
-          }
+          "f",
+          "*",
+          "Default"
+        ],
+        [
+          "c",
+          "Free pin — varies by board"
         ]
       ]
-    },
-    {
-      "n": 17,
-      "rows": [
+    ],
+    [
+      17,
+      [
         [
-          {
-            "badge": "P",
-            "cat": "Power"
-          },
-          {
-            "label": "BAT",
-            "cat": "Power"
-          },
-          {
-            "comment": "LiPo battery +"
-          }
+          "b",
+          "P",
+          "Power"
+        ],
+        [
+          "f",
+          "BAT",
+          "Power"
+        ],
+        [
+          "c",
+          "LiPo battery +"
         ]
       ],
-      "gap": {
-        "rows": 4,
-        "mm": 0
+      {
+        "gap": {
+          "rows": 4,
+          "mm": 0
+        }
       }
-    },
-    {
-      "n": 18,
-      "rows": [
+    ],
+    [
+      18,
+      [
         [
-          {
-            "label": "EN",
-            "cat": "System"
-          },
-          {
-            "comment": "Ground to disable the 3.3V regulator"
-          }
+          "f",
+          "EN",
+          "System"
+        ],
+        [
+          "c",
+          "Ground to disable the 3.3V regulator"
         ]
       ]
-    },
-    {
-      "n": 19,
-      "rows": [
+    ],
+    [
+      19,
+      [
         [
-          {
-            "badge": "P",
-            "cat": "Power"
-          },
-          {
-            "label": "USB",
-            "cat": "Power"
-          },
-          {
-            "comment": "VBUS 4.5-5.5V"
-          }
+          "b",
+          "P",
+          "Power"
+        ],
+        [
+          "f",
+          "USB",
+          "Power"
+        ],
+        [
+          "c",
+          "VBUS 4.5-5.5V"
         ]
       ]
-    },
-    {
-      "n": 20,
-      "rows": [
+    ],
+    [
+      20,
+      [
         [
-          {
-            "badge": "IO",
-            "cat": "GPIO"
-          },
-          {
-            "label": "D13",
-            "cat": "GPIO"
-          },
-          {
-            "comment": "User LED"
-          }
+          "b",
+          "IO",
+          "GPIO"
+        ],
+        [
+          "f",
+          "D13",
+          "GPIO"
+        ],
+        [
+          "c",
+          "User LED"
         ]
       ]
-    },
-    {
-      "n": 21,
-      "rows": [
+    ],
+    [
+      21,
+      [
         [
-          {
-            "badge": "IO",
-            "cat": "GPIO"
-          },
-          {
-            "label": "D12",
-            "cat": "GPIO"
-          }
+          "b",
+          "IO",
+          "GPIO"
+        ],
+        [
+          "f",
+          "D12",
+          "GPIO"
         ]
       ]
-    },
-    {
-      "n": 22,
-      "rows": [
+    ],
+    [
+      22,
+      [
         [
-          {
-            "badge": "IO",
-            "cat": "GPIO"
-          },
-          {
-            "label": "D11",
-            "cat": "GPIO"
-          }
+          "b",
+          "IO",
+          "GPIO"
+        ],
+        [
+          "f",
+          "D11",
+          "GPIO"
         ]
       ]
-    },
-    {
-      "n": 23,
-      "rows": [
+    ],
+    [
+      23,
+      [
         [
-          {
-            "badge": "IO",
-            "cat": "GPIO"
-          },
-          {
-            "label": "D10",
-            "cat": "GPIO"
-          }
+          "b",
+          "IO",
+          "GPIO"
+        ],
+        [
+          "f",
+          "D10",
+          "GPIO"
         ]
       ]
-    },
-    {
-      "n": 24,
-      "rows": [
+    ],
+    [
+      24,
+      [
         [
-          {
-            "badge": "IO",
-            "cat": "GPIO"
-          },
-          {
-            "label": "D9",
-            "cat": "GPIO"
-          }
+          "b",
+          "IO",
+          "GPIO"
+        ],
+        [
+          "f",
+          "D9",
+          "GPIO"
         ]
       ]
-    },
-    {
-      "n": 25,
-      "rows": [
+    ],
+    [
+      25,
+      [
         [
-          {
-            "badge": "IO",
-            "cat": "GPIO"
-          },
-          {
-            "label": "D6",
-            "cat": "GPIO"
-          }
+          "b",
+          "IO",
+          "GPIO"
+        ],
+        [
+          "f",
+          "D6",
+          "GPIO"
         ]
       ]
-    },
-    {
-      "n": 26,
-      "rows": [
+    ],
+    [
+      26,
+      [
         [
-          {
-            "badge": "IO",
-            "cat": "GPIO"
-          },
-          {
-            "label": "D5",
-            "cat": "GPIO"
-          }
+          "b",
+          "IO",
+          "GPIO"
+        ],
+        [
+          "f",
+          "D5",
+          "GPIO"
         ]
       ]
-    },
-    {
-      "n": 27,
-      "rows": [
+    ],
+    [
+      27,
+      [
         [
-          {
-            "badge": "IO",
-            "cat": "GPIO"
-          },
-          {
-            "label": "SCL",
-            "cat": "I2C"
-          }
+          "b",
+          "IO",
+          "GPIO"
+        ],
+        [
+          "f",
+          "SCL",
+          "I2C"
         ]
       ]
-    },
-    {
-      "n": 28,
-      "rows": [
+    ],
+    [
+      28,
+      [
         [
-          {
-            "badge": "IO",
-            "cat": "GPIO"
-          },
-          {
-            "label": "SDA",
-            "cat": "I2C"
-          }
+          "b",
+          "IO",
+          "GPIO"
+        ],
+        [
+          "f",
+          "SDA",
+          "I2C"
         ]
       ]
-    }
+    ]
   ]
 }

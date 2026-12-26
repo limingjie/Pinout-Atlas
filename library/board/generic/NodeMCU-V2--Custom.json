@@ -2,7 +2,6 @@
   "format": "pinout-atlas",
   "version": 1,
   "meta": {
-    "author": "",
     "source": "https://github.com/nodemcu/nodemcu-devkit-v1.0",
     "license": "CC0-1.0",
     "notes": "The Amica-built board to the NodeMCU Team's DevKit V1.0 design. Pin data verified against the official schematic NODEMCU_DEVKIT_V1.0.PDF (IO CONN page): J1/J2 nets as charted, designators carried as pin comments. Board outline 48.26 × 25.4 mm per the official Gerbers. The two RSV pins differ on the LoLin V3 (GND / VU) — this chart is the V2. No board photo stored.",
@@ -60,697 +59,677 @@
       "bottom": []
     }
   },
-  "marking": [],
-  "logo": "",
-  "spec": "ESP8266 / Wi-Fi 802.11 b/g/n\nCP2102 USB-UART / 2 × 15 headers / 3.3V logic",
-  "view": "full",
-  "ep": false,
-  "display": {
-    "footprint": true,
-    "legend": true,
-    "spec": true,
-    "pinBands": true,
-    "showBadges": true,
-    "pinNums": "shown",
-    "keepRatio": false
-  },
-  "style": {
-    "chipW": 150,
-    "chipH": 50,
-    "leadColor": "Silver",
-    "pkgColor": "Transparent",
-    "markingColor": "Auto",
-    "silkRot": 90,
-    "fonts": {
-      "title": "Sans",
-      "subtitle": "Sans",
-      "block": "Mono",
-      "spec": "Sans",
-      "silk": "Mono"
-    },
-    "fontSizes": {
-      "title": 100,
-      "subtitle": 42,
-      "block": 36,
-      "spec": 36,
-      "silk": null
-    },
-    "bold": {
-      "title": true,
-      "subtitle": false,
-      "block": true,
-      "spec": true,
-      "silk": false
-    },
-    "italic": {
-      "title": false,
-      "subtitle": false,
-      "block": false,
-      "spec": false,
-      "silk": false
-    },
-    "footPos": "left",
-    "legendPos": "centre",
-    "footW": null,
-    "spacing": {
-      "top": 50,
-      "bottom": 50,
-      "side": 50,
-      "titleGap": 50,
-      "footerGap": 50,
-      "legendSpecGap": 25,
-      "subtitleGap": 20
-    },
-    "chartTheme": 0
-  },
+  "spec": [
+    "ESP8266 / Wi-Fi 802.11 b/g/n",
+    "CP2102 USB-UART / 2 × 15 headers / 3.3V logic"
+  ],
   "sets": [
-    {
-      "name": "GPIO",
-      "bg": "#1e9bf0",
-      "fg": "#ffffff"
-    },
-    {
-      "name": "Power",
-      "bg": "#ff0000",
-      "fg": "#ffffff"
-    },
-    {
-      "name": "Ground",
-      "bg": "#424242",
-      "fg": "#ffffff"
-    },
-    {
-      "name": "ADC",
-      "bg": "#ffc400",
-      "fg": "#111111"
-    },
-    {
-      "name": "I2C",
-      "bg": "#c04df0",
-      "fg": "#ffffff"
-    },
-    {
-      "name": "UART",
-      "bg": "#5e35b1",
-      "fg": "#ffffff"
-    },
-    {
-      "name": "SD",
-      "bg": "#6a1b9a",
-      "fg": "#ffffff"
-    },
-    {
-      "name": "Reset",
-      "bg": "#ff0000",
-      "fg": "#ffffff"
-    },
-    {
-      "name": "System",
-      "bg": "#78909c",
-      "fg": "#ffffff"
-    },
-    {
-      "name": "Default",
-      "bg": "#78909c",
-      "fg": "#ffffff"
-    }
+    [
+      "GPIO",
+      "#ffffff",
+      "#1e9bf0"
+    ],
+    [
+      "Power",
+      "#ffffff",
+      "#ff0000"
+    ],
+    [
+      "Ground",
+      "#ffffff",
+      "#424242"
+    ],
+    [
+      "ADC",
+      "#111111",
+      "#ffc400"
+    ],
+    [
+      "I2C",
+      "#ffffff",
+      "#c04df0"
+    ],
+    [
+      "UART",
+      "#ffffff",
+      "#5e35b1"
+    ],
+    [
+      "SD",
+      "#ffffff",
+      "#6a1b9a"
+    ],
+    [
+      "Reset",
+      "#ffffff",
+      "#ff0000"
+    ],
+    [
+      "System",
+      "#ffffff",
+      "#78909c"
+    ],
+    [
+      "Default",
+      "#ffffff",
+      "#78909c"
+    ]
   ],
   "pins": [
-    {
-      "n": 1,
-      "rows": [
+    [
+      1,
+      [
         [
-          {
-            "badge": "P",
-            "cat": "Power"
-          },
-          {
-            "label": "3V3",
-            "cat": "Power"
-          },
-          {
-            "comment": "J2-15"
-          }
+          "b",
+          "P",
+          "Power"
+        ],
+        [
+          "f",
+          "3V3",
+          "Power"
+        ],
+        [
+          "c",
+          "J2-15"
         ]
       ]
-    },
-    {
-      "n": 2,
-      "rows": [
+    ],
+    [
+      2,
+      [
         [
-          {
-            "badge": "G",
-            "cat": "Ground"
-          },
-          {
-            "label": "GND",
-            "cat": "Ground"
-          },
-          {
-            "comment": "J2-14"
-          }
+          "b",
+          "G",
+          "Ground"
+        ],
+        [
+          "f",
+          "GND",
+          "Ground"
+        ],
+        [
+          "c",
+          "J2-14"
         ]
       ]
-    },
-    {
-      "n": 3,
-      "rows": [
+    ],
+    [
+      3,
+      [
         [
-          {
-            "badge": "IO",
-            "cat": "GPIO"
-          },
-          {
-            "label": "TX",
-            "cat": "UART"
-          },
-          {
-            "label": "GPIO1",
-            "cat": "GPIO"
-          },
-          {
-            "comment": "J2-13"
-          }
+          "b",
+          "IO",
+          "GPIO"
+        ],
+        [
+          "f",
+          "TX",
+          "UART"
+        ],
+        [
+          "f",
+          "GPIO1",
+          "GPIO"
+        ],
+        [
+          "c",
+          "J2-13"
         ]
       ]
-    },
-    {
-      "n": 4,
-      "rows": [
+    ],
+    [
+      4,
+      [
         [
-          {
-            "badge": "IO",
-            "cat": "GPIO"
-          },
-          {
-            "label": "RX",
-            "cat": "UART"
-          },
-          {
-            "label": "GPIO3",
-            "cat": "GPIO"
-          },
-          {
-            "comment": "J2-12"
-          }
+          "b",
+          "IO",
+          "GPIO"
+        ],
+        [
+          "f",
+          "RX",
+          "UART"
+        ],
+        [
+          "f",
+          "GPIO3",
+          "GPIO"
+        ],
+        [
+          "c",
+          "J2-12"
         ]
       ]
-    },
-    {
-      "n": 5,
-      "rows": [
+    ],
+    [
+      5,
+      [
         [
-          {
-            "badge": "IO",
-            "cat": "GPIO"
-          },
-          {
-            "label": "D8",
-            "cat": "GPIO"
-          },
-          {
-            "label": "GPIO15",
-            "cat": "GPIO"
-          },
-          {
-            "comment": "J2-11"
-          }
+          "b",
+          "IO",
+          "GPIO"
+        ],
+        [
+          "f",
+          "D8",
+          "GPIO"
+        ],
+        [
+          "f",
+          "GPIO15",
+          "GPIO"
+        ],
+        [
+          "c",
+          "J2-11"
         ]
       ]
-    },
-    {
-      "n": 6,
-      "rows": [
+    ],
+    [
+      6,
+      [
         [
-          {
-            "badge": "IO",
-            "cat": "GPIO"
-          },
-          {
-            "label": "D7",
-            "cat": "GPIO"
-          },
-          {
-            "label": "GPIO13",
-            "cat": "GPIO"
-          },
-          {
-            "comment": "J2-10"
-          }
+          "b",
+          "IO",
+          "GPIO"
+        ],
+        [
+          "f",
+          "D7",
+          "GPIO"
+        ],
+        [
+          "f",
+          "GPIO13",
+          "GPIO"
+        ],
+        [
+          "c",
+          "J2-10"
         ]
       ]
-    },
-    {
-      "n": 7,
-      "rows": [
+    ],
+    [
+      7,
+      [
         [
-          {
-            "badge": "IO",
-            "cat": "GPIO"
-          },
-          {
-            "label": "D6",
-            "cat": "GPIO"
-          },
-          {
-            "label": "GPIO12",
-            "cat": "GPIO"
-          },
-          {
-            "comment": "J2-9"
-          }
+          "b",
+          "IO",
+          "GPIO"
+        ],
+        [
+          "f",
+          "D6",
+          "GPIO"
+        ],
+        [
+          "f",
+          "GPIO12",
+          "GPIO"
+        ],
+        [
+          "c",
+          "J2-9"
         ]
       ]
-    },
-    {
-      "n": 8,
-      "rows": [
+    ],
+    [
+      8,
+      [
         [
-          {
-            "badge": "IO",
-            "cat": "GPIO"
-          },
-          {
-            "label": "D5",
-            "cat": "GPIO"
-          },
-          {
-            "label": "GPIO14",
-            "cat": "GPIO"
-          },
-          {
-            "comment": "J2-8"
-          }
+          "b",
+          "IO",
+          "GPIO"
+        ],
+        [
+          "f",
+          "D5",
+          "GPIO"
+        ],
+        [
+          "f",
+          "GPIO14",
+          "GPIO"
+        ],
+        [
+          "c",
+          "J2-8"
         ]
       ]
-    },
-    {
-      "n": 9,
-      "rows": [
+    ],
+    [
+      9,
+      [
         [
-          {
-            "badge": "G",
-            "cat": "Ground"
-          },
-          {
-            "label": "GND",
-            "cat": "Ground"
-          },
-          {
-            "comment": "J2-7"
-          }
+          "b",
+          "G",
+          "Ground"
+        ],
+        [
+          "f",
+          "GND",
+          "Ground"
+        ],
+        [
+          "c",
+          "J2-7"
         ]
       ]
-    },
-    {
-      "n": 10,
-      "rows": [
+    ],
+    [
+      10,
+      [
         [
-          {
-            "badge": "P",
-            "cat": "Power"
-          },
-          {
-            "label": "3V3",
-            "cat": "Power"
-          },
-          {
-            "comment": "J2-6"
-          }
+          "b",
+          "P",
+          "Power"
+        ],
+        [
+          "f",
+          "3V3",
+          "Power"
+        ],
+        [
+          "c",
+          "J2-6"
         ]
       ]
-    },
-    {
-      "n": 11,
-      "rows": [
+    ],
+    [
+      11,
+      [
         [
-          {
-            "badge": "IO",
-            "cat": "GPIO"
-          },
-          {
-            "label": "D4",
-            "cat": "GPIO"
-          },
-          {
-            "label": "GPIO2",
-            "cat": "GPIO"
-          },
-          {
-            "comment": "J2-5"
-          }
+          "b",
+          "IO",
+          "GPIO"
+        ],
+        [
+          "f",
+          "D4",
+          "GPIO"
+        ],
+        [
+          "f",
+          "GPIO2",
+          "GPIO"
+        ],
+        [
+          "c",
+          "J2-5"
         ]
       ]
-    },
-    {
-      "n": 12,
-      "rows": [
+    ],
+    [
+      12,
+      [
         [
-          {
-            "badge": "IO",
-            "cat": "GPIO"
-          },
-          {
-            "label": "D3",
-            "cat": "GPIO"
-          },
-          {
-            "label": "GPIO0",
-            "cat": "GPIO"
-          },
-          {
-            "comment": "J2-4"
-          }
+          "b",
+          "IO",
+          "GPIO"
+        ],
+        [
+          "f",
+          "D3",
+          "GPIO"
+        ],
+        [
+          "f",
+          "GPIO0",
+          "GPIO"
+        ],
+        [
+          "c",
+          "J2-4"
         ]
       ]
-    },
-    {
-      "n": 13,
-      "rows": [
+    ],
+    [
+      13,
+      [
         [
-          {
-            "badge": "IO",
-            "cat": "GPIO"
-          },
-          {
-            "label": "D2",
-            "cat": "GPIO"
-          },
-          {
-            "label": "GPIO4",
-            "cat": "GPIO"
-          },
-          {
-            "label": "I2C SDA",
-            "cat": "I2C"
-          },
-          {
-            "comment": "J2-3"
-          }
+          "b",
+          "IO",
+          "GPIO"
+        ],
+        [
+          "f",
+          "D2",
+          "GPIO"
+        ],
+        [
+          "f",
+          "GPIO4",
+          "GPIO"
+        ],
+        [
+          "f",
+          "I2C SDA",
+          "I2C"
+        ],
+        [
+          "c",
+          "J2-3"
         ]
       ]
-    },
-    {
-      "n": 14,
-      "rows": [
+    ],
+    [
+      14,
+      [
         [
-          {
-            "badge": "IO",
-            "cat": "GPIO"
-          },
-          {
-            "label": "D1",
-            "cat": "GPIO"
-          },
-          {
-            "label": "GPIO5",
-            "cat": "GPIO"
-          },
-          {
-            "label": "I2C SCL",
-            "cat": "I2C"
-          },
-          {
-            "comment": "J2-2"
-          }
+          "b",
+          "IO",
+          "GPIO"
+        ],
+        [
+          "f",
+          "D1",
+          "GPIO"
+        ],
+        [
+          "f",
+          "GPIO5",
+          "GPIO"
+        ],
+        [
+          "f",
+          "I2C SCL",
+          "I2C"
+        ],
+        [
+          "c",
+          "J2-2"
         ]
       ]
-    },
-    {
-      "n": 15,
-      "rows": [
+    ],
+    [
+      15,
+      [
         [
-          {
-            "badge": "IO",
-            "cat": "GPIO"
-          },
-          {
-            "label": "D0",
-            "cat": "GPIO"
-          },
-          {
-            "label": "GPIO16",
-            "cat": "GPIO"
-          },
-          {
-            "comment": "J2-1 · Deep-sleep wake"
-          }
+          "b",
+          "IO",
+          "GPIO"
+        ],
+        [
+          "f",
+          "D0",
+          "GPIO"
+        ],
+        [
+          "f",
+          "GPIO16",
+          "GPIO"
+        ],
+        [
+          "c",
+          "J2-1 · Deep-sleep wake"
         ]
       ]
-    },
-    {
-      "n": 16,
-      "rows": [
+    ],
+    [
+      16,
+      [
         [
-          {
-            "badge": "P",
-            "cat": "Power"
-          },
-          {
-            "label": "VIN",
-            "cat": "Power"
-          },
-          {
-            "comment": "J1-15 · 5V input"
-          }
+          "b",
+          "P",
+          "Power"
+        ],
+        [
+          "f",
+          "VIN",
+          "Power"
+        ],
+        [
+          "c",
+          "J1-15 · 5V input"
         ]
       ]
-    },
-    {
-      "n": 17,
-      "rows": [
+    ],
+    [
+      17,
+      [
         [
-          {
-            "badge": "G",
-            "cat": "Ground"
-          },
-          {
-            "label": "GND",
-            "cat": "Ground"
-          },
-          {
-            "comment": "J1-14"
-          }
+          "b",
+          "G",
+          "Ground"
+        ],
+        [
+          "f",
+          "GND",
+          "Ground"
+        ],
+        [
+          "c",
+          "J1-14"
         ]
       ]
-    },
-    {
-      "n": 18,
-      "rows": [
+    ],
+    [
+      18,
+      [
         [
-          {
-            "label": "RST",
-            "cat": "Reset"
-          },
-          {
-            "comment": "J1-13"
-          }
+          "f",
+          "RST",
+          "Reset"
+        ],
+        [
+          "c",
+          "J1-13"
         ]
       ]
-    },
-    {
-      "n": 19,
-      "rows": [
+    ],
+    [
+      19,
+      [
         [
-          {
-            "label": "EN",
-            "cat": "System"
-          },
-          {
-            "comment": "J1-12"
-          }
+          "f",
+          "EN",
+          "System"
+        ],
+        [
+          "c",
+          "J1-12"
         ]
       ]
-    },
-    {
-      "n": 20,
-      "rows": [
+    ],
+    [
+      20,
+      [
         [
-          {
-            "badge": "P",
-            "cat": "Power"
-          },
-          {
-            "label": "3V3",
-            "cat": "Power"
-          },
-          {
-            "comment": "J1-11"
-          }
+          "b",
+          "P",
+          "Power"
+        ],
+        [
+          "f",
+          "3V3",
+          "Power"
+        ],
+        [
+          "c",
+          "J1-11"
         ]
       ]
-    },
-    {
-      "n": 21,
-      "rows": [
+    ],
+    [
+      21,
+      [
         [
-          {
-            "badge": "G",
-            "cat": "Ground"
-          },
-          {
-            "label": "GND",
-            "cat": "Ground"
-          },
-          {
-            "comment": "J1-10"
-          }
+          "b",
+          "G",
+          "Ground"
+        ],
+        [
+          "f",
+          "GND",
+          "Ground"
+        ],
+        [
+          "c",
+          "J1-10"
         ]
       ]
-    },
-    {
-      "n": 22,
-      "rows": [
+    ],
+    [
+      22,
+      [
         [
-          {
-            "label": "CLK",
-            "cat": "SD"
-          },
-          {
-            "label": "GPIO6",
-            "cat": "GPIO"
-          },
-          {
-            "comment": "J1-9 · SPI flash clock — do not use"
-          }
+          "f",
+          "CLK",
+          "SD"
+        ],
+        [
+          "f",
+          "GPIO6",
+          "GPIO"
+        ],
+        [
+          "c",
+          "J1-9 · SPI flash clock — do not use"
         ]
       ]
-    },
-    {
-      "n": 23,
-      "rows": [
+    ],
+    [
+      23,
+      [
         [
-          {
-            "label": "SD0",
-            "cat": "SD"
-          },
-          {
-            "label": "GPIO7",
-            "cat": "GPIO"
-          },
-          {
-            "comment": "J1-8 · SPI flash data"
-          }
+          "f",
+          "SD0",
+          "SD"
+        ],
+        [
+          "f",
+          "GPIO7",
+          "GPIO"
+        ],
+        [
+          "c",
+          "J1-8 · SPI flash data"
         ]
       ]
-    },
-    {
-      "n": 24,
-      "rows": [
+    ],
+    [
+      24,
+      [
         [
-          {
-            "label": "CMD",
-            "cat": "SD"
-          },
-          {
-            "label": "GPIO11",
-            "cat": "GPIO"
-          },
-          {
-            "comment": "J1-7 · SPI flash command"
-          }
+          "f",
+          "CMD",
+          "SD"
+        ],
+        [
+          "f",
+          "GPIO11",
+          "GPIO"
+        ],
+        [
+          "c",
+          "J1-7 · SPI flash command"
         ]
       ]
-    },
-    {
-      "n": 25,
-      "rows": [
+    ],
+    [
+      25,
+      [
         [
-          {
-            "label": "SD1",
-            "cat": "SD"
-          },
-          {
-            "label": "GPIO8",
-            "cat": "GPIO"
-          },
-          {
-            "comment": "J1-6 · SPI flash data"
-          }
+          "f",
+          "SD1",
+          "SD"
+        ],
+        [
+          "f",
+          "GPIO8",
+          "GPIO"
+        ],
+        [
+          "c",
+          "J1-6 · SPI flash data"
         ]
       ]
-    },
-    {
-      "n": 26,
-      "rows": [
+    ],
+    [
+      26,
+      [
         [
-          {
-            "label": "SD2",
-            "cat": "SD"
-          },
-          {
-            "label": "GPIO9",
-            "cat": "GPIO"
-          },
-          {
-            "comment": "J1-5 · SPI flash data"
-          }
+          "f",
+          "SD2",
+          "SD"
+        ],
+        [
+          "f",
+          "GPIO9",
+          "GPIO"
+        ],
+        [
+          "c",
+          "J1-5 · SPI flash data"
         ]
       ]
-    },
-    {
-      "n": 27,
-      "rows": [
+    ],
+    [
+      27,
+      [
         [
-          {
-            "label": "SD3",
-            "cat": "SD"
-          },
-          {
-            "label": "GPIO10",
-            "cat": "GPIO"
-          },
-          {
-            "comment": "J1-4 · SPI flash data"
-          }
+          "f",
+          "SD3",
+          "SD"
+        ],
+        [
+          "f",
+          "GPIO10",
+          "GPIO"
+        ],
+        [
+          "c",
+          "J1-4 · SPI flash data"
         ]
       ]
-    },
-    {
-      "n": 28,
-      "rows": [
+    ],
+    [
+      28,
+      [
         [
-          {
-            "label": "RSV",
-            "cat": "Default"
-          },
-          {
-            "comment": "J1-3 · Reserved, not connected"
-          }
+          "f",
+          "RSV",
+          "Default"
+        ],
+        [
+          "c",
+          "J1-3 · Reserved, not connected"
         ]
       ]
-    },
-    {
-      "n": 29,
-      "rows": [
+    ],
+    [
+      29,
+      [
         [
-          {
-            "label": "RSV",
-            "cat": "Default"
-          },
-          {
-            "comment": "J1-2 · Reserved — raw ADC (TOUT) node"
-          }
+          "f",
+          "RSV",
+          "Default"
+        ],
+        [
+          "c",
+          "J1-2 · Reserved — raw ADC (TOUT) node"
         ]
       ]
-    },
-    {
-      "n": 30,
-      "rows": [
+    ],
+    [
+      30,
+      [
         [
-          {
-            "badge": "A",
-            "cat": "ADC"
-          },
-          {
-            "label": "A0",
-            "cat": "ADC"
-          },
-          {
-            "comment": "J1-1 · Analog input, 0-3.2V"
-          }
+          "b",
+          "A",
+          "ADC"
+        ],
+        [
+          "f",
+          "A0",
+          "ADC"
+        ],
+        [
+          "c",
+          "J1-1 · Analog input, 0-3.2V"
         ]
       ]
-    }
+    ]
   ]
 }

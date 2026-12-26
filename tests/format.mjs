@@ -400,6 +400,98 @@ await test("JSON v1 validation: human errors, sparse accepted, meta preserved, u
   assert.equal(fromJsonV1(short).sets[0].bg, "#aabbcc", "colours normalized #rrggbb");
 });
 
+await test("format rollout: positional sets/pins/blocks read + written, legacy forms accepted", () => {
+  // The written form (2026-12-25 rollout): positional sets, tagged
+  // blocks, [n, rows…, trailer?] pins, combined fonts, position
+  // letters, spec as line array — and the sparse writer.
+  const file = { format: "pinout-atlas", version: 1, part: "NEWFORM", pkg: "DIP-8",
+    spec: ["Line one", "Line two"],
+    sets: [["GPIO", "#ffffff", "#1e9bf0"], ["Power", "#ffffff", "#ff0000"]],
+    pins: [
+      [1, [["b", "IO", "GPIO"], ["f", "PA0", "GPIO"], ["fr", "RX_", "GPIO"], ["c", "3.3V"], ["fs"], ["bs"]]],
+      [2, [["f", "GND", "Power"]], { gap: { rows: 1, mm: 0.5 }, gapSet: { rows: 0, mm: 0 } }],
+      ...[3, 4, 5, 6, 7, 8].map(n => [n, []]),
+    ],
+    style: { fonts: { title: ["Serif", 90, "BI"], silk: ["Mono", null] },
+             footPos: "R", legendPos: "L", chipW: 200 },
+  };
+  const s = fromJsonV1(structuredClone(file));
+  assert.equal(s.spec, "Line one\nLine two", "spec array joins to the state string");
+  assert.deepEqual(s.sets[0], { name: "GPIO", bg: "#1e9bf0", fg: "#ffffff" }, "set [name, fg, bg]");
+  const blocks = s.pins[0].rows[0];
+  // Canonical row order: badges (incl. badge spacer) first, then
+  // functions/spacers, comment last — the input row's groups.
+  assert.deepEqual(blocks[0], { badge: "IO", cat: "GPIO" });
+  assert.deepEqual(blocks[1], { badgeSpacer: true }, "bs = badge spacer");
+  assert.deepEqual(blocks[2], { label: "PA0", cat: "GPIO" });
+  assert.deepEqual(blocks[3], { label: "RX_", cat: "GPIO", kind: "r" }, "fr = remap");
+  assert.deepEqual(blocks[4], { spacer: true }, "fs = spacer");
+  assert.deepEqual(blocks[5], { comment: "3.3V" });
+  assert.deepEqual(s.pins[1].gap, { rows: 1, mm: 0.5 }, "gap trailer merges");
+  assert.deepEqual(s.pins[1].gapSet, { rows: 0, mm: 0 }, "gapSet trailer merges");
+  assert.equal(s.style.fonts.title, "Serif");
+  assert.equal(s.style.titleFs, 90, "combined size splits to the flat field");
+  assert.equal(s.style.bold.title, true); assert.equal(s.style.italic.title, true, "\"BI\" splits");
+  assert.equal(s.style.silkFs, undefined, "silk null size = unset");
+  assert.equal(s.style.footPos, "right", "position letter R");
+  assert.equal(s.style.legendPos, "left", "position letter L");
+  // Writer emits exactly this form, sparse: default-valued fields
+  // are absent, non-defaults present.
+  const out = JSON.parse(jsonV1Text(s));
+  assert.deepEqual(out.spec, ["Line one", "Line two"]);
+  assert.deepEqual(out.sets[0], ["GPIO", "#ffffff", "#1e9bf0"]);
+  assert.deepEqual(out.pins[0][1][3], ["fr", "RX_", "GPIO"]);
+  assert.equal(out.style.chipW, 200);
+  assert.equal(out.style.footPos, "R"); assert.equal(out.style.legendPos, "L");
+  assert.deepEqual(out.style.fonts.title, ["Serif", 90, "BI"], "combined fonts written");
+  assert(!("fontSizes" in out.style) && !("bold" in out.style) && !("italic" in out.style),
+    "no separate font keys written");
+  assert(!("subtitle" in out) && !("display" in out) && !("view" in out),
+    "sparse: default-valued top fields omitted");
+  assert(!out.meta || !("author" in out.meta), "meta.author not emitted");
+  assert.equal(jsonV1Text(parseJsonV1(jsonV1Text(s))), jsonV1Text(s), "sparse round-trip byte-identical");
+  // Legacy forms stay readable (D7): object sets/pins/blocks,
+  // string spec, separate fontSizes/bold/italic, word positions.
+  const legacy = { format: "pinout-atlas", version: 1, part: "OLD", pkg: "DIP-8",
+    spec: "One\nTwo",
+    sets: [{ name: "GPIO", bg: "#1e9bf0", fg: "#ffffff" }],
+    pins: [{ n: 1, rows: [[{ label: "PA0", cat: "GPIO" }]] },
+           ...[2, 3, 4, 5, 6, 7, 8].map(n => ({ n, rows: [[]] }))],
+    style: { fonts: { title: "Serif" }, fontSizes: { title: 90 }, bold: { title: true },
+             footPos: "right", legendPos: "centre" } };
+  const ls = fromJsonV1(structuredClone(legacy));
+  assert.equal(ls.spec, "One\nTwo");
+  assert.equal(ls.style.fonts.title, "Serif");
+  assert.equal(ls.style.titleFs, 90, "legacy fontSizes folds in");
+  assert.equal(ls.style.bold.title, true, "legacy bold folds in");
+  assert.equal(ls.style.footPos, "right");
+  assert.equal(ls.style.legendPos, "centre");
+  // Bad positional forms are errors, not guesses.
+  const badTag = structuredClone(file); badTag.pins[0][1][0] = ["x", "IO", "GPIO"];
+  assert.throws(() => fromJsonV1(badTag), /unknown block tag "x"/);
+  const badSet = structuredClone(file); badSet.sets = [["GPIO", "#ffffff"]];
+  assert.throws(() => fromJsonV1(badSet), /positional set is \[name, fg, bg\]/);
+  const badPin = structuredClone(file); badPin.pins[0] = ["one", []];
+  assert.throws(() => fromJsonV1(badPin), /starts with its number/);
+});
+
+await test("format rollout: sparse stripping is per-role for fonts (HDR-shaped part)", () => {
+  // A role is stripped iff its whole [family, size, attrs] triple
+  // equals the default role triple; a deviating role keeps its
+  // line even when the rest of the style is default.
+  const s = canonicalizeState({ part: "ROLE", pkg: "SOP-8",
+    pins: Array.from({ length: 8 }, (_, k) => ({ n: k + 1, rows: [[]] })),
+    style: { fonts: { spec: "Serif" }, specFs: 30, italic: { spec: true }, bold: { spec: false } } });
+  const out = JSON.parse(jsonV1Text(s));
+  assert.deepEqual(out.style.fonts, { spec: ["Serif", 30, "I"] },
+    "only the deviating role survives stripping");
+  const back = parseJsonV1(jsonV1Text(s));
+  assert.equal(back.style.fonts.spec, "Serif");
+  assert.equal(back.style.specFs, 30);
+  assert.equal(back.style.italic.spec, true);
+  assert.equal(back.style.bold.spec, false);
+});
+
 await test("MIT license present; schema doc present", () => {
   const lic = fs.readFileSync(new URL("../LICENSE", import.meta.url), "utf8");
   assert(lic.includes("MIT License") && lic.includes("Copyright (c) 2026 Mingjie Li"));
@@ -425,16 +517,20 @@ await test("JSON v1 schema states format.js's key tables + enums (audit #8)", ()
   eqSet(P(schema.properties.display), JSON_DISPLAY_KEYS, "display");
   eqSet(P(schema.properties.style), JSON_STYLE_KEYS, "style");
   eqSet(P(schema.$defs.fontMap), FONT_KEYS, "style.fonts");
-  eqSet(P(schema.properties.style.properties.fontSizes), FONT_KEYS, "style.fontSizes");
-  eqSet(P(schema.properties.style.properties.bold), FONT_KEYS, "style.bold");
-  eqSet(P(schema.properties.style.properties.italic), FONT_KEYS, "style.italic");
+  // fontSizes / bold / italic are no longer file keys (format
+  // rollout 2026-12-25): sizes and attrs live inside the combined
+  // fonts roles, so the style table and the schema both lack them.
+  assert(!("fontSizes" in schema.properties.style.properties), "schema: no fontSizes key");
+  assert(!("bold" in schema.properties.style.properties), "schema: no bold key");
+  assert(!("italic" in schema.properties.style.properties), "schema: no italic key");
   eqSet(P(schema.properties.style.properties.underline), FONT_KEYS, "style.underline");
   eqSet(P(schema.properties.style.properties.spacing), SPACING_KEYS, "style.spacing");
   eqSet(P(schema.properties.pkgCustom), JSON_PKG_CUSTOM_KEYS, "pkgCustom");
   eqSet(P(schema.properties.pkgCustom.properties.header), JSON_HEADER_KEYS, "pkgCustom.header");
   eqSet(P(schema.properties.image), JSON_IMAGE_KEYS, "image");
-  eqSet(P(schema.properties.sets.items), JSON_SET_KEYS, "sets[]");
-  eqSet(P(schema.properties.pins.items), JSON_PIN_KEYS, "pins[]");
+  eqSet(P(schema.$defs.setObject), JSON_SET_KEYS, "sets[] object form");
+  eqSet(P(schema.$defs.pinObject), JSON_PIN_KEYS, "pins[] object form");
+  eqSet(P(schema.$defs.pinTrailer), ["gap", "gapSet", "gapList", "num"], "pins[] gap trailer");
   eqSet(P(schema.$defs.gap), JSON_GAP_KEYS, "gap objects");
   eqSet(P(schema.$defs.block), JSON_BLOCK_KEYS, "blocks");
   eqSet(P(schema.properties.pkgCustom.properties.sidePins4), SIDE_DIR_KEYS, "sidePins4 sides");
@@ -489,9 +585,6 @@ await test("JSON v1 schema states format.js's key tables + enums (audit #8)", ()
     covered(Object.keys(j.display), schema.properties.display.properties, "display");
     covered(Object.keys(j.style), schema.properties.style.properties, "style");
     covered(Object.keys(j.style.fonts), schema.$defs.fontMap.properties, "style.fonts");
-    covered(Object.keys(j.style.fontSizes), schema.properties.style.properties.fontSizes.properties, "style.fontSizes");
-    covered(Object.keys(j.style.bold), schema.properties.style.properties.bold.properties, "style.bold");
-    covered(Object.keys(j.style.italic), schema.properties.style.properties.italic.properties, "style.italic");
     covered(Object.keys(j.style.spacing), schema.properties.style.properties.spacing.properties, "style.spacing");
     covered(Object.keys(j.meta), schema.properties.meta.properties, "meta");
     if (j.pkgCustom) {
@@ -502,13 +595,31 @@ await test("JSON v1 schema states format.js's key tables + enums (audit #8)", ()
         covered(Object.keys(j.pkgCustom.sidePins4), schema.properties.pkgCustom.properties.sidePins4.properties, "sidePins4");
     }
     if (j.image) covered(Object.keys(j.image), schema.properties.image.properties, "image");
-    for (const s of j.sets) covered(Object.keys(s), schema.properties.sets.items.properties, "sets[]");
+    // Sets and pins are positional in the written form (format
+    // rollout 2026-12-25): coverage = the schema states the
+    // positional branches and the writer's shapes match them.
+    for (const s of j.sets) {
+      assert(Array.isArray(s) && s.length === 3, "sets[]: writer emits [name, fg, bg]");
+      assert(schema.$defs.setPositional, "schema states the positional set form");
+    }
     for (const p of j.pins) {
-      covered(Object.keys(p), schema.properties.pins.items.properties, "pins[]");
-      for (const g of [p.gap, p.gapSet, ...(p.gapList || [])])
-        if (g) covered(Object.keys(g), schema.$defs.gap.properties, "pin gap");
-      for (const row of p.rows) for (const b of row)
-        covered(Object.keys(b), schema.$defs.block.properties, "blocks");
+      assert(Array.isArray(p) && Number.isInteger(p[0]), "pins[]: writer emits [n, row, …]");
+      assert(schema.$defs.pinPositional, "schema states the positional pin form");
+      const rest = p.slice(1);
+      const trailer = rest.length && rest[rest.length - 1] !== null &&
+        typeof rest[rest.length - 1] === "object" && !Array.isArray(rest[rest.length - 1])
+        ? rest[rest.length - 1] : null;
+      const rows = trailer ? rest.slice(0, -1) : rest;
+      if (trailer) {
+        covered(Object.keys(trailer), schema.$defs.pinTrailer.properties, "pin trailer");
+        for (const g of [trailer.gap, trailer.gapSet, ...(trailer.gapList || [])])
+          if (g) covered(Object.keys(g), schema.$defs.gap.properties, "pin gap");
+      }
+      for (const row of rows) for (const b of row) {
+        assert(Array.isArray(b) && ["f", "fr", "b", "c", "fs", "bs"].includes(b[0]),
+          "blocks: writer emits tagged arrays");
+        assert(schema.$defs.blockTagged, "schema states the tagged block form");
+      }
     }
     if (j.sideOrder4) covered(Object.keys(j.sideOrder4), schema.properties.sideOrder4.properties, "sideOrder4");
     if (j.sideDir) covered(Object.keys(j.sideDir), schema.properties.sideDir.properties, "sideDir");

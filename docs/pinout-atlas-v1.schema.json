@@ -2,7 +2,7 @@
   "$defs": {
     "block": {
       "additionalProperties": false,
-      "description": "Exactly one of: function {label,cat,kind?}, badge {badge,cat}, comment {comment}, spacer {spacer:true}, badgeSpacer {badgeSpacer:true}. Badges lead the row, at most one comment ends it. A cat not in sets is auto-added as a set on import.",
+      "description": "Object form of a block: exactly one of function {label,cat,kind?}, badge {badge,cat}, comment {comment}, spacer {spacer:true}, badgeSpacer {badgeSpacer:true}. The tagged positional form (#/$defs/blockTagged) is what the writer emits; both are accepted on read. Badges lead the row, at most one comment ends it. A cat not in sets is auto-added as a set on import.",
       "properties": {
         "badge": {
           "minLength": 1,
@@ -54,30 +54,238 @@
     },
     "fontMap": {
       "additionalProperties": false,
+      "description": "Combined per-role font settings (format rollout 2026-12-25): each role is [family, size, attrs] — attrs \"B\"/\"I\"/\"BI\", omitted when neither; silk's size is null when unset (auto). A plain family-name string per role is the legacy form, accepted on read.",
       "properties": {
         "block": {
-          "type": "string"
+          "$ref": "#/$defs/fontRole"
         },
         "silk": {
-          "type": "string"
+          "$ref": "#/$defs/fontRole"
         },
         "spec": {
-          "type": "string"
+          "$ref": "#/$defs/fontRole"
         },
         "subtitle": {
-          "type": "string"
+          "$ref": "#/$defs/fontRole"
         },
         "title": {
+          "$ref": "#/$defs/fontRole"
+        }
+      },
+      "type": "object"
+    },
+    "fontRole": {
+      "anyOf": [
+        {
+          "items": false,
+          "maxItems": 3,
+          "minItems": 2,
+          "prefixItems": [
+            { "type": "string" },
+            { "type": ["number", "null"] },
+            { "enum": ["B", "I", "BI"] }
+          ],
+          "type": "array"
+        },
+        { "type": "string" }
+      ]
+    },
+    "blockTagged": {
+      "anyOf": [
+        {
+          "description": "Function label: [\"f\", text, cat].",
+          "items": false,
+          "maxItems": 3,
+          "minItems": 3,
+          "prefixItems": [
+            { "const": "f" },
+            { "minLength": 1, "type": "string" },
+            { "minLength": 1, "type": "string" }
+          ],
+          "type": "array"
+        },
+        {
+          "description": "Remap function: [\"fr\", text, cat] (dashed, hidden in No Remapping view).",
+          "items": false,
+          "maxItems": 3,
+          "minItems": 3,
+          "prefixItems": [
+            { "const": "fr" },
+            { "minLength": 1, "type": "string" },
+            { "minLength": 1, "type": "string" }
+          ],
+          "type": "array"
+        },
+        {
+          "description": "Badge: [\"b\", text, cat].",
+          "items": false,
+          "maxItems": 3,
+          "minItems": 3,
+          "prefixItems": [
+            { "const": "b" },
+            { "minLength": 1, "type": "string" },
+            { "minLength": 1, "type": "string" }
+          ],
+          "type": "array"
+        },
+        {
+          "description": "Comment: [\"c\", text].",
+          "items": false,
+          "maxItems": 2,
+          "minItems": 2,
+          "prefixItems": [
+            { "const": "c" },
+            { "minLength": 1, "type": "string" }
+          ],
+          "type": "array"
+        },
+        {
+          "description": "Spacer: [\"fs\"].",
+          "items": false,
+          "maxItems": 1,
+          "minItems": 1,
+          "prefixItems": [
+            { "const": "fs" }
+          ],
+          "type": "array"
+        },
+        {
+          "description": "Badge spacer: [\"bs\"].",
+          "items": false,
+          "maxItems": 1,
+          "minItems": 1,
+          "prefixItems": [
+            { "const": "bs" }
+          ],
+          "type": "array"
+        }
+      ],
+      "description": "Tagged positional block (format rollout 2026-12-25): the first element is the type tag — f function, fr remap, b badge, c comment, fs spacer, bs badge spacer. Badges lead the row, at most one comment ends it."
+    },
+    "row": {
+      "items": {
+        "anyOf": [
+          { "$ref": "#/$defs/block" },
+          { "$ref": "#/$defs/blockTagged" }
+        ]
+      },
+      "type": "array"
+    },
+    "pinObject": {
+      "additionalProperties": false,
+      "properties": {
+        "n": {
+          "description": "0 = exposed pad (Pin 0 / GND). Unique across pins.",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "rows": {
+          "items": {
+            "$ref": "#/$defs/row"
+          },
+          "type": "array"
+        },
+        "gap": {
+          "$ref": "#/$defs/gap",
+          "description": "Gap before this pin in the two-sided arrangement: whole rows + mm trim, cumulative down its side. The mm trim converts to chart pt at the part's pitch scale (k = pair pitch / pitch); its chart size stays within ±400 pt. Legacy {rows, pt} inputs are accepted by the loader and converted to mm."
+        },
+        "gapSet": {
+          "$ref": "#/$defs/gap",
+          "description": "Total gap override for this pin (the editor's single-total model): replaces the package built-in gap plus the user gap. Kept even at {rows: 0, mm: 0} — zero is how a built-in gap is suppressed per pin."
+        },
+        "gapList": {
+          "description": "Independent extra gaps before this pin (duplicated gap cards); the chart sums them with the main gap above.",
+          "items": { "$ref": "#/$defs/gap" },
+          "type": "array"
+        },
+        "num": {
+          "description": "Legacy key, accepted on input and dropped: the retired per-pin custom display number (removed 2026-12-24). Every pin prints its true n; new files never write this.",
+          "type": "string",
+          "maxLength": 3
+        }
+      },
+      "required": [
+        "n",
+        "rows"
+      ],
+      "type": "object"
+    },
+    "pinTrailer": {
+      "additionalProperties": false,
+      "description": "Trailing object of a positional pin: the pin's gap fields (the rest of the pin object). Rows are arrays, so a plain object in last position is unambiguous.",
+      "properties": {
+        "gap": {
+          "$ref": "#/$defs/gap"
+        },
+        "gapList": {
+          "items": { "$ref": "#/$defs/gap" },
+          "type": "array"
+        },
+        "gapSet": {
+          "$ref": "#/$defs/gap"
+        },
+        "num": {
+          "description": "Legacy key, accepted on input and dropped.",
+          "maxLength": 3,
           "type": "string"
         }
       },
       "type": "object"
+    },
+    "pinPositional": {
+      "description": "Positional pin (format rollout 2026-12-25): [n, row, …] with an optional trailing gap object (pinTrailer).",
+      "items": {
+        "anyOf": [
+          { "$ref": "#/$defs/row" },
+          { "$ref": "#/$defs/pinTrailer" }
+        ]
+      },
+      "minItems": 1,
+      "prefixItems": [
+        { "minimum": 0, "type": "integer" }
+      ],
+      "type": "array"
+    },
+    "setObject": {
+      "additionalProperties": false,
+      "properties": {
+        "bg": {
+          "pattern": "^#[0-9a-fA-F]{3}([0-9a-fA-F]{3})?$",
+          "type": "string"
+        },
+        "fg": {
+          "pattern": "^#[0-9a-fA-F]{3}([0-9a-fA-F]{3})?$",
+          "type": "string"
+        },
+        "name": {
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "bg",
+        "fg"
+      ],
+      "type": "object"
+    },
+    "setPositional": {
+      "description": "Positional function set (format rollout 2026-12-25): [name, fg, bg].",
+      "items": false,
+      "maxItems": 3,
+      "minItems": 3,
+      "prefixItems": [
+        { "minLength": 1, "type": "string" },
+        { "pattern": "^#[0-9a-fA-F]{3}([0-9a-fA-F]{3})?$", "type": "string" },
+        { "pattern": "^#[0-9a-fA-F]{3}([0-9a-fA-F]{3})?$", "type": "string" }
+      ],
+      "type": "array"
     }
   },
   "$id": "pinout-atlas-v1.schema.json",
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "additionalProperties": false,
-  "description": "Sparse files are accepted (omitted fields take v1 defaults); the site's Download JSON writer emits the full canonical form. See docs/data-format.md. The site validator is stricter than this schema in places (duplicate set names / pin numbers, unknown package ids, value ranges stated only in prose). This file's key lists and enums are machine-checked against js/format.js by tests/run.mjs (duplication audit #8).",
+  "description": "Sparse files are accepted (omitted fields take v1 defaults); the site's Download JSON writer is itself sparse — it omits every field equal to the v1 default for the part's package context, so a written field is always a non-default value. See docs/data-format.md. The site validator is stricter than this schema in places (duplicate set names / pin numbers, unknown package ids, value ranges stated only in prose). This file's key lists and enums are machine-checked against js/format.js by the test suite (duplication audit #8).",
   "properties": {
     "display": {
       "additionalProperties": false,
@@ -175,46 +383,10 @@
     },
     "pins": {
       "items": {
-        "additionalProperties": false,
-        "properties": {
-          "n": {
-            "description": "0 = exposed pad (Pin 0 / GND). Unique across pins.",
-            "minimum": 0,
-            "type": "integer"
-          },
-          "rows": {
-            "items": {
-              "items": {
-                "$ref": "#/$defs/block"
-              },
-              "type": "array"
-            },
-            "type": "array"
-          },
-          "gap": {
-            "$ref": "#/$defs/gap",
-            "description": "Gap before this pin in the two-sided arrangement: whole rows + mm trim, cumulative down its side. The mm trim converts to chart pt at the part's pitch scale (k = pair pitch / pitch); its chart size stays within ±400 pt. Legacy {rows, pt} inputs are accepted by the loader and converted to mm."
-          },
-          "gapSet": {
-            "$ref": "#/$defs/gap",
-            "description": "Total gap override for this pin (the editor's single-total model): replaces the package built-in gap plus the user gap. Kept even at {rows: 0, mm: 0} — zero is how a built-in gap is suppressed per pin."
-          },
-          "gapList": {
-            "description": "Independent extra gaps before this pin (duplicated gap cards); the chart sums them with the main gap above.",
-            "items": { "$ref": "#/$defs/gap" },
-            "type": "array"
-          },
-          "num": {
-            "description": "Legacy key, accepted on input and dropped: the retired per-pin custom display number (removed 2026-12-24). Every pin prints its true n; new files never write this.",
-            "type": "string",
-            "maxLength": 3
-          }
-        },
-        "required": [
-          "n",
-          "rows"
-        ],
-        "type": "object"
+        "anyOf": [
+          { "$ref": "#/$defs/pinPositional" },
+          { "$ref": "#/$defs/pinObject" }
+        ]
       },
       "minItems": 1,
       "type": "array"
@@ -408,27 +580,10 @@
     },
     "sets": {
       "items": {
-        "additionalProperties": false,
-        "properties": {
-          "bg": {
-            "pattern": "^#[0-9a-fA-F]{3}([0-9a-fA-F]{3})?$",
-            "type": "string"
-          },
-          "fg": {
-            "pattern": "^#[0-9a-fA-F]{3}([0-9a-fA-F]{3})?$",
-            "type": "string"
-          },
-          "name": {
-            "minLength": 1,
-            "type": "string"
-          }
-        },
-        "required": [
-          "name",
-          "bg",
-          "fg"
-        ],
-        "type": "object"
+        "anyOf": [
+          { "$ref": "#/$defs/setPositional" },
+          { "$ref": "#/$defs/setObject" }
+        ]
       },
       "type": "array"
     },
@@ -495,32 +650,15 @@
       "uniqueItems": true
     },
     "spec": {
-      "type": "string"
+      "description": "Specification lines shown in the chart footer, one string per line — the same array-of-lines form as marking. A plain string (lines joined by \\n) is also accepted on read and canonicalizes to this form.",
+      "items": {
+        "type": "string"
+      },
+      "type": "array"
     },
     "style": {
       "additionalProperties": false,
       "properties": {
-        "bold": {
-          "additionalProperties": false,
-          "properties": {
-            "block": {
-              "type": "boolean"
-            },
-            "silk": {
-              "type": "boolean"
-            },
-            "spec": {
-              "type": "boolean"
-            },
-            "subtitle": {
-              "type": "boolean"
-            },
-            "title": {
-              "type": "boolean"
-            }
-          },
-          "type": "object"
-        },
         "chartTheme": {
           "description": "Chart theme index (js/themes.js, append only): 0 Signature, 1 Datasheet, 2 Blueprint, 3 Poster, 4 PCB, 5 Terminal, 6 Dark Studio, 7 Schematic, 8 Neon, 9 Swiss, 10 GitHub Light, 11 GitHub Dark, 12 Oscilloscope, 13 Night Vision, 14 Paper Notebook, 15 High-Contrast, 16 Retro, 17 Brick, 18 Round Brick, 19 Print B/W, 20 Post-it, 21 Post-it Board, 22 Bread, 23 Breadboard, 24 Redacted.",
           "maximum": 24,
@@ -535,42 +673,14 @@
           "exclusiveMinimum": 0,
           "type": "number"
         },
-        "fontSizes": {
-          "additionalProperties": false,
-          "properties": {
-            "block": {
-              "exclusiveMinimum": 0,
-              "type": "number"
-            },
-            "silk": {
-              "description": "null = auto-size.",
-              "type": [
-                "number",
-                "null"
-              ]
-            },
-            "spec": {
-              "exclusiveMinimum": 0,
-              "type": "number"
-            },
-            "subtitle": {
-              "exclusiveMinimum": 0,
-              "type": "number"
-            },
-            "title": {
-              "exclusiveMinimum": 0,
-              "type": "number"
-            }
-          },
-          "type": "object"
-        },
         "fonts": {
           "$ref": "#/$defs/fontMap"
         },
         "footPos": {
+          "description": "Footer position letter (format rollout 2026-12-25): \"L\" or \"R\" (no centre exists). The state's words (\"left\"/\"right\") are accepted on read and normalised.",
           "enum": [
-            "left",
-            "right"
+            "L",
+            "R"
           ]
         },
         "footW": {
@@ -579,27 +689,6 @@
             "number",
             "null"
           ]
-        },
-        "italic": {
-          "additionalProperties": false,
-          "properties": {
-            "block": {
-              "type": "boolean"
-            },
-            "silk": {
-              "type": "boolean"
-            },
-            "spec": {
-              "type": "boolean"
-            },
-            "subtitle": {
-              "type": "boolean"
-            },
-            "title": {
-              "type": "boolean"
-            }
-          },
-          "type": "object"
         },
         "leadColor": {
           "enum": [
@@ -611,10 +700,11 @@
           ]
         },
         "legendPos": {
+          "description": "Legend position letter (format rollout 2026-12-25): \"L\", \"C\" or \"R\". The state's words (\"left\"/\"centre\"/\"right\") are accepted on read and normalised.",
           "enum": [
-            "left",
-            "centre",
-            "right"
+            "L",
+            "C",
+            "R"
           ]
         },
         "markingColor": {

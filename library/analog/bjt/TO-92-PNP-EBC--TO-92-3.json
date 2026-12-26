@@ -2,8 +2,6 @@
   "format": "pinout-atlas",
   "version": 1,
   "meta": {
-    "author": "",
-    "source": "",
     "license": "CC0-1.0",
     "notes": "Family part: the member shares this pinout (1 = Emitter, 2 = Base, 3 = Collector). Data carried over from the shipped 2N3906 part. Complements added 2026-12-25: SS8550 (onsemi SS8550/D Rev. 3: \"Complementary to SS8050\", 1 = Emitter, 2 = Base, 3 = Collector), MPS2907A (onsemi MPS2907A/D Rev. 6, Case 29 Style 1) and PN2907A (onsemi PN2907A/D Rev. 3, Case 29 Style 1; the Fairchild-lineage -C center-collector variant is E-C-B and is not a member).",
     "family": "bjt",
@@ -13,134 +11,79 @@
   "part": "TO-92 PNP EBC",
   "subtitle": "PNP Transistor",
   "pkg": "TO-92-3",
-  "pkgCustom": null,
   "marking": [
     "TO-92 PNP EBC"
   ],
-  "logo": "",
-  "spec": "Members: 2N3906 / 2N5401 / MPS2907A / MPSA56 / MPSA63 / MPSA64 / MPSA92\nPN2907A / S9012 / S9015 / SS8550\nGeneral-purpose PNP transistors\nMPSA63 / MPSA64 are Darlington transistors\n2N5401 only — 2N5401-C is E-C-B, not covered\nPN2907A only — the -C variant is E-C-B, not covered",
-  "view": "full",
-  "ep": false,
-  "display": {
-    "footprint": true,
-    "legend": true,
-    "spec": true,
-    "pinBands": true,
-    "showBadges": true,
-    "pinNums": "shown",
-    "keepRatio": true
-  },
-  "style": {
-    "chipW": 150,
-    "chipH": 50,
-    "leadColor": "Silver",
-    "pkgColor": "Black",
-    "markingColor": "Auto",
-    "silkRot": 90,
-    "fonts": {
-      "title": "Sans",
-      "subtitle": "Sans",
-      "block": "Mono",
-      "spec": "Sans",
-      "silk": "Mono"
-    },
-    "fontSizes": {
-      "title": 100,
-      "subtitle": 42,
-      "block": 36,
-      "spec": 36,
-      "silk": null
-    },
-    "bold": {
-      "title": true,
-      "subtitle": false,
-      "block": true,
-      "spec": true,
-      "silk": false
-    },
-    "italic": {
-      "title": false,
-      "subtitle": false,
-      "block": false,
-      "spec": false,
-      "silk": false
-    },
-    "footPos": "left",
-    "legendPos": "centre",
-    "footW": null,
-    "spacing": {
-      "top": 50,
-      "bottom": 50,
-      "side": 50,
-      "titleGap": 50,
-      "footerGap": 50,
-      "legendSpecGap": 25,
-      "subtitleGap": 20
-    },
-    "chartTheme": 0
-  },
+  "spec": [
+    "Members: 2N3906 / 2N5401 / MPS2907A / MPSA56 / MPSA63 / MPSA64 / MPSA92",
+    "PN2907A / S9012 / S9015 / SS8550",
+    "General-purpose PNP transistors",
+    "MPSA63 / MPSA64 are Darlington transistors",
+    "2N5401 only — 2N5401-C is E-C-B, not covered",
+    "PN2907A only — the -C variant is E-C-B, not covered"
+  ],
   "sets": [
-    {
-      "name": "Base",
-      "bg": "#1b7a43",
-      "fg": "#ffffff"
-    },
-    {
-      "name": "Collector",
-      "bg": "#3949ab",
-      "fg": "#ffffff"
-    },
-    {
-      "name": "Emitter",
-      "bg": "#bf360c",
-      "fg": "#ffffff"
-    }
+    [
+      "Base",
+      "#ffffff",
+      "#1b7a43"
+    ],
+    [
+      "Collector",
+      "#ffffff",
+      "#3949ab"
+    ],
+    [
+      "Emitter",
+      "#ffffff",
+      "#bf360c"
+    ]
   ],
   "pins": [
-    {
-      "n": 1,
-      "rows": [
+    [
+      1,
+      [
         [
-          {
-            "badge": "E",
-            "cat": "Emitter"
-          },
-          {
-            "label": "EMITTER",
-            "cat": "Emitter"
-          }
+          "b",
+          "E",
+          "Emitter"
+        ],
+        [
+          "f",
+          "EMITTER",
+          "Emitter"
         ]
       ]
-    },
-    {
-      "n": 2,
-      "rows": [
+    ],
+    [
+      2,
+      [
         [
-          {
-            "badge": "B",
-            "cat": "Base"
-          },
-          {
-            "label": "BASE",
-            "cat": "Base"
-          }
+          "b",
+          "B",
+          "Base"
+        ],
+        [
+          "f",
+          "BASE",
+          "Base"
         ]
       ]
-    },
-    {
-      "n": 3,
-      "rows": [
+    ],
+    [
+      3,
+      [
         [
-          {
-            "badge": "C",
-            "cat": "Collector"
-          },
-          {
-            "label": "COLLECTOR",
-            "cat": "Collector"
-          }
+          "b",
+          "C",
+          "Collector"
+        ],
+        [
+          "f",
+          "COLLECTOR",
+          "Collector"
         ]
       ]
-    }
+    ]
   ]
 }

@@ -2,10 +2,8 @@
   "format": "pinout-atlas",
   "version": 1,
   "meta": {
-    "author": "",
     "source": "https://ww1.microchip.com/downloads/en/DeviceDoc/Atmel-2586-AVR-8-bit-Microcontroller-ATtiny25-ATtiny45-ATtiny85_Datasheet.pdf",
     "license": "CC0-1.0",
-    "notes": "",
     "family": "attiny",
     "layer": "Community",
     "vendor": "microchip"
@@ -13,324 +11,283 @@
   "part": "ATtiny85",
   "subtitle": "8-Bit AVR Microcontroller",
   "pkg": "DIP-8",
-  "pkgCustom": null,
   "marking": [
     "ATTINY85"
   ],
-  "logo": "",
-  "spec": "8-bit AVR / 8kB Flash / 512B SRAM / 512B EEPROM / ADC / 2.7-5.5V",
-  "view": "full",
-  "ep": false,
-  "display": {
-    "footprint": true,
-    "legend": true,
-    "spec": true,
-    "pinBands": true,
-    "showBadges": true,
-    "pinNums": "shown",
-    "keepRatio": true
-  },
-  "style": {
-    "chipW": 150,
-    "chipH": 50,
-    "leadColor": "Silver",
-    "pkgColor": "Black",
-    "markingColor": "Auto",
-    "silkRot": 0,
-    "fonts": {
-      "title": "Sans",
-      "subtitle": "Sans",
-      "block": "Mono",
-      "spec": "Sans",
-      "silk": "Mono"
-    },
-    "fontSizes": {
-      "title": 100,
-      "subtitle": 42,
-      "block": 36,
-      "spec": 36,
-      "silk": null
-    },
-    "bold": {
-      "title": true,
-      "subtitle": false,
-      "block": true,
-      "spec": true,
-      "silk": false
-    },
-    "italic": {
-      "title": false,
-      "subtitle": false,
-      "block": false,
-      "spec": false,
-      "silk": false
-    },
-    "footPos": "left",
-    "legendPos": "centre",
-    "footW": null,
-    "spacing": {
-      "top": 50,
-      "bottom": 50,
-      "side": 50,
-      "titleGap": 50,
-      "footerGap": 50,
-      "legendSpecGap": 25,
-      "subtitleGap": 20
-    },
-    "chartTheme": 0
-  },
+  "spec": [
+    "8-bit AVR / 8kB Flash / 512B SRAM / 512B EEPROM / ADC / 2.7-5.5V"
+  ],
   "sets": [
-    {
-      "name": "GPIO",
-      "bg": "#1e9bf0",
-      "fg": "#ffffff"
-    },
-    {
-      "name": "Power",
-      "bg": "#ff0000",
-      "fg": "#ffffff"
-    },
-    {
-      "name": "Ground",
-      "bg": "#424242",
-      "fg": "#ffffff"
-    },
-    {
-      "name": "ADC",
-      "bg": "#ffc400",
-      "fg": "#111111"
-    },
-    {
-      "name": "SPI",
-      "bg": "#0d2a6b",
-      "fg": "#ffffff"
-    },
-    {
-      "name": "I2C",
-      "bg": "#c04df0",
-      "fg": "#ffffff"
-    },
-    {
-      "name": "Timer",
-      "bg": "#00796b",
-      "fg": "#ffffff"
-    },
-    {
-      "name": "XTAL",
-      "bg": "#bbdefb",
-      "fg": "#0d2a6b"
-    },
-    {
-      "name": "Reset",
-      "bg": "#ff0000",
-      "fg": "#ffffff"
-    },
-    {
-      "name": "System",
-      "bg": "#78909c",
-      "fg": "#ffffff"
-    },
-    {
-      "name": "Analog",
-      "bg": "#b6f000",
-      "fg": "#111111"
-    }
+    [
+      "GPIO",
+      "#ffffff",
+      "#1e9bf0"
+    ],
+    [
+      "Power",
+      "#ffffff",
+      "#ff0000"
+    ],
+    [
+      "Ground",
+      "#ffffff",
+      "#424242"
+    ],
+    [
+      "ADC",
+      "#111111",
+      "#ffc400"
+    ],
+    [
+      "SPI",
+      "#ffffff",
+      "#0d2a6b"
+    ],
+    [
+      "I2C",
+      "#ffffff",
+      "#c04df0"
+    ],
+    [
+      "Timer",
+      "#ffffff",
+      "#00796b"
+    ],
+    [
+      "XTAL",
+      "#0d2a6b",
+      "#bbdefb"
+    ],
+    [
+      "Reset",
+      "#ffffff",
+      "#ff0000"
+    ],
+    [
+      "System",
+      "#ffffff",
+      "#78909c"
+    ],
+    [
+      "Analog",
+      "#111111",
+      "#b6f000"
+    ]
   ],
   "pins": [
-    {
-      "n": 1,
-      "rows": [
+    [
+      1,
+      [
         [
-          {
-            "badge": "IO",
-            "cat": "GPIO"
-          },
-          {
-            "label": "PB5",
-            "cat": "GPIO"
-          },
-          {
-            "label": "RESET",
-            "cat": "Reset"
-          },
-          {
-            "label": "ADC0",
-            "cat": "ADC"
-          },
-          {
-            "label": "dW",
-            "cat": "System"
-          }
+          "b",
+          "IO",
+          "GPIO"
+        ],
+        [
+          "f",
+          "PB5",
+          "GPIO"
+        ],
+        [
+          "f",
+          "RESET",
+          "Reset"
+        ],
+        [
+          "f",
+          "ADC0",
+          "ADC"
+        ],
+        [
+          "f",
+          "dW",
+          "System"
         ]
       ]
-    },
-    {
-      "n": 2,
-      "rows": [
+    ],
+    [
+      2,
+      [
         [
-          {
-            "badge": "IO",
-            "cat": "GPIO"
-          },
-          {
-            "label": "PB3",
-            "cat": "GPIO"
-          },
-          {
-            "label": "XTAL1",
-            "cat": "XTAL"
-          },
-          {
-            "label": "ADC3",
-            "cat": "ADC"
-          }
+          "b",
+          "IO",
+          "GPIO"
+        ],
+        [
+          "f",
+          "PB3",
+          "GPIO"
+        ],
+        [
+          "f",
+          "XTAL1",
+          "XTAL"
+        ],
+        [
+          "f",
+          "ADC3",
+          "ADC"
         ]
       ]
-    },
-    {
-      "n": 3,
-      "rows": [
+    ],
+    [
+      3,
+      [
         [
-          {
-            "badge": "IO",
-            "cat": "GPIO"
-          },
-          {
-            "label": "PB4",
-            "cat": "GPIO"
-          },
-          {
-            "label": "XTAL2",
-            "cat": "XTAL"
-          },
-          {
-            "label": "ADC2",
-            "cat": "ADC"
-          },
-          {
-            "label": "OC1B",
-            "cat": "Timer"
-          }
+          "b",
+          "IO",
+          "GPIO"
+        ],
+        [
+          "f",
+          "PB4",
+          "GPIO"
+        ],
+        [
+          "f",
+          "XTAL2",
+          "XTAL"
+        ],
+        [
+          "f",
+          "ADC2",
+          "ADC"
+        ],
+        [
+          "f",
+          "OC1B",
+          "Timer"
         ]
       ]
-    },
-    {
-      "n": 4,
-      "rows": [
+    ],
+    [
+      4,
+      [
         [
-          {
-            "badge": "G",
-            "cat": "Ground"
-          },
-          {
-            "label": "GND",
-            "cat": "Ground"
-          }
+          "b",
+          "G",
+          "Ground"
+        ],
+        [
+          "f",
+          "GND",
+          "Ground"
         ]
       ]
-    },
-    {
-      "n": 5,
-      "rows": [
+    ],
+    [
+      5,
+      [
         [
-          {
-            "badge": "IO",
-            "cat": "GPIO"
-          },
-          {
-            "label": "PB0",
-            "cat": "GPIO"
-          },
-          {
-            "label": "MOSI",
-            "cat": "SPI"
-          },
-          {
-            "label": "AIN0",
-            "cat": "Analog"
-          },
-          {
-            "label": "OC0A",
-            "cat": "Timer"
-          }
+          "b",
+          "IO",
+          "GPIO"
+        ],
+        [
+          "f",
+          "PB0",
+          "GPIO"
+        ],
+        [
+          "f",
+          "MOSI",
+          "SPI"
+        ],
+        [
+          "f",
+          "AIN0",
+          "Analog"
+        ],
+        [
+          "f",
+          "OC0A",
+          "Timer"
         ]
       ]
-    },
-    {
-      "n": 6,
-      "rows": [
+    ],
+    [
+      6,
+      [
         [
-          {
-            "badge": "IO",
-            "cat": "GPIO"
-          },
-          {
-            "label": "PB1",
-            "cat": "GPIO"
-          },
-          {
-            "label": "MISO",
-            "cat": "SPI"
-          },
-          {
-            "label": "AIN1",
-            "cat": "Analog"
-          },
-          {
-            "label": "OC0B",
-            "cat": "Timer"
-          }
+          "b",
+          "IO",
+          "GPIO"
+        ],
+        [
+          "f",
+          "PB1",
+          "GPIO"
+        ],
+        [
+          "f",
+          "MISO",
+          "SPI"
+        ],
+        [
+          "f",
+          "AIN1",
+          "Analog"
+        ],
+        [
+          "f",
+          "OC0B",
+          "Timer"
         ]
       ]
-    },
-    {
-      "n": 7,
-      "rows": [
+    ],
+    [
+      7,
+      [
         [
-          {
-            "badge": "IO",
-            "cat": "GPIO"
-          },
-          {
-            "label": "PB2",
-            "cat": "GPIO"
-          },
-          {
-            "label": "SCK",
-            "cat": "SPI"
-          },
-          {
-            "label": "ADC1",
-            "cat": "ADC"
-          },
-          {
-            "label": "T0",
-            "cat": "Timer"
-          },
-          {
-            "label": "INT0",
-            "cat": "System"
-          }
+          "b",
+          "IO",
+          "GPIO"
+        ],
+        [
+          "f",
+          "PB2",
+          "GPIO"
+        ],
+        [
+          "f",
+          "SCK",
+          "SPI"
+        ],
+        [
+          "f",
+          "ADC1",
+          "ADC"
+        ],
+        [
+          "f",
+          "T0",
+          "Timer"
+        ],
+        [
+          "f",
+          "INT0",
+          "System"
         ]
       ]
-    },
-    {
-      "n": 8,
-      "rows": [
+    ],
+    [
+      8,
+      [
         [
-          {
-            "badge": "P",
-            "cat": "Power"
-          },
-          {
-            "label": "VCC",
-            "cat": "Power"
-          },
-          {
-            "comment": "2.7-5.5V"
-          }
+          "b",
+          "P",
+          "Power"
+        ],
+        [
+          "f",
+          "VCC",
+          "Power"
+        ],
+        [
+          "c",
+          "2.7-5.5V"
         ]
       ]
-    }
+    ]
   ]
 }

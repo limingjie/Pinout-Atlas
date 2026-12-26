@@ -2,10 +2,8 @@
   "format": "pinout-atlas",
   "version": 1,
   "meta": {
-    "author": "",
     "source": "https://ch32-riscv-ug.github.io/CH32X035/datasheet_en/CH32X035DS0.PDF",
     "license": "CC0-1.0",
-    "notes": "",
     "family": "ch32x035",
     "layer": "Community",
     "vendor": "wch"
@@ -13,927 +11,961 @@
   "part": "CH32X035G8R6",
   "subtitle": "32-Bit RISC-V USB PD Microcontroller",
   "pkg": "QSOP-28",
-  "pkgCustom": null,
   "marking": [
     "CH32X035G8R6"
   ],
   "logo": "WCH",
-  "spec": "32-bit RISC-V 48MHz / 62kB Flash / 20kB SRAM / 2.0-5.5V\nUSB FS / USB PD / OpAmp / Comparator / 4x USART / I2C / SPI",
-  "view": "full",
-  "ep": false,
-  "display": {
-    "footprint": true,
-    "legend": true,
-    "spec": true,
-    "pinBands": true,
-    "showBadges": true,
-    "pinNums": "shown",
-    "keepRatio": true
-  },
-  "style": {
-    "chipW": 150,
-    "chipH": 50,
-    "leadColor": "Silver",
-    "pkgColor": "Black",
-    "markingColor": "Auto",
-    "silkRot": 90,
-    "fonts": {
-      "title": "Sans",
-      "subtitle": "Sans",
-      "block": "Mono",
-      "spec": "Sans",
-      "silk": "Mono"
-    },
-    "fontSizes": {
-      "title": 100,
-      "subtitle": 42,
-      "block": 36,
-      "spec": 36,
-      "silk": null
-    },
-    "bold": {
-      "title": true,
-      "subtitle": false,
-      "block": true,
-      "spec": true,
-      "silk": false
-    },
-    "italic": {
-      "title": false,
-      "subtitle": false,
-      "block": false,
-      "spec": false,
-      "silk": false
-    },
-    "footPos": "left",
-    "legendPos": "centre",
-    "footW": null,
-    "spacing": {
-      "top": 50,
-      "bottom": 50,
-      "side": 50,
-      "titleGap": 50,
-      "footerGap": 50,
-      "legendSpecGap": 25,
-      "subtitleGap": 20
-    },
-    "chartTheme": 0
-  },
+  "spec": [
+    "32-bit RISC-V 48MHz / 62kB Flash / 20kB SRAM / 2.0-5.5V",
+    "USB FS / USB PD / OpAmp / Comparator / 4x USART / I2C / SPI"
+  ],
   "sets": [
-    {
-      "name": "GPIO",
-      "bg": "#1e9bf0",
-      "fg": "#ffffff"
-    },
-    {
-      "name": "Debug",
-      "bg": "#ff7043",
-      "fg": "#ffffff"
-    },
-    {
-      "name": "System",
-      "bg": "#78909c",
-      "fg": "#ffffff"
-    },
-    {
-      "name": "CMP",
-      "bg": "#a1887f",
-      "fg": "#ffffff"
-    },
-    {
-      "name": "USB",
-      "bg": "#90a4ae",
-      "fg": "#ffffff"
-    },
-    {
-      "name": "Timer",
-      "bg": "#00796b",
-      "fg": "#ffffff"
-    },
-    {
-      "name": "USART",
-      "bg": "#ec008c",
-      "fg": "#ffffff"
-    },
-    {
-      "name": "Power",
-      "bg": "#ff0000",
-      "fg": "#ffffff"
-    },
-    {
-      "name": "Ground",
-      "bg": "#424242",
-      "fg": "#ffffff"
-    },
-    {
-      "name": "ADC",
-      "bg": "#ffc400",
-      "fg": "#111111"
-    },
-    {
-      "name": "Reset",
-      "bg": "#ff0000",
-      "fg": "#ffffff"
-    },
-    {
-      "name": "OPAMP",
-      "bg": "#b6f000",
-      "fg": "#111111"
-    },
-    {
-      "name": "SPI",
-      "bg": "#0d2a6b",
-      "fg": "#ffffff"
-    }
+    [
+      "GPIO",
+      "#ffffff",
+      "#1e9bf0"
+    ],
+    [
+      "Debug",
+      "#ffffff",
+      "#ff7043"
+    ],
+    [
+      "System",
+      "#ffffff",
+      "#78909c"
+    ],
+    [
+      "CMP",
+      "#ffffff",
+      "#a1887f"
+    ],
+    [
+      "USB",
+      "#ffffff",
+      "#90a4ae"
+    ],
+    [
+      "Timer",
+      "#ffffff",
+      "#00796b"
+    ],
+    [
+      "USART",
+      "#ffffff",
+      "#ec008c"
+    ],
+    [
+      "Power",
+      "#ffffff",
+      "#ff0000"
+    ],
+    [
+      "Ground",
+      "#ffffff",
+      "#424242"
+    ],
+    [
+      "ADC",
+      "#111111",
+      "#ffc400"
+    ],
+    [
+      "Reset",
+      "#ffffff",
+      "#ff0000"
+    ],
+    [
+      "OPAMP",
+      "#111111",
+      "#b6f000"
+    ],
+    [
+      "SPI",
+      "#ffffff",
+      "#0d2a6b"
+    ]
   ],
   "pins": [
-    {
-      "n": 1,
-      "rows": [
+    [
+      1,
+      [
         [
-          {
-            "badge": "IO",
-            "cat": "GPIO"
-          },
-          {
-            "label": "PC19",
-            "cat": "GPIO"
-          },
-          {
-            "label": "SWCLK",
-            "cat": "Debug"
-          },
-          {
-            "label": "PIOC_IO1",
-            "cat": "System"
-          },
-          {
-            "label": "CMP1_P0",
-            "cat": "CMP"
-          }
+          "b",
+          "IO",
+          "GPIO"
+        ],
+        [
+          "f",
+          "PC19",
+          "GPIO"
+        ],
+        [
+          "f",
+          "SWCLK",
+          "Debug"
+        ],
+        [
+          "f",
+          "PIOC_IO1",
+          "System"
+        ],
+        [
+          "f",
+          "CMP1_P0",
+          "CMP"
         ]
       ]
-    },
-    {
-      "n": 2,
-      "rows": [
+    ],
+    [
+      2,
+      [
         [
-          {
-            "badge": "IO",
-            "cat": "GPIO"
-          },
-          {
-            "label": "PC16",
-            "cat": "GPIO"
-          },
-          {
-            "label": "USBDM",
-            "cat": "USB"
-          },
-          {
-            "label": "TIM1_CH4",
-            "cat": "Timer"
-          },
-          {
-            "label": "USART1_CTS",
-            "cat": "USART"
-          }
+          "b",
+          "IO",
+          "GPIO"
+        ],
+        [
+          "f",
+          "PC16",
+          "GPIO"
+        ],
+        [
+          "f",
+          "USBDM",
+          "USB"
+        ],
+        [
+          "f",
+          "TIM1_CH4",
+          "Timer"
+        ],
+        [
+          "f",
+          "USART1_CTS",
+          "USART"
         ]
       ]
-    },
-    {
-      "n": 3,
-      "rows": [
+    ],
+    [
+      3,
+      [
         [
-          {
-            "badge": "IO",
-            "cat": "GPIO"
-          },
-          {
-            "label": "PC17",
-            "cat": "GPIO"
-          },
-          {
-            "label": "USBDP",
-            "cat": "USB"
-          },
-          {
-            "label": "USART1_RTS",
-            "cat": "USART"
-          },
-          {
-            "label": "TIM1_ETR",
-            "cat": "Timer"
-          }
+          "b",
+          "IO",
+          "GPIO"
+        ],
+        [
+          "f",
+          "PC17",
+          "GPIO"
+        ],
+        [
+          "f",
+          "USBDP",
+          "USB"
+        ],
+        [
+          "f",
+          "USART1_RTS",
+          "USART"
+        ],
+        [
+          "f",
+          "TIM1_ETR",
+          "Timer"
         ]
       ]
-    },
-    {
-      "n": 4,
-      "rows": [
+    ],
+    [
+      4,
+      [
         [
-          {
-            "badge": "IO",
-            "cat": "GPIO"
-          },
-          {
-            "label": "PA12",
-            "cat": "GPIO"
-          },
-          {
-            "label": "CMP2_P0",
-            "cat": "CMP"
-          }
+          "b",
+          "IO",
+          "GPIO"
+        ],
+        [
+          "f",
+          "PA12",
+          "GPIO"
+        ],
+        [
+          "f",
+          "CMP2_P0",
+          "CMP"
         ]
       ]
-    },
-    {
-      "n": 5,
-      "rows": [
+    ],
+    [
+      5,
+      [
         [
-          {
-            "badge": "IO",
-            "cat": "GPIO"
-          },
-          {
-            "label": "PA13",
-            "cat": "GPIO"
-          },
-          {
-            "label": "CMP3_P0",
-            "cat": "CMP"
-          }
+          "b",
+          "IO",
+          "GPIO"
+        ],
+        [
+          "f",
+          "PA13",
+          "GPIO"
+        ],
+        [
+          "f",
+          "CMP3_P0",
+          "CMP"
         ]
       ]
-    },
-    {
-      "n": 6,
-      "rows": [
+    ],
+    [
+      6,
+      [
         [
-          {
-            "badge": "P",
-            "cat": "Power"
-          },
-          {
-            "label": "VDD",
-            "cat": "Power"
-          }
+          "b",
+          "P",
+          "Power"
+        ],
+        [
+          "f",
+          "VDD",
+          "Power"
         ]
       ]
-    },
-    {
-      "n": 7,
-      "rows": [
+    ],
+    [
+      7,
+      [
         [
-          {
-            "badge": "G",
-            "cat": "Ground"
-          },
-          {
-            "label": "GND",
-            "cat": "Ground"
-          }
+          "b",
+          "G",
+          "Ground"
+        ],
+        [
+          "f",
+          "GND",
+          "Ground"
         ]
       ]
-    },
-    {
-      "n": 8,
-      "rows": [
+    ],
+    [
+      8,
+      [
         [
-          {
-            "badge": "A",
-            "cat": "ADC"
-          },
-          {
-            "badge": "IO",
-            "cat": "GPIO"
-          },
-          {
-            "label": "PC3",
-            "cat": "GPIO"
-          },
-          {
-            "label": "RST",
-            "cat": "Reset"
-          },
-          {
-            "label": "TIM2_CH3N",
-            "cat": "Timer"
-          },
-          {
-            "label": "TIM2_CH1N",
-            "cat": "Timer"
-          },
-          {
-            "label": "CMP1_N0",
-            "cat": "CMP"
-          },
-          {
-            "label": "CMP2_N1",
-            "cat": "CMP"
-          },
-          {
-            "label": "CMP3_N1",
-            "cat": "CMP"
-          },
-          {
-            "label": "ADC_IN13",
-            "cat": "ADC"
-          }
+          "b",
+          "A",
+          "ADC"
+        ],
+        [
+          "b",
+          "IO",
+          "GPIO"
+        ],
+        [
+          "f",
+          "PC3",
+          "GPIO"
+        ],
+        [
+          "f",
+          "RST",
+          "Reset"
+        ],
+        [
+          "f",
+          "TIM2_CH3N",
+          "Timer"
+        ],
+        [
+          "f",
+          "TIM2_CH1N",
+          "Timer"
+        ],
+        [
+          "f",
+          "CMP1_N0",
+          "CMP"
+        ],
+        [
+          "f",
+          "CMP2_N1",
+          "CMP"
+        ],
+        [
+          "f",
+          "CMP3_N1",
+          "CMP"
+        ],
+        [
+          "f",
+          "ADC_IN13",
+          "ADC"
         ]
       ]
-    },
-    {
-      "n": 9,
-      "rows": [
+    ],
+    [
+      9,
+      [
         [
-          {
-            "badge": "A",
-            "cat": "ADC"
-          },
-          {
-            "badge": "IO",
-            "cat": "GPIO"
-          },
-          {
-            "label": "PA0",
-            "cat": "GPIO"
-          },
-          {
-            "label": "TIM2_CH1",
-            "cat": "Timer"
-          },
-          {
-            "label": "USART2_CTS",
-            "cat": "USART"
-          },
-          {
-            "label": "CMP1_P1",
-            "cat": "CMP"
-          },
-          {
-            "label": "ADC_IN0",
-            "cat": "ADC"
-          }
+          "b",
+          "A",
+          "ADC"
+        ],
+        [
+          "b",
+          "IO",
+          "GPIO"
+        ],
+        [
+          "f",
+          "PA0",
+          "GPIO"
+        ],
+        [
+          "f",
+          "TIM2_CH1",
+          "Timer"
+        ],
+        [
+          "f",
+          "USART2_CTS",
+          "USART"
+        ],
+        [
+          "f",
+          "CMP1_P1",
+          "CMP"
+        ],
+        [
+          "f",
+          "ADC_IN0",
+          "ADC"
         ]
       ]
-    },
-    {
-      "n": 10,
-      "rows": [
+    ],
+    [
+      10,
+      [
         [
-          {
-            "badge": "A",
-            "cat": "ADC"
-          },
-          {
-            "badge": "IO",
-            "cat": "GPIO"
-          },
-          {
-            "label": "PA1",
-            "cat": "GPIO"
-          },
-          {
-            "label": "USART2_RTS",
-            "cat": "USART"
-          },
-          {
-            "label": "TIM2_CH2",
-            "cat": "Timer"
-          },
-          {
-            "label": "CMP1_OUT",
-            "cat": "CMP"
-          },
-          {
-            "label": "OPA1_N2",
-            "cat": "OPAMP"
-          },
-          {
-            "label": "OPA2_N2",
-            "cat": "OPAMP"
-          },
-          {
-            "label": "ADC_IN1",
-            "cat": "ADC"
-          }
+          "b",
+          "A",
+          "ADC"
+        ],
+        [
+          "b",
+          "IO",
+          "GPIO"
+        ],
+        [
+          "f",
+          "PA1",
+          "GPIO"
+        ],
+        [
+          "f",
+          "USART2_RTS",
+          "USART"
+        ],
+        [
+          "f",
+          "TIM2_CH2",
+          "Timer"
+        ],
+        [
+          "f",
+          "CMP1_OUT",
+          "CMP"
+        ],
+        [
+          "f",
+          "OPA1_N2",
+          "OPAMP"
+        ],
+        [
+          "f",
+          "OPA2_N2",
+          "OPAMP"
+        ],
+        [
+          "f",
+          "ADC_IN1",
+          "ADC"
         ]
       ]
-    },
-    {
-      "n": 11,
-      "rows": [
+    ],
+    [
+      11,
+      [
         [
-          {
-            "badge": "A",
-            "cat": "ADC"
-          },
-          {
-            "badge": "IO",
-            "cat": "GPIO"
-          },
-          {
-            "label": "PA2",
-            "cat": "GPIO"
-          },
-          {
-            "label": "USART2_TX",
-            "cat": "USART"
-          },
-          {
-            "label": "TIM2_CH3",
-            "cat": "Timer"
-          },
-          {
-            "label": "OPA2_OUT1",
-            "cat": "OPAMP"
-          },
-          {
-            "label": "CMP3_N0",
-            "cat": "CMP"
-          },
-          {
-            "label": "ADC_IN2",
-            "cat": "ADC"
-          }
+          "b",
+          "A",
+          "ADC"
+        ],
+        [
+          "b",
+          "IO",
+          "GPIO"
+        ],
+        [
+          "f",
+          "PA2",
+          "GPIO"
+        ],
+        [
+          "f",
+          "USART2_TX",
+          "USART"
+        ],
+        [
+          "f",
+          "TIM2_CH3",
+          "Timer"
+        ],
+        [
+          "f",
+          "OPA2_OUT1",
+          "OPAMP"
+        ],
+        [
+          "f",
+          "CMP3_N0",
+          "CMP"
+        ],
+        [
+          "f",
+          "ADC_IN2",
+          "ADC"
         ]
       ]
-    },
-    {
-      "n": 12,
-      "rows": [
+    ],
+    [
+      12,
+      [
         [
-          {
-            "badge": "A",
-            "cat": "ADC"
-          },
-          {
-            "badge": "IO",
-            "cat": "GPIO"
-          },
-          {
-            "label": "PA3",
-            "cat": "GPIO"
-          },
-          {
-            "label": "USART2_RX",
-            "cat": "USART"
-          },
-          {
-            "label": "TIM2_CH4",
-            "cat": "Timer"
-          },
-          {
-            "label": "OPA1_OUT0",
-            "cat": "OPAMP"
-          },
-          {
-            "label": "ADC_IN3",
-            "cat": "ADC"
-          }
+          "b",
+          "A",
+          "ADC"
+        ],
+        [
+          "b",
+          "IO",
+          "GPIO"
+        ],
+        [
+          "f",
+          "PA3",
+          "GPIO"
+        ],
+        [
+          "f",
+          "USART2_RX",
+          "USART"
+        ],
+        [
+          "f",
+          "TIM2_CH4",
+          "Timer"
+        ],
+        [
+          "f",
+          "OPA1_OUT0",
+          "OPAMP"
+        ],
+        [
+          "f",
+          "ADC_IN3",
+          "ADC"
         ]
       ]
-    },
-    {
-      "n": 13,
-      "rows": [
+    ],
+    [
+      13,
+      [
         [
-          {
-            "badge": "A",
-            "cat": "ADC"
-          },
-          {
-            "badge": "IO",
-            "cat": "GPIO"
-          },
-          {
-            "label": "PA6",
-            "cat": "GPIO"
-          },
-          {
-            "label": "SPI_MISO",
-            "cat": "SPI"
-          },
-          {
-            "label": "TIM3_CH1",
-            "cat": "Timer"
-          },
-          {
-            "label": "OPA1_N0",
-            "cat": "OPAMP"
-          },
-          {
-            "label": "ADC_IN6",
-            "cat": "ADC"
-          }
+          "b",
+          "A",
+          "ADC"
+        ],
+        [
+          "b",
+          "IO",
+          "GPIO"
+        ],
+        [
+          "f",
+          "PA6",
+          "GPIO"
+        ],
+        [
+          "f",
+          "SPI_MISO",
+          "SPI"
+        ],
+        [
+          "f",
+          "TIM3_CH1",
+          "Timer"
+        ],
+        [
+          "f",
+          "OPA1_N0",
+          "OPAMP"
+        ],
+        [
+          "f",
+          "ADC_IN6",
+          "ADC"
         ]
       ]
-    },
-    {
-      "n": 14,
-      "rows": [
+    ],
+    [
+      14,
+      [
         [
-          {
-            "badge": "A",
-            "cat": "ADC"
-          },
-          {
-            "badge": "IO",
-            "cat": "GPIO"
-          },
-          {
-            "label": "PB0",
-            "cat": "GPIO"
-          },
-          {
-            "label": "USART4_TX",
-            "cat": "USART"
-          },
-          {
-            "label": "OPA1_P0",
-            "cat": "OPAMP"
-          },
-          {
-            "label": "ADC_IN8",
-            "cat": "ADC"
-          }
+          "b",
+          "A",
+          "ADC"
+        ],
+        [
+          "b",
+          "IO",
+          "GPIO"
+        ],
+        [
+          "f",
+          "PB0",
+          "GPIO"
+        ],
+        [
+          "f",
+          "USART4_TX",
+          "USART"
+        ],
+        [
+          "f",
+          "OPA1_P0",
+          "OPAMP"
+        ],
+        [
+          "f",
+          "ADC_IN8",
+          "ADC"
         ]
       ]
-    },
-    {
-      "n": 15,
-      "rows": [
+    ],
+    [
+      15,
+      [
         [
-          {
-            "badge": "A",
-            "cat": "ADC"
-          },
-          {
-            "badge": "IO",
-            "cat": "GPIO"
-          },
-          {
-            "label": "PA4",
-            "cat": "GPIO"
-          },
-          {
-            "label": "SPI_NSS",
-            "cat": "SPI"
-          },
-          {
-            "label": "OPA2_OUT0",
-            "cat": "OPAMP"
-          },
-          {
-            "label": "ADC_IN4",
-            "cat": "ADC"
-          }
+          "b",
+          "A",
+          "ADC"
+        ],
+        [
+          "b",
+          "IO",
+          "GPIO"
+        ],
+        [
+          "f",
+          "PA4",
+          "GPIO"
+        ],
+        [
+          "f",
+          "SPI_NSS",
+          "SPI"
+        ],
+        [
+          "f",
+          "OPA2_OUT0",
+          "OPAMP"
+        ],
+        [
+          "f",
+          "ADC_IN4",
+          "ADC"
         ]
       ]
-    },
-    {
-      "n": 16,
-      "rows": [
+    ],
+    [
+      16,
+      [
         [
-          {
-            "badge": "A",
-            "cat": "ADC"
-          },
-          {
-            "badge": "IO",
-            "cat": "GPIO"
-          },
-          {
-            "label": "PA5",
-            "cat": "GPIO"
-          },
-          {
-            "label": "SPI_SCK",
-            "cat": "SPI"
-          },
-          {
-            "label": "OPA2_N0",
-            "cat": "OPAMP"
-          },
-          {
-            "label": "ADC_IN5",
-            "cat": "ADC"
-          }
+          "b",
+          "A",
+          "ADC"
+        ],
+        [
+          "b",
+          "IO",
+          "GPIO"
+        ],
+        [
+          "f",
+          "PA5",
+          "GPIO"
+        ],
+        [
+          "f",
+          "SPI_SCK",
+          "SPI"
+        ],
+        [
+          "f",
+          "OPA2_N0",
+          "OPAMP"
+        ],
+        [
+          "f",
+          "ADC_IN5",
+          "ADC"
         ]
       ]
-    },
-    {
-      "n": 17,
-      "rows": [
+    ],
+    [
+      17,
+      [
         [
-          {
-            "badge": "A",
-            "cat": "ADC"
-          },
-          {
-            "badge": "IO",
-            "cat": "GPIO"
-          },
-          {
-            "label": "PA7",
-            "cat": "GPIO"
-          },
-          {
-            "label": "SPI_MOSI",
-            "cat": "SPI"
-          },
-          {
-            "label": "TIM3_CH2",
-            "cat": "Timer"
-          },
-          {
-            "label": "OPA2_P0",
-            "cat": "OPAMP"
-          },
-          {
-            "label": "ADC_IN7",
-            "cat": "ADC"
-          }
+          "b",
+          "A",
+          "ADC"
+        ],
+        [
+          "b",
+          "IO",
+          "GPIO"
+        ],
+        [
+          "f",
+          "PA7",
+          "GPIO"
+        ],
+        [
+          "f",
+          "SPI_MOSI",
+          "SPI"
+        ],
+        [
+          "f",
+          "TIM3_CH2",
+          "Timer"
+        ],
+        [
+          "f",
+          "OPA2_P0",
+          "OPAMP"
+        ],
+        [
+          "f",
+          "ADC_IN7",
+          "ADC"
         ]
       ]
-    },
-    {
-      "n": 18,
-      "rows": [
+    ],
+    [
+      18,
+      [
         [
-          {
-            "badge": "IO",
-            "cat": "GPIO"
-          },
-          {
-            "label": "PB3",
-            "cat": "GPIO"
-          },
-          {
-            "label": "USART3_TX",
-            "cat": "USART"
-          },
-          {
-            "label": "CMP3_OUT",
-            "cat": "CMP"
-          },
-          {
-            "label": "OPA2_P1",
-            "cat": "OPAMP"
-          }
+          "b",
+          "IO",
+          "GPIO"
+        ],
+        [
+          "f",
+          "PB3",
+          "GPIO"
+        ],
+        [
+          "f",
+          "USART3_TX",
+          "USART"
+        ],
+        [
+          "f",
+          "CMP3_OUT",
+          "CMP"
+        ],
+        [
+          "f",
+          "OPA2_P1",
+          "OPAMP"
         ]
       ]
-    },
-    {
-      "n": 19,
-      "rows": [
+    ],
+    [
+      19,
+      [
         [
-          {
-            "badge": "IO",
-            "cat": "GPIO"
-          },
-          {
-            "label": "PB4",
-            "cat": "GPIO"
-          },
-          {
-            "label": "USART3_RX",
-            "cat": "USART"
-          },
-          {
-            "label": "OPA1_P2",
-            "cat": "OPAMP"
-          }
+          "b",
+          "IO",
+          "GPIO"
+        ],
+        [
+          "f",
+          "PB4",
+          "GPIO"
+        ],
+        [
+          "f",
+          "USART3_RX",
+          "USART"
+        ],
+        [
+          "f",
+          "OPA1_P2",
+          "OPAMP"
         ]
       ]
-    },
-    {
-      "n": 20,
-      "rows": [
+    ],
+    [
+      20,
+      [
         [
-          {
-            "badge": "A",
-            "cat": "ADC"
-          },
-          {
-            "badge": "IO",
-            "cat": "GPIO"
-          },
-          {
-            "label": "PB1",
-            "cat": "GPIO"
-          },
-          {
-            "label": "USART4_RX",
-            "cat": "USART"
-          },
-          {
-            "label": "OPA2_N1",
-            "cat": "OPAMP"
-          },
-          {
-            "label": "ADC_IN9",
-            "cat": "ADC"
-          }
+          "b",
+          "A",
+          "ADC"
+        ],
+        [
+          "b",
+          "IO",
+          "GPIO"
+        ],
+        [
+          "f",
+          "PB1",
+          "GPIO"
+        ],
+        [
+          "f",
+          "USART4_RX",
+          "USART"
+        ],
+        [
+          "f",
+          "OPA2_N1",
+          "OPAMP"
+        ],
+        [
+          "f",
+          "ADC_IN9",
+          "ADC"
         ]
       ]
-    },
-    {
-      "n": 21,
-      "rows": [
+    ],
+    [
+      21,
+      [
         [
-          {
-            "badge": "IO",
-            "cat": "GPIO"
-          },
-          {
-            "label": "PB6",
-            "cat": "GPIO"
-          },
-          {
-            "label": "TIM1_CH1N",
-            "cat": "Timer"
-          },
-          {
-            "label": "USART3_CTS",
-            "cat": "USART"
-          },
-          {
-            "label": "OPA1_N1",
-            "cat": "OPAMP"
-          }
+          "b",
+          "IO",
+          "GPIO"
+        ],
+        [
+          "f",
+          "PB6",
+          "GPIO"
+        ],
+        [
+          "f",
+          "TIM1_CH1N",
+          "Timer"
+        ],
+        [
+          "f",
+          "USART3_CTS",
+          "USART"
+        ],
+        [
+          "f",
+          "OPA1_N1",
+          "OPAMP"
         ]
       ]
-    },
-    {
-      "n": 22,
-      "rows": [
+    ],
+    [
+      22,
+      [
         [
-          {
-            "badge": "IO",
-            "cat": "GPIO"
-          },
-          {
-            "label": "PB7",
-            "cat": "GPIO"
-          },
-          {
-            "label": "TIM1_CH2N",
-            "cat": "Timer"
-          },
-          {
-            "label": "OPA2_P2",
-            "cat": "OPAMP"
-          },
-          {
-            "label": "USART3_RTS",
-            "cat": "USART"
-          }
+          "b",
+          "IO",
+          "GPIO"
+        ],
+        [
+          "f",
+          "PB7",
+          "GPIO"
+        ],
+        [
+          "f",
+          "TIM1_CH2N",
+          "Timer"
+        ],
+        [
+          "f",
+          "OPA2_P2",
+          "OPAMP"
+        ],
+        [
+          "f",
+          "USART3_RTS",
+          "USART"
         ]
       ]
-    },
-    {
-      "n": 23,
-      "rows": [
+    ],
+    [
+      23,
+      [
         [
-          {
-            "badge": "IO",
-            "cat": "GPIO"
-          },
-          {
-            "label": "PB8",
-            "cat": "GPIO"
-          },
-          {
-            "label": "TIM1_CH3N",
-            "cat": "Timer"
-          },
-          {
-            "label": "OPA1_P1",
-            "cat": "OPAMP"
-          }
+          "b",
+          "IO",
+          "GPIO"
+        ],
+        [
+          "f",
+          "PB8",
+          "GPIO"
+        ],
+        [
+          "f",
+          "TIM1_CH3N",
+          "Timer"
+        ],
+        [
+          "f",
+          "OPA1_P1",
+          "OPAMP"
         ]
       ]
-    },
-    {
-      "n": 24,
-      "rows": [
+    ],
+    [
+      24,
+      [
         [
-          {
-            "badge": "IO",
-            "cat": "GPIO"
-          },
-          {
-            "label": "PB9",
-            "cat": "GPIO"
-          },
-          {
-            "label": "USART1_CK",
-            "cat": "USART"
-          },
-          {
-            "label": "TIM1_CH1",
-            "cat": "Timer"
-          },
-          {
-            "label": "MCO",
-            "cat": "System"
-          }
+          "b",
+          "IO",
+          "GPIO"
+        ],
+        [
+          "f",
+          "PB9",
+          "GPIO"
+        ],
+        [
+          "f",
+          "USART1_CK",
+          "USART"
+        ],
+        [
+          "f",
+          "TIM1_CH1",
+          "Timer"
+        ],
+        [
+          "f",
+          "MCO",
+          "System"
         ]
       ]
-    },
-    {
-      "n": 25,
-      "rows": [
+    ],
+    [
+      25,
+      [
         [
-          {
-            "badge": "IO",
-            "cat": "GPIO"
-          },
-          {
-            "label": "PB10",
-            "cat": "GPIO"
-          },
-          {
-            "label": "USART1_TX",
-            "cat": "USART"
-          },
-          {
-            "label": "TIM1_CH2",
-            "cat": "Timer"
-          }
+          "b",
+          "IO",
+          "GPIO"
+        ],
+        [
+          "f",
+          "PB10",
+          "GPIO"
+        ],
+        [
+          "f",
+          "USART1_TX",
+          "USART"
+        ],
+        [
+          "f",
+          "TIM1_CH2",
+          "Timer"
         ]
       ]
-    },
-    {
-      "n": 26,
-      "rows": [
+    ],
+    [
+      26,
+      [
         [
-          {
-            "badge": "IO",
-            "cat": "GPIO"
-          },
-          {
-            "label": "PB11",
-            "cat": "GPIO"
-          },
-          {
-            "label": "TIM1_CH3",
-            "cat": "Timer"
-          },
-          {
-            "label": "USART1_RX",
-            "cat": "USART"
-          }
+          "b",
+          "IO",
+          "GPIO"
+        ],
+        [
+          "f",
+          "PB11",
+          "GPIO"
+        ],
+        [
+          "f",
+          "TIM1_CH3",
+          "Timer"
+        ],
+        [
+          "f",
+          "USART1_RX",
+          "USART"
         ]
       ]
-    },
-    {
-      "n": 27,
-      "rows": [
+    ],
+    [
+      27,
+      [
         [
-          {
-            "badge": "IO",
-            "cat": "GPIO"
-          },
-          {
-            "label": "PB12",
-            "cat": "GPIO"
-          },
-          {
-            "label": "TIM1_CH4",
-            "cat": "Timer"
-          },
-          {
-            "label": "TIM2_CH2N",
-            "cat": "Timer"
-          }
+          "b",
+          "IO",
+          "GPIO"
+        ],
+        [
+          "f",
+          "PB12",
+          "GPIO"
+        ],
+        [
+          "f",
+          "TIM1_CH4",
+          "Timer"
+        ],
+        [
+          "f",
+          "TIM2_CH2N",
+          "Timer"
         ]
       ]
-    },
-    {
-      "n": 28,
-      "rows": [
+    ],
+    [
+      28,
+      [
         [
-          {
-            "badge": "IO",
-            "cat": "GPIO"
-          },
-          {
-            "label": "PC18",
-            "cat": "GPIO"
-          },
-          {
-            "label": "SWDIO",
-            "cat": "Debug"
-          },
-          {
-            "label": "PIOC_IO0",
-            "cat": "System"
-          }
+          "b",
+          "IO",
+          "GPIO"
+        ],
+        [
+          "f",
+          "PC18",
+          "GPIO"
+        ],
+        [
+          "f",
+          "SWDIO",
+          "Debug"
+        ],
+        [
+          "f",
+          "PIOC_IO0",
+          "System"
         ]
       ]
-    }
+    ]
   ]
 }

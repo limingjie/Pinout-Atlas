@@ -8,7 +8,9 @@
     "category": "logic",
     "url": "library/logic/74xx/74HC00--DIP-14.json",
     "page": "part/74HC00/",
-    "spec": "Quad 2-input NAND / 2-6V / 4 gates"
+    "spec": [
+      "Quad 2-input NAND / 2-6V / 4 gates"
+    ]
   },
   {
     "part": "74HC02",
@@ -19,7 +21,9 @@
     "category": "logic",
     "url": "library/logic/74xx/74HC02--DIP-14.json",
     "page": "part/74HC02/",
-    "spec": "Quad 2-input NOR / 2-6V / 4 gates"
+    "spec": [
+      "Quad 2-input NOR / 2-6V / 4 gates"
+    ]
   },
   {
     "part": "74HC04",
@@ -30,7 +34,9 @@
     "category": "logic",
     "url": "library/logic/74xx/74HC04--DIP-14.json",
     "page": "part/74HC04/",
-    "spec": "Hex inverter / 2-6V / 6 gates"
+    "spec": [
+      "Hex inverter / 2-6V / 6 gates"
+    ]
   },
   {
     "part": "74HC08",
@@ -41,7 +47,9 @@
     "category": "logic",
     "url": "library/logic/74xx/74HC08--DIP-14.json",
     "page": "part/74HC08/",
-    "spec": "Quad 2-input AND / 2-6V / 4 gates"
+    "spec": [
+      "Quad 2-input AND / 2-6V / 4 gates"
+    ]
   },
   {
     "part": "74HC14",
@@ -52,7 +60,9 @@
     "category": "logic",
     "url": "library/logic/74xx/74HC14--DIP-14.json",
     "page": "part/74HC14/",
-    "spec": "Hex Schmitt inverter / 2-6V / 6 gates"
+    "spec": [
+      "Hex Schmitt inverter / 2-6V / 6 gates"
+    ]
   },
   {
     "part": "74HC27",
@@ -63,7 +73,9 @@
     "category": "logic",
     "url": "library/logic/74xx/74HC27--DIP-14.json",
     "page": "part/74HC27/",
-    "spec": "Triple 3-input NOR / 2-6V / 3 gates"
+    "spec": [
+      "Triple 3-input NOR / 2-6V / 3 gates"
+    ]
   },
   {
     "part": "74HC32",
@@ -74,7 +86,9 @@
     "category": "logic",
     "url": "library/logic/74xx/74HC32--DIP-14.json",
     "page": "part/74HC32/",
-    "spec": "Quad 2-input OR / 2-6V / 4 gates"
+    "spec": [
+      "Quad 2-input OR / 2-6V / 4 gates"
+    ]
   },
   {
     "part": "74HC74",
@@ -85,7 +99,9 @@
     "category": "logic",
     "url": "library/logic/74xx/74HC74--DIP-14.json",
     "page": "part/74HC74/",
-    "spec": "Dual D flip-flop / Preset + Clear / 2-6V"
+    "spec": [
+      "Dual D flip-flop / Preset + Clear / 2-6V"
+    ]
   },
   {
     "part": "74HC85",
@@ -96,7 +112,9 @@
     "category": "logic",
     "url": "library/logic/74xx/74HC85--DIP-16.json",
     "page": "part/74HC85/",
-    "spec": "4-bit magnitude comparator / 2-6V"
+    "spec": [
+      "4-bit magnitude comparator / 2-6V"
+    ]
   },
   {
     "part": "74HC86",
@@ -107,7 +125,9 @@
     "category": "logic",
     "url": "library/logic/74xx/74HC86--DIP-14.json",
     "page": "part/74HC86/",
-    "spec": "Quad 2-input XOR / 2-6V / 4 gates"
+    "spec": [
+      "Quad 2-input XOR / 2-6V / 4 gates"
+    ]
   },
   {
     "part": "74HC125",
@@ -118,7 +138,9 @@
     "category": "logic",
     "url": "library/logic/74xx/74HC125--DIP-14.json",
     "page": "part/74HC125/",
-    "spec": "Quad bus buffer / 3-state outputs / 2-6V"
+    "spec": [
+      "Quad bus buffer / 3-state outputs / 2-6V"
+    ]
   },
   {
     "part": "74HC138",
@@ -129,7 +151,9 @@
     "category": "logic",
     "url": "library/logic/74xx/74HC138--DIP-16.json",
     "page": "part/74HC138/",
-    "spec": "3-to-8 line decoder / Demultiplexer / 2-6V"
+    "spec": [
+      "3-to-8 line decoder / Demultiplexer / 2-6V"
+    ]
   },
   {
     "part": "74HC154",
@@ -140,7 +164,9 @@
     "category": "logic",
     "url": "library/logic/74xx/74HC154--DIP-24.json",
     "page": "part/74HC154/",
-    "spec": "4-line to 16-line decoder/demultiplexer / Active-low outputs / 2-6V"
+    "spec": [
+      "4-line to 16-line decoder/demultiplexer / Active-low outputs / 2-6V"
+    ]
   },
   {
     "part": "74HC157",
@@ -151,7 +177,9 @@
     "category": "logic",
     "url": "library/logic/74xx/74HC157--DIP-16.json",
     "page": "part/74HC157/",
-    "spec": "Quad 2-input multiplexer / 2-6V"
+    "spec": [
+      "Quad 2-input multiplexer / 2-6V"
+    ]
   },
   {
     "part": "74HC161",
@@ -162,7 +190,9 @@
     "category": "logic",
     "url": "library/logic/74xx/74HC161--DIP-16.json",
     "page": "part/74HC161/",
-    "spec": "4-bit synchronous binary counter / Presettable / 2-6V"
+    "spec": [
+      "4-bit synchronous binary counter / Presettable / 2-6V"
+    ]
   },
   {
     "part": "74HC164",
@@ -173,7 +203,9 @@
     "category": "logic",
     "url": "library/logic/74xx/74HC164--DIP-14.json",
     "page": "part/74HC164/",
-    "spec": "8-bit serial-in parallel-out shift register / 2-6V"
+    "spec": [
+      "8-bit serial-in parallel-out shift register / 2-6V"
+    ]
   },
   {
     "part": "74HC165",
@@ -184,7 +216,9 @@
     "category": "logic",
     "url": "library/logic/74xx/74HC165--DIP-16.json",
     "page": "part/74HC165/",
-    "spec": "8-bit parallel-in serial-out shift register / 2-6V"
+    "spec": [
+      "8-bit parallel-in serial-out shift register / 2-6V"
+    ]
   },
   {
     "part": "74HC245",
@@ -195,7 +229,9 @@
     "category": "logic",
     "url": "library/logic/74xx/74HC245--DIP-20.json",
     "page": "part/74HC245/",
-    "spec": "Octal bus transceiver / 3-state outputs / 2-6V"
+    "spec": [
+      "Octal bus transceiver / 3-state outputs / 2-6V"
+    ]
   },
   {
     "part": "74HC273",
@@ -206,7 +242,9 @@
     "category": "logic",
     "url": "library/logic/74xx/74HC273--DIP-20.json",
     "page": "part/74HC273/",
-    "spec": "Octal D flip-flop / Clear / 2-6V"
+    "spec": [
+      "Octal D flip-flop / Clear / 2-6V"
+    ]
   },
   {
     "part": "74HC283",
@@ -217,7 +255,9 @@
     "category": "logic",
     "url": "library/logic/74xx/74HC283--DIP-16.json",
     "page": "part/74HC283/",
-    "spec": "4-bit binary full adder / Fast carry lookahead / 2-6V"
+    "spec": [
+      "4-bit binary full adder / Fast carry lookahead / 2-6V"
+    ]
   },
   {
     "part": "74HC373",
@@ -228,7 +268,9 @@
     "category": "logic",
     "url": "library/logic/74xx/74HC373--DIP-20.json",
     "page": "part/74HC373/",
-    "spec": "Octal transparent latch / 3-state outputs / 2-6V"
+    "spec": [
+      "Octal transparent latch / 3-state outputs / 2-6V"
+    ]
   },
   {
     "part": "74HC374",
@@ -239,7 +281,9 @@
     "category": "logic",
     "url": "library/logic/74xx/74HC374--DIP-20.json",
     "page": "part/74HC374/",
-    "spec": "Octal D flip-flop / 3-state outputs / 2-6V"
+    "spec": [
+      "Octal D flip-flop / 3-state outputs / 2-6V"
+    ]
   },
   {
     "part": "74HC393",
@@ -250,7 +294,9 @@
     "category": "logic",
     "url": "library/logic/74xx/74HC393--DIP-14.json",
     "page": "part/74HC393/",
-    "spec": "Dual 4-bit binary ripple counter / 2-6V"
+    "spec": [
+      "Dual 4-bit binary ripple counter / 2-6V"
+    ]
   },
   {
     "part": "74HC595",
@@ -261,7 +307,9 @@
     "category": "logic",
     "url": "library/logic/74xx/74HC595--DIP-16.json",
     "page": "part/74HC595/",
-    "spec": "8-bit serial-in parallel-out / 3-state outputs / 2-6V"
+    "spec": [
+      "8-bit serial-in parallel-out / 3-state outputs / 2-6V"
+    ]
   },
   {
     "part": "78xx",
@@ -272,7 +320,12 @@
     "category": "power",
     "url": "library/power/regulator/78xx--TO-220-3.json",
     "page": "part/78xx/",
-    "spec": "Members: 7805 5V / 7806 6V / 7808 8V / 7809 9V / 7810 10V\n7812 12V / 7815 15V / 7818 18V / 7824 24V\n1A fixed positive linear regulators\nInput max 35V (7824: 40V), dropout ~2V / Tab = GND"
+    "spec": [
+      "Members: 7805 5V / 7806 6V / 7808 8V / 7809 9V / 7810 10V",
+      "7812 12V / 7815 15V / 7818 18V / 7824 24V",
+      "1A fixed positive linear regulators",
+      "Input max 35V (7824: 40V), dropout ~2V / Tab = GND"
+    ]
   },
   {
     "part": "79xx",
@@ -283,7 +336,12 @@
     "category": "power",
     "url": "library/power/regulator/79xx--TO-220-3.json",
     "page": "part/79xx/",
-    "spec": "Members: 7905 -5V / 7906 -6V / 7908 -8V / 7909 -9V / 7910 -10V\n7912 -12V / 7915 -15V / 7918 -18V / 7924 -24V\n1A fixed negative linear regulators\nInput max -35V (7924: -40V), dropout ~2V / Tab = INPUT"
+    "spec": [
+      "Members: 7905 -5V / 7906 -6V / 7908 -8V / 7909 -9V / 7910 -10V",
+      "7912 -12V / 7915 -15V / 7918 -18V / 7924 -24V",
+      "1A fixed negative linear regulators",
+      "Input max -35V (7924: -40V), dropout ~2V / Tab = INPUT"
+    ]
   },
   {
     "part": "6502",
@@ -294,7 +352,10 @@
     "category": "cpu",
     "url": "library/cpu/mos/6502--DIP-40.json",
     "page": "part/6502/",
-    "spec": "8-bit CPU / 16-bit address bus\n64kB address space / 5V"
+    "spec": [
+      "8-bit CPU / 16-bit address bus",
+      "64kB address space / 5V"
+    ]
   },
   {
     "part": "6809",
@@ -305,7 +366,10 @@
     "category": "cpu",
     "url": "library/cpu/motorola/6809--DIP-40.json",
     "page": "part/6809/",
-    "spec": "8-bit CPU / 16-bit address bus\n64kB address space / On-chip oscillator / 5V"
+    "spec": [
+      "8-bit CPU / 16-bit address bus",
+      "64kB address space / On-chip oscillator / 5V"
+    ]
   },
   {
     "part": "8080",
@@ -316,7 +380,10 @@
     "category": "cpu",
     "url": "library/cpu/intel/8080--DIP-40.json",
     "page": "part/8080/",
-    "spec": "8-bit CPU / 16-bit address bus\n64kB address space / +12V / +5V / -5V"
+    "spec": [
+      "8-bit CPU / 16-bit address bus",
+      "64kB address space / +12V / +5V / -5V"
+    ]
   },
   {
     "part": "8085",
@@ -327,7 +394,10 @@
     "category": "cpu",
     "url": "library/cpu/intel/8085--DIP-40.json",
     "page": "part/8085/",
-    "spec": "8-bit CPU / 16-bit address bus\n64kB address space / Serial I/O / 5V"
+    "spec": [
+      "8-bit CPU / 16-bit address bus",
+      "64kB address space / Serial I/O / 5V"
+    ]
   },
   {
     "part": "8086",
@@ -338,7 +408,10 @@
     "category": "cpu",
     "url": "library/cpu/intel/8086--DIP-40.json",
     "page": "part/8086/",
-    "spec": "16-bit CPU / 20-bit address bus\n1MB address space / 5V"
+    "spec": [
+      "16-bit CPU / 20-bit address bus",
+      "1MB address space / 5V"
+    ]
   },
   {
     "part": "8088",
@@ -349,7 +422,10 @@
     "category": "cpu",
     "url": "library/cpu/intel/8088--DIP-40.json",
     "page": "part/8088/",
-    "spec": "16-bit CPU / 8-bit external bus\n20-bit address bus / 1MB address space / 5V"
+    "spec": [
+      "16-bit CPU / 8-bit external bus",
+      "20-bit address bus / 1MB address space / 5V"
+    ]
   },
   {
     "part": "Adafruit Feather",
@@ -360,7 +436,10 @@
     "category": "board",
     "url": "library/board/generic/Adafruit-Feather--Custom.json",
     "page": "part/Adafruit-Feather/",
-    "spec": "Feather standard headers: 16 + 12 pins / 3.3V logic\nOne pinout for all Feather mainboards and Wings"
+    "spec": [
+      "Feather standard headers: 16 + 12 pins / 3.3V logic",
+      "One pinout for all Feather mainboards and Wings"
+    ]
   },
   {
     "part": "ADS1115",
@@ -371,7 +450,9 @@
     "category": "analog",
     "url": "library/analog/adc/ADS1115--MSOP-10.json",
     "page": "part/ADS1115/",
-    "spec": "16-bit delta-sigma ADC / 4 channels / I²C / PGA"
+    "spec": [
+      "16-bit delta-sigma ADC / 4 channels / I²C / PGA"
+    ]
   },
   {
     "part": "AMS1117",
@@ -382,7 +463,10 @@
     "category": "power",
     "url": "library/power/regulator/AMS1117--SOT-223.json",
     "page": "part/AMS1117/",
-    "spec": "1A low-dropout regulator\nFixed + adjustable versions / Tab = VOUT"
+    "spec": [
+      "1A low-dropout regulator",
+      "Fixed + adjustable versions / Tab = VOUT"
+    ]
   },
   {
     "part": "Arduino Nano",
@@ -393,7 +477,11 @@
     "category": "board",
     "url": "library/board/arduino/Arduino-Nano--Custom.json",
     "page": "part/Arduino-Nano/",
-    "spec": "ATmega328P 16MHz / 5V logic\n2 × 15 headers / Mini-USB\nImage: Arduino S.r.l., CC BY-SA 4.0, via arduino.cc — modified: perspective-corrected, cropped to the board outline and resized"
+    "spec": [
+      "ATmega328P 16MHz / 5V logic",
+      "2 × 15 headers / Mini-USB",
+      "Image: Arduino S.r.l., CC BY-SA 4.0, via arduino.cc — modified: perspective-corrected, cropped to the board outline and resized"
+    ]
   },
   {
     "part": "Arduino Uno",
@@ -404,7 +492,11 @@
     "category": "board",
     "url": "library/board/arduino/Arduino-Uno--Custom.json",
     "page": "part/Arduino-Uno/",
-    "spec": "ATmega328P / Digital + Power + Analog headers\nImage: Arduino S.r.l., CC BY-SA 4.0, via Arduino Store\n— modified: cropped, resized and re-encoded to WebP"
+    "spec": [
+      "ATmega328P / Digital + Power + Analog headers",
+      "Image: Arduino S.r.l., CC BY-SA 4.0, via Arduino Store",
+      "— modified: cropped, resized and re-encoded to WebP"
+    ]
   },
   {
     "part": "AT24C256",
@@ -415,7 +507,9 @@
     "category": "memory",
     "url": "library/memory/eeprom/AT24C256--DIP-8.json",
     "page": "part/AT24C256/",
-    "spec": "256kbit (32k x 8) I²C EEPROM / 64-byte page write"
+    "spec": [
+      "256kbit (32k x 8) I²C EEPROM / 64-byte page write"
+    ]
   },
   {
     "part": "AT89S52",
@@ -426,7 +520,9 @@
     "category": "mcu",
     "url": "library/mcu/8051/AT89S52--DIP-40.json",
     "page": "part/AT89S52/",
-    "spec": "8-bit 8051 / 8kB ISP Flash / 256B RAM / 32 I/O / 3 timers / 4-5.5V"
+    "spec": [
+      "8-bit 8051 / 8kB ISP Flash / 256B RAM / 32 I/O / 3 timers / 4-5.5V"
+    ]
   },
   {
     "part": "ATmega8A",
@@ -437,7 +533,10 @@
     "category": "mcu",
     "url": "library/mcu/atmega/ATmega8A--DIP-28N.json",
     "page": "part/ATmega8A/",
-    "spec": "8-bit AVR / 8kB Flash / 1kB SRAM / 512B EEPROM\n23 I/O / ADC / USART / SPI / I²C / 2.7-5.5V"
+    "spec": [
+      "8-bit AVR / 8kB Flash / 1kB SRAM / 512B EEPROM",
+      "23 I/O / ADC / USART / SPI / I²C / 2.7-5.5V"
+    ]
   },
   {
     "part": "ATmega32A",
@@ -448,7 +547,10 @@
     "category": "mcu",
     "url": "library/mcu/atmega/ATmega32A--DIP-40.json",
     "page": "part/ATmega32A/",
-    "spec": "8-bit AVR / 32kB Flash / 2kB SRAM / 1kB EEPROM\n32 I/O / ADC / USART / SPI / I²C / 2.7-5.5V"
+    "spec": [
+      "8-bit AVR / 32kB Flash / 2kB SRAM / 1kB EEPROM",
+      "32 I/O / ADC / USART / SPI / I²C / 2.7-5.5V"
+    ]
   },
   {
     "part": "ATmega32U4",
@@ -459,7 +561,9 @@
     "category": "mcu",
     "url": "library/mcu/atmega/ATmega32U4--TQFP-44.json",
     "page": "part/ATmega32U4/",
-    "spec": "8-bit AVR / 32kB Flash / 2.5kB SRAM / USB / ADC / USART / SPI / I²C / 2.7-5.5V"
+    "spec": [
+      "8-bit AVR / 32kB Flash / 2.5kB SRAM / USB / ADC / USART / SPI / I²C / 2.7-5.5V"
+    ]
   },
   {
     "part": "ATmega328P",
@@ -470,7 +574,9 @@
     "category": "mcu",
     "url": "library/mcu/atmega/ATmega328P--DIP-28.json",
     "page": "part/ATmega328P-DIP-28N/",
-    "spec": "8-bit AVR / 32kB Flash / 2kB SRAM / 23 GPIO / ADC / USART / SPI / I²C / 2.7-5.5V"
+    "spec": [
+      "8-bit AVR / 32kB Flash / 2kB SRAM / 23 GPIO / ADC / USART / SPI / I²C / 2.7-5.5V"
+    ]
   },
   {
     "part": "ATmega328P",
@@ -481,7 +587,9 @@
     "category": "mcu",
     "url": "library/mcu/atmega/ATmega328P--QFN-28-4x4-045.json",
     "page": "part/ATmega328P-QFN-28-4x4-045/",
-    "spec": "8-bit AVR / 32kB Flash / 2kB SRAM / 23 GPIO / ADC / USART / SPI / I²C / 2.7-5.5V / 28M1 VQFN-28"
+    "spec": [
+      "8-bit AVR / 32kB Flash / 2kB SRAM / 23 GPIO / ADC / USART / SPI / I²C / 2.7-5.5V / 28M1 VQFN-28"
+    ]
   },
   {
     "part": "ATtiny85",
@@ -492,7 +600,9 @@
     "category": "mcu",
     "url": "library/mcu/attiny/ATtiny85--DIP-8.json",
     "page": "part/ATtiny85/",
-    "spec": "8-bit AVR / 8kB Flash / 512B SRAM / 512B EEPROM / ADC / 2.7-5.5V"
+    "spec": [
+      "8-bit AVR / 8kB Flash / 512B SRAM / 512B EEPROM / ADC / 2.7-5.5V"
+    ]
   },
   {
     "part": "BBC micro:bit",
@@ -503,7 +613,11 @@
     "category": "board",
     "url": "library/board/generic/BBC-micro-bit--Custom.json",
     "page": "part/BBC-micro-bit/",
-    "spec": "nRF52833 (V2) / 25-contact edge connector\nSignals on the front strips only\nImage: Micro:bit Educational Foundation, CC BY-SA 4.0, via micro:bit artwork tool (microbit.org) — modified: rasterized, cropped and resized"
+    "spec": [
+      "nRF52833 (V2) / 25-contact edge connector",
+      "Signals on the front strips only",
+      "Image: Micro:bit Educational Foundation, CC BY-SA 4.0, via micro:bit artwork tool (microbit.org) — modified: rasterized, cropped and resized"
+    ]
   },
   {
     "part": "Blue Pill",
@@ -514,7 +628,11 @@
     "category": "board",
     "url": "library/board/generic/Blue-Pill--Custom.json",
     "page": "part/Blue-Pill/",
-    "spec": "STM32F103C8T6 Cortex-M3 72MHz / 64KB Flash\n2 × 20 headers / Micro-USB / 3.3V logic\nImage: Avandalen, CC BY-SA 4.0, via Wikimedia Commons — modified: perspective-corrected, cropped to the full board with the USB connector and SWD pins kept whole and resized"
+    "spec": [
+      "STM32F103C8T6 Cortex-M3 72MHz / 64KB Flash",
+      "2 × 20 headers / Micro-USB / 3.3V logic",
+      "Image: Avandalen, CC BY-SA 4.0, via Wikimedia Commons — modified: perspective-corrected, cropped to the full board with the USB connector and SWD pins kept whole and resized"
+    ]
   },
   {
     "part": "CD4001",
@@ -525,7 +643,9 @@
     "category": "logic",
     "url": "library/logic/cd4000/CD4001--DIP-14.json",
     "page": "part/CD4001/",
-    "spec": "Quad 2-input NOR / 3-18V / 4 gates"
+    "spec": [
+      "Quad 2-input NOR / 3-18V / 4 gates"
+    ]
   },
   {
     "part": "CD4011",
@@ -536,7 +656,9 @@
     "category": "logic",
     "url": "library/logic/cd4000/CD4011--DIP-14.json",
     "page": "part/CD4011/",
-    "spec": "Quad 2-input NAND / 3-18V / 4 gates"
+    "spec": [
+      "Quad 2-input NAND / 3-18V / 4 gates"
+    ]
   },
   {
     "part": "CD4013",
@@ -547,7 +669,9 @@
     "category": "logic",
     "url": "library/logic/cd4000/CD4013--DIP-14.json",
     "page": "part/CD4013/",
-    "spec": "Dual D-type flip-flop / Set + Reset / 3-18V"
+    "spec": [
+      "Dual D-type flip-flop / Set + Reset / 3-18V"
+    ]
   },
   {
     "part": "CD4015",
@@ -558,7 +682,9 @@
     "category": "logic",
     "url": "library/logic/cd4000/CD4015--DIP-16.json",
     "page": "part/CD4015/",
-    "spec": "Dual 4-bit static shift register / Serial-in parallel-out / 3-18V"
+    "spec": [
+      "Dual 4-bit static shift register / Serial-in parallel-out / 3-18V"
+    ]
   },
   {
     "part": "CD4017",
@@ -569,7 +695,9 @@
     "category": "logic",
     "url": "library/logic/cd4000/CD4017--DIP-16.json",
     "page": "part/CD4017/",
-    "spec": "Decade counter / 10 decoded outputs / 3-18V"
+    "spec": [
+      "Decade counter / 10 decoded outputs / 3-18V"
+    ]
   },
   {
     "part": "CD4021",
@@ -580,7 +708,10 @@
     "category": "logic",
     "url": "library/logic/cd4000/CD4021--DIP-16.json",
     "page": "part/CD4021/",
-    "spec": "8-bit static shift register\nParallel-in serial-out / 3-18V"
+    "spec": [
+      "8-bit static shift register",
+      "Parallel-in serial-out / 3-18V"
+    ]
   },
   {
     "part": "CD4027",
@@ -591,7 +722,9 @@
     "category": "logic",
     "url": "library/logic/cd4000/CD4027--DIP-16.json",
     "page": "part/CD4027/",
-    "spec": "Dual JK flip-flop / Set + Reset / 3-18V"
+    "spec": [
+      "Dual JK flip-flop / Set + Reset / 3-18V"
+    ]
   },
   {
     "part": "CD4029",
@@ -602,7 +735,9 @@
     "category": "logic",
     "url": "library/logic/cd4000/CD4029--DIP-16.json",
     "page": "part/CD4029/",
-    "spec": "Presettable binary/decade up/down counter / 3-18V"
+    "spec": [
+      "Presettable binary/decade up/down counter / 3-18V"
+    ]
   },
   {
     "part": "CD4040",
@@ -613,7 +748,9 @@
     "category": "logic",
     "url": "library/logic/cd4000/CD4040--DIP-16.json",
     "page": "part/CD4040/",
-    "spec": "12-stage binary ripple counter / 3-18V"
+    "spec": [
+      "12-stage binary ripple counter / 3-18V"
+    ]
   },
   {
     "part": "CD4046",
@@ -624,7 +761,9 @@
     "category": "logic",
     "url": "library/logic/cd4000/CD4046--DIP-16.json",
     "page": "part/CD4046/",
-    "spec": "Micropower phase-locked loop / VCO / 3-18V"
+    "spec": [
+      "Micropower phase-locked loop / VCO / 3-18V"
+    ]
   },
   {
     "part": "CD4049",
@@ -635,7 +774,9 @@
     "category": "logic",
     "url": "library/logic/cd4000/CD4049--DIP-16.json",
     "page": "part/CD4049/",
-    "spec": "Hex inverting buffer / Down level shifter / 3-18V"
+    "spec": [
+      "Hex inverting buffer / Down level shifter / 3-18V"
+    ]
   },
   {
     "part": "CD4051",
@@ -646,7 +787,9 @@
     "category": "logic",
     "url": "library/logic/cd4000/CD4051--DIP-16.json",
     "page": "part/CD4051/",
-    "spec": "Single 8-channel analog mux / 3-18V"
+    "spec": [
+      "Single 8-channel analog mux / 3-18V"
+    ]
   },
   {
     "part": "CD4052",
@@ -657,7 +800,9 @@
     "category": "logic",
     "url": "library/logic/cd4000/CD4052--DIP-16.json",
     "page": "part/CD4052/",
-    "spec": "Dual 4-channel analog mux/demux / 3-18V"
+    "spec": [
+      "Dual 4-channel analog mux/demux / 3-18V"
+    ]
   },
   {
     "part": "CD4053",
@@ -668,7 +813,9 @@
     "category": "logic",
     "url": "library/logic/cd4000/CD4053--DIP-16.json",
     "page": "part/CD4053/",
-    "spec": "Triple 2-channel analog mux/demux / 3-18V"
+    "spec": [
+      "Triple 2-channel analog mux/demux / 3-18V"
+    ]
   },
   {
     "part": "CD4060",
@@ -679,7 +826,9 @@
     "category": "logic",
     "url": "library/logic/cd4000/CD4060--DIP-16.json",
     "page": "part/CD4060/",
-    "spec": "14-stage ripple counter / Oscillator / 3-18V"
+    "spec": [
+      "14-stage ripple counter / Oscillator / 3-18V"
+    ]
   },
   {
     "part": "CD4066",
@@ -690,7 +839,9 @@
     "category": "logic",
     "url": "library/logic/cd4000/CD4066--DIP-14.json",
     "page": "part/CD4066/",
-    "spec": "Quad analog switch / 3-18V"
+    "spec": [
+      "Quad analog switch / 3-18V"
+    ]
   },
   {
     "part": "CD4069",
@@ -701,7 +852,9 @@
     "category": "logic",
     "url": "library/logic/cd4000/CD4069--DIP-14.json",
     "page": "part/CD4069/",
-    "spec": "Hex inverter / 3-18V / 6 gates"
+    "spec": [
+      "Hex inverter / 3-18V / 6 gates"
+    ]
   },
   {
     "part": "CD4070",
@@ -712,7 +865,9 @@
     "category": "logic",
     "url": "library/logic/cd4000/CD4070--DIP-14.json",
     "page": "part/CD4070/",
-    "spec": "Quad 2-input XOR / 3-18V / 4 gates"
+    "spec": [
+      "Quad 2-input XOR / 3-18V / 4 gates"
+    ]
   },
   {
     "part": "CD4071",
@@ -723,7 +878,9 @@
     "category": "logic",
     "url": "library/logic/cd4000/CD4071--DIP-14.json",
     "page": "part/CD4071/",
-    "spec": "Quad 2-input OR / 3-18V / 4 gates"
+    "spec": [
+      "Quad 2-input OR / 3-18V / 4 gates"
+    ]
   },
   {
     "part": "CD4081",
@@ -734,7 +891,9 @@
     "category": "logic",
     "url": "library/logic/cd4000/CD4081--DIP-14.json",
     "page": "part/CD4081/",
-    "spec": "Quad 2-input AND / 3-18V / 4 gates"
+    "spec": [
+      "Quad 2-input AND / 3-18V / 4 gates"
+    ]
   },
   {
     "part": "CD4093",
@@ -745,7 +904,9 @@
     "category": "logic",
     "url": "library/logic/cd4000/CD4093--DIP-14.json",
     "page": "part/CD4093/",
-    "spec": "Quad 2-input NAND / Schmitt-trigger inputs / 3-18V"
+    "spec": [
+      "Quad 2-input NAND / Schmitt-trigger inputs / 3-18V"
+    ]
   },
   {
     "part": "CD4094",
@@ -756,7 +917,10 @@
     "category": "logic",
     "url": "library/logic/cd4000/CD4094--DIP-16.json",
     "page": "part/CD4094/",
-    "spec": "8-bit shift-and-store register\n3-state outputs / 3-18V"
+    "spec": [
+      "8-bit shift-and-store register",
+      "3-state outputs / 3-18V"
+    ]
   },
   {
     "part": "CD4511",
@@ -767,7 +931,9 @@
     "category": "logic",
     "url": "library/logic/cd4000/CD4511--DIP-16.json",
     "page": "part/CD4511/",
-    "spec": "BCD to 7-segment latch/decoder/driver / 3-18V"
+    "spec": [
+      "BCD to 7-segment latch/decoder/driver / 3-18V"
+    ]
   },
   {
     "part": "CD40106",
@@ -778,7 +944,9 @@
     "category": "logic",
     "url": "library/logic/cd4000/CD40106--DIP-14.json",
     "page": "part/CD40106/",
-    "spec": "Hex Schmitt-trigger inverter / 3-18V"
+    "spec": [
+      "Hex Schmitt-trigger inverter / 3-18V"
+    ]
   },
   {
     "part": "CH32H415REU6",
@@ -789,7 +957,10 @@
     "category": "mcu",
     "url": "library/mcu/ch32h415/CH32H415REU6--QFN-60-6x6.json",
     "page": "part/CH32H415REU6/",
-    "spec": "QingKe RISC-V5F 400MHz + RISC-V3F 160MHz / 960KB Flash / 896KB SRAM\nUSB 2.0 HS/FS / Type-C PD / 54 GPIO / 8 USART / 4 I2C / 1 I3C / 4 SPI / 3 CAN / Dual 12-bit ADC / 10-bit HSADC / 3.3V"
+    "spec": [
+      "QingKe RISC-V5F 400MHz + RISC-V3F 160MHz / 960KB Flash / 896KB SRAM",
+      "USB 2.0 HS/FS / Type-C PD / 54 GPIO / 8 USART / 4 I2C / 1 I3C / 4 SPI / 3 CAN / Dual 12-bit ADC / 10-bit HSADC / 3.3V"
+    ]
   },
   {
     "part": "CH32H416RDU6",
@@ -800,7 +971,10 @@
     "category": "mcu",
     "url": "library/mcu/ch32h416/CH32H416RDU6--QFN-60-6x6.json",
     "page": "part/CH32H416RDU6/",
-    "spec": "QingKe RISC-V5F 400MHz + RISC-V3F 160MHz / 480KB Flash / 896KB SRAM\nUSB 3.2 Gen1 SuperSpeed / USB 2.0 HS/FS / Type-C PD / SDMMC / 48 GPIO / 7 USART / 4 I2C / 1 I3C / 3 SPI / 3 CAN / Dual 12-bit ADC / 10-bit HSADC / 3.3V"
+    "spec": [
+      "QingKe RISC-V5F 400MHz + RISC-V3F 160MHz / 480KB Flash / 896KB SRAM",
+      "USB 3.2 Gen1 SuperSpeed / USB 2.0 HS/FS / Type-C PD / SDMMC / 48 GPIO / 7 USART / 4 I2C / 1 I3C / 3 SPI / 3 CAN / Dual 12-bit ADC / 10-bit HSADC / 3.3V"
+    ]
   },
   {
     "part": "CH32H417MEU6",
@@ -811,7 +985,10 @@
     "category": "mcu",
     "url": "library/mcu/ch32h417/CH32H417MEU6--QFN-88.json",
     "page": "part/CH32H417MEU6/",
-    "spec": "QingKe RISC-V5F 400MHz + RISC-V3F 160MHz / 960KB Flash / 896KB SRAM\nUSB 3.2 Gen1 SuperSpeed / 10/100M Ethernet MAC+PHY / UHSIF / SerDes / Type-C PD / 65 GPIO / 8 USART / 4 I2C / 1 I3C / 4 SPI / 3 CAN / Dual 12-bit ADC / 10-bit HSADC / 3.3V"
+    "spec": [
+      "QingKe RISC-V5F 400MHz + RISC-V3F 160MHz / 960KB Flash / 896KB SRAM",
+      "USB 3.2 Gen1 SuperSpeed / 10/100M Ethernet MAC+PHY / UHSIF / SerDes / Type-C PD / 65 GPIO / 8 USART / 4 I2C / 1 I3C / 4 SPI / 3 CAN / Dual 12-bit ADC / 10-bit HSADC / 3.3V"
+    ]
   },
   {
     "part": "CH32H417QEU6",
@@ -822,7 +999,10 @@
     "category": "mcu",
     "url": "library/mcu/ch32h417/CH32H417QEU6--QFN-128.json",
     "page": "part/CH32H417QEU6/",
-    "spec": "QingKe RISC-V5F 400MHz + RISC-V3F 160MHz / 960KB Flash / 896KB SRAM\nUSB 3.2 Gen1 SuperSpeed / 10/100M Ethernet MAC+PHY / UHSIF / SerDes / Type-C PD / 95 GPIO / 8 USART / 4 I2C / 1 I3C / 4 SPI / 3 CAN / Dual 12-bit ADC / 10-bit HSADC / 3.3V"
+    "spec": [
+      "QingKe RISC-V5F 400MHz + RISC-V3F 160MHz / 960KB Flash / 896KB SRAM",
+      "USB 3.2 Gen1 SuperSpeed / 10/100M Ethernet MAC+PHY / UHSIF / SerDes / Type-C PD / 95 GPIO / 8 USART / 4 I2C / 1 I3C / 4 SPI / 3 CAN / Dual 12-bit ADC / 10-bit HSADC / 3.3V"
+    ]
   },
   {
     "part": "CH32H417WEU6",
@@ -833,7 +1013,9 @@
     "category": "mcu",
     "url": "library/mcu/ch32h417/CH32H417WEU6--QFN-68.json",
     "page": "part/CH32H417WEU6/",
-    "spec": "32-bit RISC-V dual-core 400MHz+160MHz / 512kB Flash / 896kB SRAM / USB 3.2 Gen1 / GbE MAC / 100M PHY / SerDes / Type-C PD / SDMMC / UHSIF / ADC / DAC"
+    "spec": [
+      "32-bit RISC-V dual-core 400MHz+160MHz / 512kB Flash / 896kB SRAM / USB 3.2 Gen1 / GbE MAC / 100M PHY / SerDes / Type-C PD / SDMMC / UHSIF / ADC / DAC"
+    ]
   },
   {
     "part": "CH32L103C8T6",
@@ -844,7 +1026,9 @@
     "category": "mcu",
     "url": "library/mcu/ch32l103/CH32L103C8T6--LQFP-48.json",
     "page": "part/CH32L103C8T6/",
-    "spec": "32-bit RISC-V / 64kB Flash / 20kB SRAM / USB FS / USB PD / OpAmp / Comparator / CAN / 1.8-3.6V"
+    "spec": [
+      "32-bit RISC-V / 64kB Flash / 20kB SRAM / USB FS / USB PD / OpAmp / Comparator / CAN / 1.8-3.6V"
+    ]
   },
   {
     "part": "CH32L103G8R6",
@@ -855,7 +1039,10 @@
     "category": "mcu",
     "url": "library/mcu/ch32l103/CH32L103G8R6--QSOP-28.json",
     "page": "part/CH32L103G8R6/",
-    "spec": "32-bit RISC-V 96MHz / 64kB Flash / 20kB SRAM / 1.8-3.6V\nUSB FS / USB PD / OpAmp / Comparator / CAN / 4x USART / 2x I2C / 2x SPI"
+    "spec": [
+      "32-bit RISC-V 96MHz / 64kB Flash / 20kB SRAM / 1.8-3.6V",
+      "USB FS / USB PD / OpAmp / Comparator / CAN / 4x USART / 2x I2C / 2x SPI"
+    ]
   },
   {
     "part": "CH32L103K8U6",
@@ -866,7 +1053,10 @@
     "category": "mcu",
     "url": "library/mcu/ch32l103/CH32L103K8U6--QFN-32-4x4.json",
     "page": "part/CH32L103K8U6/",
-    "spec": "RISC-V 96MHz / 64kB Flash / 20kB RAM\n31 GPIO / USB / USB PD / CAN / ADC / 1.8-3.6V"
+    "spec": [
+      "RISC-V 96MHz / 64kB Flash / 20kB RAM",
+      "31 GPIO / USB / USB PD / CAN / ADC / 1.8-3.6V"
+    ]
   },
   {
     "part": "CH32V002D4U6",
@@ -877,7 +1067,9 @@
     "category": "mcu",
     "url": "library/mcu/ch32v002/CH32V002D4U6--QFN-12.json",
     "page": "part/CH32V002D4U6/",
-    "spec": "32-bit RISC-V 48MHz / 16kB Flash / 4kB SRAM / 12-Bit ADC / Touch / USART / I²C / SPI / 2.0-5.5V"
+    "spec": [
+      "32-bit RISC-V 48MHz / 16kB Flash / 4kB SRAM / 12-Bit ADC / Touch / USART / I²C / SPI / 2.0-5.5V"
+    ]
   },
   {
     "part": "CH32V002F4P6",
@@ -888,7 +1080,9 @@
     "category": "mcu",
     "url": "library/mcu/ch32v002/CH32V002F4P6--TSSOP-20.json",
     "page": "part/CH32V002F4P6/",
-    "spec": "32-bit RISC-V 48MHz / 16kB Flash / 4kB SRAM / 12-Bit ADC / Touch / USART / I²C / SPI / 2.0-5.5V"
+    "spec": [
+      "32-bit RISC-V 48MHz / 16kB Flash / 4kB SRAM / 12-Bit ADC / Touch / USART / I²C / SPI / 2.0-5.5V"
+    ]
   },
   {
     "part": "CH32V003F4P6",
@@ -899,7 +1093,9 @@
     "category": "mcu",
     "url": "library/mcu/ch32v003/CH32V003F4P6--TSSOP-20.json",
     "page": "part/CH32V003F4P6/",
-    "spec": "32-bit RISC-V 48MHz / 16kB Flash / 2kB SRAM / SWIO / ADC / OpAmp / USART / I²C / SPI / 2.7-5.5V"
+    "spec": [
+      "32-bit RISC-V 48MHz / 16kB Flash / 2kB SRAM / SWIO / ADC / OpAmp / USART / I²C / SPI / 2.7-5.5V"
+    ]
   },
   {
     "part": "CH32V003J4M6",
@@ -910,7 +1106,9 @@
     "category": "mcu",
     "url": "library/mcu/ch32v003/CH32V003J4M6--SOP-8.json",
     "page": "part/CH32V003J4M6/",
-    "spec": "32-bit RISC-V 48MHz / 16kB Flash / 2kB SRAM / 6 GPIO / SWIO / ADC / OpAmp / USART / I²C / SPI / 2.7-5.5V"
+    "spec": [
+      "32-bit RISC-V 48MHz / 16kB Flash / 2kB SRAM / 6 GPIO / SWIO / ADC / OpAmp / USART / I²C / SPI / 2.7-5.5V"
+    ]
   },
   {
     "part": "CH32V004F6P1",
@@ -921,7 +1119,9 @@
     "category": "mcu",
     "url": "library/mcu/ch32v004/CH32V004F6P1--TSSOP-20.json",
     "page": "part/CH32V004F6P1/",
-    "spec": "32-bit RISC-V 48MHz / 32kB Flash / 6kB SRAM / 12-Bit ADC / Touch / USART / I²C / SPI / 2.0-5.5V"
+    "spec": [
+      "32-bit RISC-V 48MHz / 32kB Flash / 6kB SRAM / 12-Bit ADC / Touch / USART / I²C / SPI / 2.0-5.5V"
+    ]
   },
   {
     "part": "CH32V005D6U6",
@@ -932,7 +1132,9 @@
     "category": "mcu",
     "url": "library/mcu/ch32v005/CH32V005D6U6--QFN-12.json",
     "page": "part/CH32V005D6U6/",
-    "spec": "32-bit RISC-V 48MHz / 32kB Flash / 6kB SRAM / 12-Bit ADC / OpAmp / USART / I²C / SPI / 2.0-5.5V"
+    "spec": [
+      "32-bit RISC-V 48MHz / 32kB Flash / 6kB SRAM / 12-Bit ADC / OpAmp / USART / I²C / SPI / 2.0-5.5V"
+    ]
   },
   {
     "part": "CH32V005F6P6",
@@ -943,7 +1145,9 @@
     "category": "mcu",
     "url": "library/mcu/ch32v005/CH32V005F6P6--TSSOP-20.json",
     "page": "part/CH32V005F6P6/",
-    "spec": "32-bit RISC-V 48MHz / 32kB Flash / 6kB SRAM / 12-Bit ADC / OpAmp / USART / I²C / SPI / 2.0-5.5V"
+    "spec": [
+      "32-bit RISC-V 48MHz / 32kB Flash / 6kB SRAM / 12-Bit ADC / OpAmp / USART / I²C / SPI / 2.0-5.5V"
+    ]
   },
   {
     "part": "CH32V006E8R6",
@@ -954,7 +1158,10 @@
     "category": "mcu",
     "url": "library/mcu/ch32v006/CH32V006E8R6--QSOP-24.json",
     "page": "part/CH32V006E8R6/",
-    "spec": "32-bit RISC-V 48MHz / 62kB Flash / 8kB SRAM / 2.0-5.5V\n12-Bit ADC / OpAmp / Touch / 2x USART / I2C / SPI"
+    "spec": [
+      "32-bit RISC-V 48MHz / 62kB Flash / 8kB SRAM / 2.0-5.5V",
+      "12-Bit ADC / OpAmp / Touch / 2x USART / I2C / SPI"
+    ]
   },
   {
     "part": "CH32V006F8P6",
@@ -965,7 +1172,9 @@
     "category": "mcu",
     "url": "library/mcu/ch32v006/CH32V006F8P6--TSSOP-20.json",
     "page": "part/CH32V006F8P6/",
-    "spec": "32-bit RISC-V 48MHz / 62kB Flash / 8kB SRAM / 12-Bit ADC / OpAmp / 2× USART / I²C / SPI / 2.0-5.5V"
+    "spec": [
+      "32-bit RISC-V 48MHz / 62kB Flash / 8kB SRAM / 12-Bit ADC / OpAmp / 2× USART / I²C / SPI / 2.0-5.5V"
+    ]
   },
   {
     "part": "CH32V006K8U6",
@@ -976,7 +1185,10 @@
     "category": "mcu",
     "url": "library/mcu/ch32v006/CH32V006K8U6--QFN-32-4x4.json",
     "page": "part/CH32V006K8U6/",
-    "spec": "RISC-V 48MHz / 62kB Flash / 8kB RAM\n31 GPIO / ADC / OPA / USART / I2C / SPI / 2.0-5.5V"
+    "spec": [
+      "RISC-V 48MHz / 62kB Flash / 8kB RAM",
+      "31 GPIO / ADC / OPA / USART / I2C / SPI / 2.0-5.5V"
+    ]
   },
   {
     "part": "CH32V007E8R6",
@@ -987,7 +1199,10 @@
     "category": "mcu",
     "url": "library/mcu/ch32v007/CH32V007E8R6--QSOP-24.json",
     "page": "part/CH32V007E8R6/",
-    "spec": "32-bit RISC-V 48MHz / 62kB Flash / 8kB SRAM / 2.0-5.5V\n12-Bit ADC / OpAmp / 2x Comparator / Touch / 2x USART / I2C / SPI"
+    "spec": [
+      "32-bit RISC-V 48MHz / 62kB Flash / 8kB SRAM / 2.0-5.5V",
+      "12-Bit ADC / OpAmp / 2x Comparator / Touch / 2x USART / I2C / SPI"
+    ]
   },
   {
     "part": "CH32V007K8U6",
@@ -998,7 +1213,10 @@
     "category": "mcu",
     "url": "library/mcu/ch32v007/CH32V007K8U6--QFN-32-4x4.json",
     "page": "part/CH32V007K8U6/",
-    "spec": "RISC-V 48MHz / 62kB Flash / 8kB RAM\n31 GPIO / ADC / OPA / CMP / USART / I2C / SPI / 2.5-5V"
+    "spec": [
+      "RISC-V 48MHz / 62kB Flash / 8kB RAM",
+      "31 GPIO / ADC / OPA / CMP / USART / I2C / SPI / 2.5-5V"
+    ]
   },
   {
     "part": "CH32V103C8T6",
@@ -1009,7 +1227,9 @@
     "category": "mcu",
     "url": "library/mcu/ch32v103/CH32V103C8T6--LQFP-48.json",
     "page": "part/CH32V103C8T6/",
-    "spec": "32-bit RISC-V / 64kB Flash / 20kB SRAM / USB FS / ADC / USART / SPI / I²C / CAN / 2.7-5.5V"
+    "spec": [
+      "32-bit RISC-V / 64kB Flash / 20kB SRAM / USB FS / ADC / USART / SPI / I²C / CAN / 2.7-5.5V"
+    ]
   },
   {
     "part": "CH32V203C8T6",
@@ -1020,7 +1240,9 @@
     "category": "mcu",
     "url": "library/mcu/ch32v203/CH32V203C8T6--LQFP-48.json",
     "page": "part/CH32V203C8T6/",
-    "spec": "RISC-V QingKe V4B 144MHz / 64kB Flash / 20kB SRAM / 2.4-3.6V"
+    "spec": [
+      "RISC-V QingKe V4B 144MHz / 64kB Flash / 20kB SRAM / 2.4-3.6V"
+    ]
   },
   {
     "part": "CH32V203G8R6",
@@ -1031,7 +1253,10 @@
     "category": "mcu",
     "url": "library/mcu/ch32v203/CH32V203G8R6--QSOP-28.json",
     "page": "part/CH32V203G8R6/",
-    "spec": "RISC-V QingKe V4B 144MHz / 64kB Flash / 20kB SRAM / 2.4-3.6V\nUSB FS x2 / CAN / OpAmp / 12-Bit ADC / 4x USART / 2x I2C / SPI"
+    "spec": [
+      "RISC-V QingKe V4B 144MHz / 64kB Flash / 20kB SRAM / 2.4-3.6V",
+      "USB FS x2 / CAN / OpAmp / 12-Bit ADC / 4x USART / 2x I2C / SPI"
+    ]
   },
   {
     "part": "CH32V203K8U7",
@@ -1042,7 +1267,10 @@
     "category": "mcu",
     "url": "library/mcu/ch32v203/CH32V203K8U7--QFN-32-4x4.json",
     "page": "part/CH32V203K8U7/",
-    "spec": "RISC-V QingKe V4B 144MHz / 64kB Flash / 20kB SRAM / 2.4-3.6V\nUSB FS x2 / CAN / OpAmp / 12-Bit ADC / 4x USART / 2x I2C / SPI"
+    "spec": [
+      "RISC-V QingKe V4B 144MHz / 64kB Flash / 20kB SRAM / 2.4-3.6V",
+      "USB FS x2 / CAN / OpAmp / 12-Bit ADC / 4x USART / 2x I2C / SPI"
+    ]
   },
   {
     "part": "CH32V208GBU6",
@@ -1053,7 +1281,9 @@
     "category": "mcu",
     "url": "library/mcu/ch32v208/CH32V208GBU6--QFN-28.json",
     "page": "part/CH32V208GBU6/",
-    "spec": "32-bit RISC-V 144MHz / 128kB Flash / BLE / Ethernet PHY / USB FS / CAN / OpAmp / ADC"
+    "spec": [
+      "32-bit RISC-V 144MHz / 128kB Flash / BLE / Ethernet PHY / USB FS / CAN / OpAmp / ADC"
+    ]
   },
   {
     "part": "CH32V208WBU6",
@@ -1064,7 +1294,9 @@
     "category": "mcu",
     "url": "library/mcu/ch32v208/CH32V208WBU6--QFN-68.json",
     "page": "part/CH32V208WBU6/",
-    "spec": "32-bit RISC-V 144MHz / 128kB Flash / BLE / Ethernet PHY / USB FS / CAN / OpAmp / ADC"
+    "spec": [
+      "32-bit RISC-V 144MHz / 128kB Flash / BLE / Ethernet PHY / USB FS / CAN / OpAmp / ADC"
+    ]
   },
   {
     "part": "CH32V307RCT6",
@@ -1075,7 +1307,9 @@
     "category": "mcu",
     "url": "library/mcu/ch32v307/CH32V307RCT6--LQFP-64-10x10.json",
     "page": "part/CH32V307RCT6/",
-    "spec": "32-bit RISC-V 144MHz / 256kB Flash / 64kB SRAM / Ethernet 10/100 / USB HS / CAN / SDIO / ADC / DAC"
+    "spec": [
+      "32-bit RISC-V 144MHz / 256kB Flash / 64kB SRAM / Ethernet 10/100 / USB HS / CAN / SDIO / ADC / DAC"
+    ]
   },
   {
     "part": "CH32V307WCU6",
@@ -1086,7 +1320,9 @@
     "category": "mcu",
     "url": "library/mcu/ch32v307/CH32V307WCU6--QFN-68.json",
     "page": "part/CH32V307WCU6/",
-    "spec": "32-bit RISC-V 144MHz / 256kB Flash / 64kB SRAM / Ethernet 10/100 / USB HS / CAN / SDIO / ADC / DAC"
+    "spec": [
+      "32-bit RISC-V 144MHz / 256kB Flash / 64kB SRAM / Ethernet 10/100 / USB HS / CAN / SDIO / ADC / DAC"
+    ]
   },
   {
     "part": "CH32X033F8P6",
@@ -1097,7 +1333,9 @@
     "category": "mcu",
     "url": "library/mcu/ch32x033/CH32X033F8P6--TSSOP-20.json",
     "page": "part/CH32X033F8P6/",
-    "spec": "32-bit RISC-V 48MHz / 62kB Flash / 20kB SRAM / USB FS / OpAmp / Comparator / USART / SPI / I²C / 2.0-5.5V"
+    "spec": [
+      "32-bit RISC-V 48MHz / 62kB Flash / 20kB SRAM / USB FS / OpAmp / Comparator / USART / SPI / I²C / 2.0-5.5V"
+    ]
   },
   {
     "part": "CH32X035C8T6",
@@ -1108,7 +1346,9 @@
     "category": "mcu",
     "url": "library/mcu/ch32x035/CH32X035C8T6--LQFP-48.json",
     "page": "part/CH32X035C8T6/",
-    "spec": "32-bit RISC-V 48MHz / 62kB Flash / 20kB SRAM / USB FS / USB PD / OpAmp / Comparator / 2.0-5.5V"
+    "spec": [
+      "32-bit RISC-V 48MHz / 62kB Flash / 20kB SRAM / USB FS / USB PD / OpAmp / Comparator / 2.0-5.5V"
+    ]
   },
   {
     "part": "CH32X035D8U6",
@@ -1119,7 +1359,9 @@
     "category": "mcu",
     "url": "library/mcu/ch32x035/CH32X035D8U6--QFN-12.json",
     "page": "part/CH32X035D8U6/",
-    "spec": "32-bit RISC-V 48MHz / 62kB Flash / 20kB SRAM / USB FS / USB PD / OpAmp / Comparator / 2.0-5.5V"
+    "spec": [
+      "32-bit RISC-V 48MHz / 62kB Flash / 20kB SRAM / USB FS / USB PD / OpAmp / Comparator / 2.0-5.5V"
+    ]
   },
   {
     "part": "CH32X035G8R6",
@@ -1130,7 +1372,10 @@
     "category": "mcu",
     "url": "library/mcu/ch32x035/CH32X035G8R6--QSOP-28.json",
     "page": "part/CH32X035G8R6/",
-    "spec": "32-bit RISC-V 48MHz / 62kB Flash / 20kB SRAM / 2.0-5.5V\nUSB FS / USB PD / OpAmp / Comparator / 4x USART / I2C / SPI"
+    "spec": [
+      "32-bit RISC-V 48MHz / 62kB Flash / 20kB SRAM / 2.0-5.5V",
+      "USB FS / USB PD / OpAmp / Comparator / 4x USART / I2C / SPI"
+    ]
   },
   {
     "part": "CH340C",
@@ -1141,7 +1386,10 @@
     "category": "interface",
     "url": "library/interface/usb-uart/CH340C--SOP-16.json",
     "page": "part/CH340C/",
-    "spec": "USB to serial UART\nFull modem signals / Built-in clock, no crystal"
+    "spec": [
+      "USB to serial UART",
+      "Full modem signals / Built-in clock, no crystal"
+    ]
   },
   {
     "part": "CH340G",
@@ -1152,7 +1400,10 @@
     "category": "interface",
     "url": "library/interface/usb-uart/CH340G--SOP-16.json",
     "page": "part/CH340G/",
-    "spec": "USB to serial UART\nFull modem signals / External crystal"
+    "spec": [
+      "USB to serial UART",
+      "Full modem signals / External crystal"
+    ]
   },
   {
     "part": "CH552/4E",
@@ -1163,7 +1414,9 @@
     "category": "mcu",
     "url": "library/mcu/ch55x/CH552-4E--MSOP-10.json",
     "page": "part/CH552-4E/",
-    "spec": "8-bit E8051 24MHz / 16kB Flash / 1kB + 256B RAM / USB Type-C / Touch Key / ADC / Timer / CAP / PWM / UART / SPI"
+    "spec": [
+      "8-bit E8051 24MHz / 16kB Flash / 1kB + 256B RAM / USB Type-C / Touch Key / ADC / Timer / CAP / PWM / UART / SPI"
+    ]
   },
   {
     "part": "CH552/4G",
@@ -1174,7 +1427,9 @@
     "category": "mcu",
     "url": "library/mcu/ch55x/CH552-4G--SOP-16.json",
     "page": "part/CH552-4G/",
-    "spec": "8-bit E8051 24MHz / 16kB Flash / 1kB + 256B RAM / USB Type-C / Touch Key / ADC / Timer / CAP / PWM / UART / SPI"
+    "spec": [
+      "8-bit E8051 24MHz / 16kB Flash / 1kB + 256B RAM / USB Type-C / Touch Key / ADC / Timer / CAP / PWM / UART / SPI"
+    ]
   },
   {
     "part": "CH552/4T",
@@ -1185,7 +1440,9 @@
     "category": "mcu",
     "url": "library/mcu/ch55x/CH552-4T--TSSOP-20.json",
     "page": "part/CH552-4T/",
-    "spec": "8-bit E8051 24MHz / 16kB Flash / 1kB + 256B RAM / USB Type-C / Touch Key / ADC / Timer / CAP / PWM / UART / SPI"
+    "spec": [
+      "8-bit E8051 24MHz / 16kB Flash / 1kB + 256B RAM / USB Type-C / Touch Key / ADC / Timer / CAP / PWM / UART / SPI"
+    ]
   },
   {
     "part": "CH573F",
@@ -1196,7 +1453,9 @@
     "category": "mcu",
     "url": "library/mcu/ch57x/CH573F--QFN-28.json",
     "page": "part/CH573F/",
-    "spec": "32-bit RISC-V / BLE 5.1 / USB FS / ADC / UART / SPI / PWM / 1.7-3.6V"
+    "spec": [
+      "32-bit RISC-V / BLE 5.1 / USB FS / ADC / UART / SPI / PWM / 1.7-3.6V"
+    ]
   },
   {
     "part": "CH573X",
@@ -1207,7 +1466,10 @@
     "category": "mcu",
     "url": "library/mcu/ch57x/CH573X--QFN-32-4x4.json",
     "page": "part/CH573X/",
-    "spec": "RISC-V 60MHz / 448kB Flash / 18kB RAM\n22 GPIO / BLE / USB / ADC / UART / SPI / 1.7-3.6V"
+    "spec": [
+      "RISC-V 60MHz / 448kB Flash / 18kB RAM",
+      "22 GPIO / BLE / USB / ADC / UART / SPI / 1.7-3.6V"
+    ]
   },
   {
     "part": "CH582F",
@@ -1218,7 +1480,9 @@
     "category": "mcu",
     "url": "library/mcu/ch58x/CH582F--QFN-28.json",
     "page": "part/CH582F/",
-    "spec": "32-bit RISC-V / BLE 5.1 / 2× USB FS / ADC / UART / SPI / I²C / PWM / 1.7-3.6V"
+    "spec": [
+      "32-bit RISC-V / BLE 5.1 / 2× USB FS / ADC / UART / SPI / I²C / PWM / 1.7-3.6V"
+    ]
   },
   {
     "part": "CH582M",
@@ -1229,7 +1493,10 @@
     "category": "mcu",
     "url": "library/mcu/ch58x/CH582M--QFN-48-5x5.json",
     "page": "part/CH582M/",
-    "spec": "RISC-V 80MHz / 448kB Flash / 32kB RAM\nBLE 5.0 / 2x USB FS / ADC / 2.3-3.6V"
+    "spec": [
+      "RISC-V 80MHz / 448kB Flash / 32kB RAM",
+      "BLE 5.0 / 2x USB FS / ADC / 2.3-3.6V"
+    ]
   },
   {
     "part": "CH583M",
@@ -1240,7 +1507,10 @@
     "category": "mcu",
     "url": "library/mcu/ch58x/CH583M--QFN-48-5x5.json",
     "page": "part/CH583M/",
-    "spec": "RISC-V 80MHz / 448kB Flash / 32kB RAM\nBLE 5.0 / 2x USB FS / ADC / 1.7-3.6V"
+    "spec": [
+      "RISC-V 80MHz / 448kB Flash / 32kB RAM",
+      "BLE 5.0 / 2x USB FS / ADC / 1.7-3.6V"
+    ]
   },
   {
     "part": "CH591F",
@@ -1251,7 +1521,9 @@
     "category": "mcu",
     "url": "library/mcu/ch59x/CH591F--QFN-28.json",
     "page": "part/CH591F/",
-    "spec": "32-bit RISC-V4C 20MHz / BLE 5.4 / 256kB Flash / 26kB SRAM / USB Device / SPI / PWM / UART / ADC"
+    "spec": [
+      "32-bit RISC-V4C 20MHz / BLE 5.4 / 256kB Flash / 26kB SRAM / USB Device / SPI / PWM / UART / ADC"
+    ]
   },
   {
     "part": "CH592F",
@@ -1262,7 +1534,9 @@
     "category": "mcu",
     "url": "library/mcu/ch59x/CH592F--QFN-28.json",
     "page": "part/CH592F/",
-    "spec": "32-bit RISC-V4C 20MHz / BLE 5.4 / 512kB Flash / 26kB SRAM / USB Host & Device SPI / PWM / I²C / UART / ADC / Segment LCD"
+    "spec": [
+      "32-bit RISC-V4C 20MHz / BLE 5.4 / 512kB Flash / 26kB SRAM / USB Host & Device SPI / PWM / I²C / UART / ADC / Segment LCD"
+    ]
   },
   {
     "part": "CH641D",
@@ -1273,7 +1547,9 @@
     "category": "mcu",
     "url": "library/mcu/ch641/CH641D--QFN-20.json",
     "page": "part/CH641D/",
-    "spec": "32-bit RISC-V / USB PD / Type-C CC / Wireless Charging / OpAmp / ADC / 5-12V Input"
+    "spec": [
+      "32-bit RISC-V / USB PD / Type-C CC / Wireless Charging / OpAmp / ADC / 5-12V Input"
+    ]
   },
   {
     "part": "CP2102",
@@ -1284,7 +1560,9 @@
     "category": "interface",
     "url": "library/interface/usb-uart/CP2102--QFN-28-5x5.json",
     "page": "part/CP2102/",
-    "spec": "USB 2.0 to UART bridge / Integrated regulator / No crystal needed"
+    "spec": [
+      "USB 2.0 to UART bridge / Integrated regulator / No crystal needed"
+    ]
   },
   {
     "part": "CY8C29466",
@@ -1295,7 +1573,10 @@
     "category": "mcu",
     "url": "library/mcu/psoc1/CY8C29466--SSOP-28.json",
     "page": "part/CY8C29466/",
-    "spec": "8-bit M8C / 32kB Flash / 2kB RAM\nConfigurable analog and digital blocks / 3.0-5.25V"
+    "spec": [
+      "8-bit M8C / 32kB Flash / 2kB RAM",
+      "Configurable analog and digital blocks / 3.0-5.25V"
+    ]
   },
   {
     "part": "DS3231",
@@ -1306,7 +1587,9 @@
     "category": "analog",
     "url": "library/analog/rtc/DS3231--SOP-16W.json",
     "page": "part/DS3231/",
-    "spec": "Precision I²C real-time clock / TCXO / Battery backup"
+    "spec": [
+      "Precision I²C real-time clock / TCXO / Battery backup"
+    ]
   },
   {
     "part": "EFM8BB10F2G",
@@ -1317,7 +1600,10 @@
     "category": "mcu",
     "url": "library/mcu/efm8/EFM8BB10F2G--QFN-20.json",
     "page": "part/EFM8BB10F2G/",
-    "spec": "8-bit 8051 / 2kB Flash / 256B RAM / ADC\n25MHz / Crossbar I/O / 2.2-3.6V"
+    "spec": [
+      "8-bit 8051 / 2kB Flash / 256B RAM / ADC",
+      "25MHz / Crossbar I/O / 2.2-3.6V"
+    ]
   },
   {
     "part": "ESP-01",
@@ -1328,7 +1614,10 @@
     "category": "board",
     "url": "library/board/espressif/ESP-01--HDR-2x4.json",
     "page": "part/ESP-01/",
-    "spec": "ESP8266 / Wi-Fi 802.11 b/g/n\nUART / 2 × 4 header / 3.0-3.6V"
+    "spec": [
+      "ESP8266 / Wi-Fi 802.11 b/g/n",
+      "UART / 2 × 4 header / 3.0-3.6V"
+    ]
   },
   {
     "part": "ESP32 DevKitC",
@@ -1339,7 +1628,10 @@
     "category": "board",
     "url": "library/board/espressif/ESP32-DevKitC--Custom.json",
     "page": "part/ESP32-DevKitC/",
-    "spec": "ESP32-WROOM-32E / Wi-Fi + Bluetooth\nMicro-USB UART / 2 × 19 headers / 3.3V logic"
+    "spec": [
+      "ESP32-WROOM-32E / Wi-Fi + Bluetooth",
+      "Micro-USB UART / 2 × 19 headers / 3.3V logic"
+    ]
   },
   {
     "part": "ESP32-S3 DevKitC-1",
@@ -1350,7 +1642,10 @@
     "category": "board",
     "url": "library/board/espressif/ESP32-S3-DevKitC-1--Custom.json",
     "page": "part/ESP32-S3-DevKitC-1/",
-    "spec": "ESP32-S3 / Wi-Fi + Bluetooth LE\nUSB OTG + UART / 2 × 22 headers / 3.3V logic"
+    "spec": [
+      "ESP32-S3 / Wi-Fi + Bluetooth LE",
+      "USB OTG + UART / 2 × 22 headers / 3.3V logic"
+    ]
   },
   {
     "part": "ESP32-WROOM-32",
@@ -1361,7 +1656,9 @@
     "category": "board",
     "url": "library/board/espressif/ESP32-WROOM-32--Custom.json",
     "page": "part/ESP32-WROOM-32/",
-    "spec": "ESP32-D0WD / Wi-Fi + BT/BLE / 4MB Flash / 3.0-3.6V"
+    "spec": [
+      "ESP32-D0WD / Wi-Fi + BT/BLE / 4MB Flash / 3.0-3.6V"
+    ]
   },
   {
     "part": "HD44780",
@@ -1372,7 +1669,9 @@
     "category": "driver",
     "url": "library/driver/display/HD44780--HDR-1x16.json",
     "page": "part/HD44780/",
-    "spec": "16-pin character LCD module interface / HD44780 controller / 5V"
+    "spec": [
+      "16-pin character LCD module interface / HD44780 controller / 5V"
+    ]
   },
   {
     "part": "INA219",
@@ -1383,7 +1682,10 @@
     "category": "analog",
     "url": "library/analog/sense/INA219--SOT-23-8.json",
     "page": "part/INA219/",
-    "spec": "Bidirectional current/power monitor\nI²C / High-side sensing"
+    "spec": [
+      "Bidirectional current/power monitor",
+      "I²C / High-side sensing"
+    ]
   },
   {
     "part": "L293D",
@@ -1394,7 +1696,10 @@
     "category": "driver",
     "url": "library/driver/motor/L293D--DIP-16.json",
     "page": "part/L293D/",
-    "spec": "Quadruple half-H driver\n600mA per channel / Internal clamp diodes"
+    "spec": [
+      "Quadruple half-H driver",
+      "600mA per channel / Internal clamp diodes"
+    ]
   },
   {
     "part": "LM317",
@@ -1405,7 +1710,10 @@
     "category": "power",
     "url": "library/power/regulator/LM317--TO-220-3.json",
     "page": "part/LM317/",
-    "spec": "Adjustable 1.25-37V\n1.5A linear regulator / Tab = OUTPUT"
+    "spec": [
+      "Adjustable 1.25-37V",
+      "1.5A linear regulator / Tab = OUTPUT"
+    ]
   },
   {
     "part": "LM324",
@@ -1416,7 +1724,9 @@
     "category": "analog",
     "url": "library/analog/opamp/LM324--DIP-14.json",
     "page": "part/LM324/",
-    "spec": "Quad operational amplifier / 3-32V / DIP-14"
+    "spec": [
+      "Quad operational amplifier / 3-32V / DIP-14"
+    ]
   },
   {
     "part": "LM337",
@@ -1427,7 +1737,10 @@
     "category": "power",
     "url": "library/power/regulator/LM337--TO-220-3.json",
     "page": "part/LM337/",
-    "spec": "Adjustable -1.2 to -37V\n1.5A linear regulator / Tab = INPUT"
+    "spec": [
+      "Adjustable -1.2 to -37V",
+      "1.5A linear regulator / Tab = INPUT"
+    ]
   },
   {
     "part": "LM339",
@@ -1438,7 +1751,9 @@
     "category": "analog",
     "url": "library/analog/comparator/LM339--DIP-14.json",
     "page": "part/LM339/",
-    "spec": "Quad comparator / Open-collector outputs / 2-30V"
+    "spec": [
+      "Quad comparator / Open-collector outputs / 2-30V"
+    ]
   },
   {
     "part": "LM358",
@@ -1449,7 +1764,9 @@
     "category": "analog",
     "url": "library/analog/opamp/LM358--DIP-8.json",
     "page": "part/LM358/",
-    "spec": "Dual operational amplifier / 3-32V / DIP-8"
+    "spec": [
+      "Dual operational amplifier / 3-32V / DIP-8"
+    ]
   },
   {
     "part": "LM386",
@@ -1460,7 +1777,9 @@
     "category": "analog",
     "url": "library/analog/audio/LM386--DIP-8.json",
     "page": "part/LM386/",
-    "spec": "Low-voltage audio power amplifier / 4-12V / DIP-8"
+    "spec": [
+      "Low-voltage audio power amplifier / 4-12V / DIP-8"
+    ]
   },
   {
     "part": "LM393",
@@ -1471,7 +1790,9 @@
     "category": "analog",
     "url": "library/analog/comparator/LM393--DIP-8.json",
     "page": "part/LM393/",
-    "spec": "Dual comparator / Open-collector outputs / 2-30V"
+    "spec": [
+      "Dual comparator / Open-collector outputs / 2-30V"
+    ]
   },
   {
     "part": "LM741",
@@ -1482,7 +1803,9 @@
     "category": "analog",
     "url": "library/analog/opamp/LM741--DIP-8.json",
     "page": "part/LM741/",
-    "spec": "Operational amplifier / ±5-±18V / DIP-8"
+    "spec": [
+      "Operational amplifier / ±5-±18V / DIP-8"
+    ]
   },
   {
     "part": "LPC1114FN28",
@@ -1493,7 +1816,10 @@
     "category": "mcu",
     "url": "library/mcu/lpc1100/LPC1114FN28--DIP-28.json",
     "page": "part/LPC1114FN28/",
-    "spec": "ARM Cortex-M0 50MHz / 32kB Flash / 8kB SRAM\nUART / SPI / I²C / ADC / 1.8-3.6V"
+    "spec": [
+      "ARM Cortex-M0 50MHz / 32kB Flash / 8kB SRAM",
+      "UART / SPI / I²C / ADC / 1.8-3.6V"
+    ]
   },
   {
     "part": "MAX232",
@@ -1504,7 +1830,10 @@
     "category": "interface",
     "url": "library/interface/rs232/MAX232--DIP-16.json",
     "page": "part/MAX232/",
-    "spec": "Dual RS-232 driver/receiver\nSingle 5V supply / Charge-pump caps"
+    "spec": [
+      "Dual RS-232 driver/receiver",
+      "Single 5V supply / Charge-pump caps"
+    ]
   },
   {
     "part": "MAX485",
@@ -1515,7 +1844,10 @@
     "category": "interface",
     "url": "library/interface/rs485/MAX485--DIP-8.json",
     "page": "part/MAX485/",
-    "spec": "Low-power RS-485/RS-422 transceiver\n2.5Mbps / Single 5V supply"
+    "spec": [
+      "Low-power RS-485/RS-422 transceiver",
+      "2.5Mbps / Single 5V supply"
+    ]
   },
   {
     "part": "MAX7219",
@@ -1526,7 +1858,10 @@
     "category": "driver",
     "url": "library/driver/display/MAX7219--DIP-24N.json",
     "page": "part/MAX7219/",
-    "spec": "8-digit LED display driver\nSPI interface / 7-segment + matrix"
+    "spec": [
+      "8-digit LED display driver",
+      "SPI interface / 7-segment + matrix"
+    ]
   },
   {
     "part": "MC68HC11A8",
@@ -1537,7 +1872,10 @@
     "category": "mcu",
     "url": "library/mcu/68hc11/MC68HC11A8--PLCC-52.json",
     "page": "part/MC68HC11A8/",
-    "spec": "8-bit MCU / 8kB ROM / 512B EEPROM / 256B RAM\n38 I/O / ADC / SCI / SPI / 5V"
+    "spec": [
+      "8-bit MCU / 8kB ROM / 512B EEPROM / 256B RAM",
+      "38 I/O / ADC / SCI / SPI / 5V"
+    ]
   },
   {
     "part": "MC68HC805B6",
@@ -1548,7 +1886,10 @@
     "category": "mcu",
     "url": "library/mcu/68hc805/MC68HC805B6--PLCC-52.json",
     "page": "part/MC68HC805B6/",
-    "spec": "8-bit MCU / 8kB EEPROM / 176B RAM\n32 I/O / ADC / SCI / First EEPROM MCU / 5V"
+    "spec": [
+      "8-bit MCU / 8kB EEPROM / 176B RAM",
+      "32 I/O / ADC / SCI / First EEPROM MCU / 5V"
+    ]
   },
   {
     "part": "MC68000",
@@ -1559,7 +1900,10 @@
     "category": "cpu",
     "url": "library/cpu/motorola/MC68000--DIP-64.json",
     "page": "part/MC68000/",
-    "spec": "16-bit CPU / 24-bit address bus\n16MB address space / 5V / up to 12.5 MHz"
+    "spec": [
+      "16-bit CPU / 24-bit address bus",
+      "16MB address space / 5V / up to 12.5 MHz"
+    ]
   },
   {
     "part": "MCP4725",
@@ -1570,7 +1914,9 @@
     "category": "analog",
     "url": "library/analog/dac/MCP4725--SOT-23-6.json",
     "page": "part/MCP4725/",
-    "spec": "12-bit DAC with EEPROM / I²C interface / 2.7-5.5V"
+    "spec": [
+      "12-bit DAC with EEPROM / I²C interface / 2.7-5.5V"
+    ]
   },
   {
     "part": "MSP430G2553",
@@ -1581,7 +1927,10 @@
     "category": "mcu",
     "url": "library/mcu/msp430/MSP430G2553--DIP-20.json",
     "page": "part/MSP430G2553/",
-    "spec": "16-bit RISC / 16kB Flash / 512B RAM / ADC\nUART / SPI / I²C / 1.8-3.6V"
+    "spec": [
+      "16-bit RISC / 16kB Flash / 512B RAM / ADC",
+      "UART / SPI / I²C / 1.8-3.6V"
+    ]
   },
   {
     "part": "NE555",
@@ -1592,7 +1941,9 @@
     "category": "analog",
     "url": "library/analog/timer/NE555--DIP-8.json",
     "page": "part/NE555/",
-    "spec": "Precision timer / Astable & monostable / 4.5-16V"
+    "spec": [
+      "Precision timer / Astable & monostable / 4.5-16V"
+    ]
   },
   {
     "part": "NE556",
@@ -1603,7 +1954,9 @@
     "category": "analog",
     "url": "library/analog/timer/NE556--DIP-14.json",
     "page": "part/NE556/",
-    "spec": "Dual precision timer / Astable & monostable / 4.5-16V"
+    "spec": [
+      "Dual precision timer / Astable & monostable / 4.5-16V"
+    ]
   },
   {
     "part": "NE5532",
@@ -1614,7 +1967,10 @@
     "category": "analog",
     "url": "library/analog/opamp/NE5532--DIP-8.json",
     "page": "part/NE5532/",
-    "spec": "Dual low-noise operational amplifier\n±5-±15V / DIP-8"
+    "spec": [
+      "Dual low-noise operational amplifier",
+      "±5-±15V / DIP-8"
+    ]
   },
   {
     "part": "NodeMCU V2",
@@ -1625,7 +1981,10 @@
     "category": "board",
     "url": "library/board/generic/NodeMCU-V2--Custom.json",
     "page": "part/NodeMCU-V2/",
-    "spec": "ESP8266 / Wi-Fi 802.11 b/g/n\nCP2102 USB-UART / 2 × 15 headers / 3.3V logic"
+    "spec": [
+      "ESP8266 / Wi-Fi 802.11 b/g/n",
+      "CP2102 USB-UART / 2 × 15 headers / 3.3V logic"
+    ]
   },
   {
     "part": "nRF52832",
@@ -1636,7 +1995,10 @@
     "category": "mcu",
     "url": "library/mcu/nrf52/nRF52832--QFN-48-6x6.json",
     "page": "part/nRF52832/",
-    "spec": "ARM Cortex-M4F 64MHz / 512kB Flash / 64kB RAM\nBluetooth LE / NFC / 32 GPIO / 1.7-3.6V"
+    "spec": [
+      "ARM Cortex-M4F 64MHz / 512kB Flash / 64kB RAM",
+      "Bluetooth LE / NFC / 32 GPIO / 1.7-3.6V"
+    ]
   },
   {
     "part": "P8X32A",
@@ -1647,7 +2009,10 @@
     "category": "mcu",
     "url": "library/mcu/propeller/P8X32A--DIP-40.json",
     "page": "part/P8X32A/",
-    "spec": "8 cores / 32-bit / 80MHz / 32kB RAM\n32 I/O / 2.7-3.6V"
+    "spec": [
+      "8 cores / 32-bit / 80MHz / 32kB RAM",
+      "32 I/O / 2.7-3.6V"
+    ]
   },
   {
     "part": "P8048AH",
@@ -1658,7 +2023,9 @@
     "category": "mcu",
     "url": "library/mcu/mcs48/P8048AH--DIP-40.json",
     "page": "part/P8048AH/",
-    "spec": "8-bit MCU / 1kB mask ROM / 64B RAM / 27 I/O / 5V"
+    "spec": [
+      "8-bit MCU / 1kB mask ROM / 64B RAM / 27 I/O / 5V"
+    ]
   },
   {
     "part": "PC817",
@@ -1669,7 +2036,10 @@
     "category": "interface",
     "url": "library/interface/optocoupler/PC817--DIP-4.json",
     "page": "part/PC817/",
-    "spec": "Single-channel photocoupler\n5kV isolation / Phototransistor output"
+    "spec": [
+      "Single-channel photocoupler",
+      "5kV isolation / Phototransistor output"
+    ]
   },
   {
     "part": "PCF8574",
@@ -1680,7 +2050,10 @@
     "category": "interface",
     "url": "library/interface/i2c/PCF8574--DIP-16.json",
     "page": "part/PCF8574/",
-    "spec": "8-bit I²C I/O expander\nInterrupt output / 3 address pins"
+    "spec": [
+      "8-bit I²C I/O expander",
+      "Interrupt output / 3 address pins"
+    ]
   },
   {
     "part": "PIC12C508A",
@@ -1691,7 +2064,9 @@
     "category": "mcu",
     "url": "library/mcu/pic12/PIC12C508A--DIP-8.json",
     "page": "part/PIC12C508A/",
-    "spec": "8-bit PIC / 512 words EPROM / 25B RAM / 6 I/O / 2.5-5.5V"
+    "spec": [
+      "8-bit PIC / 512 words EPROM / 25B RAM / 6 I/O / 2.5-5.5V"
+    ]
   },
   {
     "part": "PIC16C84",
@@ -1702,7 +2077,10 @@
     "category": "mcu",
     "url": "library/mcu/pic16/PIC16C84--DIP-18.json",
     "page": "part/PIC16C84/",
-    "spec": "8-bit PIC / 1k words EEPROM / 36B RAM\n64B data EEPROM / 13 I/O / First EEPROM MCU (1993)"
+    "spec": [
+      "8-bit PIC / 1k words EEPROM / 36B RAM",
+      "64B data EEPROM / 13 I/O / First EEPROM MCU (1993)"
+    ]
   },
   {
     "part": "PIC16F84A",
@@ -1713,7 +2091,10 @@
     "category": "mcu",
     "url": "library/mcu/pic16/PIC16F84A--DIP-18.json",
     "page": "part/PIC16F84A/",
-    "spec": "8-bit PIC / 1k words Flash / 68B RAM\n64B EEPROM / 13 I/O / 4-5.5V"
+    "spec": [
+      "8-bit PIC / 1k words Flash / 68B RAM",
+      "64B EEPROM / 13 I/O / 4-5.5V"
+    ]
   },
   {
     "part": "PIC16F628A",
@@ -1724,7 +2105,10 @@
     "category": "mcu",
     "url": "library/mcu/pic16/PIC16F628A--DIP-18.json",
     "page": "part/PIC16F628A/",
-    "spec": "8-bit PIC / 2k words Flash / 224B RAM\n128B EEPROM / 16 I/O / USART / 3.0-5.5V"
+    "spec": [
+      "8-bit PIC / 2k words Flash / 224B RAM",
+      "128B EEPROM / 16 I/O / USART / 3.0-5.5V"
+    ]
   },
   {
     "part": "PIC18F4550",
@@ -1735,7 +2119,10 @@
     "category": "mcu",
     "url": "library/mcu/pic18/PIC18F4550--DIP-40.json",
     "page": "part/PIC18F4550/",
-    "spec": "8-bit PIC / 32kB Flash / 2kB RAM / 256B EEPROM\n35 I/O / Full-speed USB / ADC / 4.2-5.5V"
+    "spec": [
+      "8-bit PIC / 32kB Flash / 2kB RAM / 256B EEPROM",
+      "35 I/O / Full-speed USB / ADC / 4.2-5.5V"
+    ]
   },
   {
     "part": "PIC24FJ64GA002",
@@ -1746,7 +2133,10 @@
     "category": "mcu",
     "url": "library/mcu/pic24/PIC24FJ64GA002--DIP-28N.json",
     "page": "part/PIC24FJ64GA002/",
-    "spec": "16-bit PIC24 / 64kB Flash / 8kB RAM / ADC\nUART / SPI / I²C / 2.0-3.6V"
+    "spec": [
+      "16-bit PIC24 / 64kB Flash / 8kB RAM / ADC",
+      "UART / SPI / I²C / 2.0-3.6V"
+    ]
   },
   {
     "part": "R5F100GGAFB",
@@ -1757,7 +2147,10 @@
     "category": "mcu",
     "url": "library/mcu/rl78/R5F100GGAFB--LQFP-48.json",
     "page": "part/R5F100GGAFB/",
-    "spec": "16-bit RL78 / 128kB Flash / 12kB RAM / ADC\nUART / CSI / I²C / 1.6-5.5V"
+    "spec": [
+      "16-bit RL78 / 128kB Flash / 12kB RAM / ADC",
+      "UART / CSI / I²C / 1.6-5.5V"
+    ]
   },
   {
     "part": "Raspberry Pi GPIO",
@@ -1768,7 +2161,9 @@
     "category": "board",
     "url": "library/board/raspberry-pi/Raspberry-Pi-GPIO--HDR-2x20.json",
     "page": "part/Raspberry-Pi-GPIO/",
-    "spec": "40-pin header (J8) / BCM numbering / 3.3V logic"
+    "spec": [
+      "40-pin header (J8) / BCM numbering / 3.3V logic"
+    ]
   },
   {
     "part": "Raspberry Pi Pico",
@@ -1779,7 +2174,11 @@
     "category": "board",
     "url": "library/board/raspberry-pi/Raspberry-Pi-Pico--Custom.json",
     "page": "part/Raspberry-Pi-Pico/",
-    "spec": "RP2040 Cortex-M0+ 133MHz / 264kB SRAM / 2MB QSPI Flash / VSYS 1.8-5.5V\nImage: Phiarc, CC BY-SA 4.0, via Wikimedia Commons\n— modified: perspective-corrected, cropped to the board outline and resized"
+    "spec": [
+      "RP2040 Cortex-M0+ 133MHz / 264kB SRAM / 2MB QSPI Flash / VSYS 1.8-5.5V",
+      "Image: Phiarc, CC BY-SA 4.0, via Wikimedia Commons",
+      "— modified: perspective-corrected, cropped to the board outline and resized"
+    ]
   },
   {
     "part": "RP2040",
@@ -1790,7 +2189,10 @@
     "category": "mcu",
     "url": "library/mcu/rp2040/RP2040--QFN-56.json",
     "page": "part/RP2040/",
-    "spec": "Dual Cortex-M0+ 133MHz / 264kB SRAM / 30 GPIO\nUSB / PIO / ADC / 1.8-3.3V"
+    "spec": [
+      "Dual Cortex-M0+ 133MHz / 264kB SRAM / 30 GPIO",
+      "USB / PIO / ADC / 1.8-3.3V"
+    ]
   },
   {
     "part": "RP2350",
@@ -1801,7 +2203,10 @@
     "category": "mcu",
     "url": "library/mcu/rp2350/RP2350--QFN-60.json",
     "page": "part/RP2350/",
-    "spec": "Dual Cortex-M33 / RISC-V 150MHz / 520kB SRAM\n30 GPIO / USB / PIO / ADC / 1.8-3.3V"
+    "spec": [
+      "Dual Cortex-M33 / RISC-V 150MHz / 520kB SRAM",
+      "30 GPIO / USB / PIO / ADC / 1.8-3.3V"
+    ]
   },
   {
     "part": "SOT-23 NMOS GSD",
@@ -1812,7 +2217,10 @@
     "category": "analog",
     "url": "library/analog/mosfet/SOT-23-NMOS-GSD--SOT-23-3.json",
     "page": "part/SOT-23-NMOS-GSD/",
-    "spec": "Members: 2N7002 / AO3400 / BSS138 / DMG3414U / IRLML2402 / SI2300 / SI2302\nN-channel MOSFETs"
+    "spec": [
+      "Members: 2N7002 / AO3400 / BSS138 / DMG3414U / IRLML2402 / SI2300 / SI2302",
+      "N-channel MOSFETs"
+    ]
   },
   {
     "part": "SOT-23 NPN BEC",
@@ -1823,7 +2231,11 @@
     "category": "analog",
     "url": "library/analog/bjt/SOT-23-NPN-BEC--SOT-23-3.json",
     "page": "part/SOT-23-NPN-BEC/",
-    "spec": "Members: BC817 / BC847 / MMBT2222A / MMBT3904 / MMBT5551 / MMBT8050\nGeneral-purpose NPN transistors\nBC817 per Nexperia — other makers may differ"
+    "spec": [
+      "Members: BC817 / BC847 / MMBT2222A / MMBT3904 / MMBT5551 / MMBT8050",
+      "General-purpose NPN transistors",
+      "BC817 per Nexperia — other makers may differ"
+    ]
   },
   {
     "part": "SOT-23 PMOS GSD",
@@ -1834,7 +2246,10 @@
     "category": "analog",
     "url": "library/analog/mosfet/SOT-23-PMOS-GSD--SOT-23-3.json",
     "page": "part/SOT-23-PMOS-GSD/",
-    "spec": "Members: AO3401 / AO3407A / BSS84 / DMG3415U / IRLML6402 / SI2301 / SI2305\nP-channel MOSFETs"
+    "spec": [
+      "Members: AO3401 / AO3407A / BSS84 / DMG3415U / IRLML6402 / SI2301 / SI2305",
+      "P-channel MOSFETs"
+    ]
   },
   {
     "part": "SOT-23 PNP BEC",
@@ -1845,7 +2260,10 @@
     "category": "analog",
     "url": "library/analog/bjt/SOT-23-PNP-BEC--SOT-23-3.json",
     "page": "part/SOT-23-PNP-BEC/",
-    "spec": "Members: BC807 / BC857 / MMBT2907A / MMBT3906 / MMBT5401 / MMBT8550\nGeneral-purpose PNP transistors"
+    "spec": [
+      "Members: BC807 / BC857 / MMBT2907A / MMBT3906 / MMBT5401 / MMBT8550",
+      "General-purpose PNP transistors"
+    ]
   },
   {
     "part": "SparkFun Pro Micro",
@@ -1856,7 +2274,11 @@
     "category": "board",
     "url": "library/board/generic/SparkFun-Pro-Micro--Custom.json",
     "page": "part/SparkFun-Pro-Micro/",
-    "spec": "ATmega32U4 16MHz / 5V logic (5V version)\n2 × 12 headers / Micro-USB\nImage: SparkFun Electronics, CC BY-SA 4.0, via sparkfun/Pro_Micro (GitHub) — modified: cropped to the board illustration and resized"
+    "spec": [
+      "ATmega32U4 16MHz / 5V logic (5V version)",
+      "2 × 12 headers / Micro-USB",
+      "Image: SparkFun Electronics, CC BY-SA 4.0, via sparkfun/Pro_Micro (GitHub) — modified: cropped to the board illustration and resized"
+    ]
   },
   {
     "part": "STM8S103F3",
@@ -1867,7 +2289,10 @@
     "category": "mcu",
     "url": "library/mcu/stm8/STM8S103F3--TSSOP-20.json",
     "page": "part/STM8S103F3/",
-    "spec": "8-bit STM8 / 8kB Flash / 1kB RAM / 640B EEPROM\nUART / SPI / I²C / ADC / 2.95-5.5V"
+    "spec": [
+      "8-bit STM8 / 8kB Flash / 1kB RAM / 640B EEPROM",
+      "UART / SPI / I²C / ADC / 2.95-5.5V"
+    ]
   },
   {
     "part": "STM32F100C4T6B",
@@ -1878,7 +2303,10 @@
     "category": "mcu",
     "url": "library/mcu/stm32f1/STM32F100C4T6B--LQFP-48.json",
     "page": "part/STM32F100C4T6B/",
-    "spec": "ARM Cortex-M3 24MHz / 16kB Flash / 4kB SRAM\nUSART / SPI / I²C / ADC / DAC / 2.0-3.6V"
+    "spec": [
+      "ARM Cortex-M3 24MHz / 16kB Flash / 4kB SRAM",
+      "USART / SPI / I²C / ADC / DAC / 2.0-3.6V"
+    ]
   },
   {
     "part": "STM32F103C8T6",
@@ -1889,7 +2317,9 @@
     "category": "mcu",
     "url": "library/mcu/stm32f1/STM32F103C8T6--LQFP-48.json",
     "page": "part/STM32F103C8T6/",
-    "spec": "ARM Cortex-M3 72MHz / 64kB Flash / 20kB SRAM / 2.0-3.6V"
+    "spec": [
+      "ARM Cortex-M3 72MHz / 64kB Flash / 20kB SRAM / 2.0-3.6V"
+    ]
   },
   {
     "part": "Teensy 4.0",
@@ -1900,7 +2330,10 @@
     "category": "board",
     "url": "library/board/generic/Teensy-4-0--Custom.json",
     "page": "part/Teensy-4-0/",
-    "spec": "i.MX RT1062 Cortex-M7 600MHz / 3.3V logic\nUnderside pads 24-39 and USB Host pads not charted"
+    "spec": [
+      "i.MX RT1062 Cortex-M7 600MHz / 3.3V logic",
+      "Underside pads 24-39 and USB Host pads not charted"
+    ]
   },
   {
     "part": "TL072",
@@ -1911,7 +2344,10 @@
     "category": "analog",
     "url": "library/analog/opamp/TL072--DIP-8.json",
     "page": "part/TL072/",
-    "spec": "Dual JFET-input operational amplifier\n±5-±15V / DIP-8"
+    "spec": [
+      "Dual JFET-input operational amplifier",
+      "±5-±15V / DIP-8"
+    ]
   },
   {
     "part": "TL074",
@@ -1922,7 +2358,10 @@
     "category": "analog",
     "url": "library/analog/opamp/TL074--DIP-14.json",
     "page": "part/TL074/",
-    "spec": "Quad JFET-input operational amplifier\n±5-±15V / DIP-14"
+    "spec": [
+      "Quad JFET-input operational amplifier",
+      "±5-±15V / DIP-14"
+    ]
   },
   {
     "part": "TL431",
@@ -1933,7 +2372,10 @@
     "category": "power",
     "url": "library/power/reference/TL431--TO-92-3.json",
     "page": "part/TL431/",
-    "spec": "Precision programmable shunt reference\n2.5V / 1-100mA"
+    "spec": [
+      "Precision programmable shunt reference",
+      "2.5V / 1-100mA"
+    ]
   },
   {
     "part": "TMS1000",
@@ -1944,7 +2386,10 @@
     "category": "mcu",
     "url": "library/mcu/tms1000/TMS1000--DIP-28.json",
     "page": "part/TMS1000/",
-    "spec": "4-bit MCU / 1K × 8 ROM / 64 × 4 RAM\nFirst commercial microcontroller (1974)"
+    "spec": [
+      "4-bit MCU / 1K × 8 ROM / 64 × 4 RAM",
+      "First commercial microcontroller (1974)"
+    ]
   },
   {
     "part": "TO-92 NMOS DGS",
@@ -1955,7 +2400,11 @@
     "category": "analog",
     "url": "library/analog/mosfet/TO-92-NMOS-DGS--TO-92-3.json",
     "page": "part/TO-92-NMOS-DGS/",
-    "spec": "Members: BS170 / VN10LP / ZVN2106A\nN-channel MOSFETs\nPin order per onsemi — other makers may differ"
+    "spec": [
+      "Members: BS170 / VN10LP / ZVN2106A",
+      "N-channel MOSFETs",
+      "Pin order per onsemi — other makers may differ"
+    ]
   },
   {
     "part": "TO-92 NMOS SGD",
@@ -1966,7 +2415,10 @@
     "category": "analog",
     "url": "library/analog/mosfet/TO-92-NMOS-SGD--TO-92-3.json",
     "page": "part/TO-92-NMOS-SGD/",
-    "spec": "Members: 2N7000\nN-channel MOSFET"
+    "spec": [
+      "Members: 2N7000",
+      "N-channel MOSFET"
+    ]
   },
   {
     "part": "TO-92 NPN CBE",
@@ -1977,7 +2429,11 @@
     "category": "analog",
     "url": "library/analog/bjt/TO-92-NPN-CBE--TO-92-3.json",
     "page": "part/TO-92-NPN-CBE/",
-    "spec": "Members: BC337 / BC546 / BC547 / BC548 / BC549 / BC550\nGeneral-purpose NPN transistors\nBC337 per onsemi — other makers may differ"
+    "spec": [
+      "Members: BC337 / BC546 / BC547 / BC548 / BC549 / BC550",
+      "General-purpose NPN transistors",
+      "BC337 per onsemi — other makers may differ"
+    ]
   },
   {
     "part": "TO-92 NPN EBC",
@@ -1988,7 +2444,15 @@
     "category": "analog",
     "url": "library/analog/bjt/TO-92-NPN-EBC--TO-92-3.json",
     "page": "part/TO-92-NPN-EBC/",
-    "spec": "Members: 2N3904 / 2N5551 / MPS2222A / MPSA06 / MPSA13 / MPSA14 / MPSA42\nPN2222A / S9013 / S9014 / SS8050\nGeneral-purpose NPN transistors\nMPSA13 / MPSA14 are Darlington transistors\nMPSA06 per onsemi — other makers may differ\nPN2222A only — P2N2222A is C-B-E, not covered\nSS8050 only — SS8050S is E-C-B, not covered"
+    "spec": [
+      "Members: 2N3904 / 2N5551 / MPS2222A / MPSA06 / MPSA13 / MPSA14 / MPSA42",
+      "PN2222A / S9013 / S9014 / SS8050",
+      "General-purpose NPN transistors",
+      "MPSA13 / MPSA14 are Darlington transistors",
+      "MPSA06 per onsemi — other makers may differ",
+      "PN2222A only — P2N2222A is C-B-E, not covered",
+      "SS8050 only — SS8050S is E-C-B, not covered"
+    ]
   },
   {
     "part": "TO-92 PNP CBE",
@@ -1999,7 +2463,11 @@
     "category": "analog",
     "url": "library/analog/bjt/TO-92-PNP-CBE--TO-92-3.json",
     "page": "part/TO-92-PNP-CBE/",
-    "spec": "Members: BC327 / BC556 / BC557 / BC558 / BC559 / BC560\nGeneral-purpose PNP transistors\nBC327 per onsemi — other makers may differ"
+    "spec": [
+      "Members: BC327 / BC556 / BC557 / BC558 / BC559 / BC560",
+      "General-purpose PNP transistors",
+      "BC327 per onsemi — other makers may differ"
+    ]
   },
   {
     "part": "TO-92 PNP EBC",
@@ -2010,7 +2478,14 @@
     "category": "analog",
     "url": "library/analog/bjt/TO-92-PNP-EBC--TO-92-3.json",
     "page": "part/TO-92-PNP-EBC/",
-    "spec": "Members: 2N3906 / 2N5401 / MPS2907A / MPSA56 / MPSA63 / MPSA64 / MPSA92\nPN2907A / S9012 / S9015 / SS8550\nGeneral-purpose PNP transistors\nMPSA63 / MPSA64 are Darlington transistors\n2N5401 only — 2N5401-C is E-C-B, not covered\nPN2907A only — the -C variant is E-C-B, not covered"
+    "spec": [
+      "Members: 2N3906 / 2N5401 / MPS2907A / MPSA56 / MPSA63 / MPSA64 / MPSA92",
+      "PN2907A / S9012 / S9015 / SS8550",
+      "General-purpose PNP transistors",
+      "MPSA63 / MPSA64 are Darlington transistors",
+      "2N5401 only — 2N5401-C is E-C-B, not covered",
+      "PN2907A only — the -C variant is E-C-B, not covered"
+    ]
   },
   {
     "part": "TO-220 NMOS GDS",
@@ -2021,7 +2496,11 @@
     "category": "analog",
     "url": "library/analog/mosfet/TO-220-NMOS-GDS--TO-220-3.json",
     "page": "part/TO-220-NMOS-GDS/",
-    "spec": "Members: IRF540N / IRF1405 / IRF3205 / IRF3710 / IRFZ44N / IRL540N / IRLZ44N\nN-channel power MOSFETs\nTab = Drain"
+    "spec": [
+      "Members: IRF540N / IRF1405 / IRF3205 / IRF3710 / IRFZ44N / IRL540N / IRLZ44N",
+      "N-channel power MOSFETs",
+      "Tab = Drain"
+    ]
   },
   {
     "part": "TO-220 NPN BCE",
@@ -2032,7 +2511,12 @@
     "category": "analog",
     "url": "library/analog/bjt/TO-220-NPN-BCE--TO-220-3.json",
     "page": "part/TO-220-NPN-BCE/",
-    "spec": "Members: BD243C / MJE3055T / TIP31C / TIP41C / TIP120 / TIP121 / TIP122\nNPN power transistors\nTab = Collector\nTIP120 / TIP121 / TIP122 are Darlington transistors"
+    "spec": [
+      "Members: BD243C / MJE3055T / TIP31C / TIP41C / TIP120 / TIP121 / TIP122",
+      "NPN power transistors",
+      "Tab = Collector",
+      "TIP120 / TIP121 / TIP122 are Darlington transistors"
+    ]
   },
   {
     "part": "TO-220 PMOS GDS",
@@ -2043,7 +2527,11 @@
     "category": "analog",
     "url": "library/analog/mosfet/TO-220-PMOS-GDS--TO-220-3.json",
     "page": "part/TO-220-PMOS-GDS/",
-    "spec": "Members: IRF4905 / IRF5305 / IRF9540 / IRF9540N\nP-channel power MOSFETs\nTab = Drain"
+    "spec": [
+      "Members: IRF4905 / IRF5305 / IRF9540 / IRF9540N",
+      "P-channel power MOSFETs",
+      "Tab = Drain"
+    ]
   },
   {
     "part": "TO-220 PNP BCE",
@@ -2054,7 +2542,12 @@
     "category": "analog",
     "url": "library/analog/bjt/TO-220-PNP-BCE--TO-220-3.json",
     "page": "part/TO-220-PNP-BCE/",
-    "spec": "Members: BD244C / MJE2955T / TIP32C / TIP42C / TIP125 / TIP126 / TIP127\nPNP power transistors\nTab = Collector\nTIP125 / TIP126 / TIP127 are Darlington transistors"
+    "spec": [
+      "Members: BD244C / MJE2955T / TIP32C / TIP42C / TIP125 / TIP126 / TIP127",
+      "PNP power transistors",
+      "Tab = Collector",
+      "TIP125 / TIP126 / TIP127 are Darlington transistors"
+    ]
   },
   {
     "part": "ULN2003A",
@@ -2065,7 +2558,10 @@
     "category": "driver",
     "url": "library/driver/darlington/ULN2003A--DIP-16.json",
     "page": "part/ULN2003A/",
-    "spec": "7-channel Darlington sink driver\n500mA per channel / Freewheeling diodes"
+    "spec": [
+      "7-channel Darlington sink driver",
+      "500mA per channel / Freewheeling diodes"
+    ]
   },
   {
     "part": "USB Micro-B Receptacle (USB 2.0)",
@@ -2076,7 +2572,12 @@
     "category": "connector",
     "url": "library/connector/usb/Micro-B-USB2--Custom.json",
     "page": "part/USB-Micro-B-Receptacle-USB-2-0/",
-    "spec": "USB 2.0 Micro-B receptacle, mating face.\n5 contacts + shell (pin 6), numbered right to left as drawn (5 at the left);\npin 4 is the ID pin.\nDrawing: Matthew Wynn, CC BY-SA 4.0, via Wikimedia Commons."
+    "spec": [
+      "USB 2.0 Micro-B receptacle, mating face.",
+      "5 contacts + shell (pin 6), numbered right to left as drawn (5 at the left);",
+      "pin 4 is the ID pin.",
+      "Drawing: Matthew Wynn, CC BY-SA 4.0, via Wikimedia Commons."
+    ]
   },
   {
     "part": "USB Micro-B Receptacle (USB 3.0)",
@@ -2087,7 +2588,12 @@
     "category": "connector",
     "url": "library/connector/usb/Micro-B-USB3--Custom.json",
     "page": "part/USB-Micro-B-Receptacle-USB-3-0/",
-    "spec": "USB 3.0 Micro-B receptacle, mating face.\n10 contacts + shell (pin 11) in one band: SuperSpeed section (6-10) at the left as drawn,\nUSB 2.0 section (1-5) at the right, separated by a gap row.\nDrawing: Matthew Wynn, CC BY-SA 4.0, via Wikimedia Commons."
+    "spec": [
+      "USB 3.0 Micro-B receptacle, mating face.",
+      "10 contacts + shell (pin 11) in one band: SuperSpeed section (6-10) at the left as drawn,",
+      "USB 2.0 section (1-5) at the right, separated by a gap row.",
+      "Drawing: Matthew Wynn, CC BY-SA 4.0, via Wikimedia Commons."
+    ]
   },
   {
     "part": "USB Mini-B Receptacle (USB 2.0)",
@@ -2098,7 +2604,11 @@
     "category": "connector",
     "url": "library/connector/usb/Mini-B--Custom.json",
     "page": "part/USB-Mini-B-Receptacle-USB-2-0/",
-    "spec": "USB 2.0 Mini-B receptacle, mating face.\n5 contacts + shell (pin 6); pin 4 is the ID pin.\nDrawing: Matthew Wynn, CC BY-SA 4.0, via Wikimedia Commons."
+    "spec": [
+      "USB 2.0 Mini-B receptacle, mating face.",
+      "5 contacts + shell (pin 6); pin 4 is the ID pin.",
+      "Drawing: Matthew Wynn, CC BY-SA 4.0, via Wikimedia Commons."
+    ]
   },
   {
     "part": "USB Type-A Receptacle (USB 2.0)",
@@ -2109,7 +2619,11 @@
     "category": "connector",
     "url": "library/connector/usb/USB-A-USB2--Custom.json",
     "page": "part/USB-Type-A-Receptacle-USB-2-0/",
-    "spec": "USB 2.0 Type-A receptacle, mating face.\n4 contacts + shell (pin 5).\nDrawing: Matthew Wynn, CC BY-SA 4.0, via Wikimedia Commons."
+    "spec": [
+      "USB 2.0 Type-A receptacle, mating face.",
+      "4 contacts + shell (pin 5).",
+      "Drawing: Matthew Wynn, CC BY-SA 4.0, via Wikimedia Commons."
+    ]
   },
   {
     "part": "USB Type-A Receptacle (USB 3.0)",
@@ -2120,7 +2634,13 @@
     "category": "connector",
     "url": "library/connector/usb/USB-A-USB3--Custom.json",
     "page": "part/USB-Type-A-Receptacle-USB-3-0/",
-    "spec": "USB 3.0 Type-A receptacle, mating face.\n9 contacts + shell (pin 10): USB 2.0 row (1-4) below, SuperSpeed row (5-9) above;\nTX/RX named from the host perspective per the USB 3.1 legacy connector spec\n(StdA_SSTX on 8/9, StdA_SSRX on 5/6).\nDrawing: Matthew Wynn, CC BY-SA 4.0, via Wikimedia Commons."
+    "spec": [
+      "USB 3.0 Type-A receptacle, mating face.",
+      "9 contacts + shell (pin 10): USB 2.0 row (1-4) below, SuperSpeed row (5-9) above;",
+      "TX/RX named from the host perspective per the USB 3.1 legacy connector spec",
+      "(StdA_SSTX on 8/9, StdA_SSRX on 5/6).",
+      "Drawing: Matthew Wynn, CC BY-SA 4.0, via Wikimedia Commons."
+    ]
   },
   {
     "part": "USB Type-B Receptacle (USB 2.0)",
@@ -2131,7 +2651,12 @@
     "category": "connector",
     "url": "library/connector/usb/USB-B-USB2--Custom.json",
     "page": "part/USB-Type-B-Receptacle-USB-2-0/",
-    "spec": "USB 2.0 Type-B receptacle, mating face.\n4 contacts in a 2x2 grid + shell (Pin 0);\nbands follow the columns (left: 2, 3; right: 1, 4).\nDrawing: Matthew Wynn, CC BY-SA 4.0, via Wikimedia Commons."
+    "spec": [
+      "USB 2.0 Type-B receptacle, mating face.",
+      "4 contacts in a 2x2 grid + shell (Pin 0);",
+      "bands follow the columns (left: 2, 3; right: 1, 4).",
+      "Drawing: Matthew Wynn, CC BY-SA 4.0, via Wikimedia Commons."
+    ]
   },
   {
     "part": "USB Type-B Receptacle (USB 3.0)",
@@ -2142,7 +2667,12 @@
     "category": "connector",
     "url": "library/connector/usb/USB-B-USB3--Custom.json",
     "page": "part/USB-Type-B-Receptacle-USB-3-0/",
-    "spec": "USB 3.0 Type-B receptacle, mating face.\n9 contacts + shell (Pin 0): SuperSpeed row (5-9) on top,\nUSB 2.0 block (1-4) below in two columns (left: 2, 3; right: 1, 4).\nDrawing: Matthew Wynn, CC BY-SA 4.0, via Wikimedia Commons."
+    "spec": [
+      "USB 3.0 Type-B receptacle, mating face.",
+      "9 contacts + shell (Pin 0): SuperSpeed row (5-9) on top,",
+      "USB 2.0 block (1-4) below in two columns (left: 2, 3; right: 1, 4).",
+      "Drawing: Matthew Wynn, CC BY-SA 4.0, via Wikimedia Commons."
+    ]
   },
   {
     "part": "USB Type-C Receptacle (Full-Featured)",
@@ -2153,7 +2683,12 @@
     "category": "connector",
     "url": "library/connector/usb/USB-C--Custom.json",
     "page": "part/USB-Type-C-Receptacle-Full-Featured/",
-    "spec": "USB Type-C receptacle (Full-Featured), mating face.\n24 contacts + shell (pin 25): top band A1-A12 (pins 1-12), bottom band B12-B1 (pins 13-24);\neach pin's contact designator (A1, B12, ...) rides as its badge.\nDrawing: Matthew Wynn, CC BY-SA 4.0, via Wikimedia Commons."
+    "spec": [
+      "USB Type-C receptacle (Full-Featured), mating face.",
+      "24 contacts + shell (pin 25): top band A1-A12 (pins 1-12), bottom band B12-B1 (pins 13-24);",
+      "each pin's contact designator (A1, B12, ...) rides as its badge.",
+      "Drawing: Matthew Wynn, CC BY-SA 4.0, via Wikimedia Commons."
+    ]
   },
   {
     "part": "W25Q32",
@@ -2164,7 +2699,9 @@
     "category": "memory",
     "url": "library/memory/flash/W25Q32--SOP-8.json",
     "page": "part/W25Q32/",
-    "spec": "32M-bit SPI NOR flash / Dual/Quad SPI / 2.7-3.6V"
+    "spec": [
+      "32M-bit SPI NOR flash / Dual/Quad SPI / 2.7-3.6V"
+    ]
   },
   {
     "part": "Wemos D1 Mini",
@@ -2175,7 +2712,11 @@
     "category": "board",
     "url": "library/board/generic/Wemos-D1-Mini--Custom.json",
     "page": "part/Wemos-D1-Mini/",
-    "spec": "ESP8266 / Wi-Fi 802.11 b/g/n\n2 × 8 headers / 3.3V logic\nImage: Tpkull, CC BY-SA 4.0, via Wikimedia Commons — modified: perspective-corrected, cropped to the board outline and resized"
+    "spec": [
+      "ESP8266 / Wi-Fi 802.11 b/g/n",
+      "2 × 8 headers / 3.3V logic",
+      "Image: Tpkull, CC BY-SA 4.0, via Wikimedia Commons — modified: perspective-corrected, cropped to the board outline and resized"
+    ]
   },
   {
     "part": "Z80",
@@ -2186,7 +2727,10 @@
     "category": "cpu",
     "url": "library/cpu/zilog/Z80--DIP-40.json",
     "page": "part/Z80/",
-    "spec": "8-bit CPU / 16-bit address bus\n64kB address space / 5V"
+    "spec": [
+      "8-bit CPU / 16-bit address bus",
+      "64kB address space / 5V"
+    ]
   },
   {
     "part": "Z86E08",
@@ -2197,6 +2741,9 @@
     "category": "mcu",
     "url": "library/mcu/z8/Z86E08--DIP-18.json",
     "page": "part/Z86E08/",
-    "spec": "8-bit Z8 / 8kB OTP EPROM / 236B RAM\n14 I/O / 2 analog comparators"
+    "spec": [
+      "8-bit Z8 / 8kB OTP EPROM / 236B RAM",
+      "14 I/O / 2 analog comparators"
+    ]
   }
 ]

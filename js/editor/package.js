@@ -555,7 +555,7 @@ function libTree(entries, mode) {
     famLevel,
   ], mode);
 }
-const libHay = c => [c.part, c.pkg, c.layer || "", c.spec || "",
+const libHay = c => [c.part, c.pkg, c.layer || "", Array.isArray(c.spec) ? c.spec.join(" ") : c.spec || "",
   c.category || "", libLabel(LIB_CAT_LABELS, c.category || ""),
   c.vendor || "", libVendorLabel(c.vendor || "", "category"),
   libVendorLabel(c.vendor || "", "vendor"),

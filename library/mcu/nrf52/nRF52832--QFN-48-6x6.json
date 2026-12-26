@@ -2,10 +2,7 @@
   "format": "pinout-atlas",
   "version": 1,
   "meta": {
-    "author": "",
-    "source": "",
     "license": "CC0-1.0",
-    "notes": "",
     "family": "nrf52",
     "layer": "Community",
     "vendor": "nordic"
@@ -13,926 +10,887 @@
   "part": "nRF52832",
   "subtitle": "ARM Cortex-M4F Bluetooth LE Microcontroller",
   "pkg": "QFN-48-6x6",
-  "pkgCustom": null,
   "marking": [
     "NRF52832"
   ],
-  "logo": "",
-  "spec": "ARM Cortex-M4F 64MHz / 512kB Flash / 64kB RAM\nBluetooth LE / NFC / 32 GPIO / 1.7-3.6V",
-  "view": "full",
-  "ep": true,
-  "display": {
-    "footprint": true,
-    "legend": true,
-    "spec": true,
-    "pinBands": true,
-    "showBadges": true,
-    "pinNums": "shown",
-    "keepRatio": true
-  },
-  "style": {
-    "chipW": 150,
-    "chipH": 50,
-    "leadColor": "Silver",
-    "pkgColor": "Black",
-    "markingColor": "Auto",
-    "silkRot": 90,
-    "fonts": {
-      "title": "Sans",
-      "subtitle": "Sans",
-      "block": "Mono",
-      "spec": "Sans",
-      "silk": "Mono"
-    },
-    "fontSizes": {
-      "title": 100,
-      "subtitle": 42,
-      "block": 36,
-      "spec": 36,
-      "silk": null
-    },
-    "bold": {
-      "title": true,
-      "subtitle": false,
-      "block": true,
-      "spec": true,
-      "silk": false
-    },
-    "italic": {
-      "title": false,
-      "subtitle": false,
-      "block": false,
-      "spec": false,
-      "silk": false
-    },
-    "footPos": "left",
-    "legendPos": "centre",
-    "footW": null,
-    "spacing": {
-      "top": 50,
-      "bottom": 50,
-      "side": 50,
-      "titleGap": 50,
-      "footerGap": 50,
-      "legendSpecGap": 25,
-      "subtitleGap": 20
-    },
-    "chartTheme": 0
-  },
+  "spec": [
+    "ARM Cortex-M4F 64MHz / 512kB Flash / 64kB RAM",
+    "Bluetooth LE / NFC / 32 GPIO / 1.7-3.6V"
+  ],
   "sets": [
-    {
-      "name": "GPIO",
-      "bg": "#1e9bf0",
-      "fg": "#ffffff"
-    },
-    {
-      "name": "Power",
-      "bg": "#ff0000",
-      "fg": "#ffffff"
-    },
-    {
-      "name": "Ground",
-      "bg": "#424242",
-      "fg": "#ffffff"
-    },
-    {
-      "name": "ADC",
-      "bg": "#ffc400",
-      "fg": "#111111"
-    },
-    {
-      "name": "XTAL",
-      "bg": "#bbdefb",
-      "fg": "#0d2a6b"
-    },
-    {
-      "name": "Reset",
-      "bg": "#ff0000",
-      "fg": "#ffffff"
-    },
-    {
-      "name": "System",
-      "bg": "#78909c",
-      "fg": "#ffffff"
-    },
-    {
-      "name": "Debug",
-      "bg": "#ff7043",
-      "fg": "#ffffff"
-    }
+    [
+      "GPIO",
+      "#ffffff",
+      "#1e9bf0"
+    ],
+    [
+      "Power",
+      "#ffffff",
+      "#ff0000"
+    ],
+    [
+      "Ground",
+      "#ffffff",
+      "#424242"
+    ],
+    [
+      "ADC",
+      "#111111",
+      "#ffc400"
+    ],
+    [
+      "XTAL",
+      "#0d2a6b",
+      "#bbdefb"
+    ],
+    [
+      "Reset",
+      "#ffffff",
+      "#ff0000"
+    ],
+    [
+      "System",
+      "#ffffff",
+      "#78909c"
+    ],
+    [
+      "Debug",
+      "#ffffff",
+      "#ff7043"
+    ]
   ],
   "pins": [
-    {
-      "n": 0,
-      "rows": [
+    [
+      0,
+      [
         [
-          {
-            "badgeSpacer": true
-          },
-          {
-            "badge": "G",
-            "cat": "Ground"
-          },
-          {
-            "label": "GND",
-            "cat": "Ground"
-          }
+          "bs"
+        ],
+        [
+          "b",
+          "G",
+          "Ground"
+        ],
+        [
+          "f",
+          "GND",
+          "Ground"
         ]
       ]
-    },
-    {
-      "n": 1,
-      "rows": [
+    ],
+    [
+      1,
+      [
         [
-          {
-            "label": "DEC1",
-            "cat": "Power"
-          },
-          {
-            "comment": "Regulator decoupling"
-          }
+          "f",
+          "DEC1",
+          "Power"
+        ],
+        [
+          "c",
+          "Regulator decoupling"
         ]
       ]
-    },
-    {
-      "n": 2,
-      "rows": [
+    ],
+    [
+      2,
+      [
         [
-          {
-            "badge": "IO",
-            "cat": "GPIO"
-          },
-          {
-            "label": "P0.00",
-            "cat": "GPIO"
-          },
-          {
-            "label": "XL1",
-            "cat": "XTAL"
-          }
+          "b",
+          "IO",
+          "GPIO"
+        ],
+        [
+          "f",
+          "P0.00",
+          "GPIO"
+        ],
+        [
+          "f",
+          "XL1",
+          "XTAL"
         ]
       ]
-    },
-    {
-      "n": 3,
-      "rows": [
+    ],
+    [
+      3,
+      [
         [
-          {
-            "badge": "IO",
-            "cat": "GPIO"
-          },
-          {
-            "label": "P0.01",
-            "cat": "GPIO"
-          },
-          {
-            "label": "XL2",
-            "cat": "XTAL"
-          }
+          "b",
+          "IO",
+          "GPIO"
+        ],
+        [
+          "f",
+          "P0.01",
+          "GPIO"
+        ],
+        [
+          "f",
+          "XL2",
+          "XTAL"
         ]
       ]
-    },
-    {
-      "n": 4,
-      "rows": [
+    ],
+    [
+      4,
+      [
         [
-          {
-            "badge": "A",
-            "cat": "ADC"
-          },
-          {
-            "badge": "IO",
-            "cat": "GPIO"
-          },
-          {
-            "label": "P0.02",
-            "cat": "GPIO"
-          },
-          {
-            "label": "AIN0",
-            "cat": "ADC"
-          }
+          "b",
+          "A",
+          "ADC"
+        ],
+        [
+          "b",
+          "IO",
+          "GPIO"
+        ],
+        [
+          "f",
+          "P0.02",
+          "GPIO"
+        ],
+        [
+          "f",
+          "AIN0",
+          "ADC"
         ]
       ]
-    },
-    {
-      "n": 5,
-      "rows": [
+    ],
+    [
+      5,
+      [
         [
-          {
-            "badge": "A",
-            "cat": "ADC"
-          },
-          {
-            "badge": "IO",
-            "cat": "GPIO"
-          },
-          {
-            "label": "P0.03",
-            "cat": "GPIO"
-          },
-          {
-            "label": "AIN1",
-            "cat": "ADC"
-          }
+          "b",
+          "A",
+          "ADC"
+        ],
+        [
+          "b",
+          "IO",
+          "GPIO"
+        ],
+        [
+          "f",
+          "P0.03",
+          "GPIO"
+        ],
+        [
+          "f",
+          "AIN1",
+          "ADC"
         ]
       ]
-    },
-    {
-      "n": 6,
-      "rows": [
+    ],
+    [
+      6,
+      [
         [
-          {
-            "badge": "A",
-            "cat": "ADC"
-          },
-          {
-            "badge": "IO",
-            "cat": "GPIO"
-          },
-          {
-            "label": "P0.04",
-            "cat": "GPIO"
-          },
-          {
-            "label": "AIN2",
-            "cat": "ADC"
-          }
+          "b",
+          "A",
+          "ADC"
+        ],
+        [
+          "b",
+          "IO",
+          "GPIO"
+        ],
+        [
+          "f",
+          "P0.04",
+          "GPIO"
+        ],
+        [
+          "f",
+          "AIN2",
+          "ADC"
         ]
       ]
-    },
-    {
-      "n": 7,
-      "rows": [
+    ],
+    [
+      7,
+      [
         [
-          {
-            "badge": "A",
-            "cat": "ADC"
-          },
-          {
-            "badge": "IO",
-            "cat": "GPIO"
-          },
-          {
-            "label": "P0.05",
-            "cat": "GPIO"
-          },
-          {
-            "label": "AIN3",
-            "cat": "ADC"
-          }
+          "b",
+          "A",
+          "ADC"
+        ],
+        [
+          "b",
+          "IO",
+          "GPIO"
+        ],
+        [
+          "f",
+          "P0.05",
+          "GPIO"
+        ],
+        [
+          "f",
+          "AIN3",
+          "ADC"
         ]
       ]
-    },
-    {
-      "n": 8,
-      "rows": [
+    ],
+    [
+      8,
+      [
         [
-          {
-            "badge": "IO",
-            "cat": "GPIO"
-          },
-          {
-            "label": "P0.06",
-            "cat": "GPIO"
-          }
+          "b",
+          "IO",
+          "GPIO"
+        ],
+        [
+          "f",
+          "P0.06",
+          "GPIO"
         ]
       ]
-    },
-    {
-      "n": 9,
-      "rows": [
+    ],
+    [
+      9,
+      [
         [
-          {
-            "badge": "IO",
-            "cat": "GPIO"
-          },
-          {
-            "label": "P0.07",
-            "cat": "GPIO"
-          }
+          "b",
+          "IO",
+          "GPIO"
+        ],
+        [
+          "f",
+          "P0.07",
+          "GPIO"
         ]
       ]
-    },
-    {
-      "n": 10,
-      "rows": [
+    ],
+    [
+      10,
+      [
         [
-          {
-            "badge": "IO",
-            "cat": "GPIO"
-          },
-          {
-            "label": "P0.08",
-            "cat": "GPIO"
-          }
+          "b",
+          "IO",
+          "GPIO"
+        ],
+        [
+          "f",
+          "P0.08",
+          "GPIO"
         ]
       ]
-    },
-    {
-      "n": 11,
-      "rows": [
+    ],
+    [
+      11,
+      [
         [
-          {
-            "label": "NFC1",
-            "cat": "System"
-          },
-          {
-            "label": "P0.09",
-            "cat": "GPIO"
-          }
+          "f",
+          "NFC1",
+          "System"
+        ],
+        [
+          "f",
+          "P0.09",
+          "GPIO"
         ]
       ]
-    },
-    {
-      "n": 12,
-      "rows": [
+    ],
+    [
+      12,
+      [
         [
-          {
-            "label": "NFC2",
-            "cat": "System"
-          },
-          {
-            "label": "P0.10",
-            "cat": "GPIO"
-          }
+          "f",
+          "NFC2",
+          "System"
+        ],
+        [
+          "f",
+          "P0.10",
+          "GPIO"
         ]
       ]
-    },
-    {
-      "n": 13,
-      "rows": [
+    ],
+    [
+      13,
+      [
         [
-          {
-            "badge": "P",
-            "cat": "Power"
-          },
-          {
-            "label": "VDD",
-            "cat": "Power"
-          }
+          "b",
+          "P",
+          "Power"
+        ],
+        [
+          "f",
+          "VDD",
+          "Power"
         ]
       ]
-    },
-    {
-      "n": 14,
-      "rows": [
+    ],
+    [
+      14,
+      [
         [
-          {
-            "badge": "IO",
-            "cat": "GPIO"
-          },
-          {
-            "label": "P0.11",
-            "cat": "GPIO"
-          }
+          "b",
+          "IO",
+          "GPIO"
+        ],
+        [
+          "f",
+          "P0.11",
+          "GPIO"
         ]
       ]
-    },
-    {
-      "n": 15,
-      "rows": [
+    ],
+    [
+      15,
+      [
         [
-          {
-            "badge": "IO",
-            "cat": "GPIO"
-          },
-          {
-            "label": "P0.12",
-            "cat": "GPIO"
-          }
+          "b",
+          "IO",
+          "GPIO"
+        ],
+        [
+          "f",
+          "P0.12",
+          "GPIO"
         ]
       ]
-    },
-    {
-      "n": 16,
-      "rows": [
+    ],
+    [
+      16,
+      [
         [
-          {
-            "badge": "IO",
-            "cat": "GPIO"
-          },
-          {
-            "label": "P0.13",
-            "cat": "GPIO"
-          }
+          "b",
+          "IO",
+          "GPIO"
+        ],
+        [
+          "f",
+          "P0.13",
+          "GPIO"
         ]
       ]
-    },
-    {
-      "n": 17,
-      "rows": [
+    ],
+    [
+      17,
+      [
         [
-          {
-            "badge": "IO",
-            "cat": "GPIO"
-          },
-          {
-            "label": "P0.14",
-            "cat": "GPIO"
-          },
-          {
-            "label": "TRACEDATA[3]",
-            "cat": "Debug"
-          }
+          "b",
+          "IO",
+          "GPIO"
+        ],
+        [
+          "f",
+          "P0.14",
+          "GPIO"
+        ],
+        [
+          "f",
+          "TRACEDATA[3]",
+          "Debug"
         ]
       ]
-    },
-    {
-      "n": 18,
-      "rows": [
+    ],
+    [
+      18,
+      [
         [
-          {
-            "badge": "IO",
-            "cat": "GPIO"
-          },
-          {
-            "label": "P0.15",
-            "cat": "GPIO"
-          },
-          {
-            "label": "TRACEDATA[2]",
-            "cat": "Debug"
-          }
+          "b",
+          "IO",
+          "GPIO"
+        ],
+        [
+          "f",
+          "P0.15",
+          "GPIO"
+        ],
+        [
+          "f",
+          "TRACEDATA[2]",
+          "Debug"
         ]
       ]
-    },
-    {
-      "n": 19,
-      "rows": [
+    ],
+    [
+      19,
+      [
         [
-          {
-            "badge": "IO",
-            "cat": "GPIO"
-          },
-          {
-            "label": "P0.16",
-            "cat": "GPIO"
-          },
-          {
-            "label": "TRACEDATA[1]",
-            "cat": "Debug"
-          }
+          "b",
+          "IO",
+          "GPIO"
+        ],
+        [
+          "f",
+          "P0.16",
+          "GPIO"
+        ],
+        [
+          "f",
+          "TRACEDATA[1]",
+          "Debug"
         ]
       ]
-    },
-    {
-      "n": 20,
-      "rows": [
+    ],
+    [
+      20,
+      [
         [
-          {
-            "badge": "IO",
-            "cat": "GPIO"
-          },
-          {
-            "label": "P0.17",
-            "cat": "GPIO"
-          }
+          "b",
+          "IO",
+          "GPIO"
+        ],
+        [
+          "f",
+          "P0.17",
+          "GPIO"
         ]
       ]
-    },
-    {
-      "n": 21,
-      "rows": [
+    ],
+    [
+      21,
+      [
         [
-          {
-            "badge": "IO",
-            "cat": "GPIO"
-          },
-          {
-            "label": "P0.18",
-            "cat": "GPIO"
-          },
-          {
-            "label": "TRACEDATA[0]",
-            "cat": "Debug"
-          },
-          {
-            "label": "SWO",
-            "cat": "Debug"
-          }
+          "b",
+          "IO",
+          "GPIO"
+        ],
+        [
+          "f",
+          "P0.18",
+          "GPIO"
+        ],
+        [
+          "f",
+          "TRACEDATA[0]",
+          "Debug"
+        ],
+        [
+          "f",
+          "SWO",
+          "Debug"
         ]
       ]
-    },
-    {
-      "n": 22,
-      "rows": [
+    ],
+    [
+      22,
+      [
         [
-          {
-            "badge": "IO",
-            "cat": "GPIO"
-          },
-          {
-            "label": "P0.19",
-            "cat": "GPIO"
-          }
+          "b",
+          "IO",
+          "GPIO"
+        ],
+        [
+          "f",
+          "P0.19",
+          "GPIO"
         ]
       ]
-    },
-    {
-      "n": 23,
-      "rows": [
+    ],
+    [
+      23,
+      [
         [
-          {
-            "badge": "IO",
-            "cat": "GPIO"
-          },
-          {
-            "label": "P0.20",
-            "cat": "GPIO"
-          },
-          {
-            "label": "TRACECLK",
-            "cat": "Debug"
-          }
+          "b",
+          "IO",
+          "GPIO"
+        ],
+        [
+          "f",
+          "P0.20",
+          "GPIO"
+        ],
+        [
+          "f",
+          "TRACECLK",
+          "Debug"
         ]
       ]
-    },
-    {
-      "n": 24,
-      "rows": [
+    ],
+    [
+      24,
+      [
         [
-          {
-            "badge": "IO",
-            "cat": "GPIO"
-          },
-          {
-            "label": "P0.21",
-            "cat": "GPIO"
-          },
-          {
-            "label": "RESET",
-            "cat": "Reset"
-          }
+          "b",
+          "IO",
+          "GPIO"
+        ],
+        [
+          "f",
+          "P0.21",
+          "GPIO"
+        ],
+        [
+          "f",
+          "RESET",
+          "Reset"
         ]
       ]
-    },
-    {
-      "n": 25,
-      "rows": [
+    ],
+    [
+      25,
+      [
         [
-          {
-            "label": "SWDCLK",
-            "cat": "Debug"
-          }
+          "f",
+          "SWDCLK",
+          "Debug"
         ]
       ]
-    },
-    {
-      "n": 26,
-      "rows": [
+    ],
+    [
+      26,
+      [
         [
-          {
-            "label": "SWDIO",
-            "cat": "Debug"
-          }
+          "f",
+          "SWDIO",
+          "Debug"
         ]
       ]
-    },
-    {
-      "n": 27,
-      "rows": [
+    ],
+    [
+      27,
+      [
         [
-          {
-            "badge": "IO",
-            "cat": "GPIO"
-          },
-          {
-            "label": "P0.22",
-            "cat": "GPIO"
-          }
+          "b",
+          "IO",
+          "GPIO"
+        ],
+        [
+          "f",
+          "P0.22",
+          "GPIO"
         ]
       ]
-    },
-    {
-      "n": 28,
-      "rows": [
+    ],
+    [
+      28,
+      [
         [
-          {
-            "badge": "IO",
-            "cat": "GPIO"
-          },
-          {
-            "label": "P0.23",
-            "cat": "GPIO"
-          }
+          "b",
+          "IO",
+          "GPIO"
+        ],
+        [
+          "f",
+          "P0.23",
+          "GPIO"
         ]
       ]
-    },
-    {
-      "n": 29,
-      "rows": [
+    ],
+    [
+      29,
+      [
         [
-          {
-            "badge": "IO",
-            "cat": "GPIO"
-          },
-          {
-            "label": "P0.24",
-            "cat": "GPIO"
-          }
+          "b",
+          "IO",
+          "GPIO"
+        ],
+        [
+          "f",
+          "P0.24",
+          "GPIO"
         ]
       ]
-    },
-    {
-      "n": 30,
-      "rows": [
+    ],
+    [
+      30,
+      [
         [
-          {
-            "label": "ANT",
-            "cat": "System"
-          }
+          "f",
+          "ANT",
+          "System"
         ]
       ]
-    },
-    {
-      "n": 31,
-      "rows": [
+    ],
+    [
+      31,
+      [
         [
-          {
-            "badge": "G",
-            "cat": "Ground"
-          },
-          {
-            "label": "VSS",
-            "cat": "Ground"
-          }
+          "b",
+          "G",
+          "Ground"
+        ],
+        [
+          "f",
+          "VSS",
+          "Ground"
         ]
       ]
-    },
-    {
-      "n": 32,
-      "rows": [
+    ],
+    [
+      32,
+      [
         [
-          {
-            "label": "DEC2",
-            "cat": "Power"
-          },
-          {
-            "comment": "Regulator decoupling"
-          }
+          "f",
+          "DEC2",
+          "Power"
+        ],
+        [
+          "c",
+          "Regulator decoupling"
         ]
       ]
-    },
-    {
-      "n": 33,
-      "rows": [
+    ],
+    [
+      33,
+      [
         [
-          {
-            "label": "DEC3",
-            "cat": "Power"
-          },
-          {
-            "comment": "Decoupling"
-          }
+          "f",
+          "DEC3",
+          "Power"
+        ],
+        [
+          "c",
+          "Decoupling"
         ]
       ]
-    },
-    {
-      "n": 34,
-      "rows": [
+    ],
+    [
+      34,
+      [
         [
-          {
-            "label": "XC1",
-            "cat": "XTAL"
-          }
+          "f",
+          "XC1",
+          "XTAL"
         ]
       ]
-    },
-    {
-      "n": 35,
-      "rows": [
+    ],
+    [
+      35,
+      [
         [
-          {
-            "label": "XC2",
-            "cat": "XTAL"
-          }
+          "f",
+          "XC2",
+          "XTAL"
         ]
       ]
-    },
-    {
-      "n": 36,
-      "rows": [
+    ],
+    [
+      36,
+      [
         [
-          {
-            "badge": "P",
-            "cat": "Power"
-          },
-          {
-            "label": "VDD",
-            "cat": "Power"
-          }
+          "b",
+          "P",
+          "Power"
+        ],
+        [
+          "f",
+          "VDD",
+          "Power"
         ]
       ]
-    },
-    {
-      "n": 37,
-      "rows": [
+    ],
+    [
+      37,
+      [
         [
-          {
-            "badge": "IO",
-            "cat": "GPIO"
-          },
-          {
-            "label": "P0.25",
-            "cat": "GPIO"
-          }
+          "b",
+          "IO",
+          "GPIO"
+        ],
+        [
+          "f",
+          "P0.25",
+          "GPIO"
         ]
       ]
-    },
-    {
-      "n": 38,
-      "rows": [
+    ],
+    [
+      38,
+      [
         [
-          {
-            "badge": "IO",
-            "cat": "GPIO"
-          },
-          {
-            "label": "P0.26",
-            "cat": "GPIO"
-          }
+          "b",
+          "IO",
+          "GPIO"
+        ],
+        [
+          "f",
+          "P0.26",
+          "GPIO"
         ]
       ]
-    },
-    {
-      "n": 39,
-      "rows": [
+    ],
+    [
+      39,
+      [
         [
-          {
-            "badge": "IO",
-            "cat": "GPIO"
-          },
-          {
-            "label": "P0.27",
-            "cat": "GPIO"
-          }
+          "b",
+          "IO",
+          "GPIO"
+        ],
+        [
+          "f",
+          "P0.27",
+          "GPIO"
         ]
       ]
-    },
-    {
-      "n": 40,
-      "rows": [
+    ],
+    [
+      40,
+      [
         [
-          {
-            "badge": "A",
-            "cat": "ADC"
-          },
-          {
-            "badge": "IO",
-            "cat": "GPIO"
-          },
-          {
-            "label": "P0.28",
-            "cat": "GPIO"
-          },
-          {
-            "label": "AIN4",
-            "cat": "ADC"
-          }
+          "b",
+          "A",
+          "ADC"
+        ],
+        [
+          "b",
+          "IO",
+          "GPIO"
+        ],
+        [
+          "f",
+          "P0.28",
+          "GPIO"
+        ],
+        [
+          "f",
+          "AIN4",
+          "ADC"
         ]
       ]
-    },
-    {
-      "n": 41,
-      "rows": [
+    ],
+    [
+      41,
+      [
         [
-          {
-            "badge": "A",
-            "cat": "ADC"
-          },
-          {
-            "badge": "IO",
-            "cat": "GPIO"
-          },
-          {
-            "label": "P0.29",
-            "cat": "GPIO"
-          },
-          {
-            "label": "AIN5",
-            "cat": "ADC"
-          }
+          "b",
+          "A",
+          "ADC"
+        ],
+        [
+          "b",
+          "IO",
+          "GPIO"
+        ],
+        [
+          "f",
+          "P0.29",
+          "GPIO"
+        ],
+        [
+          "f",
+          "AIN5",
+          "ADC"
         ]
       ]
-    },
-    {
-      "n": 42,
-      "rows": [
+    ],
+    [
+      42,
+      [
         [
-          {
-            "badge": "A",
-            "cat": "ADC"
-          },
-          {
-            "badge": "IO",
-            "cat": "GPIO"
-          },
-          {
-            "label": "P0.30",
-            "cat": "GPIO"
-          },
-          {
-            "label": "AIN6",
-            "cat": "ADC"
-          }
+          "b",
+          "A",
+          "ADC"
+        ],
+        [
+          "b",
+          "IO",
+          "GPIO"
+        ],
+        [
+          "f",
+          "P0.30",
+          "GPIO"
+        ],
+        [
+          "f",
+          "AIN6",
+          "ADC"
         ]
       ]
-    },
-    {
-      "n": 43,
-      "rows": [
+    ],
+    [
+      43,
+      [
         [
-          {
-            "badge": "A",
-            "cat": "ADC"
-          },
-          {
-            "badge": "IO",
-            "cat": "GPIO"
-          },
-          {
-            "label": "P0.31",
-            "cat": "GPIO"
-          },
-          {
-            "label": "AIN7",
-            "cat": "ADC"
-          }
+          "b",
+          "A",
+          "ADC"
+        ],
+        [
+          "b",
+          "IO",
+          "GPIO"
+        ],
+        [
+          "f",
+          "P0.31",
+          "GPIO"
+        ],
+        [
+          "f",
+          "AIN7",
+          "ADC"
         ]
       ]
-    },
-    {
-      "n": 44,
-      "rows": [
+    ],
+    [
+      44,
+      [
         [
-          {
-            "label": "NC",
-            "cat": "System"
-          },
-          {
-            "comment": "No connect"
-          }
+          "f",
+          "NC",
+          "System"
+        ],
+        [
+          "c",
+          "No connect"
         ]
       ]
-    },
-    {
-      "n": 45,
-      "rows": [
+    ],
+    [
+      45,
+      [
         [
-          {
-            "badge": "G",
-            "cat": "Ground"
-          },
-          {
-            "label": "VSS",
-            "cat": "Ground"
-          }
+          "b",
+          "G",
+          "Ground"
+        ],
+        [
+          "f",
+          "VSS",
+          "Ground"
         ]
       ]
-    },
-    {
-      "n": 46,
-      "rows": [
+    ],
+    [
+      46,
+      [
         [
-          {
-            "label": "DEC4",
-            "cat": "Power"
-          },
-          {
-            "comment": "Regulator decoupling"
-          }
+          "f",
+          "DEC4",
+          "Power"
+        ],
+        [
+          "c",
+          "Regulator decoupling"
         ]
       ]
-    },
-    {
-      "n": 47,
-      "rows": [
+    ],
+    [
+      47,
+      [
         [
-          {
-            "label": "DCC",
-            "cat": "Power"
-          },
-          {
-            "comment": "DC/DC output"
-          }
+          "f",
+          "DCC",
+          "Power"
+        ],
+        [
+          "c",
+          "DC/DC output"
         ]
       ]
-    },
-    {
-      "n": 48,
-      "rows": [
+    ],
+    [
+      48,
+      [
         [
-          {
-            "badge": "P",
-            "cat": "Power"
-          },
-          {
-            "label": "VDD",
-            "cat": "Power"
-          }
+          "b",
+          "P",
+          "Power"
+        ],
+        [
+          "f",
+          "VDD",
+          "Power"
         ]
       ]
-    }
+    ]
   ]
 }

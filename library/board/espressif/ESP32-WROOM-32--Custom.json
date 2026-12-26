@@ -2,7 +2,6 @@
   "format": "pinout-atlas",
   "version": 1,
   "meta": {
-    "author": "",
     "source": "https://www.espressif.com/sites/default/files/documentation/esp32-wroom-32_datasheet_en.pdf",
     "license": "CC0-1.0",
     "notes": "Bottom GND pad is datasheet pin 39, charted as Pin 0 below the bottom band (four-side layout). The module's physical sides are recorded in pkgCustom.sidePins4; the default side selection is Left + Bottom + Right. The leading gaps on pins 1 and 38 model the antenna keep-out: on the fitted module image the first side-pad centres sit 7.11 mm from the antenna end (chart row 1 anchors 0.514 mm from the area top), so the gaps shift both side stacks until the leaders land on the pads. Module image: original illustration drawn for Pinout Atlas - a flat top-down drawing of the module (dark PCB, meander antenna at top, shield can carrying the module marking, castellated pads) built from the module geometry recorded in this file, so the fitted pads keep the centres stated above. It replaces the cropped Espressif datasheet render of the 32E variant used previously. The drawing is our own work, covered by this part's CC0 licence.",
@@ -69,1355 +68,1438 @@
       ]
     }
   },
-  "marking": [],
-  "logo": "",
-  "spec": "ESP32-D0WD / Wi-Fi + BT/BLE / 4MB Flash / 3.0-3.6V",
-  "view": "full",
-  "ep": true,
-  "display": {
-    "footprint": true,
-    "legend": true,
-    "spec": true,
-    "pinBands": true,
-    "showBadges": true,
-    "pinNums": "shown",
-    "keepRatio": false
-  },
-  "style": {
-    "chipW": 150,
-    "chipH": 50,
-    "leadColor": "Silver",
-    "pkgColor": "Transparent",
-    "markingColor": "Auto",
-    "silkRot": 90,
-    "fonts": {
-      "title": "Sans",
-      "subtitle": "Sans",
-      "block": "Mono",
-      "spec": "Sans",
-      "silk": "Mono"
-    },
-    "fontSizes": {
-      "title": 100,
-      "subtitle": 42,
-      "block": 36,
-      "spec": 36,
-      "silk": null
-    },
-    "bold": {
-      "title": true,
-      "subtitle": false,
-      "block": true,
-      "spec": true,
-      "silk": false
-    },
-    "italic": {
-      "title": false,
-      "subtitle": false,
-      "block": false,
-      "spec": false,
-      "silk": false
-    },
-    "footPos": "left",
-    "legendPos": "centre",
-    "footW": null,
-    "spacing": {
-      "top": 50,
-      "bottom": 50,
-      "side": 50,
-      "titleGap": 50,
-      "footerGap": 50,
-      "legendSpecGap": 25,
-      "subtitleGap": 20
-    },
-    "chartTheme": 0
-  },
+  "spec": [
+    "ESP32-D0WD / Wi-Fi + BT/BLE / 4MB Flash / 3.0-3.6V"
+  ],
   "sets": [
-    {
-      "name": "GPIO",
-      "bg": "#1e9bf0",
-      "fg": "#ffffff"
-    },
-    {
-      "name": "Power",
-      "bg": "#ff0000",
-      "fg": "#ffffff"
-    },
-    {
-      "name": "Ground",
-      "bg": "#424242",
-      "fg": "#ffffff"
-    },
-    {
-      "name": "ADC",
-      "bg": "#ffc400",
-      "fg": "#111111"
-    },
-    {
-      "name": "DAC",
-      "bg": "#7cb342",
-      "fg": "#ffffff"
-    },
-    {
-      "name": "Touch",
-      "bg": "#26a69a",
-      "fg": "#ffffff"
-    },
-    {
-      "name": "SPI",
-      "bg": "#0d2a6b",
-      "fg": "#ffffff"
-    },
-    {
-      "name": "UART",
-      "bg": "#5e35b1",
-      "fg": "#ffffff"
-    },
-    {
-      "name": "SD",
-      "bg": "#6a1b9a",
-      "fg": "#ffffff"
-    },
-    {
-      "name": "Debug",
-      "bg": "#ff7043",
-      "fg": "#ffffff"
-    },
-    {
-      "name": "EMAC",
-      "bg": "#546e7a",
-      "fg": "#ffffff"
-    },
-    {
-      "name": "XTAL",
-      "bg": "#bbdefb",
-      "fg": "#0d2a6b"
-    },
-    {
-      "name": "System",
-      "bg": "#78909c",
-      "fg": "#ffffff"
-    }
+    [
+      "GPIO",
+      "#ffffff",
+      "#1e9bf0"
+    ],
+    [
+      "Power",
+      "#ffffff",
+      "#ff0000"
+    ],
+    [
+      "Ground",
+      "#ffffff",
+      "#424242"
+    ],
+    [
+      "ADC",
+      "#111111",
+      "#ffc400"
+    ],
+    [
+      "DAC",
+      "#ffffff",
+      "#7cb342"
+    ],
+    [
+      "Touch",
+      "#ffffff",
+      "#26a69a"
+    ],
+    [
+      "SPI",
+      "#ffffff",
+      "#0d2a6b"
+    ],
+    [
+      "UART",
+      "#ffffff",
+      "#5e35b1"
+    ],
+    [
+      "SD",
+      "#ffffff",
+      "#6a1b9a"
+    ],
+    [
+      "Debug",
+      "#ffffff",
+      "#ff7043"
+    ],
+    [
+      "EMAC",
+      "#ffffff",
+      "#546e7a"
+    ],
+    [
+      "XTAL",
+      "#0d2a6b",
+      "#bbdefb"
+    ],
+    [
+      "System",
+      "#ffffff",
+      "#78909c"
+    ]
   ],
   "pins": [
-    {
-      "n": 1,
-      "rows": [
+    [
+      1,
+      [
         [
-          {
-            "badgeSpacer": true
-          },
-          {
-            "badge": "G",
-            "cat": "Ground"
-          },
-          {
-            "label": "GND",
-            "cat": "Ground"
-          }
+          "bs"
+        ],
+        [
+          "b",
+          "G",
+          "Ground"
+        ],
+        [
+          "f",
+          "GND",
+          "Ground"
         ]
       ],
-      "gap": {
-        "rows": 5,
-        "mm": 0.2488
+      {
+        "gap": {
+          "rows": 5,
+          "mm": 0.2488
+        }
       }
-    },
-    {
-      "n": 2,
-      "rows": [
+    ],
+    [
+      2,
+      [
         [
-          {
-            "badgeSpacer": true
-          },
-          {
-            "badge": "P",
-            "cat": "Power"
-          },
-          {
-            "label": "3V3",
-            "cat": "Power"
-          },
-          {
-            "comment": "3.0-3.6V"
-          }
+          "bs"
+        ],
+        [
+          "b",
+          "P",
+          "Power"
+        ],
+        [
+          "f",
+          "3V3",
+          "Power"
+        ],
+        [
+          "c",
+          "3.0-3.6V"
         ]
       ]
-    },
-    {
-      "n": 3,
-      "rows": [
+    ],
+    [
+      3,
+      [
         [
-          {
-            "badgeSpacer": true
-          },
-          {
-            "badgeSpacer": true
-          },
-          {
-            "label": "EN",
-            "cat": "System"
-          },
-          {
-            "comment": "Active high"
-          }
+          "bs"
+        ],
+        [
+          "bs"
+        ],
+        [
+          "f",
+          "EN",
+          "System"
+        ],
+        [
+          "c",
+          "Active high"
         ]
       ]
-    },
-    {
-      "n": 4,
-      "rows": [
+    ],
+    [
+      4,
+      [
         [
-          {
-            "badge": "A",
-            "cat": "ADC"
-          },
-          {
-            "badge": "IO",
-            "cat": "GPIO"
-          },
-          {
-            "label": "SENSOR_VP",
-            "cat": "GPIO"
-          },
-          {
-            "label": "GPIO36",
-            "cat": "GPIO"
-          },
-          {
-            "label": "ADC1_CH0",
-            "cat": "ADC"
-          }
+          "b",
+          "A",
+          "ADC"
+        ],
+        [
+          "b",
+          "IO",
+          "GPIO"
+        ],
+        [
+          "f",
+          "SENSOR_VP",
+          "GPIO"
+        ],
+        [
+          "f",
+          "GPIO36",
+          "GPIO"
+        ],
+        [
+          "f",
+          "ADC1_CH0",
+          "ADC"
         ]
       ]
-    },
-    {
-      "n": 5,
-      "rows": [
+    ],
+    [
+      5,
+      [
         [
-          {
-            "badge": "A",
-            "cat": "ADC"
-          },
-          {
-            "badge": "IO",
-            "cat": "GPIO"
-          },
-          {
-            "label": "SENSOR_VN",
-            "cat": "GPIO"
-          },
-          {
-            "label": "GPIO39",
-            "cat": "GPIO"
-          },
-          {
-            "label": "ADC1_CH3",
-            "cat": "ADC"
-          }
+          "b",
+          "A",
+          "ADC"
+        ],
+        [
+          "b",
+          "IO",
+          "GPIO"
+        ],
+        [
+          "f",
+          "SENSOR_VN",
+          "GPIO"
+        ],
+        [
+          "f",
+          "GPIO39",
+          "GPIO"
+        ],
+        [
+          "f",
+          "ADC1_CH3",
+          "ADC"
         ]
       ]
-    },
-    {
-      "n": 6,
-      "rows": [
+    ],
+    [
+      6,
+      [
         [
-          {
-            "badge": "A",
-            "cat": "ADC"
-          },
-          {
-            "badge": "IO",
-            "cat": "GPIO"
-          },
-          {
-            "label": "IO34",
-            "cat": "GPIO"
-          },
-          {
-            "label": "ADC1_CH6",
-            "cat": "ADC"
-          }
+          "b",
+          "A",
+          "ADC"
+        ],
+        [
+          "b",
+          "IO",
+          "GPIO"
+        ],
+        [
+          "f",
+          "IO34",
+          "GPIO"
+        ],
+        [
+          "f",
+          "ADC1_CH6",
+          "ADC"
         ]
       ]
-    },
-    {
-      "n": 7,
-      "rows": [
+    ],
+    [
+      7,
+      [
         [
-          {
-            "badge": "A",
-            "cat": "ADC"
-          },
-          {
-            "badge": "IO",
-            "cat": "GPIO"
-          },
-          {
-            "label": "IO35",
-            "cat": "GPIO"
-          },
-          {
-            "label": "ADC1_CH7",
-            "cat": "ADC"
-          }
+          "b",
+          "A",
+          "ADC"
+        ],
+        [
+          "b",
+          "IO",
+          "GPIO"
+        ],
+        [
+          "f",
+          "IO35",
+          "GPIO"
+        ],
+        [
+          "f",
+          "ADC1_CH7",
+          "ADC"
         ]
       ]
-    },
-    {
-      "n": 8,
-      "rows": [
+    ],
+    [
+      8,
+      [
         [
-          {
-            "badge": "A",
-            "cat": "ADC"
-          },
-          {
-            "badge": "IO",
-            "cat": "GPIO"
-          },
-          {
-            "label": "IO32",
-            "cat": "GPIO"
-          },
-          {
-            "label": "XTAL_32K_P",
-            "cat": "XTAL"
-          },
-          {
-            "label": "ADC1_CH4",
-            "cat": "ADC"
-          },
-          {
-            "label": "TOUCH9",
-            "cat": "Touch"
-          }
+          "b",
+          "A",
+          "ADC"
+        ],
+        [
+          "b",
+          "IO",
+          "GPIO"
+        ],
+        [
+          "f",
+          "IO32",
+          "GPIO"
+        ],
+        [
+          "f",
+          "XTAL_32K_P",
+          "XTAL"
+        ],
+        [
+          "f",
+          "ADC1_CH4",
+          "ADC"
+        ],
+        [
+          "f",
+          "TOUCH9",
+          "Touch"
         ]
       ]
-    },
-    {
-      "n": 9,
-      "rows": [
+    ],
+    [
+      9,
+      [
         [
-          {
-            "badge": "A",
-            "cat": "ADC"
-          },
-          {
-            "badge": "IO",
-            "cat": "GPIO"
-          },
-          {
-            "label": "IO33",
-            "cat": "GPIO"
-          },
-          {
-            "label": "XTAL_32K_N",
-            "cat": "XTAL"
-          },
-          {
-            "label": "ADC1_CH5",
-            "cat": "ADC"
-          },
-          {
-            "label": "TOUCH8",
-            "cat": "Touch"
-          }
+          "b",
+          "A",
+          "ADC"
+        ],
+        [
+          "b",
+          "IO",
+          "GPIO"
+        ],
+        [
+          "f",
+          "IO33",
+          "GPIO"
+        ],
+        [
+          "f",
+          "XTAL_32K_N",
+          "XTAL"
+        ],
+        [
+          "f",
+          "ADC1_CH5",
+          "ADC"
+        ],
+        [
+          "f",
+          "TOUCH8",
+          "Touch"
         ]
       ]
-    },
-    {
-      "n": 10,
-      "rows": [
+    ],
+    [
+      10,
+      [
         [
-          {
-            "badge": "A",
-            "cat": "ADC"
-          },
-          {
-            "badge": "IO",
-            "cat": "GPIO"
-          },
-          {
-            "label": "IO25",
-            "cat": "GPIO"
-          },
-          {
-            "label": "DAC_1",
-            "cat": "DAC"
-          },
-          {
-            "label": "ADC2_CH8",
-            "cat": "ADC"
-          },
-          {
-            "label": "EMAC_RXD0",
-            "cat": "EMAC"
-          }
+          "b",
+          "A",
+          "ADC"
+        ],
+        [
+          "b",
+          "IO",
+          "GPIO"
+        ],
+        [
+          "f",
+          "IO25",
+          "GPIO"
+        ],
+        [
+          "f",
+          "DAC_1",
+          "DAC"
+        ],
+        [
+          "f",
+          "ADC2_CH8",
+          "ADC"
+        ],
+        [
+          "f",
+          "EMAC_RXD0",
+          "EMAC"
         ]
       ]
-    },
-    {
-      "n": 11,
-      "rows": [
+    ],
+    [
+      11,
+      [
         [
-          {
-            "badge": "A",
-            "cat": "ADC"
-          },
-          {
-            "badge": "IO",
-            "cat": "GPIO"
-          },
-          {
-            "label": "IO26",
-            "cat": "GPIO"
-          },
-          {
-            "label": "DAC_2",
-            "cat": "DAC"
-          },
-          {
-            "label": "ADC2_CH9",
-            "cat": "ADC"
-          },
-          {
-            "label": "EMAC_RXD1",
-            "cat": "EMAC"
-          }
+          "b",
+          "A",
+          "ADC"
+        ],
+        [
+          "b",
+          "IO",
+          "GPIO"
+        ],
+        [
+          "f",
+          "IO26",
+          "GPIO"
+        ],
+        [
+          "f",
+          "DAC_2",
+          "DAC"
+        ],
+        [
+          "f",
+          "ADC2_CH9",
+          "ADC"
+        ],
+        [
+          "f",
+          "EMAC_RXD1",
+          "EMAC"
         ]
       ]
-    },
-    {
-      "n": 12,
-      "rows": [
+    ],
+    [
+      12,
+      [
         [
-          {
-            "badge": "A",
-            "cat": "ADC"
-          },
-          {
-            "badge": "IO",
-            "cat": "GPIO"
-          },
-          {
-            "label": "IO27",
-            "cat": "GPIO"
-          },
-          {
-            "label": "ADC2_CH7",
-            "cat": "ADC"
-          },
-          {
-            "label": "TOUCH7",
-            "cat": "Touch"
-          },
-          {
-            "label": "EMAC_RX_DV",
-            "cat": "EMAC"
-          }
+          "b",
+          "A",
+          "ADC"
+        ],
+        [
+          "b",
+          "IO",
+          "GPIO"
+        ],
+        [
+          "f",
+          "IO27",
+          "GPIO"
+        ],
+        [
+          "f",
+          "ADC2_CH7",
+          "ADC"
+        ],
+        [
+          "f",
+          "TOUCH7",
+          "Touch"
+        ],
+        [
+          "f",
+          "EMAC_RX_DV",
+          "EMAC"
         ]
       ]
-    },
-    {
-      "n": 13,
-      "rows": [
+    ],
+    [
+      13,
+      [
         [
-          {
-            "badge": "A",
-            "cat": "ADC"
-          },
-          {
-            "badge": "IO",
-            "cat": "GPIO"
-          },
-          {
-            "label": "IO14",
-            "cat": "GPIO"
-          },
-          {
-            "label": "ADC2_CH6",
-            "cat": "ADC"
-          },
-          {
-            "label": "TOUCH6",
-            "cat": "Touch"
-          },
-          {
-            "label": "MTMS",
-            "cat": "Debug"
-          },
-          {
-            "label": "HSPICLK",
-            "cat": "SPI"
-          },
-          {
-            "label": "HS2_CLK",
-            "cat": "SD"
-          },
-          {
-            "label": "SD_CLK",
-            "cat": "SD"
-          },
-          {
-            "label": "EMAC_TXD2",
-            "cat": "EMAC"
-          }
+          "b",
+          "A",
+          "ADC"
+        ],
+        [
+          "b",
+          "IO",
+          "GPIO"
+        ],
+        [
+          "f",
+          "IO14",
+          "GPIO"
+        ],
+        [
+          "f",
+          "ADC2_CH6",
+          "ADC"
+        ],
+        [
+          "f",
+          "TOUCH6",
+          "Touch"
+        ],
+        [
+          "f",
+          "MTMS",
+          "Debug"
+        ],
+        [
+          "f",
+          "HSPICLK",
+          "SPI"
+        ],
+        [
+          "f",
+          "HS2_CLK",
+          "SD"
+        ],
+        [
+          "f",
+          "SD_CLK",
+          "SD"
+        ],
+        [
+          "f",
+          "EMAC_TXD2",
+          "EMAC"
         ]
       ]
-    },
-    {
-      "n": 14,
-      "rows": [
+    ],
+    [
+      14,
+      [
         [
-          {
-            "badge": "A",
-            "cat": "ADC"
-          },
-          {
-            "badge": "IO",
-            "cat": "GPIO"
-          },
-          {
-            "label": "IO12",
-            "cat": "GPIO"
-          },
-          {
-            "label": "ADC2_CH5",
-            "cat": "ADC"
-          },
-          {
-            "label": "TOUCH5",
-            "cat": "Touch"
-          },
-          {
-            "label": "MTDI",
-            "cat": "Debug"
-          },
-          {
-            "label": "HSPIQ",
-            "cat": "SPI"
-          },
-          {
-            "label": "HS2_DATA2",
-            "cat": "SD"
-          },
-          {
-            "label": "SD_DATA2",
-            "cat": "SD"
-          },
-          {
-            "label": "EMAC_TXD3",
-            "cat": "EMAC"
-          }
+          "b",
+          "A",
+          "ADC"
+        ],
+        [
+          "b",
+          "IO",
+          "GPIO"
+        ],
+        [
+          "f",
+          "IO12",
+          "GPIO"
+        ],
+        [
+          "f",
+          "ADC2_CH5",
+          "ADC"
+        ],
+        [
+          "f",
+          "TOUCH5",
+          "Touch"
+        ],
+        [
+          "f",
+          "MTDI",
+          "Debug"
+        ],
+        [
+          "f",
+          "HSPIQ",
+          "SPI"
+        ],
+        [
+          "f",
+          "HS2_DATA2",
+          "SD"
+        ],
+        [
+          "f",
+          "SD_DATA2",
+          "SD"
+        ],
+        [
+          "f",
+          "EMAC_TXD3",
+          "EMAC"
         ]
       ]
-    },
-    {
-      "n": 15,
-      "rows": [
+    ],
+    [
+      15,
+      [
         [
-          {
-            "badgeSpacer": true
-          },
-          {
-            "badge": "G",
-            "cat": "Ground"
-          },
-          {
-            "label": "GND",
-            "cat": "Ground"
-          }
+          "bs"
+        ],
+        [
+          "b",
+          "G",
+          "Ground"
+        ],
+        [
+          "f",
+          "GND",
+          "Ground"
         ]
       ],
-      "gap": {
-        "rows": 2,
-        "mm": 0.08
+      {
+        "gap": {
+          "rows": 2,
+          "mm": 0.08
+        }
       }
-    },
-    {
-      "n": 16,
-      "rows": [
+    ],
+    [
+      16,
+      [
         [
-          {
-            "badge": "A",
-            "cat": "ADC"
-          },
-          {
-            "badge": "IO",
-            "cat": "GPIO"
-          },
-          {
-            "label": "IO13",
-            "cat": "GPIO"
-          },
-          {
-            "label": "ADC2_CH4",
-            "cat": "ADC"
-          },
-          {
-            "label": "TOUCH4",
-            "cat": "Touch"
-          },
-          {
-            "label": "MTCK",
-            "cat": "Debug"
-          },
-          {
-            "label": "HSPID",
-            "cat": "SPI"
-          },
-          {
-            "label": "HS2_DATA3",
-            "cat": "SD"
-          },
-          {
-            "label": "SD_DATA3",
-            "cat": "SD"
-          },
-          {
-            "label": "EMAC_RX_ER",
-            "cat": "EMAC"
-          }
+          "b",
+          "A",
+          "ADC"
+        ],
+        [
+          "b",
+          "IO",
+          "GPIO"
+        ],
+        [
+          "f",
+          "IO13",
+          "GPIO"
+        ],
+        [
+          "f",
+          "ADC2_CH4",
+          "ADC"
+        ],
+        [
+          "f",
+          "TOUCH4",
+          "Touch"
+        ],
+        [
+          "f",
+          "MTCK",
+          "Debug"
+        ],
+        [
+          "f",
+          "HSPID",
+          "SPI"
+        ],
+        [
+          "f",
+          "HS2_DATA3",
+          "SD"
+        ],
+        [
+          "f",
+          "SD_DATA3",
+          "SD"
+        ],
+        [
+          "f",
+          "EMAC_RX_ER",
+          "EMAC"
         ]
       ]
-    },
-    {
-      "n": 17,
-      "rows": [
+    ],
+    [
+      17,
+      [
         [
-          {
-            "badgeSpacer": true
-          },
-          {
-            "badge": "IO",
-            "cat": "GPIO"
-          },
-          {
-            "label": "SHD/SD2",
-            "cat": "GPIO"
-          },
-          {
-            "label": "GPIO9",
-            "cat": "GPIO"
-          },
-          {
-            "label": "SD_DATA2",
-            "cat": "SD"
-          },
-          {
-            "label": "SPIHD",
-            "cat": "SPI"
-          },
-          {
-            "label": "HS1_DATA2",
-            "cat": "SD"
-          },
-          {
-            "label": "U1RXD",
-            "cat": "UART"
-          }
+          "bs"
+        ],
+        [
+          "b",
+          "IO",
+          "GPIO"
+        ],
+        [
+          "f",
+          "SHD/SD2",
+          "GPIO"
+        ],
+        [
+          "f",
+          "GPIO9",
+          "GPIO"
+        ],
+        [
+          "f",
+          "SD_DATA2",
+          "SD"
+        ],
+        [
+          "f",
+          "SPIHD",
+          "SPI"
+        ],
+        [
+          "f",
+          "HS1_DATA2",
+          "SD"
+        ],
+        [
+          "f",
+          "U1RXD",
+          "UART"
         ]
       ]
-    },
-    {
-      "n": 18,
-      "rows": [
+    ],
+    [
+      18,
+      [
         [
-          {
-            "badgeSpacer": true
-          },
-          {
-            "badge": "IO",
-            "cat": "GPIO"
-          },
-          {
-            "label": "SWP/SD3",
-            "cat": "GPIO"
-          },
-          {
-            "label": "GPIO10",
-            "cat": "GPIO"
-          },
-          {
-            "label": "SD_DATA3",
-            "cat": "SD"
-          },
-          {
-            "label": "SPIWP",
-            "cat": "SPI"
-          },
-          {
-            "label": "HS1_DATA3",
-            "cat": "SD"
-          },
-          {
-            "label": "U1TXD",
-            "cat": "UART"
-          }
+          "bs"
+        ],
+        [
+          "b",
+          "IO",
+          "GPIO"
+        ],
+        [
+          "f",
+          "SWP/SD3",
+          "GPIO"
+        ],
+        [
+          "f",
+          "GPIO10",
+          "GPIO"
+        ],
+        [
+          "f",
+          "SD_DATA3",
+          "SD"
+        ],
+        [
+          "f",
+          "SPIWP",
+          "SPI"
+        ],
+        [
+          "f",
+          "HS1_DATA3",
+          "SD"
+        ],
+        [
+          "f",
+          "U1TXD",
+          "UART"
         ]
       ]
-    },
-    {
-      "n": 19,
-      "rows": [
+    ],
+    [
+      19,
+      [
         [
-          {
-            "badgeSpacer": true
-          },
-          {
-            "badge": "IO",
-            "cat": "GPIO"
-          },
-          {
-            "label": "SCS/CMD",
-            "cat": "GPIO"
-          },
-          {
-            "label": "GPIO11",
-            "cat": "GPIO"
-          },
-          {
-            "label": "SD_CMD",
-            "cat": "SD"
-          },
-          {
-            "label": "SPICS0",
-            "cat": "SPI"
-          },
-          {
-            "label": "HS1_CMD",
-            "cat": "SD"
-          },
-          {
-            "label": "U1RTS",
-            "cat": "UART"
-          }
+          "bs"
+        ],
+        [
+          "b",
+          "IO",
+          "GPIO"
+        ],
+        [
+          "f",
+          "SCS/CMD",
+          "GPIO"
+        ],
+        [
+          "f",
+          "GPIO11",
+          "GPIO"
+        ],
+        [
+          "f",
+          "SD_CMD",
+          "SD"
+        ],
+        [
+          "f",
+          "SPICS0",
+          "SPI"
+        ],
+        [
+          "f",
+          "HS1_CMD",
+          "SD"
+        ],
+        [
+          "f",
+          "U1RTS",
+          "UART"
         ]
       ]
-    },
-    {
-      "n": 20,
-      "rows": [
+    ],
+    [
+      20,
+      [
         [
-          {
-            "badgeSpacer": true
-          },
-          {
-            "badge": "IO",
-            "cat": "GPIO"
-          },
-          {
-            "label": "SCK/CLK",
-            "cat": "GPIO"
-          },
-          {
-            "label": "GPIO6",
-            "cat": "GPIO"
-          },
-          {
-            "label": "SD_CLK",
-            "cat": "SD"
-          },
-          {
-            "label": "SPICLK",
-            "cat": "SPI"
-          },
-          {
-            "label": "HS1_CLK",
-            "cat": "SD"
-          },
-          {
-            "label": "U1CTS",
-            "cat": "UART"
-          }
+          "bs"
+        ],
+        [
+          "b",
+          "IO",
+          "GPIO"
+        ],
+        [
+          "f",
+          "SCK/CLK",
+          "GPIO"
+        ],
+        [
+          "f",
+          "GPIO6",
+          "GPIO"
+        ],
+        [
+          "f",
+          "SD_CLK",
+          "SD"
+        ],
+        [
+          "f",
+          "SPICLK",
+          "SPI"
+        ],
+        [
+          "f",
+          "HS1_CLK",
+          "SD"
+        ],
+        [
+          "f",
+          "U1CTS",
+          "UART"
         ]
       ]
-    },
-    {
-      "n": 21,
-      "rows": [
+    ],
+    [
+      21,
+      [
         [
-          {
-            "badgeSpacer": true
-          },
-          {
-            "badge": "IO",
-            "cat": "GPIO"
-          },
-          {
-            "label": "SDO/SD0",
-            "cat": "GPIO"
-          },
-          {
-            "label": "GPIO7",
-            "cat": "GPIO"
-          },
-          {
-            "label": "SD_DATA0",
-            "cat": "SD"
-          },
-          {
-            "label": "SPIQ",
-            "cat": "SPI"
-          },
-          {
-            "label": "HS1_DATA0",
-            "cat": "SD"
-          },
-          {
-            "label": "U2RTS",
-            "cat": "UART"
-          }
+          "bs"
+        ],
+        [
+          "b",
+          "IO",
+          "GPIO"
+        ],
+        [
+          "f",
+          "SDO/SD0",
+          "GPIO"
+        ],
+        [
+          "f",
+          "GPIO7",
+          "GPIO"
+        ],
+        [
+          "f",
+          "SD_DATA0",
+          "SD"
+        ],
+        [
+          "f",
+          "SPIQ",
+          "SPI"
+        ],
+        [
+          "f",
+          "HS1_DATA0",
+          "SD"
+        ],
+        [
+          "f",
+          "U2RTS",
+          "UART"
         ]
       ]
-    },
-    {
-      "n": 22,
-      "rows": [
+    ],
+    [
+      22,
+      [
         [
-          {
-            "badgeSpacer": true
-          },
-          {
-            "badge": "IO",
-            "cat": "GPIO"
-          },
-          {
-            "label": "SDI/SD1",
-            "cat": "GPIO"
-          },
-          {
-            "label": "GPIO8",
-            "cat": "GPIO"
-          },
-          {
-            "label": "SD_DATA1",
-            "cat": "SD"
-          },
-          {
-            "label": "SPID",
-            "cat": "SPI"
-          },
-          {
-            "label": "HS1_DATA1",
-            "cat": "SD"
-          },
-          {
-            "label": "U2CTS",
-            "cat": "UART"
-          }
+          "bs"
+        ],
+        [
+          "b",
+          "IO",
+          "GPIO"
+        ],
+        [
+          "f",
+          "SDI/SD1",
+          "GPIO"
+        ],
+        [
+          "f",
+          "GPIO8",
+          "GPIO"
+        ],
+        [
+          "f",
+          "SD_DATA1",
+          "SD"
+        ],
+        [
+          "f",
+          "SPID",
+          "SPI"
+        ],
+        [
+          "f",
+          "HS1_DATA1",
+          "SD"
+        ],
+        [
+          "f",
+          "U2CTS",
+          "UART"
         ]
       ]
-    },
-    {
-      "n": 23,
-      "rows": [
+    ],
+    [
+      23,
+      [
         [
-          {
-            "badge": "A",
-            "cat": "ADC"
-          },
-          {
-            "badge": "IO",
-            "cat": "GPIO"
-          },
-          {
-            "label": "IO15",
-            "cat": "GPIO"
-          },
-          {
-            "label": "ADC2_CH3",
-            "cat": "ADC"
-          },
-          {
-            "label": "TOUCH3",
-            "cat": "Touch"
-          },
-          {
-            "label": "MTDO",
-            "cat": "Debug"
-          },
-          {
-            "label": "HSPICS0",
-            "cat": "SPI"
-          },
-          {
-            "label": "HS2_CMD",
-            "cat": "SD"
-          },
-          {
-            "label": "SD_CMD",
-            "cat": "SD"
-          },
-          {
-            "label": "EMAC_RXD3",
-            "cat": "EMAC"
-          }
+          "b",
+          "A",
+          "ADC"
+        ],
+        [
+          "b",
+          "IO",
+          "GPIO"
+        ],
+        [
+          "f",
+          "IO15",
+          "GPIO"
+        ],
+        [
+          "f",
+          "ADC2_CH3",
+          "ADC"
+        ],
+        [
+          "f",
+          "TOUCH3",
+          "Touch"
+        ],
+        [
+          "f",
+          "MTDO",
+          "Debug"
+        ],
+        [
+          "f",
+          "HSPICS0",
+          "SPI"
+        ],
+        [
+          "f",
+          "HS2_CMD",
+          "SD"
+        ],
+        [
+          "f",
+          "SD_CMD",
+          "SD"
+        ],
+        [
+          "f",
+          "EMAC_RXD3",
+          "EMAC"
         ]
       ]
-    },
-    {
-      "n": 24,
-      "rows": [
+    ],
+    [
+      24,
+      [
         [
-          {
-            "badge": "A",
-            "cat": "ADC"
-          },
-          {
-            "badge": "IO",
-            "cat": "GPIO"
-          },
-          {
-            "label": "IO2",
-            "cat": "GPIO"
-          },
-          {
-            "label": "ADC2_CH2",
-            "cat": "ADC"
-          },
-          {
-            "label": "TOUCH2",
-            "cat": "Touch"
-          },
-          {
-            "label": "HSPIWP",
-            "cat": "SPI"
-          },
-          {
-            "label": "HS2_DATA0",
-            "cat": "SD"
-          },
-          {
-            "label": "SD_DATA0",
-            "cat": "SD"
-          }
+          "b",
+          "A",
+          "ADC"
+        ],
+        [
+          "b",
+          "IO",
+          "GPIO"
+        ],
+        [
+          "f",
+          "IO2",
+          "GPIO"
+        ],
+        [
+          "f",
+          "ADC2_CH2",
+          "ADC"
+        ],
+        [
+          "f",
+          "TOUCH2",
+          "Touch"
+        ],
+        [
+          "f",
+          "HSPIWP",
+          "SPI"
+        ],
+        [
+          "f",
+          "HS2_DATA0",
+          "SD"
+        ],
+        [
+          "f",
+          "SD_DATA0",
+          "SD"
         ]
       ]
-    },
-    {
-      "n": 25,
-      "rows": [
+    ],
+    [
+      25,
+      [
         [
-          {
-            "badge": "A",
-            "cat": "ADC"
-          },
-          {
-            "badge": "IO",
-            "cat": "GPIO"
-          },
-          {
-            "label": "IO0",
-            "cat": "GPIO"
-          },
-          {
-            "label": "ADC2_CH1",
-            "cat": "ADC"
-          },
-          {
-            "label": "TOUCH1",
-            "cat": "Touch"
-          },
-          {
-            "label": "CLK_OUT1",
-            "cat": "System"
-          },
-          {
-            "label": "EMAC_TX_CLK",
-            "cat": "EMAC"
-          }
+          "b",
+          "A",
+          "ADC"
+        ],
+        [
+          "b",
+          "IO",
+          "GPIO"
+        ],
+        [
+          "f",
+          "IO0",
+          "GPIO"
+        ],
+        [
+          "f",
+          "ADC2_CH1",
+          "ADC"
+        ],
+        [
+          "f",
+          "TOUCH1",
+          "Touch"
+        ],
+        [
+          "f",
+          "CLK_OUT1",
+          "System"
+        ],
+        [
+          "f",
+          "EMAC_TX_CLK",
+          "EMAC"
         ]
       ]
-    },
-    {
-      "n": 26,
-      "rows": [
+    ],
+    [
+      26,
+      [
         [
-          {
-            "badge": "A",
-            "cat": "ADC"
-          },
-          {
-            "badge": "IO",
-            "cat": "GPIO"
-          },
-          {
-            "label": "IO4",
-            "cat": "GPIO"
-          },
-          {
-            "label": "ADC2_CH0",
-            "cat": "ADC"
-          },
-          {
-            "label": "TOUCH0",
-            "cat": "Touch"
-          },
-          {
-            "label": "HSPIHD",
-            "cat": "SPI"
-          },
-          {
-            "label": "HS2_DATA1",
-            "cat": "SD"
-          },
-          {
-            "label": "SD_DATA1",
-            "cat": "SD"
-          },
-          {
-            "label": "EMAC_TX_ER",
-            "cat": "EMAC"
-          }
+          "b",
+          "A",
+          "ADC"
+        ],
+        [
+          "b",
+          "IO",
+          "GPIO"
+        ],
+        [
+          "f",
+          "IO4",
+          "GPIO"
+        ],
+        [
+          "f",
+          "ADC2_CH0",
+          "ADC"
+        ],
+        [
+          "f",
+          "TOUCH0",
+          "Touch"
+        ],
+        [
+          "f",
+          "HSPIHD",
+          "SPI"
+        ],
+        [
+          "f",
+          "HS2_DATA1",
+          "SD"
+        ],
+        [
+          "f",
+          "SD_DATA1",
+          "SD"
+        ],
+        [
+          "f",
+          "EMAC_TX_ER",
+          "EMAC"
         ]
       ]
-    },
-    {
-      "n": 27,
-      "rows": [
+    ],
+    [
+      27,
+      [
         [
-          {
-            "badgeSpacer": true
-          },
-          {
-            "badge": "IO",
-            "cat": "GPIO"
-          },
-          {
-            "label": "IO16",
-            "cat": "GPIO"
-          },
-          {
-            "label": "HS1_DATA4",
-            "cat": "SD"
-          },
-          {
-            "label": "U2RXD",
-            "cat": "UART"
-          },
-          {
-            "label": "EMAC_CLK_OUT",
-            "cat": "EMAC"
-          }
+          "bs"
+        ],
+        [
+          "b",
+          "IO",
+          "GPIO"
+        ],
+        [
+          "f",
+          "IO16",
+          "GPIO"
+        ],
+        [
+          "f",
+          "HS1_DATA4",
+          "SD"
+        ],
+        [
+          "f",
+          "U2RXD",
+          "UART"
+        ],
+        [
+          "f",
+          "EMAC_CLK_OUT",
+          "EMAC"
         ]
       ]
-    },
-    {
-      "n": 28,
-      "rows": [
+    ],
+    [
+      28,
+      [
         [
-          {
-            "badgeSpacer": true
-          },
-          {
-            "badge": "IO",
-            "cat": "GPIO"
-          },
-          {
-            "label": "IO17",
-            "cat": "GPIO"
-          },
-          {
-            "label": "HS1_DATA5",
-            "cat": "SD"
-          },
-          {
-            "label": "U2TXD",
-            "cat": "UART"
-          },
-          {
-            "label": "EMAC_CLK_OUT_180",
-            "cat": "EMAC"
-          }
+          "bs"
+        ],
+        [
+          "b",
+          "IO",
+          "GPIO"
+        ],
+        [
+          "f",
+          "IO17",
+          "GPIO"
+        ],
+        [
+          "f",
+          "HS1_DATA5",
+          "SD"
+        ],
+        [
+          "f",
+          "U2TXD",
+          "UART"
+        ],
+        [
+          "f",
+          "EMAC_CLK_OUT_180",
+          "EMAC"
         ]
       ]
-    },
-    {
-      "n": 29,
-      "rows": [
+    ],
+    [
+      29,
+      [
         [
-          {
-            "badgeSpacer": true
-          },
-          {
-            "badge": "IO",
-            "cat": "GPIO"
-          },
-          {
-            "label": "IO5",
-            "cat": "GPIO"
-          },
-          {
-            "label": "VSPICS0",
-            "cat": "SPI"
-          },
-          {
-            "label": "HS1_DATA6",
-            "cat": "SD"
-          },
-          {
-            "label": "EMAC_RX_CLK",
-            "cat": "EMAC"
-          }
+          "bs"
+        ],
+        [
+          "b",
+          "IO",
+          "GPIO"
+        ],
+        [
+          "f",
+          "IO5",
+          "GPIO"
+        ],
+        [
+          "f",
+          "VSPICS0",
+          "SPI"
+        ],
+        [
+          "f",
+          "HS1_DATA6",
+          "SD"
+        ],
+        [
+          "f",
+          "EMAC_RX_CLK",
+          "EMAC"
         ]
       ]
-    },
-    {
-      "n": 30,
-      "rows": [
+    ],
+    [
+      30,
+      [
         [
-          {
-            "badgeSpacer": true
-          },
-          {
-            "badge": "IO",
-            "cat": "GPIO"
-          },
-          {
-            "label": "IO18",
-            "cat": "GPIO"
-          },
-          {
-            "label": "VSPICLK",
-            "cat": "SPI"
-          }
+          "bs"
+        ],
+        [
+          "b",
+          "IO",
+          "GPIO"
+        ],
+        [
+          "f",
+          "IO18",
+          "GPIO"
+        ],
+        [
+          "f",
+          "VSPICLK",
+          "SPI"
         ]
       ]
-    },
-    {
-      "n": 31,
-      "rows": [
+    ],
+    [
+      31,
+      [
         [
-          {
-            "badgeSpacer": true
-          },
-          {
-            "badge": "IO",
-            "cat": "GPIO"
-          },
-          {
-            "label": "IO19",
-            "cat": "GPIO"
-          },
-          {
-            "label": "VSPIQ",
-            "cat": "SPI"
-          },
-          {
-            "label": "U0CTS",
-            "cat": "UART"
-          },
-          {
-            "label": "EMAC_TXD0",
-            "cat": "EMAC"
-          }
+          "bs"
+        ],
+        [
+          "b",
+          "IO",
+          "GPIO"
+        ],
+        [
+          "f",
+          "IO19",
+          "GPIO"
+        ],
+        [
+          "f",
+          "VSPIQ",
+          "SPI"
+        ],
+        [
+          "f",
+          "U0CTS",
+          "UART"
+        ],
+        [
+          "f",
+          "EMAC_TXD0",
+          "EMAC"
         ]
       ]
-    },
-    {
-      "n": 32,
-      "rows": [
+    ],
+    [
+      32,
+      [
         [
-          {
-            "badgeSpacer": true
-          },
-          {
-            "badgeSpacer": true
-          },
-          {
-            "label": "NC",
-            "cat": "System"
-          }
+          "bs"
+        ],
+        [
+          "bs"
+        ],
+        [
+          "f",
+          "NC",
+          "System"
         ]
       ]
-    },
-    {
-      "n": 33,
-      "rows": [
+    ],
+    [
+      33,
+      [
         [
-          {
-            "badgeSpacer": true
-          },
-          {
-            "badge": "IO",
-            "cat": "GPIO"
-          },
-          {
-            "label": "IO21",
-            "cat": "GPIO"
-          },
-          {
-            "label": "VSPIHD",
-            "cat": "SPI"
-          },
-          {
-            "label": "EMAC_TX_EN",
-            "cat": "EMAC"
-          }
+          "bs"
+        ],
+        [
+          "b",
+          "IO",
+          "GPIO"
+        ],
+        [
+          "f",
+          "IO21",
+          "GPIO"
+        ],
+        [
+          "f",
+          "VSPIHD",
+          "SPI"
+        ],
+        [
+          "f",
+          "EMAC_TX_EN",
+          "EMAC"
         ]
       ]
-    },
-    {
-      "n": 34,
-      "rows": [
+    ],
+    [
+      34,
+      [
         [
-          {
-            "badgeSpacer": true
-          },
-          {
-            "badge": "IO",
-            "cat": "GPIO"
-          },
-          {
-            "label": "RXD0",
-            "cat": "GPIO"
-          },
-          {
-            "label": "GPIO3",
-            "cat": "GPIO"
-          },
-          {
-            "label": "U0RXD",
-            "cat": "UART"
-          },
-          {
-            "label": "CLK_OUT2",
-            "cat": "System"
-          }
+          "bs"
+        ],
+        [
+          "b",
+          "IO",
+          "GPIO"
+        ],
+        [
+          "f",
+          "RXD0",
+          "GPIO"
+        ],
+        [
+          "f",
+          "GPIO3",
+          "GPIO"
+        ],
+        [
+          "f",
+          "U0RXD",
+          "UART"
+        ],
+        [
+          "f",
+          "CLK_OUT2",
+          "System"
         ]
       ]
-    },
-    {
-      "n": 35,
-      "rows": [
+    ],
+    [
+      35,
+      [
         [
-          {
-            "badgeSpacer": true
-          },
-          {
-            "badge": "IO",
-            "cat": "GPIO"
-          },
-          {
-            "label": "TXD0",
-            "cat": "GPIO"
-          },
-          {
-            "label": "GPIO1",
-            "cat": "GPIO"
-          },
-          {
-            "label": "U0TXD",
-            "cat": "UART"
-          },
-          {
-            "label": "CLK_OUT3",
-            "cat": "System"
-          },
-          {
-            "label": "EMAC_RXD2",
-            "cat": "EMAC"
-          }
+          "bs"
+        ],
+        [
+          "b",
+          "IO",
+          "GPIO"
+        ],
+        [
+          "f",
+          "TXD0",
+          "GPIO"
+        ],
+        [
+          "f",
+          "GPIO1",
+          "GPIO"
+        ],
+        [
+          "f",
+          "U0TXD",
+          "UART"
+        ],
+        [
+          "f",
+          "CLK_OUT3",
+          "System"
+        ],
+        [
+          "f",
+          "EMAC_RXD2",
+          "EMAC"
         ]
       ]
-    },
-    {
-      "n": 36,
-      "rows": [
+    ],
+    [
+      36,
+      [
         [
-          {
-            "badgeSpacer": true
-          },
-          {
-            "badge": "IO",
-            "cat": "GPIO"
-          },
-          {
-            "label": "IO22",
-            "cat": "GPIO"
-          },
-          {
-            "label": "VSPIWP",
-            "cat": "SPI"
-          },
-          {
-            "label": "U0RTS",
-            "cat": "UART"
-          },
-          {
-            "label": "EMAC_TXD1",
-            "cat": "EMAC"
-          }
+          "bs"
+        ],
+        [
+          "b",
+          "IO",
+          "GPIO"
+        ],
+        [
+          "f",
+          "IO22",
+          "GPIO"
+        ],
+        [
+          "f",
+          "VSPIWP",
+          "SPI"
+        ],
+        [
+          "f",
+          "U0RTS",
+          "UART"
+        ],
+        [
+          "f",
+          "EMAC_TXD1",
+          "EMAC"
         ]
       ]
-    },
-    {
-      "n": 37,
-      "rows": [
+    ],
+    [
+      37,
+      [
         [
-          {
-            "badgeSpacer": true
-          },
-          {
-            "badge": "IO",
-            "cat": "GPIO"
-          },
-          {
-            "label": "IO23",
-            "cat": "GPIO"
-          },
-          {
-            "label": "VSPID",
-            "cat": "SPI"
-          },
-          {
-            "label": "HS1_STROBE",
-            "cat": "SD"
-          }
+          "bs"
+        ],
+        [
+          "b",
+          "IO",
+          "GPIO"
+        ],
+        [
+          "f",
+          "IO23",
+          "GPIO"
+        ],
+        [
+          "f",
+          "VSPID",
+          "SPI"
+        ],
+        [
+          "f",
+          "HS1_STROBE",
+          "SD"
         ]
       ]
-    },
-    {
-      "n": 38,
-      "rows": [
+    ],
+    [
+      38,
+      [
         [
-          {
-            "badgeSpacer": true
-          },
-          {
-            "badge": "G",
-            "cat": "Ground"
-          },
-          {
-            "label": "GND",
-            "cat": "Ground"
-          }
+          "bs"
+        ],
+        [
+          "b",
+          "G",
+          "Ground"
+        ],
+        [
+          "f",
+          "GND",
+          "Ground"
         ]
       ],
-      "gap": {
-        "rows": 5,
-        "mm": 0.2496
+      {
+        "gap": {
+          "rows": 5,
+          "mm": 0.2496
+        }
       }
-    },
-    {
-      "n": 0,
-      "rows": [
+    ],
+    [
+      0,
+      [
         [
-          {
-            "badgeSpacer": true
-          },
-          {
-            "badge": "G",
-            "cat": "Ground"
-          },
-          {
-            "label": "GND",
-            "cat": "Ground"
-          }
+          "bs"
+        ],
+        [
+          "b",
+          "G",
+          "Ground"
+        ],
+        [
+          "f",
+          "GND",
+          "Ground"
         ]
       ]
-    }
+    ]
   ],
   "sides": [
     "left",
@@ -1425,22 +1507,10 @@
     "bottom"
   ],
   "image": {
-    "mode": "replace",
     "data": "data:image/webp;base64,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",
     "name": "ESP32-WROOM-32-drawing-v2.webp",
-    "fit": "fit",
-    "opacity": 1,
-    "scale": 1,
-    "offsetX": 0,
-    "offsetY": 0,
-    "ptX": 0,
-    "ptY": 0,
     "iw": 432,
     "ih": 612,
-    "link": null,
-    "rotate": 0,
-    "flipX": false,
-    "flipY": false,
     "marking": "hidden"
   }
 }

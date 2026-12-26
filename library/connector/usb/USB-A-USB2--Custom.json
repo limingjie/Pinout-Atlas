@@ -2,10 +2,8 @@
   "format": "pinout-atlas",
   "version": 1,
   "meta": {
-    "author": "",
     "source": "https://commons.wikimedia.org/wiki/File:USB_connector_illustration,_to_scale,_front_view,_Type-A,_USB_2_receptacle.svg",
     "license": "CC BY-SA 4.0 (photo)",
-    "notes": "",
     "family": "usb",
     "layer": "Community",
     "vendor": "generic"
@@ -35,213 +33,158 @@
       ]
     }
   },
-  "marking": [],
-  "logo": "",
-  "spec": "USB 2.0 Type-A receptacle, mating face.\n4 contacts + shell (pin 5).\nDrawing: Matthew Wynn, CC BY-SA 4.0, via Wikimedia Commons.",
-  "view": "full",
-  "ep": false,
-  "display": {
-    "footprint": true,
-    "legend": true,
-    "spec": true,
-    "pinBands": true,
-    "showBadges": true,
-    "pinNums": "shown",
-    "keepRatio": false
-  },
-  "style": {
-    "chipW": 150,
-    "chipH": 50,
-    "leadColor": "Silver",
-    "pkgColor": "Transparent",
-    "markingColor": "Auto",
-    "silkRot": 90,
-    "fonts": {
-      "title": "Sans",
-      "subtitle": "Sans",
-      "block": "Mono",
-      "spec": "Sans",
-      "silk": "Mono"
-    },
-    "fontSizes": {
-      "title": 100,
-      "subtitle": 42,
-      "block": 36,
-      "spec": 36,
-      "silk": null
-    },
-    "bold": {
-      "title": true,
-      "subtitle": false,
-      "block": true,
-      "spec": true,
-      "silk": false
-    },
-    "italic": {
-      "title": false,
-      "subtitle": false,
-      "block": false,
-      "spec": false,
-      "silk": false
-    },
-    "footPos": "left",
-    "legendPos": "centre",
-    "footW": null,
-    "spacing": {
-      "top": 50,
-      "bottom": 50,
-      "side": 50,
-      "titleGap": 50,
-      "footerGap": 50,
-      "legendSpecGap": 25,
-      "subtitleGap": 20
-    },
-    "chartTheme": 0
-  },
+  "spec": [
+    "USB 2.0 Type-A receptacle, mating face.",
+    "4 contacts + shell (pin 5).",
+    "Drawing: Matthew Wynn, CC BY-SA 4.0, via Wikimedia Commons."
+  ],
   "sets": [
-    {
-      "name": "GPIO",
-      "bg": "#1e9bf0",
-      "fg": "#ffffff"
-    },
-    {
-      "name": "Power",
-      "bg": "#ff0000",
-      "fg": "#ffffff"
-    },
-    {
-      "name": "Ground",
-      "bg": "#424242",
-      "fg": "#ffffff"
-    },
-    {
-      "name": "ADC",
-      "bg": "#ffc400",
-      "fg": "#111111"
-    },
-    {
-      "name": "DAC",
-      "bg": "#7cb342",
-      "fg": "#ffffff"
-    },
-    {
-      "name": "Touch",
-      "bg": "#26a69a",
-      "fg": "#ffffff"
-    },
-    {
-      "name": "SPI",
-      "bg": "#0d2a6b",
-      "fg": "#ffffff"
-    },
-    {
-      "name": "UART",
-      "bg": "#ec008c",
-      "fg": "#ffffff"
-    },
-    {
-      "name": "SD",
-      "bg": "#6a1b9a",
-      "fg": "#ffffff"
-    },
-    {
-      "name": "Debug",
-      "bg": "#ff7043",
-      "fg": "#ffffff"
-    },
-    {
-      "name": "EMAC",
-      "bg": "#546e7a",
-      "fg": "#ffffff"
-    },
-    {
-      "name": "XTAL",
-      "bg": "#bbdefb",
-      "fg": "#0d2a6b"
-    },
-    {
-      "name": "System",
-      "bg": "#78909c",
-      "fg": "#ffffff"
-    },
-    {
-      "name": "USB",
-      "bg": "#90a4ae",
-      "fg": "#ffffff"
-    }
+    [
+      "GPIO",
+      "#ffffff",
+      "#1e9bf0"
+    ],
+    [
+      "Power",
+      "#ffffff",
+      "#ff0000"
+    ],
+    [
+      "Ground",
+      "#ffffff",
+      "#424242"
+    ],
+    [
+      "ADC",
+      "#111111",
+      "#ffc400"
+    ],
+    [
+      "DAC",
+      "#ffffff",
+      "#7cb342"
+    ],
+    [
+      "Touch",
+      "#ffffff",
+      "#26a69a"
+    ],
+    [
+      "SPI",
+      "#ffffff",
+      "#0d2a6b"
+    ],
+    [
+      "UART",
+      "#ffffff",
+      "#ec008c"
+    ],
+    [
+      "SD",
+      "#ffffff",
+      "#6a1b9a"
+    ],
+    [
+      "Debug",
+      "#ffffff",
+      "#ff7043"
+    ],
+    [
+      "EMAC",
+      "#ffffff",
+      "#546e7a"
+    ],
+    [
+      "XTAL",
+      "#0d2a6b",
+      "#bbdefb"
+    ],
+    [
+      "System",
+      "#ffffff",
+      "#78909c"
+    ],
+    [
+      "USB",
+      "#ffffff",
+      "#90a4ae"
+    ]
   ],
   "pins": [
-    {
-      "n": 1,
-      "rows": [
+    [
+      1,
+      [
         [
-          {
-            "label": "VBUS",
-            "cat": "Power"
-          }
+          "f",
+          "VBUS",
+          "Power"
         ]
       ],
-      "gap": {
-        "rows": 0,
-        "mm": 2.152
+      {
+        "gap": {
+          "rows": 0,
+          "mm": 2.152
+        }
       }
-    },
-    {
-      "n": 2,
-      "rows": [
+    ],
+    [
+      2,
+      [
         [
-          {
-            "label": "D−",
-            "cat": "USB"
-          }
+          "f",
+          "D−",
+          "USB"
         ]
       ],
-      "gap": {
-        "rows": 0,
-        "mm": 0.5
+      {
+        "gap": {
+          "rows": 0,
+          "mm": 0.5
+        }
       }
-    },
-    {
-      "n": 3,
-      "rows": [
+    ],
+    [
+      3,
+      [
         [
-          {
-            "label": "D+",
-            "cat": "USB"
-          }
+          "f",
+          "D+",
+          "USB"
         ]
       ]
-    },
-    {
-      "n": 4,
-      "rows": [
+    ],
+    [
+      4,
+      [
         [
-          {
-            "label": "GND",
-            "cat": "Ground"
-          }
+          "f",
+          "GND",
+          "Ground"
         ]
       ],
-      "gap": {
-        "rows": 0,
-        "mm": 0.5
+      {
+        "gap": {
+          "rows": 0,
+          "mm": 0.5
+        }
       }
-    },
-    {
-      "n": 5,
-      "rows": [
+    ],
+    [
+      5,
+      [
         [
-          {
-            "label": "SHELL",
-            "cat": "Ground"
-          }
+          "f",
+          "SHELL",
+          "Ground"
         ]
       ],
-      "gap": {
-        "rows": 0,
-        "mm": 2.1349047619047616
+      {
+        "gap": {
+          "rows": 0,
+          "mm": 2.1349047619047616
+        }
       }
-    }
+    ]
   ],
   "sides": [
     "left",
@@ -249,22 +192,11 @@
   ],
   "orient": 0,
   "image": {
-    "mode": "replace",
     "data": "data:image/webp;base64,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",
     "name": "USB-A-USB2.webp",
-    "fit": "fit",
-    "opacity": 1,
-    "scale": 1,
-    "offsetX": 0,
-    "offsetY": 0,
-    "ptX": 0,
-    "ptY": 0,
     "iw": 1272,
     "ih": 567,
-    "link": null,
     "rotate": 90,
-    "flipX": false,
-    "flipY": false,
     "marking": "hidden"
   }
 }

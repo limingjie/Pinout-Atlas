@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 // Packages suite — the package catalogue (js/data.js) and the committed library parts.
 // One of the per-area suites imported by tests/run.mjs
 // (repo-structure Phase 3: tests moved verbatim from the
@@ -40,6 +41,28 @@ await test("library parts are canonical JSON v1; generic + blank are clean rows"
   }
   for (const s of [canonicalizeState(structuredClone(GENERIC_EXAMPLE)), canonicalizeState(blankPart("SOP-8"))])
     for (const pin of s.pins) assert(Array.isArray(pin.rows), "rows model");
+});
+
+await test("library states identical to the pre-rollout states (format rollout fixture)", () => {
+  // State-identity fixture, generated at the 2026-12-25 format
+  // rollout conversion from the pre-conversion library (main
+  // 3dbea4e): sha256 of each part's canonical state, serialised
+  // with recursively sorted object keys. The rollout changed the
+  // files' representation only — if a future change alters what a
+  // library file MEANS, this test fails and the fixture must be
+  // regenerated deliberately (parse the pre-change library, hash
+  // the same way), never silently.
+  const hashes = JSON.parse(fs.readFileSync(
+    new URL("./fixtures/pre-rollout-state-hashes.json", import.meta.url), "utf8"));
+  const stable = v => JSON.stringify(v, (k, val) =>
+    val && typeof val === "object" && !Array.isArray(val)
+      ? Object.fromEntries(Object.entries(val).sort(([a], [b]) => a < b ? -1 : 1)) : val);
+  assert.equal(Object.keys(hashes).length, LIBRARY_INDEX.length, "fixture covers the library");
+  for (const c of LIBRARY_INDEX) {
+    const text = fs.readFileSync(new URL("../" + c.url, import.meta.url), "utf8");
+    const h = createHash("sha256").update(stable(parseJsonV1(text))).digest("hex");
+    assert.equal(h, hashes[c.url], c.url + " canonical state unchanged by the format rollout");
+  }
 });
 
 await test("blankPart SOP-16: + New blank start (no sample content)", () => {

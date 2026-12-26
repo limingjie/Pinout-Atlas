@@ -257,6 +257,35 @@ export function epAvailable(state) {
 }
 
 function canonBlock(b, where, errs) {
+  // Positional file form (format rollout 2026-12-25): a block may be
+  // a tagged array — ["f", text, cat] function, ["fr", text, cat]
+  // remap, ["b", text, cat] badge, ["c", text] comment, ["fs"]
+  // spacer, ["bs"] badge spacer. The tag is validated, never guessed;
+  // the object form below stays accepted permanently (D7).
+  if (Array.isArray(b)) {
+    const [tag, text, cat] = b;
+    const arity = { f: 3, fr: 3, b: 3, c: 2, fs: 1, bs: 1 }[tag];
+    if (arity == null) {
+      errs.push(`${where}: unknown block tag "${tag}" (use "f", "fr", "b", "c", "fs" or "bs").`);
+      return null;
+    }
+    if (b.length !== arity) {
+      errs.push(`${where}: block "${tag}" takes ${arity} element${arity > 1 ? "s" : ""}.`);
+      return null;
+    }
+    if (tag === "fs") return { spacer: true };
+    if (tag === "bs") return { badgeSpacer: true };
+    if (typeof text !== "string" || !text.trim()) {
+      errs.push(`${where}: block "${tag}" text is empty.`); return null;
+    }
+    if (tag === "c") return { comment: text };
+    if (typeof cat !== "string" || !cat) {
+      if (tag === "b") return { badge: text, cat: BADGE_CAT[text] || "Default" };
+      errs.push(`${where}: function "${text}" has no function set (cat).`); return null;
+    }
+    if (tag === "b") return { badge: text, cat };
+    return tag === "fr" ? { label: text, cat, kind: "r" } : { label: text, cat };
+  }
   if (!isObj(b)) { errs.push(`${where}: block must be an object.`); return null; }
   const types = [b.spacer === true, b.badgeSpacer === true,
     typeof b.badge === "string", typeof b.comment === "string",
@@ -344,30 +373,61 @@ export function canonicalizeState(input) {
   };
   const fontsIn = isObj(st.fonts) ? st.fonts : {};
   const fonts = { ...STYLE_DEFAULTS.fonts };
+  // Combined file form (format rollout 2026-12-25): a role may be
+  // [family, size, attrs] — attrs "B"/"I"/"BI", omitted when neither.
+  // The split feeds the same four state structures; an explicit
+  // state field (flat size, bold/italic map entry) wins over the
+  // combined value when both are present.
+  const combSize = {}, combBold = {}, combItalic = {};
   for (const k of FONT_KEYS) {
-    if (fontsIn[k] == null) continue;
-    if (typeof fontsIn[k] !== "string" || !fontsIn[k]) errs.push(`Font "${k}" must be a font name.`);
-    else if (!FONT_NAME_RE.test(fontsIn[k]))
+    const v = fontsIn[k];
+    if (Array.isArray(v)) {
+      if (typeof v[0] !== "string" || !v[0]) errs.push(`Font "${k}" must be a font name.`);
+      else if (!FONT_NAME_RE.test(v[0]))
+        errs.push(`Font "${k}" contains characters that are not allowed in a font name.`);
+      else fonts[k] = v[0];
+      if (v[1] !== undefined) combSize[k] = v[1];
+      if (v[2] !== undefined && !["B", "I", "BI"].includes(v[2]))
+        errs.push(`Font "${k}" attributes must be "B", "I" or "BI".`);
+      else {
+        // In the combined form an omitted attrs element is
+        // EXPLICIT: neither bold nor italic (not "unspecified").
+        combBold[k] = typeof v[2] === "string" ? v[2].includes("B") : false;
+        combItalic[k] = typeof v[2] === "string" ? v[2].includes("I") : false;
+      }
+      continue;
+    }
+    if (v == null) continue;
+    if (typeof v !== "string" || !v) errs.push(`Font "${k}" must be a font name.`);
+    else if (!FONT_NAME_RE.test(v))
       errs.push(`Font "${k}" contains characters that are not allowed in a font name.`);
-    else fonts[k] = fontsIn[k];
+    else fonts[k] = v;
   }
+  const fsIn = { title: st.titleFs, subtitle: st.subtitleFs, block: st.blockFs,
+    spec: st.specFs, silk: st.silkFs };
+  for (const k of FONT_KEYS) if (fsIn[k] == null && combSize[k] !== undefined) fsIn[k] = combSize[k];
   const boldIn = isObj(st.bold) ? st.bold : {};
   const bold = {};
-  for (const k of FONT_KEYS) bold[k] = bool(boldIn[k], `bold.${k}`,
+  for (const k of FONT_KEYS) bold[k] = bool(boldIn[k] ?? combBold[k], `bold.${k}`,
     k === "title" || k === "block" || k === "spec");
   const italicIn = isObj(st.italic) ? st.italic : {};
   const italic = {};
-  for (const k of FONT_KEYS) italic[k] = bool(italicIn[k], `italic.${k}`, false);
+  for (const k of FONT_KEYS) italic[k] = bool(italicIn[k] ?? combItalic[k], `italic.${k}`, false);
   // legacy underline (removed 2026-12-22) is accepted and stripped
   const spacingIn = isObj(st.spacing) ? st.spacing : {};
   if (st.spacing != null && !isObj(st.spacing))
     errs.push('"style.spacing" must be an object with top/bottom/side/titleGap/footerGap/legendSpecGap/subtitleGap.');
   const spacing = {};
   for (const k of SPACING_KEYS) spacing[k] = num(spacingIn[k], `spacing.${k}`, DEFAULT_SPACING[k]);
-  const legendPos = st.legendPos === "center" ? "centre" : st.legendPos ?? "centre";
+  // Position letters are the file form (format rollout 2026-12-25):
+  // "L"/"C"/"R" normalise to the state's words here, so every entry
+  // path accepts both spellings.
+  const legendPos = { L: "left", C: "centre", R: "right", center: "centre" }[st.legendPos]
+    ?? st.legendPos ?? "centre";
   if (!["left", "centre", "right"].includes(legendPos))
     errs.push('"legendPos" must be "left", "centre" or "right".');
-  if (st.footPos != null && !["left", "right"].includes(st.footPos))
+  const footPosIn = { L: "left", R: "right" }[st.footPos] ?? st.footPos;
+  if (st.footPos != null && !["left", "right"].includes(footPosIn))
     errs.push('"footPos" must be "left" or "right".');
   if (st.leadColor != null && !(st.leadColor in LEAD_COLORS))
     errs.push(`Unknown lead color "${st.leadColor}". Use one of: ${Object.keys(LEAD_COLORS).join(", ")}.`);
@@ -389,13 +449,13 @@ export function canonicalizeState(input) {
     silkRot: ((num(st.silkRot, "silkRot",
       (input.pkgCustom?.type === "DIP" || /^DIP/.test(input.pkg || "")) ? 0 : 90,
       { min: -Infinity }) % 360) + 360) % 360,
-    titleFs: num(st.titleFs, "titleFs", STYLE_DEFAULTS.titleFs, { exclusive: true }),
-    subtitleFs: num(st.subtitleFs, "subtitleFs", STYLE_DEFAULTS.subtitleFs, { exclusive: true }),
-    blockFs: num(st.blockFs, "blockFs", STYLE_DEFAULTS.blockFs, { exclusive: true }),
-    specFs: num(st.specFs, "specFs", STYLE_DEFAULTS.specFs, { exclusive: true }),
-    silkFs: st.silkFs == null ? undefined : num(st.silkFs, "silkFs", undefined, { exclusive: true }),
+    titleFs: num(fsIn.title, "titleFs", STYLE_DEFAULTS.titleFs, { exclusive: true }),
+    subtitleFs: num(fsIn.subtitle, "subtitleFs", STYLE_DEFAULTS.subtitleFs, { exclusive: true }),
+    blockFs: num(fsIn.block, "blockFs", STYLE_DEFAULTS.blockFs, { exclusive: true }),
+    specFs: num(fsIn.spec, "specFs", STYLE_DEFAULTS.specFs, { exclusive: true }),
+    silkFs: fsIn.silk == null ? undefined : num(fsIn.silk, "silkFs", undefined, { exclusive: true }),
     fonts, bold, italic,
-    footPos: st.footPos || "left",
+    footPos: footPosIn || "left",
     legendPos,
     showSpec: bool(st.showSpec, "showSpec", true),
     spacing,
@@ -702,6 +762,14 @@ export function canonicalizeState(input) {
   if (input.sets != null) {
     if (!Array.isArray(input.sets)) errs.push('"sets" must be an array.');
     else input.sets.forEach((s, i) => {
+      // Positional file form (format rollout 2026-12-25):
+      // [name, fg, bg] — Mingjie's order. Object form stays accepted.
+      if (Array.isArray(s)) {
+        if (s.length !== 3 || typeof s[0] !== "string" || !s[0].trim()) {
+          errs.push(`Set ${i + 1}: a positional set is [name, fg, bg] with a non-empty name.`); return;
+        }
+        s = { name: s[0], fg: s[1], bg: s[2] };
+      }
       if (!isObj(s) || typeof s.name !== "string" || !s.name.trim()) {
         errs.push(`Set ${i + 1}: "name" must be a non-empty string.`); return;
       }
@@ -763,6 +831,16 @@ export function canonicalizeState(input) {
   else {
     const seenPins = new Set();
     input.pins.forEach((pin, pi) => {
+      // Positional file form (format rollout 2026-12-25, Px): a pin
+      // is [n, row, row, …] with an optional trailing object carrying
+      // the gap fields ({gap, gapSet, gapList} — the rest of the pin
+      // object). Rows are arrays, so the trailer is unambiguous.
+      // Object form stays accepted permanently (D7).
+      if (Array.isArray(pin)) {
+        const rest = pin.slice(1);
+        const trailer = rest.length && isObj(rest[rest.length - 1]) ? rest.pop() : {};
+        pin = { n: pin[0], rows: rest, ...trailer };
+      }
       if (!isObj(pin) || !Number.isInteger(pin.n) || pin.n < 0) {
         errs.push(`Pin ${pi + 1}: "n" must be an integer >= 0 (0 = exposed pad).`); return;
       }
@@ -1004,7 +1082,11 @@ export function canonicalizeState(input) {
     part: typeof input.part === "string" ? input.part : "",
     subtitle: str(input.subtitle, "subtitle"),
     pkg: input.pkg, marking: strArr(input.marking, "marking"),
-    logo: str(input.logo, "logo"), spec: str(input.spec, "spec"),
+    logo: str(input.logo, "logo"),
+    // spec is an array of lines in files (like marking); the state
+    // keeps the \n-joined string. A plain string is the identity.
+    spec: Array.isArray(input.spec) ? strArr(input.spec, "spec").join("\n")
+                                     : str(input.spec, "spec"),
     view: input.view || "full",
     // Legacy two-flag states (ep + showGndPad) merge into ep, chart
     // appearance preserved: hidden pad stays hidden, shown Pin 0 stays.
@@ -1071,22 +1153,54 @@ export function canonicalizeState(input) {
 /* ---------- JSON v1 ---------- */
 // Envelope: {format:"pinout-atlas", version:1, meta, part, pkg,
 // pkgCustom, marking, logo, spec, view, ep, display, style, sets,
-// pins}. Sparse files are accepted (omitted = v1 default); the writer
-// always emits the full canonical form with stable key order, so
-// download -> open -> download is byte-identical. Array order IS
+// pins}. The written form (format rollout 2026-12-25, docs/
+// data-format.md is the full spec): spec is an array of lines (like
+// marking); sets are [name, fg, bg]; pins are [n, row, …] with
+// tagged blocks (["f",…]/["fr",…]/["b",…]/["c",…]/["fs"]/["bs"])
+// and a trailing gap object when the pin carries one; style.fonts
+// combines family/size/attrs per role ([family, size, "B"|"I"|"BI"]);
+// positions are "L"/"C"/"R". The writer is SPARSE: jsonV1Text omits
+// every field equal to the v1 default for the part's package
+// context, so what a file contains is what the part changes.
+// download -> open -> download is byte-identical. The reader accepts
+// the pre-rollout object forms permanently (D7). Array order IS
 // the sequence at every layer (2026-12-22, user accepted format B,
 // no explicit order fields): sets[] first = legend first, pins[]
-// n is identity (array order irrelevant), pins[].rows[] first =
-// top row, blocks in a row first = nearest the IC body (badges are
-// blocks, same outward rule). The writer/canonicalizer must never
-// sort sets, pins, rows or blocks; hand-editing priority = moving
-// the element. Round-trip order is regression-tested.
+// n is identity (array order irrelevant), rows[] first = top row,
+// blocks in a row first = nearest the IC body (badges are blocks,
+// same outward rule). The writer/canonicalizer must never sort
+// sets, pins, rows or blocks; hand-editing priority = moving the
+// element. Round-trip order is regression-tested.
+const blockToFile = b => b.spacer ? ["fs"] : b.badgeSpacer ? ["bs"]
+  : typeof b.badge === "string" ? ["b", b.badge, b.cat]
+  : typeof b.comment === "string" ? ["c", b.comment]
+  : b.kind === "r" ? ["fr", b.label, b.cat] : ["f", b.label, b.cat];
+const pinToFile = pin => {
+  const out = [pin.n, ...pin.rows.map(row => row.map(blockToFile))];
+  const trailer = {};
+  if (pin.gap) trailer.gap = pin.gap;
+  if (pin.gapSet) trailer.gapSet = pin.gapSet;
+  if (pin.gapList) trailer.gapList = pin.gapList;
+  if (Object.keys(trailer).length) out.push(trailer);
+  return out;
+};
+const FONT_SIZE_FIELD = { title: "titleFs", subtitle: "subtitleFs",
+  block: "blockFs", spec: "specFs", silk: "silkFs" };
+const fontsToFile = st => Object.fromEntries(FONT_KEYS.map(k => {
+  const attrs = (st.bold[k] ? "B" : "") + (st.italic[k] ? "I" : "");
+  const size = k === "silk" ? (st.silkFs ?? null) : st[FONT_SIZE_FIELD[k]];
+  return [k, attrs ? [st.fonts[k], size, attrs] : [st.fonts[k], size]];
+}));
+const POS_TO_FILE = { left: "L", centre: "C", right: "R" };
 export function toJsonV1(input) {
   const s = canonicalizeState(input);
+  const meta = { ...s.meta };
+  delete meta.author; // dead field (empty in every file): not emitted
   return {
-    format: "pinout-atlas", version: 1, meta: s.meta,
+    format: "pinout-atlas", version: 1, meta,
     part: s.part, subtitle: s.subtitle, pkg: s.pkg, pkgCustom: s.pkgCustom ?? null,
-    marking: s.marking, logo: s.logo, spec: s.spec, view: s.view, ep: s.ep,
+    marking: s.marking, logo: s.logo, spec: s.spec ? s.spec.split("\n") : [],
+    view: s.view, ep: s.ep,
     display: { footprint: s.showFootprint, legend: s.showLegend,
       spec: s.style.showSpec, pinBands: s.showPinBands, showBadges: s.showBadges, pinNums: s.pinNums,
       keepRatio: s.keepRatio },
@@ -1094,15 +1208,13 @@ export function toJsonV1(input) {
       chipW: s.style.chipW, chipH: s.style.chipH,
       leadColor: s.style.leadColor, pkgColor: s.style.pkgColor,
       markingColor: s.style.markingColor,
-      silkRot: s.style.silkRot, fonts: s.style.fonts,
-      fontSizes: { title: s.style.titleFs, subtitle: s.style.subtitleFs,
-        block: s.style.blockFs, spec: s.style.specFs, silk: s.style.silkFs ?? null },
-      bold: s.style.bold, italic: s.style.italic,
-      footPos: s.style.footPos, legendPos: s.style.legendPos,
+      silkRot: s.style.silkRot, fonts: fontsToFile(s.style),
+      footPos: POS_TO_FILE[s.style.footPos], legendPos: POS_TO_FILE[s.style.legendPos],
       footW: s.style.footW ?? null, spacing: s.style.spacing,
       chartTheme: s.style.chartTheme,
     },
-    sets: s.sets, pins: s.pins,
+    sets: s.sets.map(x => [x.name, x.fg, x.bg]),
+    pins: s.pins.map(pinToFile),
     ...(s.sideOrder ? { sideOrder: s.sideOrder } : {}),
     ...(s.sideOrder4 ? { sideOrder4: s.sideOrder4 } : {}),
     ...(s.sides ? { sides: s.sides } : {}),
@@ -1112,7 +1224,129 @@ export function toJsonV1(input) {
     ...(s.image ? { image: s.image } : {}),
   };
 }
-export const jsonV1Text = state => JSON.stringify(toJsonV1(state), null, 2) + "\n";
+
+/* ---------- sparse writer ---------- */
+// A field is present iff it differs from the default (the sparse
+// rule, docs/data-format.md). The defaults are not a second table:
+// they are what the production pipeline itself produces for a
+// minimal part in the same package context (the method proven over
+// the whole library in the sparse bench). Stripping recurses plain
+// objects; arrays are compared whole (sets/pins/spec are content,
+// never sparsified inside). Three defaults are functions of the
+// part itself and get their own derivations: ep (ablated through
+// the loader), pkgCustom (type/tabSide defaults + HDR header leaf
+// regeneration) and image (a minimal image carrying only the part's
+// own data/src).
+const _defJsonCache = new Map();
+function defaultJsonFor(state) {
+  const type = state.pkg === "Custom" ? (state.pkgCustom?.type ?? "SOIC") : "";
+  const key = state.pkg + "|" + type;
+  if (_defJsonCache.has(key)) return _defJsonCache.get(key);
+  const minimal = { format: "pinout-atlas", version: 1, part: "", pkg: state.pkg,
+    pins: [{ n: 1, rows: [] }], sets: [] };
+  if (state.pkg === "Custom")
+    minimal.pkgCustom = { pins: 2, bodyW: 10, bodyL: 10, span: 10, pitch: 2.54, lead: 0.5, type };
+  const d = toJsonV1(parseJsonV1(JSON.stringify(minimal)));
+  _defJsonCache.set(key, d);
+  return d;
+}
+function defaultImageFor(state) {
+  const im = state.image;
+  const minimal = { format: "pinout-atlas", version: 1, part: "", pkg: state.pkg,
+    pins: [{ n: 1, rows: [] }], sets: [],
+    image: im.src ? { src: im.src } : { data: im.data ?? "" } };
+  if (state.pkg === "Custom")
+    minimal.pkgCustom = { pins: 2, bodyW: 10, bodyL: 10, span: 10, pitch: 2.54, lead: 0.5,
+      type: state.pkgCustom?.type ?? "SOIC" };
+  return toJsonV1(parseJsonV1(JSON.stringify(minimal))).image;
+}
+const _deepEq = (a, b) => JSON.stringify(a, (k, v) =>
+  v && typeof v === "object" && !Array.isArray(v)
+    ? Object.fromEntries(Object.entries(v).sort(([x], [y]) => x < y ? -1 : 1)) : v)
+  === JSON.stringify(b, (k, v) =>
+  v && typeof v === "object" && !Array.isArray(v)
+    ? Object.fromEntries(Object.entries(v).sort(([x], [y]) => x < y ? -1 : 1)) : v);
+const REMOVE = Symbol("remove");
+function sparsifyValue(val, def) {
+  if (_deepEq(val, def)) return REMOVE;
+  if (isObj(val) && isObj(def)) {
+    const out = {};
+    for (const k of Object.keys(val)) {
+      if (k in def) { const r = sparsifyValue(val[k], def[k]); if (r !== REMOVE) out[k] = r; }
+      else out[k] = val[k]; // no production default for this key: content, keep
+    }
+    return Object.keys(out).length === 0 ? REMOVE : out;
+  }
+  return val;
+}
+function sparsePkgCustom(c) {
+  const out = {};
+  for (const k of Object.keys(c)) {
+    const v = c[k];
+    if (k === "type") { if (v !== "SOIC") out[k] = v; continue; }
+    if (k === "tabSide") { if (!(v === "right" && c.tabW != null && c.tabL != null)) out[k] = v; continue; }
+    if (k === "header" && isObj(v)) { out[k] = sparseHeader(v); continue; }
+    out[k] = v; // dimensions, sidePins4, tab geometry: content
+  }
+  return out;
+}
+function sparseHeader(h) {
+  // canonicalizeState regenerates an HDR header leaf-by-leaf from
+  // the pitch preset; leaves equal to the regenerated value are
+  // defaults. rows/positions/pitch select the derivation: kept.
+  const pre = headerPreset(h.pitch ?? 2.54);
+  const defs = { kind: "header", numbering: "odd-even", head: pre.head, slot: pre.slot,
+    stripW: pre.stripW, stripH: pre.stripH, post: pre.post, socketH: pre.socketH,
+    rowSpacing: h.pitch ?? 2.54, pin1: true };
+  const out = {};
+  for (const k of Object.keys(h)) {
+    if (k in defs) { if (!_deepEq(h[k], defs[k])) out[k] = h[k]; }
+    else out[k] = h[k];
+  }
+  return out;
+}
+function stripDefaults(obj, state) {
+  const D = defaultJsonFor(state);
+  const out = {};
+  for (const k of Object.keys(obj)) {
+    const v = obj[k];
+    if (["format", "version", "part", "pkg"].includes(k)) { out[k] = v; continue; }
+    // ep's default is a function of the part's own pins: ablate the
+    // field through the production loader and keep it only when the
+    // loaded value actually changes.
+    if (k === "ep") {
+      const ablated = structuredClone(obj); delete ablated.ep;
+      if (fromJsonV1(ablated).ep !== v) out[k] = v;
+      continue;
+    }
+    if (k === "pkgCustom") {
+      if (v === null) { if (!_deepEq(v, D.pkgCustom)) out[k] = v; continue; }
+      out[k] = sparsePkgCustom(v); continue;
+    }
+    if (k === "image" && isObj(v)) {
+      // data/src are the image's CONTENT (never filled from a
+      // default) — never removed; every other leaf is compared
+      // against the canonical image of a minimal input carrying
+      // only that same content, in the same package context.
+      const dimg = defaultImageFor(state);
+      const io = {};
+      for (const ik of Object.keys(v)) {
+        if (ik === "data" || ik === "src") { io[ik] = v[ik]; continue; }
+        if (ik in dimg) { if (!_deepEq(v[ik], dimg[ik])) io[ik] = v[ik]; }
+        else io[ik] = v[ik];
+      }
+      out[k] = io;
+      continue;
+    }
+    if (k in D) { const r = sparsifyValue(v, D[k]); if (r !== REMOVE) out[k] = r; }
+    else out[k] = v; // sideOrder/sides/orient/...: no default entry — content, keep
+  }
+  return out;
+}
+export function jsonV1Text(state) {
+  const s = canonicalizeState(state);
+  return JSON.stringify(stripDefaults(toJsonV1(s), s), null, 2) + "\n";
+}
 
 const unknownKeys = (obj, allowed, where, errs) => {
   if (!isObj(obj)) return;
@@ -1129,7 +1363,7 @@ export const JSON_TOP_KEYS = ["format", "version", "meta", "part", "subtitle", "
   "marking", "logo", "spec", "view", "ep", "display", "style", "sets", "pins", "sideOrder", "sideOrder4", "sides", "orient", "sideDir", "rightOrder", "gapEnd", "image"];
 export const JSON_DISPLAY_KEYS = ["footprint", "legend", "spec", "pinBands", "showBadges", "pinNums", "keepRatio", "gndPad", "brand"];
 export const JSON_STYLE_KEYS = ["chipW", "chipH", "leadColor", "pkgColor", "markingColor", "silkRot",
-  "fonts", "fontSizes", "bold", "italic", "underline", "footPos", "legendPos", "footW", "spacing", "chartTheme"];
+  "fonts", "underline", "footPos", "legendPos", "footW", "spacing", "chartTheme"];
 export const JSON_PKG_CUSTOM_KEYS = ["pins", "bodyW", "bodyL", "span", "pitch", "lead", "type", "auto", "header", "sidePins", "sidePins4", "tabW", "tabL", "tabHole", "tabHoleQ", "tabSide", "tabPlastic"];
 export const JSON_HEADER_KEYS = ["rows", "positions", "pitch", "kind", "numbering", "head", "slot", "stripW", "stripH", "post", "socketH", "rowSpacing", "pin1"];
 export const JSON_IMAGE_KEYS = ["mode", "data", "src", "missing", "name", "fit", "opacity", "scale", "scaleY", "offsetX", "offsetY", "ptX", "ptY", "iw", "ih", "link", "rotate", "flip", "flipX", "flipY", "marking", "showNumbers", "leaders", "anchors"];
@@ -1146,21 +1380,79 @@ export function fromJsonV1(obj) {
       "re-download it from a current share link, or add the v1 header (see docs/data-format.md)."]);
   if (obj.version !== 1)
     fail([`Unsupported Pinout Atlas JSON version ${obj.version}. This version of the site opens version 1.`]);
+  // Legacy font keys (pre-rollout files): fontSizes / bold / italic
+  // were separate style objects before the combined fonts grammar.
+  // They are lifted out of the style object here, before key
+  // validation — the written grammar (JSON_STYLE_KEYS, the schema)
+  // no longer states them — and passed to canonicalizeState in the
+  // tail below, so old files stay readable permanently with their
+  // exact partial-map semantics (an unmentioned role keeps its
+  // default), the same treatment as the other legacy forms (D7).
+  let legacyFs = {}, legacyBold, legacyItalic;
+  if (isObj(obj.style) &&
+      (obj.style.fontSizes != null || obj.style.bold != null || obj.style.italic != null)) {
+    legacyFs = isObj(obj.style.fontSizes) ? obj.style.fontSizes : {};
+    legacyBold = obj.style.bold; legacyItalic = obj.style.italic;
+    obj = { ...obj, style: { ...obj.style } };
+    delete obj.style.fontSizes; delete obj.style.bold; delete obj.style.italic;
+  }
   unknownKeys(obj, JSON_TOP_KEYS, "JSON", errs);
   unknownKeys(obj.display, JSON_DISPLAY_KEYS, "display", errs);
   unknownKeys(obj.style, JSON_STYLE_KEYS, "style", errs);
   unknownKeys(obj.style?.fonts, FONT_KEYS, "style.fonts", errs);
-  unknownKeys(obj.style?.fontSizes, FONT_KEYS, "style.fontSizes", errs);
-  unknownKeys(obj.style?.bold, FONT_KEYS, "style.bold", errs);
-  unknownKeys(obj.style?.italic, FONT_KEYS, "style.italic", errs);
   unknownKeys(obj.style?.underline, FONT_KEYS, "style.underline", errs);
   unknownKeys(obj.style?.spacing, SPACING_KEYS, "style.spacing", errs);
   unknownKeys(obj.pkgCustom, JSON_PKG_CUSTOM_KEYS, "pkgCustom", errs);
   unknownKeys(obj.pkgCustom?.header, JSON_HEADER_KEYS, "pkgCustom.header", errs);
   unknownKeys(obj.image, JSON_IMAGE_KEYS, "image", errs);
-  if (Array.isArray(obj.sets)) obj.sets.forEach((s, i) =>
-    unknownKeys(s, JSON_SET_KEYS, `sets[${i}]`, errs));
+  if (Array.isArray(obj.sets)) obj.sets.forEach((s, i) => {
+    // Positional form [name, fg, bg]: validated explicitly —
+    // unknownKeys only inspects objects, so arrays get their own
+    // branch (validation is written, not relaxed).
+    if (Array.isArray(s)) {
+      if (s.length !== 3 || s.some(x => typeof x !== "string"))
+        errs.push(`sets[${i}]: a positional set is [name, fg, bg] (three strings).`);
+      return;
+    }
+    unknownKeys(s, JSON_SET_KEYS, `sets[${i}]`, errs);
+  });
+  // Positional block validation (tagged arrays): tag + arity +
+  // element types; canonBlock produces the semantic errors.
+  const checkBlock = (b, where) => {
+    if (Array.isArray(b)) {
+      const arity = { f: 3, fr: 3, b: 3, c: 2, fs: 1, bs: 1 }[b[0]];
+      if (arity == null) errs.push(`${where}: unknown block tag "${b[0]}" (use "f", "fr", "b", "c", "fs" or "bs").`);
+      else if (b.length !== arity) errs.push(`${where}: block "${b[0]}" takes ${arity} element${arity > 1 ? "s" : ""}.`);
+      else if (b.slice(1).some(x => typeof x !== "string"))
+        errs.push(`${where}: block "${b[0]}" elements after the tag must be strings.`);
+      return;
+    }
+    unknownKeys(b, JSON_BLOCK_KEYS, where, errs);
+    if (isObj(b) && (b.label || b.badge) && typeof b.cat !== "string")
+      errs.push(`${where}: "${b.label || b.badge}" needs a function set ("cat").`);
+  };
   if (Array.isArray(obj.pins)) obj.pins.forEach((pin, pi) => {
+    if (Array.isArray(pin)) {
+      // Positional pin [n, row, …, gap-trailer?]: rows are arrays;
+      // a trailing plain object is the trailer (gap fields only).
+      if (!Number.isInteger(pin[0]) || pin[0] < 0)
+        errs.push(`pins[${pi}]: a positional pin starts with its number (integer >= 0).`);
+      const rest = pin.slice(1);
+      const trailer = rest.length && isObj(rest[rest.length - 1]) ? rest[rest.length - 1] : null;
+      const rows = trailer ? rest.slice(0, -1) : rest;
+      if (trailer) {
+        unknownKeys(trailer, JSON_PIN_KEYS, `pins[${pi}] trailer`, errs);
+        unknownKeys(trailer.gap, JSON_GAP_KEYS, `pins[${pi}].gap`, errs);
+        unknownKeys(trailer.gapSet, JSON_GAP_KEYS, `pins[${pi}].gapSet`, errs);
+        (trailer.gapList || []).forEach((g, gi) =>
+          unknownKeys(g, JSON_GAP_KEYS, `pins[${pi}].gapList[${gi}]`, errs));
+      }
+      rows.forEach((row, ri) => {
+        if (!Array.isArray(row)) { errs.push(`pins[${pi}] row ${ri + 1}: row must be an array of blocks.`); return; }
+        row.forEach((b, bi) => checkBlock(b, `pin ${pin[0]} row ${ri + 1} block ${bi + 1}`));
+      });
+      return;
+    }
     unknownKeys(pin, JSON_PIN_KEYS, `pins[${pi}]`, errs);
     // "pt" stays an accepted input key: it is the legacy gap unit,
     // converted to mm by canonicalizeState (never emitted).
@@ -1169,12 +1461,8 @@ export function fromJsonV1(obj) {
     (pin?.gapList || []).forEach((g, gi) =>
       unknownKeys(g, JSON_GAP_KEYS, `pins[${pi}].gapList[${gi}]`, errs));
     if (Array.isArray(pin?.rows)) pin.rows.forEach((row, ri) => {
-      if (Array.isArray(row)) row.forEach((b, bi) => {
-        unknownKeys(b, JSON_BLOCK_KEYS,
-          `pin ${pin.n} row ${ri + 1} block ${bi + 1}`, errs);
-        if (isObj(b) && (b.label || b.badge) && typeof b.cat !== "string")
-          errs.push(`Pin ${pin.n} row ${ri + 1} block ${bi + 1}: "${b.label || b.badge}" needs a function set ("cat").`);
-      });
+      if (Array.isArray(row)) row.forEach((b, bi) =>
+        checkBlock(b, `pin ${pin.n} row ${ri + 1} block ${bi + 1}`));
     });
   });
   if (obj.pkgCustom != null && obj.pkg !== "Custom")
@@ -1182,7 +1470,6 @@ export function fromJsonV1(obj) {
   if (errs.length) fail(errs);
   const d = isObj(obj.display) ? obj.display : {};
   const st = isObj(obj.style) ? obj.style : {};
-  const fs = isObj(st.fontSizes) ? st.fontSizes : {};
   return canonicalizeState({
     part: obj.part, subtitle: obj.subtitle, pkg: obj.pkg, pkgCustom: obj.pkgCustom ?? undefined,
     marking: obj.marking, logo: obj.logo, spec: obj.spec, view: obj.view,
@@ -1194,9 +1481,14 @@ export function fromJsonV1(obj) {
     style: {
       chipW: st.chipW, chipH: st.chipH, leadColor: st.leadColor,
       pkgColor: st.pkgColor, markingColor: st.markingColor,
-      silkRot: st.silkRot, fonts: st.fonts,
-      titleFs: fs.title, subtitleFs: fs.subtitle, blockFs: fs.block, specFs: fs.spec,
-      silkFs: fs.silk ?? undefined, bold: st.bold, italic: st.italic,
+      silkRot: st.silkRot, fonts: st.fonts, // combined [family, size, attrs]
+      // roles split inside canonicalizeState; sizes/bold/italic have
+      // no separate file keys any more (they live inside fonts) —
+      // except in legacy files, whose lifted keys ride here instead.
+      titleFs: legacyFs.title, subtitleFs: legacyFs.subtitle,
+      blockFs: legacyFs.block, specFs: legacyFs.spec,
+      silkFs: legacyFs.silk ?? undefined,
+      bold: legacyBold, italic: legacyItalic,
       footPos: st.footPos,
       legendPos: st.legendPos, showSpec: d.spec,
       footW: st.footW ?? undefined, spacing: st.spacing, chartTheme: st.chartTheme,

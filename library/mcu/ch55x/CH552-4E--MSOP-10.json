@@ -2,10 +2,7 @@
   "format": "pinout-atlas",
   "version": 1,
   "meta": {
-    "author": "",
-    "source": "",
     "license": "CC0-1.0",
-    "notes": "",
     "family": "ch55x",
     "layer": "Verified",
     "vendor": "wch"
@@ -13,340 +10,296 @@
   "part": "CH552/4E",
   "subtitle": "8-Bit USB Microcontroller",
   "pkg": "MSOP-10",
-  "pkgCustom": null,
   "marking": [
     "552ED42"
   ],
   "logo": "WCH",
-  "spec": "8-bit E8051 24MHz / 16kB Flash / 1kB + 256B RAM / USB Type-C / Touch Key / ADC / Timer / CAP / PWM / UART / SPI",
-  "view": "full",
-  "ep": false,
-  "display": {
-    "footprint": true,
-    "legend": true,
-    "spec": true,
-    "pinBands": true,
-    "showBadges": true,
-    "pinNums": "shown",
-    "keepRatio": true
-  },
-  "style": {
-    "chipW": 150,
-    "chipH": 50,
-    "leadColor": "Silver",
-    "pkgColor": "Black",
-    "markingColor": "Auto",
-    "silkRot": 90,
-    "fonts": {
-      "title": "Sans",
-      "subtitle": "Sans",
-      "block": "Mono",
-      "spec": "Sans",
-      "silk": "Mono"
-    },
-    "fontSizes": {
-      "title": 100,
-      "subtitle": 42,
-      "block": 36,
-      "spec": 36,
-      "silk": null
-    },
-    "bold": {
-      "title": true,
-      "subtitle": false,
-      "block": true,
-      "spec": true,
-      "silk": false
-    },
-    "italic": {
-      "title": false,
-      "subtitle": false,
-      "block": false,
-      "spec": false,
-      "silk": false
-    },
-    "footPos": "left",
-    "legendPos": "centre",
-    "footW": null,
-    "spacing": {
-      "top": 50,
-      "bottom": 50,
-      "side": 50,
-      "titleGap": 50,
-      "footerGap": 50,
-      "legendSpecGap": 25,
-      "subtitleGap": 20
-    },
-    "chartTheme": 0
-  },
+  "spec": [
+    "8-bit E8051 24MHz / 16kB Flash / 1kB + 256B RAM / USB Type-C / Touch Key / ADC / Timer / CAP / PWM / UART / SPI"
+  ],
   "sets": [
-    {
-      "name": "GPIO",
-      "bg": "#1e9bf0",
-      "fg": "#ffffff"
-    },
-    {
-      "name": "Power",
-      "bg": "#ff0000",
-      "fg": "#ffffff"
-    },
-    {
-      "name": "USB",
-      "bg": "#90a4ae",
-      "fg": "#ffffff"
-    },
-    {
-      "name": "Timer",
-      "bg": "#00796b",
-      "fg": "#ffffff"
-    },
-    {
-      "name": "SPI",
-      "bg": "#0d2a6b",
-      "fg": "#ffffff"
-    },
-    {
-      "name": "PWM",
-      "bg": "#00bcd4",
-      "fg": "#ffffff"
-    },
-    {
-      "name": "UART",
-      "bg": "#5e35b1",
-      "fg": "#ffffff"
-    },
-    {
-      "name": "ADC",
-      "bg": "#ffc400",
-      "fg": "#111111"
-    },
-    {
-      "name": "Ground",
-      "bg": "#424242",
-      "fg": "#ffffff"
-    },
-    {
-      "name": "OPAMP",
-      "bg": "#b6f000",
-      "fg": "#111111"
-    },
-    {
-      "name": "Reset",
-      "bg": "#ff0000",
-      "fg": "#ffffff"
-    },
-    {
-      "name": "CAP",
-      "bg": "#00bfa5",
-      "fg": "#ffffff"
-    }
+    [
+      "GPIO",
+      "#ffffff",
+      "#1e9bf0"
+    ],
+    [
+      "Power",
+      "#ffffff",
+      "#ff0000"
+    ],
+    [
+      "USB",
+      "#ffffff",
+      "#90a4ae"
+    ],
+    [
+      "Timer",
+      "#ffffff",
+      "#00796b"
+    ],
+    [
+      "SPI",
+      "#ffffff",
+      "#0d2a6b"
+    ],
+    [
+      "PWM",
+      "#ffffff",
+      "#00bcd4"
+    ],
+    [
+      "UART",
+      "#ffffff",
+      "#5e35b1"
+    ],
+    [
+      "ADC",
+      "#111111",
+      "#ffc400"
+    ],
+    [
+      "Ground",
+      "#ffffff",
+      "#424242"
+    ],
+    [
+      "OPAMP",
+      "#111111",
+      "#b6f000"
+    ],
+    [
+      "Reset",
+      "#ffffff",
+      "#ff0000"
+    ],
+    [
+      "CAP",
+      "#ffffff",
+      "#00bfa5"
+    ]
   ],
   "pins": [
-    {
-      "n": 1,
-      "rows": [
+    [
+      1,
+      [
         [
-          {
-            "label": "P1.4",
-            "cat": "GPIO"
-          },
-          {
-            "label": "T2_",
-            "cat": "Timer"
-          },
-          {
-            "label": "CAP1_",
-            "cat": "CAP"
-          },
-          {
-            "label": "SCS",
-            "cat": "SPI"
-          },
-          {
-            "label": "TIN2",
-            "cat": "OPAMP"
-          },
-          {
-            "label": "UCC1",
-            "cat": "USB"
-          },
-          {
-            "label": "AIN1",
-            "cat": "ADC"
-          }
+          "f",
+          "P1.4",
+          "GPIO"
+        ],
+        [
+          "f",
+          "T2_",
+          "Timer"
+        ],
+        [
+          "f",
+          "CAP1_",
+          "CAP"
+        ],
+        [
+          "f",
+          "SCS",
+          "SPI"
+        ],
+        [
+          "f",
+          "TIN2",
+          "OPAMP"
+        ],
+        [
+          "f",
+          "UCC1",
+          "USB"
+        ],
+        [
+          "f",
+          "AIN1",
+          "ADC"
         ]
       ]
-    },
-    {
-      "n": 2,
-      "rows": [
+    ],
+    [
+      2,
+      [
         [
-          {
-            "label": "P1.5",
-            "cat": "GPIO"
-          },
-          {
-            "label": "MOSI",
-            "cat": "SPI"
-          },
-          {
-            "label": "PWM1",
-            "cat": "PWM"
-          },
-          {
-            "label": "TIN3",
-            "cat": "OPAMP"
-          },
-          {
-            "label": "UCC2",
-            "cat": "USB"
-          },
-          {
-            "label": "AIN2",
-            "cat": "ADC"
-          }
+          "f",
+          "P1.5",
+          "GPIO"
+        ],
+        [
+          "f",
+          "MOSI",
+          "SPI"
+        ],
+        [
+          "f",
+          "PWM1",
+          "PWM"
+        ],
+        [
+          "f",
+          "TIN3",
+          "OPAMP"
+        ],
+        [
+          "f",
+          "UCC2",
+          "USB"
+        ],
+        [
+          "f",
+          "AIN2",
+          "ADC"
         ]
       ]
-    },
-    {
-      "n": 3,
-      "rows": [
+    ],
+    [
+      3,
+      [
         [
-          {
-            "label": "P1.6",
-            "cat": "GPIO"
-          },
-          {
-            "label": "MISO",
-            "cat": "SPI"
-          },
-          {
-            "label": "RXD1",
-            "cat": "UART"
-          },
-          {
-            "label": "TIN4",
-            "cat": "OPAMP"
-          }
+          "f",
+          "P1.6",
+          "GPIO"
+        ],
+        [
+          "f",
+          "MISO",
+          "SPI"
+        ],
+        [
+          "f",
+          "RXD1",
+          "UART"
+        ],
+        [
+          "f",
+          "TIN4",
+          "OPAMP"
         ]
       ]
-    },
-    {
-      "n": 4,
-      "rows": [
+    ],
+    [
+      4,
+      [
         [
-          {
-            "label": "P1.7",
-            "cat": "GPIO"
-          },
-          {
-            "label": "SCK",
-            "cat": "SPI"
-          },
-          {
-            "label": "TXD1",
-            "cat": "UART"
-          },
-          {
-            "label": "TIN5",
-            "cat": "OPAMP"
-          }
+          "f",
+          "P1.7",
+          "GPIO"
+        ],
+        [
+          "f",
+          "SCK",
+          "SPI"
+        ],
+        [
+          "f",
+          "TXD1",
+          "UART"
+        ],
+        [
+          "f",
+          "TIN5",
+          "OPAMP"
         ]
       ]
-    },
-    {
-      "n": 5,
-      "rows": [
+    ],
+    [
+      5,
+      [
         [
-          {
-            "label": "Reset",
-            "cat": "Reset"
-          },
-          {
-            "label": "T2EX_",
-            "cat": "Timer"
-          },
-          {
-            "label": "CAP2_",
-            "cat": "CAP"
-          }
+          "f",
+          "Reset",
+          "Reset"
+        ],
+        [
+          "f",
+          "T2EX_",
+          "Timer"
+        ],
+        [
+          "f",
+          "CAP2_",
+          "CAP"
         ]
       ]
-    },
-    {
-      "n": 6,
-      "rows": [
+    ],
+    [
+      6,
+      [
         [
-          {
-            "label": "P3.6",
-            "cat": "GPIO"
-          },
-          {
-            "label": "UD+",
-            "cat": "USB"
-          },
-          {
-            "comment": "3.3V I/O"
-          }
+          "f",
+          "P3.6",
+          "GPIO"
+        ],
+        [
+          "f",
+          "UD+",
+          "USB"
+        ],
+        [
+          "c",
+          "3.3V I/O"
         ]
       ]
-    },
-    {
-      "n": 7,
-      "rows": [
+    ],
+    [
+      7,
+      [
         [
-          {
-            "label": "P3.7",
-            "cat": "GPIO"
-          },
-          {
-            "label": "UD-",
-            "cat": "USB"
-          },
-          {
-            "comment": "3.3V I/O"
-          }
+          "f",
+          "P3.7",
+          "GPIO"
+        ],
+        [
+          "f",
+          "UD-",
+          "USB"
+        ],
+        [
+          "c",
+          "3.3V I/O"
         ]
       ]
-    },
-    {
-      "n": 8,
-      "rows": [
+    ],
+    [
+      8,
+      [
         [
-          {
-            "label": "GND",
-            "cat": "Ground"
-          }
+          "f",
+          "GND",
+          "Ground"
         ]
       ]
-    },
-    {
-      "n": 9,
-      "rows": [
+    ],
+    [
+      9,
+      [
         [
-          {
-            "label": "VCC",
-            "cat": "Power"
-          },
-          {
-            "comment": "3.7-5.5V"
-          }
+          "f",
+          "VCC",
+          "Power"
+        ],
+        [
+          "c",
+          "3.7-5.5V"
         ]
       ]
-    },
-    {
-      "n": 10,
-      "rows": [
+    ],
+    [
+      10,
+      [
         [
-          {
-            "label": "V33",
-            "cat": "Power"
-          },
-          {
-            "comment": "3.0-3.6V"
-          }
+          "f",
+          "V33",
+          "Power"
+        ],
+        [
+          "c",
+          "3.0-3.6V"
         ]
       ]
-    }
+    ]
   ]
 }

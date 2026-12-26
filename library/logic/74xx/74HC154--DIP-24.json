@@ -2,10 +2,8 @@
   "format": "pinout-atlas",
   "version": 1,
   "meta": {
-    "author": "",
     "source": "https://www.ti.com/lit/ds/symlink/cd74hc154.pdf",
     "license": "CC0-1.0",
-    "notes": "",
     "family": "74xx",
     "layer": "Community",
     "vendor": "generic"
@@ -13,369 +11,288 @@
   "part": "74HC154",
   "subtitle": "4-to-16 Line Decoder",
   "pkg": "DIP-24",
-  "pkgCustom": null,
   "marking": [
     "74HC154"
   ],
-  "logo": "",
-  "spec": "4-line to 16-line decoder/demultiplexer / Active-low outputs / 2-6V",
-  "view": "full",
-  "ep": false,
-  "display": {
-    "footprint": true,
-    "legend": true,
-    "spec": true,
-    "pinBands": true,
-    "showBadges": true,
-    "pinNums": "shown",
-    "keepRatio": true
-  },
-  "style": {
-    "chipW": 150,
-    "chipH": 50,
-    "leadColor": "Silver",
-    "pkgColor": "Black",
-    "markingColor": "Auto",
-    "silkRot": 0,
-    "fonts": {
-      "title": "Sans",
-      "subtitle": "Sans",
-      "block": "Mono",
-      "spec": "Sans",
-      "silk": "Mono"
-    },
-    "fontSizes": {
-      "title": 100,
-      "subtitle": 42,
-      "block": 36,
-      "spec": 36,
-      "silk": null
-    },
-    "bold": {
-      "title": true,
-      "subtitle": false,
-      "block": true,
-      "spec": true,
-      "silk": false
-    },
-    "italic": {
-      "title": false,
-      "subtitle": false,
-      "block": false,
-      "spec": false,
-      "silk": false
-    },
-    "footPos": "left",
-    "legendPos": "centre",
-    "footW": null,
-    "spacing": {
-      "top": 50,
-      "bottom": 50,
-      "side": 50,
-      "titleGap": 50,
-      "footerGap": 50,
-      "legendSpecGap": 25,
-      "subtitleGap": 20
-    },
-    "chartTheme": 0
-  },
+  "spec": [
+    "4-line to 16-line decoder/demultiplexer / Active-low outputs / 2-6V"
+  ],
   "sets": [
-    {
-      "name": "Power",
-      "bg": "#ff0000",
-      "fg": "#ffffff"
-    },
-    {
-      "name": "Ground",
-      "bg": "#424242",
-      "fg": "#ffffff"
-    },
-    {
-      "name": "Input",
-      "bg": "#607d8b",
-      "fg": "#ffffff"
-    },
-    {
-      "name": "Output",
-      "bg": "#37474f",
-      "fg": "#ffffff"
-    }
+    [
+      "Power",
+      "#ffffff",
+      "#ff0000"
+    ],
+    [
+      "Ground",
+      "#ffffff",
+      "#424242"
+    ],
+    [
+      "Input",
+      "#ffffff",
+      "#607d8b"
+    ],
+    [
+      "Output",
+      "#ffffff",
+      "#37474f"
+    ]
   ],
   "pins": [
-    {
-      "n": 1,
-      "rows": [
+    [
+      1,
+      [
         [
-          {
-            "label": "Y0",
-            "cat": "Output"
-          }
+          "f",
+          "Y0",
+          "Output"
         ]
       ]
-    },
-    {
-      "n": 2,
-      "rows": [
+    ],
+    [
+      2,
+      [
         [
-          {
-            "label": "Y1",
-            "cat": "Output"
-          }
+          "f",
+          "Y1",
+          "Output"
         ]
       ]
-    },
-    {
-      "n": 3,
-      "rows": [
+    ],
+    [
+      3,
+      [
         [
-          {
-            "label": "Y2",
-            "cat": "Output"
-          }
+          "f",
+          "Y2",
+          "Output"
         ]
       ]
-    },
-    {
-      "n": 4,
-      "rows": [
+    ],
+    [
+      4,
+      [
         [
-          {
-            "label": "Y3",
-            "cat": "Output"
-          }
+          "f",
+          "Y3",
+          "Output"
         ]
       ]
-    },
-    {
-      "n": 5,
-      "rows": [
+    ],
+    [
+      5,
+      [
         [
-          {
-            "label": "Y4",
-            "cat": "Output"
-          }
+          "f",
+          "Y4",
+          "Output"
         ]
       ]
-    },
-    {
-      "n": 6,
-      "rows": [
+    ],
+    [
+      6,
+      [
         [
-          {
-            "label": "Y5",
-            "cat": "Output"
-          }
+          "f",
+          "Y5",
+          "Output"
         ]
       ]
-    },
-    {
-      "n": 7,
-      "rows": [
+    ],
+    [
+      7,
+      [
         [
-          {
-            "label": "Y6",
-            "cat": "Output"
-          }
+          "f",
+          "Y6",
+          "Output"
         ]
       ]
-    },
-    {
-      "n": 8,
-      "rows": [
+    ],
+    [
+      8,
+      [
         [
-          {
-            "label": "Y7",
-            "cat": "Output"
-          }
+          "f",
+          "Y7",
+          "Output"
         ]
       ]
-    },
-    {
-      "n": 9,
-      "rows": [
+    ],
+    [
+      9,
+      [
         [
-          {
-            "label": "Y8",
-            "cat": "Output"
-          }
+          "f",
+          "Y8",
+          "Output"
         ]
       ]
-    },
-    {
-      "n": 10,
-      "rows": [
+    ],
+    [
+      10,
+      [
         [
-          {
-            "label": "Y9",
-            "cat": "Output"
-          }
+          "f",
+          "Y9",
+          "Output"
         ]
       ]
-    },
-    {
-      "n": 11,
-      "rows": [
+    ],
+    [
+      11,
+      [
         [
-          {
-            "label": "Y10",
-            "cat": "Output"
-          }
+          "f",
+          "Y10",
+          "Output"
         ]
       ]
-    },
-    {
-      "n": 12,
-      "rows": [
+    ],
+    [
+      12,
+      [
         [
-          {
-            "badge": "G",
-            "cat": "Ground"
-          },
-          {
-            "label": "GND",
-            "cat": "Ground"
-          }
+          "b",
+          "G",
+          "Ground"
+        ],
+        [
+          "f",
+          "GND",
+          "Ground"
         ]
       ]
-    },
-    {
-      "n": 13,
-      "rows": [
+    ],
+    [
+      13,
+      [
         [
-          {
-            "label": "Y11",
-            "cat": "Output"
-          }
+          "f",
+          "Y11",
+          "Output"
         ]
       ]
-    },
-    {
-      "n": 14,
-      "rows": [
+    ],
+    [
+      14,
+      [
         [
-          {
-            "label": "Y12",
-            "cat": "Output"
-          }
+          "f",
+          "Y12",
+          "Output"
         ]
       ]
-    },
-    {
-      "n": 15,
-      "rows": [
+    ],
+    [
+      15,
+      [
         [
-          {
-            "label": "Y13",
-            "cat": "Output"
-          }
+          "f",
+          "Y13",
+          "Output"
         ]
       ]
-    },
-    {
-      "n": 16,
-      "rows": [
+    ],
+    [
+      16,
+      [
         [
-          {
-            "label": "Y14",
-            "cat": "Output"
-          }
+          "f",
+          "Y14",
+          "Output"
         ]
       ]
-    },
-    {
-      "n": 17,
-      "rows": [
+    ],
+    [
+      17,
+      [
         [
-          {
-            "label": "Y15",
-            "cat": "Output"
-          }
+          "f",
+          "Y15",
+          "Output"
         ]
       ]
-    },
-    {
-      "n": 18,
-      "rows": [
+    ],
+    [
+      18,
+      [
         [
-          {
-            "label": "E1",
-            "cat": "Input"
-          }
+          "f",
+          "E1",
+          "Input"
         ]
       ]
-    },
-    {
-      "n": 19,
-      "rows": [
+    ],
+    [
+      19,
+      [
         [
-          {
-            "label": "E2",
-            "cat": "Input"
-          }
+          "f",
+          "E2",
+          "Input"
         ]
       ]
-    },
-    {
-      "n": 20,
-      "rows": [
+    ],
+    [
+      20,
+      [
         [
-          {
-            "label": "A3",
-            "cat": "Input"
-          }
+          "f",
+          "A3",
+          "Input"
         ]
       ]
-    },
-    {
-      "n": 21,
-      "rows": [
+    ],
+    [
+      21,
+      [
         [
-          {
-            "label": "A2",
-            "cat": "Input"
-          }
+          "f",
+          "A2",
+          "Input"
         ]
       ]
-    },
-    {
-      "n": 22,
-      "rows": [
+    ],
+    [
+      22,
+      [
         [
-          {
-            "label": "A1",
-            "cat": "Input"
-          }
+          "f",
+          "A1",
+          "Input"
         ]
       ]
-    },
-    {
-      "n": 23,
-      "rows": [
+    ],
+    [
+      23,
+      [
         [
-          {
-            "label": "A0",
-            "cat": "Input"
-          }
+          "f",
+          "A0",
+          "Input"
         ]
       ]
-    },
-    {
-      "n": 24,
-      "rows": [
+    ],
+    [
+      24,
+      [
         [
-          {
-            "badge": "P",
-            "cat": "Power"
-          },
-          {
-            "label": "VCC",
-            "cat": "Power"
-          },
-          {
-            "comment": "2-6V"
-          }
+          "b",
+          "P",
+          "Power"
+        ],
+        [
+          "f",
+          "VCC",
+          "Power"
+        ],
+        [
+          "c",
+          "2-6V"
         ]
       ]
-    }
+    ]
   ]
 }

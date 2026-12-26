@@ -50,7 +50,9 @@ export function collectEntries(root) {
       layer: r.state.meta?.layer || "Community",
       vendor: r.state.meta?.vendor || "", family: r.state.meta?.family || "",
       category: r.category, url: r.rel, page: `part/${pageSlug}/`,
-      spec: r.state.spec || "",
+      // Index entries carry spec as an array of lines, the same
+      // form as the part files (format rollout 2026-12-25).
+      spec: r.state.spec ? r.state.spec.split("\n") : [],
     };
   });
   entries.sort((a, b) => a.part.localeCompare(b.part, undefined, { numeric: true }));

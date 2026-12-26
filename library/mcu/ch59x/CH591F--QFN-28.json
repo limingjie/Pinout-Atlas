@@ -2,10 +2,7 @@
   "format": "pinout-atlas",
   "version": 1,
   "meta": {
-    "author": "",
-    "source": "",
     "license": "CC0-1.0",
-    "notes": "",
     "family": "ch59x",
     "layer": "Verified",
     "vendor": "wch"
@@ -13,1069 +10,1071 @@
   "part": "CH591F",
   "subtitle": "32-Bit RISC-V BLE Microcontroller",
   "pkg": "QFN-28",
-  "pkgCustom": null,
   "marking": [
     "CH591F",
     "1251TE26"
   ],
   "logo": "WCH",
-  "spec": "32-bit RISC-V4C 20MHz / BLE 5.4 / 256kB Flash / 26kB SRAM / USB Device / SPI / PWM / UART / ADC",
-  "view": "full",
-  "ep": true,
-  "display": {
-    "footprint": true,
-    "legend": true,
-    "spec": true,
-    "pinBands": true,
-    "showBadges": true,
-    "pinNums": "shown",
-    "keepRatio": true
-  },
-  "style": {
-    "chipW": 150,
-    "chipH": 50,
-    "leadColor": "Silver",
-    "pkgColor": "Black",
-    "markingColor": "Auto",
-    "silkRot": 90,
-    "fonts": {
-      "title": "Sans",
-      "subtitle": "Sans",
-      "block": "Mono",
-      "spec": "Sans",
-      "silk": "Mono"
-    },
-    "fontSizes": {
-      "title": 100,
-      "subtitle": 42,
-      "block": 36,
-      "spec": 36,
-      "silk": null
-    },
-    "bold": {
-      "title": true,
-      "subtitle": false,
-      "block": true,
-      "spec": true,
-      "silk": false
-    },
-    "italic": {
-      "title": false,
-      "subtitle": false,
-      "block": false,
-      "spec": false,
-      "silk": false
-    },
-    "footPos": "left",
-    "legendPos": "centre",
-    "footW": null,
-    "spacing": {
-      "top": 50,
-      "bottom": 50,
-      "side": 50,
-      "titleGap": 50,
-      "footerGap": 50,
-      "legendSpecGap": 25,
-      "subtitleGap": 20
-    },
-    "chartTheme": 0
-  },
+  "spec": [
+    "32-bit RISC-V4C 20MHz / BLE 5.4 / 256kB Flash / 26kB SRAM / USB Device / SPI / PWM / UART / ADC"
+  ],
   "sets": [
-    {
-      "name": "GPIO",
-      "bg": "#1e9bf0",
-      "fg": "#ffffff"
-    },
-    {
-      "name": "Power",
-      "bg": "#ff0000",
-      "fg": "#ffffff"
-    },
-    {
-      "name": "XTAL",
-      "bg": "#bbdefb",
-      "fg": "#0d2a6b"
-    },
-    {
-      "name": "ANT",
-      "bg": "#b6f000",
-      "fg": "#111111"
-    },
-    {
-      "name": "USB",
-      "bg": "#90a4ae",
-      "fg": "#ffffff"
-    },
-    {
-      "name": "Timer",
-      "bg": "#00796b",
-      "fg": "#ffffff"
-    },
-    {
-      "name": "Debug",
-      "bg": "#ff7043",
-      "fg": "#ffffff"
-    },
-    {
-      "name": "SPI",
-      "bg": "#0d2a6b",
-      "fg": "#ffffff"
-    },
-    {
-      "name": "I2C",
-      "bg": "#c04df0",
-      "fg": "#ffffff"
-    },
-    {
-      "name": "PWM",
-      "bg": "#00bcd4",
-      "fg": "#ffffff"
-    },
-    {
-      "name": "UART",
-      "bg": "#5e35b1",
-      "fg": "#ffffff"
-    },
-    {
-      "name": "ADC",
-      "bg": "#ffc400",
-      "fg": "#111111"
-    },
-    {
-      "name": "LCD",
-      "bg": "#9e9d24",
-      "fg": "#111111"
-    },
-    {
-      "name": "Ground",
-      "bg": "#424242",
-      "fg": "#ffffff"
-    },
-    {
-      "name": "Reset",
-      "bg": "#ff0000",
-      "fg": "#ffffff"
-    }
+    [
+      "GPIO",
+      "#ffffff",
+      "#1e9bf0"
+    ],
+    [
+      "Power",
+      "#ffffff",
+      "#ff0000"
+    ],
+    [
+      "XTAL",
+      "#0d2a6b",
+      "#bbdefb"
+    ],
+    [
+      "ANT",
+      "#111111",
+      "#b6f000"
+    ],
+    [
+      "USB",
+      "#ffffff",
+      "#90a4ae"
+    ],
+    [
+      "Timer",
+      "#ffffff",
+      "#00796b"
+    ],
+    [
+      "Debug",
+      "#ffffff",
+      "#ff7043"
+    ],
+    [
+      "SPI",
+      "#ffffff",
+      "#0d2a6b"
+    ],
+    [
+      "I2C",
+      "#ffffff",
+      "#c04df0"
+    ],
+    [
+      "PWM",
+      "#ffffff",
+      "#00bcd4"
+    ],
+    [
+      "UART",
+      "#ffffff",
+      "#5e35b1"
+    ],
+    [
+      "ADC",
+      "#111111",
+      "#ffc400"
+    ],
+    [
+      "LCD",
+      "#111111",
+      "#9e9d24"
+    ],
+    [
+      "Ground",
+      "#ffffff",
+      "#424242"
+    ],
+    [
+      "Reset",
+      "#ffffff",
+      "#ff0000"
+    ]
   ],
   "pins": [
-    {
-      "n": 1,
-      "rows": [
+    [
+      1,
+      [
         [
-          {
-            "badge": "A",
-            "cat": "ADC"
-          },
-          {
-            "badge": "IO",
-            "cat": "GPIO"
-          },
-          {
-            "label": "PA11",
-            "cat": "GPIO"
-          },
-          {
-            "label": "X32KO",
-            "cat": "XTAL"
-          },
-          {
-            "label": "TMR2",
-            "cat": "Timer"
-          },
-          {
-            "spacer": true
-          },
-          {
-            "spacer": true
-          },
-          {
-            "spacer": true
-          }
+          "b",
+          "A",
+          "ADC"
+        ],
+        [
+          "b",
+          "IO",
+          "GPIO"
+        ],
+        [
+          "f",
+          "PA11",
+          "GPIO"
+        ],
+        [
+          "f",
+          "X32KO",
+          "XTAL"
+        ],
+        [
+          "f",
+          "TMR2",
+          "Timer"
+        ],
+        [
+          "fs"
+        ],
+        [
+          "fs"
+        ],
+        [
+          "fs"
         ]
       ]
-    },
-    {
-      "n": 2,
-      "rows": [
+    ],
+    [
+      2,
+      [
         [
-          {
-            "badge": "A",
-            "cat": "ADC"
-          },
-          {
-            "badge": "IO",
-            "cat": "GPIO"
-          },
-          {
-            "label": "PA10",
-            "cat": "GPIO"
-          },
-          {
-            "label": "X32KI",
-            "cat": "XTAL"
-          },
-          {
-            "label": "TMR1",
-            "cat": "Timer"
-          },
-          {
-            "spacer": true
-          },
-          {
-            "spacer": true
-          },
-          {
-            "spacer": true
-          }
+          "b",
+          "A",
+          "ADC"
+        ],
+        [
+          "b",
+          "IO",
+          "GPIO"
+        ],
+        [
+          "f",
+          "PA10",
+          "GPIO"
+        ],
+        [
+          "f",
+          "X32KI",
+          "XTAL"
+        ],
+        [
+          "f",
+          "TMR1",
+          "Timer"
+        ],
+        [
+          "fs"
+        ],
+        [
+          "fs"
+        ],
+        [
+          "fs"
         ]
       ]
-    },
-    {
-      "n": 3,
-      "rows": [
+    ],
+    [
+      3,
+      [
         [
-          {
-            "badgeSpacer": true
-          },
-          {
-            "badge": "P",
-            "cat": "Power"
-          },
-          {
-            "label": "VDCID",
-            "cat": "Power"
-          }
+          "bs"
+        ],
+        [
+          "b",
+          "P",
+          "Power"
+        ],
+        [
+          "f",
+          "VDCID",
+          "Power"
         ]
       ]
-    },
-    {
-      "n": 4,
-      "rows": [
+    ],
+    [
+      4,
+      [
         [
-          {
-            "badgeSpacer": true
-          },
-          {
-            "badge": "P",
-            "cat": "Power"
-          },
-          {
-            "label": "VSW",
-            "cat": "Power"
-          }
+          "bs"
+        ],
+        [
+          "b",
+          "P",
+          "Power"
+        ],
+        [
+          "f",
+          "VSW",
+          "Power"
         ]
       ]
-    },
-    {
-      "n": 5,
-      "rows": [
+    ],
+    [
+      5,
+      [
         [
-          {
-            "badgeSpacer": true
-          },
-          {
-            "badge": "P",
-            "cat": "Power"
-          },
-          {
-            "label": "VIO33",
-            "cat": "Power"
-          },
-          {
-            "label": "VDD33",
-            "cat": "Power"
-          },
-          {
-            "label": "VBAT",
-            "cat": "Power"
-          },
-          {
-            "comment": "1.7-3.6V"
-          }
+          "bs"
+        ],
+        [
+          "b",
+          "P",
+          "Power"
+        ],
+        [
+          "f",
+          "VIO33",
+          "Power"
+        ],
+        [
+          "f",
+          "VDD33",
+          "Power"
+        ],
+        [
+          "f",
+          "VBAT",
+          "Power"
+        ],
+        [
+          "c",
+          "1.7-3.6V"
         ]
       ]
-    },
-    {
-      "n": 6,
-      "rows": [
+    ],
+    [
+      6,
+      [
         [
-          {
-            "badge": "A",
-            "cat": "ADC"
-          },
-          {
-            "badge": "IO",
-            "cat": "GPIO"
-          },
-          {
-            "label": "PA8",
-            "cat": "GPIO"
-          },
-          {
-            "spacer": true
-          },
-          {
-            "spacer": true
-          },
-          {
-            "label": "RXD1",
-            "cat": "UART"
-          },
-          {
-            "spacer": true
-          },
-          {
-            "label": "AIN12",
-            "cat": "ADC"
-          }
+          "b",
+          "A",
+          "ADC"
+        ],
+        [
+          "b",
+          "IO",
+          "GPIO"
+        ],
+        [
+          "f",
+          "PA8",
+          "GPIO"
+        ],
+        [
+          "fs"
+        ],
+        [
+          "fs"
+        ],
+        [
+          "f",
+          "RXD1",
+          "UART"
+        ],
+        [
+          "fs"
+        ],
+        [
+          "f",
+          "AIN12",
+          "ADC"
         ]
       ]
-    },
-    {
-      "n": 7,
-      "rows": [
+    ],
+    [
+      7,
+      [
         [
-          {
-            "badge": "A",
-            "cat": "ADC"
-          },
-          {
-            "badge": "IO",
-            "cat": "GPIO"
-          },
-          {
-            "label": "PA9",
-            "cat": "GPIO"
-          },
-          {
-            "spacer": true
-          },
-          {
-            "label": "TMR0",
-            "cat": "Timer"
-          },
-          {
-            "label": "TXD1",
-            "cat": "UART"
-          },
-          {
-            "spacer": true
-          },
-          {
-            "label": "AIN13",
-            "cat": "ADC"
-          }
+          "b",
+          "A",
+          "ADC"
+        ],
+        [
+          "b",
+          "IO",
+          "GPIO"
+        ],
+        [
+          "f",
+          "PA9",
+          "GPIO"
+        ],
+        [
+          "fs"
+        ],
+        [
+          "f",
+          "TMR0",
+          "Timer"
+        ],
+        [
+          "f",
+          "TXD1",
+          "UART"
+        ],
+        [
+          "fs"
+        ],
+        [
+          "f",
+          "AIN13",
+          "ADC"
         ]
       ]
-    },
-    {
-      "n": 8,
-      "rows": [
+    ],
+    [
+      8,
+      [
         [
-          {
-            "badge": "5V",
-            "cat": "Power"
-          },
-          {
-            "badge": "IO",
-            "cat": "GPIO"
-          },
-          {
-            "label": "PB15",
-            "cat": "GPIO"
-          },
-          {
-            "label": "TCK",
-            "cat": "Debug"
-          },
-          {
-            "label": "MISO_",
-            "cat": "SPI",
-            "kind": "r"
-          },
-          {
-            "label": "SCL",
-            "cat": "I2C"
-          },
-          {
-            "spacer": true
-          },
-          {
-            "label": "DTR",
-            "cat": "UART"
-          }
+          "b",
+          "5V",
+          "Power"
+        ],
+        [
+          "b",
+          "IO",
+          "GPIO"
+        ],
+        [
+          "f",
+          "PB15",
+          "GPIO"
+        ],
+        [
+          "f",
+          "TCK",
+          "Debug"
+        ],
+        [
+          "fr",
+          "MISO_",
+          "SPI"
+        ],
+        [
+          "f",
+          "SCL",
+          "I2C"
+        ],
+        [
+          "fs"
+        ],
+        [
+          "f",
+          "DTR",
+          "UART"
         ]
       ]
-    },
-    {
-      "n": 9,
-      "rows": [
+    ],
+    [
+      9,
+      [
         [
-          {
-            "badge": "5V",
-            "cat": "Power"
-          },
-          {
-            "badge": "IO",
-            "cat": "GPIO"
-          },
-          {
-            "label": "PB14",
-            "cat": "GPIO"
-          },
-          {
-            "label": "TIO",
-            "cat": "Debug"
-          },
-          {
-            "label": "MOSI_",
-            "cat": "SPI",
-            "kind": "r"
-          },
-          {
-            "label": "SDA",
-            "cat": "I2C"
-          },
-          {
-            "label": "PWM10",
-            "cat": "PWM"
-          },
-          {
-            "label": "DSR",
-            "cat": "UART"
-          }
+          "b",
+          "5V",
+          "Power"
+        ],
+        [
+          "b",
+          "IO",
+          "GPIO"
+        ],
+        [
+          "f",
+          "PB14",
+          "GPIO"
+        ],
+        [
+          "f",
+          "TIO",
+          "Debug"
+        ],
+        [
+          "fr",
+          "MOSI_",
+          "SPI"
+        ],
+        [
+          "f",
+          "SDA",
+          "I2C"
+        ],
+        [
+          "f",
+          "PWM10",
+          "PWM"
+        ],
+        [
+          "f",
+          "DSR",
+          "UART"
         ]
       ]
-    },
-    {
-      "n": 10,
-      "rows": [
+    ],
+    [
+      10,
+      [
         [
-          {
-            "badge": "5V",
-            "cat": "Power"
-          },
-          {
-            "badge": "IO",
-            "cat": "GPIO"
-          },
-          {
-            "label": "PB13",
-            "cat": "GPIO"
-          },
-          {
-            "spacer": true
-          },
-          {
-            "label": "SCK0_",
-            "cat": "SPI",
-            "kind": "r"
-          },
-          {
-            "label": "TXD1_",
-            "cat": "UART",
-            "kind": "r"
-          },
-          {
-            "spacer": true
-          },
-          {
-            "label": "DCD_",
-            "cat": "UART",
-            "kind": "r"
-          }
+          "b",
+          "5V",
+          "Power"
+        ],
+        [
+          "b",
+          "IO",
+          "GPIO"
+        ],
+        [
+          "f",
+          "PB13",
+          "GPIO"
+        ],
+        [
+          "fs"
+        ],
+        [
+          "fr",
+          "SCK0_",
+          "SPI"
+        ],
+        [
+          "fr",
+          "TXD1_",
+          "UART"
+        ],
+        [
+          "fs"
+        ],
+        [
+          "fr",
+          "DCD_",
+          "UART"
         ]
       ]
-    },
-    {
-      "n": 11,
-      "rows": [
+    ],
+    [
+      11,
+      [
         [
-          {
-            "badge": "5V",
-            "cat": "Power"
-          },
-          {
-            "badge": "IO",
-            "cat": "GPIO"
-          },
-          {
-            "label": "PB12",
-            "cat": "GPIO"
-          },
-          {
-            "spacer": true
-          },
-          {
-            "label": "SCS_",
-            "cat": "SPI",
-            "kind": "r"
-          },
-          {
-            "label": "RXD1_",
-            "cat": "UART",
-            "kind": "r"
-          },
-          {
-            "spacer": true
-          },
-          {
-            "label": "RI_",
-            "cat": "UART",
-            "kind": "r"
-          }
+          "b",
+          "5V",
+          "Power"
+        ],
+        [
+          "b",
+          "IO",
+          "GPIO"
+        ],
+        [
+          "f",
+          "PB12",
+          "GPIO"
+        ],
+        [
+          "fs"
+        ],
+        [
+          "fr",
+          "SCS_",
+          "SPI"
+        ],
+        [
+          "fr",
+          "RXD1_",
+          "UART"
+        ],
+        [
+          "fs"
+        ],
+        [
+          "fr",
+          "RI_",
+          "UART"
         ]
       ]
-    },
-    {
-      "n": 12,
-      "rows": [
+    ],
+    [
+      12,
+      [
         [
-          {
-            "badge": "A",
-            "cat": "ADC"
-          },
-          {
-            "badge": "IO",
-            "cat": "GPIO"
-          },
-          {
-            "label": "PB11",
-            "cat": "GPIO"
-          },
-          {
-            "label": "UD+",
-            "cat": "USB"
-          },
-          {
-            "label": "TMR2_",
-            "cat": "Timer",
-            "kind": "r"
-          },
-          {
-            "spacer": true
-          },
-          {
-            "spacer": true
-          },
-          {
-            "spacer": true
-          }
+          "b",
+          "A",
+          "ADC"
+        ],
+        [
+          "b",
+          "IO",
+          "GPIO"
+        ],
+        [
+          "f",
+          "PB11",
+          "GPIO"
+        ],
+        [
+          "f",
+          "UD+",
+          "USB"
+        ],
+        [
+          "fr",
+          "TMR2_",
+          "Timer"
+        ],
+        [
+          "fs"
+        ],
+        [
+          "fs"
+        ],
+        [
+          "fs"
         ]
       ]
-    },
-    {
-      "n": 13,
-      "rows": [
+    ],
+    [
+      13,
+      [
         [
-          {
-            "badge": "A",
-            "cat": "ADC"
-          },
-          {
-            "badge": "IO",
-            "cat": "GPIO"
-          },
-          {
-            "label": "PB10",
-            "cat": "GPIO"
-          },
-          {
-            "label": "UD-",
-            "cat": "USB"
-          },
-          {
-            "label": "TMR1_",
-            "cat": "Timer",
-            "kind": "r"
-          },
-          {
-            "spacer": true
-          },
-          {
-            "spacer": true
-          },
-          {
-            "spacer": true
-          }
+          "b",
+          "A",
+          "ADC"
+        ],
+        [
+          "b",
+          "IO",
+          "GPIO"
+        ],
+        [
+          "f",
+          "PB10",
+          "GPIO"
+        ],
+        [
+          "f",
+          "UD-",
+          "USB"
+        ],
+        [
+          "fr",
+          "TMR1_",
+          "Timer"
+        ],
+        [
+          "fs"
+        ],
+        [
+          "fs"
+        ],
+        [
+          "fs"
         ]
       ]
-    },
-    {
-      "n": 14,
-      "rows": [
+    ],
+    [
+      14,
+      [
         [
-          {
-            "badgeSpacer": true
-          },
-          {
-            "badge": "IO",
-            "cat": "GPIO"
-          },
-          {
-            "label": "PB7",
-            "cat": "GPIO"
-          },
-          {
-            "spacer": true
-          },
-          {
-            "spacer": true
-          },
-          {
-            "label": "TXD0",
-            "cat": "UART"
-          },
-          {
-            "label": "PWM9",
-            "cat": "PWM"
-          },
-          {
-            "spacer": true
-          }
+          "bs"
+        ],
+        [
+          "b",
+          "IO",
+          "GPIO"
+        ],
+        [
+          "f",
+          "PB7",
+          "GPIO"
+        ],
+        [
+          "fs"
+        ],
+        [
+          "fs"
+        ],
+        [
+          "f",
+          "TXD0",
+          "UART"
+        ],
+        [
+          "f",
+          "PWM9",
+          "PWM"
+        ],
+        [
+          "fs"
         ]
       ]
-    },
-    {
-      "n": 15,
-      "rows": [
+    ],
+    [
+      15,
+      [
         [
-          {
-            "badgeSpacer": true
-          },
-          {
-            "badge": "IO",
-            "cat": "GPIO"
-          },
-          {
-            "label": "PB4",
-            "cat": "GPIO"
-          },
-          {
-            "spacer": true
-          },
-          {
-            "spacer": true
-          },
-          {
-            "label": "RXD0",
-            "cat": "UART"
-          },
-          {
-            "label": "PWM7",
-            "cat": "PWM"
-          },
-          {
-            "spacer": true
-          }
+          "bs"
+        ],
+        [
+          "b",
+          "IO",
+          "GPIO"
+        ],
+        [
+          "f",
+          "PB4",
+          "GPIO"
+        ],
+        [
+          "fs"
+        ],
+        [
+          "fs"
+        ],
+        [
+          "f",
+          "RXD0",
+          "UART"
+        ],
+        [
+          "f",
+          "PWM7",
+          "PWM"
+        ],
+        [
+          "fs"
         ]
       ]
-    },
-    {
-      "n": 16,
-      "rows": [
+    ],
+    [
+      16,
+      [
         [
-          {
-            "badgeSpacer": true
-          },
-          {
-            "badge": "IO",
-            "cat": "GPIO"
-          },
-          {
-            "label": "PB23",
-            "cat": "GPIO"
-          },
-          {
-            "label": "RST",
-            "cat": "Reset"
-          },
-          {
-            "label": "TMR0_",
-            "cat": "Timer",
-            "kind": "r"
-          },
-          {
-            "label": "TXD2",
-            "cat": "UART"
-          },
-          {
-            "label": "PWM11",
-            "cat": "PWM"
-          },
-          {
-            "spacer": true
-          }
+          "bs"
+        ],
+        [
+          "b",
+          "IO",
+          "GPIO"
+        ],
+        [
+          "f",
+          "PB23",
+          "GPIO"
+        ],
+        [
+          "f",
+          "RST",
+          "Reset"
+        ],
+        [
+          "fr",
+          "TMR0_",
+          "Timer"
+        ],
+        [
+          "f",
+          "TXD2",
+          "UART"
+        ],
+        [
+          "f",
+          "PWM11",
+          "PWM"
+        ],
+        [
+          "fs"
         ]
       ]
-    },
-    {
-      "n": 17,
-      "rows": [
+    ],
+    [
+      17,
+      [
         [
-          {
-            "badgeSpacer": true
-          },
-          {
-            "badge": "IO",
-            "cat": "GPIO"
-          },
-          {
-            "label": "PB22",
-            "cat": "GPIO"
-          },
-          {
-            "spacer": true
-          },
-          {
-            "label": "TMR3",
-            "cat": "Timer"
-          },
-          {
-            "label": "RXD2",
-            "cat": "UART"
-          },
-          {
-            "spacer": true
-          },
-          {
-            "spacer": true
-          }
+          "bs"
+        ],
+        [
+          "b",
+          "IO",
+          "GPIO"
+        ],
+        [
+          "f",
+          "PB22",
+          "GPIO"
+        ],
+        [
+          "fs"
+        ],
+        [
+          "f",
+          "TMR3",
+          "Timer"
+        ],
+        [
+          "f",
+          "RXD2",
+          "UART"
+        ],
+        [
+          "fs"
+        ],
+        [
+          "fs"
         ]
       ]
-    },
-    {
-      "n": 18,
-      "rows": [
+    ],
+    [
+      18,
+      [
         [
-          {
-            "badge": "A",
-            "cat": "ADC"
-          },
-          {
-            "badgeSpacer": true
-          },
-          {
-            "label": "X32MO",
-            "cat": "XTAL"
-          }
+          "b",
+          "A",
+          "ADC"
+        ],
+        [
+          "bs"
+        ],
+        [
+          "f",
+          "X32MO",
+          "XTAL"
         ]
       ]
-    },
-    {
-      "n": 19,
-      "rows": [
+    ],
+    [
+      19,
+      [
         [
-          {
-            "badge": "A",
-            "cat": "ADC"
-          },
-          {
-            "badgeSpacer": true
-          },
-          {
-            "label": "X32MI",
-            "cat": "XTAL"
-          }
+          "b",
+          "A",
+          "ADC"
+        ],
+        [
+          "bs"
+        ],
+        [
+          "f",
+          "X32MI",
+          "XTAL"
         ]
       ]
-    },
-    {
-      "n": 20,
-      "rows": [
+    ],
+    [
+      20,
+      [
         [
-          {
-            "badgeSpacer": true
-          },
-          {
-            "badge": "P",
-            "cat": "Power"
-          },
-          {
-            "label": "VINTA",
-            "cat": "Power"
-          }
+          "bs"
+        ],
+        [
+          "b",
+          "P",
+          "Power"
+        ],
+        [
+          "f",
+          "VINTA",
+          "Power"
         ]
       ]
-    },
-    {
-      "n": 21,
-      "rows": [
+    ],
+    [
+      21,
+      [
         [
-          {
-            "badge": "A",
-            "cat": "ADC"
-          },
-          {
-            "badgeSpacer": true
-          },
-          {
-            "label": "ANT",
-            "cat": "ANT"
-          }
+          "b",
+          "A",
+          "ADC"
+        ],
+        [
+          "bs"
+        ],
+        [
+          "f",
+          "ANT",
+          "ANT"
         ]
       ]
-    },
-    {
-      "n": 22,
-      "rows": [
+    ],
+    [
+      22,
+      [
         [
-          {
-            "badgeSpacer": true
-          },
-          {
-            "badge": "P",
-            "cat": "Power"
-          },
-          {
-            "label": "VDCIA",
-            "cat": "Power"
-          },
-          {
-            "comment": "← VDCID"
-          }
+          "bs"
+        ],
+        [
+          "b",
+          "P",
+          "Power"
+        ],
+        [
+          "f",
+          "VDCIA",
+          "Power"
+        ],
+        [
+          "c",
+          "← VDCID"
         ]
       ]
-    },
-    {
-      "n": 23,
-      "rows": [
+    ],
+    [
+      23,
+      [
         [
-          {
-            "badge": "A",
-            "cat": "ADC"
-          },
-          {
-            "badge": "IO",
-            "cat": "GPIO"
-          },
-          {
-            "label": "PA4",
-            "cat": "GPIO"
-          },
-          {
-            "spacer": true
-          },
-          {
-            "spacer": true
-          },
-          {
-            "label": "RXD3",
-            "cat": "UART"
-          },
-          {
-            "spacer": true
-          },
-          {
-            "label": "AIN0",
-            "cat": "ADC"
-          }
+          "b",
+          "A",
+          "ADC"
+        ],
+        [
+          "b",
+          "IO",
+          "GPIO"
+        ],
+        [
+          "f",
+          "PA4",
+          "GPIO"
+        ],
+        [
+          "fs"
+        ],
+        [
+          "fs"
+        ],
+        [
+          "f",
+          "RXD3",
+          "UART"
+        ],
+        [
+          "fs"
+        ],
+        [
+          "f",
+          "AIN0",
+          "ADC"
         ]
       ]
-    },
-    {
-      "n": 24,
-      "rows": [
+    ],
+    [
+      24,
+      [
         [
-          {
-            "badge": "A",
-            "cat": "ADC"
-          },
-          {
-            "badge": "IO",
-            "cat": "GPIO"
-          },
-          {
-            "label": "PA5",
-            "cat": "GPIO"
-          },
-          {
-            "spacer": true
-          },
-          {
-            "spacer": true
-          },
-          {
-            "label": "TXD3",
-            "cat": "UART"
-          },
-          {
-            "spacer": true
-          },
-          {
-            "label": "AIN1",
-            "cat": "ADC"
-          }
+          "b",
+          "A",
+          "ADC"
+        ],
+        [
+          "b",
+          "IO",
+          "GPIO"
+        ],
+        [
+          "f",
+          "PA5",
+          "GPIO"
+        ],
+        [
+          "fs"
+        ],
+        [
+          "fs"
+        ],
+        [
+          "f",
+          "TXD3",
+          "UART"
+        ],
+        [
+          "fs"
+        ],
+        [
+          "f",
+          "AIN1",
+          "ADC"
         ]
       ]
-    },
-    {
-      "n": 25,
-      "rows": [
+    ],
+    [
+      25,
+      [
         [
-          {
-            "badge": "A",
-            "cat": "ADC"
-          },
-          {
-            "badge": "IO",
-            "cat": "GPIO"
-          },
-          {
-            "label": "PA15",
-            "cat": "GPIO"
-          },
-          {
-            "spacer": true
-          },
-          {
-            "label": "MISO",
-            "cat": "SPI"
-          },
-          {
-            "label": "RXD0_",
-            "cat": "UART",
-            "kind": "r"
-          },
-          {
-            "spacer": true
-          },
-          {
-            "label": "AIN5",
-            "cat": "ADC"
-          }
+          "b",
+          "A",
+          "ADC"
+        ],
+        [
+          "b",
+          "IO",
+          "GPIO"
+        ],
+        [
+          "f",
+          "PA15",
+          "GPIO"
+        ],
+        [
+          "fs"
+        ],
+        [
+          "f",
+          "MISO",
+          "SPI"
+        ],
+        [
+          "fr",
+          "RXD0_",
+          "UART"
+        ],
+        [
+          "fs"
+        ],
+        [
+          "f",
+          "AIN5",
+          "ADC"
         ]
       ]
-    },
-    {
-      "n": 26,
-      "rows": [
+    ],
+    [
+      26,
+      [
         [
-          {
-            "badge": "A",
-            "cat": "ADC"
-          },
-          {
-            "badge": "IO",
-            "cat": "GPIO"
-          },
-          {
-            "label": "PA14",
-            "cat": "GPIO"
-          },
-          {
-            "spacer": true
-          },
-          {
-            "label": "MOSI",
-            "cat": "SPI"
-          },
-          {
-            "label": "TXD0_",
-            "cat": "UART",
-            "kind": "r"
-          },
-          {
-            "spacer": true
-          },
-          {
-            "label": "AIN4",
-            "cat": "ADC"
-          }
+          "b",
+          "A",
+          "ADC"
+        ],
+        [
+          "b",
+          "IO",
+          "GPIO"
+        ],
+        [
+          "f",
+          "PA14",
+          "GPIO"
+        ],
+        [
+          "fs"
+        ],
+        [
+          "f",
+          "MOSI",
+          "SPI"
+        ],
+        [
+          "fr",
+          "TXD0_",
+          "UART"
+        ],
+        [
+          "fs"
+        ],
+        [
+          "f",
+          "AIN4",
+          "ADC"
         ]
       ]
-    },
-    {
-      "n": 27,
-      "rows": [
+    ],
+    [
+      27,
+      [
         [
-          {
-            "badge": "A",
-            "cat": "ADC"
-          },
-          {
-            "badge": "IO",
-            "cat": "GPIO"
-          },
-          {
-            "label": "PA13",
-            "cat": "GPIO"
-          },
-          {
-            "spacer": true
-          },
-          {
-            "label": "SCK0",
-            "cat": "SPI"
-          },
-          {
-            "spacer": true
-          },
-          {
-            "label": "PWM5",
-            "cat": "PWM"
-          },
-          {
-            "label": "AIN3",
-            "cat": "ADC"
-          }
+          "b",
+          "A",
+          "ADC"
+        ],
+        [
+          "b",
+          "IO",
+          "GPIO"
+        ],
+        [
+          "f",
+          "PA13",
+          "GPIO"
+        ],
+        [
+          "fs"
+        ],
+        [
+          "f",
+          "SCK0",
+          "SPI"
+        ],
+        [
+          "fs"
+        ],
+        [
+          "f",
+          "PWM5",
+          "PWM"
+        ],
+        [
+          "f",
+          "AIN3",
+          "ADC"
         ]
       ]
-    },
-    {
-      "n": 28,
-      "rows": [
+    ],
+    [
+      28,
+      [
         [
-          {
-            "badge": "A",
-            "cat": "ADC"
-          },
-          {
-            "badge": "IO",
-            "cat": "GPIO"
-          },
-          {
-            "label": "PA12",
-            "cat": "GPIO"
-          },
-          {
-            "spacer": true
-          },
-          {
-            "label": "SCS",
-            "cat": "SPI"
-          },
-          {
-            "spacer": true
-          },
-          {
-            "label": "PWM4",
-            "cat": "PWM"
-          },
-          {
-            "label": "AIN2",
-            "cat": "ADC"
-          }
+          "b",
+          "A",
+          "ADC"
+        ],
+        [
+          "b",
+          "IO",
+          "GPIO"
+        ],
+        [
+          "f",
+          "PA12",
+          "GPIO"
+        ],
+        [
+          "fs"
+        ],
+        [
+          "f",
+          "SCS",
+          "SPI"
+        ],
+        [
+          "fs"
+        ],
+        [
+          "f",
+          "PWM4",
+          "PWM"
+        ],
+        [
+          "f",
+          "AIN2",
+          "ADC"
         ]
       ]
-    },
-    {
-      "n": 0,
-      "rows": [
+    ],
+    [
+      0,
+      [
         [
-          {
-            "badgeSpacer": true
-          },
-          {
-            "badge": "G",
-            "cat": "Ground"
-          },
-          {
-            "label": "GND",
-            "cat": "Ground"
-          }
+          "bs"
+        ],
+        [
+          "b",
+          "G",
+          "Ground"
+        ],
+        [
+          "f",
+          "GND",
+          "Ground"
         ]
       ]
-    }
+    ]
   ]
 }

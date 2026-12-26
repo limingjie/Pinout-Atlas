@@ -75,7 +75,7 @@ fs.writeFileSync(path.join(dist,"catalogue","index.html"),
 <body><p><a href="../">Pinout Atlas</a></p><h1>Pinout Library</h1>
 <p>Layers: Verified (checked against datasheet) · Community (PR reviewed). Your own share links are never published.</p>
 <input id="q" type="search" placeholder="Search part, package, function…" aria-label="Search library">
-<ul id="list">${entries.map(e=>`<li data-s="${esc((e.part+" "+e.pkg+" "+e.layer+" "+e.category+" "+e.spec).toLowerCase())}"><a href="../${e.page}">${esc(e.part)} · ${esc(e.pkg)}</a> — ${esc(e.layer)}</li>`).join("")}</ul>
+<ul id="list">${entries.map(e=>`<li data-s="${esc((e.part+" "+e.pkg+" "+e.layer+" "+e.category+" "+(Array.isArray(e.spec) ? e.spec.join(" ") : e.spec || "")).toLowerCase())}"><a href="../${e.page}">${esc(e.part)} · ${esc(e.pkg)}</a> — ${esc(e.layer)}</li>`).join("")}</ul>
 <script>q.oninput=()=>document.querySelectorAll("#list li").forEach(li=>li.hidden=!li.dataset.s.includes(q.value.toLowerCase()))</script>
 </body><script>document.addEventListener("click",e=>{const a=e.target.closest("a[href]");if(a&&/^https?:/.test(a.href)&&new URL(a.href).origin!==location.origin){a.target="_blank";a.rel="noopener noreferrer"}},true)</script></html>`);
 const urls=["", "catalogue/", ...entries.map(e=>e.page)];

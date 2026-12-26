@@ -2,8 +2,6 @@
   "format": "pinout-atlas",
   "version": 1,
   "meta": {
-    "author": "",
-    "source": "",
     "license": "CC0-1.0",
     "notes": "3.3 V logic, GPIO not 5 V tolerant\n50 mA maximum total across all GPIO pins\nGPIO2 and GPIO3 have fixed 1.8 kΩ pull-ups\nBCM GPIO numbering; circled numbers are physical pins\nSPI, PWM and other alternate functions must be enabled in software\nPWM0 (GPIO12/18) and PWM1 (GPIO13/19) each share one channel between two pins",
     "family": "gpio",
@@ -24,900 +22,873 @@
     "header": {
       "rows": 2,
       "positions": 20,
-      "pitch": 2.54,
-      "kind": "header",
-      "numbering": "odd-even",
-      "head": 0.64,
-      "slot": 0.7,
-      "stripW": 2.54,
-      "stripH": 2.5,
-      "post": 6,
-      "socketH": 8.5,
-      "rowSpacing": 2.54,
-      "pin1": true
+      "pitch": 2.54
     }
   },
-  "marking": [],
-  "logo": "",
-  "spec": "40-pin header (J8) / BCM numbering / 3.3V logic",
-  "view": "full",
-  "ep": false,
+  "spec": [
+    "40-pin header (J8) / BCM numbering / 3.3V logic"
+  ],
   "display": {
-    "footprint": false,
-    "legend": true,
-    "spec": true,
-    "pinBands": true,
-    "showBadges": true,
-    "pinNums": "shown",
-    "keepRatio": true
+    "footprint": false
   },
   "style": {
     "chipW": 180,
-    "chipH": 50,
     "leadColor": "Gold",
-    "pkgColor": "Black",
-    "markingColor": "Auto",
-    "silkRot": 90,
     "fonts": {
-      "title": "Sans",
-      "subtitle": "Sans",
-      "block": "Mono",
-      "spec": "Sans",
-      "silk": "Mono"
+      "spec": [
+        "Sans",
+        30,
+        "I"
+      ]
     },
-    "fontSizes": {
-      "title": 100,
-      "subtitle": 42,
-      "block": 36,
-      "spec": 30,
-      "silk": null
-    },
-    "bold": {
-      "title": true,
-      "subtitle": false,
-      "block": true,
-      "spec": false,
-      "silk": false
-    },
-    "italic": {
-      "title": false,
-      "subtitle": false,
-      "block": false,
-      "spec": true,
-      "silk": false
-    },
-    "footPos": "left",
-    "legendPos": "centre",
-    "footW": 297,
-    "spacing": {
-      "top": 50,
-      "bottom": 50,
-      "side": 50,
-      "titleGap": 50,
-      "footerGap": 50,
-      "legendSpecGap": 25,
-      "subtitleGap": 20
-    },
-    "chartTheme": 0
+    "footW": 297
   },
   "sets": [
-    {
-      "name": "GPIO",
-      "bg": "#1565c0",
-      "fg": "#ffffff"
-    },
-    {
-      "name": "Power",
-      "bg": "#ff0000",
-      "fg": "#ffffff"
-    },
-    {
-      "name": "Ground",
-      "bg": "#424242",
-      "fg": "#ffffff"
-    },
-    {
-      "name": "I2C",
-      "bg": "#c04df0",
-      "fg": "#ffffff"
-    },
-    {
-      "name": "UART",
-      "bg": "#5e35b1",
-      "fg": "#ffffff"
-    },
-    {
-      "name": "PWM",
-      "bg": "#01b4ce",
-      "fg": "#0b1f4d"
-    },
-    {
-      "name": "SPI0",
-      "bg": "#007e70",
-      "fg": "#ffffff"
-    },
-    {
-      "name": "SPI1",
-      "bg": "#8d5524",
-      "fg": "#ffffff"
-    },
-    {
-      "name": "CLOCK",
-      "bg": "#bbdefb",
-      "fg": "#0b1f4d"
-    },
-    {
-      "name": "PCM",
-      "bg": "#f9a825",
-      "fg": "#0b1f4d"
-    }
+    [
+      "GPIO",
+      "#ffffff",
+      "#1565c0"
+    ],
+    [
+      "Power",
+      "#ffffff",
+      "#ff0000"
+    ],
+    [
+      "Ground",
+      "#ffffff",
+      "#424242"
+    ],
+    [
+      "I2C",
+      "#ffffff",
+      "#c04df0"
+    ],
+    [
+      "UART",
+      "#ffffff",
+      "#5e35b1"
+    ],
+    [
+      "PWM",
+      "#0b1f4d",
+      "#01b4ce"
+    ],
+    [
+      "SPI0",
+      "#ffffff",
+      "#007e70"
+    ],
+    [
+      "SPI1",
+      "#ffffff",
+      "#8d5524"
+    ],
+    [
+      "CLOCK",
+      "#0b1f4d",
+      "#bbdefb"
+    ],
+    [
+      "PCM",
+      "#0b1f4d",
+      "#f9a825"
+    ]
   ],
   "pins": [
-    {
-      "n": 1,
-      "rows": [
+    [
+      1,
+      [
         [
-          {
-            "badge": "P",
-            "cat": "Power"
-          },
-          {
-            "label": "3V3",
-            "cat": "Power"
-          }
+          "b",
+          "P",
+          "Power"
+        ],
+        [
+          "f",
+          "3V3",
+          "Power"
         ]
       ]
-    },
-    {
-      "n": 2,
-      "rows": [
+    ],
+    [
+      2,
+      [
         [
-          {
-            "badge": "P",
-            "cat": "Power"
-          },
-          {
-            "label": "5V",
-            "cat": "Power"
-          }
+          "b",
+          "P",
+          "Power"
+        ],
+        [
+          "f",
+          "5V",
+          "Power"
         ]
       ]
-    },
-    {
-      "n": 3,
-      "rows": [
+    ],
+    [
+      3,
+      [
         [
-          {
-            "badge": "IO",
-            "cat": "GPIO"
-          },
-          {
-            "label": "GPIO02",
-            "cat": "GPIO"
-          },
-          {
-            "label": "SDA1",
-            "cat": "I2C"
-          }
+          "b",
+          "IO",
+          "GPIO"
+        ],
+        [
+          "f",
+          "GPIO02",
+          "GPIO"
+        ],
+        [
+          "f",
+          "SDA1",
+          "I2C"
         ]
       ]
-    },
-    {
-      "n": 4,
-      "rows": [
+    ],
+    [
+      4,
+      [
         [
-          {
-            "badge": "P",
-            "cat": "Power"
-          },
-          {
-            "label": "5V",
-            "cat": "Power"
-          }
+          "b",
+          "P",
+          "Power"
+        ],
+        [
+          "f",
+          "5V",
+          "Power"
         ]
       ]
-    },
-    {
-      "n": 5,
-      "rows": [
+    ],
+    [
+      5,
+      [
         [
-          {
-            "badge": "IO",
-            "cat": "GPIO"
-          },
-          {
-            "label": "GPIO03",
-            "cat": "GPIO"
-          },
-          {
-            "label": "SCL1",
-            "cat": "I2C"
-          }
+          "b",
+          "IO",
+          "GPIO"
+        ],
+        [
+          "f",
+          "GPIO03",
+          "GPIO"
+        ],
+        [
+          "f",
+          "SCL1",
+          "I2C"
         ]
       ]
-    },
-    {
-      "n": 6,
-      "rows": [
+    ],
+    [
+      6,
+      [
         [
-          {
-            "badge": "G",
-            "cat": "Ground"
-          },
-          {
-            "label": "GND",
-            "cat": "Ground"
-          }
+          "b",
+          "G",
+          "Ground"
+        ],
+        [
+          "f",
+          "GND",
+          "Ground"
         ]
       ]
-    },
-    {
-      "n": 7,
-      "rows": [
+    ],
+    [
+      7,
+      [
         [
-          {
-            "badge": "IO",
-            "cat": "GPIO"
-          },
-          {
-            "label": "GPIO04",
-            "cat": "GPIO"
-          },
-          {
-            "label": "GPCLK0",
-            "cat": "CLOCK"
-          }
+          "b",
+          "IO",
+          "GPIO"
+        ],
+        [
+          "f",
+          "GPIO04",
+          "GPIO"
+        ],
+        [
+          "f",
+          "GPCLK0",
+          "CLOCK"
         ]
       ]
-    },
-    {
-      "n": 8,
-      "rows": [
+    ],
+    [
+      8,
+      [
         [
-          {
-            "badge": "IO",
-            "cat": "GPIO"
-          },
-          {
-            "label": "GPIO14",
-            "cat": "GPIO"
-          },
-          {
-            "label": "TXD0",
-            "cat": "UART"
-          }
+          "b",
+          "IO",
+          "GPIO"
+        ],
+        [
+          "f",
+          "GPIO14",
+          "GPIO"
+        ],
+        [
+          "f",
+          "TXD0",
+          "UART"
         ]
       ]
-    },
-    {
-      "n": 9,
-      "rows": [
+    ],
+    [
+      9,
+      [
         [
-          {
-            "badge": "G",
-            "cat": "Ground"
-          },
-          {
-            "label": "GND",
-            "cat": "Ground"
-          }
+          "b",
+          "G",
+          "Ground"
+        ],
+        [
+          "f",
+          "GND",
+          "Ground"
         ]
       ]
-    },
-    {
-      "n": 10,
-      "rows": [
+    ],
+    [
+      10,
+      [
         [
-          {
-            "badge": "IO",
-            "cat": "GPIO"
-          },
-          {
-            "label": "GPIO15",
-            "cat": "GPIO"
-          },
-          {
-            "label": "RXD0",
-            "cat": "UART"
-          }
+          "b",
+          "IO",
+          "GPIO"
+        ],
+        [
+          "f",
+          "GPIO15",
+          "GPIO"
+        ],
+        [
+          "f",
+          "RXD0",
+          "UART"
         ]
       ]
-    },
-    {
-      "n": 11,
-      "rows": [
+    ],
+    [
+      11,
+      [
         [
-          {
-            "badge": "IO",
-            "cat": "GPIO"
-          },
-          {
-            "label": "GPIO17",
-            "cat": "GPIO"
-          },
-          {
-            "spacer": true
-          },
-          {
-            "spacer": true
-          },
-          {
-            "label": "SPI1_CE1",
-            "cat": "SPI1"
-          }
+          "b",
+          "IO",
+          "GPIO"
+        ],
+        [
+          "f",
+          "GPIO17",
+          "GPIO"
+        ],
+        [
+          "fs"
+        ],
+        [
+          "fs"
+        ],
+        [
+          "f",
+          "SPI1_CE1",
+          "SPI1"
         ]
       ]
-    },
-    {
-      "n": 12,
-      "rows": [
+    ],
+    [
+      12,
+      [
         [
-          {
-            "badge": "IO",
-            "cat": "GPIO"
-          },
-          {
-            "label": "GPIO18",
-            "cat": "GPIO"
-          },
-          {
-            "label": "PCM_CLK",
-            "cat": "PCM"
-          },
-          {
-            "label": "PWM0",
-            "cat": "PWM"
-          },
-          {
-            "label": "SPI1_CE0",
-            "cat": "SPI1"
-          }
+          "b",
+          "IO",
+          "GPIO"
+        ],
+        [
+          "f",
+          "GPIO18",
+          "GPIO"
+        ],
+        [
+          "f",
+          "PCM_CLK",
+          "PCM"
+        ],
+        [
+          "f",
+          "PWM0",
+          "PWM"
+        ],
+        [
+          "f",
+          "SPI1_CE0",
+          "SPI1"
         ]
       ]
-    },
-    {
-      "n": 13,
-      "rows": [
+    ],
+    [
+      13,
+      [
         [
-          {
-            "badge": "IO",
-            "cat": "GPIO"
-          },
-          {
-            "label": "GPIO27",
-            "cat": "GPIO"
-          }
+          "b",
+          "IO",
+          "GPIO"
+        ],
+        [
+          "f",
+          "GPIO27",
+          "GPIO"
         ]
       ]
-    },
-    {
-      "n": 14,
-      "rows": [
+    ],
+    [
+      14,
+      [
         [
-          {
-            "badge": "G",
-            "cat": "Ground"
-          },
-          {
-            "label": "GND",
-            "cat": "Ground"
-          }
+          "b",
+          "G",
+          "Ground"
+        ],
+        [
+          "f",
+          "GND",
+          "Ground"
         ]
       ]
-    },
-    {
-      "n": 15,
-      "rows": [
+    ],
+    [
+      15,
+      [
         [
-          {
-            "badge": "IO",
-            "cat": "GPIO"
-          },
-          {
-            "label": "GPIO22",
-            "cat": "GPIO"
-          }
+          "b",
+          "IO",
+          "GPIO"
+        ],
+        [
+          "f",
+          "GPIO22",
+          "GPIO"
         ]
       ]
-    },
-    {
-      "n": 16,
-      "rows": [
+    ],
+    [
+      16,
+      [
         [
-          {
-            "badge": "IO",
-            "cat": "GPIO"
-          },
-          {
-            "label": "GPIO23",
-            "cat": "GPIO"
-          }
+          "b",
+          "IO",
+          "GPIO"
+        ],
+        [
+          "f",
+          "GPIO23",
+          "GPIO"
         ]
       ]
-    },
-    {
-      "n": 17,
-      "rows": [
+    ],
+    [
+      17,
+      [
         [
-          {
-            "badge": "P",
-            "cat": "Power"
-          },
-          {
-            "label": "3V3",
-            "cat": "Power"
-          }
+          "b",
+          "P",
+          "Power"
+        ],
+        [
+          "f",
+          "3V3",
+          "Power"
         ]
       ]
-    },
-    {
-      "n": 18,
-      "rows": [
+    ],
+    [
+      18,
+      [
         [
-          {
-            "badge": "IO",
-            "cat": "GPIO"
-          },
-          {
-            "label": "GPIO24",
-            "cat": "GPIO"
-          }
+          "b",
+          "IO",
+          "GPIO"
+        ],
+        [
+          "f",
+          "GPIO24",
+          "GPIO"
         ]
       ]
-    },
-    {
-      "n": 19,
-      "rows": [
+    ],
+    [
+      19,
+      [
         [
-          {
-            "badge": "IO",
-            "cat": "GPIO"
-          },
-          {
-            "label": "GPIO10",
-            "cat": "GPIO"
-          },
-          {
-            "spacer": true
-          },
-          {
-            "spacer": true
-          },
-          {
-            "label": "SPI0_MOSI",
-            "cat": "SPI0"
-          }
+          "b",
+          "IO",
+          "GPIO"
+        ],
+        [
+          "f",
+          "GPIO10",
+          "GPIO"
+        ],
+        [
+          "fs"
+        ],
+        [
+          "fs"
+        ],
+        [
+          "f",
+          "SPI0_MOSI",
+          "SPI0"
         ]
       ]
-    },
-    {
-      "n": 20,
-      "rows": [
+    ],
+    [
+      20,
+      [
         [
-          {
-            "badge": "G",
-            "cat": "Ground"
-          },
-          {
-            "label": "GND",
-            "cat": "Ground"
-          }
+          "b",
+          "G",
+          "Ground"
+        ],
+        [
+          "f",
+          "GND",
+          "Ground"
         ]
       ]
-    },
-    {
-      "n": 21,
-      "rows": [
+    ],
+    [
+      21,
+      [
         [
-          {
-            "badge": "IO",
-            "cat": "GPIO"
-          },
-          {
-            "label": "GPIO09",
-            "cat": "GPIO"
-          },
-          {
-            "spacer": true
-          },
-          {
-            "spacer": true
-          },
-          {
-            "label": "SPI0_MISO",
-            "cat": "SPI0"
-          }
+          "b",
+          "IO",
+          "GPIO"
+        ],
+        [
+          "f",
+          "GPIO09",
+          "GPIO"
+        ],
+        [
+          "fs"
+        ],
+        [
+          "fs"
+        ],
+        [
+          "f",
+          "SPI0_MISO",
+          "SPI0"
         ]
       ]
-    },
-    {
-      "n": 22,
-      "rows": [
+    ],
+    [
+      22,
+      [
         [
-          {
-            "badge": "IO",
-            "cat": "GPIO"
-          },
-          {
-            "label": "GPIO25",
-            "cat": "GPIO"
-          }
+          "b",
+          "IO",
+          "GPIO"
+        ],
+        [
+          "f",
+          "GPIO25",
+          "GPIO"
         ]
       ]
-    },
-    {
-      "n": 23,
-      "rows": [
+    ],
+    [
+      23,
+      [
         [
-          {
-            "badge": "IO",
-            "cat": "GPIO"
-          },
-          {
-            "label": "GPIO11",
-            "cat": "GPIO"
-          },
-          {
-            "spacer": true
-          },
-          {
-            "spacer": true
-          },
-          {
-            "label": "SPI0_SCLK",
-            "cat": "SPI0"
-          }
+          "b",
+          "IO",
+          "GPIO"
+        ],
+        [
+          "f",
+          "GPIO11",
+          "GPIO"
+        ],
+        [
+          "fs"
+        ],
+        [
+          "fs"
+        ],
+        [
+          "f",
+          "SPI0_SCLK",
+          "SPI0"
         ]
       ]
-    },
-    {
-      "n": 24,
-      "rows": [
+    ],
+    [
+      24,
+      [
         [
-          {
-            "badge": "IO",
-            "cat": "GPIO"
-          },
-          {
-            "label": "GPIO08",
-            "cat": "GPIO"
-          },
-          {
-            "spacer": true
-          },
-          {
-            "spacer": true
-          },
-          {
-            "label": "SPI0_CE0",
-            "cat": "SPI0"
-          }
+          "b",
+          "IO",
+          "GPIO"
+        ],
+        [
+          "f",
+          "GPIO08",
+          "GPIO"
+        ],
+        [
+          "fs"
+        ],
+        [
+          "fs"
+        ],
+        [
+          "f",
+          "SPI0_CE0",
+          "SPI0"
         ]
       ]
-    },
-    {
-      "n": 25,
-      "rows": [
+    ],
+    [
+      25,
+      [
         [
-          {
-            "badge": "G",
-            "cat": "Ground"
-          },
-          {
-            "label": "GND",
-            "cat": "Ground"
-          }
+          "b",
+          "G",
+          "Ground"
+        ],
+        [
+          "f",
+          "GND",
+          "Ground"
         ]
       ]
-    },
-    {
-      "n": 26,
-      "rows": [
+    ],
+    [
+      26,
+      [
         [
-          {
-            "badge": "IO",
-            "cat": "GPIO"
-          },
-          {
-            "label": "GPIO07",
-            "cat": "GPIO"
-          },
-          {
-            "spacer": true
-          },
-          {
-            "spacer": true
-          },
-          {
-            "label": "SPI0_CE1",
-            "cat": "SPI0"
-          }
+          "b",
+          "IO",
+          "GPIO"
+        ],
+        [
+          "f",
+          "GPIO07",
+          "GPIO"
+        ],
+        [
+          "fs"
+        ],
+        [
+          "fs"
+        ],
+        [
+          "f",
+          "SPI0_CE1",
+          "SPI0"
         ]
       ]
-    },
-    {
-      "n": 27,
-      "rows": [
+    ],
+    [
+      27,
+      [
         [
-          {
-            "badge": "IO",
-            "cat": "GPIO"
-          },
-          {
-            "label": "GPIO00",
-            "cat": "GPIO"
-          },
-          {
-            "label": "ID_SD",
-            "cat": "I2C"
-          }
+          "b",
+          "IO",
+          "GPIO"
+        ],
+        [
+          "f",
+          "GPIO00",
+          "GPIO"
+        ],
+        [
+          "f",
+          "ID_SD",
+          "I2C"
         ]
       ]
-    },
-    {
-      "n": 28,
-      "rows": [
+    ],
+    [
+      28,
+      [
         [
-          {
-            "badge": "IO",
-            "cat": "GPIO"
-          },
-          {
-            "label": "GPIO01",
-            "cat": "GPIO"
-          },
-          {
-            "label": "ID_SC",
-            "cat": "I2C"
-          }
+          "b",
+          "IO",
+          "GPIO"
+        ],
+        [
+          "f",
+          "GPIO01",
+          "GPIO"
+        ],
+        [
+          "f",
+          "ID_SC",
+          "I2C"
         ]
       ]
-    },
-    {
-      "n": 29,
-      "rows": [
+    ],
+    [
+      29,
+      [
         [
-          {
-            "badge": "IO",
-            "cat": "GPIO"
-          },
-          {
-            "label": "GPIO05",
-            "cat": "GPIO"
-          },
-          {
-            "label": "GPCLK1",
-            "cat": "CLOCK"
-          }
+          "b",
+          "IO",
+          "GPIO"
+        ],
+        [
+          "f",
+          "GPIO05",
+          "GPIO"
+        ],
+        [
+          "f",
+          "GPCLK1",
+          "CLOCK"
         ]
       ]
-    },
-    {
-      "n": 30,
-      "rows": [
+    ],
+    [
+      30,
+      [
         [
-          {
-            "badge": "G",
-            "cat": "Ground"
-          },
-          {
-            "label": "GND",
-            "cat": "Ground"
-          }
+          "b",
+          "G",
+          "Ground"
+        ],
+        [
+          "f",
+          "GND",
+          "Ground"
         ]
       ]
-    },
-    {
-      "n": 31,
-      "rows": [
+    ],
+    [
+      31,
+      [
         [
-          {
-            "badge": "IO",
-            "cat": "GPIO"
-          },
-          {
-            "label": "GPIO06",
-            "cat": "GPIO"
-          },
-          {
-            "label": "GPCLK2",
-            "cat": "CLOCK"
-          }
+          "b",
+          "IO",
+          "GPIO"
+        ],
+        [
+          "f",
+          "GPIO06",
+          "GPIO"
+        ],
+        [
+          "f",
+          "GPCLK2",
+          "CLOCK"
         ]
       ]
-    },
-    {
-      "n": 32,
-      "rows": [
+    ],
+    [
+      32,
+      [
         [
-          {
-            "badge": "IO",
-            "cat": "GPIO"
-          },
-          {
-            "label": "GPIO12",
-            "cat": "GPIO"
-          },
-          {
-            "spacer": true
-          },
-          {
-            "label": "PWM0",
-            "cat": "PWM"
-          }
+          "b",
+          "IO",
+          "GPIO"
+        ],
+        [
+          "f",
+          "GPIO12",
+          "GPIO"
+        ],
+        [
+          "fs"
+        ],
+        [
+          "f",
+          "PWM0",
+          "PWM"
         ]
       ]
-    },
-    {
-      "n": 33,
-      "rows": [
+    ],
+    [
+      33,
+      [
         [
-          {
-            "badge": "IO",
-            "cat": "GPIO"
-          },
-          {
-            "label": "GPIO13",
-            "cat": "GPIO"
-          },
-          {
-            "spacer": true
-          },
-          {
-            "label": "PWM1",
-            "cat": "PWM"
-          }
+          "b",
+          "IO",
+          "GPIO"
+        ],
+        [
+          "f",
+          "GPIO13",
+          "GPIO"
+        ],
+        [
+          "fs"
+        ],
+        [
+          "f",
+          "PWM1",
+          "PWM"
         ]
       ]
-    },
-    {
-      "n": 34,
-      "rows": [
+    ],
+    [
+      34,
+      [
         [
-          {
-            "badge": "G",
-            "cat": "Ground"
-          },
-          {
-            "label": "GND",
-            "cat": "Ground"
-          }
+          "b",
+          "G",
+          "Ground"
+        ],
+        [
+          "f",
+          "GND",
+          "Ground"
         ]
       ]
-    },
-    {
-      "n": 35,
-      "rows": [
+    ],
+    [
+      35,
+      [
         [
-          {
-            "badge": "IO",
-            "cat": "GPIO"
-          },
-          {
-            "label": "GPIO19",
-            "cat": "GPIO"
-          },
-          {
-            "label": "PCM_FS",
-            "cat": "PCM"
-          },
-          {
-            "label": "PWM1",
-            "cat": "PWM"
-          },
-          {
-            "label": "SPI1_MISO",
-            "cat": "SPI1"
-          }
+          "b",
+          "IO",
+          "GPIO"
+        ],
+        [
+          "f",
+          "GPIO19",
+          "GPIO"
+        ],
+        [
+          "f",
+          "PCM_FS",
+          "PCM"
+        ],
+        [
+          "f",
+          "PWM1",
+          "PWM"
+        ],
+        [
+          "f",
+          "SPI1_MISO",
+          "SPI1"
         ]
       ]
-    },
-    {
-      "n": 36,
-      "rows": [
+    ],
+    [
+      36,
+      [
         [
-          {
-            "badge": "IO",
-            "cat": "GPIO"
-          },
-          {
-            "label": "GPIO16",
-            "cat": "GPIO"
-          },
-          {
-            "spacer": true
-          },
-          {
-            "spacer": true
-          },
-          {
-            "label": "SPI1_CE2",
-            "cat": "SPI1"
-          }
+          "b",
+          "IO",
+          "GPIO"
+        ],
+        [
+          "f",
+          "GPIO16",
+          "GPIO"
+        ],
+        [
+          "fs"
+        ],
+        [
+          "fs"
+        ],
+        [
+          "f",
+          "SPI1_CE2",
+          "SPI1"
         ]
       ]
-    },
-    {
-      "n": 37,
-      "rows": [
+    ],
+    [
+      37,
+      [
         [
-          {
-            "badge": "IO",
-            "cat": "GPIO"
-          },
-          {
-            "label": "GPIO26",
-            "cat": "GPIO"
-          }
+          "b",
+          "IO",
+          "GPIO"
+        ],
+        [
+          "f",
+          "GPIO26",
+          "GPIO"
         ]
       ]
-    },
-    {
-      "n": 38,
-      "rows": [
+    ],
+    [
+      38,
+      [
         [
-          {
-            "badge": "IO",
-            "cat": "GPIO"
-          },
-          {
-            "label": "GPIO20",
-            "cat": "GPIO"
-          },
-          {
-            "label": "PCM_DIN",
-            "cat": "PCM"
-          },
-          {
-            "spacer": true
-          },
-          {
-            "label": "SPI1_MOSI",
-            "cat": "SPI1"
-          }
+          "b",
+          "IO",
+          "GPIO"
+        ],
+        [
+          "f",
+          "GPIO20",
+          "GPIO"
+        ],
+        [
+          "f",
+          "PCM_DIN",
+          "PCM"
+        ],
+        [
+          "fs"
+        ],
+        [
+          "f",
+          "SPI1_MOSI",
+          "SPI1"
         ]
       ]
-    },
-    {
-      "n": 39,
-      "rows": [
+    ],
+    [
+      39,
+      [
         [
-          {
-            "badge": "G",
-            "cat": "Ground"
-          },
-          {
-            "label": "GND",
-            "cat": "Ground"
-          }
+          "b",
+          "G",
+          "Ground"
+        ],
+        [
+          "f",
+          "GND",
+          "Ground"
         ]
       ]
-    },
-    {
-      "n": 40,
-      "rows": [
+    ],
+    [
+      40,
+      [
         [
-          {
-            "badge": "IO",
-            "cat": "GPIO"
-          },
-          {
-            "label": "GPIO21",
-            "cat": "GPIO"
-          },
-          {
-            "label": "PCM_DOUT",
-            "cat": "PCM"
-          },
-          {
-            "spacer": true
-          },
-          {
-            "label": "SPI1_SCLK",
-            "cat": "SPI1"
-          }
+          "b",
+          "IO",
+          "GPIO"
+        ],
+        [
+          "f",
+          "GPIO21",
+          "GPIO"
+        ],
+        [
+          "f",
+          "PCM_DOUT",
+          "PCM"
+        ],
+        [
+          "fs"
+        ],
+        [
+          "f",
+          "SPI1_SCLK",
+          "SPI1"
         ]
       ]
-    }
+    ]
   ]
 }

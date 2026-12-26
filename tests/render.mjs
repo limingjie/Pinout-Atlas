@@ -578,7 +578,13 @@ await test("gap scale: one canonical definition (model.js gapKFor), frozen value
   const obj = JSON.parse(fs.readFileSync(
     new URL("../library/analog/opamp/LM358--DIP-8.json", import.meta.url), "utf8"));
   obj.style = { ...(obj.style || {}), chipH: 72 };
-  obj.pins.find(p => p.n === 2).gapSet = { rows: 1, pt: 20 };
+  // Pins are positional in files (format rollout 2026-12-25): pin 2
+  // is the array starting with 2; its gapSet rides in the trailer.
+  const pin2 = obj.pins.find(p => p[0] === 2);
+  const trailer = pin2.length && typeof pin2[pin2.length - 1] === "object" &&
+    !Array.isArray(pin2[pin2.length - 1]) ? pin2[pin2.length - 1] : null;
+  if (trailer) trailer.gapSet = { rows: 1, pt: 20 };
+  else pin2.push({ gapSet: { rows: 1, pt: 20 } });
   const conv = parseJsonV1(JSON.stringify(obj));
   assert.equal(conv.pins.find(p => p.n === 2).gapSet.mm, 20 / gapKFor(72, 2.54),
     "legacy pt gap converts at gapKFor");
@@ -1902,7 +1908,8 @@ await test("bundle: pin numbers — one toggle, placement follows the edge's lea
   // in JSON v1 and in slot 21 alike.
   for (const [legacy, want] of [["circled", "shown"], ["dots", "shown"],
       ["plain", "shown"], ["none", "hidden"]]) {
-    const j = JSON.parse(jsonV1Text(dip)); j.display.pinNums = legacy;
+    const j = JSON.parse(jsonV1Text(dip));
+    j.display = { ...(j.display || {}), pinNums: legacy }; // sparse: display omitted when default
     assert.equal(parseJsonV1(JSON.stringify(j)).pinNums, want, "JSON migrates " + legacy); }
   { const base = (() => { const s = canonicalizeState(structuredClone(byPart("74HC00")));
       s.pinNums = "hidden"; return pack(s); })();

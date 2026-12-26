@@ -2,7 +2,6 @@
   "format": "pinout-atlas",
   "version": 1,
   "meta": {
-    "author": "",
     "source": "https://eu.mouser.com/datasheet/2/308/BC548-1118644.pdf",
     "license": "CC0-1.0",
     "notes": "Family part: the member follows this pinout (1 = Collector, 2 = Base, 3 = Emitter) — the reverse of the 2N3904 order. Verified against onsemi BC546/D (BC547; TO-92 Case 29, Style 17).",
@@ -13,134 +12,76 @@
   "part": "TO-92 NPN CBE",
   "subtitle": "NPN Transistor",
   "pkg": "TO-92-3",
-  "pkgCustom": null,
   "marking": [
     "TO-92 NPN CBE"
   ],
-  "logo": "",
-  "spec": "Members: BC337 / BC546 / BC547 / BC548 / BC549 / BC550\nGeneral-purpose NPN transistors\nBC337 per onsemi — other makers may differ",
-  "view": "full",
-  "ep": false,
-  "display": {
-    "footprint": true,
-    "legend": true,
-    "spec": true,
-    "pinBands": true,
-    "showBadges": true,
-    "pinNums": "shown",
-    "keepRatio": true
-  },
-  "style": {
-    "chipW": 150,
-    "chipH": 50,
-    "leadColor": "Silver",
-    "pkgColor": "Black",
-    "markingColor": "Auto",
-    "silkRot": 90,
-    "fonts": {
-      "title": "Sans",
-      "subtitle": "Sans",
-      "block": "Mono",
-      "spec": "Sans",
-      "silk": "Mono"
-    },
-    "fontSizes": {
-      "title": 100,
-      "subtitle": 42,
-      "block": 36,
-      "spec": 36,
-      "silk": null
-    },
-    "bold": {
-      "title": true,
-      "subtitle": false,
-      "block": true,
-      "spec": true,
-      "silk": false
-    },
-    "italic": {
-      "title": false,
-      "subtitle": false,
-      "block": false,
-      "spec": false,
-      "silk": false
-    },
-    "footPos": "left",
-    "legendPos": "centre",
-    "footW": null,
-    "spacing": {
-      "top": 50,
-      "bottom": 50,
-      "side": 50,
-      "titleGap": 50,
-      "footerGap": 50,
-      "legendSpecGap": 25,
-      "subtitleGap": 20
-    },
-    "chartTheme": 0
-  },
+  "spec": [
+    "Members: BC337 / BC546 / BC547 / BC548 / BC549 / BC550",
+    "General-purpose NPN transistors",
+    "BC337 per onsemi — other makers may differ"
+  ],
   "sets": [
-    {
-      "name": "Base",
-      "bg": "#1b7a43",
-      "fg": "#ffffff"
-    },
-    {
-      "name": "Collector",
-      "bg": "#3949ab",
-      "fg": "#ffffff"
-    },
-    {
-      "name": "Emitter",
-      "bg": "#bf360c",
-      "fg": "#ffffff"
-    }
+    [
+      "Base",
+      "#ffffff",
+      "#1b7a43"
+    ],
+    [
+      "Collector",
+      "#ffffff",
+      "#3949ab"
+    ],
+    [
+      "Emitter",
+      "#ffffff",
+      "#bf360c"
+    ]
   ],
   "pins": [
-    {
-      "n": 1,
-      "rows": [
+    [
+      1,
+      [
         [
-          {
-            "badge": "C",
-            "cat": "Collector"
-          },
-          {
-            "label": "COLLECTOR",
-            "cat": "Collector"
-          }
+          "b",
+          "C",
+          "Collector"
+        ],
+        [
+          "f",
+          "COLLECTOR",
+          "Collector"
         ]
       ]
-    },
-    {
-      "n": 2,
-      "rows": [
+    ],
+    [
+      2,
+      [
         [
-          {
-            "badge": "B",
-            "cat": "Base"
-          },
-          {
-            "label": "BASE",
-            "cat": "Base"
-          }
+          "b",
+          "B",
+          "Base"
+        ],
+        [
+          "f",
+          "BASE",
+          "Base"
         ]
       ]
-    },
-    {
-      "n": 3,
-      "rows": [
+    ],
+    [
+      3,
+      [
         [
-          {
-            "badge": "E",
-            "cat": "Emitter"
-          },
-          {
-            "label": "EMITTER",
-            "cat": "Emitter"
-          }
+          "b",
+          "E",
+          "Emitter"
+        ],
+        [
+          "f",
+          "EMITTER",
+          "Emitter"
         ]
       ]
-    }
+    ]
   ]
 }

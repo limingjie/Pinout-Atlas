@@ -2,7 +2,6 @@
   "format": "pinout-atlas",
   "version": 1,
   "meta": {
-    "author": "",
     "source": "https://docs.rs-online.com/337d/0900766b813859d2.pdf",
     "license": "CC0-1.0",
     "notes": "Family part: every member shares this pinout (1 = Base, 2 = Collector, 3 = Emitter; the tab is the Collector). Verified against onsemi TIP41A/D (TIP42C) and TIP120/D (TIP127) (TO-220AB Case 221A, Style 1). TIP127 is a Darlington; TIP42C is a single transistor. MJE2955T added 2026-12-25: onsemi MJE2955T/D Rev. 12 (Case 221A Style 1) — the same datasheet covers MJE3055T as its complementary NPN pair.",
@@ -13,134 +12,77 @@
   "part": "TO-220 PNP BCE",
   "subtitle": "PNP Transistor",
   "pkg": "TO-220-3",
-  "pkgCustom": null,
   "marking": [
     "TO-220 PNP BCE"
   ],
-  "logo": "",
-  "spec": "Members: BD244C / MJE2955T / TIP32C / TIP42C / TIP125 / TIP126 / TIP127\nPNP power transistors\nTab = Collector\nTIP125 / TIP126 / TIP127 are Darlington transistors",
-  "view": "full",
-  "ep": false,
-  "display": {
-    "footprint": true,
-    "legend": true,
-    "spec": true,
-    "pinBands": true,
-    "showBadges": true,
-    "pinNums": "shown",
-    "keepRatio": true
-  },
-  "style": {
-    "chipW": 150,
-    "chipH": 50,
-    "leadColor": "Silver",
-    "pkgColor": "Black",
-    "markingColor": "Auto",
-    "silkRot": 90,
-    "fonts": {
-      "title": "Sans",
-      "subtitle": "Sans",
-      "block": "Mono",
-      "spec": "Sans",
-      "silk": "Mono"
-    },
-    "fontSizes": {
-      "title": 100,
-      "subtitle": 42,
-      "block": 36,
-      "spec": 36,
-      "silk": null
-    },
-    "bold": {
-      "title": true,
-      "subtitle": false,
-      "block": true,
-      "spec": true,
-      "silk": false
-    },
-    "italic": {
-      "title": false,
-      "subtitle": false,
-      "block": false,
-      "spec": false,
-      "silk": false
-    },
-    "footPos": "left",
-    "legendPos": "centre",
-    "footW": null,
-    "spacing": {
-      "top": 50,
-      "bottom": 50,
-      "side": 50,
-      "titleGap": 50,
-      "footerGap": 50,
-      "legendSpecGap": 25,
-      "subtitleGap": 20
-    },
-    "chartTheme": 0
-  },
+  "spec": [
+    "Members: BD244C / MJE2955T / TIP32C / TIP42C / TIP125 / TIP126 / TIP127",
+    "PNP power transistors",
+    "Tab = Collector",
+    "TIP125 / TIP126 / TIP127 are Darlington transistors"
+  ],
   "sets": [
-    {
-      "name": "Base",
-      "bg": "#1b7a43",
-      "fg": "#ffffff"
-    },
-    {
-      "name": "Collector",
-      "bg": "#3949ab",
-      "fg": "#ffffff"
-    },
-    {
-      "name": "Emitter",
-      "bg": "#bf360c",
-      "fg": "#ffffff"
-    }
+    [
+      "Base",
+      "#ffffff",
+      "#1b7a43"
+    ],
+    [
+      "Collector",
+      "#ffffff",
+      "#3949ab"
+    ],
+    [
+      "Emitter",
+      "#ffffff",
+      "#bf360c"
+    ]
   ],
   "pins": [
-    {
-      "n": 1,
-      "rows": [
+    [
+      1,
+      [
         [
-          {
-            "badge": "B",
-            "cat": "Base"
-          },
-          {
-            "label": "BASE",
-            "cat": "Base"
-          }
+          "b",
+          "B",
+          "Base"
+        ],
+        [
+          "f",
+          "BASE",
+          "Base"
         ]
       ]
-    },
-    {
-      "n": 2,
-      "rows": [
+    ],
+    [
+      2,
+      [
         [
-          {
-            "badge": "C",
-            "cat": "Collector"
-          },
-          {
-            "label": "COLLECTOR",
-            "cat": "Collector"
-          }
+          "b",
+          "C",
+          "Collector"
+        ],
+        [
+          "f",
+          "COLLECTOR",
+          "Collector"
         ]
       ]
-    },
-    {
-      "n": 3,
-      "rows": [
+    ],
+    [
+      3,
+      [
         [
-          {
-            "badge": "E",
-            "cat": "Emitter"
-          },
-          {
-            "label": "EMITTER",
-            "cat": "Emitter"
-          }
+          "b",
+          "E",
+          "Emitter"
+        ],
+        [
+          "f",
+          "EMITTER",
+          "Emitter"
         ]
       ]
-    }
+    ]
   ]
 }
