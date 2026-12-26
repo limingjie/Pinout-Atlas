@@ -2288,8 +2288,8 @@ export function renderSVG(state, opts = {}) {
             : ORIENT.k === 3
             ? `M ${pkgX+pkgW} ${pkgBot} H ${pkgX} V ${cym+nr} A ${nr} ${nr} 0 0 0 ${pkgX} ${cym-nr} V ${pkgTop} H ${pkgX+pkgW} Z`
             : `M ${pkgX} ${pkgTop} H ${W/2-nr} A ${nr} ${nr} 0 0 0 ${W/2+nr} ${pkgTop} H ${pkgX+pkgW} V ${pkgBot} H ${pkgX} Z`;
-          return `<path d="${d}" fill="${THEME.body || pkgFill(state)}"${state.style?.pkgColor === "#f5f5f5" && !THEME.body ? ` stroke="${THEME.muted}" stroke-width="2.5"` : ""}/>`; })()
-      : `<rect x="${pkgX}" y="${pkgTop}" width="${pkgW}" height="${pkgBot-pkgTop}" fill="${THEME.body || pkgFill(state)}"${state.style?.pkgColor === "#f5f5f5" && !THEME.body ? ` stroke="${THEME.muted}" stroke-width="2.5"` : ""}/>`;
+          return `<path d="${d}" fill="${THEME.body || pkgFill(state)}"/>`; })()
+      : `<rect x="${pkgX}" y="${pkgTop}" width="${pkgW}" height="${pkgBot-pkgTop}" fill="${THEME.body || pkgFill(state)}"/>`;
   const pin1Dot = (() => {
     // One dot rule for every package (pin1DotDiaMm above): the
     // historic fixed r14 at a fixed 34 px inset is gone; DIPs gain
@@ -2390,7 +2390,7 @@ export function renderSVG(state, opts = {}) {
     // fit mode (Fit = height-driven here, see imageEl); marking
     // centres on the area.
     const areaH = imgAreaH, areaCy = pkgTop + areaH / 2;
-    const areaRect = `<rect x="${pkgX}" y="${pkgTop}" width="${pkgW}" height="${areaH}" fill="${THEME.body || imgFill(state)}"${state.style?.pkgColor === "#f5f5f5" && !THEME.body ? ` stroke="${THEME.muted}" stroke-width="2.5"` : ""}/>`;
+    const areaRect = `<rect x="${pkgX}" y="${pkgTop}" width="${pkgW}" height="${areaH}" fill="${THEME.body || imgFill(state)}"/>`;
     const _silkAreaPl = solveSilkPlacement(_silk, "area",
       { cx: W / 2, cy: areaCy });
     const silkArea = img?.marking === "hidden" ? "" :

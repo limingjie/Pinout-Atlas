@@ -3636,6 +3636,76 @@ await test("side capability: one model, per-family matrix (2026-12-24)", () => {
   agree(cdip);
 });
 
+await test("Bug Bundle 2: B12 one-sided packages show exactly their pinned sides; B11 white body has no border", () => {
+  const capOf = s => sideCapability(pkgOf(s), s);
+  // B12 (Mingjie 2026-12-26 14:59, with the TO-92 NMOS
+  // screenshot): TO-92-3 defines all three pins on ONE sequence
+  // side, yet the sides control lit L and R and read "Left +
+  // Right" — the class default pair, not the package. The
+  // capability model and the effective selection now consult
+  // the package DEFINITION: a two-side pair side the definition
+  // gives no pins is "off" and unselected in effect.
+  const nmos = canonicalizeState(structuredClone(byPart("TO-92 NMOS DGS")));
+  assert.deepEqual(capOf(nmos), { kind: "two", pick: null,
+    cap: { top: "off", left: "locked", right: "off", bottom: "off" } },
+    "TO-92 at its default step: Left locked on, the unpinned pair side Right is off");
+  assert.deepEqual([...selSidesOf(nmos, pkgOf(nmos))], ["left"],
+    "TO-92: the effective selection is the one pinned side (the readout's set)");
+  for (const step of [0, 2, 3]) {
+    const s = structuredClone(nmos); s.orient = step;
+    const cm = capOf(s), eff = selSidesOf(s, pkgOf(s));
+    const locked = SIDE_KEYS.filter(k => cm.cap[k] === "locked");
+    assert.equal(locked.length, 1, `TO-92 at step ${step}: exactly one locked side`);
+    assert.deepEqual([...eff], locked, `TO-92 at step ${step}: selection = the pinned side, turned`);
+    for (const k of SIDE_KEYS)
+      if (cm.cap[k] === "off") assert(!eff.has(k), `TO-92 at step ${step}: off side ${k} unselected`);
+  }
+  // The whole one-sided class is the TO family (17 catalogue
+  // packages, pins on sequence A only): each shows one side.
+  for (const part of ["TO-92 NPN EBC", "TL431"]) {
+    const s = canonicalizeState(structuredClone(byPart(part)));
+    const cm = capOf(s), eff = selSidesOf(s, pkgOf(s));
+    assert.equal(SIDE_KEYS.filter(k => cm.cap[k] === "locked").length, 1,
+      `${part}: exactly one locked side`);
+    assert.equal(eff.size, 1, `${part}: effective selection is one side`);
+  }
+  // Two-sided classes are unchanged: a DIP's pair stays locked.
+  const dip = canonicalizeState(structuredClone(byPart("74HC00")));
+  assert.deepEqual([...selSidesOf(dip, pkgOf(dip))].sort(), ["left", "right"],
+    "DIP-14: both pair sides stay selected in effect");
+  // Custom parts are exempt (their assignment is the user's):
+  // an emptied side stays selectable — its Pins-editor drop
+  // zone depends on the selection surviving.
+  const cone = canonicalizeState({ part: "CONE", pkg: "Custom",
+    pkgCustom: { pins: 3, bodyW: 5.2, bodyL: 4.5, span: 19.3, pitch: 1.27,
+      lead: 0.4, type: "TO", sidePins: [[1, 2, 3], []] },
+    pins: [1, 2, 3].map(n => ({ n, rows: [[{ label: "P" + n, cat: "GPIO" }]] })),
+    sets: [] });
+  assert.equal(capOf(cone).cap.right, "free",
+    "Custom one-sided: the empty side stays a free, selectable side");
+  assert.deepEqual([...selSidesOf(cone, pkgOf(cone))].sort(), ["left", "right"],
+    "Custom one-sided: the empty side stays in the effective selection");
+  // B11 (Mingjie 2026-12-26 14:59): a White body has NO border.
+  // The renderer stroked the body rect/path (and the image
+  // area rect) exactly when pkgColor was the White preset;
+  // that special case is gone — a white body paints like any
+  // other colour, fill only.
+  const bodyEls = svg => [...svg.matchAll(/<(?:rect|path)[^>]*fill="#f5f5f5"[^>]*>/g)]
+    .map(m => m[0]);
+  const lm = canonicalizeState(structuredClone(byPart("LM358")));
+  lm.style = { ...(lm.style || {}), pkgColor: "#f5f5f5" };
+  const els = bodyEls(renderSVG(lm));
+  assert(els.length >= 1, "white LM358: the body element renders with the White fill");
+  for (const el of els)
+    assert(!el.includes("stroke"), `white body carries no stroke: ${el.slice(0, 80)}`);
+  const pico = canonicalizeState(structuredClone(byPart("Raspberry Pi Pico")));
+  pico.style = { ...(pico.style || {}), pkgColor: "#f5f5f5" };
+  const pEls = bodyEls(renderSVG(pico));
+  assert(pEls.length >= 1, "white Pico: the image area rect renders with the White fill");
+  for (const el of pEls)
+    assert(!el.includes("stroke"), `white image area carries no stroke: ${el.slice(0, 80)}`);
+});
+
 await test("side toggles: the click path refuses off/locked, and disabled reads disabled (2026-12-24)", () => {
   // Mingjie 09:32: "Sides-control capability fix - I can still
   // click T and B for a DIP." Verification on the shipped tree:

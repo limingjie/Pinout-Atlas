@@ -155,6 +155,28 @@ export function defaultSidesOf(pkg, state) {
     return [...SIDE_KEYS];
   return ["left", "right"];
 }
+// The package DEFINITION's band assignment, part frame: which
+// sides the package itself gives pins to, independent of the
+// part loaded on it (Bug Bundle 2, B12). Sequence packages
+// answer from their ABCD sequences (A = left, B = bottom,
+// C = right, D = top — the stored-frame mapping data.js's
+// shim documents); every other package answers from
+// physicalBands over its full pin count. Entries count as
+// written — a sequence's pin 0 entry still marks its side as
+// one the definition places a pin on.
+export function definitionBands(pkg) {
+  if (pkg?.sidesABCD) {
+    const pins = seq => (seq || []).filter(e =>
+      typeof e === "number" || (e && typeof e === "object" && "pin" in e));
+    return { top: pins(pkg.sidesABCD.D), left: pins(pkg.sidesABCD.A),
+             right: pins(pkg.sidesABCD.C), bottom: pins(pkg.sidesABCD.B) };
+  }
+  if (pkg?.pins) {
+    const all = Array.from({ length: pkg.pins }, (_, i) => ({ n: i + 1 }));
+    return physicalBands(pkg, all);
+  }
+  return { top: [], left: [], right: [], bottom: [] };
+}
 export function selSidesOf(state, pkg) {
   const o = orientOf(pkg, state);
   const s = new Set(Array.isArray(state?.sides)
@@ -196,6 +218,25 @@ export function selSidesOf(state, pkg) {
       const chart = o.k ? rotateSides(physicalBands(pkg, numbered), o.k)
         : physicalBands(pkg, numbered);
       for (const k of SIDE_KEYS) if (chart[k].length) sel.add(k);
+      // The union's mirror (Bug Bundle 2, B12): a two-side
+      // package's pair side that carries no pins — neither the
+      // loaded part's nor the package definition's — is not
+      // selected in effect either. The class default { left,
+      // right } alone lit BOTH toggles and read "Left + Right"
+      // for the one-sided TO family, whose definition pins a
+      // single side. Quad packages keep stored free-side
+      // selections, a 1-row header keeps its pick, and Custom
+      // parts keep theirs (their assignment is the user's, and
+      // an emptied side's editor drop zone depends on its
+      // selection). The stored field is untouched — this is
+      // the effective selection only, like the union above.
+      if (!(pkg.sides === 4) && pkg.header?.rows !== 1 &&
+          state?.pkg !== "Custom") {
+        const def = o.k ? rotateSides(definitionBands(pkg), o.k)
+                        : definitionBands(pkg);
+        for (const k of SIDE_KEYS)
+          if (!chart[k].length && !def[k].length) sel.delete(k);
+      }
     }
   }
   return sel;
@@ -219,6 +260,15 @@ export function partSelOf(state, pkg, numbered) {
   if (pkg && !pkg.img && numbered?.length) {
     const phys = physicalBands(pkg, numbered);
     for (const k of SIDE_KEYS) if (phys[k].length) sel.add(k);
+    // B12 mirror of selSidesOf's removal, in the part frame
+    // (see there): a two-side package's side that neither the
+    // part nor the definition pins is not selected in effect.
+    if (!(pkg.sides === 4) && pkg.header?.rows !== 1 &&
+        state?.pkg !== "Custom") {
+      const def = definitionBands(pkg);
+      for (const k of SIDE_KEYS)
+        if (!phys[k].length && !def[k].length) sel.delete(k);
+    }
   }
   return sel;
 }
@@ -263,9 +313,21 @@ export function sideCapability(pkg, state) {
     return { kind: "quad", pick: null, cap };
   }
   const pair = o.k % 2 ? ["top", "bottom"] : ["left", "right"];
+  // Bug Bundle 2, B12: a pair side the package DEFINITION gives
+  // no pins is not a side of this package at all — the TO
+  // family defines its pins on ONE side, so its other pair
+  // side is "off", never a selectable "free" the control can
+  // light. A pair side the definition DOES pin but the loaded
+  // part leaves unused stays "free" (a capable side, exactly
+  // as before). Custom parts are exempt: their assignment is
+  // the user's, and an emptied side stays selectable there.
+  const def = o.k ? rotateSides(definitionBands(pkg), o.k)
+                  : definitionBands(pkg);
+  const userDefined = state?.pkg === "Custom";
   const cap = {};
   for (const k of SIDE_KEYS)
-    cap[k] = !pair.includes(k) ? "off" : has(k) ? "locked" : "free";
+    cap[k] = !pair.includes(k) ? "off" : has(k) ? "locked"
+      : def[k].length || userDefined ? "free" : "off";
   return { kind: "two", pick: null, cap };
 }
 export const isLRSelection = sel =>
