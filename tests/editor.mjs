@@ -2232,11 +2232,11 @@ await test("bundle: pins header icons — sort toggle (123 / Sides) + Remap/EP i
     assert.deepEqual(seq(st), before,
       "non-mutation: the band order survives the merge+sort");
   }
-  // rightOrder applies only in Sides order: the flip lives in the grouped
-  // branch of displayGroups; the Number branch never consults it.
+  // Fixed directions (2026-12-25): displayGroups never flips a
+  // group; the Number branch merges the unflipped groups.
   assert(app.includes("function displayGroups()") &&
-    app.includes('return pinGroups().map(g => !sideDisplayFlipped(g.pins, g.key)'),
-    "right-side flip is L/R-only");
+    app.includes("return pinGroups();"),
+    "displayGroups returns the groups unflipped (fixed directions, 2026-12-25)");
   // Grips: pin rows and gap cards arm only for L/R rows outside
   // Number mode; the trailing gap renders its inert grip when sorted.
   assert(app.includes('(item.key === "L" || item.key === "R") && !pinSortSorted()'),

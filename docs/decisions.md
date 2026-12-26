@@ -3669,3 +3669,56 @@ js/render.js; no data or catalogue change.
 - Named remainder (audit-grade reason): imagePlacement/imageDims stay in render.js. They are already a single shared source (every image paint reads the one helper; solveInkExtent receives it by injection), so no consumer duplicates the arithmetic. Moving the definition into model.js would need model.js to import svgViewBoxSize from format.js, and format.js already imports model.js — the dependency direction forbids it. themeDecor, footprintPhoto and the glyph painters (chip/badge/commentChip, drawPin, drawBandTB) only emit from solved anchors and solver metrics.
 - Test re-pin (one, justified): tests/editor.mjs's IMG bundle assertion pinned the literal source line "let pkgW = isImg ? ..." in render.js; that computation now lives in solveBodyBase in model.js, so the pin reads model.js for the moved formula and render.js for the solveBodyBase call. No behavioural assertion changed.
 - Verification: golden sweep vs the ed8519b baseline — 2,880 renders (200 parts x orientation steps x views + package previews), 0 diffs, 0 errors; the Micro-B definitive case and the WROOM Pin 0 rule keep passing by name in the suite. Suite 191/0 on the staged tree (stamp regenerated). Playwright on the real page served from the shipped tree: the 7 original cases + Micro-B chart/editor sequences, WROOM steps, Uno directions, TO-252-5 footprint, QFN leadless — all pass, zero page errors.
+
+## Pins editor refactor — fixed directions, gapless by-number default, bands listed verbatim (2026-12-25)
+
+Mingjie's spec (23:45) and band-model ruling (23:47), landing
+with the item-7 verbatim listing above:
+
+- ONE managed band model: the solver's band output
+  (chartBands, reading the physical sequences + orientation +
+  the sideOrder/sideOrder4 overrides) is the only place band
+  membership and order live. The Pins editor is a view and
+  editor OF that model: pinGroups() passes the bands through
+  (editorBands in render.js is a direct alias of chartBands,
+  no repartitioning), groups are re-derived from the internal
+  state on every buildPins, and drag commits write through
+  the same state fields the solver reads (sideOrder /
+  sideOrder4 / state.pins / gap fields). A reorder in the
+  editor re-renders the chart from the same model; a chart-
+  side change (rotation, package switch, JSON/share load) is
+  what the editor lists on its next build. The editor keeps
+  NO band state of its own; its only extra listings are
+  projections of the same model — the deselected-side "off"
+  groups (membership from physicalBands for a side the chart
+  empties) and empty-side drop zones (no pins).
+- Fixed directions: the per-side reorder is CANCELLED.
+  state.sideDir is no longer read by the editor (it survives
+  as legacy data in the format/codec only); there is no
+  display flip anywhere — Left/Right groups always read
+  top -> bottom, Top/Bottom left -> right, the header shows
+  a static direction arrow and the listed range, and groups
+  are ordered LEFT, BOTTOM, RIGHT, TOP. Drag commits read
+  the DOM in chart order directly (no un-flip translation).
+- Listing mode by the part: a part with no gaps anywhere
+  (no built-in package gaps, no pin gap totals, no trailing
+  gaps) opens the Pins section as ONE by-number list
+  automatically; a part with gaps lists by sides. The header
+  toggle remains a viewer preference for gapped parts.
+- Gap cards come from the solved band attachment (item 7),
+  with the frame slack decomposed out: a turned band's first
+  entry folds the source side's trailing term and the frame
+  slack (pair-field / image-area alignment) into one total;
+  only the trailing term is sequence data and becomes a
+  card. A one-pin band's turned trail is that pin's own
+  leading gap come full circle and lists in front of its
+  pin (SOT-23's [Gap, 3]); multi-pin bands carry the trail
+  at the tail (Micro-B's end space after pin 5).
+- Definitive case #2 verified in the real page at all four
+  steps: SOT-23 NPN BEC — step 0 Bottom [1, Gap, 2] / Top
+  [Gap, 3]; step 2 Top [2, Gap, 1] / Bottom [Gap, 3]; the
+  gap never leaves the space between pins 1 and 2, and the
+  chart keeps pin 3 centred opposite it. Micro-B keeps its
+  end-space readings at all four steps from the same
+  mechanism. NO special USB-only code exists: the listing is
+  the solver's bands verbatim for every part.

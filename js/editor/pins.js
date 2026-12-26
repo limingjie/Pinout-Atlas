@@ -379,16 +379,28 @@ function pinGroups() {
   // rows for a 6-pin part). Pin 0 is consumed here but never
   // grouped: it is the special EP element, listed on top of
   // the groups by displayPins, never inside a side group.
-  const once = pins => {
+  const once = (pins, seqSink) => {
     const out = [];
     for (const p of pins || []) {
       if (!p) continue;
       const sp = statePinOf(p);
       if (seen.has(sp.n)) continue;
       seen.add(sp.n);
-      if (sp.n !== 0) out.push(sp);
+      if (sp.n !== 0) { out.push(sp); if (seqSink) seqSink.push(p); }
     }
     return out;
+  };
+  // A group also carries its SOLVED SEQUENCE (item 7,
+  // 2026-12-25): the band entries once() kept, in band order,
+  // turned clones included, plus the band's solved trailing
+  // term (.trail, set by the turn on reversed bands). The row
+  // builder lists THIS sequence verbatim — gap cards ride the
+  // attachment the solver produced — instead of re-deriving
+  // gap placement from the state pins.
+  const mkGroup = (name, key, band) => {
+    const seq = [];
+    const pins = once(band, seq);
+    return { name, key, pins, seq, trail: band?.trail || null };
   };
   const withExtra = groups => {
     const extra = numbered.filter(p => !seen.has(p.n));
@@ -431,15 +443,18 @@ function pinGroups() {
     const physChart = pkg?.img
       ? rotateSides(physicalBands(pkg, numbered), orientOf(pkg, state).k)
       : null;
-    const groups = sortGroupsFixed([{ name: "Top", key: "T", pins: once(bands.top) },
-                    { name: "Left", key: "L", pins: once(bands.left) },
-                    { name: "Right", key: "R", pins: once(bands.right) },
-                    { name: "Bottom", key: "B", pins: once(bands.bottom) }]
+    const groups = sortGroupsFixed([mkGroup("Top", "T", bands.top),
+                    mkGroup("Left", "L", bands.left),
+                    mkGroup("Right", "R", bands.right),
+                    mkGroup("Bottom", "B", bands.bottom)]
       .map(g => {
         const side = SIDE_KEYS.find(k => keyOf[k] === g.key);
         if (!g.pins.length && physChart && physChart[side].length &&
-            !sel.has(side))
-          return { ...g, pins: once(physChart[side]), off: true };
+            !sel.has(side)) {
+          const seq = [];
+          const pins = once(physChart[side], seq);
+          return { ...g, pins, seq, trail: null, off: true };
+        }
         return g;
       })
       .filter(g => g.pins.length || (assignmentEditable() &&
@@ -448,8 +463,8 @@ function pinGroups() {
   }
   const sides = editorSides(state);
   if (!sides) return [{ name: null, key: "X", pins: numbered }];
-  const groups = sortGroupsFixed([{ name: "Left", key: "L", pins: once(sides.left) },
-                  { name: "Right", key: "R", pins: once(sides.right) }]);
+  const groups = sortGroupsFixed([mkGroup("Left", "L", sides.left),
+                  mkGroup("Right", "R", sides.right)]);
   return withExtra(groups);
 }
 function displayPins() {
@@ -460,50 +475,43 @@ function displayPins() {
   return [...state.pins.filter(p => p.n === 0 && !grouped.includes(p)),
           ...grouped];
 }
-// Per-side editor direction (2026-12-24 side-order bundle,
-// Mingjie's rule): EVERY side group's list reads ASCENDING by
-// default; the user can flip any one side to descending with the
-// arrow toggle on its group header. The picks live in
-// state.sideDir ({ side: "desc" } — flipped sides only),
-// persisted per part in JSON + codec slot 26 — deliberately NOT
-// slot 16 sideOrder, which is the chart side order written by
-// row drags and read by the renderer. This replaces the retired
-// rightOrder control (2026-12-23 Item A: a Natural/Reverse
-// segment on the Right header, with package-derived defaults);
-// legacy picks and links migrate in format.js/codec.js, and the
-// trend formula below is the same one the old control used, so a
-// migrated state shows the identical list. pinGroups() above
-// stays in CHART order and remains the internal model for
-// gaps/drag commits; displayGroups() is the one place a side's
-// list is flipped for display: the chart pins are flipped
-// exactly when their numeric trend disagrees with the desired
-// reading direction, so a monotonic side reads ascending (or
-// descending, when flipped) and a user-dragged (non-monotonic)
-// chart order is shown either as-is or flipped whole.
-// Re-sorting the view never rewrites state.pins, state.sideOrder
-// or the chart — sideDir never reaches the renderer.
-const SIDE_OF_KEY = { T: "top", L: "left", R: "right", B: "bottom" };
-const sideFlipped = key => state.sideDir?.[SIDE_OF_KEY[key]] === "desc";
-function sideDisplayFlipped(chartPins, key) {
-  if (!SIDE_OF_KEY[key] || !chartPins || chartPins.length < 2) return false;
-  const ascTrend = chartPins[0].n < chartPins[chartPins.length - 1].n;
-  return ascTrend === sideFlipped(key);
-}
-// Pin list order (2026-12-23, Mingjie's 2-mode ruling): ONE toggle
-// button in the Pins header switches between TWO orders. "lr"
-// (default) is the grouped band view exactly as drawn today — each
-// side's band sequence read top to down (a quad part's Left reads
-// 22–28 then 1–7; a DIP's right side stays mirrored), with the
-// per-side direction picks (state.sideDir) applying in this mode only.
-// "number" is ONE ungrouped list, pins ascending 1→N top to down.
-// The mode is a viewer preference (localStorage pinSort, the same
-// pattern as openSection / panelW): never part of the part's state,
-// the JSON or a share link, and the chart never changes. In Number
-// mode every grip renders inert — a sort is not a sequence, so
-// dragging cannot rewrite the band order from the numeric view.
+// Fixed reading directions (Mingjie 2026-12-25 23:45,
+// CANCELLING the per-side reorder of 2026-12-24): every side
+// group lists its band verbatim in the chart's reading
+// direction — Left and Right groups read TOP -> BOTTOM, Top
+// and Bottom groups read LEFT -> RIGHT. There are no
+// per-side direction picks (the sideDir field is no longer
+// read here; it survives only as legacy data in the format), no
+// display flip anywhere in the listing, and the drag
+// commits read the DOM in chart order directly. pinGroups()
+// returns the solver's bands in chart order and remains
+// the internal model for gaps/drag commits; displayGroups()
+// passes the groups through unflipped.
+// Pin list order (2026-12-23 2-mode ruling, revised
+// 2026-12-25 23:45): TWO listing modes. "sides" is the
+// grouped band view (L, B, R, T group order). "number" is
+// ONE ungrouped list, pins ascending 1->N top to down. The
+// mode is chosen BY THE PART: a part with no gaps anywhere
+// — no built-in package gaps, no pin gap totals, no
+// trailing gaps — lists by number AUTOMATICALLY (the
+// by-number view is its default, not a manual toggle); a
+// part with gaps lists by sides. The header toggle remains
+// a viewer preference (localStorage pinSort) for gapped
+// parts. The mode never enters the part's state, the JSON
+// or a share link, and the chart never changes. In Number
+// mode every grip renders inert — a sort is not a sequence,
+// so dragging cannot rewrite the band order from the
+// numeric view.
 let pinSort = "lr";
 if (storeGet("pinSort") === "number") pinSort = "number";
-const pinSortSorted = () => pinSort === "number";
+const partGapless = () => {
+  const pkg = pkgOf(state);
+  if (pkg?.pkgGap && Object.values(pkg.pkgGap).some(v => v)) return false;
+  if (state.gapEnd?.some(g => g && (g.rows || g.mm))) return false;
+  return state.pins.every(p => {
+    const g = gapMM(pkg, p); return !g.rows && !g.mm; });
+};
+const pinSortSorted = () => partGapless() || pinSort === "number";
 // Side-group folding (2026-12-24, Mingjie: "Make each side
 // expandable"): every named side group collapses from a chevron
 // on its header; the header stays put with its controls live
@@ -535,8 +543,7 @@ function displayGroups() {
     const all = pinGroups().flatMap(g => g.pins);
     return [{ name: null, key: "N", pins: all.sort((a, b) => a.n - b.n) }];
   }
-  return pinGroups().map(g => !sideDisplayFlipped(g.pins, g.key)
-    ? g : { ...g, pins: [...g.pins].reverse() });
+  return pinGroups();
 }
 // Row drag: EVERY grouped pin row on EVERY package type carries
 // the grip and drags within its own side group — the same
@@ -788,9 +795,7 @@ function commitBandDrag(wrap) {
   // the gap that should have stayed would silently vanish.
   const captured = {};
   for (const key of ["T", "L", "R", "B"]) {
-    let items = itemsOf(key);
-    if (sideDisplayFlipped(groups.find(g => g.key === key)?.pins, key))
-      items = [...items].reverse();
+    const items = itemsOf(key);
     captured[key] = { items, settings: captureSettings(items) };
   }
   const seqs = {};
@@ -846,18 +851,13 @@ function commitRowDrag(wrap) {
       ? (c.dataset.gapTrail ? { gapTrail: c.dataset.gapTrail }
          : { gapFor: +c.dataset.gapFor, gapIdx: +(c.dataset.gapIdx || 0) })
       : { n: +c.dataset.n });
-  let L = itemsOf("L"), R = itemsOf("R");
+  const L = itemsOf("L"), R = itemsOf("R");
   if (!L.length && !R.length) return;
-  // The DOM is in DISPLAY order (displayGroups): when a side's
-  // list is flipped for display, the drop positions were measured
-  // in displayed order, so flip that side's item sequence back to
-  // chart order before the chart-order commit below runs — one
-  // translation at the boundary, the rest of the commit (gaps,
-  // sideOrder, state.pins split) is unchanged and unified.
-  if (sideDisplayFlipped(pinGroups().find(g => g.key === "L")?.pins, "L"))
-    L = [...L].reverse();
-  if (sideDisplayFlipped(pinGroups().find(g => g.key === "R")?.pins, "R"))
-    R = [...R].reverse();
+  // The DOM lists the bands in chart order under the fixed
+  // reading directions, so the commit below reads the item
+  // sequences exactly as listed — no display translation at
+  // this boundary (the per-side display flip is cancelled,
+  // 2026-12-25 23:45).
   const byN = n => state.pins.find(p => p.n === n);
   // Gaps first, as SEQUENCES (gapSeqOf): each gap card transports
   // its USER part — entry 0 carries (its share of the total minus
@@ -1323,14 +1323,11 @@ export function buildPins() {
   const pin0Grouped = pinGroups().some(g => g.pins.some(p => p.n === 0));
   for (const pin of state.pins.filter(p => p.n === 0 && !pin0Grouped))
     orderedItems.push({ pin, key: "0" });
-  // Per group, items are built in CHART order first (one gap item
-  // per gap-sequence entry, directly before its pin; the trailing
-  // gap last), then a group's item sequence is flipped whole when
-  // its display is flipped (sideDisplayFlipped) — gap cards travel
-  // with their pins (a gap stays adjacent to its pin, on the chart
-  // side of it in displayed sequence) and the trailing gap lands at
-  // the displayed start of a flipped group, which is its chart
-  // end. One unified row/gap path for both orders.
+  // Per group, items are built in CHART order (one gap item
+  // per gap-sequence entry, directly before its pin; the
+  // trailing gap last) and listed exactly so — the fixed
+  // reading directions (2026-12-25 23:45) mean the listed
+  // order IS the chart order; nothing is flipped for display.
   // Number order (pinSort): the groups merge into ONE list sorted
   // ascending by pin number — no side headers; per-side trailing
   // gaps trail the merged list (Left's, then Right's), still
@@ -1340,53 +1337,103 @@ export function buildPins() {
          pins: pinGroups().flatMap(g => g.pins).sort((a, b) => a.n - b.n) }]
     : pinGroups();
   const offKeys = new Set(viewGroups.filter(g => g.off).map(g => g.key));
-  // The head pin of a group's physical side: its leading gap is
-  // that side's HEAD END SPACE (the space at the sequence's head,
-  // adjacent to the pin's outer side — USB Micro-B pin 5's
-  // 2.23 mm, 2026-12-25). When a turn carries that pin to the
-  // group's LAST position, the space sits at the group's tail
-  // end, so its cards render AFTER the pin, not before it —
-  // before it they would read as an interior gap between it and
-  // its neighbour, and pins 4/5 are adjacent. When the pin leads
-  // the group the cards stay before it ([Gap, 5, 4, 3, 2, 1]);
-  // the whole-item flip below preserves the adjacency either
-  // way. Interior gaps are untouched: they always render before
-  // the pin that follows them in the group.
-  const physBands = physicalBands(pkgOf(state),
+  // A turned band's FIRST entry carries, folded into its
+  // gapSet total, the source side's trailing term PLUS the
+  // frame slack (the pair-field / image-area alignment space
+  // the mirror centres the band in). The slack is frame
+  // geometry, not sequence data — it is never a gap card.
+  // trailInOf recovers the real part: the source side's
+  // trailing term (state.gapEnd for a physical Left/Right
+  // source, none for Top/Bottom), found by matching the
+  // group's pin set against the physical bands. undefined
+  // when no physical side matches (a fanned band) — the
+  // caller then keeps the entry's full total.
+  const physNow = physicalBands(pkgOf(state),
     activePins(state).filter(p => p.n !== 0));
-  const headPinOf = g => {
+  const trailInOf = g => {
     const set = new Set(g.pins.map(p => p.n));
     for (const side of SIDE_KEYS) {
-      const arr = physBands[side] || [];
-      if (arr.length > 1 && arr.length === set.size &&
-          arr.every(p => set.has(p.n))) return arr[0].n;
+      const arr = physNow[side] || [];
+      if (arr.length && arr.length === set.size &&
+          arr.every(p => set.has(p.n)))
+        return side === "left" ? (state.gapEnd?.[0] || null)
+          : side === "right" ? (state.gapEnd?.[1] || null) : null;
     }
-    return null;
+    return undefined;
   };
+  // The listing IS the solved sequence (one-path item 7,
+  // 2026-12-25, Mingjie's SOT-23 case): gap cards come from
+  // each band entry's OWN solved leading gap — the attachment
+  // chartBands / editorSides produced, turned clones
+  // included — never re-derived from the state pin's physical
+  // gap sequence, and no placement rule moves a card across
+  // its pin. An unturned entry IS its state pin, so its cards
+  // are the pin's gap sequence as always. A turned entry (a
+  // gap clone) carries its leading gap as ONE solved total
+  // (gapSet, the summed sequence the chart draws); the card's
+  // editing owner is the pin whose physical gap that total
+  // is: reverseGapSeq gives turned entry j the source
+  // leading total of the pin at turned position j-1, so the
+  // owner is the PREVIOUS entry's pin. At the sequence head
+  // (the source side's trailing term + field slack, which
+  // has no pin owner) the card rides the entry's own pin,
+  // as the pre-verbatim builder did for that slot. The band's
+  // solved trailing term (.trail — the source side's head
+  // end space, carried to the tail by the turn) renders
+  // after the last pin, owned by that pin (the source
+  // side's head pin). Interior gaps stay interior and end
+  // spaces stay at the ends at every pose, for every part,
+  // because the sequence says so — Micro-B's 2.23 mm end
+  // space and SOT-23's interior gap alike.
   for (const g of viewGroups) {
     const folded = !!g.name && sideFolded(g.key);
     if (g.name) orderedItems.push({ hdr: g.name, key: g.key, pins: g.pins, folded, off: !!g.off });
     const items = [];
-    const headN = headPinOf(g);
+    const seq = g.seq && g.seq.length === g.pins.length ? g.seq : null;
     g.pins.forEach((pin, pos) => {
       const gapItems = [];
       if (pin.n !== 0) {
-        const spin = statePinOf(pin);
-        gapSeqOf(spin).forEach((gv, gi) => {
-          if (gv.rows || gv.mm) gapItems.push({ gap: spin, key: g.key, idx: gi, val: gv });
-        });
+        const entry = seq ? seq[pos] : null;
+        if (entry && entry !== statePinOf(entry)) {
+          const T = gapMM(pkgOf(state), entry);
+          const lead = pos === 0 ? trailInOf(g) : T;
+          const val = lead === undefined ? T : lead;
+          if (val && (val.rows || val.mm)) {
+            const owner = pos > 0
+              ? statePinOf(seq[pos - 1]) : statePinOf(entry);
+            gapItems.push({ gap: owner, key: g.key, idx: 0,
+              val: { rows: val.rows || 0, mm: val.mm || 0 } });
+          }
+        } else {
+          const spin = statePinOf(pin);
+          gapSeqOf(spin).forEach((gv, gi) => {
+            if (gv.rows || gv.mm) gapItems.push({ gap: spin, key: g.key, idx: gi, val: gv });
+          });
+        }
       }
-      const headAtTail = pin.n === headN && pos === g.pins.length - 1;
-      if (!headAtTail) items.push(...gapItems);
+      items.push(...gapItems);
       items.push({ pin, key: g.key });
-      if (headAtTail) items.push(...gapItems);
     });
+    if (seq && g.trail && (g.trail.rows || g.trail.mm) &&
+        g.pins.length) {
+      const trailCard = { gap: statePinOf(seq[seq.length - 1]),
+        key: g.key, idx: 0,
+        val: { rows: g.trail.rows || 0, mm: g.trail.mm || 0 } };
+      // A one-pin band's turned trail is that pin's own
+      // leading gap come full circle (the mirror of a
+      // one-entry sequence fixes its pin; the gap datum is
+      // the pin's leading gap in the side's own sequence,
+      // e.g. SOT-23's [Gap, 3]) — it lists in front of its
+      // pin. Multi-pin bands carry the trail at the tail
+      // (Micro-B's end space after pin 5).
+      if (g.pins.length === 1) items.splice(items.length - 1, 0, trailCard);
+      else items.push(trailCard);
+    }
     if (g.key === "N") {
       if (gapEndOf("L")) items.push({ trail: "L" });
       if (gapEndOf("R")) items.push({ trail: "R" });
     } else if ((g.key === "L" || g.key === "R") && gapEndOf(g.key))
       items.push({ trail: g.key });
-    if (sideDisplayFlipped(g.pins, g.key)) items.reverse();
     if (folded) for (const it of items) it.folded = true;
     orderedItems.push(...items);
     // A selected side with nothing in it still gets a presence:
@@ -1454,41 +1501,23 @@ export function buildPins() {
         h.appendChild(tag);
       }
       if (item.pins && item.pins.length >= 2) {
-        // Per-side direction toggle: the arrow points the way
-        // the displayed list's numbers run along that side on
-        // the chart (the list travels toward the side's axis end
-        // — bottom for Left/Right, right for Top/Bottom — unless
-        // the display is flipped, when it runs the other way);
-        // on a quad the four arrows trace the numbering around
-        // the part (Bottom →, Right ↑, Top ←, Left ↓). The text
-        // beside it shows the side's actual direction as the
-        // first -> last pin labels of the displayed order.
-        // Clicking flips THIS side only (state.sideDir) and
-        // rebuilds the list — pin data and the chart are
-        // untouched (render is byte-identical). A group with
-        // fewer than 2 pins has no direction to show: name only.
-        const flippedNow = sideDisplayFlipped(item.pins, item.key);
-        const shown = flippedNow ? [...item.pins].reverse() : item.pins;
-        const range = `${shown[0].n} → ${shown[shown.length - 1].n}`;
+        // Fixed direction indicator (Mingjie 2026-12-25
+        // 23:45: the per-side reorder is CANCELLED): the
+        // arrow shows the group's FIXED reading direction —
+        // down for Left/Right (top -> bottom), right for
+        // Top/Bottom (left -> right) — and the text beside
+        // it shows the listed range, first -> last pin of
+        // the band as listed. Neither is a control: the
+        // listing always reads in this direction.
+        const range = `${item.pins[0].n} → ${item.pins[item.pins.length - 1].n}`;
         const vertical = item.key === "L" || item.key === "R";
-        const deg = vertical ? (flippedNow ? 180 : 0) : (flippedNow ? 90 : 270);
-        const btn = document.createElement("button"); btn.type = "button";
-        btn.className = "pinDirBtn" + (sideFlipped(item.key) ? " on" : "");
-        btn.setAttribute("aria-pressed", String(sideFlipped(item.key)));
-        btn.setAttribute("aria-label",
-          `${item.hdr} pins read ${range} — tap to reverse this side only`);
-        btn.dataset.tip =
-          `${item.hdr} pins read ${range} — tap to reverse this side only`;
-        btn.innerHTML = `<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><g transform="rotate(${deg} 12 12)"><path d="M12 4v14"/><path d="m6 13 6 6 6-6"/></g></svg>`;
-        btn.addEventListener("click", () => {
-          const sd = { ...(state.sideDir || {}) };
-          const side = SIDE_OF_KEY[item.key];
-          if (sd[side] === "desc") delete sd[side]; else sd[side] = "desc";
-          if (Object.keys(sd).length) state.sideDir = sd;
-          else delete state.sideDir;
-          buildPins(); render();
-        });
-        h.appendChild(btn);
+        const deg = vertical ? 0 : 270;
+        const ind = document.createElement("span");
+        ind.className = "pinDirBtn";
+        ind.dataset.tip =
+          `${item.hdr} pins read ${range} (${vertical ? "top to bottom" : "left to right"})`;
+        ind.innerHTML = `<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><g transform="rotate(${deg} 12 12)"><path d="M12 4v14"/><path d="m6 13 6 6 6-6"/></g></svg>`;
+        h.appendChild(ind);
         const txt = document.createElement("span");
         txt.className = "pinDirText"; txt.textContent = range;
         h.appendChild(txt);

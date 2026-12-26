@@ -514,7 +514,7 @@ await test("take pins by number, once: one shared helper (audit #6)", () => {
     "the byN + seen + take block exists only inside takeByNumber");
   assert(data.includes("export function takeByNumber"), "helper exported from model.js");
   const app = editorSource();
-  assert.equal(app.split("const once = pins =>").length - 1, 1,
+  assert.equal(app.split("const once = (pins, seqSink) =>").length - 1, 1,
     "pinGroups' dedupe guard is hoisted to one definition");
 });
 

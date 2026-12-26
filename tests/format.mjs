@@ -954,29 +954,30 @@ await test("item A: per-side direction — sideDir model, legacy migration, char
       base.part + ": sideOrder untouched by sideDir");
   }
   // Editor wiring (source guards; behaviour Playwright-verified):
-  // the toggle header on every named group, the display flip in
-  // one helper, drag commits translating displayed -> chart order.
+  // the FIXED-direction header on every named group (Mingjie
+  // 2026-12-25 23:45: the per-side reorder is CANCELLED — the
+  // editor reads no sideDir, flips nothing for display, and
+  // the drag commits read the DOM in chart order directly).
   assert(js.includes('lbl.className = "pinSideName"') &&
-    js.includes('btn.className = "pinDirBtn"') &&
+    js.includes('ind.className = "pinDirBtn"') &&
     js.includes('txt.className = "pinDirText"') &&
-    !js.includes("rightOrderCtl"),
-    "toggle header built: fixed-width name cell, SVG toggle, direction text");
+    !js.includes("rightOrderCtl") &&
+    !js.includes("sideDisplayFlipped") &&
+    !js.includes("state.sideDir"),
+    "fixed-direction header built: name cell, static direction arrow, range text; no reorder machinery");
   assert(js.includes("function displayGroups()") &&
-    js.includes("function sideDisplayFlipped(chartPins, key)") &&
-    js.includes('R = [...R].reverse();') &&
-    js.includes("sideDisplayFlipped(groups.find(g => g.key === key)?.pins, key)"),
-    "display flip is one helper; both drag commits flip DOM sequences back to chart order");
-  assert(js.includes("if (sideDisplayFlipped(g.pins, g.key)) items.reverse();"),
-    "buildPins flips a flipped group's item sequence whole (gap cards travel with their pins)");
+    js.includes("return pinGroups();") &&
+    !js.includes("items.reverse()"),
+    "no display flip: groups pass through unflipped; buildPins lists band order verbatim");
   // Fixed group order (Mingjie's ruling): Left -> Bottom ->
   // Right -> Top, in the editor groups AND the Orientation readout.
   assert(js.includes("const GROUP_ORDER = { L: 0, B: 1, R: 2, T: 3 };") &&
     js.includes('["left", "bottom", "right", "top"].filter(k => eff.has(k))'),
     "groups and readout share the fixed Left -> Bottom -> Right -> Top order");
   assert(css.includes(".pinSideHdr .pinSideName{flex:0 0 54px}") &&
-    css.includes(".pinSideHdr .pinDirBtn.on{background:var(--ink)") &&
+    !css.includes(".pinDirBtn.on{") &&
     !css.includes("rightOrderCtl"),
-    "toggle column alignment + filled flipped state in CSS");
+    "direction indicator is static in CSS (no flipped state)");
 });
 
 await test("bundle: empty-pin cleanup — beyond-count pins dropped only when empty (Mingjie 2026-12-23)", async () => {

@@ -1225,14 +1225,13 @@ html[data-theme="dark"] #tip{background:#0d1117;border:1px solid #30363d}
    both drag commits read group membership and order from the
    DOM, so display:none is the whole mechanism. */
 .pinFoldedRow{display:none}
-/* Per-side direction toggle: a 20px button with an inline SVG
-   arrow, immediately beside the side name; a flipped side fills
-   (the .rowPick "on" species: ink fill, white glyph). */
+/* Fixed direction indicator: a 20px span with an inline SVG
+   arrow, immediately beside the side name, showing the
+   group's fixed reading direction (2026-12-25: the per-side
+   reorder toggle is cancelled — this is not a control). */
 .pinSideHdr .pinDirBtn{width:20px;height:20px;padding:0;flex:none;
   border:1px solid var(--line);background:transparent;color:var(--muted);
-  border-radius:5px;display:inline-grid;place-items:center;cursor:pointer}
-.pinSideHdr .pinDirBtn:hover{background:var(--hover);color:var(--ink)}
-.pinSideHdr .pinDirBtn.on{background:var(--ink);color:#fff;border-color:var(--ink)}
+  border-radius:5px;display:inline-grid;place-items:center}
 /* The side's actual direction, first -> last pin labels of the
    displayed order, beside the toggle. */
 .pinSideHdr .pinDirText{flex:none;letter-spacing:0;text-transform:none}

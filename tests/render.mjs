@@ -811,12 +811,73 @@ await test("Micro-B end gap: the 2.23 mm end space reads at the side's end at ev
     assert(Math.abs(g6 - 1.05) < 0.06 || Math.abs(trailOf(pkg, bands[shellSide]) - 1.05) < 0.01,
       `${deg} deg: SHELL end space stays adjacent to pin 6 (gap ${g6}, trail ${trailOf(pkg, bands[shellSide])})`);
   }
-  // The Pins editor renders the head end space's cards after its
-  // pin when a turn carries the pin to the group's tail (the
-  // display half of this case; DOM-verified in Playwright).
+  // The Pins editor lists the solved sequence verbatim (item
+  // 7, 2026-12-25): gap cards ride each band entry's own
+  // solved attachment, turned clones included — no placement
+  // rule moves a card across its pin (the display half of
+  // this case; DOM-verified in Playwright).
   const pinsSrc = fs.readFileSync(new URL("../js/editor/pins.js", import.meta.url), "utf8");
-  assert(pinsSrc.includes("headAtTail") && pinsSrc.includes("headPinOf"),
-    "editor renders a head end space after its pin at the group tail");
+  assert(pinsSrc.includes("g.seq") && pinsSrc.includes("g.trail") &&
+    !pinsSrc.includes("headAtTail") && !pinsSrc.includes("headPinOf"),
+    "editor lists the solved sequence verbatim (no head-pin placement rule)");
+});
+
+await test("SOT-23 interior gap: the gap between pins 1 and 2 stays between them at every orientation (Mingjie's definitive case #2, 2026-12-25)", async () => {
+  // SOT-23 NPN BEC: the two-pin side's physical sequence is
+  // [1, Gap, 2] — pins 1 and 2 at slots 0 and 2, the gap an
+  // INTERIOR space of the sequence; pin 3 sits at slot 1 of
+  // the opposite side ([Gap, 3]), centred opposite the gap.
+  // Mingjie, verbatim: "No matter which direction, gap should
+  // be between 1 and 2." There is no "gaps go outside pins"
+  // rule anywhere: Micro-B's gap is an end space because its
+  // sequence says so; SOT-23's is interior because its
+  // sequence says so. Both consumers (chartBands and
+  // editorBands/editorSides) must read the same solved
+  // sequences at every step:
+  //   0 deg:   bottom [1, Gap, 2], top [Gap, 3]
+  //   90 deg:  two-band path, left [1, Gap, 2], right [Gap, 3]
+  //   180 deg: top [2, Gap, 1]
+  //   270 deg: right [2, Gap, 1]
+  const rawSot = JSON.parse(fs.readFileSync(
+    new URL("../library/analog/bjt/SOT-23-NPN-BEC--SOT-23-3.json", import.meta.url), "utf8"));
+  const totOf = (pkg, p) => { const g = gapMM(pkg, p);
+    return g.rows * pitchMmOf(pkg) + (g.mm || 0); };
+  const readingOf = (pkg, band) => {
+    const seq = (band || []).filter(Boolean);
+    const parts = [];
+    for (const p of seq) { if (totOf(pkg, p) > 0.01) parts.push("Gap"); parts.push(String(p.n)); }
+    if (band?.trail && (band.trail.rows || band.trail.mm)) parts.push("Gap");
+    return "[" + parts.join(", ") + "]";
+  };
+  const CASES = [ // step, degrees, consumer, side, expected reading
+    [0, 0, "bands", "bottom", "[1, Gap, 2]"],
+    [0, 0, "bands", "top", "[Gap, 3]"],
+    [1, 90, "sides", "left", "[1, Gap, 2]"],
+    [1, 90, "sides", "right", "[Gap, 3]"],
+    [2, 180, "bands", "top", "[2, Gap, 1]"],
+    [3, 270, "bands", "right", "[2, Gap, 1]"]];
+  for (const [step, deg, via, side, want] of CASES) {
+    const st = canonicalizeState(parseJsonV1(JSON.stringify(rawSot)));
+    st.orient = step;
+    const pkg = pkgOf(st);
+    assert.equal(orientOf(pkg, st).deg, deg, `step ${step} is ${deg} deg`);
+    const numbered = activePins(st).filter(p => p.n !== 0);
+    const sources = via === "bands"
+      ? [["chartBands", chartBands(pkg, numbered, st)], ["editorBands", editorBands(st)]]
+      : [["editorSides", editorSides(st)]];
+    for (const [name, bands] of sources) {
+      assert.equal(readingOf(pkg, bands[side]), want,
+        `${name} ${deg} deg (${side}): two-pin side reads ${want}`);
+    }
+    // The gap is never at either end of the two-pin side's
+    // sequence at any pose: it sits strictly between 1 and 2.
+    const bands = chartBands(pkg, numbered, st) || editorSides(st);
+    const twoPin = Object.values(bands).find(b =>
+      b && b.some(p => p && p.n === 1) && b.some(p => p && p.n === 2));
+    const rd = readingOf(pkg, twoPin);
+    assert(rd === "[1, Gap, 2]" || rd === "[2, Gap, 1]",
+      `${deg} deg: gap strictly between pins 1 and 2 (${rd})`);
+  }
 });
 
 await test("turning: a turned pose is the rigid turn of the classic pose (2026-12-25)", () => {
