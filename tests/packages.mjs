@@ -156,7 +156,11 @@ await test("packages have sane metadata", () => {
   assert.equal(to220_2.tabHole, 3.7); assert.equal(to220_2.aliases[0], "TO-220AC");
   const to220_5 = pkgById("TO-220-5");
   assert.equal(to220_5.pins, 5); assert.deepEqual(to220_5.sidePins, [[1, 2, 3, 4, 5], []],
-    "TO-220-5: straight-lead form (TI T05A); the staggered form is not catalogued");
+    "TO-220-5: straight-lead form (TI KC0005A); the staggered/offset form (onsemi CASE 314B) is a leadform of the same 1.70 grid, not catalogued");
+  assert.equal(to220_5.pitch, "1.70 mm",
+    "TO-220-5: e = 1.70 BSC — TI KC0005A (LM2576, SNVS107G: 4x 1.7), onsemi CASE 314A-03 G 1.702 BSC, Micrel 5-Lead TO-220 0.067in; the (a1) 2.54 put the outer lead edges 0.38 mm past the 10.2 body each side (Mingjie's falling-off catch, 2026-12-25)");
+  assert.equal(to220_5.lead, "0.8 mm",
+    "TO-220-5: lead width — onsemi CASE 314A D 0.635-0.965 (mid 0.80), Micrel 0.81 nom");
   assert.deepEqual(to220_5.leadPos, [[0, 1, 2, 3, 4], [1]],
     "TO-220-5: five lead positions on the row (the footprint reads leadPos by lead index)");
   // TO-220F full-packs: onsemi TO220M03REV5 + ST TO-220FP 7012510.
@@ -180,8 +184,10 @@ await test("packages have sane metadata", () => {
   assert.deepEqual(to252c.sidePins, [[1, 3], []], "TO-252-3C: cropped centre lead — sparse [1,3]");
   assert.deepEqual(to252c.pkgGap, { 3: 1 }, "TO-252-3C: pkgGap holds pin 2's slot");
   assert.equal(to252c.pins, 2);
+  assert.deepEqual(to252c.aliases, ["DPAK"], "TO-252-3C: DPAK alias (Mingjie 2026-12-25)");
   const to252_5 = pkgById("TO-252-5");
   assert.equal(to252_5.pins, 5); assert.equal(to252_5.pitch, "1.27 mm");
+  assert.deepEqual(to252_5.aliases, ["DPAK"], "TO-252-5: DPAK alias (Mingjie 2026-12-25)");
   assert.equal(to252_5.tabW, 5.3); assert.equal(to252_5.lead, "0.5 mm",
     "TO-252-5: onsemi CASE 369AE (e 1.27 BSC, b 0.40–0.60, tab b2 5.14–5.54)");
   // D2PAK: audited body 9.1 × 10.2 (JEDEC MO-169 TO-263AB;
@@ -192,7 +198,9 @@ await test("packages have sane metadata", () => {
   const to263c = pkgById("TO-263-3C");
   assert.deepEqual(to263c.sidePins, [[1, 3], []]); assert.deepEqual(to263c.pkgGap, { 3: 1 });
   assert.equal(to263c.aliases[0], "D2PAK 2L", "TO-263-3C: the industry name (Vishay 96683)");
+  assert.ok(to263c.aliases.includes("D2PAK"), "TO-263-3C: DPAK-family alias D2PAK also carried (Mingjie 2026-12-25)");
   const to263_5 = pkgById("TO-263-5");
+  assert.deepEqual(to263_5.aliases, ["D2PAK"], "TO-263-5: D2PAK alias (Mingjie 2026-12-25)");
   assert.equal(to263_5.pins, 5); assert.equal(to263_5.pitch, "1.70 mm",
     "TO-263-5: onsemi CASE 418AH, e 1.70 BSC");
   // TO-126 (SOT32): Philips/NXP drawing — e1 2.29 BSC (the
