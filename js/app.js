@@ -378,7 +378,33 @@ export const setSkipStatusOnce = v => { skipStatusOnce = v; };
    is a separate one-time rescue, not this routine save.) */
 export function saveDraft(frag) {
   if (!startupResolved || !draftEdited) return; // audit #3: render alone never saves
-  storeSet("draftV3", JSON.stringify({ version: 3, frag, state, view }));
+  // B4R (Bug Bundle 2): the draft carries its write time — the
+  // startup precedence between the draft and the open-part
+  // record below is "the newer claim wins" (see the init block).
+  storeSet("draftV3", JSON.stringify({ version: 3, frag, state, view, ts: Date.now() }));
+}
+/* Bug Bundle 2, B4R: the OPEN-PART record — which part is open
+   right now, persisted SYNCHRONOUSLY at every load() and again
+   (with its frag) at every link refresh (updateShareLink in
+   files.js). It replaces Bug Bundle 1's sessionStorage mirror,
+   which failed Mingjie's refreshes two ways (2026-12-26 15:37 /
+   15:40 / 15:52 reports, reproduced in the bundle record): the
+   mirror was written only by the debounced, async link refresh,
+   so a refresh inside the ~350ms-plus-encode window after a
+   load read a stale (or, in a clean profile, absent) record;
+   and sessionStorage dies with the tab, so a browser that
+   reloads by recreating its web view (in-app browsers) lost it
+   entirely. The record lives in localStorage like the draft,
+   is written the moment a part loads — before any debounce —
+   and load() clears the previous part's hash frag at the same
+   moment, so at any refresh the persisted state is either the
+   current part's record or the current part's own link, never
+   an earlier part's. It is NOT the draft: opening a part is
+   not editing it (audit #3 stands — the draft stays edit-gated
+   in draftV3); the record simply names the open part. */
+export function saveOpenPart(frag = null) {
+  storeSet("openPartV1", JSON.stringify(
+    { version: 1, frag, state, view, ts: Date.now() }));
 }
 /* Errors surface (audit B3): an error written only to #status sits
    inside the usually-closed Share section, where nobody sees it
@@ -852,6 +878,14 @@ export function load(newState) {
   state = canonicalizeState(structuredClone(newState));
   prevPkg = state.pkg;
   view = state.view || "full";
+  // B4R: persist the newly open part synchronously and drop the
+  // previous part's frag from the URL (see saveOpenPart above):
+  // from this line on, a refresh at any moment restores THIS
+  // part — via the record while the new frag is still being
+  // encoded (~350ms), via the frag once the link refresh lands.
+  saveOpenPart();
+  if (window.location.hash)
+    window.history.replaceState(null, "", window.location.pathname + window.location.search);
   setSelectedSet(0); setCaret(null);
   query = ""; $("query").value = "";
   syncRemapView();
@@ -1069,7 +1103,18 @@ window.addEventListener("hashchange", async () => {
   // fetched lazily by ensurePackage before a state that needs it is
   // loaded. The SOP-16 blank placeholder's package is ensured up
   // front (P7: no in-code table remains to render it from).
-  loadPackageIndex().catch(() => {});
+  // B4R (Bug Bundle 2): the index load is AWAITED, not merely
+  // fired. Every persisted state below — draft, open-part
+  // record, share hash — is validated by canonicalizeState /
+  // decodeState against knownPackageIds(), which the index
+  // populates; validating first raced the fetch, and the loser
+  // was intermittent: a perfectly good link or record failed
+  // with "Unknown package" and the startup fell back to the
+  // blank part (Mingjie's "refresh goes to new", reproduced
+  // with a 300ms-delayed index: 3/3 blank, error naming the
+  // part's real package). A failed index (offline, file://)
+  // still proceeds on the placeholder registry, as before.
+  await loadPackageIndex().catch(() => {});
   await ensurePackage("SOP-16").catch(() => {});
   // Draft rescue: current drafts live under draftV3 {version:3,...}.
   // (The pre-cleanup "draft" key is no longer read: the one-time
@@ -1082,14 +1127,17 @@ window.addEventListener("hashchange", async () => {
     try { draft.state = canonicalizeState(draft.state); }
     catch (e) { draftError = e; draft = null; }
   }
-  // B4: the session mirror of the last open part (written by
-  // updateShareLink in files.js). A damaged mirror is ignored
-  // silently — it is a safety net, never the only copy.
-  let session = null;
-  try { session = JSON.parse(storeGet("sessionStateV1", true)); } catch {}
-  if (session?.state) {
-    try { session.state = canonicalizeState(session.state); }
-    catch { session = null; }
+  // B4R: the open-part record (written synchronously by load()
+  // and at every link refresh — see saveOpenPart). A damaged
+  // record is ignored silently: it is a safety net, never the
+  // only copy. (Bug Bundle 1's sessionStateV1 sessionStorage
+  // mirror is retired — localStorage survives the tab and
+  // web-view recreation that killed it.)
+  let open = null;
+  try { open = JSON.parse(storeGet("openPartV1")); } catch {}
+  if (open?.state) {
+    try { open.state = canonicalizeState(open.state); }
+    catch { open = null; }
   }
   const hashFrag = location.hash.replace(/^#/, "");
   // The draft wins only when the URL names the draft itself (no hash,
@@ -1107,19 +1155,28 @@ window.addEventListener("hashchange", async () => {
       await Promise.all(Object.values(CP_REFERENCE)
         .map(id => ensurePackage(id).catch(() => {})));
   };
-  // B4: no hash of the URL's own and the session mirror names
-  // a DIFFERENT part than the draft — the mirror is the part
-  // this tab last had open (loaded after the draft was saved,
-  // or never edited into a draft at all), so it is the
-  // current part a refresh must restore. The draft itself is
-  // left stored, untouched: a fresh tab (empty session) still
-  // lands on it below. A mirror naming the draft's own frag
-  // is the same work — the draft branch handles it, fresher.
-  if (!hashFrag && session?.state && session.frag !== draft?.frag) {
-    await ensureForState(session.state);
-    load({ ...session.state, view: session.view || session.state.view }); return;
+  // B4R: the ONE startup precedence. A hash the URL carries
+  // decides first (the branches below): it is either a link the
+  // user opened — it always wins — or the current part's own
+  // frag, because load() clears any replaced part's frag and
+  // the link refresh writes only the open part's. With NO hash,
+  // the open-part record and the draft are two claims to "the
+  // state the user last had" (the record written at every load
+  // and link refresh, the draft at edits): the NEWER timestamp
+  // wins, and a tie goes to the draft. The loser is never
+  // deleted — the draft below a restored record stays stored,
+  // exactly as the record of an unedited part outlives nothing.
+  if (!hashFrag) {
+    if (open?.state && (!draft?.state || (open.ts || 0) > (draft.ts || 0))) {
+      await ensureForState(open.state);
+      load({ ...open.state, view: open.view || open.state.view }); return;
+    }
+    if (draft?.state) {
+      await ensureForState(draft.state);
+      load({ ...draft.state, view: draft.view || draft.state.view }); return;
+    }
   }
-  if (draft?.state && (!hashFrag || hashFrag === draft.frag)) {
+  if (draft?.state && hashFrag && hashFrag === draft.frag) {
     await ensureForState(draft.state);
     load({ ...draft.state, view: draft.view || draft.state.view }); return;
   }
@@ -1127,13 +1184,17 @@ window.addEventListener("hashchange", async () => {
     try { const st = await decodeState(location.hash);
       await ensureForState(st); load(st); return; }
     catch (e) {
-      // Old/damaged link: explicit error, and fall back to the saved
-      // draft when there is one instead of overwriting it.
-      if (draft?.state) await ensureForState(draft.state);
-      load(draft?.state ? { ...draft.state, view: draft.view || draft.state.view }
-                        : blankPart("SOP-16"));
+      // Old/damaged link: explicit error, and fall back to the
+      // persisted state the no-hash precedence above would
+      // restore (the newer of the open-part record and the
+      // draft) when there is one instead of overwriting it.
+      const fb = open?.state && (!draft?.state || (open.ts || 0) > (draft.ts || 0))
+        ? open : draft;
+      if (fb?.state) await ensureForState(fb.state);
+      load(fb?.state ? { ...fb.state, view: fb.view || fb.state.view }
+                     : blankPart("SOP-16"));
       showError(e.message +
-        (draft?.state ? " Showing your saved draft instead." : " Showing a blank part instead."));
+        (fb?.state ? " Showing your last part instead." : " Showing a blank part instead."));
       return;
     }
   }

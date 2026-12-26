@@ -3,7 +3,7 @@
 import { jsonV1Text, parseJsonV1 } from "../format.js";
 import { encodeState } from "../codec.js";
 import { esc, renderSVG } from "../render.js";
-import { $, confirmReplace, history, load, render, saveDraft, setSkipStatusOnce, showError, skipStatusOnce, state, view } from "../app.js";
+import { $, confirmReplace, history, load, render, saveDraft, saveOpenPart, setSkipStatusOnce, showError, skipStatusOnce, state, view } from "../app.js";
 import { storeGet, storeSet } from "../storage.js";
 import { closePopup, popupEl, showConfirm, showPopup } from "./popups.js";
 import { syncLayoutChart } from "./layout.js";
@@ -338,18 +338,15 @@ export async function updateShareLink() {
   if (seq !== linkSeq) return; // a newer update superseded this one
   window.history.replaceState(null, "", "#" + frag);
   saveDraft(frag); // audit #3: the link refresh is not an edit — app.js's one draft write, gated there
-  /* Bug Bundle 1, B4: mirror the state now named by the URL
-     into sessionStorage. The draft above is edit-gated by
-     design (audit #3), so a part that is merely OPEN — loaded
-     from the Library, never edited — is recorded nowhere but
-     the URL hash; a refresh that loses the hash (an in-app
-     browser reloading the original URL, a restored tab)
-     then reset to the landing part. The session mirror is
-     that open part's safety net: per-tab, written on every
-     link refresh (loads and edits alike), read at startup
-     only when the URL carries no hash of its own — a share
-     link always wins over it. */
-  storeSet("sessionStateV1", JSON.stringify({ version: 1, frag, state, view }), true);
+  /* Bug Bundle 2, B4R: bring the open-part record in sync with
+     the frag just written (app.js's saveOpenPart — load()
+     wrote the record synchronously, without a frag, the
+     moment this part opened; this refresh is what earns the
+     frag). Bug Bundle 1's sessionStorage mirror lived here;
+     it moved to localStorage and to load() because a refresh
+     inside this refresh's own debounce window read it stale,
+     and a recreated web view lost it with the tab. */
+  saveOpenPart(frag);
   if (skipStatusOnce) setSkipStatusOnce(false); // keep the link warning visible
   /* One length everywhere (audit C3): the full link as copied —
      the same number #linkLen reports — not the fragment alone. */

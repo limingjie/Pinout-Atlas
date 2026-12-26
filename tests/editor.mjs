@@ -2893,8 +2893,14 @@ await test("audit #2: a differing share link wins in a used tab; hashchange load
   // case); a differing hash is a link and loads, at startup and on
   // hashchange alike.
   const app = fs.readFileSync(new URL("../js/app.js", import.meta.url), "utf8");
-  assert(app.includes("draft?.state && (!hashFrag || hashFrag === draft.frag)"),
-    "startup: draft wins only for no hash or hash === draft.frag");
+  // B4R (Bug Bundle 2) refined the no-hash half of that rule —
+  // with no hash, the open-part record and the draft compete by
+  // timestamp — while the hash half is exactly the audit's: a
+  // differing hash is a link and loads; the draft's hash branch
+  // requires the hash to BE the draft's own frag.
+  assert(app.includes("if (draft?.state && hashFrag && hashFrag === draft.frag) {") &&
+    app.includes("if (!hashFrag) {"),
+    "startup: with a hash, the draft wins only when hash === draft.frag; a differing hash loads");
   assert(!app.includes('sessionStorage.getItem("pinoutTab")') && !app.includes("sameTab ||"),
     "the sameTab rule is gone (no pinoutTab session flag, no sameTab condition)");
   assert(app.includes('window.addEventListener("hashchange"'),
@@ -3097,9 +3103,9 @@ await test("audit #7: blocked storage cannot strand the page on Loading…; one 
     "the splitter reads and writes its width through the helper");
   assert(app.includes('(storeGet("readOnly") ??') && app.includes('storeGet("panelHidden")) === "1");'),
     "the Read-Only startup read goes through the helper");
-  assert(app.includes('storeSet("draftV3", JSON.stringify({ version: 3, frag, state, view }));') &&
+  assert(app.includes('storeSet("draftV3", JSON.stringify({ version: 3, frag, state, view, ts: Date.now() }));') &&
     app.includes('JSON.parse(storeGet("draftV3"))'),
-    "the draft save (#3 gate) and restore go through the helper");
+    "the draft save (#3 gate, with the B4R write timestamp) and restore go through the helper");
   const theme = read("js/editor/theme-picker.js");
   assert(theme.includes('apply(storeGet("uiTheme") || "auto");') &&
     theme.includes('storeSet("uiTheme", pref);'),
@@ -3162,8 +3168,8 @@ await test("audit B3: errors surface — every error report opens the Share sect
     "app.js exports showError: open the Share section, skip the next routine status, set the text");
   assert(app.includes('showError(e.message + " Keeping your current chart.");'),
     "the hashchange damaged-link error routes through showError (audit #2 path)");
-  assert(app.includes('showError(e.message +\n        (draft?.state ? " Showing your saved draft instead." : " Showing a blank part instead."));'),
-    "the startup damaged-link error routes through showError");
+  assert(app.includes('showError(e.message +\n        (fb?.state ? " Showing your last part instead." : " Showing a blank part instead."));'),
+    "the startup damaged-link error routes through showError (B4R: the fallback is the precedence winner, record or draft)");
   assert(app.includes("showError(`Your saved draft could not be migrated (${draftError.message})"),
     "the draft-migration error routes through showError");
   assert(files.includes("showError(`Could not open ${file.name}: ${e.message}`);"),
@@ -3458,8 +3464,8 @@ await test("audit Batch D #2: duplication unification — one draft write, one r
   // refresh calls it with the frag it just encoded.
   assert(app.includes("export function saveDraft(frag) {"),
     "saveDraft is the shared draft write");
-  assert.equal((app.match(/storeSet\("draftV3", JSON\.stringify\(\{ version: 3, frag, state, view \}\)\)/g) || []).length, 1,
-    "exactly one routine draftV3 payload write, inside saveDraft");
+  assert.equal((app.match(/storeSet\("draftV3", JSON\.stringify\(\{ version: 3, frag, state, view, ts: Date\.now\(\) \}\)\)/g) || []).length, 1,
+    "exactly one routine draftV3 payload write, inside saveDraft (B4R: the payload carries its write timestamp)");
   assert(!files.includes('storeSet("draftV3"') && files.includes("saveDraft(frag);"),
     "files.js holds no draft write of its own");
   // Remap button state: the aria-pressed/.on pair lives in
@@ -3588,7 +3594,7 @@ await test("format rollout C4 + shared colour control: zones carry paints — pr
     ["#123abc", "#0a5c2e", "#fed321"], "custom hex paints reach the downloaded JSON unchanged");
 });
 
-await test("bug bundle 1: B5 predefined load asserts by-number; B4 session mirror; B2 phone chart cap; B3 lead basis", () => {
+await test("bug bundle 1+2: B5 predefined load asserts by-number; B4R open-part record; B2 phone chart cap; B3 lead basis", () => {
   const appJs = fs.readFileSync(new URL("../js/app.js", import.meta.url), "utf8");
   const pinsJs = fs.readFileSync(new URL("../js/editor/pins.js", import.meta.url), "utf8");
   const filesJs = fs.readFileSync(new URL("../js/editor/files.js", import.meta.url), "utf8");
@@ -3607,18 +3613,33 @@ await test("bug bundle 1: B5 predefined load asserts by-number; B4 session mirro
     "B5: load() resets the pin-sort session");
   assert(pinsJs.includes("syncPinSortBtn(); // B5: the face marks the order"),
     "B5: buildPins syncs the toggle face with the order the list renders");
-  // B4: updateShareLink mirrors the open state into
-  // sessionStorage on every refresh; startup reads the mirror
-  // and restores it (no-hash branch) before the LM358 landing,
-  // while a present hash still decodes through its own branch.
-  assert(filesJs.includes('storeSet("sessionStateV1", JSON.stringify({ version: 1, frag, state, view }), true);'),
-    "B4: the link refresh writes the session mirror");
-  assert(appJs.includes('storeGet("sessionStateV1", true)') &&
-    appJs.includes("if (!hashFrag && session?.state && session.frag !== draft?.frag) {"),
-    "B4: startup restores the session mirror when the URL has no hash");
-  assert(appJs.indexOf("session?.state && session.frag") <
+  // B4R (Bug Bundle 2, superseding Bundle 1's B4 session
+  // mirror): the open part is persisted SYNCHRONOUSLY by
+  // load() into the localStorage open-part record, load()
+  // clears the replaced part's hash frag, and the link
+  // refresh re-syncs the record with its frag. Startup
+  // AWAITS the package index before validating any persisted
+  // state (the B4R "Unknown package" race), then applies one
+  // precedence: hash first; with no hash, the newer of the
+  // record and the draft (tie to the draft).
+  assert(appJs.includes("export function saveOpenPart(frag = null)") &&
+    appJs.includes('storeSet("openPartV1", JSON.stringify('),
+    "B4R: saveOpenPart writes the localStorage open-part record");
+  assert(appJs.includes("saveOpenPart();") &&
+    appJs.includes('window.history.replaceState(null, "", window.location.pathname + window.location.search);'),
+    "B4R: load() persists the open part and clears the stale frag");
+  assert(filesJs.includes("saveOpenPart(frag);") &&
+    !filesJs.includes("sessionStateV1"),
+    "B4R: the link refresh syncs the record with its frag; the session mirror is retired");
+  assert(appJs.indexOf("await loadPackageIndex()") >= 0 &&
+    appJs.indexOf("await loadPackageIndex()") < appJs.indexOf("let draft = null"),
+    "B4R: startup awaits the package index before validating persisted states");
+  assert(appJs.includes('storeGet("openPartV1")') &&
+    appJs.includes("if (open?.state && (!draft?.state || (open.ts || 0) > (draft.ts || 0))) {"),
+    "B4R: no-hash precedence — the newer of record and draft wins");
+  assert(appJs.indexOf("open?.state && (!draft?.state") <
     appJs.indexOf('const lm358 = (await libraryReady)'),
-    "B4: the session restore runs before the fresh-landing fallback");
+    "B4R: the record restore runs before the fresh-landing fallback");
   // B2: inside the phone-portrait query the chart SVG is capped
   // by a vh length, so the 56vh wrap cap binds the SVG itself
   // instead of letting a tall chart overflow over the editor
