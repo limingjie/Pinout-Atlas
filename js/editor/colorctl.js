@@ -18,9 +18,13 @@
 // starts from when the current paint is not a hex), bgOf(value)
 // -> the CSS background a swatch paints with (zones pass app.js's
 // dotBg, which draws the Auto split / Transparent checker / gold
-// gradient; default = the value itself), menuCols (swatch-grid
-// columns; default = the CSS 7 — the zones pass 3 for a narrow
-// menu). The returned element is the control; it also carries
+// gradient; default = the value itself). Every caller's menu
+// uses the one swatch-grid layout — the CSS 7-wide grid the
+// function-set popup has (Mingjie 2026-12-25: "Like function set
+// popup, 7 colors in a row"); the zones' earlier 3-wide narrow
+// menu was a workaround for the panel card's overflow clipping,
+// which the portaled top-layer menu (below) removed. The
+// returned element is the control; it also carries
 // repaint() (re-sync from get()) and setOff(bool) (the greyed-out
 // gate: header marking, lead on image packages).
 import { DD_SVG, dotBg, groupedColors } from "../app.js";
@@ -79,7 +83,7 @@ export function parseHex(v) {
 }
 const isHex = v => /^#[0-9a-f]{6}$/i.test(v || "");
 
-export function makeColorControl({ label, get, set, presets, nameOf, seed, bgOf, menuCols }) {
+export function makeColorControl({ label, get, set, presets, nameOf, seed, bgOf }) {
   const entries = presets ?? groupedColors().map(c => ({ value: c }));
   const bg = v => (bgOf ?? dotBg)(v);
   const text = v => nameOf?.(v) ?? (isHex(v) ? v.toUpperCase() : String(v));
@@ -97,7 +101,6 @@ export function makeColorControl({ label, get, set, presets, nameOf, seed, bgOf,
   btn.setAttribute("aria-label", `${label} color palette`);
   const menu = document.createElement("span"); menu.className = "colorMenu";
   menu.hidden = true;
-  if (menuCols) menu.style.gridTemplateColumns = `repeat(${menuCols},24px)`;
   const paint = () => {
     sw.style.background = bg(get());
     if (document.activeElement !== hex)

@@ -334,7 +334,6 @@ export function buildColorZones() {
       nameOf: v => colorNameOf(colors, v),
       seed: ZONE_PICKER_SEED[key],
       bgOf: dotBg,
-      menuCols: 3,
     });
     mount.appendChild(ctl);
     colorZoneCtls[id] = ctl;
