@@ -41,6 +41,7 @@ export const PACKAGES = [
   { id:"DIP-28", type:"DIP", aliases:[], pins:28, sides:2, body:"13.8 × 35.6 mm", span:"15.24 mm rows", pitch:"2.54 mm", lead:"0.5 mm" },
   { id:"DIP-28N", type:"DIP", aliases:[], pins:28, sides:2, body:"7.3 × 34.7 mm", span:"7.62 mm rows", pitch:"2.54 mm", lead:"0.5 mm" },
   { id:"DIP-40", type:"DIP", aliases:[], pins:40, sides:2, body:"13.7 × 52.3 mm", span:"15.24 mm rows", pitch:"2.54 mm", lead:"0.5 mm" },
+  { id:"DIP-64", type:"DIP", aliases:[], pins:64, sides:2, body:"20.4 × 81.5 mm", span:"22.86 mm rows", pitch:"2.54 mm", lead:"0.5 mm" },
   // QFN / DFN (4-sided)
   { id:"QFN-16", ep:"inherent", type:"QFN", aliases:[], pins:16, sides:4, body:"3.0 × 3.0 mm", span:"3.0 mm", pitch:"0.5 mm", lead:"0.25 mm" },
   { id:"QFN-20", ep:"inherent", type:"QFN", aliases:[], pins:20, sides:4, body:"3.0 × 3.0 mm", span:"3.0 mm", pitch:"0.4 mm", lead:"0.2 mm" },

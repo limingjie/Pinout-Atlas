@@ -1,0 +1,862 @@
+{
+  "format": "pinout-atlas",
+  "version": 1,
+  "meta": {
+    "author": "",
+    "source": "",
+    "license": "CC0-1.0",
+    "notes": "",
+    "family": "68000",
+    "layer": "Community",
+    "vendor": "motorola"
+  },
+  "part": "MC68000",
+  "subtitle": "16-Bit Microprocessor",
+  "pkg": "DIP-64",
+  "pkgCustom": null,
+  "marking": [
+    "MC68000"
+  ],
+  "logo": "",
+  "spec": "16-bit CPU / 24-bit address bus\n16MB address space / 5V / up to 12.5 MHz",
+  "view": "full",
+  "ep": false,
+  "display": {
+    "footprint": true,
+    "legend": true,
+    "spec": true,
+    "pinBands": true,
+    "showBadges": true,
+    "pinNums": "shown",
+    "keepRatio": true
+  },
+  "style": {
+    "chipW": 150,
+    "chipH": 50,
+    "leadColor": "Silver",
+    "pkgColor": "Black",
+    "markingColor": "Auto",
+    "silkRot": 0,
+    "fonts": {
+      "title": "Sans",
+      "subtitle": "Sans",
+      "block": "Mono",
+      "spec": "Sans",
+      "silk": "Mono"
+    },
+    "fontSizes": {
+      "title": 100,
+      "subtitle": 42,
+      "block": 36,
+      "spec": 36,
+      "silk": null
+    },
+    "bold": {
+      "title": true,
+      "subtitle": false,
+      "block": true,
+      "spec": true,
+      "silk": false
+    },
+    "italic": {
+      "title": false,
+      "subtitle": false,
+      "block": false,
+      "spec": false,
+      "silk": false
+    },
+    "footPos": "left",
+    "legendPos": "centre",
+    "footW": null,
+    "spacing": {
+      "top": 50,
+      "bottom": 50,
+      "side": 50,
+      "titleGap": 50,
+      "footerGap": 50,
+      "legendSpecGap": 25,
+      "subtitleGap": 20
+    },
+    "chartTheme": 0
+  },
+  "sets": [
+    {
+      "name": "Power",
+      "bg": "#ff0000",
+      "fg": "#ffffff"
+    },
+    {
+      "name": "Ground",
+      "bg": "#424242",
+      "fg": "#ffffff"
+    },
+    {
+      "name": "Address",
+      "bg": "#0277bd",
+      "fg": "#ffffff"
+    },
+    {
+      "name": "Data",
+      "bg": "#6a1b9a",
+      "fg": "#ffffff"
+    },
+    {
+      "name": "Bus",
+      "bg": "#00838f",
+      "fg": "#ffffff"
+    },
+    {
+      "name": "Clock",
+      "bg": "#bbdefb",
+      "fg": "#0d2a6b"
+    },
+    {
+      "name": "XTAL",
+      "bg": "#bbdefb",
+      "fg": "#0d2a6b"
+    },
+    {
+      "name": "Reset",
+      "bg": "#ff0000",
+      "fg": "#ffffff"
+    },
+    {
+      "name": "System",
+      "bg": "#78909c",
+      "fg": "#ffffff"
+    },
+    {
+      "name": "Interrupt",
+      "bg": "#ef6c00",
+      "fg": "#ffffff"
+    }
+  ],
+  "pins": [
+    {
+      "n": 1,
+      "rows": [
+        [
+          {
+            "label": "D4",
+            "cat": "Data"
+          }
+        ]
+      ]
+    },
+    {
+      "n": 2,
+      "rows": [
+        [
+          {
+            "label": "D3",
+            "cat": "Data"
+          }
+        ]
+      ]
+    },
+    {
+      "n": 3,
+      "rows": [
+        [
+          {
+            "label": "D2",
+            "cat": "Data"
+          }
+        ]
+      ]
+    },
+    {
+      "n": 4,
+      "rows": [
+        [
+          {
+            "label": "D1",
+            "cat": "Data"
+          }
+        ]
+      ]
+    },
+    {
+      "n": 5,
+      "rows": [
+        [
+          {
+            "label": "D0",
+            "cat": "Data"
+          }
+        ]
+      ]
+    },
+    {
+      "n": 6,
+      "rows": [
+        [
+          {
+            "label": "AS",
+            "cat": "System"
+          }
+        ]
+      ]
+    },
+    {
+      "n": 7,
+      "rows": [
+        [
+          {
+            "label": "UDS",
+            "cat": "System"
+          }
+        ]
+      ]
+    },
+    {
+      "n": 8,
+      "rows": [
+        [
+          {
+            "label": "LDS",
+            "cat": "System"
+          }
+        ]
+      ]
+    },
+    {
+      "n": 9,
+      "rows": [
+        [
+          {
+            "label": "R/W",
+            "cat": "System"
+          }
+        ]
+      ]
+    },
+    {
+      "n": 10,
+      "rows": [
+        [
+          {
+            "label": "DTACK",
+            "cat": "System"
+          }
+        ]
+      ]
+    },
+    {
+      "n": 11,
+      "rows": [
+        [
+          {
+            "label": "BG",
+            "cat": "System"
+          }
+        ]
+      ]
+    },
+    {
+      "n": 12,
+      "rows": [
+        [
+          {
+            "label": "BGACK",
+            "cat": "System"
+          }
+        ]
+      ]
+    },
+    {
+      "n": 13,
+      "rows": [
+        [
+          {
+            "label": "BR",
+            "cat": "System"
+          }
+        ]
+      ]
+    },
+    {
+      "n": 14,
+      "rows": [
+        [
+          {
+            "badge": "P",
+            "cat": "Power"
+          },
+          {
+            "label": "VCC",
+            "cat": "Power"
+          },
+          {
+            "comment": "5V"
+          }
+        ]
+      ]
+    },
+    {
+      "n": 15,
+      "rows": [
+        [
+          {
+            "label": "CLK",
+            "cat": "Clock"
+          }
+        ]
+      ]
+    },
+    {
+      "n": 16,
+      "rows": [
+        [
+          {
+            "badge": "G",
+            "cat": "Ground"
+          },
+          {
+            "label": "GND",
+            "cat": "Ground"
+          }
+        ]
+      ]
+    },
+    {
+      "n": 17,
+      "rows": [
+        [
+          {
+            "label": "HALT",
+            "cat": "System"
+          }
+        ]
+      ]
+    },
+    {
+      "n": 18,
+      "rows": [
+        [
+          {
+            "label": "RESET",
+            "cat": "Reset"
+          }
+        ]
+      ]
+    },
+    {
+      "n": 19,
+      "rows": [
+        [
+          {
+            "label": "VMA",
+            "cat": "System"
+          }
+        ]
+      ]
+    },
+    {
+      "n": 20,
+      "rows": [
+        [
+          {
+            "label": "E",
+            "cat": "Clock"
+          }
+        ]
+      ]
+    },
+    {
+      "n": 21,
+      "rows": [
+        [
+          {
+            "label": "VPA",
+            "cat": "System"
+          }
+        ]
+      ]
+    },
+    {
+      "n": 22,
+      "rows": [
+        [
+          {
+            "label": "BERR",
+            "cat": "System"
+          }
+        ]
+      ]
+    },
+    {
+      "n": 23,
+      "rows": [
+        [
+          {
+            "label": "IPL2",
+            "cat": "Interrupt"
+          }
+        ]
+      ]
+    },
+    {
+      "n": 24,
+      "rows": [
+        [
+          {
+            "label": "IPL1",
+            "cat": "Interrupt"
+          }
+        ]
+      ]
+    },
+    {
+      "n": 25,
+      "rows": [
+        [
+          {
+            "label": "IPL0",
+            "cat": "Interrupt"
+          }
+        ]
+      ]
+    },
+    {
+      "n": 26,
+      "rows": [
+        [
+          {
+            "label": "FC2",
+            "cat": "System"
+          }
+        ]
+      ]
+    },
+    {
+      "n": 27,
+      "rows": [
+        [
+          {
+            "label": "FC1",
+            "cat": "System"
+          }
+        ]
+      ]
+    },
+    {
+      "n": 28,
+      "rows": [
+        [
+          {
+            "label": "FC0",
+            "cat": "System"
+          }
+        ]
+      ]
+    },
+    {
+      "n": 29,
+      "rows": [
+        [
+          {
+            "label": "A1",
+            "cat": "Address"
+          }
+        ]
+      ]
+    },
+    {
+      "n": 30,
+      "rows": [
+        [
+          {
+            "label": "A2",
+            "cat": "Address"
+          }
+        ]
+      ]
+    },
+    {
+      "n": 31,
+      "rows": [
+        [
+          {
+            "label": "A3",
+            "cat": "Address"
+          }
+        ]
+      ]
+    },
+    {
+      "n": 32,
+      "rows": [
+        [
+          {
+            "label": "A4",
+            "cat": "Address"
+          }
+        ]
+      ]
+    },
+    {
+      "n": 33,
+      "rows": [
+        [
+          {
+            "label": "A5",
+            "cat": "Address"
+          }
+        ]
+      ]
+    },
+    {
+      "n": 34,
+      "rows": [
+        [
+          {
+            "label": "A6",
+            "cat": "Address"
+          }
+        ]
+      ]
+    },
+    {
+      "n": 35,
+      "rows": [
+        [
+          {
+            "label": "A7",
+            "cat": "Address"
+          }
+        ]
+      ]
+    },
+    {
+      "n": 36,
+      "rows": [
+        [
+          {
+            "label": "A8",
+            "cat": "Address"
+          }
+        ]
+      ]
+    },
+    {
+      "n": 37,
+      "rows": [
+        [
+          {
+            "label": "A9",
+            "cat": "Address"
+          }
+        ]
+      ]
+    },
+    {
+      "n": 38,
+      "rows": [
+        [
+          {
+            "label": "A10",
+            "cat": "Address"
+          }
+        ]
+      ]
+    },
+    {
+      "n": 39,
+      "rows": [
+        [
+          {
+            "label": "A11",
+            "cat": "Address"
+          }
+        ]
+      ]
+    },
+    {
+      "n": 40,
+      "rows": [
+        [
+          {
+            "label": "A12",
+            "cat": "Address"
+          }
+        ]
+      ]
+    },
+    {
+      "n": 41,
+      "rows": [
+        [
+          {
+            "label": "A13",
+            "cat": "Address"
+          }
+        ]
+      ]
+    },
+    {
+      "n": 42,
+      "rows": [
+        [
+          {
+            "label": "A14",
+            "cat": "Address"
+          }
+        ]
+      ]
+    },
+    {
+      "n": 43,
+      "rows": [
+        [
+          {
+            "label": "A15",
+            "cat": "Address"
+          }
+        ]
+      ]
+    },
+    {
+      "n": 44,
+      "rows": [
+        [
+          {
+            "label": "A16",
+            "cat": "Address"
+          }
+        ]
+      ]
+    },
+    {
+      "n": 45,
+      "rows": [
+        [
+          {
+            "label": "A17",
+            "cat": "Address"
+          }
+        ]
+      ]
+    },
+    {
+      "n": 46,
+      "rows": [
+        [
+          {
+            "label": "A18",
+            "cat": "Address"
+          }
+        ]
+      ]
+    },
+    {
+      "n": 47,
+      "rows": [
+        [
+          {
+            "label": "A19",
+            "cat": "Address"
+          }
+        ]
+      ]
+    },
+    {
+      "n": 48,
+      "rows": [
+        [
+          {
+            "label": "A20",
+            "cat": "Address"
+          }
+        ]
+      ]
+    },
+    {
+      "n": 49,
+      "rows": [
+        [
+          {
+            "badge": "P",
+            "cat": "Power"
+          },
+          {
+            "label": "VCC",
+            "cat": "Power"
+          },
+          {
+            "comment": "5V"
+          }
+        ]
+      ]
+    },
+    {
+      "n": 50,
+      "rows": [
+        [
+          {
+            "label": "A21",
+            "cat": "Address"
+          }
+        ]
+      ]
+    },
+    {
+      "n": 51,
+      "rows": [
+        [
+          {
+            "label": "A22",
+            "cat": "Address"
+          }
+        ]
+      ]
+    },
+    {
+      "n": 52,
+      "rows": [
+        [
+          {
+            "label": "A23",
+            "cat": "Address"
+          }
+        ]
+      ]
+    },
+    {
+      "n": 53,
+      "rows": [
+        [
+          {
+            "badge": "G",
+            "cat": "Ground"
+          },
+          {
+            "label": "GND",
+            "cat": "Ground"
+          }
+        ]
+      ]
+    },
+    {
+      "n": 54,
+      "rows": [
+        [
+          {
+            "label": "D15",
+            "cat": "Data"
+          }
+        ]
+      ]
+    },
+    {
+      "n": 55,
+      "rows": [
+        [
+          {
+            "label": "D14",
+            "cat": "Data"
+          }
+        ]
+      ]
+    },
+    {
+      "n": 56,
+      "rows": [
+        [
+          {
+            "label": "D13",
+            "cat": "Data"
+          }
+        ]
+      ]
+    },
+    {
+      "n": 57,
+      "rows": [
+        [
+          {
+            "label": "D12",
+            "cat": "Data"
+          }
+        ]
+      ]
+    },
+    {
+      "n": 58,
+      "rows": [
+        [
+          {
+            "label": "D11",
+            "cat": "Data"
+          }
+        ]
+      ]
+    },
+    {
+      "n": 59,
+      "rows": [
+        [
+          {
+            "label": "D10",
+            "cat": "Data"
+          }
+        ]
+      ]
+    },
+    {
+      "n": 60,
+      "rows": [
+        [
+          {
+            "label": "D9",
+            "cat": "Data"
+          }
+        ]
+      ]
+    },
+    {
+      "n": 61,
+      "rows": [
+        [
+          {
+            "label": "D8",
+            "cat": "Data"
+          }
+        ]
+      ]
+    },
+    {
+      "n": 62,
+      "rows": [
+        [
+          {
+            "label": "D7",
+            "cat": "Data"
+          }
+        ]
+      ]
+    },
+    {
+      "n": 63,
+      "rows": [
+        [
+          {
+            "label": "D6",
+            "cat": "Data"
+          }
+        ]
+      ]
+    },
+    {
+      "n": 64,
+      "rows": [
+        [
+          {
+            "label": "D5",
+            "cat": "Data"
+          }
+        ]
+      ]
+    }
+  ]
+}

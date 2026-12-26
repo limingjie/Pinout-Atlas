@@ -69,7 +69,7 @@ await test("blankPart SOP-16: + New blank start (no sample content)", () => {
 });
 
 await test("packages have sane metadata", () => {
-  assert.equal(PACKAGES.length, 106, "106 packages (DIP-4, SOP-16W, SOT-23-8, TO-220-3, TO-92-3 added 2026-12-24; DIP-28N added by the package-dimension audit fixes; QFN-28-5x5 appended for the Claude-review fixes; QFN-28-4x4-045 appended for the ATmega328P 28M1 VQFN; QFN-56, QFN-60, QFN-48-6x6 and PLCC-52 appended for the Tier 2 famous-MCU blockers; QFN-32-4x4, QFN-48-5x5, QFN-12, QFN-68, QFN-60-6x6, QFN-88, QFN-128, QSOP-24 and QSOP-28 appended for the ch32fun typicals blockers; 15 TO entries added inside the TO block by the phase (a1) expansion 2026-12-25)");
+  assert.equal(PACKAGES.length, 107, "107 packages (DIP-4, SOP-16W, SOT-23-8, TO-220-3, TO-92-3 added 2026-12-24; DIP-28N added by the package-dimension audit fixes; QFN-28-5x5 appended for the Claude-review fixes; QFN-28-4x4-045 appended for the ATmega328P 28M1 VQFN; QFN-56, QFN-60, QFN-48-6x6 and PLCC-52 appended for the Tier 2 famous-MCU blockers; QFN-32-4x4, QFN-48-5x5, QFN-12, QFN-68, QFN-60-6x6, QFN-88, QFN-128, QSOP-24 and QSOP-28 appended for the ch32fun typicals blockers; 15 TO entries added inside the TO block by the phase (a1) expansion 2026-12-25; DIP-64 added in the DIP block for the MC68000, 2026-12-25)");
   const ssop36 = pkgById("SSOP-36");
   assert.equal(ssop36.pins, 36); assert.equal(ssop36.body, "7.6 × 10.3 mm");
   assert.equal(ssop36.pitch, "0.5 mm"); assert.equal(ssop36.span, "10.4 mm");
@@ -90,6 +90,19 @@ await test("packages have sane metadata", () => {
   assert.equal(pkgById("DIP-40").body, "13.7 × 52.3 mm", "F2: DIP-40 body (Atmel 40P6)");
   assert.equal(pkgById("DIP-24").body, "13.8 × 30.5 mm", "F3: DIP-24 body width is E1, not the row spacing");
   assert.equal(pkgById("DIP-28").body, "13.8 × 35.6 mm", "F3: DIP-28 (wide) body width is E1, not the row spacing");
+  // DIP-64: Motorola Case 754-01 (P suffix) from the M68000 User's
+  // Manual, Section 11, Figure 11-10 — A 81.16-81.91 (nom 81.5),
+  // B 20.17-20.57 (nom 20.4), G 2.54 BSC, L 22.86 BSC. Added for
+  // the MC68000 library part (Mingjie, 2026-12-25).
+  const dip64 = pkgById("DIP-64");
+  assert(dip64, "DIP-64 exists (Motorola MC68000, Case 754-01)");
+  assert.equal(dip64.type, "DIP"); assert.equal(dip64.pins, 64);
+  assert.equal(dip64.sides, 2);
+  assert.equal(dip64.body, "20.4 × 81.5 mm"); assert.equal(dip64.span, "22.86 mm rows");
+  assert.equal(dip64.pitch, "2.54 mm"); assert.equal(dip64.lead, "0.5 mm");
+  const [w64, l64] = dip64.body.replace(" mm", "").split(" × ").map(Number);
+  assert((dip64.pins / 2 - 1) * parseFloat(dip64.pitch) < l64, "DIP-64 pin span fits its body length");
+  assert(parseFloat(dip64.span) > w64, "DIP-64 span (shoulders) wider than body");
   // TO family (Mingjie 2026-12-24: TO is its own family, not SOT;
   // longer pins as in reality; the pinout keeps the real component
   // ratio on pin position; the TO-220-3 thermal tab is package
@@ -600,7 +613,7 @@ await test("bundle: LQFP/TQFP, custom defaults (Auto removed), SEO library layer
   (function walk(d){ for (const e of fs.readdirSync(d,{withFileTypes:true}))
     e.isDirectory() ? walk(new URL(e.name+"/",d)) :
       e.name.endsWith(".json") && e.name !== "index.json" && lib.push(new URL(e.name,d)); })(new URL("../library/",import.meta.url));
-  assert.equal(lib.length, 199, "199 curated library files");
+  assert.equal(lib.length, 200, "200 curated library files");
   assert(build.includes("collectEntries") && build.includes('"library"') &&
     !build.includes('"examples"'), "build copies library only, entries carry category");
   assert(js.includes('fetch("library/index.json")') && !js.includes("examples/index.json"),

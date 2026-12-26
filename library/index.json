@@ -1551,6 +1551,17 @@
     "spec": "8-bit MCU / 8kB EEPROM / 176B RAM\n32 I/O / ADC / SCI / First EEPROM MCU / 5V"
   },
   {
+    "part": "MC68000",
+    "pkg": "DIP-64",
+    "layer": "Community",
+    "vendor": "motorola",
+    "family": "68000",
+    "category": "cpu",
+    "url": "library/cpu/motorola/MC68000--DIP-64.json",
+    "page": "part/MC68000/",
+    "spec": "16-bit CPU / 24-bit address bus\n16MB address space / 5V / up to 12.5 MHz"
+  },
+  {
     "part": "MCP4725",
     "pkg": "SOT-23-6",
     "layer": "Community",
