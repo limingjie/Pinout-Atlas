@@ -404,7 +404,7 @@
     "category": "board",
     "url": "library/board/arduino/Arduino-Uno--Custom.json",
     "page": "part/Arduino-Uno/",
-    "spec": "ATmega328P / Digital + Power + Analog headers / Photo: user-supplied"
+    "spec": "ATmega328P / Digital + Power + Analog headers\nImage: Arduino S.r.l., CC BY-SA 4.0, via Arduino Store\n— modified: cropped, resized and re-encoded to WebP"
   },
   {
     "part": "AT24C256",

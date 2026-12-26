@@ -3,9 +3,9 @@
   "version": 1,
   "meta": {
     "author": "",
-    "source": "User-supplied photo",
-    "license": "CC0-1.0",
-    "notes": "",
+    "source": "https://store-usa.arduino.cc/products/arduino-uno-rev3",
+    "license": "CC BY-SA 4.0 (photo)",
+    "notes": "Board image: Arduino's own store photo of the Uno Rev3 (CC BY-SA 4.0), cropped, resized and re-encoded to WebP. Arduino® is a trademark of Arduino S.r.l.",
     "family": "uno",
     "layer": "Community",
     "vendor": "arduino"
@@ -64,7 +64,7 @@
   },
   "marking": [],
   "logo": "",
-  "spec": "ATmega328P / Digital + Power + Analog headers / Photo: user-supplied",
+  "spec": "ATmega328P / Digital + Power + Analog headers\nImage: Arduino S.r.l., CC BY-SA 4.0, via Arduino Store\n— modified: cropped, resized and re-encoded to WebP",
   "view": "full",
   "ep": false,
   "display": {
