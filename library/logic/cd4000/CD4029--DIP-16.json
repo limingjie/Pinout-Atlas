@@ -85,7 +85,7 @@
       [
         [
           "f",
-          "CARRY IN",
+          "~{CI}",
           "Input"
         ]
       ]
@@ -130,7 +130,7 @@
       [
         [
           "f",
-          "BIN/DEC",
+          "BIN/~{DEC}",
           "Input"
         ]
       ]
@@ -140,7 +140,7 @@
       [
         [
           "f",
-          "UP/DOWN",
+          "UP/~{DOWN}",
           "Input"
         ]
       ]

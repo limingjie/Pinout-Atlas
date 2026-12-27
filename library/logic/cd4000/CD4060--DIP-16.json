@@ -140,7 +140,7 @@
       [
         [
           "f",
-          "OSC OUT'",
+          "~{OSC OUT}",
           "Output"
         ]
       ]

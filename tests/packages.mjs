@@ -227,6 +227,15 @@ await test("library states identical to the pre-rollout states (format rollout f
   // states — 78 pin labels gained ~{...} overlines / _{...}
   // subscripts per the B42 pin list; every other entry is
   // untouched.
+  // Regenerated again, deliberately, for B42 migration batch
+  // M2 (CD4000 label markup, Mingjie 2026-12-27): only the 6
+  // M2 entries (CD4013, CD4021, CD4027, CD4029, CD4060,
+  // CD4511) were re-hashed from their migrated states — 11
+  // pin labels gained ~{...} overlines / _{...} subscripts
+  // per the B42 pin list (the 12th M2 row, CD4094 pin 10
+  // Q'S, was NOT migrated: its prime is a delayed output,
+  // not a complement — see the B42-M2 record); every other
+  // entry is untouched.
   const hashes = JSON.parse(fs.readFileSync(
     new URL("./fixtures/pre-rollout-state-hashes.json", import.meta.url), "utf8"));
   const stable = v => JSON.stringify(v, (k, val) =>
