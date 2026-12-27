@@ -616,9 +616,11 @@ await test("gap scale: one canonical definition (model.js unitKFor), frozen valu
   // exactly as entered — so the ±99.5-pitch clamp B8 put in
   // its place is deleted too.
   assert(!app.includes("unitKOf"), "B8: the editor's unitKOf delegate is deleted with the remainder clamp");
+  // RE-PINNED (B38): the total composes over the signed mm
+  // directly — B27 composed sign x magnitude for its toggle.
   assert(!app.includes("const lim = 99.5 *") &&
-    app.includes("cur.rows * pitch + cur.sign * cur.mm"),
-    "B27: no offset clamp remains; the pair total composes exactly as entered");
+    app.includes("cur.rows * pitch + cur.mm"),
+    "B27/B38: no offset clamp remains; the pair total composes exactly as entered");
   // Behaviour pin: a legacy pt gap converts at the shared scale —
   // chipH 72 on the LM358 (DIP-8, pitch 2.54): unitK = 102/2.54, so a
   // pt 20 gap lands on exactly 20/unitK mm.

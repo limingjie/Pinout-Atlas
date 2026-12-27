@@ -1329,8 +1329,8 @@ html[data-theme="dark"] #tip{background:#0d1117;border:1px solid #30363d}
    an input's focus ring moves to the whole box (the
    .numCtl input's inset accent shadow, line 826, reads as
    the whole control's ring there because the input spans
-   the control; here the box itself carries it). The sign
-   stays its own borderless SVG button between the boxes.
+   the control; here the box itself carries it). The static
+   "+" (B38) sits between the boxes as plain text.
    In an offset card the cluster sizes to its content.
    ITERATION 4 (Mingjie 2026-12-26 23:37, literal): the
    step zones are FLAT AREAS of the box — no border of
@@ -1370,11 +1370,12 @@ html[data-theme="dark"] #tip{background:#0d1117;border:1px solid #30363d}
   -webkit-appearance:none;margin:0}
 .offUnit{flex:none;display:grid;place-items:center;padding:0 3px;
   border-left:1px solid var(--line);color:var(--muted);font-size:12px}
-.offSign{flex:none;width:20px;height:26px;padding:0;display:grid;place-items:center;
-  border:1px solid transparent;border-radius:6px;background:transparent;
-  color:var(--ink);cursor:pointer}
-.offSign:hover{background:var(--hover)}
-.offSign.neg .signV{display:none}
+/* B38: the sign between the boxes is a STATIC "+" — plain
+   text in a span, the toggle's old footprint and ink, but
+   no border, no hover, no cursor, nothing to press: the
+   mm value carries its own sign now. */
+.offPlus{flex:none;width:20px;height:26px;display:grid;place-items:center;
+  color:var(--ink);font-size:15px;font-weight:700;line-height:1}
 .offMmOnly{font-size:12px;color:var(--ink);padding:0 2px;white-space:nowrap}
 /* The control's one site is the offset card, since the B31
    ruling removed Offset from the block popup. On the card it

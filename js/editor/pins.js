@@ -762,22 +762,29 @@ const round3 = v => { const x = Math.round((+v || 0) * 1000) / 1000;
    built there): seed pair for a
    stored offset total. The element's own entered pair wins
    when it still composes to the stored total (rows × pitch +
-   sign × mm, within float noise); pair-less data (catalogue
+   signed mm, within float noise); pair-less data (catalogue
    materialisation, older files) falls back to the legacy
    decomposition — rows = nearest whole pitches, signed
    remainder within ±½ pitch — used ONLY as the opening seed:
    once the user edits, their pair is what is stored and
-   shown. */
+   shown. B38 (2026-12-27): the pair is {rows, signed mm} —
+   the B27-era {r, s, m} seed (a separate sign × magnitude)
+   still composes through its s × m product, so pairs stored
+   by a B27 session keep re-opening as entered. */
 const pairSeedFor = (el, total, pitch) => {
   const p = el?.pair;
-  if (p && Math.abs(p.r * pitch + p.s * p.m - total) < 0.0005)
-    return { rows: p.r, sign: p.s < 0 ? -1 : 1, mm: Math.abs(p.m) };
+  if (p && p.s != null &&
+      Math.abs(p.r * pitch + p.s * p.m - total) < 0.0005)
+    return { rows: p.r, mm: round3(p.s * p.m) };
+  if (p && p.m != null && p.s == null &&
+      Math.abs(p.r * pitch + p.m - total) < 0.0005)
+    return { rows: p.r, mm: p.m };
   const rows = Math.round(total / pitch);
   const rem = round3(total - rows * pitch);
-  return { rows, sign: rem < 0 ? -1 : 1, mm: Math.abs(rem) };
+  return { rows, mm: rem };
 };
 /* B27 — the offset field, Mingjie's format:
-   [−] [rows] [+] row  ±(SVG)  [−] [mm] [+] mm — explicit
+   [−] [rows] [+] row  +  [−] [mm] [+] mm — explicit
    flanking steppers on BOTH fields (not the numCtl's
    hover-revealed stacked arrows). ITERATION 2 (same day,
    his correction — "Our pattern is everything in one box"):
@@ -797,22 +804,26 @@ const pairSeedFor = (el, total, pitch) => {
    and mm in ANY combination: the total is rows × pitch +
    signed mm, committed exactly as composed — the pair is
    NEVER rolled up (no renormalising mm into rows or rows
-   into mm) and nothing warns. The SVG sign between the
-   groups carries the mm component's sign; the mm field
-   shows the magnitude; clicking the sign toggles it. Each
-   stepper step is 0.5 of its own unit (0.5 rows / 0.5 mm);
-   the mm steppers move the magnitude (never below 0 — cross
-   zero with the sign toggle); the rows field carries its
-   own sign and accepts typed negatives. Typing is free-form
-   and exact; typing an explicit "−" in the mm field sets
-   the sign glyph. Change-mode sites commit on field change
-   and on every stepper/sign click; a manual-mode
+   into mm) and nothing warns. B38 (2026-12-27, Mingjie:
+   "Use +, deliver it."): the B27 clickable +/− sign toggle
+   between the groups is GONE — in its place a STATIC "+"
+   glyph, plain text, no handler, no focus; and the mm field
+   is SIGNED: it displays its own minus sign, its steppers
+   step the signed value by 0.5 CONTINUOUSLY THROUGH ZERO
+   in both directions (+0.5 → 0 → −0.5 → −1.0 and back),
+   and typing a negative value directly is accepted. (The
+   toggle could not step through zero: the magnitude
+   clamped at 0, and crossing meant leaving the stepper to
+   flip the sign by hand.) Each stepper step is 0.5 of its
+   own unit (0.5 rows / 0.5 mm); the rows field likewise
+   carries its own sign and accepts typed negatives.
+   Typing is free-form and exact. Change-mode sites commit
+   on field change and on every stepper click; a manual-mode
    caller would use events: "none" and read back through
    readPair(). */
 function buildOffsetPairField({ pair, pitch, events = "change",
     onCommit, onKeydown, ariaBase = "Offset" } = {}) {
-  const cur = { rows: +pair?.rows || 0,
-    sign: pair?.sign < 0 ? -1 : 1, mm: Math.abs(+pair?.mm || 0) };
+  const cur = { rows: +pair?.rows || 0, mm: +pair?.mm || 0 };
   const seg = document.createElement("div");
   seg.className = "offsetPairSeg";
   const wrap = document.createElement("div"); wrap.className = "offPair";
@@ -831,12 +842,14 @@ function buildOffsetPairField({ pair, pitch, events = "change",
   rowsInp.type = "number"; rowsInp.step = "0.5";
   rowsInp.className = "offInp offRowsInp";
   rowsInp.setAttribute("aria-label", `${ariaBase} (rows)`);
-  const signBtn = document.createElement("button"); signBtn.type = "button";
-  signBtn.className = "offSign";
-  signBtn.setAttribute("aria-label", "Toggle the mm sign (plus / minus)");
-  signBtn.innerHTML = `<svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">` +
-    `<path d="M2.5 8h11" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>` +
-    `<path class="signV" d="M8 2.5v11" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>`;
+  // B38: a STATIC "+" between the boxes — plain text in a
+  // span, the visual weight the toggle's sign had, but not a
+  // button: no click handler, no focus, nothing to press.
+  // The mm value carries its own sign now.
+  const plusEl = document.createElement("span");
+  plusEl.className = "offPlus";
+  plusEl.textContent = "+";
+  plusEl.setAttribute("aria-hidden", "true");
   const mmInp = document.createElement("input");
   mmInp.type = "number"; mmInp.step = "0.5";
   mmInp.className = "offInp offMmInp";
@@ -845,35 +858,26 @@ function buildOffsetPairField({ pair, pitch, events = "change",
     s.className = "offBox"; s.append(...kids); return s; };
   wrap.append(
     mkBox(mkStep("rows", -1), rowsInp, mkStep("rows", 1), mkUnit("row")),
-    signBtn,
+    plusEl,
     mkBox(mkStep("mm", -1), mmInp, mkStep("mm", 1), mkUnit("mm")));
   seg.append(wrap);
-  const total = () => round3(cur.rows * pitch + cur.sign * cur.mm);
+  const total = () => round3(cur.rows * pitch + cur.mm);
   const paint = () => {
     rowsInp.value = String(fmtOffsetVal(cur.rows));
     mmInp.value = String(fmtOffsetVal(cur.mm));
-    signBtn.classList.toggle("neg", cur.sign < 0);
-    signBtn.setAttribute("aria-pressed", String(cur.sign < 0));
   };
   const readInputs = () => {
     cur.rows = readNumField(rowsInp, cur.rows);
-    const raw = mmInp.value.trim();
-    let v = readNumField(mmInp, cur.mm);
-    if (raw.startsWith("-")) { cur.sign = -1; v = Math.abs(v); }
-    else if (raw.startsWith("+")) cur.sign = 1;
-    cur.mm = Math.abs(v);
+    cur.mm = readNumField(mmInp, cur.mm);
   };
   const commit = () => { if (onCommit)
-    onCommit({ rows: cur.rows, sign: cur.sign, mm: cur.mm, total: total() }); };
+    onCommit({ rows: cur.rows, mm: cur.mm, total: total() }); };
   const step = (field, dir) => {
     readInputs();
     if (field === "rows") cur.rows = round3(cur.rows + dir * 0.5);
-    else cur.mm = Math.max(0, round3(cur.mm + dir * 0.5));
+    else cur.mm = round3(cur.mm + dir * 0.5);
     paint(); commit();
   };
-  signBtn.addEventListener("click", () => {
-    readInputs(); cur.sign = -cur.sign; paint(); commit();
-  });
   if (events !== "none")
     for (const inp of [rowsInp, mmInp])
       inp.addEventListener("change", () => { readInputs(); paint(); commit(); });
@@ -881,9 +885,9 @@ function buildOffsetPairField({ pair, pitch, events = "change",
     for (const inp of [rowsInp, mmInp])
       inp.addEventListener("keydown", onKeydown);
   paint();
-  return { seg, rowsInp, mmInp, signBtn,
+  return { seg, rowsInp, mmInp, plusEl,
     readPair: () => { readInputs();
-      return { rows: cur.rows, sign: cur.sign, mm: cur.mm, total: total() }; } };
+      return { rows: cur.rows, mm: cur.mm, total: total() }; } };
 }
 // Shift+Enter on a pin row: insert an offset directly after
 // that pin in its side (B9/B10: the same insertion path as
@@ -1336,7 +1340,7 @@ export function buildPins() {
   // offset ELEMENT of a definition sequence — the datum
   // itself, at its own position in the listing. B27
   // PROTOTYPE: Custom cards carry the pair control
-  // ([-] rows [+] row ± [-] mm [+] mm; the pair is the
+  // ([-] rows [+] row + [-] signed mm [+] mm; the pair is the
   // element's own entered pair, never rolled up);
   // Catalogue cards are read-only in full (Q9) and show a
   // plain mm figure only — no fields, inert grip. Custom:
@@ -1392,7 +1396,7 @@ export function buildPins() {
     lbl.textContent = "Offset";
     lbl.dataset.tip = ro
       ? "Package offset — part of the package definition (read-only, shown in mm)"
-      : "Offset element of this side's sequence: rows × pitch ± mm, exactly as entered (no roll-up)";
+      : "Offset element of this side's sequence: rows × pitch + signed mm, exactly as entered (no roll-up)";
     let segNode;
     if (ro) {
       // B27 (requirement point 3): a CATALOGUE
@@ -1436,13 +1440,15 @@ export function buildPins() {
   };
   const writeSeqOffsetPair = (side, idx, p, rowEl) => {
     // B27: the pair composes the element total
-    // (rows × pitch + sign × mm) and is preserved ON the
+    // (rows × pitch + signed mm) and is preserved ON the
     // element exactly as entered — no roll-up, no clamp.
+    // B38: the stored pair is {r, signed mm} — the sign
+    // lives in the mm value itself.
     const seq = state.pkgCustom?.sides?.[side];
     const el = seq?.[idx];
     if (!el || !("offset" in el)) return;
     el.offset = p.total;
-    el.pair = { r: p.rows, s: p.sign, m: p.mm };
+    el.pair = { r: p.rows, m: p.mm };
     if (rowEl) rowEl.dataset.seqMm = String(p.total);
     // B9/B10 compensation, unchanged: editing any offset
     // EXCEPT the trailing compensator is absorbed by the

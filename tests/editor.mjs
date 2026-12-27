@@ -1202,7 +1202,7 @@ await test("bundle: sequence offset row UI (pair field, right-edge remove, Shift
   // Their successor is the sequence offset card (P5): one card
   // per {offset} element of the side's definition sequence.
   // RE-PINNED (B27, 2026-12-26): the card's control is the
-  // pair field (rows box + sign + mm box), in a plain left
+  // pair field (rows box + static plus + mm box), in a plain left
   // flow after the grip — B8's single-mm cluster and B25's
   // number-column label span are both superseded.
   const js = editorSource();
@@ -1336,9 +1336,15 @@ await test("bundle: one number-field helper for every numeric input", () => {
   // B27 pair builder reads both its inputs via readNumField.
   // (B8's clamped single-mm read is deleted with that field —
   // the pair composes its total exactly as entered, no clamp.)
+  // RE-PINNED (B38): the mm read is DIRECT and signed — the
+  // B27 read split the typed text into a sign flag and a
+  // magnitude because the toggle owned the sign; with the
+  // static "+" the mm value carries its own sign, so the
+  // split (and its Math.abs) is deleted with the toggle.
   assert(app.includes("cur.rows = readNumField(rowsInp, cur.rows)") &&
-    app.includes("let v = readNumField(mmInp, cur.mm)"),
-    "offset pair field parses through the helper's readNumField");
+    app.includes("cur.mm = readNumField(mmInp, cur.mm)") &&
+    !app.includes("cur.sign"),
+    "offset pair field parses through the helper's readNumField (B38: mm read signed, no sign state)");
   assert(!app.includes("const clampOffsetMM"), "B27: the offset clamp is deleted with the B8 field");
 });
 
@@ -1372,28 +1378,43 @@ await test("bundle: offset field built once — the pair builder, one site since
   // {"offset": mm}.
   assert(!app.includes("offsetWarn") && !app.includes("const clampOffsetMM"),
     "B27: no half-pitch warning and no clamp on the pair path");
-  assert(app.includes("el.pair = { r: p.rows, s: p.sign, m: p.mm }") &&
+  // RE-PINNED (B38): the stored pair is {r, signed mm} — the
+  // B27 pair carried a separate sign (s) beside the magnitude
+  // (m) because the toggle owned the sign; the static "+"
+  // leaves the sign in the mm value itself.
+  assert(app.includes("el.pair = { r: p.rows, m: p.mm }") &&
     app.includes("el.offset = p.total;"),
     "the entered pair is preserved on the element; the stored value is the composed total");
-  assert(app.includes("cur.rows * pitch + cur.sign * cur.mm"),
+  assert(app.includes("cur.rows * pitch + cur.mm"),
     "the total composes as rows x pitch + signed mm, exactly as entered");
 });
 
-await test("bundle: offset control — two one-box groups + sign, plain left flow (B27)", () => {
+await test("bundle: offset control — two one-box groups + static plus, plain left flow (B27, B38)", () => {
   const app = editorSource();
   const css = fs.readFileSync(new URL("../css/style.css", import.meta.url), "utf8");
   // TWO one-box groups in the numCtl pattern — [dec | field |
-  // inc | row] and [dec | field | inc | mm] — with the SVG
-  // sign between them carrying the mm sign.
+  // inc | row] and [dec | field | inc | mm]. RE-PINNED (B38):
+  // between them sits a STATIC "+" — a plain-text span, NOT a
+  // button. The B27 sign was a clickable SVG toggle that owned
+  // the mm sign (the mm field showed the magnitude); Mingjie
+  // ruled it cannot step the mm through zero, so the toggle
+  // and its sign state are deleted and the mm field is signed.
   assert(app.includes('mkBox(mkStep("rows", -1), rowsInp, mkStep("rows", 1), mkUnit("row"))') &&
     app.includes('mkBox(mkStep("mm", -1), mmInp, mkStep("mm", 1), mkUnit("mm"))') &&
-    app.includes('signBtn.className = "offSign"'),
-    "buildOffsetPairField assembles rows box + sign + mm box");
+    app.includes('plusEl.className = "offPlus"') &&
+    app.includes('document.createElement("span")') &&
+    !app.includes("signBtn") && !app.includes("offSign"),
+    "buildOffsetPairField assembles rows box + static plus + mm box (B38: no sign toggle)");
   // Steppers step 0.5 in each field's own unit; typing is
   // free and exact; the rows field accepts typed negatives.
+  // B38: the mm stepper steps the SIGNED value — the B27
+  // magnitude clamp (Math.max(0, ...)) is deleted with the
+  // toggle, so mm steps continuously through zero both ways.
   assert(app.includes('rowsInp.step = "0.5"') && app.includes('mmInp.step = "0.5"') &&
-    app.includes("cur.rows = round3(cur.rows + dir * 0.5)"),
-    "steppers step 0.5 per click in their own unit");
+    app.includes("cur.rows = round3(cur.rows + dir * 0.5)") &&
+    app.includes("cur.mm = round3(cur.mm + dir * 0.5)") &&
+    !app.includes("Math.max(0, round3(cur.mm"),
+    "steppers step 0.5 per click in their own unit; mm crosses zero (B38)");
   // Zones are FLAT and split by straight 1px var(--line)
   // left borders at full inner height; the focus ring sits
   // on the whole box.
@@ -3991,8 +4012,11 @@ await test("B17+B8+B31+B27: offset fidelity — the pair field stores the compos
   // total (rows x pitch + signed mm) is stored exactly as
   // entered, the pair preserved alongside it (editor state
   // only), no recomposition, no clamp, no roll-up.
+  // RE-PINNED (B38): the preserved pair is {r, signed mm};
+  // the B27 form {r, s, m} split sign from magnitude for the
+  // toggle, which B38 deleted.
   assert(pinsSrc.includes("el.offset = p.total;") &&
-    pinsSrc.includes("el.pair = { r: p.rows, s: p.sign, m: p.mm }"),
+    pinsSrc.includes("el.pair = { r: p.rows, m: p.mm }"),
     "the pair commit stores the composed total exactly as entered");
   // The census result the decomposition era established, kept
   // as the data statement it always was: stored values were
