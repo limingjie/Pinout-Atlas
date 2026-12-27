@@ -2401,7 +2401,21 @@ await test("bundle: share redesign — nav Import, 3+3 grid, submission guide li
   // Behavioural branches at the format layer (encodeState is the
   // ground truth app.js consults): the ESP32's real 18,211-char
   // original fits and round-trips at full resolution...
-  const esp = canonicalizeState(structuredClone(byPart("ESP32-WROOM-32")));
+  // Image migration (2026-12-27): both parts below now carry a
+  // sibling src in the library, so their embedded states are
+  // reconstructed from the sibling files' bytes — byte-identical
+  // to the pre-migration data (SHA-256 proven in the build
+  // record), so the measured lengths stand exactly as before.
+  const embeddedFromSibling = (partName, rel) => {
+    const raw = structuredClone(byPart(partName));
+    const bytes = fs.readFileSync(new URL("../" + rel, import.meta.url));
+    raw.image = { ...raw.image,
+      data: "data:image/webp;base64," + bytes.toString("base64") };
+    delete raw.image.src;
+    return canonicalizeState(raw);
+  };
+  const esp = embeddedFromSibling("ESP32-WROOM-32",
+    "library/board/espressif/ESP32-WROOM-32--Custom.webp");
   assert.equal(esp.image.data.length, 18211, "ESP32 original is the measured 18,211 chars");
   const fitState = { ...esp, image: { ...esp.image, link: esp.image.data } };
   const fitBack = await decodeState(await encodeState(fitState));
@@ -2416,7 +2430,8 @@ await test("bundle: share redesign — nav Import, 3+3 grid, submission guide li
   await assert.rejects(() => encodeState(overCap), /too large/,
     "no-fit branch: 60,001 chars exceeds the format cap");
   // ...and the Arduino's real 92,663-char original cannot be carried.
-  const uno = canonicalizeState(structuredClone(byPart("Arduino Uno")));
+  const uno = embeddedFromSibling("Arduino Uno",
+    "library/board/arduino/Arduino-Uno--Custom.webp");
   assert.equal(uno.image.data.length, 92663, "Arduino original is the measured 92,663 chars");
   const unoState = { ...uno, image: { ...uno.image, link: uno.image.data } };
   await assert.rejects(() => encodeState(unoState), /too large/,

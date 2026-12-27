@@ -370,7 +370,13 @@ await test("pins round-trip: Pin 0 first/last, greyed, gaps, empty rows, all blo
       assert(!("missing" in back.image), ex.part + " no missing flag");
       for (const k of ["anchors", "showNumbers", "leaders"])
         assert(!(k in back.image) && !(k in ex.image), ex.part + " " + k + " not carried");
-      assert(!renderSVG(back).includes("<image"), ex.part + " no image element without bytes");
+      if (ex.image.src) // image migration (2026-12-27): a src
+        // part's REFERENCE rides the link, so the recipient's
+        // chart does draw the image — from the reference, never
+        // from bytes (data stays "" above).
+        assert.equal(back.image.src, ex.image.src, ex.part + " src reference rides the link");
+      else
+        assert(!renderSVG(back).includes("<image"), ex.part + " no image element without bytes");
     } else {
       // Share links do not carry meta (JSON-only bookkeeping), and the
       // library files carry extended meta — compare link round-trips
@@ -784,7 +790,11 @@ await test("image.src: linked source is the one source (canonicalize, JSON, link
   // SPEC-FINAL (2026-12-25): src present+valid ⇒ data cleared,
   // link forced null; the reference rides the share link as
   // imageExt's optional 7th element; the renderer draws from src.
-  const base = () => structuredClone(byPart("Arduino Uno"));
+  // Embedded base fixture: the Raspberry Pi Pico — since the
+  // 2026-12-27 image migration it is the library's remaining big
+  // embedded IMG part (Arduino Uno, this test's former base, now
+  // carries a sibling src itself).
+  const base = () => structuredClone(byPart("Raspberry Pi Pico"));
   const withSrc = (src, extra = {}) => {
     const raw = base();
     raw.image = { ...raw.image, src, iw: 530, ih: 757, ...extra };

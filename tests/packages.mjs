@@ -187,6 +187,17 @@ await test("library states identical to the pre-rollout states (format rollout f
   // ("shell (pin 0)"), matching the renumbered pin data; the
   // surrounding wording of each line is unchanged and no pin
   // data changed. Every other entry is untouched.
+  // Regenerated again, deliberately, for the image migration
+  // (Mingjie 2026-12-27: part images move to sibling files):
+  // only the 17 migrated entries were re-hashed from their new
+  // states — each part's embedded WebP bytes moved to a sibling
+  // <JSON-stem>.webp in the same folder (byte-identical, SHA-256
+  // proven per part in the build record) and the image now
+  // carries src "library/<same path>.webp" with data cleared;
+  // Raspberry Pi Pico stays embedded this run as the precedence-
+  // fix verification holdout and LM358 stays embedded as always,
+  // so their entries are untouched. Every other entry is
+  // untouched.
   const hashes = JSON.parse(fs.readFileSync(
     new URL("./fixtures/pre-rollout-state-hashes.json", import.meta.url), "utf8"));
   const stable = v => JSON.stringify(v, (k, val) =>

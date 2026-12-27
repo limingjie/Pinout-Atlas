@@ -1743,7 +1743,7 @@ export function renderSVG(state, opts = {}) {
   // the numbers-off state). (Rule 2's overlay EP in
   // a populated bottom band follows the numbers toggle like
   // any other pin — unchanged.)
-  if (isImg && img?.data) {
+  if (isImg && (img?.data || img?.src)) {
     // The area photo's own bottom (footer gap, 2026-12-24):
     // pinoutBottom above knows the AREA bottom, but imageEl fits
     // the photo in the PART frame and the orientation turns that
@@ -2064,7 +2064,7 @@ export function renderSVG(state, opts = {}) {
         epOvTop: tbLayout.bottom.entries.find(e => e.overlay)?.top ?? null } : null,
       isQFN, useRatio, gndBottom, epCalloutRelL,
       gndCount: gndChips.length, pitch: PITCH(), gap: GAP,
-      isImg, img: img?.data ? img : null,
+      isImg, img: (img?.data || img?.src) ? img : null,
       imgBodyW: state.pkgCustom?.bodyW,
       imgBodyL: state.pkgCustom?.bodyL,
       imgK, orientK: ORIENT.k, cropLeft, cropRight }, imagePlacement);

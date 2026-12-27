@@ -1932,7 +1932,13 @@ await test("bundle: valign, rotate/DIP/QFN silk, QFP dims, asymmetric, image, he
     right: Array.from({length:18},(_,i)=>i+15), bottom: [] },
     "arduino sides 14/18 via the unified sidePins4 (migrated from sidePins)");
   assert(!("sidePins" in ard.pkgCustom), "arduino: legacy sidePins gone after migration");
-  assert(ard.image.data.startsWith("data:image/webp"), "arduino user photo webp");
+  // Image migration (2026-12-27): the Arduino's photo lives in
+  // the sibling file now — the part carries the src reference
+  // and no embedded bytes (the bytes themselves are in
+  // Arduino-Uno--Custom.webp, byte-identical to the old data).
+  assert.equal(ard.image.data, "", "arduino: no embedded bytes after migration");
+  assert.equal(ard.image.src, "library/board/arduino/Arduino-Uno--Custom.webp",
+    "arduino user photo webp (sibling src)");
   { // solved alignment: socket rows (lead Ys) — left starts one gap
     // block down, right group 2 starts at pin 25's gap
     const lm2 = Object.fromEntries(renderSVG(ard).match(/data-lead-y="([^"]+)"/)[1]
@@ -1955,12 +1961,22 @@ await test("bundle: valign, rotate/DIP/QFN silk, QFP dims, asymmetric, image, he
   assert(renderSVG(h1c).includes(">3V3</text>"), "1xN renders");
   const back = await decodeState(await encodeState(pi));
   assert.deepEqual(back.pkgCustom.header, pi.pkgCustom.header, "header codec");
-  // image bytes never in link; without bytes the chart shows no
-  // image at all (the "Image missing" placeholder was removed)
+  // image bytes never in link. A migrated part's link carries
+  // the src reference instead, and the recipient renders from
+  // it; an EMBEDDED part's bytes simply do not travel — without
+  // bytes (and no src) the chart shows no image at all (the
+  // "Image missing" placeholder was removed). The embedded
+  // branch is pinned on the Pico, the migration's holdout.
   const ardBack = await decodeState(await encodeState(ard));
   assert.equal(ardBack.image.data, "");
-  assert(!renderSVG(ardBack).includes("<image") &&
-    !renderSVG(ardBack).includes("Image missing"), "no bytes -> no image, no placeholder");
+  assert.equal(ardBack.image.src, "library/board/arduino/Arduino-Uno--Custom.webp",
+    "migrated: the link carries the src reference");
+  assert(renderSVG(ardBack).includes("<image"), "migrated: recipient renders from src");
+  const pico = byPart("Raspberry Pi Pico");
+  const picoBack = await decodeState(await encodeState(pico));
+  assert.equal(picoBack.image.data, "");
+  assert(!renderSVG(picoBack).includes("<image") &&
+    !renderSVG(picoBack).includes("Image missing"), "no bytes -> no image, no placeholder");
   // unsanitized svg rejected
   assert.throws(() => canonicalizeState({...structuredClone(lm),
     image:{mode:"overlay",data:"data:image/svg+xml,"+encodeURIComponent("<svg><script>x</script></svg>")}}),
