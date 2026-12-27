@@ -329,6 +329,14 @@ await test("library states identical to the pre-rollout states (format rollout f
   // (M7a power rails 323, M7b logic/analog subscripts 255;
   // no overline is introduced by this batch and no MCU port
   // label is in scope); every other entry is untouched.
+  // Regenerated again, deliberately, for the B42 CD4094
+  // pin 10 one-row follow-up (Mingjie 2026-12-27, override
+  // ruling): only the 1 CD4094 entry was re-hashed from its
+  // new state — pin 10 Q'S migrated to ~{Q_{S}} per the B42
+  // pin list, applied under Mingjie's override of the M2
+  // record's datasheet finding (the prime denotes a delayed
+  // output, not a complement); pin 9 QS has no listed row
+  // and is unchanged; every other entry is untouched.
   const hashes = JSON.parse(fs.readFileSync(
     new URL("./fixtures/pre-rollout-state-hashes.json", import.meta.url), "utf8"));
   const stable = v => JSON.stringify(v, (k, val) =>
