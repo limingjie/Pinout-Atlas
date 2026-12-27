@@ -469,7 +469,7 @@ await test("bundle: gap is a type in the block popup (row 2, inserts on click)",
   // (writeSeqSpace); catalogue parts take no offset (Q9). Outside
   // click still never commits an offset.
   assert(js.includes('if (type === "offset") {') &&
-    js.includes("writeSeqSpace(nextPin.n, offsetF.readRows(), offsetF.readMm())") &&
+    js.includes("writeSeqSpace(nextPin.n, offsetF.readMm())") &&
     js.includes('if (type === "offset") return false'),
     "commit writes the following pin's leading sequence offset; outside click never commits an offset");
   // settings row reuses the offset row's controls; sample is the
@@ -478,8 +478,8 @@ await test("bundle: gap is a type in the block popup (row 2, inserts on click)",
     !js.includes("gapMini"),
     "popup offset settings row + dashed ↕ offset sample, miniature gone");
   assert(css.includes(".popSample.tOffset{width:80px;height:22px") &&
-    css.includes(".offsetSeg{grid-template-columns:minmax(0,1fr) 22px minmax(0,1.2fr)"),
-    "offset sample 80x22 dashed block; popup + list share the one combined offset cluster (Design 2 supersedes the 44px loose fields)");
+    css.includes(".offsetSeg{flex:1 1 auto;min-width:0}"),
+    "offset sample 80x22 dashed block; popup + list share the one single-field offset cluster (B8 supersedes the rows+mm cluster)");
   // one entry point: the hover Offset action is gone from source + CSS
   assert(!js.includes("gapHover") && !css.includes(".gapHover"),
     "hover Offset action removed from app.js and style.css");
@@ -1196,21 +1196,21 @@ await test("bundle: header preset list — 24 sizes sorted by rows then pins (20
     "select options + variant keys both derive from the one list, in list order");
 });
 
-await test("bundle: sequence offset row UI (+ sign, right-edge remove, Shift+Enter append, cross-side drag)", () => {
+await test("bundle: sequence offset row UI (single mm field, right-edge remove, Shift+Enter append, cross-side drag)", () => {
   // REWRITTEN (Function 7 P5/P7): the per-pin gap cards, their
   // duplicate action and the trailing-gap card are DELETED.
   // Their successor is the sequence offset card (P5): one card
   // per {offset} element of the side's definition sequence.
   const js = editorSource();
   const css = fs.readFileSync(new URL("../css/style.css", import.meta.url), "utf8");
-  // (1) "+" between rows and mm — built once by the shared
-  // gap-field builder as ONE combined cluster (Design 2); the
-  // offset card puts the label in the pin-number column first.
-  assert(js.includes('plus.textContent = "+"') &&
-    js.includes("parts: [lbl, seg]") &&
-    js.includes("seg.append(r.wrap, plus, m.wrap)") &&
+  // (1) ONE mm field — built once by the shared offset-field
+  // builder (B8: the rows+mm cluster and its "+" divider are
+  // deleted); the offset card puts the label in the pin-number
+  // column first.
+  assert(js.includes("parts: [lbl, seg]") &&
+    js.includes("seg.append(ctl.wrap);") &&
     js.includes("row.append(numCol, offsetF.seg);"),
-    "offset displays rows + mm as one combined cluster with a visible +");
+    "offset displays as one mm field in the shared cluster");
   // (2) actions at the right edge: [x] only, in .rowTools
   // language — an offset is a definition element, not a
   // duplicable card.
@@ -1331,87 +1331,70 @@ await test("bundle: one number-field helper for every numeric input", () => {
     "stepFieldBy passes the fallback through");
   // Offset commit reads go through the helper's commit parse too
   // (via the shared gap-field builder, bundle 2).
-  assert(app.includes("readMm: () => clampOffsetMM(m.ctl.read())") && app.includes("clampOffsetMM(v)"),
-    "gap fields parse through the helper");
-  assert(!app.includes("clampOffsetMM(parseFloat("), "no raw parseFloat gap parse remains");
+  assert(app.includes("readMm: () => clampOffsetMM(ctl.read())") && app.includes("clampOffsetMM(v)"),
+    "offset field parses through the helper");
+  assert(!app.includes("clampOffsetMM(parseFloat("), "no raw parseFloat offset parse remains");
 });
 
-await test("bundle: gap fields built once — one shared builder for both sites", () => {
+await test("bundle: offset field built once — one shared single-mm builder for both sites (B8)", () => {
   const app = editorSource();
-  // One builder, defined once; the three hand-built copies are gone.
-  assert.equal(app.split("function buildOffsetFields(").length - 1, 1,
-    "buildOffsetFields is defined exactly once");
+  // One builder, defined once (B8: buildOffsetField replaces
+  // the rows+mm buildOffsetFields); the per-site factories are
+  // gone, and so is the decomposition itself.
+  assert.equal(app.split("function buildOffsetField(").length - 1, 1,
+    "buildOffsetField is defined exactly once");
+  assert(!app.includes("buildOffsetFields") && !app.includes("decomposeOffset") &&
+    !app.includes("clampOffsetRows") && !app.includes("readRows"),
+    "B8: the rows+mm decomposition and its builder are deleted");
   assert(!app.includes("mkGapNum") && !app.includes("const mkNum"),
     "the per-site gap field factories (mkGapNum / mkNum) are gone");
-  // RE-PINNED (Function 7 P7): two sites call the shared builder
-  // — the block popup's gap settings and the sequence offset
-  // card (seqOffsetRowEl). The per-pin gap card and the trailing
-  // card are deleted with the carriers. Still one builder.
-  assert.equal(app.split("const offsetF = buildOffsetFields({").length - 1, 2,
+  // Two sites call the shared builder — the block popup's
+  // Offset row and the sequence offset card (seqOffsetRowEl).
+  assert.equal(app.split("const offsetF = buildOffsetField({").length - 1, 2,
     "both sites call the shared builder (popup, sequence offset card)");
   // The popup calls it in manual mode and commits through the
-  // builder's clamped read-backs; the two Pins-list cards use the
-  // change-mode callbacks.
-  // RE-PINNED (Function 7 P7): the popup commits its gap through
-  // writeSeqSpace, reading the builder's clamped read-backs
-  // inline.
+  // builder's clamped read-back, writing pitch + space via
+  // writeSeqSpace's single-value form.
   assert(app.includes('events: "none",') &&
-    app.includes("writeSeqSpace(nextPin.n, offsetF.readRows(), offsetF.readMm())"),
-    "popup: events none + readRows/readMm commit");
-  // RE-PINNED (Function 7 P7): one Pins-list card places the
-  // number column + cluster — the sequence offset card.
+    app.includes("writeSeqSpace(nextPin.n, offsetF.readMm())"),
+    "popup: events none + readMm commit");
   assert.equal(app.split("row.append(numCol, offsetF.seg);").length - 1, 1,
     "the sequence offset card places the number column + cluster");
   assert.equal(app.split('numCol.className = "offsetNumCol";').length - 1, 1,
     "the sequence offset card builds the pin-number label column");
   assert(app.includes("offsetRow.append(...offsetF.parts);"), "popup appends the builder's parts");
-  // Conversion, clamping and warning live only in the builder.
-  assert.equal(app.split('className = "offsetWarn"').length - 1, 1,
-    "the .offsetWarn warning is constructed in exactly one place");
-  assert.equal(app.split("clampOffsetRows(v)").length - 1, 1,
-    "the rows clamp (integer 0..99) is applied in exactly one place");
-  assert(app.includes("readRows: () => clampOffsetRows(r.ctl.read())") &&
-    app.includes('mk(fmtOffsetMM(mm || 0), mmLabel, "0.01",'),
-    "mm display (fmtOffsetMM, step 0.01) and the clamped reads live in the builder");
-  assert(app.includes('warn.textContent = "mm beyond ±½ pitch — convert to rows"') &&
-    app.includes("Math.abs(mm || 0) > pitchMmOf(pkgOf(state)) / 2"),
-    "the half-pitch warning threshold + text live in the builder");
-  // The builder builds on bindNumField, it does not undo it.
+  // Clamping lives only in the builder: clampOffsetMM on the
+  // set and read paths; the half-pitch warning is gone with the
+  // rows it advised converting to.
+  assert(!app.includes("offsetWarn"),
+    "B8: the mm-beyond-half-pitch warning is deleted (no rows to convert to)");
+  assert(app.includes("readMm: () => clampOffsetMM(ctl.read())") &&
+    app.includes("set: v => onMm(clampOffsetMM(v))"),
+    "the clamped read/set live in the builder");
   assert(app.includes("const ctl = bindNumField(inp, { events,"),
-    "gap fields are still wired through bindNumField");
-  // Every site appends the shared warning identically.
-  // RE-PINNED (Function 7 P7): two sites now.
-  assert.equal(app.split("if (offsetF.warn) ").length - 1, 2,
-    "both sites append offsetF.warn the same way");
+    "offset field is still wired through bindNumField");
 });
 
-await test("bundle: gap control — combined cluster, steppers on the unit, label in the number column", () => {
+await test("bundle: offset control — one mm numCtl in the cluster, label in the number column (B8)", () => {
   const app = editorSource();
   const css = fs.readFileSync(new URL("../css/style.css", import.meta.url), "utf8");
-  // ONE combined .segCtl cluster from the single builder:
-  // [rows numCtl | "+" divider cell | mm numCtl].
+  // ONE numCtl in the .segCtl.offsetSeg cluster — no rows half,
+  // no "+" divider cell (both deleted with the decomposition).
   assert(app.includes('seg.className = "segCtl offsetSeg"') &&
-    app.includes("seg.append(r.wrap, plus, m.wrap)") &&
-    app.includes('plus.className = "offsetPlus"'),
-    "buildOffsetFields assembles one .segCtl.offsetSeg cluster with a + divider cell");
-  // Each half is the STANDARD unit-wrapped numCtl (bindNumField's
-  // unit option), so its steppers come from makeNumCtl — overlaid
-  // on the unit cell, never a gap-specific docked arrangement
-  // (the prototype's docked-left steppers were rejected by
-  // Mingjie: "the +/- should lay on top of unit").
-  assert(app.includes("bindNumField(inp, { events, unit,") &&
-    app.includes('"rows");') && app.includes('"mm");'),
-    "gap halves are unit-wrapped numCtls (rows / mm)");
+    app.includes("seg.append(ctl.wrap);") &&
+    !app.includes("offsetPlus"),
+    "buildOffsetField assembles one .segCtl.offsetSeg cluster with a single numCtl");
+  // The field is the STANDARD unit-wrapped numCtl (unit "mm"),
+  // so its steppers come from makeNumCtl — overlaid on the unit
+  // cell, never an offset-specific docked arrangement.
+  assert(app.includes('unit: "mm", step: "0.01"'),
+    "the offset field is a unit-wrapped numCtl (mm, step 0.01)");
   assert(!css.includes(".offsetSeg .arrows{left") && !css.includes("dock"),
-    "no docked-left stepper variant exists in the gap CSS");
-  // The unit cell is widened to 34px so "rows" fits beneath the
-  // steppers, and the steppers widen by the same amount — they
-  // still cover the unit exactly (the standard overlay at gap
-  // scale).
-  assert(css.includes(".offsetSeg .numCtl .unit{width:34px}") &&
-    css.includes(".offsetSeg .numCtl .arrows{width:34px}") &&
-    css.includes(".offsetSeg .numCtl .arrows button{width:34px}"),
-    "gap unit cell 34px, steppers overlaid on it at the same 34px");
+    "no docked-left stepper variant exists in the offset CSS");
+  // The widened 34px unit cell existed so "rows" fit beneath
+  // the steppers; with one mm field the stock cell returns.
+  assert(!css.includes(".offsetSeg .numCtl .unit{width:34px}"),
+    "the 34px rows unit cell is gone with the rows field");
   // The "Offset" label lives in the pin-number column at both list
   // sites: a .offsetNumCol box with .pinNum's metrics (43px column
   // = 34px pill + 8px padding + 1px divider).
@@ -1421,12 +1404,12 @@ await test("bundle: gap control — combined cluster, steppers on the unit, labe
     "the old past-the-column label offset is gone");
   // The loose-field styling is gone with the loose fields.
   assert(!css.includes(".offsetCard input{") && !css.includes(".popOffsetRow input{"),
-    "loose gap-field CSS removed (the fields live in numCtls now)");
+    "loose offset-field CSS removed (the field lives in a numCtl now)");
   // Cluster scale per site: the standard 32px .segCtl in the
-  // popup; 28px inside the 35px gap rows.
+  // popup; 28px inside the 35px offset rows.
   assert(css.includes(".offsetCard .offsetSeg{height:28px}") &&
     css.includes(".offsetCard .offsetSeg .numCtl{height:26px}"),
-    "gap-row cluster runs at 28px; the popup keeps the standard 32px");
+    "offset-row cluster runs at 28px; the popup keeps the standard 32px");
 });
 
 await test("bundle: one confirm-dialog builder for both modals", () => {
@@ -2145,16 +2128,15 @@ await test("bundle: Pins rows vertical centring + gap cluster width (Mingjie 202
   assert(css.includes("display:flex;align-items:center") &&
     !css.includes(".pinGrip{cursor:grab;color:var(--muted);font-size:13px;line-height:1;padding:6px"),
     "grip glyph centred by flex alignment, no top-padding anchor");
-  // Gap cluster in a gap card: content-sized fixed columns
-  // (rows 2 digits / mm signed 2-decimal, each + its 34px unit
-  // cell, the 22px + divider between) instead of flex:1
-  // stretch, starting at the pin rows' function-block edge
-  // (70px from the number column's divider). The popup sites
-  // keep the stretching base .offsetSeg rule.
+  // Offset cluster in an offset card (B8): one content-sized
+  // fixed column (a signed mm value + its unit cell) instead
+  // of flex:1 stretch, starting at the pin rows' function-
+  // block edge (70px from the number column's divider). The
+  // popup site keeps the stretching base .offsetSeg rule.
   assert(css.includes(".offsetCard .offsetSeg{flex:0 1 auto;margin-left:70px;") &&
-    css.includes("grid-template-columns:minmax(0,76px) 22px minmax(0,100px)}") &&
-    css.includes(".offsetSeg{grid-template-columns:minmax(0,1fr) 22px minmax(0,1.2fr);"),
-    "gap cluster: content width + block-edge left space in cards, stretch kept in popups");
+    css.includes("grid-template-columns:minmax(0,100px)}") &&
+    css.includes(".offsetSeg{flex:1 1 auto;min-width:0}"),
+    "offset cluster: content width + block-edge left space in cards, stretch kept in popups");
 });
 
 await test("bundle: pins header icons — sort toggle (123 / Sides) + Remap/EP icon toggles", () => {
@@ -3967,37 +3949,35 @@ await test("B16: switching to Custom seeds from the package in use — sequences
     "the derived assignment matches the seeded sequences");
 });
 
-await test("B17: offset round-trip fidelity — the popup prefill and the rows clamp no longer rewrite stored offsets", () => {
-  // Investigation numbers (records/INVESTIGATION.md): storage
-  // and solver are faithful (770 stored offsets, recompose loss
-  // 0), but two commit paths rewrote data the user never
-  // edited. (1) The block popup's Gap row prefilled
-  // {rows: 1, mm: 0} whenever the following pin's space was
-  // ~zero, and writeSeqSpace writes pitch + rows*pitch + mm —
-  // a no-edit commit moved the pin a full pitch (the Pico's
-  // 1.27 mm lead became 5.08). (2) clampOffsetRows clamped to
-  // 0..99, so a negative trailing offset (decomposed to
-  // negative rows) was rewritten to its mm remainder alone
-  // when the rows field was touched (-20.08 -> +0.24).
+await test("B17+B8: offset fidelity — the popup prefill never rewrites, and the single mm field stores the typed value as-is", () => {
+  // B17 investigation numbers (records/INVESTIGATION.md):
+  // storage and solver were always faithful (770 stored
+  // offsets, recompose loss 0), but two commit paths rewrote
+  // data the user never edited: (1) the popup prefilled
+  // {rows: 1, mm: 0} — a no-edit commit moved a pin a full
+  // pitch (the Pico's 1.27 mm lead became 5.08); (2) the
+  // unsigned rows clamp rewrote a negative trailing offset to
+  // its mm remainder (-20.08 -> +0.24). B17 fixed both inside
+  // the rows+mm editor; B8 then DELETED the decomposition, so
+  // fidelity is now structural: one signed mm field, prefilled
+  // with the actual space, committing exactly the typed value.
   const pinsSrc = fs.readFileSync(new URL("../js/editor/pins.js", import.meta.url), "utf8");
-  assert(pinsSrc.includes("const offsetInit = Math.abs(spaceMm) > 0.004\n      ? decomposeOffset(spaceMm) : { rows: 0, mm: 0 };"),
-    "the popup prefills the pin's actual space, zero when it has none");
-  assert(!pinsSrc.includes("decomposeOffset(spaceMm) : { rows: 1, mm: 0 }"),
-    "the one-row prefill default is gone");
-  assert(pinsSrc.includes("const clampOffsetRows = v => Math.max(-99, Math.min(99, Math.round(v)));"),
-    "the rows clamp is signed: a negative decomposition survives its own commit");
-  // The decomposition itself round-trips exactly at the
-  // stored 2dp precision (the census result), including the
-  // exhibits: WROOM A 7.23 @1.27 -> 6 rows + -0.39 -> 7.23;
-  // Pico 1.27 @2.54 -> 1 row + -1.27 -> 1.27 (the display lie
-  // is B8's to remove; the DATA was never wrong).
-  const dec = (mm, pitch) => { const rows = Math.round(mm / pitch);
-    return { rows, mm: Math.round((mm - rows * pitch) * 100) / 100 }; };
-  for (const [v, p] of [[7.23, 1.27], [1.27, 2.54], [35.01, 2.54], [5.14, 2.54],
-                        [3.97, 2.54], [-20.08, 2.54], [0.63, 1.27], [0, 2.54]])
-    assert.equal(Math.round((dec(v, p).rows * p + dec(v, p).mm) * 100) / 100,
-      Math.round(v * 100) / 100,
-      `decomposition round-trips ${v} @ ${p}`);
-  assert.deepEqual(dec(-20.08, 2.54), { rows: -8, mm: 0.24 },
-    "a negative trailing offset decomposes to negative rows (the clamp case)");
+  assert(pinsSrc.includes("const offsetInit = Math.abs(spaceMm) > 0.004 ? spaceMm : 0;"),
+    "the popup prefills the pin's actual space in mm, zero when it has none");
+  assert(!pinsSrc.includes("{ rows: 1, mm: 0 }") && !pinsSrc.includes("decomposeOffset"),
+    "the one-row prefill default and the decomposition are gone");
+  assert(pinsSrc.includes("const writeSeqSpace = (n, spaceMm) => {"),
+    "the popup writes one space value (pitch + space)");
+  assert(pinsSrc.includes("const v = total;"),
+    "the card commit stores the typed value as-is (no round2 recomposition)");
+  // The census result the decomposition era established, kept
+  // as the data statement it always was: stored values were
+  // never wrong (WROOM A 7.23 @1.27; Pico 1.27 @2.54; the
+  // -20.08 trailing case) — only the editor's view of them
+  // lied, and B8 removed the view, not the data.
+  const fmt = v => { const x = Math.round((v || 0) * 1000) / 1000;
+    return Object.is(x, -0) ? 0 : x; }; // pins.js fmtOffsetVal, replicated
+  for (const v of [7.23, 1.27, -20.08, 0.63, 35.01, 1.005])
+    assert.equal(fmt(v), v, `the single field displays ${v} at its stored precision`);
 });
+

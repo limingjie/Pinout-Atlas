@@ -1275,7 +1275,6 @@ html[data-theme="dark"] #tip{background:#0d1117;border:1px solid #30363d}
 .offsetCard .offsetTools{margin-left:auto;flex:none;opacity:1}
 .offsetCard .offsetTools button{width:28px;height:28px;min-width:28px;padding:0;border:none;background:transparent;color:var(--ink);border-radius:6px;display:inline-grid;place-items:center;font-size:16px;line-height:1;cursor:pointer}
 .offsetCard .offsetTools button:hover{background:var(--hover)}
-.offsetCard .offsetWarn{color:#b26a00;margin-left:8px}
 /* Sequence offset cards + end-append row (Function 7 P5):
    an offset card is a gap card whose datum is a sequence
    element; read-only ones (catalogue by-sides, Q9) dim their
@@ -1295,37 +1294,27 @@ html[data-theme="dark"] #tip{background:#0d1117;border:1px solid #30363d}
 .offsetNumCol{flex:none;width:43px;align-self:stretch;display:flex;
   align-items:center;justify-content:center;
   padding:0 8px 0 0;border-right:1px solid var(--line2)}
-/* Combined gap control (gap-UI Design 2, shipped 2026-12-23):
-   one .segCtl cluster [rows | + | mm]. Each half is the
-   standard numCtl — the +/- steppers overlay the unit cell,
-   as in every other control (Mingjie: "the +/- should lay on
-   top of unit"); the unit cell is 34px instead of the stock
-   22px so "rows" fits beneath the steppers, and the steppers
-   widen with the cell so they still cover it exactly. */
-.offsetSeg{grid-template-columns:minmax(0,1fr) 22px minmax(0,1.2fr);
-  flex:1 1 auto;min-width:0}
-.offsetSeg .offsetPlus{display:grid;place-items:center;
-  border-left:1px solid var(--line);color:var(--muted);font-size:13px}
-.offsetSeg>.numCtl~.numCtl{border-left:1px solid var(--line)}
-.offsetSeg .numCtl .unit{width:34px}
-.offsetSeg .numCtl .arrows{width:34px}
-.offsetSeg .numCtl .arrows button{width:34px}
+/* Offset control (B8, 2026-12-26 — supersedes the rows+mm
+   cluster of gap-UI Design 2): one .segCtl cluster holding ONE
+   standard numCtl (unit "mm") — the +/- steppers overlay the
+   unit cell, as in every other control (Mingjie: "the +/-
+   should lay on top of unit"). */
+.offsetSeg{flex:1 1 auto;min-width:0}
 /* In the 35px gap rows the cluster runs at the row's own scale */
 .offsetCard .offsetSeg{height:28px}
-/* Gap cluster width + left space (2026-12-23, Mingjie: the
+/* Offset cluster width + left space (2026-12-23, Mingjie: the
    control "should not stretch as wide as the column" and sits
-   "too close to the vertical line"): in a gap card the cluster
-   sizes to its contents instead of flex-stretching — fixed
-   content columns (rows takes 2 digits, mm a signed 2-decimal
-   value, each plus its 34px unit cell) — and it starts where
-   the pin rows' function blocks start (divider + badge column
-   65px + row gap 4px + rows inset 1px = 70px), so the row's
-   content shares one left edge. flex:0 1 auto lets the columns
-   compress rather than collide with the right-edge tools in a
-   narrow panel. The other buildOffsetFields sites (popups) keep
-   the stretching base rule above. */
+   "too close to the vertical line"): in an offset card the
+   cluster sizes to its content instead of flex-stretching —
+   one fixed content column (a signed mm value plus its unit
+   cell) — and it starts where the pin rows' function blocks
+   start (divider + badge column 65px + row gap 4px + rows
+   inset 1px = 70px), so the row's content shares one left
+   edge. flex:0 1 auto lets the column compress rather than
+   collide with the right-edge tools in a narrow panel. The
+   popup site keeps the stretching base rule above. */
 .offsetCard .offsetSeg{flex:0 1 auto;margin-left:70px;
-  grid-template-columns:minmax(0,76px) 22px minmax(0,100px)}
+  grid-template-columns:minmax(0,100px)}
 .offsetCard .offsetSeg .numCtl{height:26px}
 .imgScaleWrap{display:flex;align-items:center;gap:8px;max-width:calc(var(--ctlMax) + 68px)}
 .imgScaleWrap input[type=range]{flex:1;min-width:0}

@@ -127,40 +127,38 @@ function openBlockPopup(pin, ri, ci, block, anchor, startType, initLabel) {
       dashed = !dashed;
       styleSw.setAttribute("aria-checked", String(dashed)); paint(); });
     styleRow.append(styleLbl, styleSw);
-    // Offset settings row: the SAME combined control as the offset
-    // cards in the Pins list (Offset label + the [rows + mm]
-    // cluster, same clamps), prefilled from the following pin's
-    // current block SPACE — its leading offset element minus
-    // one pitch (P7: the popup's Offset type edits that sequence
-    // element; the per-pin gap carriers are deleted).
+    // Offset settings row: the SAME single-mm control as the
+    // offset cards in the Pins list (Offset label + one signed
+    // mm field, B8), prefilled from the following pin's current
+    // block SPACE — its leading offset element minus one pitch
+    // (P7: the popup's Offset type edits that sequence element;
+    // the per-pin gap carriers are deleted).
     const offsetRow = document.createElement("div"); offsetRow.className = "popOffsetRow";
     const lead = nextPin ? leadingSeqEl(nextPin.n) : null;
     const spaceMm = lead?.offset != null
       ? lead.offset - (pitchMmOf(pkgOf(state)) || 2.54) : 0;
-    // Prefill = the pin's ACTUAL current space, zero when it
-    // has none (B17: the old {rows: 1, mm: 0} default made a
-    // commit with no field edit rewrite any lead offset up to a
-    // full pitch — a stored 1.27 mm lead became 5.08 — because
-    // writeSeqSpace writes pitch + rows*pitch + mm. Zero rows +
-    // zero mm is the omission rule: no element, no change.)
-    const offsetInit = Math.abs(spaceMm) > 0.004
-      ? decomposeOffset(spaceMm) : { rows: 0, mm: 0 };
-    // Shared gap-field builder, manual mode: the popup's own
-    // commit reads the fields back through the builder's clamped
-    // readRows()/readMm() (the helper's commit parse), so no
-    // per-field parsing or clamping lives here.
-    const offsetF = buildOffsetFields({
-      rows: offsetInit.rows || 0, mm: offsetInit.mm || 0,
-      rowsLabel: "Offset rows", mmLabel: "Offset mm", events: "none",
+    // Prefill = the pin's ACTUAL current space in mm, zero when
+    // it has none (B17: the old one-row default made a commit
+    // with no field edit rewrite any lead offset up to a full
+    // pitch — a stored 1.27 mm lead became 5.08 — because
+    // writeSeqSpace writes pitch + space. Zero space is the
+    // omission rule: no element, no change.)
+    const offsetInit = Math.abs(spaceMm) > 0.004 ? spaceMm : 0;
+    // Shared offset-field builder, manual mode: the popup's own
+    // commit reads the field back through the builder's clamped
+    // readMm() (the helper's commit parse), so no per-field
+    // parsing or clamping lives here.
+    const offsetF = buildOffsetField({
+      mm: offsetInit,
+      mmLabel: "Offset mm", events: "none",
       onKeydown: e => {
         if (e.key === "Enter") { e.preventDefault(); e.stopPropagation(); commit(false); }
         else if (e.key === "Tab") { e.preventDefault(); e.stopPropagation();
           cycleType(e.shiftKey ? -1 : 1); }
         else if (e.key === "Escape") { e.stopPropagation(); closePopup(); }
       } });
-    const offsetRowsInp = offsetF.rowsInp, offsetMmInp = offsetF.mmInp;
+    const offsetMmInp = offsetF.mmInp;
     offsetRow.append(...offsetF.parts);
-    if (offsetF.warn) offsetRow.appendChild(offsetF.warn);
     const paint = () => {
       pop.querySelectorAll(".popType").forEach(el =>
         el.classList.toggle("on", el.dataset.type === type));
@@ -192,16 +190,16 @@ function openBlockPopup(pin, ri, ci, block, anchor, startType, initLabel) {
     const commit = next => {
       const label = input.value.trim();
       if (type === "offset") {
-        // Insert (or update) the gap on the FOLLOWING pin: the
-        // offset element before it in its side's sequence (P7).
-        // Converting an existing block removes the block — a gap
-        // is a row, not a block. Zero rows + zero mm removes the
-        // element (the omission rule). Catalogue parts take no
-        // gap from the popup at all (Q9: their offsets are the
-        // package definition).
+        // Insert (or update) the offset on the FOLLOWING pin:
+        // the offset element before it in its side's sequence
+        // (P7). Converting an existing block removes the block —
+        // an offset is a row, not a block. Zero space removes
+        // the element (the omission rule). Catalogue parts take
+        // no offset from the popup at all (Q9: their offsets are
+        // the package definition).
         if (isCataloguePart()) { closePopup(); return; }
         if (nextPin) {
-          writeSeqSpace(nextPin.n, offsetF.readRows(), offsetF.readMm());
+          writeSeqSpace(nextPin.n, offsetF.readMm());
           if (block) pin.rows[ri].splice(ci, 1);
           caret = { pin: nextPin.n, ri: 0, ci: 0, side: "func" };
         }
@@ -289,7 +287,7 @@ function openBlockPopup(pin, ri, ci, block, anchor, startType, initLabel) {
       const i = order.indexOf(type);
       type = order[(i + dir + order.length) % order.length];
       paint();
-      if (type === "offset") offsetRowsInp.focus();
+      if (type === "offset") offsetMmInp.focus();
       else if (editRow.style.display === "none") typeBtns[type].focus();
       else input.focus();
     };
@@ -674,20 +672,24 @@ const leadingSeqEl = n => {
   }
   return null;
 };
-// Write a block SPACE (rows + mm, the popup's gap semantics)
-// as the offset element before a Custom pin: the element's
-// centre offset becomes pitch + space; a zero space removes
-// the element (the omission rule makes it exactly one pitch).
-const writeSeqSpace = (n, rows, mm) => {
+// Write a block SPACE (one signed mm value, the popup's Offset
+// semantics, B8) as the offset element before a Custom pin: the
+// element's centre offset becomes pitch + space; a zero space
+// removes the element (the omission rule makes it exactly one
+// pitch). The stored value is the typed value composed with
+// the pitch — no rounding (B8: a commit writes only what the
+// user typed; the 2dp re-rounding of the old rows+mm pair is
+// gone with the decomposition).
+const writeSeqSpace = (n, spaceMm) => {
   if (!state.pkgCustom) return;
   if (!state.pkgCustom.sides) materialiseSides();
   const lead = leadingSeqEl(n);
   if (!lead) return;
   const pitch = pitchMmOf(pkgOf(state)) || 2.54;
-  const target = round2(pitch + rows * pitch + mm);
+  const target = pitch + spaceMm;
   const seq = state.pkgCustom.sides[lead.side];
   if (lead.offIdx >= 0) {
-    if (rows === 0 && mm === 0) seq.splice(lead.offIdx, 1);
+    if (spaceMm === 0) seq.splice(lead.offIdx, 1);
     else seq[lead.offIdx] = { offset: target };
   } else if (target > pitch + 0.005) {
     seq.splice(lead.pinIdx, 0, { offset: target });
@@ -696,15 +698,10 @@ const writeSeqSpace = (n, rows, mm) => {
 const isCataloguePart = () => state.pkg !== "Custom";
 const seqCustom = () => !isCataloguePart() && !!state.pkgCustom?.sides;
 const sidesReadonly = () => isCataloguePart() && !!seqDefOf() && !pinSortSorted();
-// The Q2 decomposition of an offset value (mm, centre
-// semantics) into the editor's rows + mm calculated view:
-// rows = the whole pitches nearest the value, mm = the
-// signed remainder within ±½ pitch.
-const decomposeOffset = mm => {
-  const pitch = pitchMmOf(pkgOf(state)) || 1;
-  const rows = Math.round(mm / pitch);
-  return { rows, mm: Math.round((mm - rows * pitch) * 100) / 100 };
-};
+// (B8, 2026-12-26: the Q2 rows+mm decomposition is DELETED
+// with the two-field editor — offsets are edited as one signed
+// mm value, the unit they are stored in; the decomposition
+// helpers have no remaining callers.)
 const round2 = v => Math.round(v * 100) / 100;
 // The signed fill remainder of a definition side (D1): the
 // side's axis minus what its elements already fill (offsets
@@ -796,76 +793,56 @@ function materialiseSides() {
 // silently lose the edit, so every gap read/write below resolves
 // its pin back to the state pin by number first.
 const statePinOf = pin => state.pins.find(p => p.n === pin.n) || pin;
-const fmtOffsetMM = v => Math.round((v || 0) * 100) / 100;
-const unitKOf = () => unitKFor(state.style?.chipH || 50,
-  pitchMmOf(pkgOf(state)));
-const clampOffsetMM = v => { const lim = 400 / unitKOf();
+// Display format for the single offset field (B8): the stored
+// value at its own precision — trailing float noise past 3dp
+// is trimmed, nothing is re-rounded to 2dp (the old fmtOffsetMM
+// display was one half of the B17 fidelity complaint).
+const fmtOffsetVal = v => { const x = Math.round((v || 0) * 1000) / 1000;
+  return Object.is(x, -0) ? 0 : x; };
+// The single field's clamp (B8): the bound the rows+mm pair
+// implicitly had — ±99 rows of pitch plus the mm remainder —
+// expressed in mm: ±99.5 pitches. (The ±400 pt bound it
+// replaces was sized for a ±½-pitch REMAINDER: at 1.27 pitch
+// it capped a full offset value at ±6.05 mm, so a legitimate
+// -20.08 trailing offset could not be typed at all. The
+// format itself accepts any finite value; this clamp is a
+// typing guard, not a data rule.)
+const clampOffsetMM = v => {
+  const lim = 99.5 * (pitchMmOf(pkgOf(state)) || 2.54);
   return Math.max(-lim, Math.min(lim, +v || 0)); };
-// Rows clamp is SIGNED (B17): a negative offset (legal as a
-// side's last element) decomposes to negative rows — stored
-// -20.08 at 2.54 pitch is "-8 rows + 0.24" — and an unsigned
-// clamp made touching the rows field rewrite it to +0.24
-// (a +20.32 mm jump) while the mm field stayed faithful. The
-// clamp bounds the decomposition's range, not its sign; the
-// TOTAL a commit writes is still what the format validates.
-const clampOffsetRows = v => Math.max(-99, Math.min(99, Math.round(v)));
-/* One shared gap-field builder (2026-12-23 bundle, morning
-   suggestion 2): the Rows + mm gap editor is built ONCE here and
-   used by all three sites that used to hand-build it — the block
-   popup's Offset row, the Pins-list offset card and the trailing-offset
-   card. It builds on bindNumField (suggestion 1): change-mode
-   sites commit through the helper's commit parse, the popup uses
-   events: "none" and reads back through readRows()/readMm().
-   The clamps/conversions live only here, so every site behaves
-   identically: rows clamp to an integer 0..99 (clampOffsetRows), mm
-   displays fmtOffsetMM (2 decimals) with step 0.01 and commits
-   through clampOffsetMM (the ±400 pt bound at the current scale),
-   and the .offsetWarn warning ("mm beyond ±½ pitch") is computed
-   once, from the same half-pitch threshold. The two fields are
-   returned as ONE combined .segCtl cluster (gap-UI Design 2,
-   shipped 2026-12-23): [rows numCtl | "+" divider | mm numCtl],
-   each half the STANDARD unit-wrapped numCtl (bindNumField's
-   unit wrap — the +/- steppers overlay the unit cell exactly as
-   in every other control; the gap unit cell is simply wider,
-   34px in CSS, so "rows" fits beneath them). Returns the label,
-   the cluster (parts = [label, cluster]), the two inputs, the
-   warning element (or null) and the clamped read-backs for
-   manual-commit callers. */
-function buildOffsetFields({ rows = 0, mm = 0, rowsLabel, mmLabel,
-    labelTip, events = "change", onRows, onMm, onKeydown } = {}) {
+/* One shared offset-field builder (B8, 2026-12-26 — replaces
+   the 2026-12-23 rows+mm builder): an offset is edited as ONE
+   signed mm field, the unit it is stored in, at both sites —
+   the block popup's Offset row and the Pins-list offset card.
+   It builds on bindNumField: change-mode sites commit through
+   the helper's commit parse, the popup uses events: "none" and
+   reads back through readMm(). The only clamp is
+   clampOffsetMM (the ±99.5-pitch bound, see its note),
+   applied in the set/read paths here so every site behaves
+   identically; a commit writes exactly the typed value (no
+   recomposition, no rounding — B17's fidelity requirement).
+   The field is a STANDARD unit-wrapped numCtl (unit "mm")
+   inside a .segCtl.offsetSeg cluster, so its steppers overlay
+   the unit cell exactly as in every other control. Returns the
+   label, the cluster (parts = [label, cluster]), the input and
+   the clamped read-back for manual-commit callers. */
+function buildOffsetField({ mm = 0, mmLabel, labelTip,
+    events = "change", onMm, onKeydown } = {}) {
   const lbl = document.createElement("span"); lbl.className = "offsetLbl";
   lbl.textContent = "Offset";
   if (labelTip) lbl.dataset.tip = labelTip;
-  const mk = (val, label, step, apply, unit) => {
-    const inp = document.createElement("input");
-    inp.type = "number"; inp.value = val;
-    inp.setAttribute("aria-label", label);
-    const ctl = bindNumField(inp, { events, unit,
-      ...(step != null ? { step } : {}),
-      ...(apply ? { set: v => apply(v) } : {}) });
-    inp.readValue = ctl.read;
-    if (onKeydown) inp.addEventListener("keydown", onKeydown);
-    return { inp, ctl, wrap: ctl.wrap }; };
-  const r = mk(rows || 0, rowsLabel, null,
-    v => onRows && onRows(clampOffsetRows(v)), "rows");
-  const m = mk(fmtOffsetMM(mm || 0), mmLabel, "0.01",
-    v => onMm && onMm(clampOffsetMM(v)), "mm");
-  // rows PLUS mm — the "+" is a fixed divider cell between the
-  // two halves of the cluster, not implied.
+  const inp = document.createElement("input");
+  inp.type = "number"; inp.value = fmtOffsetVal(mm || 0);
+  inp.setAttribute("aria-label", mmLabel);
+  const ctl = bindNumField(inp, { events, unit: "mm", step: "0.01",
+    ...(onMm ? { set: v => onMm(clampOffsetMM(v)) } : {}) });
+  inp.readValue = ctl.read;
+  if (onKeydown) inp.addEventListener("keydown", onKeydown);
   const seg = document.createElement("div");
   seg.className = "segCtl offsetSeg";
-  const plus = document.createElement("span"); plus.className = "offsetPlus";
-  plus.textContent = "+"; plus.setAttribute("aria-hidden", "true");
-  seg.append(r.wrap, plus, m.wrap);
-  let warn = null;
-  if (Math.abs(mm || 0) > pitchMmOf(pkgOf(state)) / 2) {
-    warn = document.createElement("span"); warn.className = "offsetWarn";
-    warn.textContent = "mm beyond ±½ pitch — convert to rows";
-  }
-  return { parts: [lbl, seg], label: lbl, seg,
-    rowsInp: r.inp, mmInp: m.inp, warn,
-    readRows: () => clampOffsetRows(r.ctl.read()),
-    readMm: () => clampOffsetMM(m.ctl.read()) };
+  seg.append(ctl.wrap);
+  return { parts: [lbl, seg], label: lbl, seg, mmInp: inp,
+    readMm: () => clampOffsetMM(ctl.read()) };
 }
 // Shift+Enter on a pin row: create an offset for the pin's
 // side. Offsets are sequence elements (P7: the per-pin gap
@@ -874,7 +851,7 @@ function buildOffsetFields({ rows = 0, mm = 0, rowsLabel, mmLabel,
 // a Custom part, in either listing mode; a part without
 // sequences materialises them first (§5.3). Catalogue parts
 // take no new offsets at all (Q9: their geometry is the
-// package definition). The new card's Rows field is focused
+// package definition). The new card's mm field is focused
 // so the size can be typed immediately.
 function addOffsetBelow(pinN) {
   if (isCataloguePart()) return;
@@ -886,13 +863,13 @@ function addOffsetBelow(pinN) {
     if ((sides[side] || []).some(el =>
         (typeof el === "number" ? el : el?.pin) === pinN)) {
       appendSeqOffset(side);
-      focusOffsetRows(`.seqOffCard[data-seq-side="${side}"]` +
+      focusOffsetField(`.seqOffCard[data-seq-side="${side}"]` +
         `[data-seq-idx="${(state.pkgCustom.sides[side].length - 1)}"]`);
       return;
     }
   }
 }
-const focusOffsetRows = sel => requestAnimationFrame(() => {
+const focusOffsetField = sel => requestAnimationFrame(() => {
   const inp = document.querySelector(`${sel} input`);
   if (inp) { inp.focus(); inp.select(); }
 });
@@ -1276,21 +1253,13 @@ export function buildPins() {
     const seq = () => state.pkgCustom?.sides?.[side] || [];
     const posName = idx === 0 ? "Leading offset"
       : idx === seq().length - 1 ? "End offset" : "Offset";
-    const offsetF = buildOffsetFields({
-      ...decomposeOffset(mm),
-      rowsLabel: `${posName} rows, side ${side}`,
-      mmLabel: `${posName} mm, side ${side}`,
+    const offsetF = buildOffsetField({
+      mm,
+      mmLabel: `${posName} offset, side ${side} (mm)`,
       labelTip: ro
         ? "Package offset — part of the package definition (read-only)"
         : "Offset element of this side's sequence (centre distance, mm)",
-      onRows: v => {
-        const d = decomposeOffset(seq()[idx]?.offset ?? mm);
-        writeSeqOffset(side, idx, v * (pitchMmOf(pkgOf(state)) || 1) + d.mm, row);
-      },
-      onMm: v => {
-        const d = decomposeOffset(seq()[idx]?.offset ?? mm);
-        writeSeqOffset(side, idx, d.rows * (pitchMmOf(pkgOf(state)) || 1) + v, row);
-      } });
+      onMm: v => writeSeqOffset(side, idx, v, row) });
     if (ro) {
       for (const el of offsetF.seg.querySelectorAll("input, button"))
         el.disabled = true;
@@ -1300,7 +1269,6 @@ export function buildPins() {
     numCol.className = "offsetNumCol";
     numCol.appendChild(offsetF.label);
     row.append(numCol, offsetF.seg);
-    if (offsetF.warn) row.appendChild(offsetF.warn);
     if (!ro && seqCustom()) {
       const tools = document.createElement("span");
       tools.className = "rowTools offsetTools";
@@ -1317,7 +1285,9 @@ export function buildPins() {
     return row;
   };
   const writeSeqOffset = (side, idx, total, rowEl) => {
-    const v = round2(total);
+    // B8: the typed value is stored as-is (clampOffsetMM in the
+    // builder is the only bound) — no round2 recomposition.
+    const v = total;
     const el = state.pkgCustom?.sides?.[side]?.[idx];
     if (!el || !("offset" in el)) return;
     el.offset = v;
