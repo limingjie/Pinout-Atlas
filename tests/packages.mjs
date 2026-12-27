@@ -278,6 +278,15 @@ await test("library states identical to the pre-rollout states (format rollout f
   // STM32F103C8T6 pin 40 entry includes the JNTRST ->
   // NJTRST data fix, Discrepancy 1); every other entry is
   // untouched.
+  // Regenerated again, deliberately, for B42 migration batch
+  // M6 (badges, Mingjie 2026-12-27): only the 1 M6 entry
+  // (USB Type-C Receptacle (Full-Featured)) was re-hashed
+  // from its migrated state — its 24 contact badges gained
+  // _{...} subscripts per the B42 pin list (A_{1}…A_{12},
+  // B_{12}…B_{1}); the other 8 M6 rows (CH591F / CH592F
+  // pins 8–11, badge 5V -> 5V_{T}) were already applied in
+  // B41, so those two entries are unchanged; every other
+  // entry is untouched.
   const hashes = JSON.parse(fs.readFileSync(
     new URL("./fixtures/pre-rollout-state-hashes.json", import.meta.url), "utf8"));
   const stable = v => JSON.stringify(v, (k, val) =>

@@ -194,7 +194,7 @@
   "library/connector/usb/USB-A-USB3--Custom.json": "28a1d20e2647d17d951f65e2be6732d47903c965863a50d666e52b00729ab924",
   "library/connector/usb/USB-B-USB2--Custom.json": "3e5191665edfc7a36c0b04def9bf1801831885b27b2d1fc4c035b96edea787d4",
   "library/connector/usb/USB-B-USB3--Custom.json": "d48aa07bc304a55949e97be439261bef029d5d9a443cb7bcef546fb059c66f44",
-  "library/connector/usb/USB-C--Custom.json": "0d55c8e4b23c81be05a2c07e02f769ab66154865e73883afdebb8ffae0c72cd4",
+  "library/connector/usb/USB-C--Custom.json": "cba1e76f49a617987db7044b531fd5f2702c206056d0a86bc4c8859ee9579807",
   "library/memory/flash/W25Q32--SOP-8.json": "c0bbffbb1395f5e76d0f7aa4961d627ad0ba6dad96674b9c2f1425eb8b7f531f",
   "library/board/generic/Wemos-D1-Mini--Custom.json": "57d06aee77cfc9e1960da3162cfe1b84f11ebf1523fa22d625d67b918eb206f9",
   "library/cpu/zilog/Z80--DIP-40.json": "8acfcfb37a1255af93ad60623e9a409732d736cdfb2babf806faa404b2ae7883",
