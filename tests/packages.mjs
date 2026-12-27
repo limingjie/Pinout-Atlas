@@ -152,6 +152,13 @@ await test("library states identical to the pre-rollout states (format rollout f
   // renders; the golden sweep is the proof). The ATmega328P
   // DIP-28 entry moved to its DIP-28N key with the file rename.
   // Every other entry is untouched.
+  // Regenerated again, deliberately, for the USB shell
+  // renumber (Mingjie 2026-12-27: "shell use 0 and keep their
+  // current sides"): the six USB connector entries only — each
+  // SHELL pin renumbered from its sequential number to pin 0
+  // in the pin row and its side-B seat; offsets, sides and
+  // every other field unchanged, no ep field added (pin 0 is
+  // derived from the seat). Every other entry is untouched.
   const hashes = JSON.parse(fs.readFileSync(
     new URL("./fixtures/pre-rollout-state-hashes.json", import.meta.url), "utf8"));
   const stable = v => JSON.stringify(v, (k, val) =>
@@ -170,8 +177,8 @@ await test("library Custom parts: pkgCustom.sides fill their axes and keep every
   // sequences: every library part that carries pkgCustom.sides
   // must fill each side's axis (an omitted interior offset reads
   // as exactly one pitch, §2.2), keep every pin centre inside
-  // the body range (Q10), and seat pin 0 at side A's centre
-  // when it carries one (Q5). Canonicalize already enforces the
+  // the body range (Q10), and seat a side-A pin 0 at that
+  // side's centre (Q5). Canonicalize already enforces the
   // grammar and the one-side-per-pin rule; this test enforces
   // the geometry, the same properties the package-file suite
   // enforces for catalogue packages.
@@ -202,8 +209,14 @@ await test("library Custom parts: pkgCustom.sides fill their axes and keep every
       for (const [n, centre] of centres) {
         assert(centre >= -EPS && centre <= axis + EPS,
           `${c.part} side ${k}: pin ${n} centre ${centre.toFixed(2)} inside the body`);
-        if (n === 0) {
-          assert.equal(k, "A", `${c.part}: pin 0 rides in side A`);
+        if (n === 0 && k === "A") {
+          // A pin 0 seated in side A is the EP-style seat and
+          // rides at that side's centre (Q5). A pin 0 seated in
+          // another side is a placed Custom pin (Mingjie
+          // 2026-12-27: the USB connector shells keep their
+          // side-B seats as pin 0; Custom pin 0 is placeable on
+          // any side) — it is checked like every other pin
+          // above: fills its axis, centre inside the body.
           assert(Math.abs(centre - axis / 2) <= 0.01,
             `${c.part}: pin 0 centred in side A (${centre.toFixed(2)} vs ${(axis / 2).toFixed(2)})`);
         }

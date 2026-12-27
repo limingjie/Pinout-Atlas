@@ -919,12 +919,24 @@ await test("Micro-B end gap: the 2.23 mm end space reads at the side's end at ev
         `${name} ${deg} deg (${side}): contact side reads ${want}`);
     }
     // SHELL side: the 1.05 mm space is that side's end space,
-    // adjacent to pin 6's outer side, at every pose.
-    const bands = chartBands(pkg, numbered, st);
-    const shellSide = SIDE_KEYS.find(k => (bands[k] || []).some(p => p && p.n === 6));
-    const g6 = totOf(pkg, bands[shellSide], 6);
-    assert(Math.abs(g6 - 1.05) < 0.06 || Math.abs(trailOf(pkg, bands[shellSide]) - 1.05) < 0.01,
-      `${deg} deg: SHELL end space stays adjacent to pin 6 (gap ${g6}, trail ${trailOf(pkg, bands[shellSide])})`);
+    // adjacent to the shell pin's outer side, at every pose.
+    // The shell is pin 0 since the 2026-12-27 renumber (it was
+    // pin 6); it is not part of the numbered set above, so its
+    // band is read from the full pin set.
+    const bands = chartBands(pkg, activePins(st), st);
+    const shellSide = SIDE_KEYS.find(k => (bands[k] || []).some(p => p && p.n === 0));
+    if (deg === 90) {
+      // At 90° the pin-0-only side is not band-seated: the
+      // renderer paints the shell in the centred fallback row
+      // instead (the approved steps-1/5 behaviour, Mingjie
+      // 2026-12-27). There is no band end space to read here.
+      assert.equal(shellSide, undefined,
+        "90 deg: shell side unseated in the bands (fallback-row pose)");
+    } else {
+      const g0 = totOf(pkg, bands[shellSide], 0);
+      assert(Math.abs(g0 - 1.05) < 0.06 || Math.abs(trailOf(pkg, bands[shellSide]) - 1.05) < 0.01,
+        `${deg} deg: SHELL end space stays adjacent to pin 0 (gap ${g0}, trail ${trailOf(pkg, bands[shellSide])})`);
+    }
   }
   // The Pins editor lists the solved sequence verbatim (item
   // 7, 2026-12-25): gap cards ride each band entry's own
@@ -4347,17 +4359,17 @@ await test("one-path refactor: Micro-B bands carry each pin once; WROOM Pin 0 is
   // clones' state pins stayed "unseen" and were appended as an
   // ungrouped extra group. The editor now resolves by number;
   // the band model itself must carry each numbered pin exactly
-  // once, in the groups Mingjie saw: RIGHT 1-5, TOP gap + 6.
+  // once, in the groups Mingjie saw: RIGHT 1-5, TOP gap + 0 (the shell — pin 6 until the 2026-12-27 renumber).
   const mb = canonicalizeState(structuredClone(byPart("USB Micro-B Receptacle (USB 2.0)")));
   mb.orient = 3;
   const mbBands = editorBands(mb);
   assert(mbBands, "Micro-B: editor bands exist at the screenshot pose");
   assert.deepEqual(mbBands.right.map(p => p.n), [1, 2, 3, 4, 5],
     "Micro-B: right group is pins 1-5");
-  assert.deepEqual(mbBands.top.map(p => p.n), [6],
-    "Micro-B: top group is pin 6 SHELL alone");
+  assert.deepEqual(mbBands.top.map(p => p.n), [0],
+    "Micro-B: top group is pin 0 SHELL alone");
   const allNums = SIDE_KEYS.flatMap(k => mbBands[k].map(p => p.n));
-  assert.deepEqual([...allNums].sort((a, b) => a - b), [1, 2, 3, 4, 5, 6],
+  assert.deepEqual([...allNums].sort((a, b) => a - b), [0, 1, 2, 3, 4, 5],
     "Micro-B: every pin exactly once across all groups — no duplicates");
   // WROOM acceptance, RE-PINNED AGAIN (EP redesign,
   // 2026-12-26): the redesign stripped pin 0 from the part's
