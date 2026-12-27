@@ -2,7 +2,7 @@
 // caret and the block popup (repo-structure Phase 2, split from app.js).
 import { activePins, pkgPinCount, pin0DefOf } from "../data.js";
 import { deriveSidePins4 } from "../format.js";
-import { SIDE_KEYS, chartBands, chartSides, gapKFor, orientOf, physicalBands, pitchMmOf, quadSides, rotateSides, selSidesOf, solveBadgeReserve, solveSideSequences } from "../model.js";
+import { SIDE_KEYS, chartBands, chartSides, unitKFor, orientOf, physicalBands, pitchMmOf, quadSides, rotateSides, selSidesOf, solveBadgeReserve, solveSideSequences } from "../model.js";
 import { editorBands, editorSides, pkgOf } from "../render.js";
 import { $, DD_SVG, bindNumField, caretHistory, historyIdx, pin0Defined, pruneEmptyPin0, render, restore, setOf, state, view } from "../app.js";
 import { closePopup, phoneView, popupEl, positionPopup, showPopup } from "./popups.js";
@@ -17,28 +17,28 @@ function openBlockPopup(pin, ri, ci, block, anchor, startType, initLabel) {
   let type = startType || (block?.badge ? "badge" : block?.comment ? "comment" : block?.badgeSpacer ? "badgeSpacer" : block?.spacer ? "spacer" : "function");
   let cat = block?.cat || (state.sets.some(s => s.name === lastUsedSet) ? lastUsedSet : state.sets[selectedSet]?.name) || "Default";
   let dashed = block?.kind === "r";
-  // Gap type target: a gap lands on the pin that FOLLOWS this pin in
+  // Offset type target: an offset lands on the pin that FOLLOWS this pin in
   // its side group (the existing gap data model — the gap row renders
   // directly above its owner pin). No following pin (Pin 0, or the
-  // last pin of a group) -> the Gap type is unavailable in the popup.
+  // last pin of a group) -> the Offset type is unavailable in the popup.
   const grp = pinGroups().find(g => g.pins.includes(pin));
   const nextPin = grp ? grp.pins[grp.pins.indexOf(pin) + 1] : undefined;
   showPopup(anchor, pop => {
     const types = document.createElement("div"); types.className = "popTypes";
     const SAMPLES = { badge:["IO","tBadge"], badgeSpacer:["","tBadgeSpacer"],
-      function:["FUNC","tFunction"], spacer:["","tSpacer"], comment:["Comment","tComment"], newline:["↵","tNewline"], gap:["↕","tGap"] };
+      function:["FUNC","tFunction"], spacer:["","tSpacer"], comment:["Comment","tComment"], newline:["↵","tNewline"], offset:["↕","tOffset"] };
     const samples = {}; // live demo: samples update from text + set
     const typeBtns = {};
     // Two type rows on one shared column grid (prototype
     // block-popup-2row v3): row 1 = content types (Badge, Function,
     // Comment, Newline) — click selects, edit below, then Done.
     // Row 2 = no-content types (Badge Spacer, Function Spacer,
-    // Gap) — there is nothing to edit, so a click INSERTS the item
+    // Offset) — there is nothing to edit, so a click INSERTS the item
     // at once and closes the popup. One Add entry point for every
-    // row item, gaps included (consistency over brevity). The Gap
+    // row item, offsets included (consistency over brevity). The Offset
     // sample is the dashed ↕ block at full function-block size.
     const ROW1 = ["badge", "function", "comment", "newline"];
-    const ROW2 = ["badgeSpacer", "spacer", "gap"];
+    const ROW2 = ["badgeSpacer", "spacer", "offset"];
     const mkTypeBtn = t => {
       // Even highlight: the sample sits in a box with a uniform 4px
       // pad on every side; the selected type's box turns card-white
@@ -53,9 +53,9 @@ function openBlockPopup(pin, ri, ci, block, anchor, startType, initLabel) {
       samples[t] = sample; typeBtns[t] = b;
       b.dataset.tip = t === "badgeSpacer" ? "Badge Spacer" : t[0].toUpperCase() + t.slice(1);
       b.setAttribute("aria-label", b.dataset.tip);
-      if (t === "gap" && !nextPin) {
+      if (t === "offset" && !nextPin) {
         b.disabled = true; b.classList.add("popTypeOff");
-        b.dataset.tip = "Gap — no pin below in this side";
+        b.dataset.tip = "Offset — no pin below in this side";
         b.setAttribute("aria-label", b.dataset.tip);
       }
       b.addEventListener("click", () => { type = t; paint();
@@ -127,13 +127,13 @@ function openBlockPopup(pin, ri, ci, block, anchor, startType, initLabel) {
       dashed = !dashed;
       styleSw.setAttribute("aria-checked", String(dashed)); paint(); });
     styleRow.append(styleLbl, styleSw);
-    // Gap settings row: the SAME combined control as the offset
-    // cards in the Pins list (Gap label + the [rows + mm]
+    // Offset settings row: the SAME combined control as the offset
+    // cards in the Pins list (Offset label + the [rows + mm]
     // cluster, same clamps), prefilled from the following pin's
     // current block SPACE — its leading offset element minus
-    // one pitch (P7: the popup's Gap type edits that sequence
+    // one pitch (P7: the popup's Offset type edits that sequence
     // element; the per-pin gap carriers are deleted).
-    const gapRow = document.createElement("div"); gapRow.className = "popGapRow";
+    const offsetRow = document.createElement("div"); offsetRow.className = "popOffsetRow";
     const lead = nextPin ? leadingSeqEl(nextPin.n) : null;
     const spaceMm = lead?.offset != null
       ? lead.offset - (pitchMmOf(pkgOf(state)) || 2.54) : 0;
@@ -143,24 +143,24 @@ function openBlockPopup(pin, ri, ci, block, anchor, startType, initLabel) {
     // full pitch — a stored 1.27 mm lead became 5.08 — because
     // writeSeqSpace writes pitch + rows*pitch + mm. Zero rows +
     // zero mm is the omission rule: no element, no change.)
-    const gapInit = Math.abs(spaceMm) > 0.004
+    const offsetInit = Math.abs(spaceMm) > 0.004
       ? decomposeOffset(spaceMm) : { rows: 0, mm: 0 };
     // Shared gap-field builder, manual mode: the popup's own
     // commit reads the fields back through the builder's clamped
     // readRows()/readMm() (the helper's commit parse), so no
     // per-field parsing or clamping lives here.
-    const gapF = buildGapFields({
-      rows: gapInit.rows || 0, mm: gapInit.mm || 0,
-      rowsLabel: "Gap rows", mmLabel: "Gap mm", events: "none",
+    const offsetF = buildOffsetFields({
+      rows: offsetInit.rows || 0, mm: offsetInit.mm || 0,
+      rowsLabel: "Offset rows", mmLabel: "Offset mm", events: "none",
       onKeydown: e => {
         if (e.key === "Enter") { e.preventDefault(); e.stopPropagation(); commit(false); }
         else if (e.key === "Tab") { e.preventDefault(); e.stopPropagation();
           cycleType(e.shiftKey ? -1 : 1); }
         else if (e.key === "Escape") { e.stopPropagation(); closePopup(); }
       } });
-    const gapRowsInp = gapF.rowsInp, gapMmInp = gapF.mmInp;
-    gapRow.append(...gapF.parts);
-    if (gapF.warn) gapRow.appendChild(gapF.warn);
+    const offsetRowsInp = offsetF.rowsInp, offsetMmInp = offsetF.mmInp;
+    offsetRow.append(...offsetF.parts);
+    if (offsetF.warn) offsetRow.appendChild(offsetF.warn);
     const paint = () => {
       pop.querySelectorAll(".popType").forEach(el =>
         el.classList.toggle("on", el.dataset.type === type));
@@ -179,10 +179,10 @@ function openBlockPopup(pin, ri, ci, block, anchor, startType, initLabel) {
       samples.badge.style.background = s.bg;
       samples.badge.style.color = s.fg;
       samples.comment.textContent = txt || "Comment";
-      setField.style.display = (type === "comment" || type === "spacer" || type === "badgeSpacer" || type === "newline" || type === "gap") ? "none" : "";
+      setField.style.display = (type === "comment" || type === "spacer" || type === "badgeSpacer" || type === "newline" || type === "offset") ? "none" : "";
       styleRow.style.display = type === "function" ? "" : "none";
-      editRow.style.display = (type === "spacer" || type === "badgeSpacer" || type === "newline" || type === "gap") ? "none" : "";
-      gapRow.style.display = type === "gap" ? "" : "none";
+      editRow.style.display = (type === "spacer" || type === "badgeSpacer" || type === "newline" || type === "offset") ? "none" : "";
+      offsetRow.style.display = type === "offset" ? "" : "none";
       input.placeholder = type === "badge" ? "IO, A, 5V, P, G…"
         : type === "comment" ? "2.7-5.5V" : "label, e.g. T2CH3_";
       input.className = "plainInput";
@@ -191,7 +191,7 @@ function openBlockPopup(pin, ri, ci, block, anchor, startType, initLabel) {
     const foot = document.createElement("div"); foot.className = "popFoot";
     const commit = next => {
       const label = input.value.trim();
-      if (type === "gap") {
+      if (type === "offset") {
         // Insert (or update) the gap on the FOLLOWING pin: the
         // offset element before it in its side's sequence (P7).
         // Converting an existing block removes the block — a gap
@@ -201,7 +201,7 @@ function openBlockPopup(pin, ri, ci, block, anchor, startType, initLabel) {
         // package definition).
         if (isCataloguePart()) { closePopup(); return; }
         if (nextPin) {
-          writeSeqSpace(nextPin.n, gapF.readRows(), gapF.readMm());
+          writeSeqSpace(nextPin.n, offsetF.readRows(), offsetF.readMm());
           if (block) pin.rows[ri].splice(ci, 1);
           caret = { pin: nextPin.n, ri: 0, ci: 0, side: "func" };
         }
@@ -245,7 +245,7 @@ function openBlockPopup(pin, ri, ci, block, anchor, startType, initLabel) {
       else closePopup();
     };
     pop._outsideCommit = () => {
-      if (type === "gap") return false; // a gap commits via Done only
+      if (type === "offset") return false; // an offset commits via Done only
       if (!input.value.trim()) return false; // nothing typed: plain close
       commit(false); return true;
     };
@@ -285,11 +285,11 @@ function openBlockPopup(pin, ri, ci, block, anchor, startType, initLabel) {
       // (row 1: focus the fields; row 2: the focused button's
       // native click inserts, exactly like a mouse click).
       const order = ["badge", "function", "comment", "newline", "badgeSpacer", "spacer"];
-      if (nextPin) order.push("gap"); // unavailable gap is skipped, never landed on
+      if (nextPin) order.push("offset"); // unavailable offset is skipped, never landed on
       const i = order.indexOf(type);
       type = order[(i + dir + order.length) % order.length];
       paint();
-      if (type === "gap") gapRowsInp.focus();
+      if (type === "offset") offsetRowsInp.focus();
       else if (editRow.style.display === "none") typeBtns[type].focus();
       else input.focus();
     };
@@ -323,7 +323,7 @@ function openBlockPopup(pin, ri, ci, block, anchor, startType, initLabel) {
     const typeField = document.createElement("div"); typeField.className = "popField";
     const typeLbl = document.createElement("label"); typeLbl.textContent = "Type";
     typeField.append(typeLbl, types);
-    pop.append(typeField, editRow, gapRow, foot);
+    pop.append(typeField, editRow, offsetRow, foot);
     paint();
   });
 }
@@ -652,7 +652,7 @@ const assignmentEditable = () => {
 // commits write the sequence itself.
 const seqDefOf = () => pkgOf(state)?.sidesABCD || null;
 // The offset element before a pin in the governing sequence
-// (P7: the block popup's Gap type reads/writes THIS element —
+// (P7: the block popup's Offset type reads/writes THIS element —
 // the per-pin gap carriers it used to write are deleted).
 // Returns { side, seq, pinIdx, offIdx, offset } or null; offIdx
 // is -1 and offset null when the pin's leading offset is the
@@ -763,8 +763,8 @@ function materialiseSides() {
     const s = solved[screen];
     const axis = (key === "A" || key === "C") ? pc.bodyL : pc.bodyW;
     const centres = new Map();
-    for (const e of s?.entries || []) centres.set(e.pin.n, e.centreFromEdge / solved.gapK);
-    if (s?.epEntry) centres.set(0, s.epEntry.entry.centreFromEdge / solved.gapK);
+    for (const e of s?.entries || []) centres.set(e.pin.n, e.centreFromEdge / solved.unitK);
+    if (s?.epEntry) centres.set(0, s.epEntry.entry.centreFromEdge / solved.unitK);
     const pins = (bands[screen] || []).filter(Boolean).map(p => p.n);
     if (s?.epEntry) pins.splice(s.epEntry.index, 0, 0);
     const els = [];
@@ -789,17 +789,17 @@ function materialiseSides() {
   pc.sides = sides;
   syncSidePins4(); // B18: the derived assignment follows the sequences
 }
-// Gap values live on the PHYSICAL pins in state.pins. At a turned
+// Offset values live on the PHYSICAL pins in state.pins. At a turned
 // pose the band lists the editor groups by can carry turnBands
 // CLONES whose gapSet is the chart-frame transformed total —
 // showing or editing those would display chart-frame values and
 // silently lose the edit, so every gap read/write below resolves
 // its pin back to the state pin by number first.
 const statePinOf = pin => state.pins.find(p => p.n === pin.n) || pin;
-const fmtGapMM = v => Math.round((v || 0) * 100) / 100;
-const gapKOf = () => gapKFor(state.style?.chipH || 50,
+const fmtOffsetMM = v => Math.round((v || 0) * 100) / 100;
+const unitKOf = () => unitKFor(state.style?.chipH || 50,
   pitchMmOf(pkgOf(state)));
-const clampGapMM = v => { const lim = 400 / gapKOf();
+const clampOffsetMM = v => { const lim = 400 / unitKOf();
   return Math.max(-lim, Math.min(lim, +v || 0)); };
 // Rows clamp is SIGNED (B17): a negative offset (legal as a
 // side's last element) decomposes to negative rows — stored
@@ -808,19 +808,19 @@ const clampGapMM = v => { const lim = 400 / gapKOf();
 // (a +20.32 mm jump) while the mm field stayed faithful. The
 // clamp bounds the decomposition's range, not its sign; the
 // TOTAL a commit writes is still what the format validates.
-const clampGapRows = v => Math.max(-99, Math.min(99, Math.round(v)));
+const clampOffsetRows = v => Math.max(-99, Math.min(99, Math.round(v)));
 /* One shared gap-field builder (2026-12-23 bundle, morning
    suggestion 2): the Rows + mm gap editor is built ONCE here and
    used by all three sites that used to hand-build it — the block
-   popup's Gap row, the Pins-list gap card and the trailing-gap
+   popup's Offset row, the Pins-list offset card and the trailing-offset
    card. It builds on bindNumField (suggestion 1): change-mode
    sites commit through the helper's commit parse, the popup uses
    events: "none" and reads back through readRows()/readMm().
    The clamps/conversions live only here, so every site behaves
-   identically: rows clamp to an integer 0..99 (clampGapRows), mm
-   displays fmtGapMM (2 decimals) with step 0.01 and commits
-   through clampGapMM (the ±400 pt bound at the current scale),
-   and the .gapWarn warning ("mm beyond ±½ pitch") is computed
+   identically: rows clamp to an integer 0..99 (clampOffsetRows), mm
+   displays fmtOffsetMM (2 decimals) with step 0.01 and commits
+   through clampOffsetMM (the ±400 pt bound at the current scale),
+   and the .offsetWarn warning ("mm beyond ±½ pitch") is computed
    once, from the same half-pitch threshold. The two fields are
    returned as ONE combined .segCtl cluster (gap-UI Design 2,
    shipped 2026-12-23): [rows numCtl | "+" divider | mm numCtl],
@@ -831,10 +831,10 @@ const clampGapRows = v => Math.max(-99, Math.min(99, Math.round(v)));
    the cluster (parts = [label, cluster]), the two inputs, the
    warning element (or null) and the clamped read-backs for
    manual-commit callers. */
-function buildGapFields({ rows = 0, mm = 0, rowsLabel, mmLabel,
+function buildOffsetFields({ rows = 0, mm = 0, rowsLabel, mmLabel,
     labelTip, events = "change", onRows, onMm, onKeydown } = {}) {
-  const lbl = document.createElement("span"); lbl.className = "gapLbl";
-  lbl.textContent = "Gap";
+  const lbl = document.createElement("span"); lbl.className = "offsetLbl";
+  lbl.textContent = "Offset";
   if (labelTip) lbl.dataset.tip = labelTip;
   const mk = (val, label, step, apply, unit) => {
     const inp = document.createElement("input");
@@ -847,25 +847,25 @@ function buildGapFields({ rows = 0, mm = 0, rowsLabel, mmLabel,
     if (onKeydown) inp.addEventListener("keydown", onKeydown);
     return { inp, ctl, wrap: ctl.wrap }; };
   const r = mk(rows || 0, rowsLabel, null,
-    v => onRows && onRows(clampGapRows(v)), "rows");
-  const m = mk(fmtGapMM(mm || 0), mmLabel, "0.01",
-    v => onMm && onMm(clampGapMM(v)), "mm");
+    v => onRows && onRows(clampOffsetRows(v)), "rows");
+  const m = mk(fmtOffsetMM(mm || 0), mmLabel, "0.01",
+    v => onMm && onMm(clampOffsetMM(v)), "mm");
   // rows PLUS mm — the "+" is a fixed divider cell between the
   // two halves of the cluster, not implied.
   const seg = document.createElement("div");
-  seg.className = "segCtl gapSeg";
-  const plus = document.createElement("span"); plus.className = "gapPlus";
+  seg.className = "segCtl offsetSeg";
+  const plus = document.createElement("span"); plus.className = "offsetPlus";
   plus.textContent = "+"; plus.setAttribute("aria-hidden", "true");
   seg.append(r.wrap, plus, m.wrap);
   let warn = null;
   if (Math.abs(mm || 0) > pitchMmOf(pkgOf(state)) / 2) {
-    warn = document.createElement("span"); warn.className = "gapWarn";
+    warn = document.createElement("span"); warn.className = "offsetWarn";
     warn.textContent = "mm beyond ±½ pitch — convert to rows";
   }
   return { parts: [lbl, seg], label: lbl, seg,
     rowsInp: r.inp, mmInp: m.inp, warn,
-    readRows: () => clampGapRows(r.ctl.read()),
-    readMm: () => clampGapMM(m.ctl.read()) };
+    readRows: () => clampOffsetRows(r.ctl.read()),
+    readMm: () => clampOffsetMM(m.ctl.read()) };
 }
 // Shift+Enter on a pin row: create an offset for the pin's
 // side. Offsets are sequence elements (P7: the per-pin gap
@@ -876,7 +876,7 @@ function buildGapFields({ rows = 0, mm = 0, rowsLabel, mmLabel,
 // take no new offsets at all (Q9: their geometry is the
 // package definition). The new card's Rows field is focused
 // so the size can be typed immediately.
-function addGapBelow(pinN) {
+function addOffsetBelow(pinN) {
   if (isCataloguePart()) return;
   if (!state.pkgCustom) return;
   if (!state.pkgCustom.sides) materialiseSides();
@@ -886,13 +886,13 @@ function addGapBelow(pinN) {
     if ((sides[side] || []).some(el =>
         (typeof el === "number" ? el : el?.pin) === pinN)) {
       appendSeqOffset(side);
-      focusGapRows(`.seqOffCard[data-seq-side="${side}"]` +
+      focusOffsetRows(`.seqOffCard[data-seq-side="${side}"]` +
         `[data-seq-idx="${(state.pkgCustom.sides[side].length - 1)}"]`);
       return;
     }
   }
 }
-const focusGapRows = sel => requestAnimationFrame(() => {
+const focusOffsetRows = sel => requestAnimationFrame(() => {
   const inp = document.querySelector(`${sel} input`);
   if (inp) { inp.focus(); inp.select(); }
 });
@@ -1257,7 +1257,7 @@ export function buildPins() {
   const seqOffsetRowEl = ({ side, idx, mm }, key) => {
     const ro = isCataloguePart();
     const row = document.createElement("div");
-    row.className = "pinCard gapCard seqOffCard"; row.dataset.seqOff = "1";
+    row.className = "pinCard offsetCard seqOffCard"; row.dataset.seqOff = "1";
     row.dataset.seqSide = side; row.dataset.seqIdx = idx;
     row.dataset.seqMm = String(mm);
     if (!pinSortSorted()) {
@@ -1276,7 +1276,7 @@ export function buildPins() {
     const seq = () => state.pkgCustom?.sides?.[side] || [];
     const posName = idx === 0 ? "Leading offset"
       : idx === seq().length - 1 ? "End offset" : "Offset";
-    const gapF = buildGapFields({
+    const offsetF = buildOffsetFields({
       ...decomposeOffset(mm),
       rowsLabel: `${posName} rows, side ${side}`,
       mmLabel: `${posName} mm, side ${side}`,
@@ -1292,18 +1292,18 @@ export function buildPins() {
         writeSeqOffset(side, idx, d.rows * (pitchMmOf(pkgOf(state)) || 1) + v, row);
       } });
     if (ro) {
-      for (const el of gapF.seg.querySelectorAll("input, button"))
+      for (const el of offsetF.seg.querySelectorAll("input, button"))
         el.disabled = true;
       row.classList.add("seqReadonly");
     }
     const numCol = document.createElement("div");
-    numCol.className = "gapNumCol";
-    numCol.appendChild(gapF.label);
-    row.append(numCol, gapF.seg);
-    if (gapF.warn) row.appendChild(gapF.warn);
+    numCol.className = "offsetNumCol";
+    numCol.appendChild(offsetF.label);
+    row.append(numCol, offsetF.seg);
+    if (offsetF.warn) row.appendChild(offsetF.warn);
     if (!ro && seqCustom()) {
       const tools = document.createElement("span");
-      tools.className = "rowTools gapTools";
+      tools.className = "rowTools offsetTools";
       const rm = document.createElement("button"); rm.type = "button";
       rm.textContent = "×";
       rm.setAttribute("aria-label", `Remove offset from side ${side}`);
@@ -1537,7 +1537,7 @@ export function buildPins() {
   // Drop zone for a selected side group that carries no pins
   // yet: a pin card dragged over it adopts the group (the same
   // single-card move as a card dragover); on dragend the band
-  // commit writes the assignment. Gap cards never land here (a
+  // commit writes the assignment. Offset cards never land here (a
   // gap belongs to its side's sequence, and this side has none).
   const groupZoneEl = key => {
     const z = document.createElement("div");
@@ -1547,7 +1547,7 @@ export function buildPins() {
       : "No pins on this side — drop a pin here, or + to add one";
     z.addEventListener("dragover", e => {
       const drag = wrap.querySelector(".pinCard.dragging");
-      if (!drag || drag.classList.contains("gapCard")) return;
+      if (!drag || drag.classList.contains("offsetCard")) return;
       if (drag.dataset.group === key) return;
       e.preventDefault();
       moveDragCard(drag, key, z);
@@ -1639,13 +1639,13 @@ export function buildPins() {
         // appended: the card alone moves to the end of the group
         // (just before the next group's header) and hides with
         // it; the dragend commit reads it there, so cross-side
-        // drag works without unfolding first. Gap cards never
+        // drag works without unfolding first. Offset cards never
         // land here (a gap belongs to its own side's sequence),
         // and crossing sides keeps the assignmentEditable gate
         // the card dragover enforces.
         h.addEventListener("dragover", e => {
           const drag = wrap.querySelector(".pinCard.dragging");
-          if (!drag || drag.classList.contains("gapCard")) return;
+          if (!drag || drag.classList.contains("offsetCard")) return;
           const dragGrp = drag.dataset.group;
           if (!dragGrp || dragGrp === item.key) return;
           if (!assignmentEditable()) return;
@@ -1690,7 +1690,7 @@ export function buildPins() {
     if (pin.n === 0 && !state.ep) {
       card.classList.add("pinInactive");
     }
-    // Gap cards are orderedItems of their own now (built above,
+    // Offset cards are orderedItems of their own now (built above,
     // so a flipped right group carries them with their pins).
     const num = document.createElement("div"); num.className = "pinNum";
     const numVal = document.createElement("span");
@@ -1765,8 +1765,8 @@ export function buildPins() {
       tools.appendChild(rm);
       card.appendChild(tools);
     }
-    // No hover "Gap" action here: gaps are inserted from the row's
-    // Add (+) block popup, Gap type — one entry point for every row
+    // No hover "Offset" action here: offsets are inserted from the row's
+    // Add (+) block popup, Offset type — one entry point for every row
     // item (2026-12-22, merged for consistency).
 
     pin.rows.forEach((row, ri) => {
@@ -2051,7 +2051,7 @@ document.addEventListener("keydown", e => {
   else if (e.key === "Enter" && e.shiftKey) {
     // Shift+Enter = gap below this pin's row (trailing gap on
     // the side's last pin) — NOT a row split.
-    e.preventDefault(); addGapBelow(pin.n); }
+    e.preventDefault(); addOffsetBelow(pin.n); }
   else if (e.key === "Enter") {
     pin.rows.splice(caret.ri + 1, 0, row.splice(ci));
     caret = { pin: pin.n, ri: caret.ri + 1, ci: 0, side: "func" }; buildPins(); render(); }
@@ -2083,12 +2083,12 @@ document.addEventListener("keydown", e => {
       e.preventDefault();
       card.querySelector(".rowTools button")?.click();
     } else if (e.key === "Enter" && e.shiftKey && card && !caret &&
-        !card.classList.contains("gapCard") && card.dataset.n) {
+        !card.classList.contains("offsetCard") && card.dataset.n) {
       // Shift+Enter on a focused pin row (no caret active): gap
       // below the row — the caret handler above covers the
       // caret case; gap cards and inputs are excluded.
       e.preventDefault();
-      addGapBelow(+card.dataset.n);
+      addOffsetBelow(+card.dataset.n);
     }
   });
 }

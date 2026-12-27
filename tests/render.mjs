@@ -4,7 +4,7 @@ import { headerPreset } from "../js/format.js";
 // One of the per-area suites imported by tests/run.mjs
 // (repo-structure Phase 3: tests moved verbatim from the
 // single-file suite, in their original relative order).
-import { assert, fs, PACKAGES, DEFAULT_SETS, DEFAULT_SPACING, blankPart, pkgById, activePins, pin0DefOf, pin0DefinedFor, chartSides, chartBands, physicalBands, rotateSides, twoBandSides, SIDE_KEYS, lineHeightPt, pairPitchPt, gapKFor, pitchMmOf, orientOf, orientDefault, selSidesOf, sideCapability, bodyDimsOf, solveSideSequences, turnBands, canonicalizeState, toJsonV1, jsonV1Text, parseJsonV1, fromJsonV1, renderSVG, renderPackagePreview, footprintBox, pkgOf, editorSides, editorBands, esc, slug, pack, unpack, encodeState, decodeState, THEMES, themeSetColor, contrast, GENERIC_EXAMPLE, LIBRARY_INDEX, CATALOGUE, byPart, EDITOR_FILES, editorSource, test, blocks } from "./harness.mjs";
+import { assert, fs, PACKAGES, DEFAULT_SETS, DEFAULT_SPACING, blankPart, pkgById, activePins, pin0DefOf, pin0DefinedFor, chartSides, chartBands, physicalBands, rotateSides, twoBandSides, SIDE_KEYS, lineHeightPt, pairPitchPt, unitKFor, pitchMmOf, orientOf, orientDefault, selSidesOf, sideCapability, bodyDimsOf, solveSideSequences, turnBands, canonicalizeState, toJsonV1, jsonV1Text, parseJsonV1, fromJsonV1, renderSVG, renderPackagePreview, footprintBox, pkgOf, editorSides, editorBands, esc, slug, pack, unpack, encodeState, decodeState, THEMES, themeSetColor, contrast, GENERIC_EXAMPLE, LIBRARY_INDEX, CATALOGUE, byPart, EDITOR_FILES, editorSource, test, blocks } from "./harness.mjs";
 
 await test("library parts + generic example canonicalize and render both views", () => {
   for (const part of [...CATALOGUE, GENERIC_EXAMPLE]) {
@@ -570,10 +570,10 @@ await test("chart brand B: always on, title row 0.42x top-aligned, flexible side
   assert(!jsonV1Text(s).includes('"brand"'), "JSON writer emits no brand flag");
 });
 
-await test("gap scale: one canonical definition (model.js gapKFor), frozen values", async () => {
-  // Duplication audit #4: the pair-pitch scale behind gapK was derived
-  // three times — render.js (LINE_H and gapK), format.js (the load-time
-  // legacy pt -> mm conversion) and app.js (gapKOf, the editor's gap
+await test("gap scale: one canonical definition (model.js unitKFor), frozen values", async () => {
+  // Duplication audit #4: the pair-pitch scale behind unitK was derived
+  // three times — render.js (LINE_H and unitK), format.js (the load-time
+  // legacy pt -> mm conversion) and app.js (unitKOf, the editor's gap
   // clamp). The scale is behaviour-visible: it positions every gap in
   // the chart, converts legacy pt gaps on load, and bounds the
   // editor's mm field — so the values below are frozen.
@@ -581,22 +581,22 @@ await test("gap scale: one canonical definition (model.js gapKFor), frozen value
   assert.equal(lineHeightPt(54), 68, "floor holds up to chipH 54");
   assert.equal(lineHeightPt(64), 78, "line height = chipH + 14 above the floor");
   assert.equal(pairPitchPt(50), 84, "pair pitch = line height + 16");
-  assert.equal(gapKFor(50, 2.54), 84 / 2.54, "gapK at the default block height");
-  assert.equal(gapKFor(72, 1.27), (Math.max(68, 72 + 14) + 16) / 1.27,
-    "gapK matches the historical formula");
+  assert.equal(unitKFor(50, 2.54), 84 / 2.54, "unitK at the default block height");
+  assert.equal(unitKFor(72, 1.27), (Math.max(68, 72 + 14) + 16) / 1.27,
+    "unitK matches the historical formula");
   // One definition: the arithmetic lives in model.js only; the three
   // former sites import and call it.
   const data = fs.readFileSync(new URL("../js/model.js", import.meta.url), "utf8");
-  assert(data.includes("export const gapKFor"), "model.js defines gapKFor");
+  assert(data.includes("export const unitKFor"), "model.js defines unitKFor");
   // RE-PINNED (Function 7 P7): format.js no longer imports
-  // gapKFor — the load-time pt->mm conversion it served is
+  // unitKFor — the load-time pt->mm conversion it served is
   // deleted with the gap carriers. The renderer and the editor
   // still share the one definition.
   for (const [file, spec, name] of [["render.js", "./model.js", "renderer"],
       ["editor/pins.js", "../model.js", "editor"]]) {
     const src = fs.readFileSync(new URL("../js/" + file, import.meta.url), "utf8");
-    assert(new RegExp(`import \\{[^}]*gapKFor[^}]*\\} from "${spec.replace(/\./g, "\\.")}"`).test(src),
-      `${name} imports gapKFor from model.js`);
+    assert(new RegExp(`import \\{[^}]*unitKFor[^}]*\\} from "${spec.replace(/\./g, "\\.")}"`).test(src),
+      `${name} imports unitKFor from model.js`);
     assert(!src.includes("Math.max(68"), `${name} must not restate the line-height formula`);
   }
   const render = fs.readFileSync(new URL("../js/render.js", import.meta.url), "utf8");
@@ -607,10 +607,10 @@ await test("gap scale: one canonical definition (model.js gapKFor), frozen value
     data.includes("lineH: lineHeightPt(chipH)"),
     "renderer derives LINE_H from lineHeightPt via solveBlockMetrics");
   const app = editorSource();
-  assert(app.includes("gapKOf = () => gapKFor("), "editor gapKOf delegates to gapKFor");
+  assert(app.includes("unitKOf = () => unitKFor("), "editor unitKOf delegates to unitKFor");
   // Behaviour pin: a legacy pt gap converts at the shared scale —
-  // chipH 72 on the LM358 (DIP-8, pitch 2.54): gapK = 102/2.54, so a
-  // pt 20 gap lands on exactly 20/gapK mm.
+  // chipH 72 on the LM358 (DIP-8, pitch 2.54): unitK = 102/2.54, so a
+  // pt 20 gap lands on exactly 20/unitK mm.
   const obj = JSON.parse(fs.readFileSync(
     new URL("../library/analog/opamp/LM358--DIP-8.json", import.meta.url), "utf8"));
   obj.style = { ...(obj.style || {}), chipH: 72 };
@@ -629,7 +629,7 @@ await test("gap scale: one canonical definition (model.js gapKFor), frozen value
     "legacy pt gap carrier dropped on load (P7)");
 });
 
-await test("gap sequence turns with the part: pkgGap + user gaps mirror at steps 2/3", async () => {
+await test("gap sequence turns with the part: pkgOffsets + user gaps mirror at steps 2/3", async () => {
   // A gap is a property of the SPACE between two pins on a physical
   // side, not of a pin (2026-12-25 fix): when a turn reverses a
   // side's band, the side's whole gap sequence — leading space,
@@ -642,7 +642,7 @@ await test("gap sequence turns with the part: pkgGap + user gaps mirror at steps
   // turn-machinery one: for a flat part the body derives from the
   // shared stack field, so the frame is the pair field; for an
   // IMAGE part the body IS the fixed mm area, so the frame is the
-  // source side's own area axis (bodyDimsOf x gapK) plus the
+  // source side's own area axis (bodyDimsOf x unitK) plus the
   // classic accumulation origin constant — 8 for each L/R frame
   // end (source and target), 0 for T/B ends: the L/R stacks
   // accumulate from 8 above the body edge with the lead a further
@@ -655,11 +655,11 @@ await test("gap sequence turns with the part: pkgGap + user gaps mirror at steps
   // then one pitch per pin) at the default block height.
   const PITCH = pairPitchPt(50);
   const slotsOf = (pkg, band) => {
-    const gapK = gapKFor(50, pitchMmOf(pkg));
+    const unitK = unitKFor(50, pitchMmOf(pkg));
     let a = 0; const m = new Map();
     for (const p of band) {
       if (!p) { a += PITCH; continue; }
-      const g = effGap(pkg, p, gapK);
+      const g = effGap(pkg, p, unitK);
       a += g.rows * PITCH + g.pt;
       m.set(p.n, a / PITCH);
       a += PITCH + (((p.rows && p.rows.length) || 1) - 1) * (PITCH - 16);
@@ -758,8 +758,8 @@ await test("gap sequence turns with the part: pkgGap + user gaps mirror at steps
       out.push({ n, rows: [[{ label: "P" + n, cat: "GPIO" }]] });
     return out;
   };
-  // Every catalogue package carrying a built-in pkgGap, all steps.
-  for (const pkg of PACKAGES.filter(p => p.pkgGap))
+  // Every catalogue package carrying a built-in pkgOffsets, all steps.
+  for (const pkg of PACKAGES.filter(p => p.pkgOffsets))
     checkPart(pkg, pinsOf(pkg), {}, pkg.id);
   // Frozen headline cases: SOT-23-3's pair keeps its 2-pitch spacing
   // (168 units) at EVERY step and pin 3 stays centred; SOT-223's
@@ -862,16 +862,16 @@ await test("Micro-B end gap: the 2.23 mm end space reads at the side's end at ev
   const totOf = (pkg, band, n) => {
     const es = band?.solvedEntries;
     const i = es ? es.findIndex(e => e.pin.n === n) : -1;
-    if (i >= 0 && band.gapK)
-      return (es[i].start - (i ? es[i - 1].end : 0)) / band.gapK;
+    if (i >= 0 && band.unitK)
+      return (es[i].start - (i ? es[i - 1].end : 0)) / band.unitK;
     const p = (band || []).find(p => p && p.n === n);
-    const g = p ? gapMM(pkg, p) : { rows: 0, mm: 0 };
+    const g = p ? offsetMM(pkg, p) : { rows: 0, mm: 0 };
     return g.rows * pitchMmOf(pkg) + (g.mm || 0);
   };
   const trailOf = (pkg, band) => {
     const es = band?.solvedEntries;
-    if (es && es.length && band.gapK && band.total)
-      return (band.total - es[es.length - 1].end) / band.gapK;
+    if (es && es.length && band.unitK && band.total)
+      return (band.total - es[es.length - 1].end) / band.unitK;
     return band?.trail
       ? band.trail.rows * pitchMmOf(pkg) + (band.trail.mm || 0) : 0;
   };
@@ -956,15 +956,15 @@ await test("SOT-23 interior gap: the gap between pins 1 and 2 stays between them
   // in these cases is >= 0.95 mm. Expected readings unchanged.
   const spaceOf = (pkg, band, i) => {
     const es = band?.solvedEntries;
-    if (es && es[i] && band.gapK)
-      return (es[i].start - (i ? es[i - 1].end : 0)) / band.gapK;
+    if (es && es[i] && band.unitK)
+      return (es[i].start - (i ? es[i - 1].end : 0)) / band.unitK;
     // RE-PINNED (Function 7 P7): the fallback for bands without
     // solved entries reads the package's BUILT-IN gap rows
-    // (pkgGap, derived from the definition in data.js) — the
-    // deleted gapMM returned exactly this for canonical pins
+    // (pkgOffsets, derived from the definition in data.js) — the
+    // deleted offsetMM returned exactly this for canonical pins
     // (user carriers are gone; their mm was always 0 here).
     const p = (band || [])[i];
-    return (p ? (pkg?.pkgGap?.[p.n] || 0) : 0) * pitchMmOf(pkg);
+    return (p ? (pkg?.pkgOffsets?.[p.n] || 0) : 0) * pitchMmOf(pkg);
   };
   const readingOf = (pkg, band) => {
     const seq = (band || []).filter(Boolean);
@@ -1769,11 +1769,11 @@ await test("bundle: valign, rotate/DIP/QFN silk, QFP dims, asymmetric, image, he
     const out = renderSVG(st);
     const yOf = n => +out.match(new RegExp(`>${n}</text>`)) && null;
     assert(out.includes(">P"+p.pins+"</text>"), id+" renders");
-    // unified side model: offset pin is a built-in gap (pkgGap),
+    // unified side model: offset pin is a built-in gap (pkgOffsets),
     // and its lead Y sits exactly one pair pitch below pin 1's
     const mid = {"SOT-23-3":3,"SOT-89":2,"SOT-223":4}[id];
     assert(!("chartL" in p) && Array.isArray(p.sidePins), id+" sidePins model, no chartL/chartR");
-    assert.equal(p.pkgGap[mid], 1, id+" middle pin built-in gap");
+    assert.equal(p.pkgOffsets[mid], 1, id+" middle pin built-in gap");
     const leadMap = Object.fromEntries(out.match(/data-lead-y="([^"]+)"/)[1]
       .split(",").map(e => e.split(":").map(Number)).map(([n,y]) => [n,y]));
     assert.equal(leadMap[mid] - leadMap[1], 84, id+" middle pin one pitch down");
@@ -1790,7 +1790,7 @@ await test("bundle: valign, rotate/DIP/QFN silk, QFP dims, asymmetric, image, he
     // the built-in suppression (pin.gapSet) this block exercised
     // are DELETED — both are dropped on load and the chart is
     // the definition render. What survives: the built-in gap
-    // GEOMETRY itself (pkgGap rows derived from the definition
+    // GEOMETRY itself (pkgOffsets rows derived from the definition
     // sequences), pinned by the lead-Y relations below. (A
     // genuine extra space growing the chart is a sequence
     // property now, covered at solver level by the cross-side
@@ -1815,7 +1815,7 @@ await test("bundle: valign, rotate/DIP/QFN silk, QFP dims, asymmetric, image, he
       tallerPins[leftLast - 1].gap = { rows: 1, mm: 0 };
       assert.equal(H(renderSVG(mk(tallerPins))) - h0, 0,
         id+" user gap row dropped: no growth (P7)");
-      const rightMid = Object.keys(p.pkgGap).map(Number)
+      const rightMid = Object.keys(p.pkgOffsets).map(Number)
         .find(n => p.sidePins[1].includes(n));
       const suppPins = basePins();
       suppPins[rightMid - 1].gapSet = { rows: 0, mm: 0 };
@@ -2062,7 +2062,7 @@ await test("item C: per-side heights kill phantom bands; user gaps retired (Func
   const qfn = () => { const s = canonicalizeState(structuredClone(byPart("CH592F"))); s.orient = 1; return s; };
   expectNoGap(qfn(), 2, "QFN-28");
   // SOT built-in gaps still exact under the per-side stack
-  // (they are pkgGap rows derived from the definition, P7).
+  // (they are pkgOffsets rows derived from the definition, P7).
   for (const [id, mid, first] of [["SOT-23-3", 3, 1], ["SOT-89", 2, 1], ["SOT-223", 4, 1]]) {
     const p = pkgById(id);
     const st = canonicalizeState({ part: id, pkg: id, marking: [id],
@@ -3427,7 +3427,7 @@ await test("bundle: unified side model — one four-side assignment for every pa
     // any placement is checked: the declaration names each lead
     // exactly once; it names exactly pkg.pins leads; and every
     // skipped number is a slot the package itself holds open —
-    // pkgGap on the next declared pin must cover the run of
+    // pkgOffsets on the next declared pin must cover the run of
     // missing numbers in front of it, so a sidePins typo that
     // drops a number without holding its slot fails HERE, not
     // silently in a chart.
@@ -3442,8 +3442,8 @@ await test("bundle: unified side model — one four-side assignment for every pa
       for (let i = 0; i < declared.length; i++) {
         const prev = i === 0 ? 0 : declared[i - 1];
         const missing = declared[i] - prev - 1;
-        assert((p.pkgGap?.[declared[i]] || 0) >= missing,
-          `${p.id}: number(s) skipped before pin ${declared[i]} are held open by pkgGap`);
+        assert((p.pkgOffsets?.[declared[i]] || 0) >= missing,
+          `${p.id}: number(s) skipped before pin ${declared[i]} are held open by pkgOffsets`);
       }
     }
     checkTotal(canonicalizeState({ part: p.id, pkg: p.id,
@@ -5387,7 +5387,7 @@ await test("TO-220 chart body: black 9.0 + plate 6.0 = 15.0 at every orientation
     const base = byPart(name);
     assert(base, `${name}: in the library`);
     const pkg0 = pkgOf(canonicalizeState(structuredClone(base)));
-    const gapK = gapKFor(50, parseFloat(pkg0.pitch));
+    const unitK = unitKFor(50, parseFloat(pkg0.pitch));
     for (const step of [0, 1, 2, 3]) {
       const cs = canonicalizeState(Object.assign(structuredClone(base), { orient: step }));
       const o = orientOf(pkgOf(cs), cs);
@@ -5396,10 +5396,10 @@ await test("TO-220 chart body: black 9.0 + plate 6.0 = 15.0 at every orientation
       const body = rectBefore(svg, dims[0].index);
       const plates = [...svg.matchAll(EVENODD)].filter(m => m.index < dims[0].index);
       assert(plates.length >= 1, `${name} step ${step} (${o.deg}°): tab plate with hole drawn`);
-      const plateLong = +plates[plates.length - 1][3] / gapK;
+      const plateLong = +plates[plates.length - 1][3] / unitK;
       const tabAxisX = o.k % 2 === 0;
-      const blackLong = (tabAxisX ? body.w : body.h) / gapK;
-      const blackCross = (tabAxisX ? body.h : body.w) / gapK;
+      const blackLong = (tabAxisX ? body.w : body.h) / unitK;
+      const blackCross = (tabAxisX ? body.h : body.w) / unitK;
       const nearMm = (got, want, what) =>
         assert(Math.abs(got - want) < 0.06, `${name} step ${step} (${o.deg}°): ${what} ${got.toFixed(2)} mm, want ${want}`);
       nearMm(blackLong, 9.0, "black body length");

@@ -2,7 +2,8 @@
 // category columns, overflow wrap lines, shared-pad sub-rows with the lead
 // anchored on one sub-row, rich-text chips, badges, dimension inset, legend.
 import { pkgById, DEFAULT_SETS, fallbackSet, activePins, pin0DefOf, pin0DefinedFor, pinHasContent } from "./data.js";
-import { chartSides, chartBands, twoBandSides, physicalBands, solveSideSequences, rotateSides, turnBands, rotateSideKeys, orientOf, bodyDimsOf, pitchMmOf, lineHeightPt, gapKFor, ratioCapable, solveBlockMetrics, solvePinLines, solveBadgeReserve, solveBadgeAnchors, solveNumberSlot, solveNumberFs, fitBlockFont, fitCommentFont, pin1DotDiaMm, dipNotchRMm, PIN1_DOT_INSET, DIM_FS, DIM_PAD, DIM_ARROW, DIM_TEXT, dimTextW, DIM_INK_H, DIM_LABEL_GAP, footprintBox, solvePadMap, padPointIn, solveTabElement, tabReachOf, solveTabPlate, solveChartFrame, solveFooter, solveInkExtent, solveBandLayout, solveTextMetrics, solveSilkMetrics, solveSilkPlacement, solveBrandReserve, solveBrandPlacement, solveBodyBase, solveDiamondHalfH, diaCornersAt, diaPolyAt, solveTabBodyRect, solveBodyResize, footprintScaleOf, footprintLeadGrid, footprintTabSides, footprintTabSplit, pkgIsDip, sideLabelSlide, solveBottomRow, footprintHeaderCells, footprintHeaderDimsOf, footprintDipShoulder, footprintTabHole, footprintLeadRects, footprintPads, footprintBodyOf, footprintPin1Dot, footprintMarking, footprintDimsOf } from "./model.js";
+import { chartSides, chartBands, twoBandSides, physicalBands, solveSideSequences, rotateSides, turnBands, rotateSideKeys, orientOf, bodyDimsOf, pitchMmOf, lineHeightPt, unitKFor, ratioCapable, solveBlockMetrics, solvePinLines, solveBadgeReserve, solveBadgeAnchors, solveNumberSlot, solveNumberFs, fitBlockFont, fitCommentFont, pin1DotDiaMm, dipNotchRMm, PIN1_DOT_INSET, DIM_FS, DIM_PAD, DIM_ARROW, DIM_TEXT, dimTextW, DIM_INK_H, DIM_LABEL_GAP, footprintBox, solvePadMap, padPointIn, solveTabElement, tabReachOf, solveTabPlate, solveChartFrame, solveFooter, solveInkExtent, solveBandLayout, solveTextMetrics, solveSilkMetrics, solveSilkPlacement, solveBrandReserve, solveBrandPlacement, solveBodyBase, solveDiamondHalfH, diaCornersAt, diaPolyAt, solveTabBodyRect, solveBodyResize, footprintScaleOf, footprintLeadGrid, footprintTabSides, footprintTabSplit, pkgIsDip, sideLabelSlide, solveBottomRow, footprintHeaderCells, footprintHeaderDimsOf, footprintDipShoulder, footprintTabHole, footprintLeadRects, footprintPads, footprintBodyOf, footprintPin1Dot, footprintMarking, footprintDimsOf } from "./model.js";
+
 import { DEFAULT_SPACING, svgViewBoxSize } from "./format.js";
 import { themeByIndex, themeSetColor, mix } from "./themes.js";
 import { brandGroup, brandWidth } from "./brand.js";
@@ -829,7 +830,7 @@ export function renderSVG(state, opts = {}) {
   }
   // Keep Ratio (Layout toggle, Mingjie 2026-12-24): ON (the
   // default) draws the body at the package's TRUE L x W — the
-  // one mm scale k = row pitch / pitch mm (gapK below) that the
+  // one mm scale k = row pitch / pitch mm (unitK below) that the
   // footprint and the Image areas already use — for every part
   // the construction can be imposed on. OFF is the historic
   // stack-built body, byte-identical. The gate is the ONE
@@ -979,12 +980,12 @@ export function renderSVG(state, opts = {}) {
   // gap unification): each side is an independent vertical stack.
   // A pin's top on its side = the stack start + the heights of the
   // pins above it ON THAT SIDE ONLY + the cumulative gap offset
-  // before it (rows x pair pitch + mm x gapK, where gapK = pair
+  // before it (rows x pair pitch + mm x unitK, where unitK = pair
   // pitch / pitch in mm — the gap fine offset is a physical
   // millimetre value, converted at the part's own scale). A pin's
   // height is its OWN line count: (LINE_H + 16) + (lines - 1) x
   // LINE_H. The effective gap before a pin is the package built-in
-  // gap (pkgGap, e.g. SOT-23-3's middle pin) plus the user's
+  // gap (pkgOffsets, e.g. SOT-23-3's middle pin) plus the user's
   // pin.gap — same mechanism, no per-package behaviour. Header
   // columns and the QFN/QFP diamond's left/right sequences are
   // sides of this same model (chartSides/headerColumns in data.js,
@@ -1008,14 +1009,14 @@ export function renderSVG(state, opts = {}) {
   // pt per mm for gap fine offsets: the pair pitch spans exactly
   // one pitch (mm) of the part, for every package type (2-sided,
   // perimeter and header parts alike).
-  const gapK = gapKFor(CHIP_H, pitchMmOf(pkg));
+  const unitK = unitKFor(CHIP_H, pitchMmOf(pkg));
   // How far the tab DRAWING reaches past the body edge on its
   // side: a through-hole plate fills the strip the body gave up
   // (tabL at the chart's mm scale — the silhouette edge is the
   // unshrunk body edge); an SMD plate stands one stub (76, the
   // shown stubW) proud of the body. The crop and the ink
   // estimate below measure the silhouette, plate included.
-  const tabReach = tabReachOf(_tab, pkg, gapK);
+  const tabReach = tabReachOf(_tab, pkg, unitK);
   const sideTop = { L: [], R: [] }, sideLead = { L: [], R: [] };
   let gridTop = SP.top + titleFs * 0.72 + subtitleExtra + SP.titleGap - chipInset;
   let bodyBottom = gridTop;
@@ -1048,7 +1049,7 @@ export function renderSVG(state, opts = {}) {
       const ent = solvedSeq && i < solvedSeq.entries.length
         ? solvedSeq.entries[i] : null;
       if (ent) y = bodyTopAbs + ent.start;
-      else if (p) y += (pkg?.pkgGap?.[p.n] || 0) * (LINE_H + 16);
+      else if (p) y += (pkg?.pkgOffsets?.[p.n] || 0) * (LINE_H + 16);
       sideTop[side].push(y);
       sideLead[side].push(y + 8 + (p ? leadIdxOf(p) : 0) * LINE_H + LINE_H / 2);
       if (ent) y = bodyTopAbs + ent.end;
@@ -1063,7 +1064,7 @@ export function renderSVG(state, opts = {}) {
     // already inside the solved entries).
     const t = arr.trail;
     const trail = solvedSeq ? solvedSeq.trailUnits
-      : t ? (t.rows || 0) * (LINE_H + 16) + (t.mm || 0) * gapK : 0;
+      : t ? (t.rows || 0) * (LINE_H + 16) + (t.mm || 0) * unitK : 0;
     // A trailing term only ever EXTENDS its side's bottom: a
     // turned band's trailing term can be negative (the mirror
     // of a source leading start past the body edge — a first
@@ -1208,7 +1209,7 @@ export function renderSVG(state, opts = {}) {
     imgK, quadDiamond, flatOdd,
     bodyAxisLR: solvedPhys.bodyAxisLR,
     bodyAxisTB: solvedPhys.bodyAxisTB, bw: _bw, bl: _bl,
-    pkgTop, gapK });
+    pkgTop, unitK });
   let pkgW = _base.pkgW;
   let pkgX = _base.pkgX;
   if (flatOdd) {
@@ -1373,7 +1374,7 @@ export function renderSVG(state, opts = {}) {
   const applyTabBody = () => {
     const r = solveTabBodyRect({ pkgX, pkgW, pkgTop, pkgBot, bodyCxShift },
       { plate: tabPlateDraw, edge: tabEdge, flatOdd,
-        tabL: pkg.tabL, gapK });
+        tabL: pkg.tabL, unitK });
     pkgX = r.pkgX; pkgW = r.pkgW; pkgTop = r.pkgTop;
     pkgBot = r.pkgBot; bodyCxShift = r.bodyCxShift;
   };
@@ -1500,7 +1501,7 @@ export function renderSVG(state, opts = {}) {
   const tbBadgeDist = pkgX - tbBadge0;
   if (bands4) {
     const layoutBand = (band, isBottom = false) =>
-      solveBandLayout(band, { pkg, gapK, lineH: LINE_H, isBottom,
+      solveBandLayout(band, { pkg, unitK, lineH: LINE_H, isBottom,
         linesOf, chipW: CHIP_W, gap: GAP, pitch: PITCH(),
         fnDist: tbFnDist });
     tbLayout = { top: bands4.top.length ? layoutBand(bands4.top) : null,
@@ -2379,7 +2380,7 @@ export function renderSVG(state, opts = {}) {
   // true cutout (evenodd path, as in the footprint), q measured
   // from the plate's outer edge. SMD: a plain plate one stub
   // long (76, the shown stubW), tabW along the edge.
-  const tabPlate = solveTabPlate(pkg, _tab, { x: pkgX, w: pkgW, top: pkgTop, bot: pkgBot }, gapK);
+  const tabPlate = solveTabPlate(pkg, _tab, { x: pkgX, w: pkgW, top: pkgTop, bot: pkgBot }, unitK);
   if (tabPlateDraw) {
     const { w, h, r } = tabPlate,
           // tabPlastic (TO-220F): the plate is moulded over — it

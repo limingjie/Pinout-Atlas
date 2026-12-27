@@ -382,8 +382,8 @@ await test("bundle: pin gaps, legacy pin numbers dropped, precise image, link co
   assert(js.includes("pinNumVal") && !js.includes("pinNumInput") &&
     !js.includes("Duplicate pin number(s)") && !js.includes("dispOf"),
     "number cell is a static true-number value; custom input + duplicate flag removed");
-  assert(js.includes("gapCard") && !js.includes("gapHover") && js.includes("pinSideHdr")
-    && js.includes("pinGroups()") && js.includes("commitRowDrag"), "gap rows + grouped pins editor; hover Gap action removed (popup type instead)");
+  assert(js.includes("offsetCard") && !js.includes("gapHover") && js.includes("pinSideHdr")
+    && js.includes("pinGroups()") && js.includes("commitRowDrag"), "offset rows + grouped pins editor; hover Offset action removed (popup type instead)");
   assert(css.includes("height:24px;line-height:1;padding:0 8px;display:flex;align-items:center"),
     "side group headers: one fixed 24px flex box — Left/Right exactly the same height");
   assert(js.includes("imgScalePct") && !js.includes("alignImageToRows") &&
@@ -447,42 +447,42 @@ await test("bundle: gap is a type in the block popup (row 2, inserts on click)",
   const js = editorSource();
   const css = fs.readFileSync(new URL("../css/style.css", import.meta.url), "utf8");
   // two type rows (prototype block-popup-2row v3): row 1 content
-  // types, row 2 no-content types with Gap last; the hidden-gem
+  // types, row 2 no-content types with Offset last; the hidden-gem
   // Tab cycle follows the rows and only ever selects
   assert(js.includes('const ROW1 = ["badge", "function", "comment", "newline"]') &&
-    js.includes('const ROW2 = ["badgeSpacer", "spacer", "gap"]'),
-    "type rows: row 1 badge/function/comment/newline, row 2 badgeSpacer/spacer/gap");
+    js.includes('const ROW2 = ["badgeSpacer", "spacer", "offset"]'),
+    "type rows: row 1 badge/function/comment/newline, row 2 badgeSpacer/spacer/offset");
   assert(js.includes('"badge", "function", "comment", "newline", "badgeSpacer", "spacer"') &&
-    js.includes('if (nextPin) order.push("gap")'),
-    "Tab cycle follows the rows (gap last, only when a following pin exists)");
+    js.includes('if (nextPin) order.push("offset")'),
+    "Tab cycle follows the rows (offset last, only when a following pin exists)");
   assert(css.includes(".popTypeRow{display:grid") &&
     css.includes("grid-template-columns:34px 88px 88px 30px"),
     "both rows share one column grid (sample + 4px highlight each side)");
   // row 2 click inserts at once and closes; row 1 selects for Done
   assert(js.includes("if (ROW2.includes(t)) { commit(false); return; }"),
     "row 2 click commits immediately (insert + close)");
-  // gap target = following pin in the side group (existing model)
+  // offset target = following pin in the side group (existing model)
   assert(js.includes("grp.pins[grp.pins.indexOf(pin) + 1]"),
-    "gap lands on the following pin in its group");
-  // RE-PINNED (Function 7 P7): the popup gap writes the
+    "offset lands on the following pin in its group");
+  // RE-PINNED (Function 7 P7): the popup offset writes the
   // following pin's leading SEQUENCE OFFSET on a Custom part
-  // (writeSeqSpace); catalogue parts take no gap (Q9). Outside
-  // click still never commits a gap.
-  assert(js.includes('if (type === "gap") {') &&
-    js.includes("writeSeqSpace(nextPin.n, gapF.readRows(), gapF.readMm())") &&
-    js.includes('if (type === "gap") return false'),
-    "commit writes the following pin's leading sequence offset; outside click never commits a gap");
-  // settings row reuses the gap row's controls; sample is the
+  // (writeSeqSpace); catalogue parts take no offset (Q9). Outside
+  // click still never commits an offset.
+  assert(js.includes('if (type === "offset") {') &&
+    js.includes("writeSeqSpace(nextPin.n, offsetF.readRows(), offsetF.readMm())") &&
+    js.includes('if (type === "offset") return false'),
+    "commit writes the following pin's leading sequence offset; outside click never commits an offset");
+  // settings row reuses the offset row's controls; sample is the
   // dashed ↕ block at full function-block size (no row miniature)
-  assert(js.includes("popGapRow") && js.includes('gap:["↕","tGap"]') &&
+  assert(js.includes("popOffsetRow") && js.includes('offset:["↕","tOffset"]') &&
     !js.includes("gapMini"),
-    "popup gap settings row + dashed ↕ gap sample, miniature gone");
-  assert(css.includes(".popSample.tGap{width:80px;height:22px") &&
-    css.includes(".gapSeg{grid-template-columns:minmax(0,1fr) 22px minmax(0,1.2fr)"),
-    "gap sample 80x22 dashed block; popup + list share the one combined gap cluster (Design 2 supersedes the 44px loose fields)");
-  // one entry point: the hover Gap action is gone from source + CSS
+    "popup offset settings row + dashed ↕ offset sample, miniature gone");
+  assert(css.includes(".popSample.tOffset{width:80px;height:22px") &&
+    css.includes(".offsetSeg{grid-template-columns:minmax(0,1fr) 22px minmax(0,1.2fr)"),
+    "offset sample 80x22 dashed block; popup + list share the one combined offset cluster (Design 2 supersedes the 44px loose fields)");
+  // one entry point: the hover Offset action is gone from source + CSS
   assert(!js.includes("gapHover") && !css.includes(".gapHover"),
-    "hover Gap action removed from app.js and style.css");
+    "hover Offset action removed from app.js and style.css");
   // popup width lives in ONE rule (the base shell), fitted to the
   // 7-type row (measured in Playwright)
   assert(css.includes("z-index:50;width:330px") &&
@@ -700,11 +700,11 @@ await test("bundle: Image package type + built-in gaps surface in the editor", (
   // (B) REWRITTEN (Function 7 P7): the gap-totals model
   // (gapMM/effGap, gapSet overrides, per-pin suppression) is
   // DELETED. What surfaces in the editor now is the definition
-  // itself: the package's built-in gap rows are pkgGap (derived
+  // itself: the package's built-in offset rows are pkgOffsets (derived
   // from the sequence in data.js), and spacing edits are
   // sequence offset elements (P5's seqOffCard rows).
   const sot = pkgById("SOT-23-3");
-  assert.deepEqual(sot.pkgGap, { 2: 1, 3: 1 }, "built-in gap rows derived from the definition");
+  assert.deepEqual(sot.pkgOffsets, { 2: 1, 3: 1 }, "built-in gap rows derived from the definition");
   const gs = canonicalizeState({ part: "Q", pkg: "SOT-23-3",
     pins: [{ n: 1, rows: [[]] }, { n: 2, rows: [[]] },
            { n: 3, rows: [[]], gapSet: { rows: 0, pt: 0 } }], sets: [] });
@@ -1209,16 +1209,16 @@ await test("bundle: sequence offset row UI (+ sign, right-edge remove, Shift+Ent
   assert(js.includes('plus.textContent = "+"') &&
     js.includes("parts: [lbl, seg]") &&
     js.includes("seg.append(r.wrap, plus, m.wrap)") &&
-    js.includes("row.append(numCol, gapF.seg);"),
+    js.includes("row.append(numCol, offsetF.seg);"),
     "offset displays rows + mm as one combined cluster with a visible +");
   // (2) actions at the right edge: [x] only, in .rowTools
   // language — an offset is a definition element, not a
   // duplicable card.
-  assert(js.includes('tools.className = "rowTools gapTools"') &&
+  assert(js.includes('tools.className = "rowTools offsetTools"') &&
     js.includes("tools.append(rm)") &&
     !js.includes("Duplicate gap before pin") &&
-    css.includes(".gapCard .gapTools{margin-left:auto") &&
-    css.includes(".gapCard .gapTools button{width:28px;height:28px"),
+    css.includes(".offsetCard .offsetTools{margin-left:auto") &&
+    css.includes(".offsetCard .offsetTools button{width:28px;height:28px"),
     "offset actions [x] at right edge, pin-row action style; no duplicate");
   // (3) catalogue offset cards are READONLY (Q9): disabled
   // fields, no remove, inert grip.
@@ -1227,7 +1227,7 @@ await test("bundle: sequence offset row UI (+ sign, right-edge remove, Shift+Ent
     "catalogue offset cards render readonly");
   // (4) Shift+Enter appends an offset at the END of the pin's
   // side sequence (Custom parts) + info text.
-  assert(js.includes("function addGapBelow(pinN)") &&
+  assert(js.includes("function addOffsetBelow(pinN)") &&
     js.includes('e.key === "Enter" && e.shiftKey') &&
     js.includes("appends an offset at the end of the pin's side"),
     "Shift+Enter appends a sequence offset at the side's end, documented in Pins info");
@@ -1329,25 +1329,25 @@ await test("bundle: one number-field helper for every numeric input", () => {
     "stepFieldBy uses the bound get() as its fallback");
   assert(app.includes("stepNumText(input.value, parseFloat(input.step) || 1, dir,"),
     "stepFieldBy passes the fallback through");
-  // Gap commit reads go through the helper's commit parse too
+  // Offset commit reads go through the helper's commit parse too
   // (via the shared gap-field builder, bundle 2).
-  assert(app.includes("readMm: () => clampGapMM(m.ctl.read())") && app.includes("clampGapMM(v)"),
+  assert(app.includes("readMm: () => clampOffsetMM(m.ctl.read())") && app.includes("clampOffsetMM(v)"),
     "gap fields parse through the helper");
-  assert(!app.includes("clampGapMM(parseFloat("), "no raw parseFloat gap parse remains");
+  assert(!app.includes("clampOffsetMM(parseFloat("), "no raw parseFloat gap parse remains");
 });
 
 await test("bundle: gap fields built once — one shared builder for both sites", () => {
   const app = editorSource();
   // One builder, defined once; the three hand-built copies are gone.
-  assert.equal(app.split("function buildGapFields(").length - 1, 1,
-    "buildGapFields is defined exactly once");
+  assert.equal(app.split("function buildOffsetFields(").length - 1, 1,
+    "buildOffsetFields is defined exactly once");
   assert(!app.includes("mkGapNum") && !app.includes("const mkNum"),
     "the per-site gap field factories (mkGapNum / mkNum) are gone");
   // RE-PINNED (Function 7 P7): two sites call the shared builder
   // — the block popup's gap settings and the sequence offset
   // card (seqOffsetRowEl). The per-pin gap card and the trailing
   // card are deleted with the carriers. Still one builder.
-  assert.equal(app.split("const gapF = buildGapFields({").length - 1, 2,
+  assert.equal(app.split("const offsetF = buildOffsetFields({").length - 1, 2,
     "both sites call the shared builder (popup, sequence offset card)");
   // The popup calls it in manual mode and commits through the
   // builder's clamped read-backs; the two Pins-list cards use the
@@ -1356,23 +1356,23 @@ await test("bundle: gap fields built once — one shared builder for both sites"
   // writeSeqSpace, reading the builder's clamped read-backs
   // inline.
   assert(app.includes('events: "none",') &&
-    app.includes("writeSeqSpace(nextPin.n, gapF.readRows(), gapF.readMm())"),
+    app.includes("writeSeqSpace(nextPin.n, offsetF.readRows(), offsetF.readMm())"),
     "popup: events none + readRows/readMm commit");
   // RE-PINNED (Function 7 P7): one Pins-list card places the
   // number column + cluster — the sequence offset card.
-  assert.equal(app.split("row.append(numCol, gapF.seg);").length - 1, 1,
+  assert.equal(app.split("row.append(numCol, offsetF.seg);").length - 1, 1,
     "the sequence offset card places the number column + cluster");
-  assert.equal(app.split('numCol.className = "gapNumCol";').length - 1, 1,
+  assert.equal(app.split('numCol.className = "offsetNumCol";').length - 1, 1,
     "the sequence offset card builds the pin-number label column");
-  assert(app.includes("gapRow.append(...gapF.parts);"), "popup appends the builder's parts");
+  assert(app.includes("offsetRow.append(...offsetF.parts);"), "popup appends the builder's parts");
   // Conversion, clamping and warning live only in the builder.
-  assert.equal(app.split('className = "gapWarn"').length - 1, 1,
-    "the .gapWarn warning is constructed in exactly one place");
-  assert.equal(app.split("clampGapRows(v)").length - 1, 1,
+  assert.equal(app.split('className = "offsetWarn"').length - 1, 1,
+    "the .offsetWarn warning is constructed in exactly one place");
+  assert.equal(app.split("clampOffsetRows(v)").length - 1, 1,
     "the rows clamp (integer 0..99) is applied in exactly one place");
-  assert(app.includes("readRows: () => clampGapRows(r.ctl.read())") &&
-    app.includes('mk(fmtGapMM(mm || 0), mmLabel, "0.01",'),
-    "mm display (fmtGapMM, step 0.01) and the clamped reads live in the builder");
+  assert(app.includes("readRows: () => clampOffsetRows(r.ctl.read())") &&
+    app.includes('mk(fmtOffsetMM(mm || 0), mmLabel, "0.01",'),
+    "mm display (fmtOffsetMM, step 0.01) and the clamped reads live in the builder");
   assert(app.includes('warn.textContent = "mm beyond ±½ pitch — convert to rows"') &&
     app.includes("Math.abs(mm || 0) > pitchMmOf(pkgOf(state)) / 2"),
     "the half-pitch warning threshold + text live in the builder");
@@ -1381,8 +1381,8 @@ await test("bundle: gap fields built once — one shared builder for both sites"
     "gap fields are still wired through bindNumField");
   // Every site appends the shared warning identically.
   // RE-PINNED (Function 7 P7): two sites now.
-  assert.equal(app.split("if (gapF.warn) ").length - 1, 2,
-    "both sites append gapF.warn the same way");
+  assert.equal(app.split("if (offsetF.warn) ").length - 1, 2,
+    "both sites append offsetF.warn the same way");
 });
 
 await test("bundle: gap control — combined cluster, steppers on the unit, label in the number column", () => {
@@ -1390,10 +1390,10 @@ await test("bundle: gap control — combined cluster, steppers on the unit, labe
   const css = fs.readFileSync(new URL("../css/style.css", import.meta.url), "utf8");
   // ONE combined .segCtl cluster from the single builder:
   // [rows numCtl | "+" divider cell | mm numCtl].
-  assert(app.includes('seg.className = "segCtl gapSeg"') &&
+  assert(app.includes('seg.className = "segCtl offsetSeg"') &&
     app.includes("seg.append(r.wrap, plus, m.wrap)") &&
-    app.includes('plus.className = "gapPlus"'),
-    "buildGapFields assembles one .segCtl.gapSeg cluster with a + divider cell");
+    app.includes('plus.className = "offsetPlus"'),
+    "buildOffsetFields assembles one .segCtl.offsetSeg cluster with a + divider cell");
   // Each half is the STANDARD unit-wrapped numCtl (bindNumField's
   // unit option), so its steppers come from makeNumCtl — overlaid
   // on the unit cell, never a gap-specific docked arrangement
@@ -1402,30 +1402,30 @@ await test("bundle: gap control — combined cluster, steppers on the unit, labe
   assert(app.includes("bindNumField(inp, { events, unit,") &&
     app.includes('"rows");') && app.includes('"mm");'),
     "gap halves are unit-wrapped numCtls (rows / mm)");
-  assert(!css.includes(".gapSeg .arrows{left") && !css.includes("dock"),
+  assert(!css.includes(".offsetSeg .arrows{left") && !css.includes("dock"),
     "no docked-left stepper variant exists in the gap CSS");
   // The unit cell is widened to 34px so "rows" fits beneath the
   // steppers, and the steppers widen by the same amount — they
   // still cover the unit exactly (the standard overlay at gap
   // scale).
-  assert(css.includes(".gapSeg .numCtl .unit{width:34px}") &&
-    css.includes(".gapSeg .numCtl .arrows{width:34px}") &&
-    css.includes(".gapSeg .numCtl .arrows button{width:34px}"),
+  assert(css.includes(".offsetSeg .numCtl .unit{width:34px}") &&
+    css.includes(".offsetSeg .numCtl .arrows{width:34px}") &&
+    css.includes(".offsetSeg .numCtl .arrows button{width:34px}"),
     "gap unit cell 34px, steppers overlaid on it at the same 34px");
-  // The "Gap" label lives in the pin-number column at both list
-  // sites: a .gapNumCol box with .pinNum's metrics (43px column
+  // The "Offset" label lives in the pin-number column at both list
+  // sites: a .offsetNumCol box with .pinNum's metrics (43px column
   // = 34px pill + 8px padding + 1px divider).
-  assert(css.includes(".gapNumCol{flex:none;width:43px"),
+  assert(css.includes(".offsetNumCol{flex:none;width:43px"),
     "label column box = the pin-number column's 43px");
   assert(!css.includes("padding-left:44px"),
     "the old past-the-column label offset is gone");
   // The loose-field styling is gone with the loose fields.
-  assert(!css.includes(".gapCard input{") && !css.includes(".popGapRow input{"),
+  assert(!css.includes(".offsetCard input{") && !css.includes(".popOffsetRow input{"),
     "loose gap-field CSS removed (the fields live in numCtls now)");
   // Cluster scale per site: the standard 32px .segCtl in the
   // popup; 28px inside the 35px gap rows.
-  assert(css.includes(".gapCard .gapSeg{height:28px}") &&
-    css.includes(".gapCard .gapSeg .numCtl{height:26px}"),
+  assert(css.includes(".offsetCard .offsetSeg{height:28px}") &&
+    css.includes(".offsetCard .offsetSeg .numCtl{height:26px}"),
     "gap-row cluster runs at 28px; the popup keeps the standard 32px");
 });
 
@@ -2150,10 +2150,10 @@ await test("bundle: Pins rows vertical centring + gap cluster width (Mingjie 202
   // cell, the 22px + divider between) instead of flex:1
   // stretch, starting at the pin rows' function-block edge
   // (70px from the number column's divider). The popup sites
-  // keep the stretching base .gapSeg rule.
-  assert(css.includes(".gapCard .gapSeg{flex:0 1 auto;margin-left:70px;") &&
+  // keep the stretching base .offsetSeg rule.
+  assert(css.includes(".offsetCard .offsetSeg{flex:0 1 auto;margin-left:70px;") &&
     css.includes("grid-template-columns:minmax(0,76px) 22px minmax(0,100px)}") &&
-    css.includes(".gapSeg{grid-template-columns:minmax(0,1fr) 22px minmax(0,1.2fr);"),
+    css.includes(".offsetSeg{grid-template-columns:minmax(0,1fr) 22px minmax(0,1.2fr);"),
     "gap cluster: content width + block-edge left space in cards, stretch kept in popups");
 });
 
@@ -2424,7 +2424,7 @@ await test("bundle: text centring inside Pins-editor chips — controlled line-h
   // pin-number value (a 20px line box, flex-centred in its 22px cell).
   assert(css.includes("#pinBuilder .chipLabel{line-height:1}"),
     "chip labels: line-height:1 (em-box line box, flex-centred)");
-  assert(css.includes("#pinBuilder .gapCard .gapLbl{line-height:1}"),
+  assert(css.includes("#pinBuilder .offsetCard .offsetLbl{line-height:1}"),
     "gap label: line-height:1");
   assert(css.includes("#pinBuilder .pinNumVal{line-height:20px}"),
     "pin-number value: 20px line box, flex-centred in the 22px cell");
@@ -2435,11 +2435,11 @@ await test("bundle: text centring inside Pins-editor chips — controlled line-h
   // gap cluster's shared .numCtl inputs (gap-UI Design 2): that
   // construction stays intact and no rule — this fix included —
   // sets a line-height on them.
-  assert(css.includes(".gapCard .gapSeg .numCtl{height:26px}"),
+  assert(css.includes(".offsetCard .offsetSeg .numCtl{height:26px}"),
     "gap cluster: the gap bundle's numCtl construction intact");
   assert(!/\.numCtl input\{[^}]*line-height/.test(css),
     "gap number fields: no line-height set on numCtl inputs");
-  assert(!/#pinBuilder \.gapCard input\{[^}]*line-height/.test(css),
+  assert(!/#pinBuilder \.offsetCard input\{[^}]*line-height/.test(css),
     "gap number fields: no scoped line-height override");
 });
 
@@ -3975,16 +3975,16 @@ await test("B17: offset round-trip fidelity — the popup prefill and the rows c
   // {rows: 1, mm: 0} whenever the following pin's space was
   // ~zero, and writeSeqSpace writes pitch + rows*pitch + mm —
   // a no-edit commit moved the pin a full pitch (the Pico's
-  // 1.27 mm lead became 5.08). (2) clampGapRows clamped to
+  // 1.27 mm lead became 5.08). (2) clampOffsetRows clamped to
   // 0..99, so a negative trailing offset (decomposed to
   // negative rows) was rewritten to its mm remainder alone
   // when the rows field was touched (-20.08 -> +0.24).
   const pinsSrc = fs.readFileSync(new URL("../js/editor/pins.js", import.meta.url), "utf8");
-  assert(pinsSrc.includes("const gapInit = Math.abs(spaceMm) > 0.004\n      ? decomposeOffset(spaceMm) : { rows: 0, mm: 0 };"),
+  assert(pinsSrc.includes("const offsetInit = Math.abs(spaceMm) > 0.004\n      ? decomposeOffset(spaceMm) : { rows: 0, mm: 0 };"),
     "the popup prefills the pin's actual space, zero when it has none");
   assert(!pinsSrc.includes("decomposeOffset(spaceMm) : { rows: 1, mm: 0 }"),
     "the one-row prefill default is gone");
-  assert(pinsSrc.includes("const clampGapRows = v => Math.max(-99, Math.min(99, Math.round(v)));"),
+  assert(pinsSrc.includes("const clampOffsetRows = v => Math.max(-99, Math.min(99, Math.round(v)));"),
     "the rows clamp is signed: a negative decomposition survives its own commit");
   // The decomposition itself round-trips exactly at the
   // stored 2dp precision (the census result), including the

@@ -156,10 +156,10 @@ export function syncLayoutChart() {
   if ($("subtitleGapWrap")) syncCtl($("subtitleGapWrap"), { hidden: !hasSub });
   document.querySelectorAll("[data-lpos]").forEach(b =>
     syncCtl(b, { disabled: !(shown.legend || shown.spec) }));
-  const gapInp = document.querySelector('[data-sp="legendSpecGap"]');
-  if (gapInp) { syncCtl(gapInp, { disabled: !(shown.legend && shown.spec) });
-    gapInp.closest(".layCtl")?.querySelectorAll(".layStack button")
-      .forEach(b => syncCtl(b, { disabled: gapInp.disabled })); }
+  const offsetInp = document.querySelector('[data-sp="legendSpecGap"]');
+  if (offsetInp) { syncCtl(offsetInp, { disabled: !(shown.legend && shown.spec) });
+    offsetInp.closest(".layCtl")?.querySelectorAll(".layStack button")
+      .forEach(b => syncCtl(b, { disabled: offsetInp.disabled })); }
 }
 /* Narrow panel / small Package column: vertical "Pkg" instead of truncation. */
 if (typeof ResizeObserver !== "undefined") {

@@ -10,7 +10,7 @@ import { brandWidth } from "./brand.js";
 // list of pins in chart order (top -> bottom). There is no per-package
 // slot/null behaviour any more: an offset pin (SOT-23-3 pin 3 in the
 // middle row, SOT-223 tab, ...) is expressed as a built-in gap
-// (pkgGap = whole rows before that pin, in package data) and user gaps
+// (pkgOffsets = whole rows before that pin, in package data) and user gaps
 // (pin.gap {rows, mm}) add on top of it through the same cumulative
 // per-side offset in the renderer. Header columns use the same shape.
 export function headerColumns(h, pins) {
@@ -737,9 +737,9 @@ export function solveBrandPlacement({ leftTitle, contentX, contentW,
 // the caller's vertical pair axis), null otherwise.
 export function solveBodyBase(o) {
   const { W, isImg, imgOdd, imgBodyW, imgBodyL, imgK, quadDiamond,
-          flatOdd, bodyAxisLR, bodyAxisTB, pkgTop, gapK, bw, bl } = o;
+          flatOdd, bodyAxisLR, bodyAxisTB, pkgTop, unitK, bw, bl } = o;
   let pkgW = isImg ? (imgOdd ? imgBodyL : imgBodyW) * imgK
-    : quadDiamond ? Math.SQRT2 * gapK * Math.max(bw, bl)
+    : quadDiamond ? Math.SQRT2 * unitK * Math.max(bw, bl)
     : flatOdd ? bodyAxisLR : bodyAxisTB;
   const pkgX = W / 2 - pkgW / 2;
   const pkgBot = flatOdd ? pkgTop + bodyAxisTB
@@ -782,9 +782,9 @@ export function diaPolyAt(pkgW, bw, bl, cx, cy) {
 // black-body centre offset from the chart centre (the silk
 // text recentres on the BLACK body, not the silhouette).
 export function solveTabBodyRect(rect, o) {
-  const { plate, edge, flatOdd, tabL, gapK } = o;
+  const { plate, edge, flatOdd, tabL, unitK } = o;
   if (!plate) return rect;
-  const tabLenU = tabL * gapK;
+  const tabLenU = tabL * unitK;
   const out = { ...rect };
   if (!flatOdd) {
     const side = edge === "right" ? "R" : edge === "left" ? "L" : null;
@@ -1134,7 +1134,7 @@ export function solveInkExtent(o, imagePlacement) {
 // (band.total: the body axis it lies on); an unsolved band
 // keeps the accumulated length exactly.
 export function solveBandLayout(band, o) {
-  const { pkg, gapK, lineH, linesOf, chipW, gap, pitch, fnDist } = o;
+  const { pkg, unitK, lineH, linesOf, chipW, gap, pitch, fnDist } = o;
   const leadIdx = lines =>
     Math.max(0, lines.findIndex(l => l.badges.length));
   const solved = band.solvedEntries &&
@@ -1156,7 +1156,7 @@ export function solveBandLayout(band, o) {
       // heights; a package built-in gap still advances its pin
       // (the datum the old effGap read — user gap carriers are
       // deleted, P7).
-      a += (pkg?.pkgGap?.[p.n] || 0) * (lineH + 16);
+      a += (pkg?.pkgOffsets?.[p.n] || 0) * (lineH + 16);
       entries.push({ pin: p, top: a, lines,
         lead: a + 8 + leadIdx(lines) * lineH + lineH / 2 });
       a += (lineH + 16) + (lines.length - 1) * lineH;
@@ -1247,15 +1247,15 @@ function sequenceMatches(pkg, side, band) {
 // Pin 0 records its entry as the side's epEntry (index = its
 // position among the side's entries) and is not a band entry.
 function solveSequenceSide(pkg, side, seq, band, state, ctx) {
-  const { pitch, lineH, gapK } = ctx;
+  const { pitch, lineH, unitK } = ctx;
   const byN = new Map();
   for (const p of band || []) if (p) byN.set(p.n, p);
   const entries = [];
   let travel = 0, adv = 0, pending = 0, prevPin = false, epEntry = null;
   for (const el of seq) {
     if (el && typeof el === "object" && "offset" in el) {
-      travel += el.offset * gapK;
-      pending += el.offset * gapK;
+      travel += el.offset * unitK;
+      pending += el.offset * unitK;
       prevPin = false;
       continue;
     }
@@ -1265,7 +1265,7 @@ function solveSequenceSide(pkg, side, seq, band, state, ctx) {
     if (n === 0) {
       const pin = byN.get(0) || epPinOf(pkg, state) || { n: 0, rows: [] };
       epEntry = { index: entries.length,
-        entry: { pin, n: 0, gap: { rows: 0, mm: 0 }, gapUnits: pending,
+        entry: { pin, n: 0, gap: { rows: 0, mm: 0 }, offsetUnits: pending,
           height: 0, centreFromEdge: travel + adv,
           start: travel + adv, end: travel + adv } };
       pending = 0; prevPin = true;
@@ -1279,13 +1279,13 @@ function solveSequenceSide(pkg, side, seq, band, state, ctx) {
     // the package's built-in gap rows for the pin as its gap
     // datum (the turned-band trail reads it, as the old totals
     // did); the user's offsets live in the sequence itself.
-    const total = { rows: pkg?.pkgGap?.[n] || 0, mm: 0 };
+    const total = { rows: pkg?.pkgOffsets?.[n] || 0, mm: 0 };
     const rows = (el && typeof el === "object" && el.rows) ||
       (pin.rows?.length || 1);
     const h = pitch + (rows - 1) * lineH;
     const centreFromEdge = travel + adv + (h - pitch) / 2;
     entries.push({ pin, n, gap: total,
-      gapUnits: pending,
+      offsetUnits: pending,
       height: h, centreFromEdge, sequence: true,
       start: centreFromEdge - h / 2, end: centreFromEdge + h / 2 });
     adv += h - pitch;
@@ -1318,15 +1318,15 @@ function solveSequenceSide(pkg, side, seq, band, state, ctx) {
 // gap still shows as the entry's gap datum for the trail
 // reads, without moving the pin.
 function solveBandSide(pkg, side, band, state, ctx) {
-  const { pitch, gapK, heightOf } = ctx;
+  const { pitch, unitK, heightOf } = ctx;
   const entries = [];
   let cursor = 0, adv = 0;
   for (const pin of band || []) {
     const gap = pin && !pin.__ep
-      ? { rows: pkg?.pkgGap?.[pin.n] || 0, mm: 0 } : { rows: 0, mm: 0 };
+      ? { rows: pkg?.pkgOffsets?.[pin.n] || 0, mm: 0 } : { rows: 0, mm: 0 };
     const h = pin?.__ep ? 0 : heightOf(pin);
     const centreFromEdge = cursor + h / 2;
-    entries.push({ pin, n: pin?.n, gap, gapUnits: 0, height: h,
+    entries.push({ pin, n: pin?.n, gap, offsetUnits: 0, height: h,
       centreFromEdge, start: centreFromEdge - h / 2,
       end: centreFromEdge + h / 2 });
     cursor = centreFromEdge + h / 2;
@@ -1339,12 +1339,12 @@ export function solveSideSequences(pkg, bands, state) {
   if (!bands) return null;
   const chipH = Math.max(36, Math.min(80, state?.style?.chipH || 50));
   const pitch = pairPitchPt(chipH), lineH = lineHeightPt(chipH);
-  const gapK = gapKFor(chipH, pitchMmOf(pkg));
+  const unitK = unitKFor(chipH, pitchMmOf(pkg));
   const dims = pkg?.img ? bodyDimsOf(pkg) : null;
   const isLR = s => s === "left" || s === "right";
   const heightOf = p => !p ? pitch
     : pitch + (((p.rows && p.rows.length) || 1) - 1) * lineH;
-  const ctx = { pitch, lineH, gapK, heightOf };
+  const ctx = { pitch, lineH, unitK, heightOf };
   const raw = {};
   for (const side of SIDE_KEYS) {
     const band = bands[side] || [];
@@ -1363,10 +1363,10 @@ export function solveSideSequences(pkg, bands, state) {
   // the only place a pair quantity enters, and it sizes the
   // shared body only, never a side's own positions.
   const pairAxis = (a, b, measure) => measure != null
-    ? measure * gapK + (pkg?.img ? 0 : Math.max(raw[a].adv, raw[b].adv))
+    ? measure * unitK + (pkg?.img ? 0 : Math.max(raw[a].adv, raw[b].adv))
     : Math.max(raw[a].filledLen, raw[b].filledLen);
   const bodyDims = bodyDimsOf(pkg);
-  const solved = { dims, gapK, pitch, lineH,
+  const solved = { dims, unitK, pitch, lineH,
     bodyAxisLR: pairAxis("left", "right", bodyDims ? bodyDims[1] : null),
     bodyAxisTB: pairAxis("top", "bottom", bodyDims ? bodyDims[0] : null) };
   for (const side of SIDE_KEYS) {
@@ -1384,7 +1384,7 @@ export function solveSideSequences(pkg, bands, state) {
     solved[side] = { side, entries, epEntry,
       extent: r.filledLen, filledLen: r.filledLen, adv: r.adv,
       bodyAxis, trail: r.trail, trailUnits: r.trailUnits,
-      axis: dims ? (isLR(side) ? dims[1] : dims[0]) * gapK : null,
+      axis: dims ? (isLR(side) ? dims[1] : dims[0]) * unitK : null,
       sequence: r.sequence };
   }
   return solved;
@@ -1401,7 +1401,7 @@ export function attachSolvedBands(pkg, bands, state) {
     const band = bands[side];
     if (!band) continue;
     band.solvedEntries = solved[side].entries;
-    band.gapK = solved.gapK;
+    band.unitK = solved.unitK;
     band.pitch = solved.pitch;
     if (band.length) {
       band.total = solved[side].bodyAxis;
@@ -1417,7 +1417,7 @@ export function attachSolvedBands(pkg, bands, state) {
 // backward; a backward side's entries are MIRRORED in the
 // side's frame (start' = frame - end, centre' = -centre) and
 // its pins are the SAME objects in reverse order — no clones,
-// no gap re-attachment (reverseGapSeq is deleted). A filled
+// no gap re-attachment (reverseOffsetSeq is deleted). A filled
 // sequence reversed whole is the same sequence read from the
 // other end; the reversed band's trailing term is the source
 // side's leading space (its first entry's start). Every band
@@ -1468,18 +1468,18 @@ export function turnSolvedBands(pkg, solved, k, state, opts = {}) {
         // term); for a sequence source it is the same space
         // read off the mirrored geometry, in mm.
         const prevEnd = j ? frame - srcE[srcE.length - j].start : 0;
-        const gapUnits = start - prevEnd;
+        const offsetUnits = start - prevEnd;
         const follow = srcE[srcE.length - j] || null;
-        return { ...e, start, end, centre: -e.centre, gapUnits,
+        return { ...e, start, end, centre: -e.centre, offsetUnits,
           gap: follow
             ? (seq.sequence
-              ? { rows: 0, mm: gapUnits / solved.gapK }
+              ? { rows: 0, mm: offsetUnits / solved.unitK }
               : follow.gap)
             : (seq.trail || { rows: 0, mm: 0 }) };
       });
       band = [...band].reverse();
       // The turned band's trailing term is the SOURCE first
-      // entry's GAP TOTAL (the old reverseGapSeq trail =
+      // entry's GAP TOTAL (the old reverseOffsetSeq trail =
       // totals[0]) — a gap datum, not block space. A sequence
       // entry's gap is {0,0} (its leading offset is geometry,
       // inside the frame), so sequence bands trail 0 and the
@@ -1488,7 +1488,7 @@ export function turnSolvedBands(pkg, solved, k, state, opts = {}) {
       // carries the source's trailing term as its space.
       trailUnits = srcE.length
         ? (srcE[0].gap.rows || 0) * solved.pitch +
-          (srcE[0].gap.mm || 0) * solved.gapK
+          (srcE[0].gap.mm || 0) * solved.unitK
         : 0;
       trail = srcE[0]?.gap || { rows: 0, mm: 0 };
     }
@@ -1505,7 +1505,7 @@ export function turnSolvedBands(pkg, solved, k, state, opts = {}) {
       band = [...band.slice(0, idx), epE.pin, ...band.slice(idx)];
     }
     band.solvedEntries = entries;
-    band.gapK = solved.gapK;
+    band.unitK = solved.unitK;
     band.pitch = solved.pitch;
     if (band.length) {
       band.total = total;
@@ -2118,18 +2118,18 @@ export function solveTabElement(pkg, orientK) {
 // up (tabL at the chart's mm scale — the silhouette edge is
 // the unshrunk body edge); an SMD plate stands one stub (76,
 // the shown stubW) proud of the body.
-export const tabReachOf = (tab, pkg, gapK) =>
-  tab.plate ? pkg.tabL * gapK : tab.smd ? 76 : 0;
+export const tabReachOf = (tab, pkg, unitK) =>
+  tab.plate ? pkg.tabL * unitK : tab.smd ? 76 : 0;
 // Chart tab-plate geometry against the solved body rect
 // { x, w, top, bot }: through-hole plate rect + hole centre,
 // or the SMD plate rect. LR form is chart-absolute; the TB
 // form is the band-frame geometry (the caller wraps it in
 // translate(pkgX, edgeY) rotate(-90)).
-export function solveTabPlate(pkg, tab, body, gapK) {
+export function solveTabPlate(pkg, tab, body, unitK) {
   if (tab.plate) {
-    const w = pkg.tabL * gapK, h = pkg.tabW * gapK,
-          r = pkg.tabHole ? pkg.tabHole * gapK / 2 : 0,
-          q = (pkg.tabHoleQ != null ? pkg.tabHoleQ : pkg.tabL / 2) * gapK;
+    const w = pkg.tabL * unitK, h = pkg.tabW * unitK,
+          r = pkg.tabHole ? pkg.tabHole * unitK / 2 : 0,
+          q = (pkg.tabHoleQ != null ? pkg.tabHoleQ : pkg.tabL / 2) * unitK;
     if (tab.edge === "left" || tab.edge === "right") {
       const plateX = tab.edge === "left" ? body.x - w : body.x + body.w;
       return { kind: "lr", w, h, r, plateX,
@@ -2143,7 +2143,7 @@ export function solveTabPlate(pkg, tab, body, gapK) {
              y0: body.w / 2 - h / 2, cy: body.w / 2 };
   }
   if (tab.smd) {
-    const t = pkg.tabW * gapK, L = 76;
+    const t = pkg.tabW * unitK, L = 76;
     if (tab.edge === "left" || tab.edge === "right")
       return { kind: "smd-lr", t, L,
                x: tab.edge === "left" ? body.x - L : body.x + body.w,
@@ -2203,22 +2203,22 @@ export function turnBands(pkg, bands, k, state, opts = {}) {
 // the segment's leading space comes back as its trailing term.
 // Segment entries carry band-frame centres (start + height/2):
 // the two-band consumers read starts, never centres. No clones,
-// no gap re-attachment (A2; reverseGapSeq/gapClone are deleted).
-export function reverseBandSegment(pkg, band, trailIn, gapK) {
+// no gap re-attachment (A2; reverseOffsetSeq/gapClone are deleted).
+export function reverseBandSegment(pkg, band, trailIn, unitK) {
   if (!band.length) return { list: band, trail: undefined, trailUnits: 0 };
   const entries = band.solvedEntries &&
     band.solvedEntries.length === band.length ? band.solvedEntries : null;
-  const k = gapK || band.gapK || 1;
+  const k = unitK || band.unitK || 1;
   // The segment's trailing term is its first entry's GAP TOTAL
-  // (the old reverseGapSeq trail = totals[0]): a gap datum, not
+  // (the old reverseOffsetSeq trail = totals[0]): a gap datum, not
   // the entry's block space — a sequence entry's gap is {0,0}
   // (its leading space is geometry, inside the segment frame),
   // so a sequence segment trails 0 exactly as the old totals
   // did. trailUnits is that total in chart units.
-  const leadGap = entries && entries.length
+  const leadOffset = entries && entries.length
     ? entries[0].gap : { rows: 0, mm: 0 };
-  const leadUnits = (leadGap.rows || 0) * (band.pitch || 0) +
-    (leadGap.mm || 0) * k;
+  const leadOffsetUnits = (leadOffset.rows || 0) * (band.pitch || 0) +
+    (leadOffset.mm || 0) * k;
   const frame = band.total !== undefined ? band.total
     : entries && entries.length ? entries[entries.length - 1].end : 0;
   const list = revList(band);
@@ -2228,10 +2228,10 @@ export function reverseBandSegment(pkg, band, trailIn, gapK) {
       return { ...e, start, end, centre: start + (end - start) / 2 };
     });
     list.total = frame;
-    list.gapK = band.gapK;
+    list.unitK = band.unitK;
     list.pitch = band.pitch;
   }
-  return { list, trail: leadGap, trailUnits: leadUnits };
+  return { list, trail: leadOffset, trailUnits: leadOffsetUnits };
 }
 // Concatenate two solved bands (the diamond two-band fan-in):
 // the second segment's entries shift by the first segment's
@@ -2247,7 +2247,7 @@ function concatSolvedBands(a, b) {
       centre: e.centre !== undefined ? e.centre + off : e.centre }))];
     list.total = off + (b.total !== undefined ? b.total
       : eb.length ? eb[eb.length - 1].end : 0);
-    list.gapK = a.gapK || b.gapK;
+    list.unitK = a.unitK || b.unitK;
   }
   return list;
 }
@@ -2257,7 +2257,7 @@ export function twoBandSides(pkg, numbered, state) {
     const P = turnBands(pkg, physicalBands(pkg, numbered), o.k, state);
     let left = P.left, right = P.right;
     if (P.top.length) {
-      const seg = reverseBandSegment(pkg, P.top, P.top.trail, P.top.gapK);
+      const seg = reverseBandSegment(pkg, P.top, P.top.trail, P.top.unitK);
       left = concatSolvedBands(seg.list, P.left);
       if (P.left.trail !== undefined) {
         left.trail = P.left.trail;
@@ -2266,7 +2266,7 @@ export function twoBandSides(pkg, numbered, state) {
     }
     if (P.bottom.length) {
       const seg = reverseBandSegment(pkg, P.bottom, P.bottom.trail,
-                                     P.bottom.gapK);
+                                     P.bottom.unitK);
       right = concatSolvedBands(P.right, seg.list);
       right.trail = seg.trail;
       right.trailUnits = seg.trailUnits;
@@ -2408,7 +2408,7 @@ export function chartBands(pkg, numbered, state) {
 // (P7: gapMM / effGap and the per-pin gap carriers they read —
 // pin.gap / gapSet / gapList, state.gapEnd — are DELETED. Gaps
 // are sequence offset elements: the package's built-in rows are
-// derived from the definition (pkgGap in data.js) and a user's
+// derived from the definition (pkgOffsets in data.js) and a user's
 // offsets are elements of a Custom part's pkgCustom.sides,
 // edited as sequence elements in the Pins editor.)
 // Numeric pitch (mm) of an effective package object: pkgOf always
@@ -2443,11 +2443,11 @@ export const pitchMmOf = pkg => {
 // Row-pitch scale (duplication-audit #4): the ONE definition of the
 // gap scale every layer shares. A pin-pair row is lineHeightPt tall
 // (block height + 14, floored at 68 so rows never overlap tall
-// blocks); the pair pitch adds 16. gapKFor converts gap millimetres
+// blocks); the pair pitch adds 16. unitKFor converts gap millimetres
 // to chart points at a part's pitch: pair pitch (pt) / pitch (mm).
-// The renderer (render.js LINE_H + gapK), the load-time legacy
+// The renderer (render.js LINE_H + unitK), the load-time legacy
 // pt -> mm conversion (format.js) and the editor's gap clamp
-// (app.js gapKOf) all call these — never restate the arithmetic.
+// (app.js unitKOf) all call these — never restate the arithmetic.
 export const lineHeightPt = chipH => Math.max(68, chipH + 14);
 export const pairPitchPt = chipH => lineHeightPt(chipH) + 16;
-export const gapKFor = (chipH, pitchMm) => pairPitchPt(chipH) / pitchMm;
+export const unitKFor = (chipH, pitchMm) => pairPitchPt(chipH) / pitchMm;

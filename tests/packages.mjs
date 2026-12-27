@@ -270,8 +270,8 @@ await test("packages have sane metadata", () => {
   assert.equal(to220.tabHole, 3.7); assert.equal(to220.tabHoleQ, 2.79);
   assert.equal(to220.tabSide, "right",
     "TO-220-3: the tab's physical edge, part frame (tab-as-drawing)");
-  assert.equal(to220.pkgGap, undefined,
-    "TO-220-3: no pkgGap (the SOT-23-3 inheritance broke true pin spacing)");
+  assert.equal(to220.pkgOffsets, undefined,
+    "TO-220-3: no pkgOffsets (the SOT-23-3 inheritance broke true pin spacing)");
   // TO-220-3 geometry: 3 leads at 2.54 pitch span 5.08 mm of pin
   // centres inside the 10.2 mm row axis; span − body axis = the
   // 13.8 mm lead protrusion, drawn whole on the lead side.
@@ -290,7 +290,7 @@ await test("packages have sane metadata", () => {
   assert.deepEqual(to92.leadPos, [[0, 1, 2], []]);
   assert.equal(to92.body, "5.2 × 4.5 mm"); assert.equal(to92.span, "19.3 mm");
   assert.equal(to92.pitch, "1.27 mm"); assert.equal(to92.lead, "0.4 mm");
-  assert.equal(to92.pkgGap, undefined, "TO-92-3: no pkgGap");
+  assert.equal(to92.pkgOffsets, undefined, "TO-92-3: no pkgOffsets");
   assert(Math.abs(parseFloat(to92.span) - parseFloat(to92.body) - 14.1) < 0.001,
     "TO-92-3 span = body + one-sided lead protrusion");
   // Phase (a1) TO expansion (Mingjie 2026-12-25: common variants
@@ -306,8 +306,8 @@ await test("packages have sane metadata", () => {
      "TO-262-3", "TO-92-3"], "TO family membership (a1): 17 entries");
   const to220_2 = pkgById("TO-220-2");
   assert.deepEqual(to220_2.sidePins, [[1, 2], []], "TO-220-2: leads at the outer slots");
-  assert.deepEqual(to220_2.leadPos, [[0, 2], [1]]); assert.deepEqual(to220_2.pkgGap, { 2: 1 },
-    "TO-220-2: pkgGap holds the centre slot open");
+  assert.deepEqual(to220_2.leadPos, [[0, 2], [1]]); assert.deepEqual(to220_2.pkgOffsets, { 2: 1 },
+    "TO-220-2: pkgOffsets holds the centre slot open");
   assert.equal(to220_2.tabHole, 3.7); assert.equal(to220_2.aliases[0], "TO-220AC");
   const to220_5 = pkgById("TO-220-5");
   assert.equal(to220_5.pins, 5); assert.deepEqual(to220_5.sidePins, [[1, 2, 3, 4, 5], []],
@@ -327,7 +327,7 @@ await test("packages have sane metadata", () => {
     "TO-220F-3: hole centre 3.3 from the tab edge (lettered 3.40/3.20; the audit's 7.0 was the support-hole reference dim)");
   const to220f2 = pkgById("TO-220F-2");
   assert.equal(to220f2.tabPlastic, true); assert.equal(to220f2.pins, 2);
-  assert.deepEqual(to220f2.pkgGap, { 2: 1 }, "TO-220F-2 mirrors TO-220-2 on the F moulding");
+  assert.deepEqual(to220f2.pkgOffsets, { 2: 1 }, "TO-220F-2 mirrors TO-220-2 on the F moulding");
   // DPAK: audited body 6.1 × 6.5 (Vishay 95016 / onsemi 369C /
   // Infineon PG-TO252-3) — the draft's 8.3 length was the
   // tab-tip-to-body-front silhouette (Mingjie's catch).
@@ -337,7 +337,7 @@ await test("packages have sane metadata", () => {
   assert.equal(to252.tabL, undefined, "TO-252-3: SMD plate — tabW only, no tabL");
   const to252c = pkgById("TO-252-3C");
   assert.deepEqual(to252c.sidePins, [[1, 3], []], "TO-252-3C: cropped centre lead — sparse [1,3]");
-  assert.deepEqual(to252c.pkgGap, { 3: 1 }, "TO-252-3C: pkgGap holds pin 2's slot");
+  assert.deepEqual(to252c.pkgOffsets, { 3: 1 }, "TO-252-3C: pkgOffsets holds pin 2's slot");
   assert.equal(to252c.pins, 2);
   assert.deepEqual(to252c.aliases, ["DPAK"], "TO-252-3C: DPAK alias (Mingjie 2026-12-25)");
   const to252_5 = pkgById("TO-252-5");
@@ -351,7 +351,7 @@ await test("packages have sane metadata", () => {
   assert.equal(to263.body, "9.1 × 10.2 mm"); assert.equal(to263.span, "15.3 mm");
   assert.equal(to263.tabW, 8.4); assert.equal(to263.aliases[0], "D2PAK");
   const to263c = pkgById("TO-263-3C");
-  assert.deepEqual(to263c.sidePins, [[1, 3], []]); assert.deepEqual(to263c.pkgGap, { 3: 1 });
+  assert.deepEqual(to263c.sidePins, [[1, 3], []]); assert.deepEqual(to263c.pkgOffsets, { 3: 1 });
   assert.equal(to263c.aliases[0], "D2PAK 2L", "TO-263-3C: the industry name (Vishay 96683)");
   assert.ok(to263c.aliases.includes("D2PAK"), "TO-263-3C: DPAK-family alias D2PAK also carried (Mingjie 2026-12-25)");
   const to263_5 = pkgById("TO-263-5");

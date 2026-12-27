@@ -139,7 +139,7 @@ export const epPinOf = (pkg, state) => {
 // sequences under "sidesABCD" — the one adaptation shim (audit
 // A30), applied here and nowhere else. Everything the retired
 // table used to carry beyond the file is DERIVED from the
-// sequences in the shim (see derivePkgGap / deriveFrame below);
+// sequences in the shim (see derivePkgOffsets / deriveFrame below);
 // the derivations reproduce the table's values exactly for all
 // 107 packages (verified at P7 against the table before its
 // deletion, work/check-derive.mjs in the run records).
@@ -159,7 +159,7 @@ const seqPinsOf = seq => (seq || [])
 // pitch multiple carries rows = offset/pitch − 1; a side's sole
 // pin carries round(offset/pitch − 0.5) when positive (the old
 // stack's centred lone-pin gap). Absent when no pin qualifies.
-const derivePkgGap = (sides, pitch) => {
+const derivePkgOffsets = (sides, pitch) => {
   const pg = {};
   for (const k of ["A", "B", "C", "D"]) {
     const seq = sides?.[k] || [];
@@ -187,8 +187,8 @@ const derivePkgGap = (sides, pitch) => {
 // set the retired table used to mark. leadPos slots are pitch-
 // grid indices from each side's solved centres, centred over the
 // widest span; a tab side's slot is [1] (the table's convention).
-const deriveFrame = (filePkg, sides, pitch, pkgGap) => {
-  if (!filePkg.tabSide && !pkgGap && filePkg.type !== "TO") return null;
+const deriveFrame = (filePkg, sides, pitch, pkgOffsets) => {
+  if (!filePkg.tabSide && !pkgOffsets && filePkg.type !== "TO") return null;
   const centresOf = seq => {
     const out = []; let travel = 0, prevPin = false;
     for (const el of seq || []) {
@@ -218,9 +218,9 @@ const adaptPackage = (filePkg, indexEntry) => {
   const { sides, ...rest } = filePkg;
   const derived = (sides?.B?.length || sides?.D?.length) ? 4 : 2;
   const pitch = pkgNumOf(filePkg.pitch);
-  const pkgGap = pitch > 0 ? derivePkgGap(sides, pitch) : undefined;
-  const frame = pitch > 0 ? deriveFrame(filePkg, sides, pitch, pkgGap) : null;
-  return { ...rest, ...(pkgGap ? { pkgGap } : {}), ...(frame || {}),
+  const pkgOffsets = pitch > 0 ? derivePkgOffsets(sides, pitch) : undefined;
+  const frame = pitch > 0 ? deriveFrame(filePkg, sides, pitch, pkgOffsets) : null;
+  return { ...rest, ...(pkgOffsets ? { pkgOffsets } : {}), ...(frame || {}),
     sides: indexEntry?.sides ?? derived, sidesABCD: sides,
     ...(rest.tabSide ? { tabSide: TAB_SIDE_BACK[rest.tabSide] || rest.tabSide } : {}) };
 };
