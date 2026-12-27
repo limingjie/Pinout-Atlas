@@ -198,6 +198,17 @@ await test("library states identical to the pre-rollout states (format rollout f
   // fix verification holdout and LM358 stays embedded as always,
   // so their entries are untouched. Every other entry is
   // untouched.
+  // Regenerated again, deliberately, for the Blue-Pill body
+  // dimension fix (Mingjie 2026-12-27, Option A): only the
+  // Blue-Pill entry was re-hashed from its new state — the
+  // body length now reads the full physical extent 57.704 mm
+  // (53 + 0.670 USB + 4.034 SWD), the side A/C head and tail
+  // offsets shifted by exactly those overhangs so every pin
+  // centre is unchanged, the image scaleY/offsetY re-derived
+  // (1.10575 -> 1.01561, -0.034234 -> -0.002295) so the photo
+  // registration is preserved, and the notes now state both
+  // the PCB size (23 x 53 mm) and the overall size
+  // (23 x 57.704 mm). Every other entry is untouched.
   const hashes = JSON.parse(fs.readFileSync(
     new URL("./fixtures/pre-rollout-state-hashes.json", import.meta.url), "utf8"));
   const stable = v => JSON.stringify(v, (k, val) =>

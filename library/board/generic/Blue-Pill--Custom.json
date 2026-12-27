@@ -4,7 +4,7 @@
   "meta": {
     "source": "https://commons.wikimedia.org/wiki/File:Blue_Pill.jpg",
     "license": "CC BY-SA 4.0 (photo)",
-    "notes": "Community-standard board (no single manufacturer). Header order per STM32-base, cross-checked pin-by-pin against ST DS5319 Rev 20 (STM32F103C8) — no disagreements. Board 23 × 53 mm (STM32-base); header row spacing is not published. The USB-end ground pin at the top of the right side is fitted as 5V on some board models. SWD header at the bottom end (3.3V, SWDIO, SWCLK, GND) is not charted. Board image: photograph by Avandalen (CC BY-SA 4.0, via Wikimedia Commons), perspective-corrected and framed to the full board — the USB connector (about 0.7 mm past the end) and the SWD header pins (about 4.0 mm past the end) are kept whole (reframed 2026-12-25 at Mingjie's direction — the first framing clipped them at the frame edge); header holes at the centres recorded for this part. The source photo is low in resolution (874 px across the board), so the image is soft at chart size.",
+    "notes": "Community-standard board (no single manufacturer). Header order per STM32-base, cross-checked pin-by-pin against ST DS5319 Rev 20 (STM32F103C8) — no disagreements. Board 23 × 57.704 mm overall (PCB 23 × 53 mm, STM32-base; the overall length includes the USB connector and the SWD header pins past the PCB ends); header row spacing is not published. The USB-end ground pin at the top of the right side is fitted as 5V on some board models. SWD header at the bottom end (3.3V, SWDIO, SWCLK, GND) is not charted. Board image: photograph by Avandalen (CC BY-SA 4.0, via Wikimedia Commons), perspective-corrected and framed to the full board — the USB connector (about 0.7 mm past the end) and the SWD header pins (about 4.0 mm past the end) are kept whole (reframed 2026-12-25 at Mingjie's direction — the first framing clipped them at the frame edge); header holes at the centres recorded for this part. The source photo is low in resolution (874 px across the board), so the image is soft at chart size.",
     "family": "blue-pill",
     "layer": "Community",
     "vendor": "generic"
@@ -16,7 +16,7 @@
     "pins": 40,
     "body": {
       "w": 23,
-      "l": 53
+      "l": 57.704
     },
     "span": 23,
     "pitch": 2.54,
@@ -26,7 +26,7 @@
     "sides": {
       "A": [
         {
-          "offset": 2.24
+          "offset": 2.91
         },
         1,
         2,
@@ -49,13 +49,13 @@
         19,
         20,
         {
-          "offset": 2.5
+          "offset": 6.534
         }
       ],
       "B": [],
       "C": [
         {
-          "offset": 2.36
+          "offset": 3.03
         },
         21,
         22,
@@ -78,7 +78,7 @@
         39,
         40,
         {
-          "offset": 2.38
+          "offset": 6.414
         }
       ],
       "D": []
@@ -1053,8 +1053,8 @@
     "src": "library/board/generic/Blue-Pill--Custom.webp",
     "name": "Blue Pill.webp",
     "fit": "custom",
-    "scaleY": 1.10575,
-    "offsetY": -0.034234,
+    "scaleY": 1.01561,
+    "offsetY": -0.002295,
     "iw": 434,
     "ih": 1106,
     "marking": "hidden"
