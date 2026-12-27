@@ -61,7 +61,7 @@
   },
   "spec": [
     "USB 3.0 Micro-B receptacle, mating face.",
-    "10 contacts + shell (pin 11) in one band:",
+    "10 contacts + shell (pin 0) in one band:",
     "SuperSpeed section (6-10) at the left as drawn,",
     "USB 2.0 section (1-5) at the right,",
     "with a gap between sections.",

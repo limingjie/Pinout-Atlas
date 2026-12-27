@@ -2655,7 +2655,7 @@
     "page": "part/USB-Micro-B-Receptacle-USB-2-0/",
     "spec": [
       "USB 2.0 Micro-B receptacle, mating face.",
-      "5 contacts + shell (pin 6),",
+      "5 contacts + shell (pin 0),",
       "numbered right to left as drawn (5 at the left);",
       "pin 4 is the ID pin.",
       "Drawing: Matthew Wynn, CC BY-SA 4.0, via Wikimedia Commons."
@@ -2672,7 +2672,7 @@
     "page": "part/USB-Micro-B-Receptacle-USB-3-0/",
     "spec": [
       "USB 3.0 Micro-B receptacle, mating face.",
-      "10 contacts + shell (pin 11) in one band:",
+      "10 contacts + shell (pin 0) in one band:",
       "SuperSpeed section (6-10) at the left as drawn,",
       "USB 2.0 section (1-5) at the right,",
       "with a gap between sections.",
@@ -2690,7 +2690,7 @@
     "page": "part/USB-Mini-B-Receptacle-USB-2-0/",
     "spec": [
       "USB 2.0 Mini-B receptacle, mating face.",
-      "5 contacts + shell (pin 6); pin 4 is the ID pin.",
+      "5 contacts + shell (pin 0); pin 4 is the ID pin.",
       "Drawing: Matthew Wynn, CC BY-SA 4.0, via Wikimedia Commons."
     ]
   },
@@ -2705,7 +2705,7 @@
     "page": "part/USB-Type-A-Receptacle-USB-2-0/",
     "spec": [
       "USB 2.0 Type-A receptacle, mating face.",
-      "4 contacts + shell (pin 5).",
+      "4 contacts + shell (pin 0).",
       "Drawing: Matthew Wynn, CC BY-SA 4.0, via Wikimedia Commons."
     ]
   },
@@ -2720,7 +2720,7 @@
     "page": "part/USB-Type-A-Receptacle-USB-3-0/",
     "spec": [
       "USB 3.0 Type-A receptacle, mating face.",
-      "9 contacts + shell (pin 10): USB 2.0 row (1-4) below,",
+      "9 contacts + shell (pin 0): USB 2.0 row (1-4) below,",
       "SuperSpeed row (5-9) above;",
       "TX/RX named from the host perspective",
       "per the USB 3.1 legacy connector spec",
@@ -2772,7 +2772,7 @@
     "page": "part/USB-Type-C-Receptacle-Full-Featured/",
     "spec": [
       "USB Type-C receptacle (Full-Featured), mating face.",
-      "24 contacts + shell (pin 25):",
+      "24 contacts + shell (pin 0):",
       "top band A1-A12 (pins 1-12),",
       "bottom band B12-B1 (pins 13-24);",
       "each pin's contact designator (A1, B12, ...)",

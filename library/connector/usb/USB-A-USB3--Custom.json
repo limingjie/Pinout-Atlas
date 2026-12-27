@@ -70,7 +70,7 @@
   },
   "spec": [
     "USB 3.0 Type-A receptacle, mating face.",
-    "9 contacts + shell (pin 10): USB 2.0 row (1-4) below,",
+    "9 contacts + shell (pin 0): USB 2.0 row (1-4) below,",
     "SuperSpeed row (5-9) above;",
     "TX/RX named from the host perspective",
     "per the USB 3.1 legacy connector spec",

@@ -53,7 +53,7 @@
   },
   "spec": [
     "USB 2.0 Micro-B receptacle, mating face.",
-    "5 contacts + shell (pin 6),",
+    "5 contacts + shell (pin 0),",
     "numbered right to left as drawn (5 at the left);",
     "pin 4 is the ID pin.",
     "Drawing: Matthew Wynn, CC BY-SA 4.0, via Wikimedia Commons."

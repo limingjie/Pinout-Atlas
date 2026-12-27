@@ -79,7 +79,7 @@
   },
   "spec": [
     "USB Type-C receptacle (Full-Featured), mating face.",
-    "24 contacts + shell (pin 25):",
+    "24 contacts + shell (pin 0):",
     "top band A1-A12 (pins 1-12),",
     "bottom band B12-B1 (pins 13-24);",
     "each pin's contact designator (A1, B12, ...)",

@@ -180,6 +180,13 @@ await test("library states identical to the pre-rollout states (format rollout f
   // Pico's image ptY 10.7 (raw chart points, scale-dependent)
   // converted to the equivalent fractional offsetY 0.006344
   // (ptY removed); every other entry is untouched.
+  // Regenerated again, deliberately, for the USB shell spec
+  // lines (Mingjie 2026-12-27, follow-up to the shell renumber
+  // 9603559): only the six USB connector entries were
+  // re-hashed — their spec text now cites the shell as pin 0
+  // ("shell (pin 0)"), matching the renumbered pin data; the
+  // surrounding wording of each line is unchanged and no pin
+  // data changed. Every other entry is untouched.
   const hashes = JSON.parse(fs.readFileSync(
     new URL("./fixtures/pre-rollout-state-hashes.json", import.meta.url), "utf8"));
   const stable = v => JSON.stringify(v, (k, val) =>
