@@ -65,7 +65,7 @@
       [
         [
           "f",
-          "ALERT/RDY",
+          "~{ALERT}/RDY",
           "Output"
         ]
       ]

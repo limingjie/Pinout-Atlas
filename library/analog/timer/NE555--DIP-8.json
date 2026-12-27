@@ -60,7 +60,7 @@
       [
         [
           "f",
-          "TRIG",
+          "~{TRIG}",
           "Input"
         ]
       ]
@@ -80,7 +80,7 @@
       [
         [
           "f",
-          "RESET",
+          "~{RESET}",
           "Input"
         ]
       ]

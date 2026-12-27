@@ -164,7 +164,7 @@
       [
         [
           "f",
-          "RST",
+          "~{RST}",
           "Input"
         ]
       ]
@@ -184,7 +184,7 @@
       [
         [
           "f",
-          "SUSPEND'",
+          "~{SUSPEND}",
           "Output"
         ]
       ]
