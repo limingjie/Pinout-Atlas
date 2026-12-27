@@ -3005,6 +3005,85 @@ export function renderSVG(state, opts = {}) {
     out.push(`<g data-brand="1" data-brand-side="${brandLeftTitle ? "right" : "left"}" font-family="${FONT}">` +
       brandGroup(brandX, base, brandFs, { ink: THEME.ink, hole }) + `</g>`);
   }
+  if (opts.measure) {
+    // Measurements overlay (Layout toggle, Mingjie 2026-12-27):
+    // SCREEN-ONLY — app.js passes opts.measure for the live
+    // render only; exports and share-link renders never set it,
+    // and the flag lives outside chart state, so no file or
+    // link can carry the overlay. A dashed border (the REDACT
+    // seals' theme-independent accent, #c62828) around each
+    // composed item — frame, IC body, each band, the footer
+    // footprint block, the legend/spec block, the title block,
+    // the EP callout — plus the measured gaps between the
+    // items' union and the frame edges, and each band's extent
+    // against the body axis where they differ. Chart units,
+    // one decimal, the chart's MONO face.
+    const ACC = "#c62828";
+    const items = [], notes = [];
+    const add = (x, y, w, h) => { if (w > 0 && h > 0) items.push({ x, y, w, h }); };
+    if (quadDiamond) {
+      const cs = diaCorners(W / 2, (pkgTop + pkgBot) / 2);
+      const xs = cs.map(c => c[0]), ys = cs.map(c => c[1]);
+      add(Math.min(...xs), Math.min(...ys),
+        Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys));
+    } else add(pkgX, pkgTop, pkgW, bodyBot() - pkgTop);
+    if (left.length) add(bandEndL - stripLen, bandTop, stripLen + stubW, bandBottom - bandTop);
+    if (right.length) add(W - bandEndL - stubW, bandTop, stripLen + stubW, bandBottom - bandTop);
+    if (!quadDiamond && Math.abs((bandBottom - bandTop) - (pkgBot - pkgTop)) >= 0.5)
+      notes.push({ x: cropLeft + 70, y: (bandTop + bandBottom) / 2,
+        t: `band ${(bandBottom - bandTop).toFixed(1)} vs body ${(pkgBot - pkgTop).toFixed(1)}`, rot: -90 });
+    if (bands4) for (const [lay, isTop] of [[tbLayout?.top, true], [tbLayout?.bottom, false]]) {
+      if (!lay) continue;
+      const ox = isQFN ? Math.round(W / 2 - lay.len / 2)
+        : useRatio ? pkgX + (pkgW - lay.len) / 2 : pkgX;
+      add(ox, isTop ? pkgTop - lay.ext : bodyBot(), lay.len, lay.ext);
+      if (Math.abs(lay.len - pkgW) >= 0.5)
+        notes.push({ x: ox + lay.len / 2, y: (isTop ? pkgTop - lay.ext : bodyBot() + lay.ext) + (isTop ? -14 : 40),
+          t: `len ${lay.len.toFixed(1)} vs body ${pkgW.toFixed(1)}` });
+    }
+    if (gndBottom) {
+      const tw = gndChips.length * PITCH() - GAP + 28;
+      add(W / 2 - tw / 2, bodyBot(), tw, gndBandTop + gndBandH - bodyBot());
+    }
+    if (showFoot) add(footX + footBodyDx, footY + footBodyDy + footOffY,
+      box.width * footK, box.height * footK);
+    if (blockW > 0) {
+      const bL = lpos === "left" ? areaL : lpos === "right" ? areaR - blockW
+        : areaL + (areaW - blockW) / 2;
+      add(bL, legendSpecY, blockW, legendSpecH);
+    }
+    add(brandLeftTitle ? (cropFlush ? cropLeft + sideMargin : contentX)
+        : titleCx - titleWF / 2,
+      titleY - titleFs, titleWF, titleFs + subtitleExtra);
+    if (epCalloutGroup) {
+      if (quadDiamond) {
+        const n = linesOf(epCalloutPin).length, li = leadIdxOf(epCalloutPin);
+        add(bandEndL - stripLen, epLeadY - li * LINE_H - LINE_H / 2,
+          stripLen + stubW, n * LINE_H);
+      } else {
+        const circCx = pkgX - epOff, circCy = bodyBot() + epOff;
+        const n = linesOf(epCalloutPin).length, li = leadIdxOf(epCalloutPin);
+        const leftEdge = Math.min(circCx - 24, pkgX + (epCalloutRelL ?? -epOff - 24));
+        add(leftEdge, circCy - li * LINE_H - LINE_H / 2,
+          pkgX - leftEdge, n * LINE_H);
+      }
+    }
+    const uL = Math.min(...items.map(i => i.x)), uR = Math.max(...items.map(i => i.x + i.w));
+    const uT = Math.min(...items.map(i => i.y)), uB = Math.max(...items.map(i => i.y + i.h));
+    const gapL = uL - cropLeft, gapR = cropRight - uR, gapT = uT, gapB = H - uB;
+    const txt = (x, y, t, rot) =>
+      `<text x="${x.toFixed(1)}" y="${y.toFixed(1)}" text-anchor="middle" font-family="${MONO}" font-size="30" fill="${ACC}"${rot ? ` transform="rotate(${rot} ${x.toFixed(1)} ${y.toFixed(1)})"` : ""}>${t}</text>`;
+    const rect = (x, y, w, h) =>
+      `<rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${w.toFixed(1)}" height="${h.toFixed(1)}" fill="none" stroke="${ACC}" stroke-width="2" stroke-dasharray="10 6"/>`;
+    out.push(`<g data-measurements="1">` +
+      rect(cropLeft, 0, cropRight - cropLeft, H) +
+      items.map(i => rect(i.x, i.y, i.w, i.h)).join("") +
+      txt(cropLeft + gapL / 2, H / 2, gapL.toFixed(1), -90) +
+      txt(cropRight - gapR / 2, H / 2, gapR.toFixed(1), -90) +
+      txt(W / 2, Math.max(28, gapT / 2 + 10), gapT.toFixed(1)) +
+      txt(W / 2, H - Math.max(16, gapB / 2) + 10, gapB.toFixed(1)) +
+      notes.map(n => txt(n.x, n.y, n.t, n.rot)).join("") + `</g>`);
+  }
   out.push("</svg>");
   // Crop: symmetric, side margin exactly spacing.side on both sides
   // (Notebook extends left for its dedicated binding margin, above).

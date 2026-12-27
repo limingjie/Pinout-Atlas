@@ -3,7 +3,7 @@
 import { DEFAULT_SPACING, fmtNum } from "../format.js";
 import { ratioCapable } from "../model.js";
 import { pkgOf } from "../render.js";
-import { $, bindNumField, layoutPct, readNumField, render, state, syncCtl } from "../app.js";
+import { $, bindNumField, layoutPct, measureMode, readNumField, render, state, syncCtl } from "../app.js";
 
 export const growText = el => { if (!el) return;
   el.style.height = "auto";
@@ -126,6 +126,7 @@ export function syncLayoutChart() {
     pkg: state.showFootprint !== false, legend: state.showLegend !== false,
     spec: state.style?.showSpec !== false,
     keepRatio: state.keepRatio !== false,
+    measure: measureMode,
     pinNums: state.pinNums !== "hidden" };
   document.querySelectorAll(".tog[data-show]").forEach(b =>
     syncCtl(b, { on: !!shown[b.dataset.show], cls: null, aria: "checked" }));

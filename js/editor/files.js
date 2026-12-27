@@ -3,7 +3,7 @@
 import { jsonV1Text, parseJsonV1 } from "../format.js";
 import { encodeState } from "../codec.js";
 import { esc, renderSVG } from "../render.js";
-import { $, confirmReplace, history, load, render, saveDraft, saveOpenPart, setSkipStatusOnce, showError, skipStatusOnce, state, view } from "../app.js";
+import { $, confirmReplace, history, load, measureMode, render, saveDraft, saveOpenPart, setMeasureMode, setSkipStatusOnce, showError, skipStatusOnce, state, view } from "../app.js";
 import { storeGet, storeSet } from "../storage.js";
 import { closePopup, popupEl, showConfirm, showPopup } from "./popups.js";
 import { syncLayoutChart } from "./layout.js";
@@ -19,6 +19,7 @@ const SHOW_TOGGLES = {
           v => state.pinNums = v ? "shown" : "hidden"],
   keepRatio: [() => state.keepRatio !== false,
           v => state.keepRatio = v],
+  measure: [() => measureMode, v => setMeasureMode(v)],
 };
 document.querySelectorAll(".tog[data-show]").forEach(b =>
   b.addEventListener("click", () => {

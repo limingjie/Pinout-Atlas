@@ -370,6 +370,12 @@ export let startupResolved = false; // draft writes wait until startup load deci
 export let draftEdited = false;
 let draftArmSuspend = 0; // programmatic post-load renders (image-dims backfill) must not arm
 export let view = "full", query = "", linkTimer = null, skipStatusOnce = false;
+/* Measurements overlay (Layout toggle, 2026-12-27): a UI-only
+   flag, deliberately NOT chart state — share links and the
+   draft never carry it, and only render() below passes it to
+   renderSVG, so exports never see the overlay. */
+export let measureMode = false;
+export const setMeasureMode = v => { measureMode = v; };
 export const setSkipStatusOnce = v => { skipStatusOnce = v; };
 /* The ONE draft write (audit Batch D #2): render() passes the
    current hash frag; files.js's updateShareLink passes the frag
@@ -792,7 +798,7 @@ export function render() {
   const specTxt = String(state.spec || "").split("\n").map(x => x.trim()).filter(Boolean).join(" / ");
   $("navSpec").textContent = specTxt; // nav row 2: spec only, no package
   document.title = `${state.part || "Untitled"}${state.subtitle?.trim() ? " — " + state.subtitle.trim() : ""} · ${state.pkg} — Pinout Atlas`;
-  $("chart").innerHTML = renderSVG(state, { view, query });
+  $("chart").innerHTML = renderSVG(state, { view, query, measure: measureMode });
   { // reflect computed geometry: auto footW, Package block proportion, silk size
     const svg = $("chart").querySelector("svg"), d = svg?.dataset || {};
     if (d.footW) {

@@ -1615,8 +1615,9 @@ await test("bundle: one on/off control — the .tog switch everywhere", () => {
     app.includes('styleSw.setAttribute("aria-checked", String(dashed))'),
     "popup Remapping (dashed) is a switch");
   // The Layout show/hide switches are untouched canonical uses —
-  // five since Pin Numbers joined them (2026-12-24).
-  assert.equal(html.split('class="tog" data-show=').length - 1, 7, "seven layout switches kept");
+  // five since Pin Numbers joined them (2026-12-24); eight since
+  // the Measurements toggle joined them (2026-12-27).
+  assert.equal(html.split('class="tog" data-show=').length - 1, 8, "eight layout switches kept");
   // Documented exception: the Package header Auto is a one-shot reset
   // ACTION (no on/off state), so it stays a plain button.
   assert(!html.includes('id="cpResetAuto"') && !html.includes('id="pkgAutoWrap"'),

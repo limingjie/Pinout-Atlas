@@ -32,6 +32,24 @@ await test("chart is mirror-symmetric in width and centered title", () => {
   assert(svg.includes(`x="${cx + cw / 2}"`), "title at exact content centre");
 });
 
+await test("Measurements overlay: opt-in only, strip-exact, off byte-identical (2026-12-27)", () => {
+  // The overlay is screen-only: renderSVG draws it only when
+  // the caller passes opts.measure (app.js's live render is
+  // the only caller that does — exports and share-link renders
+  // never set it), and removing the overlay group from an
+  // on-render restores the off-render byte for byte.
+  for (const name of ["74HC00", "STM32F103C8T6", "ESP32-WROOM-32"]) {
+    const s = canonicalizeState(structuredClone(byPart(name)));
+    const off = renderSVG(s, { view: "full" });
+    const on = renderSVG(s, { view: "full", measure: true });
+    assert(!off.includes("data-measurements"), name + ": default render carries no overlay");
+    assert(on.includes('data-measurements="1"'), name + ": overlay drawn when asked");
+    assert(on.includes('stroke-dasharray="10 6"'), name + ": overlay borders dashed");
+    const stripped = on.replace(/\n<g data-measurements="1">.*<\/g>/, "");
+    assert.equal(stripped, off, name + ": stripping the overlay restores the default render exactly");
+  }
+});
+
 await test("badge reserve from real badges only", () => {
   const s = canonicalizeState(structuredClone(byPart("74HC00")));
   const withBadges = renderSVG(s, { view: "full" });
