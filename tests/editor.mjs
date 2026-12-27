@@ -2,7 +2,7 @@
 // One of the per-area suites imported by tests/run.mjs
 // (repo-structure Phase 3: tests moved verbatim from the
 // single-file suite, in their original relative order).
-import { assert, fs, PACKAGES, DEFAULT_SETS, blankPart, pkgById, pin0DefOf, CP_FAMILY, activePins, chartSides, physicalBands, canonicalizeState, jsonV1Text, parseJsonV1, parseNumText, fmtNum, stepNumText, CUSTOM_PKG_TYPES, epAvailable, renderSVG, renderPackagePreview, pkgOf, editorSides, editorBands, orientOf, rotateSides, pack, unpack, encodeState, decodeState, brandGroup, brandStackedGroup, brandStackW, brandStackH, BRAND_PINOUT_EM, BRAND_ATLAS_EM, GENERIC_EXAMPLE, byPart, EDITOR_FILES, editorSource, sideCapability, SIDE_KEYS, SIDE_DIR_KEYS, test, blocks } from "./harness.mjs";
+import { assert, fs, PACKAGES, DEFAULT_SETS, blankPart, pkgById, pin0DefOf, CP_FAMILY, activePins, chartSides, physicalBands, canonicalizeState, jsonV1Text, parseJsonV1, parseNumText, fmtNum, stepNumText, CUSTOM_PKG_TYPES, epAvailable, renderSVG, renderPackagePreview, pkgOf, editorSides, editorBands, orientOf, rotateSides, pack, unpack, encodeState, decodeState, brandGroup, brandStackedGroup, brandStackW, brandStackH, BRAND_PINOUT_EM, BRAND_ATLAS_EM, GENERIC_EXAMPLE, byPart, deriveSidePins4, EDITOR_FILES, editorSource, sideCapability, SIDE_KEYS, SIDE_DIR_KEYS, solveSideSequences, test, blocks } from "./harness.mjs";
 import { fileURLToPath } from "node:url";
 import { computeStamp, moduleFiles, verifyIndex } from "../scripts/stamp.mjs";
 import { LEAD_COLORS, PKG_COLORS, MARKING_COLORS } from "../js/data.js";
@@ -3841,4 +3841,83 @@ await test("EP redesign: editor EP section — pinned on top, no side; Custom dr
   assert.deepEqual(pin0DefOf(pc), { side: "A", index: 1 }, "pin 0 placed in side A");
   pc.sidesABCD.A = [{ offset: 1 }, 1, 2];
   assert.equal(pin0DefOf(pc), null, "pin 0 dragged back out: unplaced again");
+});
+
+await test("B18: a sequence commit keeps sidePins4 derived from sides (the drag-wipe regression)", () => {
+  // Mingjie 2026-12-26 (Arduino Uno): a pin-to-pin drag in the
+  // by-sides editor "wipes all pins", while a gap-to-pin drag
+  // works. Root cause (investigation, records/INVESTIGATION.md):
+  // commitSeqDrag wrote the new sequence to pkgCustom.sides
+  // alone; pkgCustom.sidePins4 — the store the listing rebuilds
+  // its groups from — kept the old order, the two stores
+  // disagreed, seqMatchFor no longer recognised the side as
+  // governed, and the side fell back to a bare pin-only listing
+  // (its offset cards and append row vanished; both sides for a
+  // cross-side drag). The fix: ONE derivation
+  // (format.js deriveSidePins4, the same one canonicalizeState
+  // applies) stored by every sequence writer.
+  const pinsSrc = fs.readFileSync(new URL("../js/editor/pins.js", import.meta.url), "utf8");
+  assert(pinsSrc.includes('import { deriveSidePins4 } from "../format.js";'),
+    "pins.js imports the one derivation");
+  assert(pinsSrc.includes("const sp4 = deriveSidePins4(pc.sides, pc.type);"),
+    "syncSidePins4 derives through the shared helper");
+  const commit = pinsSrc.slice(pinsSrc.indexOf("function commitSeqDrag"),
+    pinsSrc.indexOf("function commitBandDrag"));
+  assert(commit.includes("syncSidePins4(); buildPins(); render();"),
+    "commitSeqDrag refreshes the derived assignment before rebuilding");
+  const add = pinsSrc.slice(pinsSrc.indexOf("function addPinToSide"),
+    pinsSrc.indexOf("function removePin"));
+  assert(add.includes("syncSidePins4();"),
+    "addPinToSide's governed branch refreshes the derived assignment");
+  const mat = pinsSrc.slice(pinsSrc.indexOf("function materialiseSides"),
+    pinsSrc.indexOf("// Gap values live"));
+  assert(mat.includes("syncSidePins4();"),
+    "materialiseSides refreshes the derived assignment");
+  // The derivation itself, on an Uno-shaped governed Custom
+  // (offsets, a multi-row element, pin 0 placed): pin order per
+  // chart side, offsets contributing nothing, pin 0 in no list.
+  const sides = { A: [{ offset: 35.01 }, 1, 2, 3, { offset: 5.14 }, 4],
+    B: [], C: [{ offset: 25.84 }, 0, { pin: 9, rows: 2 }, 8], D: [] };
+  assert.deepEqual(deriveSidePins4(sides, "IMG"),
+    { top: [], left: [1, 2, 3, 4], right: [9, 8], bottom: [] },
+    "derivation: A=left, C=right; offsets skipped; pin 0 excluded; {pin,rows} counts");
+  assert.equal(deriveSidePins4(sides, "QFN"), undefined,
+    "quad type with a two-side-only derivation gets no sidePins4 (perimeter rules)");
+  assert.deepEqual(deriveSidePins4({ A: [1], B: [2], C: [3], D: [4] }, "QFN"),
+    { top: [4], left: [1], right: [3], bottom: [2] },
+    "quad type with pins on all four sides keeps its derivation");
+  assert.equal(deriveSidePins4(null, "IMG"), undefined, "no sides, no derivation");
+  // The invariant the wipe broke, exercised end to end: take a
+  // governed Custom state, perform the commit's data effect for
+  // a pin swap (rewrite the sequence, then store the
+  // derivation, exactly as commitSeqDrag now does), and the
+  // result must already be canonical — canonicalizeState, which
+  // re-derives sidePins4 from sides, must change nothing. Before
+  // the fix the commit stored no derivation, so this equality
+  // was the reload that "healed" the listing.
+  const base = { ...structuredClone(GENERIC_EXAMPLE), pkg: "Custom",
+    pkgCustom: { pins: 8, bodyW: 18, bodyL: 10, span: 15, pitch: 2.54, lead: 0.5,
+      type: "IMG", img: { src: "x.png", w: 100, h: 80 },
+      sides: { A: [{ offset: 35.01 }, 1, 2, 3, 4, { offset: 3.97 }],
+               B: [], C: [{ offset: 25.84 }, 5, 6, 7, 8, { offset: 3.99 }], D: [] } } };
+  const st = canonicalizeState(structuredClone(base));
+  assert.deepEqual(st.pkgCustom.sidePins4,
+    { top: [], left: [1, 2, 3, 4], right: [5, 6, 7, 8], bottom: [] },
+    "canonicalize derives the assignment from the sequences");
+  const dragged = structuredClone(st);
+  dragged.pkgCustom.sides.A = [{ offset: 35.01 }, 1, 3, 2, 4, { offset: 3.97 }];
+  dragged.pkgCustom.sidePins4 = deriveSidePins4(dragged.pkgCustom.sides, "IMG");
+  assert.deepEqual(dragged.pkgCustom.sidePins4.left, [1, 3, 2, 4],
+    "the swap is in the derived assignment too — the listing keeps governing the side");
+  assert.deepEqual(canonicalizeState(dragged).pkgCustom.sidePins4,
+    dragged.pkgCustom.sidePins4,
+    "post-commit state is already canonical: no reload needed to heal it");
+  // And the chart solver still reads the swapped side as a
+  // sequence (sequenceMatches): pin centres follow the swapped
+  // order's offsets, not a pitch-packed fallback.
+  const pkg = pkgOf(dragged);
+  const solved = solveSideSequences(pkg,
+    physicalBands(pkg, activePins(dragged).filter(p => p.n !== 0)), dragged);
+  assert(solved?.left && solved.left.entries.length === 4,
+    "the swapped side still solves as a sequence");
 });

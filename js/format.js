@@ -320,6 +320,34 @@ function canonBlock(b, where, errs) {
 // a predefined set, grey otherwise) instead of silently collapsing to
 // set 0. Duplicate set names, unknown packages, bad colours and other
 // unrecoverable problems throw one human-readable Error.
+// The ONE derivation of a governed Custom's chart-side
+// assignment (sidePins4) from its sequences (sides): A = left,
+// B = bottom, C = right, D = top (the SEQ_OF_SIDE mapping);
+// pin 0 belongs to no assignment list (it seats from its solved
+// entry) and offset elements contribute nothing. A quad type
+// (QFN/QFP/PLCC) whose derived assignment is two-side-only gets
+// NO sidePins4 at all — its placement derives from the
+// perimeter, and a left/right-only assignment would collapse
+// the chart to two bands (the rule canonicalizeState applies
+// below). Returns undefined in that case, else the assignment.
+// Every writer of pkgCustom.sides must store this derivation
+// alongside (canonicalizeState does; the Pins editor's sequence
+// commits do — B18: a commit that wrote the sequences alone
+// left the two stores disagreeing, the dragged side silently
+// de-governed, and its offset cards vanished from the listing).
+export function deriveSidePins4(sides, type) {
+  if (!sides) return undefined;
+  const pinsOf = seq => (seq || []).flatMap(e =>
+    typeof e === "number" ? (e === 0 ? [] : [e])
+    : (e && "pin" in e && e.pin !== 0) ? [e.pin] : []);
+  const sp4 = { top: pinsOf(sides.D), left: pinsOf(sides.A),
+    right: pinsOf(sides.C), bottom: pinsOf(sides.B) };
+  if (["QFN", "QFP", "PLCC"].includes(type) &&
+      !sp4.top.length && !sp4.bottom.length)
+    return undefined;
+  return sp4;
+}
+
 export function canonicalizeState(input) {
   const errs = [];
   if (!isObj(input)) fail(["Pinout data must be an object."]);
@@ -687,12 +715,13 @@ export function canonicalizeState(input) {
             errs.push('"pkgCustom.sides": a negative offset is only legal as a side\'s last element (the appended end offset).');
           else {
             pkgCustom.sides = sides;
-            const pinsOf = seq => seq.flatMap(e =>
-              typeof e === "number" ? (e === 0 ? [] : [e])
-              : (e && "pin" in e && e.pin !== 0) ? [e.pin] : []);
-            pkgCustom.sidePins4 = { top: pinsOf(sides.D),
-              left: pinsOf(sides.A), right: pinsOf(sides.C),
-              bottom: pinsOf(sides.B) };
+            // The assignment is derived through the ONE shared
+            // helper (deriveSidePins4 above); the quad drop
+            // below then applies to a sidePins4 that arrived by
+            // any other route (a stored form with no sides).
+            const sp4 = deriveSidePins4(sides, type);
+            if (sp4) pkgCustom.sidePins4 = sp4;
+            else delete pkgCustom.sidePins4;
           }
         }
       }

@@ -1,6 +1,7 @@
 // Pins editor: pin builder rows, side groups, gaps, drag,
 // caret and the block popup (repo-structure Phase 2, split from app.js).
 import { activePins, pkgPinCount, pin0DefOf } from "../data.js";
+import { deriveSidePins4 } from "../format.js";
 import { SIDE_KEYS, chartBands, chartSides, gapKFor, orientOf, physicalBands, pitchMmOf, quadSides, rotateSides, selSidesOf, solveBadgeReserve, solveSideSequences } from "../model.js";
 import { editorBands, editorSides, pkgOf } from "../render.js";
 import { $, DD_SVG, bindNumField, caretHistory, historyIdx, pin0Defined, pruneEmptyPin0, render, restore, setOf, state, view } from "../app.js";
@@ -780,6 +781,7 @@ function materialiseSides() {
     sides[key] = els;
   }
   pc.sides = sides;
+  syncSidePins4(); // B18: the derived assignment follows the sequences
 }
 // Gap values live on the PHYSICAL pins in state.pins. At a turned
 // pose the band lists the editor groups by can carry turnBands
@@ -895,6 +897,23 @@ const focusGapRows = sel => requestAnimationFrame(() => {
 // their cards keep the legacy commits' behaviour, and a pin
 // dragged out of a governed group into one leaves the
 // sequence (it lists as ungrouped until dragged back).
+// Keep the derived assignment in step with the sequences:
+// pkgCustom.sidePins4 is DERIVED from pkgCustom.sides (the one
+// derivation, format.js deriveSidePins4 — the same one
+// canonicalizeState applies), and every sequence writer must
+// refresh it, or the two stores disagree: the listing's group
+// matcher (seqMatchFor) then no longer recognises the side as
+// governed and it falls back to a bare pin-only listing — its
+// offset cards vanish and later drags in it are swallowed
+// (B18, Mingjie 2026-12-26: a pin-to-pin drag "wipes all
+// pins"; a gap-to-pin drag never reorders pins, so the stores
+// never disagreed and it survived).
+const syncSidePins4 = () => {
+  const pc = state.pkgCustom;
+  if (!pc?.sides) return;
+  const sp4 = deriveSidePins4(pc.sides, pc.type);
+  if (sp4) pc.sidePins4 = sp4; else delete pc.sidePins4;
+};
 function commitSeqDrag(wrap) {
   if (!seqCustom()) return false;
   let wrote = false;
@@ -921,7 +940,7 @@ function commitSeqDrag(wrap) {
     state.pkgCustom.sides[m.side] = els;
     wrote = true;
   }
-  if (wrote) { buildPins(); render(); }
+  if (wrote) { syncSidePins4(); buildPins(); render(); }
   return wrote;
 }
 // Four-band drag commit (Custom parts under a non-{L,R} side
@@ -1113,6 +1132,7 @@ function addPinToSide(key) {
     const m = seqGroups.get(key);
     const seq = state.pkgCustom.sides[m.side];
     if (m.reversed) seq.unshift(n); else seq.push(n);
+    syncSidePins4(); // B18: the derived assignment follows the sequence
     buildPins(); render();
     return;
   }
