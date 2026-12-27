@@ -150,7 +150,6 @@ let PKG_INDEX = null;
 // stored frame, so the shim translates back (A=left, B=bottom,
 // C=right, D=top — the inverse of the generation translation).
 const TAB_SIDE_BACK = { A: "left", B: "bottom", C: "right", D: "top" };
-const pkgNumOf = s => parseFloat(String(s).match(/[\d.]+/)?.[0] || 0);
 const seqPinsOf = seq => (seq || [])
   .filter(e => typeof e === "number" || (e && typeof e === "object" && "pin" in e))
   .map(e => typeof e === "number" ? e : e.pin);
@@ -214,10 +213,21 @@ const deriveFrame = (filePkg, sides, pitch, pkgOffsets) => {
     leadPos: [centred(sA), filePkg.tab?.side ? [1] : centred(sC)],
   };
 };
+// F2 (2026-12-27): the file stores measures as numbers — body
+// an {w, l} object, span/pitch/lead plain numbers, mm implied —
+// and the runtime keeps the display strings it has always
+// carried, so composition happens here and nowhere else, the
+// same shim discipline as the tab expansion below. The decimal
+// rule (Mingjie, 2026-12-27): minimum 1 decimal place, more
+// when the number needs it (String(n) is the shortest exact
+// form; an integer gains ".0"). A DIP span is a row-to-row
+// measure, so its composed form carries the "rows" qualifier,
+// derived from the type — it is not stored (the 13 pre-F2
+// "mm rows" carriers were exactly the 13 type-DIP packages).
+const fmtMm = n => { const s = String(n); return s.includes(".") ? s : `${s}.0`; };
 const adaptPackage = (filePkg, indexEntry) => {
-  const { sides, tab, ...rest } = filePkg;
+  const { sides, tab, body, span, pitch, lead, ...rest } = filePkg;
   const derived = (sides?.B?.length || sides?.D?.length) ? 4 : 2;
-  const pitch = pkgNumOf(filePkg.pitch);
   const pkgOffsets = pitch > 0 ? derivePkgOffsets(sides, pitch) : undefined;
   const frame = pitch > 0 ? deriveFrame(filePkg, sides, pitch, pkgOffsets) : null;
   // F1 (2026-12-27): the file groups the tab fields into one `tab`
@@ -225,7 +235,11 @@ const adaptPackage = (filePkg, indexEntry) => {
   // flat fields it has always carried, so the expansion happens
   // here and nowhere else — the same shim discipline as the
   // tabSide translation below.
-  return { ...rest, ...(pkgOffsets ? { pkgOffsets } : {}), ...(frame || {}),
+  return { ...rest,
+    body: `${fmtMm(body.w)} × ${fmtMm(body.l)} mm`,
+    span: filePkg.type === "DIP" ? `${fmtMm(span)} mm rows` : `${fmtMm(span)} mm`,
+    pitch: `${fmtMm(pitch)} mm`, lead: `${fmtMm(lead)} mm`,
+    ...(pkgOffsets ? { pkgOffsets } : {}), ...(frame || {}),
     sides: indexEntry?.sides ?? derived, sidesABCD: sides,
     ...(tab ? { tabW: tab.w,
       ...(tab.l !== undefined ? { tabL: tab.l } : {}),
@@ -257,7 +271,7 @@ export const PLACEHOLDER_PACKAGE = {
     C: [{ offset: 0.505 }, 16, 15, 14, 13, 12, 11, 10, 9, { offset: 0.505 }],
     D: [],
   },
-  body: "3.9 × 9.9 mm", span: "6.0 mm", pitch: "1.27 mm", lead: "0.4 mm",
+  body: { w: 3.9, l: 9.9 }, span: 6, pitch: 1.27, lead: 0.4,
 };
 registerPackage(PLACEHOLDER_PACKAGE, null);
 export const registerPackages = (index, filesById) => {

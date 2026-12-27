@@ -332,8 +332,8 @@ await test("packages have sane metadata", () => {
   const to220_5 = pkgById("TO-220-5");
   assert.equal(to220_5.pins, 5); assert.deepEqual(to220_5.sidePins, [[1, 2, 3, 4, 5], []],
     "TO-220-5: straight-lead form (TI KC0005A); the staggered/offset form (onsemi CASE 314B) is a leadform of the same 1.70 grid, not catalogued");
-  assert.equal(to220_5.pitch, "1.70 mm",
-    "TO-220-5: e = 1.70 BSC — TI KC0005A (LM2576, SNVS107G: 4x 1.7), onsemi CASE 314A-03 G 1.702 BSC, Micrel 5-Lead TO-220 0.067in; the (a1) 2.54 put the outer lead edges 0.38 mm past the 10.2 body each side (Mingjie's falling-off catch, 2026-12-25)");
+  assert.equal(to220_5.pitch, "1.7 mm",
+    "TO-220-5: e = 1.70 BSC — TI KC0005A (LM2576, SNVS107G: 4x 1.7), onsemi CASE 314A-03 G 1.702 BSC, Micrel 5-Lead TO-220 0.067in; the (a1) 2.54 put the outer lead edges 0.38 mm past the 10.2 body each side (Mingjie's falling-off catch, 2026-12-25). F2 (2026-12-27): the file stores the number 1.7 and adaptPackage composes \"1.7 mm\" under the decimal rule — Mingjie accepted the trailing-zero loss (ruling, 2026-12-27 09:24); the BSC provenance above is unchanged");
   assert.equal(to220_5.lead, "0.8 mm",
     "TO-220-5: lead width — onsemi CASE 314A D 0.635-0.965 (mid 0.80), Micrel 0.81 nom");
   assert.deepEqual(to220_5.leadPos, [[0, 1, 2, 3, 4], [1]],
@@ -376,8 +376,8 @@ await test("packages have sane metadata", () => {
   assert.ok(to263c.aliases.includes("D2PAK"), "TO-263-3C: DPAK-family alias D2PAK also carried (Mingjie 2026-12-25)");
   const to263_5 = pkgById("TO-263-5");
   assert.deepEqual(to263_5.aliases, ["D2PAK"], "TO-263-5: D2PAK alias (Mingjie 2026-12-25)");
-  assert.equal(to263_5.pins, 5); assert.equal(to263_5.pitch, "1.70 mm",
-    "TO-263-5: onsemi CASE 418AH, e 1.70 BSC");
+  assert.equal(to263_5.pins, 5); assert.equal(to263_5.pitch, "1.7 mm",
+    "TO-263-5: onsemi CASE 418AH, e 1.70 BSC. F2 (2026-12-27): the file stores the number 1.7 and the composed string is \"1.7 mm\" — Mingjie accepted the trailing-zero loss (ruling, 2026-12-27 09:24); the BSC provenance is unchanged");
   // TO-126 (SOT32): Philips/NXP drawing — e1 2.29 BSC (the
   // circulating 2.54 is an error); tabL 5.3 = hole centre 3.75 +
   // hole radius 1.55, the smallest strip containing the hole.
@@ -815,7 +815,6 @@ await test("package files: schema shape + fill + inside-body (Q7)", () => {
   assert.equal(idx.length, 107, "107 packages in the index");
   assert.deepEqual(idx.map(e => e.id), PACKAGES.map(p => p.id),
     "index order = the catalogue order (append-only)");
-  const mmOf = s => { const m = String(s).match(/[\d.]+/); return m ? +m[0] : NaN; };
   for (const e of idx) {
     const f = JSON.parse(fs.readFileSync(new URL("../" + e.url, import.meta.url), "utf8"));
     assert.equal(f.id, e.id, e.id + " file id matches index + filename");
@@ -823,6 +822,22 @@ await test("package files: schema shape + fill + inside-body (Q7)", () => {
     assert.equal(f.pins, e.pins, e.id + " pins");
     for (const k of ["aliases", "body", "span", "pitch", "lead"])
       assert(f[k] !== undefined, `${e.id}: required field ${k}`);
+    // Measures (F2, 2026-12-27): the file stores numbers, not
+    // display strings — body an {w, l} object (w = the first
+    // number of the pre-F2 "W × L mm" string, the bodyDimsOf
+    // [W, L] contract), span/pitch/lead plain positive numbers,
+    // mm implied. Display strings are composed by adaptPackage
+    // and never stored. Mirrors the schema's measure properties.
+    assert(f.body && typeof f.body === "object" && !Array.isArray(f.body),
+      `${e.id}: body is an {w, l} object (F2)`);
+    assert.deepEqual(Object.keys(f.body).sort(), ["l", "w"],
+      `${e.id}: body carries exactly {w, l}`);
+    for (const k of ["w", "l"])
+      assert(typeof f.body[k] === "number" && f.body[k] > 0,
+        `${e.id}: body.${k} is a positive number`);
+    for (const k of ["span", "pitch", "lead"])
+      assert(typeof f[k] === "number" && f[k] > 0,
+        `${e.id}: ${k} is a positive number (F2)`);
     // silkRot (amendment, 2026-12-26; REVERSED for DIP by B32,
     // 2026-12-27): the schema's enum field. The generator rule:
     // every package declares its effective marking direction
@@ -877,9 +892,7 @@ await test("package files: schema shape + fill + inside-body (Q7)", () => {
       if ("plastic" in t) assert.equal(t.plastic, true, `${e.id}: tab.plastic is sparse-true`);
     }
     assert(Array.isArray(f.aliases), e.id + " aliases is an array");
-    const dims = f.body.match(/([\d.]+)\s*×\s*([\d.]+)/);
-    assert(dims, e.id + " body is a W × L measure");
-    const [W, L] = [+dims[1], +dims[2]], pitch = mmOf(f.pitch);
+    const [W, L] = [f.body.w, f.body.l], pitch = f.pitch;
     const sideLen = { A: L, C: L, B: W, D: W }; // §1.2: A/C along L, B/D along W
     assert.deepEqual(Object.keys(f.sides).sort(), ["A", "B", "C", "D"], e.id + " ABCD sides");
     const seen = new Map(); let pin0 = null;
@@ -996,11 +1009,9 @@ await test("B32: every populated package side's total travel == its body side le
   // offsets read as one pitch, and a populated side's total
   // travel must equal its side length with zero remainder.
   const u = v => Math.round(v * 10000);
-  const mmOf = s => { const m = String(s).match(/[\d.]+/); return m ? +m[0] : NaN; };
   for (const e of PKG_INDEX) {
     const f = JSON.parse(fs.readFileSync(new URL("../" + e.url, import.meta.url), "utf8"));
-    const dims = f.body.match(/([\d.]+)\s*×\s*([\d.]+)/);
-    const [W, L] = [+dims[1], +dims[2]], pitch = mmOf(f.pitch);
+    const [W, L] = [f.body.w, f.body.l], pitch = f.pitch;
     const sideLen = { A: L, C: L, B: W, D: W }; // §1.2: A/C along L, B/D along W
     for (const s of ["A", "B", "C", "D"]) {
       const seq = f.sides[s];

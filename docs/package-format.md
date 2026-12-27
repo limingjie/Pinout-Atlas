@@ -43,10 +43,10 @@ lives after migration.
 | `aliases` | 107 | `aliases` | Verbatim, including display aliases like `"LQFP-64 · 10×10"`. |
 | `pins` | 107 | `pins` | Numbered-pin count. Pin 0 is not counted (as today). |
 | `sides` (count) | 107 | `sides` | 2 or 4 — the count of populated abstract sides is derivable from the sequences, but the field stays: it is what the orientation family logic reads today. Not to be confused with the new `sides` sequences object (§1.3) — see the naming note at the end of this section. |
-| `body` | 107 | `body` | Measure string `"W × L mm"`, verbatim. Convention (as `bodyDimsOf` implements it today): **W = the distance across the classic two sides, L = the length along them.** Abstract side lengths follow from the measures via the §1.3 translation table: the translation (stored Left → A, stored Bottom → B, stored Right → C, stored Top → D) is the existing orientation system's zero point — at labelled 0° the turn count is k = 3, which turns the stored left edge onto the bottom, so A (stored left) sits at Bottom at 0° exactly as the ABCD law requires, and the §1.3 pose table checks at every step (90°: k = 0, stored left at Left = A at Left ✓; 180°: k = 1, stored left at Top = A at Top ✓; 270°: k = 2, stored left at Right = A at Right ✓; verified against `orientOf`/`rotateSides` on fresh main `3c8f9af`, Function 7 P0 review). Stored left/right sides run along the body **L** (the length along the classic two sides) and stored bottom/top run along **W**, so **A and C run along L; B and D run along W**. The fill rule (§1.4) is always stated against the side's own length, whichever dimension that is. The fill rule (§1.4) is always stated against the side's own length, whichever dimension that is. |
-| `span` | 107 | `span` | Lead-to-lead measure string, verbatim (incl. DIP's `"7.62 mm rows"` form). Not used by the side sequences (it is a cross-side/footprint measure); retained as data. |
-| `pitch` | 107 | `pitch` | Measure string, verbatim. The pitch is load-bearing in the new format: it defines the omitted-offset reading (§1.4) and the editor's rows+mm decomposition (Q2). |
-| `lead` | 107 | `lead` | Lead width measure string, verbatim. **Drawing property only** under centre semantics (Q1): it sizes the drawn lead/pad glyph and is NEVER used in positioning math. (This reverses the old plan, where `lead` was a pin's extent in the fill rule.) |
+| `body` | 107 | `body` | An object `{"w": …, "l": …}` of plain numbers, mm implied (F2, 2026-12-27 — the pre-F2 form was the display string `"W × L mm"`; w is its first number). Display strings are composed by the loader (`adaptPackage`), never stored. Convention (as `bodyDimsOf` implements it today): **W = the distance across the classic two sides, L = the length along them.** Abstract side lengths follow from the measures via the §1.3 translation table: the translation (stored Left → A, stored Bottom → B, stored Right → C, stored Top → D) is the existing orientation system's zero point — at labelled 0° the turn count is k = 3, which turns the stored left edge onto the bottom, so A (stored left) sits at Bottom at 0° exactly as the ABCD law requires, and the §1.3 pose table checks at every step (90°: k = 0, stored left at Left = A at Left ✓; 180°: k = 1, stored left at Top = A at Top ✓; 270°: k = 2, stored left at Right = A at Right ✓; verified against `orientOf`/`rotateSides` on fresh main `3c8f9af`, Function 7 P0 review). Stored left/right sides run along the body **L** (the length along the classic two sides) and stored bottom/top run along **W**, so **A and C run along L; B and D run along W**. The fill rule (§1.4) is always stated against the side's own length, whichever dimension that is. The fill rule (§1.4) is always stated against the side's own length, whichever dimension that is. |
+| `span` | 107 | `span` | Lead-to-lead measure: a plain number, mm implied (F2, 2026-12-27 — the pre-F2 form was a display string). A DIP package's span is its row spacing: the composed display form adds the `"rows"` qualifier from the type (the pre-F2 `"7.62 mm rows"` strings); the qualifier is not stored. Not used by the side sequences (it is a cross-side/footprint measure); retained as data. |
+| `pitch` | 107 | `pitch` | A plain number, mm implied (F2). The pitch is load-bearing in the new format: it defines the omitted-offset reading (§1.4) and the editor's rows+mm decomposition (Q2). |
+| `lead` | 107 | `lead` | Lead width: a plain number, mm implied (F2). **Drawing property only** under centre semantics (Q1): it sizes the drawn lead/pad glyph and is NEVER used in positioning math. (This reverses the old plan, where `lead` was a pin's extent in the fill rule.) |
 | `ep` | 62 | `ep` | A BOOLEAN (EP consistency build, 2026-12-26 — Mingjie's unified EP model, superseding the EP build's `{w, l}` object form of the same day): `true` = the package could have an exposed pad; absence = no EP. No size is stored — EP sizes are nominal and vary by device (the recorded position since 2026-12-22), so the format carries presence only (`epOf` reads it). Pin 0's *placement* is separate, and for catalogue packages there is none: NO catalogue sequence carries pin 0 (the 23 two-side side-A placements were stripped, their flanking offsets merged, numbered centres proven identical); a defined EP is UNPLACED and renders as the corner callout (§1.6 as amended by the redesign and the unified model). Custom parts keep placement: a pkgCustom sequence carrying pin 0 makes it a normal pin. |
 | `note` | 1 (QFN-28) | `note` | Verbatim (`"45° diamond layout"`). |
 | `tabW`, `tabL`, `tabHole`, `tabHoleQ`, `tabPlastic`, `tabSide` | 16–22 (TO/SOT) | `tab` | **F1 (2026-12-27):** the six flat fields are grouped into one `tab` object with lowercase keys — `"tab": {"w": …, "l": …, "hole": …, "holeQ": …, "side": …, "pin": …, "plastic": …}` — values verbatim, key order w, l, hole, holeQ, side, pin, plastic, absent keys omitted. `w` is required; `l`/`hole`/`holeQ`/`side` are optional, so all five pre-F1 combinations stay legal. `plastic` is present only when true. `side` speaks ABCD only: the stored-frame `"right"` becomes the abstract side letter that side maps to under the §1.3 translation table. The tab remains a drawing, never a pin (standing ruling) — with one declared exception: a **pin-tab** package (tabW with neither tabSide nor tabL; the census finds exactly one, SOT-223) carries `"pin": 4`, the numbered pin its tab is; `pin` is data-only until the F6 solver unification consumes it. Conversion: `scripts/convert-tab-object.mjs`. |
@@ -357,8 +357,8 @@ v1 `#p3.` format.** Concretely:
 - **New: `docs/package-v1.schema.json`** — the package format gets the
   schema it has never had (today the v1 schema validates PART files only
   and never mentions `pkgGap` or PACKAGES — the catalogue has no schema
-  at all). It defines the package file: measures as strings in today's
-  forms, the tab fields, `ep`, and the sequence grammar (mixed array:
+  at all). It defines the package file: measures as numbers (body an
+  `{w, l}` object; F2, 2026-12-27), the tab object, `ep`, and the sequence grammar (mixed array:
   number | `{"offset"}` | `{"pin","rows"}`), with per-side
   pin-uniqueness and every-pin-exactly-once constraints stated for the
   validator.
@@ -596,3 +596,36 @@ same key name and same step-index semantics as the part-side `orient`
 stay part style over the global defaults (only 4 of 200 parts override any
 colour today, all part-specific). The names remain available for a future
 additive change if a package-intrinsic case appears.
+
+## Amendment 3 — 2026-12-27 (Mingjie, Function 8 chat): measures are numbers (F2)
+
+Package-file measures stop being display strings:
+
+- `body` is an object `{"w": …, "l": …}` of plain numbers, mm implied —
+  **w is the FIRST number** of the pre-F2 `"W × L mm"` string (the
+  `bodyDimsOf` [W, L] contract; the F2 diagnosis verified this against
+  four code paths, and the alternative assignment cannot reproduce the
+  stored strings). `span` / `pitch` / `lead` are plain numbers.
+- **Hard cut:** the loader reads only the new shape. Conversion is
+  `scripts/convert-measures.mjs` (the tool of record); it composes every
+  field back under the decimal rule and stops on any mismatch, so the
+  conversion is proven, not sampled.
+- **Display strings are composed, never stored:** `js/data.js`
+  `adaptPackage` — the one translation point, as for the F1 tab object —
+  composes the runtime's `body` / `span` / `pitch` / `lead` strings from
+  the numbers under the **decimal rule (minimum 1 decimal place, more
+  when the number needs it)**. A DIP span composes with the `"rows"`
+  qualifier derived from `type` (the 13 pre-F2 `"… mm rows"` carriers
+  were exactly the 13 type-DIP packages); no qualifier is stored.
+- **One ruled exception:** TO-220-5 / TO-263-5 pitch was authored
+  `"1.70 mm"`; a number cannot hold the trailing zero, so it composes
+  as `"1.7 mm"`. Mingjie accepted the loss (ruling, 2026-12-27 09:24);
+  the BSC provenance in the test suite is unchanged. This is the only
+  displayed-string change in F2.
+- `packages/index.json` is regenerated in the same run (each entry's
+  body composed from its file's numeric body; never hand-edited). The
+  regeneration also corrected one stale entry the B32 body fix had
+  left behind: DIP-24's index body now reads 13.8 × 31.75 mm, matching
+  its file.
+- The in-code `PLACEHOLDER_PACKAGE` (SOP-16) is converted identically,
+  as its pinning test requires.
