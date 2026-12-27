@@ -10,6 +10,25 @@ by submitting you agree to contribute your part data under CC0-1.0.
 - Enter the part, package, function sets and pins.
 - Work from the datasheet, not from another chart: pin numbers, pin 1,
   power and ground must match the datasheet exactly.
+- Pin labels may carry markup (docs/data-format.md, "Label markup"):
+  `~{RST}` draws the overline that means **active-low**, `V_{CC}` draws
+  a subscript, and badges take the same markup (USB-C's `A_{1}` …
+  `B_{12}`). Type it as characters in the editor — the previews show
+  it formatted, and the file stores what you typed. Mark a pin
+  active-low only after checking its polarity in the datasheet:
+  suggestive names are not proof — `CLK INH` (74HC165), `CLR`
+  (74HC393), `OE` and `STROBE` (CD4094), `WP` (AT24C256) and the
+  `RST` / `SET` pins of CD4013 / CD4027 are all active-**high** and
+  stay plain.
+- Keep the vendor's own pin names as the datasheet prints them:
+  `NRST`, `NJTRST` and `SPI2_NSS` stay as they are — the leading `N`
+  is the vendor's own active-low spelling, and a bar is added only
+  where a per-pin datasheet check settles the polarity. The one
+  settled exception is NSS: write `~{NSS}`, with no `SPI*` prefix.
+  A prime is not an overline — 74HC595's `QH'` keeps its apostrophe
+  (`Q_{H}'`) — and the Arduino PWM labels (`~D3`, `~D5`, …) are
+  literal text, never markup: a bare `~` starts nothing, so leave
+  them exactly as written.
 - If the part carries a photo or image, say where it came from in
   `meta.notes` (for example: *"Image from the ESP32-WROOM-32E datasheet
   (Espressif)"*, or the photographer and licence for a photo).

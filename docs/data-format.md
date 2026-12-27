@@ -542,6 +542,88 @@ silently change what a file means).
   sanitizer's output language, in the plain URI-encoded form
   (no base64/charset wrapping).
 
+### Label markup
+
+The text of a function block (`f` / `fr`), a badge block (`b`)
+and a comment block (`c`) may carry two braced constructs,
+parsed by `js/markup.js`:
+
+| Written | Renders as |
+|---|---|
+| `~{RST}` | `RST` with an overline (the active-low bar) |
+| `V_{CC}` | `V` with subscript `CC` |
+| `~{Q}_{H}` | overlined `Q`, then subscript `H` |
+| `~{Q_{H}}` | `Q` and its subscript `H`, both under the line |
+| `~{E_{1}}` | `E` and its subscript `1`, both under the line (74HC154's enables) |
+
+Constructs may start or end anywhere in the text and may abut
+plain text (`R/~{W}`, `SH/~{LD}`, `1~{CLR}`); overline content
+may contain spaces (`~{OSC OUT}`). The one allowed nesting is a
+subscript inside an overline. There is no overline inside a
+subscript, no overline inside an overline and no subscript
+inside a subscript, and content is never empty (`~{}` and `_{}`
+are not constructs). Content may contain any character except
+`{` and `}` — other than the one nested `_{...}`.
+
+Nothing else is ever parsed: part names, subtitles, spec lines,
+silk/marking text, set names and pin numbers carry no markup.
+Markup is plain ASCII inside the existing string fields, so
+files and share links carry it with no format, schema or codec
+change, and links written before the feature decode identically.
+
+**Bare `~` and `_` are literal, forever.** A tilde is markup
+only as the two characters `~{`, an underscore only as `_{`.
+The Arduino PWM labels `~D3`, `~D5`, `~D6`, `~D9`, `~D10`,
+`~D11` and underscore names like `SPI2_NSS` are plain text and
+render exactly as written. `#`, `'`, `<`, `>`, `*`, `[`, `]`
+are never markup under any spelling — the prime in `Q_{H}'` is
+an apostrophe, not an overline.
+
+**Malformed markup renders literally.** A construct is
+recognised only when it is complete and legal; otherwise its
+opener's first character is plain text and scanning resumes one
+character later, so the text shows exactly what was typed and
+no character is ever eaten: `~{RST` stays `~{RST}`, `~{}` stays
+`~{}`, a stray `}` is just a `}`. In `~{A~{B}}` the outer
+construct is malformed (overlines do not nest), so `~{A` stays
+literal — but the inner `~{B}` is complete and legal by the
+time scanning reaches it and renders overlined, followed by a
+literal `}`. The parser never throws, and the format validator
+does not reject braces: a typo'd label is a data-review matter,
+and the literal fallback makes it harmless.
+
+**There are no escapes.** A backslash is an ordinary literal
+character everywhere. The strings `~{` and `_{` are reserved:
+there is no way to write them as literal adjacent characters in
+a label, badge or comment.
+
+**Visible text.** Stripping the markup (`stripMarkup` in
+`js/markup.js`) concatenates the visible glyphs: `~{RST}` →
+`RST`, `V_{CC}` → `VCC`, `~{Q}_{H}` and `~{Q_{H}}` → `QH`.
+Search matches a label when its stripped form contains the
+stripped query or its raw form contains the raw query
+(`labelMatches`), so `RST` finds `~{RST}` and `VCC` finds
+`V_{CC}`. Font fit measures visible glyphs only — markup
+characters cost nothing, and a subscript glyph counts at 0.70
+of a plain glyph — so `~{RST}` fits exactly like `RST`. The
+REDACT theme substitutes its plain constants before any
+parsing, and its keep-readable test compares the stripped
+text, so a label whose visible text is `GND` stays readable
+and no markup leaks into a redacted export. In exported SVG
+the overline is drawn geometry and a subscript is a smaller,
+lowered run of the same text element; in HTML surfaces (the
+static library pin tables, the editor previews) the same text
+serialises as `<sub>` and a CSS-overline `<span>`
+(`markupToHtml`).
+
+**In the editor**, text inputs always hold the raw markup —
+you type `~{RST}` as characters and committing stores it
+verbatim; nothing validates, rewrites or auto-completes it.
+Only previews are formatted: the block popup's samples, the
+pin-list chips and the library pin tables render the overlines
+and subscripts, and a pin-list chip's accessible name reads the
+stripped text.
+
 ### Rules
 
 - `version` pins the defaults above. Changing a default bumps
