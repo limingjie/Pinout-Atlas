@@ -2767,11 +2767,12 @@ await test("simplest drag rule: only the dragged item moves; disabled-side offse
   // Pin/gap row drags: one shared single-card move; the Item B
   // bundle (a pin's gap cards travelling with it) is gone from
   // every call site — card dragover, empty-group zone, folded
-  // header.
+  // header, and (B30, 2026-12-26) the silent EP wrap dragover
+  // that unplaces pin 0.
   assert(!js.includes("dragBundleFor") && !js.includes("moveDragBundle"),
     "no drag bundle remains anywhere in the editor");
-  assert.equal(pins.split("moveDragCard(drag,").length - 1, 4,
-    "the single-card move: one definition + all three row-drag call sites");
+  assert.equal(pins.split("moveDragCard(drag,").length - 1, 5,
+    "the single-card move: one definition + all four row-drag call sites");
   assert(pins.includes("parent.insertBefore(drag, refEl)") &&
     pins.includes("parent.appendChild(drag)") &&
     !pins.includes("for (const el of bundle)"),
@@ -3802,16 +3803,20 @@ await test("EP redesign: editor EP section — pinned on top, no side; Custom dr
   // side groups, and pin 0's card joins them (key "EP")
   // whenever pin 0 is unplaced. B26 (2026-12-26): the
   // "EP / Pin 0" section title/header is REMOVED — no header
-  // item is created for EP; the row simply shows first, and
-  // the Custom drop zone renders without one too.
+  // item is created for EP; the row simply shows first. B30
+  // (2026-12-26): the drop zone's hint line is REMOVED too —
+  // no EP zone element renders in any state; unplacing is
+  // the silent wrap dragover onto the first side header.
   assert(!pins.includes('hdr: "EP / Pin 0"'),
     "B26: no EP / Pin 0 section header is created in buildPins");
-  assert(pins.includes("orderedItems.push({ zone: \"EP\" });"),
-    "B26: the EP drop zone heads the list with no header above it");
+  assert(!pins.includes("orderedItems.push({ zone: \"EP\" });"),
+    "B30: no EP zone element is rendered in any state (the drop is silent)");
   assert(pins.includes('orderedItems.push({ pin, key: "EP" });'),
     "the unplaced pin-0 card belongs to the EP group, not a side");
-  assert(pins.includes("Pin 0 on no side — drawn as the corner callout."),
-    "the EP drop zone explains the unplaced state");
+  assert(!pins.includes("Pin 0 on no side"),
+    "B30: the pin-0 hint line is removed from the editor entirely");
+  assert(pins.includes('moveDragCard(drag, "EP", hdr);'),
+    "B30: dragging pin 0 onto the first side header unplaces it (silent drop)");
   assert(pins.includes('item.key !== "EP"'),
     "no + add-pin button on the EP header (pin 0 is never minted by a side add)");
   // The drag round-trip at the data level: the sequence drag

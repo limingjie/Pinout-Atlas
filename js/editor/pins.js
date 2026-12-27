@@ -1317,6 +1317,31 @@ export function buildPins() {
   pruneEmptyPin0(); // empty Pin 0 + EP off: row hidden/pruned
   syncPinSortBtn(); // B5: the face marks the order THIS list renders in — keep it synced on every build, loads included
   const wrap = $("pinBuilder"); wrap.innerHTML = "";
+  // B30 (2026-12-26): the SILENT EP drop. The pin-0 drop
+  // zone's hint line is gone (Mingjie 23:10: it "doesn't make
+  // any sense in any case" — it printed even on parts with no
+  // EP at all) and no zone element renders for EP in any
+  // state; unplacing still works — a pin-0 card dragged onto
+  // the FIRST side header (or the list area above it) adopts
+  // the EP group and lands ahead of that header, and the
+  // dragend commit reads it there (pin 0 in no side =
+  // unplaced = the corner callout). Pin 0 only: every other
+  // card keeps the headers' own rules (a folded header joins
+  // its side — the guard below leaves a folded first header's
+  // own drop alone; an unfolded one is no target).
+  wrap.addEventListener("dragover", e => {
+    if (pinSortSorted() || !seqCustom()) return;
+    const drag = wrap.querySelector(".pinCard.dragging");
+    if (!drag || drag.dataset.n !== "0" ||
+        drag.classList.contains("offsetCard")) return;
+    const hdr = wrap.querySelector(".pinSideHdr");
+    if (!hdr) return;
+    if (hdr.classList.contains("folded") && hdr.contains(e.target)) return;
+    const r = hdr.getBoundingClientRect();
+    if (e.clientY >= r.bottom) return;
+    e.preventDefault();
+    if (drag.dataset.group !== "EP") moveDragCard(drag, "EP", hdr);
+  });
   // Number order (pinSort): every grip in the list is hidden by
   // one CSS rule keyed off this class — a sort is not a sequence,
   // so the inert greyed grips are pure noise there. Sides mode
@@ -1449,26 +1474,26 @@ export function buildPins() {
         return have.size === want.size && [...want].every(n => have.has(n));
       });
     })();
-  // EP ROWS (EP build, 2026-12-26; B26, same day): pin 0
-  // UNPLACED (no sequence carries it) heads the list — pinned
-  // permanently on top, belonging to NO side; the editor face
-  // of the callout rule. B26 removed the "EP / Pin 0" section
-  // title/header (Mingjie 2026-12-26 22:43): the pin-0 row
-  // simply shows first, with NO title bar and no collapse
-  // toggle of its own; when no pin 0 is defined for the part,
-  // nothing renders in its place. Custom parts always get the
-  // drop zone (empty while pin 0 is placed or absent): pin 0
-  // dragged into a side becomes placed (a normal pin — it
-  // then lists in that side's verbatim group like any
-  // element); dragged back here it is unplaced again (the
-  // sequence commit drops it from the side). Catalogue parts
-  // get the rows when pin 0 is defined and unplaced — its
-  // rows stay editable like every catalogue pin, but its grip
-  // is inert (placement is the package's data).
+  // EP ROWS (EP build, 2026-12-26; B26, same day; B30, same
+  // day): pin 0 UNPLACED (no sequence carries it) heads the
+  // list — pinned permanently on top, belonging to NO side;
+  // the editor face of the callout rule. B26 removed the
+  // "EP / Pin 0" section title/header (Mingjie 2026-12-26
+  // 22:43): the pin-0 row simply shows first, with NO title
+  // bar and no collapse toggle of its own; when no pin 0 is
+  // defined for the part, nothing renders in its place. B30
+  // removed the drop zone's hint line entirely (Mingjie
+  // 2026-12-26 23:10): NO zone element renders for EP in any
+  // state — unplacing is the silent wrap dragover armed at
+  // the head of buildPins (pin 0 dragged onto the first side
+  // header unplaces it; dragged into a side it becomes
+  // placed, a normal pin that lists in that side's verbatim
+  // group like any element, and the sequence commit drops
+  // it from the side when it leaves). Catalogue parts get
+  // the rows when pin 0 is defined and unplaced — its rows
+  // stay editable like every catalogue pin, but its grip is
+  // inert (placement is the package's data).
   const p0pins = state.pins.filter(p => p.n === 0);
-  if (!pinSortSorted() && seqCustom() && pin0Grouped) {
-    orderedItems.push({ zone: "EP" });
-  }
   if (!pin0Grouped) {
     const showEp = !pinSortSorted() &&
       (seqCustom() || (pin0Defined() && p0pins.length));
@@ -1476,8 +1501,6 @@ export function buildPins() {
       for (const pin of p0pins) {
         orderedItems.push({ pin, key: "EP" });
       }
-      if (seqCustom() && !p0pins.length)
-        orderedItems.push({ zone: "EP" });
     } else {
       for (const pin of p0pins) orderedItems.push({ pin, key: "0" });
     }
@@ -1578,12 +1601,12 @@ export function buildPins() {
   // single-card move as a card dragover); on dragend the band
   // commit writes the assignment. Offset cards never land here (a
   // gap belongs to its side's sequence, and this side has none).
+  // (EP has no zone element since B30: the pin-0 drop is the
+  // silent wrap dragover armed at the head of buildPins.)
   const groupZoneEl = key => {
     const z = document.createElement("div");
     z.className = "pinGroupEmpty"; z.dataset.group = key;
-    z.textContent = key === "EP"
-      ? "Pin 0 on no side — drawn as the corner callout. Drag pin 0 here to unplace it."
-      : "No pins on this side — drop a pin here, or + to add one";
+    z.textContent = "No pins on this side — drop a pin here, or + to add one";
     z.addEventListener("dragover", e => {
       const drag = wrap.querySelector(".pinCard.dragging");
       if (!drag || drag.classList.contains("offsetCard")) return;
