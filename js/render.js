@@ -1834,8 +1834,19 @@ export function renderSVG(state, opts = {}) {
   // with BOTH sides (same column as the left numbers, same row
   // as the bottom numbers; the measured factor is sqrt(2) at
   // exactly 45 degrees). The pinout bottom reserves the
-  // callout's row (toggle-independent: state.ep gates only the
-  // ink). The leftward reach (epCalloutRelL, pkgX-relative)
+  // callout's row ONLY when the callout paints ink in this
+  // render (B40, Mingjie 2026-12-27: the frame is calculated
+  // dynamically from what the current state paints — no fixed
+  // reservation). The callout paints when EP is on AND it
+  // carries visible ink: the circled number (numbers shown) or
+  // drawn row content (badges / function blocks / a comment —
+  // those paint even with numbers hidden). When nothing paints
+  // (EP off, or an empty callout with numbers hidden) the block
+  // below never runs: pinoutBottom keeps its natural value and
+  // epCalloutRelL stays null, so the frame and the ink extent
+  // tighten to the painted pieces alone — one uniform rule,
+  // derived from the solved callout piece, never from package
+  // identity. The leftward reach (epCalloutRelL, pkgX-relative)
   // feeds the frame solver and the ink estimate so the chart
   // frames WITH the callout — its chain counts DRAWN badges
   // only (packed: a badge spacer leaves no empty slot), exactly
@@ -1860,7 +1871,17 @@ export function renderSVG(state, opts = {}) {
     return left;
   };
   let epCalloutRelL = null;
-  if (epCalloutPin && !quadDiamond) {
+  // B40: the painter's own paint predicate for the flat
+  // callout (the paint site below gates on epCalloutPin &&
+  // state.ep; inside it, the leader + circle paint only when
+  // pinShown, the row content whenever the pin carries drawn
+  // badges / blocks / a comment). The reservation follows the
+  // paint exactly.
+  const epCalloutPaints = !!epCalloutPin && !!state.ep &&
+    (pinShown || linesOf(epCalloutPin).some(ln =>
+      ln.badges.some(b => !b.badgeSpacer) ||
+      ln.fns.some(f => !f.spacer) || !!ln.comment));
+  if (epCalloutPin && !quadDiamond && epCalloutPaints) {
     const epLines = linesOf(epCalloutPin);
     const epLeadIdx = leadIdxOf(epCalloutPin);
     const need = bodyBot() + epOff +

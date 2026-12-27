@@ -4627,24 +4627,26 @@ await test("bug fix: pinout-to-footer gap is pose-invariant — the footer reads
     // Carve-out (EP consistency build, 2026-12-26 — Mingjie's
     // unified EP model): a TWO-SIDE package's pin 0 is now
     // UNPLACED (the 23 in-sequence placements are stripped), so
-    // its parts join the callout class. The frame RESERVES the
-    // callout's row toggle-independently (render.js: state.ep
-    // gates only the ink) — at the L/R poses, where no bottom
-    // band extends past the body's bottom-left corner, the
-    // reservation IS the pinout bottom, so the stored (EP-off)
-    // gap reads footerGap + the reserved row (72 measured) and
-    // the EP-on gap reads footerGap + 10 (the empty callout's
-    // circle bottom sits 10 above the reserved row's bottom:
-    // centre + 24 against centre + LINE_H/2). At the T/B poses
-    // the bottom band already extends past the reservation and
-    // the gap is footerGap exactly. What the design guarantees,
-    // and what is pinned here: footY never moves with the EP
-    // toggle; with EP on the gap stays within [footerGap,
-    // footerGap + 10]; hiding the callout never pulls the
-    // footer up. (Four-side callout parts keep the plain path:
-    // a bottom band is present at every flat pose, so their
-    // reservation never binds; diamond poses have their own
-    // carve-out below.)
+    // its parts join the callout class.
+    // RE-PIN (B40, Mingjie 2026-12-27 — dynamic frame): the
+    // frame no longer reserves the callout's row
+    // toggle-independently; it calculates its space from what
+    // the current state paints. With EP on the callout paints,
+    // the row is reserved exactly as before, and the EP-on gap
+    // reads footerGap + 10 (the empty callout's circle bottom
+    // sits 10 above the reserved row's bottom: centre + 24
+    // against centre + LINE_H/2) at the L/R poses, footerGap
+    // exactly at the T/B poses where the bottom band already
+    // extends past the reservation. With EP off nothing paints,
+    // NO row is reserved, and the gap is footerGap exactly at
+    // every pose — the footer tightens up by the released row
+    // (72 at the L/R poses where the reservation was the pinout
+    // bottom). What is pinned here: EP-on unchanged; EP-off ==
+    // the plain no-callout gap; the toggle delta is exactly the
+    // painted callout's row, never more. (Four-side callout
+    // parts keep the plain path: a bottom band is present at
+    // every flat pose, so their reservation never binds;
+    // diamond poses have their own carve-out below.)
     const stc = canonicalizeState(structuredClone(part));
     const pkc = pkgOf(stc);
     const callout2 = pkc.sides !== 4 && pin0DefinedFor(pkc, stc) && !pin0DefOf(pkc);
@@ -4652,13 +4654,22 @@ await test("bug fix: pinout-to-footer gap is pose-invariant — the footer reads
       const stored = gapAt(part, step);
       const off = gapAt(part, step, true);
       const on = gapAt(part, step, false, true);
-      assert(Math.abs(stored.footY - off.footY) <= 0.5 &&
-             Math.abs(on.footY - off.footY) <= 0.5,
-        `${label}: footY ${stored.footY} is EP-toggle-independent (on ${on.footY}, off ${off.footY}) — the frame reserves the callout row`);
+      // B40: EP off paints nothing, so no row is reserved and
+      // the gap is the plain footerGap; EP on reserves exactly
+      // the painted callout's row (footY delta in [0, 72]: 72
+      // at the L/R poses where the reservation was the pinout
+      // bottom, 0 at T/B poses where the bottom band already
+      // extends past it). The stored render follows its own
+      // stored EP flag (the catalogue parts store EP off;
+      // ESP32-WROOM-32 stores EP on).
+      assert(Math.abs(stored.footY - (stc.ep ? on.footY : off.footY)) <= 0.5,
+        `${label}: stored footY ${stored.footY} == its stored-EP render (on ${on.footY}, off ${off.footY})`);
+      assert(Math.abs(off.gap - off.footerGap) <= 3,
+        `${label}: EP-off gap ${off.gap.toFixed(1)} == footerGap ${off.footerGap} (frame tightened, no reserved row)`);
+      assert(on.footY - off.footY >= -0.5 && on.footY - off.footY <= 72.5,
+        `${label}: EP-on footY ${on.footY} - EP-off ${off.footY} is exactly the painted callout's row (0..72)`);
       assert(on.gap >= on.footerGap - 3 && on.gap <= on.footerGap + 13,
         `${label}: EP-on gap ${on.gap.toFixed(1)} within [footerGap, footerGap + 10] of the reserved callout row`);
-      assert(stored.gap >= on.gap - 3 && stored.gap > 0,
-        `${label}: stored gap ${stored.gap.toFixed(1)} >= EP-on gap ${on.gap.toFixed(1)} (hiding the callout never pulls the footer up)`);
     };
     if (callout2) assertCallout(classicStep, `${part.part} classic`);
     else if (squeezed(classic)) assertSqueezed(classic, `${part.part} classic`);
@@ -4718,13 +4729,19 @@ await test("bug fix: pinout-to-footer gap is pose-invariant — the footer reads
     // on a two-side EP package, so its 270° pose is a callout-
     // reservation pose now (see the carve-out above): with EP
     // on, the empty callout's circle leaves the gap at
-    // footerGap + 10 = 60; stored EP-off it reads 122 by the
-    // toggle-independent reservation. The other two named
-    // reports keep the plain 50.
+    // footerGap + 10 = 60; stored EP-off it read 122 by the
+    // toggle-independent reservation.
+    // RE-PIN (B40, 2026-12-27): the reservation is dynamic —
+    // stored EP-off paints nothing, reserves nothing, and the
+    // gap is the plain 50 like the other two named reports;
+    // EP-on keeps 60 exactly.
     if (name === "CH552/4E") {
       const on = gapAt(byPart(name), 3, false, true);
       assert(Math.abs(on.gap - 60) <= 3,
         `CH552/4E at 270°: EP-on gap ${on.gap.toFixed(1)} == 60 (footerGap + the empty callout's 10 slack)`);
+      const stored = gapAt(byPart(name), 3);
+      assert(Math.abs(stored.gap - 50) <= 3,
+        `CH552/4E at 270°: stored EP-off gap ${stored.gap.toFixed(1)} == 50 (B40: no reserved row when nothing paints)`);
       continue;
     }
     const { gap } = gapAt(byPart(name), 3);
@@ -4931,6 +4948,16 @@ await test("band centring: bands extend only for symmetry, pinout centred when t
       // walker reads it off-centre by the reservation (ADS1115
       // k0: 38) — measure this class with EP on, where the
       // reserved ink actually paints.
+      // RE-PIN (B40, Mingjie 2026-12-27): the reservation is
+      // dynamic now — it exists only when the callout paints.
+      // EP-on + numbers shown is unchanged (the ink paints, the
+      // frame reserves it). EP-on + numbers HIDDEN: an EMPTY
+      // callout (this class: no pin-0 row content) paints
+      // nothing, reserves nothing, and the part centres exactly
+      // like a no-callout part — the hidden branch below is
+      // re-pinned from the +37.6..38.6 reservation residual to
+      // centred. The class is still measured with EP on so the
+      // shown branch keeps pinning the painted-callout frame.
       let callout2Side = false;
       { const pk = pkgOf(s);
         if (pin0DefinedFor(pk, s) && !pin0DefOf(pk)) {
@@ -4966,10 +4993,18 @@ await test("band centring: bands extend only for symmetry, pinout centred when t
         // zero; whether the frame should release the
         // reservation when nothing paints is a design question
         // above this build (flagged in the build record).
+        // RE-PIN (B40, Mingjie 2026-12-27 — the design question
+        // answered: release it): the frame now reserves only
+        // what paints. Numbers shown is UNCHANGED (the circle
+        // paints; residual +7.0..7.6 stands). Numbers hidden,
+        // the empty callout paints nothing, no reach is
+        // reserved, and the class centres exactly (measured
+        // 0.0 across all 16 parts) — the +37.6..38.6 empty
+        // reservation residual is gone, not re-pinned.
         if (nums === "shown")
           assert(off >= 6 && off <= 8.5, `${at}: callout estimate residual in [6, 8.5], got ${off.toFixed(1)}`);
         else
-          assert(off >= 36.5 && off <= 39.5, `${at}: unpainted callout reservation residual in [36.5, 39.5], got ${off.toFixed(1)}`);
+          assert(Math.abs(off) <= 1, `${at}: centred (B40: unpainted callout reserves nothing), got ${off.toFixed(1)}`);
       } else if (["CH32V003J4M6", "CH32V004F6P1", "CH32V005F6P6", "CH32V006F8P6", "CH32X033F8P6"].includes(part.part)) {
         // RE-PIN (P3e, Function 7 Run 3): the ~-4 even-k
         // residual was the estimate's unmodelled multi-row
