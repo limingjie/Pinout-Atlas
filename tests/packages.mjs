@@ -219,6 +219,14 @@ await test("library states identical to the pre-rollout states (format rollout f
   // the Foundation's 40-position edge connector, and one
   // meta.notes sentence updated to match; every other entry
   // is untouched.
+  // Regenerated again, deliberately, for B42 migration batch
+  // M1 (74xx label markup, Mingjie 2026-12-27): only the 13
+  // M1 entries (74HC74, 74HC125, 74HC138, 74HC154, 74HC157,
+  // 74HC161, 74HC164, 74HC165, 74HC245, 74HC273, 74HC373,
+  // 74HC374, 74HC595) were re-hashed from their migrated
+  // states — 78 pin labels gained ~{...} overlines / _{...}
+  // subscripts per the B42 pin list; every other entry is
+  // untouched.
   const hashes = JSON.parse(fs.readFileSync(
     new URL("./fixtures/pre-rollout-state-hashes.json", import.meta.url), "utf8"));
   const stable = v => JSON.stringify(v, (k, val) =>
