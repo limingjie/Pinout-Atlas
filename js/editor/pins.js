@@ -1718,7 +1718,18 @@ export function buildPins() {
       if (item.key !== "EP" &&
           (seqCustom() || (!isCataloguePart() && state.pkgCustom))) {
         const addOff = document.createElement("button"); addOff.type = "button";
-        addOff.className = "pinSideAdd pinSideAddOff"; addOff.textContent = "↕";
+        addOff.className = "pinSideAdd pinSideAddOff";
+        // B33 (2026-12-26): the glyph is Mingjie's picked
+        // SPACING + PLUS icon (the badged twin of the offset
+        // row's Spacing glyph, B27) as an inline SVG — the
+        // ↕ text glyph read as "expand". The source file's
+        // white knockout underlay under the plus is dropped:
+        // the plus crosses no other stroke (the bottom bar
+        // is shortened to clear it), so the glyph is
+        // background-independent as drawn.
+        addOff.innerHTML = `<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">` +
+          `<path d="M4 5h16M4 19h10.5M12 7.5v9M9 10.5 12 7.5l3 3M9 13.5l3 3 3-3M18.5 16.5v5M16 19h5" fill="none" ` +
+          `stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
         addOff.setAttribute("aria-label", `Add an offset to the ${item.hdr} side`);
         addOff.dataset.tip = `Add an offset to the ${item.hdr} side`;
         addOff.addEventListener("click", () => {
