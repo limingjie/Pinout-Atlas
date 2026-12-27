@@ -1281,11 +1281,21 @@ html[data-theme="dark"] #tip{background:#0d1117;border:1px solid #30363d}
 #pinBuilder.pinsNumber .pinGrip{display:none}
 .pinCard.dragging{opacity:.45}
 /* Gap row = a normal pin row holding settings, not blocks.
-   gap:0 like .pinCard, so grip / number column / content land
-   on the pin rows' column grid exactly. */
-.offsetCard{align-items:center;gap:0;font-size:12px;color:var(--muted);
+   B27, ITERATION 3: a sequence offset row is NOT
+   laid out on the pin rows' number/badge columns — its grip,
+   Spacing icon, "Offset" word and control simply flow left in one
+   flex row with 8px spacing; the tools stay at the right. */
+.offsetCard{align-items:center;gap:8px;font-size:12px;color:var(--muted);
   height:35px;box-sizing:border-box}
-.offsetCard .offsetLbl{font-weight:600;color:var(--ink)}
+/* ITERATION 4: the icon is a 26px grid cell — the box's own
+   height — centred by the row like the box, and its arrow is
+   an inline SVG symmetric about its centre, so the ink sits
+   on the box's midline by construction in any font (the ↕
+   text glyph's ink rides its font's line box, ~0.8px low in
+   Chromium's font). */
+.offsetCard .offsetIcon{flex:none;display:grid;place-items:center;
+  height:26px;color:var(--ink)}
+.offsetCard .offsetLbl{flex:none;font-weight:600;color:var(--ink)}
 /* Gap row actions sit at the row's RIGHT edge in the pin rows'
    action language: [duplicate] [x], 28px borderless like .rowTools */
 .offsetCard .offsetTools{margin-left:auto;flex:none;opacity:1}
@@ -1296,46 +1306,80 @@ html[data-theme="dark"] #tip{background:#0d1117;border:1px solid #30363d}
    element; read-only ones (catalogue by-sides, Q9) dim their
    fields. (The dashed end-append row was deleted by B9/B10 —
    inserting elements is the side header's job now.) */
-.seqReadonly .offsetSeg{opacity:.55}
-/* Offset label box (Mingjie 2026-12-23; B25, 2026-12-26):
-   the box SPANS the pin-number cell and the badge cell beside
-   it — 43px (the 34px number pill + 8px padding + 1px
-   divider) + 70px (the badge cell the pin rows' blocks sit
-   past) = 113px — because the word "Offset" in the 43px
-   number column alone stretched that column to word width.
-   The label reads "↕ Offset" across the span; the pin rows'
-   number column itself stays digit-width (43px, untouched),
-   and the mm cluster starts at the same absolute edge as
-   before (its old 70px margin is now inside this span). */
-.offsetNumCol{flex:none;width:113px;align-self:stretch;display:flex;
-  align-items:center;justify-content:center;
-  padding:0 8px 0 0;border-right:1px solid var(--line2)}
-/* Offset control (B8, 2026-12-26 — supersedes the rows+mm
-   cluster of gap-UI Design 2): one .segCtl cluster holding ONE
-   standard numCtl (unit "mm") — the +/- steppers overlay the
-   unit cell, as in every other control (Mingjie: "the +/-
-   should lay on top of unit"). */
-.offsetSeg{flex:1 1 auto;min-width:0}
-/* In the 35px gap rows the cluster runs at the row's own scale */
-.offsetCard .offsetSeg{height:28px}
-/* Offset cluster width + left space (2026-12-23, Mingjie: the
-   control "should not stretch as wide as the column" and sits
-   "too close to the vertical line"): in an offset card the
-   cluster sizes to its content instead of flex-stretching —
-   one fixed content column (a signed mm value plus its unit
-   cell) — and it starts where the pin rows' function blocks
-   start, so the row's content shares one left edge. B25
-   (2026-12-26): the 70px that used to be this left margin
-   (divider + badge column 65px + row gap 4px + rows inset
-   1px) is now the second cell of the label's span (see
-   .offsetNumCol), so the margin itself is 0 and the cluster's
-   absolute start is unchanged. flex:0 1 auto lets the column
-   compress rather than collide with the right-edge tools in
-   a narrow panel. The popup site keeps the stretching base
-   rule above. */
-.offsetCard .offsetSeg{flex:0 1 auto;margin-left:0;
-  grid-template-columns:minmax(0,100px)}
-.offsetCard .offsetSeg .numCtl{height:26px}
+.seqReadonly .offsetPairSeg{opacity:.55}
+/* (B25's .offsetNumCol two-cell label span is REMOVED by
+   B27 per Mingjie's iteration-3 verdict: no column wrapper,
+   and no vertical line standing before the control. B8's
+   single-mm .offsetSeg cluster is likewise DELETED — the
+   pair control below is the offset card's only control.) */
+/* B27, ITERATION 4 — the pair offset control
+   (Mingjie 2026-12-26): [-] rows [+] row  ±(SVG)
+   [-] mm [+] mm, each group ONE box in the site's numCtl
+   pattern — decrease, field, increase and unit inside a
+   single border (1px var(--line), radius 6px, card ground).
+   Divider spec, copied from the shipped controls in this
+   same file: .numCtl .unit (line 533) and .numCtl .arrows
+   (line 536) both split their zone with "border-left:
+   1px solid var(--line)" — a straight vertical line
+   spanning the zone's full stretched height inside the
+   box. Here EVERY following zone carries that same left
+   border: the field splits it from decrease, the increase
+   step splits it from the field, and the unit splits it
+   from increase. No right borders, no per-field outline:
+   an input's focus ring moves to the whole box (the
+   .numCtl input's inset accent shadow, line 826, reads as
+   the whole control's ring there because the input spans
+   the control; here the box itself carries it). The sign
+   stays its own borderless SVG button between the boxes.
+   In an offset card the cluster sizes to its content.
+   ITERATION 4 (Mingjie 2026-12-26 23:37, literal): the
+   step zones are FLAT AREAS of the box — no border of
+   their own, no radius, no background, no shadow. The
+   base input/button rules give every input and button
+   "border-radius: 5px" (line 331; 8px at line 15), and
+   iteration 3 never reset it on .offStep/.offInp, so
+   their left borders followed the rounded corners and
+   the dec|field and field|inc dividers rendered as
+   curved arcs (the unit span, radius 0, drew the only
+   straight line). Both rules now pin border-radius: 0
+   and box-shadow: none, so the ONLY boundaries inside
+   the box are the three straight 1px left borders. A
+   hovered step's tint fills its zone's full rectangle
+   (the button IS the zone: a stretched flex child), so
+   the lines stay straight and unbroken in every state. */
+.offsetPairSeg{flex:1 1 auto;min-width:0;display:flex;align-items:center}
+.offsetCard .offsetPairSeg{flex:0 1 auto}
+.offPair{display:flex;align-items:center;gap:2px;height:28px}
+.offBox{display:flex;align-items:stretch;flex:none;height:26px;
+  box-sizing:border-box;border:1px solid var(--line);border-radius:6px;
+  overflow:hidden;background:var(--card)}
+.offStep{flex:none;width:22px;padding:0;display:grid;place-items:center;
+  border:none;border-radius:0;background:transparent;box-shadow:none;
+  color:var(--ink);font-size:15px;font-weight:700;line-height:1;cursor:pointer}
+.offStep:hover{background:var(--hover)}
+.offInp{flex:none;width:38px;box-sizing:border-box;
+  border:none;border-left:1px solid var(--line);border-radius:0;
+  background:transparent;box-shadow:none;
+  color:var(--ink);font-size:12px;padding:2px 4px;text-align:right;
+  -moz-appearance:textfield;appearance:textfield}
+.offMmInp{width:44px}
+.offStepInc{border-left:1px solid var(--line)}
+.offInp:focus-visible{outline:none;box-shadow:none}
+.offBox:has(.offInp:focus-visible){box-shadow:inset 0 0 0 2px var(--accent)}
+.offInp::-webkit-inner-spin-button,.offInp::-webkit-outer-spin-button{
+  -webkit-appearance:none;margin:0}
+.offUnit{flex:none;display:grid;place-items:center;padding:0 3px;
+  border-left:1px solid var(--line);color:var(--muted);font-size:12px}
+.offSign{flex:none;width:20px;height:26px;padding:0;display:grid;place-items:center;
+  border:1px solid transparent;border-radius:6px;background:transparent;
+  color:var(--ink);cursor:pointer}
+.offSign:hover{background:var(--hover)}
+.offSign.neg .signV{display:none}
+.offMmOnly{font-size:12px;color:var(--ink);padding:0 2px;white-space:nowrap}
+/* The control's one site is the offset card, since the B31
+   ruling removed Offset from the block popup. On the card it
+   flows left directly after the Spacing icon and "Offset" word —
+   no label column in front of it (iteration 3). */
 .imgScaleWrap{display:flex;align-items:center;gap:8px;max-width:calc(var(--ctlMax) + 68px)}
 .imgScaleWrap input[type=range]{flex:1;min-width:0}
 /* Item E (2026-12-23): ONE shared vertical spacing for control rows

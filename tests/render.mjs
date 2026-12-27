@@ -609,13 +609,16 @@ await test("gap scale: one canonical definition (model.js unitKFor), frozen valu
   const app = editorSource();
   // RE-PINNED (B8, 2026-12-26): the editor's unitKOf delegate is
   // DELETED — its only consumer was the offset field's ±400 pt
-  // clamp, sized for a ±½-pitch remainder. The single mm field
-  // (B8) clamps at ±99.5 pitches in mm (see clampOffsetMM in
-  // pins.js), so the editor no longer derives the scale at all;
-  // the renderer and format still share the one definition.
+  // clamp, sized for a ±½-pitch remainder, so the editor no
+  // longer derives the scale at all; the renderer and format
+  // still share the one definition. RE-PINNED AGAIN (B27): the
+  // pair field carries NO clamp at all — its total composes
+  // exactly as entered — so the ±99.5-pitch clamp B8 put in
+  // its place is deleted too.
   assert(!app.includes("unitKOf"), "B8: the editor's unitKOf delegate is deleted with the remainder clamp");
-  assert(app.includes("const lim = 99.5 * (pitchMmOf(pkgOf(state)) || 2.54);"),
-    "B8: the offset field clamp is ±99.5 pitches in mm");
+  assert(!app.includes("const lim = 99.5 *") &&
+    app.includes("cur.rows * pitch + cur.sign * cur.mm"),
+    "B27: no offset clamp remains; the pair total composes exactly as entered");
   // Behaviour pin: a legacy pt gap converts at the shared scale —
   // chipH 72 on the LM358 (DIP-8, pitch 2.54): unitK = 102/2.54, so a
   // pt 20 gap lands on exactly 20/unitK mm.

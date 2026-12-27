@@ -473,8 +473,8 @@ await test("bundle: B31 — the block popup has NO Offset type (pins only; row 2
     !js.includes("const leadingSeqEl") && !js.includes("gapMini"),
     "popup offset type, settings row, target and write path all deleted");
   assert(!css.includes(".popSample.tOffset") && !css.includes(".popOffsetRow") &&
-    !css.includes(".popTypeOff") && css.includes(".offsetSeg{flex:1 1 auto;min-width:0}"),
-    "popup offset CSS deleted; the in-place card's single-field cluster (B8) stays");
+    !css.includes(".popTypeOff") && css.includes(".offsetPairSeg{flex:1 1 auto;min-width:0"),
+    "popup offset CSS deleted; the in-place card's pair control (B27) is the offset control");
   // offsets still enter and edit where B9/B10 put them: the
   // side header's Offset button, Shift+Enter, the in-place card
   assert(js.includes("addOffsetToSide(item.key)") &&
@@ -1196,21 +1196,24 @@ await test("bundle: header preset list — 24 sizes sorted by rows then pins (20
     "select options + variant keys both derive from the one list, in list order");
 });
 
-await test("bundle: sequence offset row UI (single mm field, right-edge remove, Shift+Enter append, cross-side drag)", () => {
+await test("bundle: sequence offset row UI (pair field, right-edge remove, Shift+Enter append, cross-side drag)", () => {
   // REWRITTEN (Function 7 P5/P7): the per-pin gap cards, their
   // duplicate action and the trailing-gap card are DELETED.
   // Their successor is the sequence offset card (P5): one card
   // per {offset} element of the side's definition sequence.
+  // RE-PINNED (B27, 2026-12-26): the card's control is the
+  // pair field (rows box + sign + mm box), in a plain left
+  // flow after the grip — B8's single-mm cluster and B25's
+  // number-column label span are both superseded.
   const js = editorSource();
   const css = fs.readFileSync(new URL("../css/style.css", import.meta.url), "utf8");
-  // (1) ONE mm field — built once by the shared offset-field
-  // builder (B8: the rows+mm cluster and its "+" divider are
-  // deleted); the offset card puts the label in the pin-number
-  // column first.
-  assert(js.includes("parts: [lbl, seg]") &&
-    js.includes("seg.append(ctl.wrap);") &&
-    js.includes("row.append(numCol, offsetF.seg);"),
-    "offset displays as one mm field in the shared cluster");
+  // (1) ONE pair control — built once by the shared pair
+  // builder; the row is grip, Spacing icon, "Offset", control.
+  assert(js.includes("function buildOffsetPairField(") &&
+    js.includes('seg.className = "offsetPairSeg"') &&
+    js.includes("row.append(icon, lbl, segNode);") &&
+    !js.includes("offsetNumCol"),
+    "offset displays as the B27 pair control in a plain left flow (no number column)");
   // (2) actions at the right edge: [x] only, in .rowTools
   // language — an offset is a definition element, not a
   // duplicable card.
@@ -1223,7 +1226,7 @@ await test("bundle: sequence offset row UI (single mm field, right-edge remove, 
   // (3) catalogue offset cards are READONLY (Q9): disabled
   // fields, no remove, inert grip.
   assert(js.includes("row.classList.add(\"seqReadonly\")") &&
-    js.includes("Package offset — part of the package definition (read-only)"),
+    js.includes("Package offset — part of the package definition (read-only, shown in mm)"),
     "catalogue offset cards render readonly");
   // (4) Shift+Enter appends an offset at the END of the pin's
   // side sequence (Custom parts) + info text.
@@ -1329,89 +1332,91 @@ await test("bundle: one number-field helper for every numeric input", () => {
     "stepFieldBy uses the bound get() as its fallback");
   assert(app.includes("stepNumText(input.value, parseFloat(input.step) || 1, dir,"),
     "stepFieldBy passes the fallback through");
-  // Offset commit reads go through the helper's commit parse too
-  // (via the shared gap-field builder, bundle 2).
-  assert(app.includes("readMm: () => clampOffsetMM(ctl.read())") && app.includes("clampOffsetMM(v)"),
-    "offset field parses through the helper");
-  assert(!app.includes("clampOffsetMM(parseFloat("), "no raw parseFloat offset parse remains");
+  // Offset reads go through the helper's read path too: the
+  // B27 pair builder reads both its inputs via readNumField.
+  // (B8's clamped single-mm read is deleted with that field —
+  // the pair composes its total exactly as entered, no clamp.)
+  assert(app.includes("cur.rows = readNumField(rowsInp, cur.rows)") &&
+    app.includes("let v = readNumField(mmInp, cur.mm)"),
+    "offset pair field parses through the helper's readNumField");
+  assert(!app.includes("const clampOffsetMM"), "B27: the offset clamp is deleted with the B8 field");
 });
 
-await test("bundle: offset field built once — the single-mm builder, one site since B31 (B8)", () => {
+await test("bundle: offset field built once — the pair builder, one site since B31 (B27)", () => {
   const app = editorSource();
-  // One builder, defined once (B8: buildOffsetField replaces
-  // the rows+mm buildOffsetFields); the per-site factories are
-  // gone, and so is the decomposition itself.
-  assert.equal(app.split("function buildOffsetField(").length - 1, 1,
-    "buildOffsetField is defined exactly once");
-  assert(!app.includes("buildOffsetFields") && !app.includes("decomposeOffset") &&
+  // One builder, defined once (B27: buildOffsetPairField
+  // replaces B8's buildOffsetField); the per-site factories
+  // are gone, and so is B8's clamp.
+  assert.equal(app.split("function buildOffsetPairField(").length - 1, 1,
+    "buildOffsetPairField is defined exactly once");
+  assert(!app.includes("function buildOffsetField(") && !app.includes("decomposeOffset") &&
     !app.includes("clampOffsetRows") && !app.includes("readRows"),
-    "B8: the rows+mm decomposition and its builder are deleted");
+    "B27: the B8 single-mm builder and the old decomposition are deleted");
   assert(!app.includes("mkGapNum") && !app.includes("const mkNum"),
     "the per-site gap field factories (mkGapNum / mkNum) are gone");
   // ONE site calls the builder since B31 — the sequence offset
   // card (seqOffsetRowEl). The block popup's Offset row, the
-  // builder's second site, is removed with the popup's Offset
-  // type: no manual-mode call, no popup append of its parts.
-  assert.equal(app.split("const offsetF = buildOffsetField({").length - 1, 1,
+  // builder's second site in the B8 era, is removed with the
+  // popup's Offset type.
+  assert.equal(app.split("const offsetF = buildOffsetPairField({").length - 1, 1,
     "one site calls the builder (the sequence offset card)");
-  assert(!app.includes('events: "none",') &&
-    !app.includes("offsetRow.append(...offsetF.parts);") &&
-    !app.includes("const writeSeqSpace"),
-    "the popup's manual-mode builder call and its append are gone (B31)");
-  assert.equal(app.split("row.append(numCol, offsetF.seg);").length - 1, 1,
-    "the sequence offset card places the number column + cluster");
-  assert.equal(app.split('numCol.className = "offsetNumCol";').length - 1, 1,
-    "the sequence offset card builds the pin-number label column");
-  // Clamping lives only in the builder: clampOffsetMM on the
-  // set and read paths; the half-pitch warning is gone with the
-  // rows it advised converting to.
-  assert(!app.includes("offsetWarn"),
-    "B8: the mm-beyond-half-pitch warning is deleted (no rows to convert to)");
-  assert(app.includes("readMm: () => clampOffsetMM(ctl.read())") &&
-    app.includes("set: v => onMm(clampOffsetMM(v))"),
-    "the clamped read/set live in the builder");
-  assert(app.includes("const ctl = bindNumField(inp, { events,"),
-    "offset field is still wired through bindNumField");
+  assert(!app.includes("const writeSeqSpace") && !app.includes("const leadingSeqEl"),
+    "the popup's sequence write/read helpers stay deleted (B31)");
+  assert.equal(app.split("row.append(icon, lbl, segNode);").length - 1, 1,
+    "the sequence offset card appends grip-flow: icon, label, control");
+  assert(!app.includes("offsetNumCol"),
+    "B27: B25's number-column label span is superseded (no column wrapper)");
+  // No clamp, no warning, no roll-up: the pair composes the
+  // element total exactly as entered and is preserved on the
+  // element in EDITOR STATE ONLY — the stored format stays
+  // {"offset": mm}.
+  assert(!app.includes("offsetWarn") && !app.includes("const clampOffsetMM"),
+    "B27: no half-pitch warning and no clamp on the pair path");
+  assert(app.includes("el.pair = { r: p.rows, s: p.sign, m: p.mm }") &&
+    app.includes("el.offset = p.total;"),
+    "the entered pair is preserved on the element; the stored value is the composed total");
+  assert(app.includes("cur.rows * pitch + cur.sign * cur.mm"),
+    "the total composes as rows x pitch + signed mm, exactly as entered");
 });
 
-await test("bundle: offset control — one mm numCtl in the cluster, label in the number column (B8)", () => {
+await test("bundle: offset control — two one-box groups + sign, plain left flow (B27)", () => {
   const app = editorSource();
   const css = fs.readFileSync(new URL("../css/style.css", import.meta.url), "utf8");
-  // ONE numCtl in the .segCtl.offsetSeg cluster — no rows half,
-  // no "+" divider cell (both deleted with the decomposition).
-  assert(app.includes('seg.className = "segCtl offsetSeg"') &&
-    app.includes("seg.append(ctl.wrap);") &&
-    !app.includes("offsetPlus"),
-    "buildOffsetField assembles one .segCtl.offsetSeg cluster with a single numCtl");
-  // The field is the STANDARD unit-wrapped numCtl (unit "mm"),
-  // so its steppers come from makeNumCtl — overlaid on the unit
-  // cell, never an offset-specific docked arrangement.
-  assert(app.includes('unit: "mm", step: "0.01"'),
-    "the offset field is a unit-wrapped numCtl (mm, step 0.01)");
-  assert(!css.includes(".offsetSeg .arrows{left") && !css.includes("dock"),
-    "no docked-left stepper variant exists in the offset CSS");
-  // The widened 34px unit cell existed so "rows" fit beneath
-  // the steppers; with one mm field the stock cell returns.
-  assert(!css.includes(".offsetSeg .numCtl .unit{width:34px}"),
-    "the 34px rows unit cell is gone with the rows field");
-  // The offset label's box (B25, 2026-12-26) SPANS the
-  // pin-number cell and the badge cell: 43px (34px pill + 8px
-  // padding + 1px divider) + 70px badge cell = 113px, reading
-  // "↕ Offset"; the pin rows' number column stays 43px.
-  assert(css.includes(".offsetNumCol{flex:none;width:113px"),
-    "B25: label box spans number + badge cells (113px)");
-  assert(app.includes('offsetF.label.textContent = "↕ Offset";'),
-    "B25: the offset card's label reads glyph + word");
-  assert(!css.includes("padding-left:44px"),
-    "the old past-the-column label offset is gone");
-  // The loose-field styling is gone with the loose fields.
-  assert(!css.includes(".offsetCard input{") && !css.includes(".popOffsetRow input{"),
-    "loose offset-field CSS removed (the field lives in a numCtl now)");
-  // Cluster scale per site: the standard 32px .segCtl in the
-  // popup; 28px inside the 35px offset rows.
-  assert(css.includes(".offsetCard .offsetSeg{height:28px}") &&
-    css.includes(".offsetCard .offsetSeg .numCtl{height:26px}"),
-    "offset-row cluster runs at 28px; the popup keeps the standard 32px");
+  // TWO one-box groups in the numCtl pattern — [dec | field |
+  // inc | row] and [dec | field | inc | mm] — with the SVG
+  // sign between them carrying the mm sign.
+  assert(app.includes('mkBox(mkStep("rows", -1), rowsInp, mkStep("rows", 1), mkUnit("row"))') &&
+    app.includes('mkBox(mkStep("mm", -1), mmInp, mkStep("mm", 1), mkUnit("mm"))') &&
+    app.includes('signBtn.className = "offSign"'),
+    "buildOffsetPairField assembles rows box + sign + mm box");
+  // Steppers step 0.5 in each field's own unit; typing is
+  // free and exact; the rows field accepts typed negatives.
+  assert(app.includes('rowsInp.step = "0.5"') && app.includes('mmInp.step = "0.5"') &&
+    app.includes("cur.rows = round3(cur.rows + dir * 0.5)"),
+    "steppers step 0.5 per click in their own unit");
+  // Zones are FLAT and split by straight 1px var(--line)
+  // left borders at full inner height; the focus ring sits
+  // on the whole box.
+  assert(css.includes(".offBox{display:flex;align-items:stretch;flex:none;height:26px") &&
+    css.includes("border-left:1px solid var(--line)") &&
+    css.includes(".offBox:has(.offInp:focus-visible){box-shadow:inset 0 0 0 2px var(--accent)}"),
+    "one bordered box per group, straight 1px dividers, whole-box focus ring");
+  assert(css.includes(".offStep{flex:none;width:22px") &&
+    css.includes("border:none;border-radius:0;background:transparent;box-shadow:none"),
+    "step zones are flat (radius 0, no shadow)");
+  // B25's label span and B8's cluster are both gone.
+  assert(!css.includes(".offsetNumCol{") && !css.includes(".offsetSeg{") &&
+    !app.includes('className = "offsetNumCol"'),
+    "no number-column span and no single-mm cluster remain");
+  // The row icon is the Spacing glyph (Mingjie's pick): two
+  // bars with a double-headed arrow in the gap, inline SVG.
+  assert(app.includes('viewBox="0 0 24 24"') &&
+    app.includes("M4 5h16M4 19h16M12 7.5v9"),
+    "the offset row icon is the Spacing glyph, inline SVG");
+  // Catalogue (read-only) cards show a plain mm figure only.
+  assert(app.includes('t.className = "offMmOnly"') &&
+    app.includes("`${fmtOffsetVal(mm)} mm`"),
+    "catalogue offset cards show plain mm text only, no inputs");
 });
 
 await test("bundle: one confirm-dialog builder for both modals", () => {
@@ -2130,15 +2135,14 @@ await test("bundle: Pins rows vertical centring + gap cluster width (Mingjie 202
   assert(css.includes("display:flex;align-items:center") &&
     !css.includes(".pinGrip{cursor:grab;color:var(--muted);font-size:13px;line-height:1;padding:6px"),
     "grip glyph centred by flex alignment, no top-padding anchor");
-  // Offset cluster in an offset card (B8): one content-sized
-  // fixed column (a signed mm value + its unit cell) instead
-  // of flex:1 stretch, starting at the pin rows' function-
-  // block edge (70px from the number column's divider). The
-  // popup site keeps the stretching base .offsetSeg rule.
-  assert(css.includes(".offsetCard .offsetSeg{flex:0 1 auto;margin-left:0;") &&
-    css.includes("grid-template-columns:minmax(0,100px)}") &&
-    css.includes(".offsetSeg{flex:1 1 auto;min-width:0}"),
-    "offset cluster: content width in cards (B25: the 70px badge cell is inside the label span, margin 0 — same absolute start), stretch kept in popups");
+  // Offset control in an offset card (B27): the pair segment
+  // sizes to its content instead of flex:1 stretch, flowing
+  // left after the Spacing icon and the "Offset" word — no
+  // label span, no 70px start (B25's construction and B8's
+  // single-mm cluster are both superseded).
+  assert(css.includes(".offsetCard .offsetPairSeg{flex:0 1 auto}") &&
+    css.includes(".offsetPairSeg{flex:1 1 auto;min-width:0"),
+    "offset control: content width in cards, plain left flow (B27)");
 });
 
 await test("bundle: pins header icons — sort toggle (123 / Sides) + Remap/EP icon toggles", () => {
@@ -2419,8 +2423,8 @@ await test("bundle: text centring inside Pins-editor chips — controlled line-h
   // gap cluster's shared .numCtl inputs (gap-UI Design 2): that
   // construction stays intact and no rule — this fix included —
   // sets a line-height on them.
-  assert(css.includes(".offsetCard .offsetSeg .numCtl{height:26px}"),
-    "gap cluster: the gap bundle's numCtl construction intact");
+  assert(css.includes(".offBox{display:flex;align-items:stretch;flex:none;height:26px"),
+    "gap control: the B27 pair box construction intact");
   assert(!/\.numCtl input\{[^}]*line-height/.test(css),
     "gap number fields: no line-height set on numCtl inputs");
   assert(!/#pinBuilder \.offsetCard input\{[^}]*line-height/.test(css),
@@ -3961,7 +3965,7 @@ await test("B16: switching to Custom seeds from the package in use — sequences
     "the derived assignment matches the seeded sequences");
 });
 
-await test("B17+B8+B31: offset fidelity — the single mm field stores the typed value as-is; the popup no longer touches offsets", () => {
+await test("B17+B8+B31+B27: offset fidelity — the pair field stores the composed total exactly as entered; the popup no longer touches offsets", () => {
   // B17 investigation numbers (records/INVESTIGATION.md):
   // storage and solver were always faithful (770 stored
   // offsets, recompose loss 0), but two commit paths rewrote
@@ -3983,8 +3987,13 @@ await test("B17+B8+B31: offset fidelity — the single mm field stores the typed
     "B31: the popup's offset prefill and its sequence write path are deleted");
   assert(!pinsSrc.includes("{ rows: 1, mm: 0 }") && !pinsSrc.includes("decomposeOffset"),
     "the one-row prefill default and the decomposition are gone");
-  assert(pinsSrc.includes("const v = total;"),
-    "the card commit stores the typed value as-is (no round2 recomposition)");
+  // B27: the card commit is the pair writer — the composed
+  // total (rows x pitch + signed mm) is stored exactly as
+  // entered, the pair preserved alongside it (editor state
+  // only), no recomposition, no clamp, no roll-up.
+  assert(pinsSrc.includes("el.offset = p.total;") &&
+    pinsSrc.includes("el.pair = { r: p.rows, s: p.sign, m: p.mm }"),
+    "the pair commit stores the composed total exactly as entered");
   // The census result the decomposition era established, kept
   // as the data statement it always was: stored values were
   // never wrong (WROOM A 7.23 @1.27; Pico 1.27 @2.54; the
@@ -3993,7 +4002,7 @@ await test("B17+B8+B31: offset fidelity — the single mm field stores the typed
   const fmt = v => { const x = Math.round((v || 0) * 1000) / 1000;
     return Object.is(x, -0) ? 0 : x; }; // pins.js fmtOffsetVal, replicated
   for (const v of [7.23, 1.27, -20.08, 0.63, 35.01, 1.005])
-    assert.equal(fmt(v), v, `the single field displays ${v} at its stored precision`);
+    assert.equal(fmt(v), v, `the offset display shows ${v} at its stored precision`);
 });
 
 

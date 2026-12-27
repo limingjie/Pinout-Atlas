@@ -4,7 +4,7 @@ import { activePins, pkgPinCount, pin0DefOf } from "../data.js";
 import { deriveSidePins4 } from "../format.js";
 import { SIDE_KEYS, chartBands, chartSides, unitKFor, orientOf, physicalBands, pitchMmOf, quadSides, rotateSides, selSidesOf, solveBadgeReserve, solveSideSequences } from "../model.js";
 import { editorBands, editorSides, pkgOf } from "../render.js";
-import { $, DD_SVG, bindNumField, caretHistory, historyIdx, pin0Defined, pruneEmptyPin0, render, restore, setOf, state, view } from "../app.js";
+import { $, DD_SVG, bindNumField, caretHistory, historyIdx, pin0Defined, pruneEmptyPin0, readNumField, render, restore, setOf, state, view } from "../app.js";
 import { closePopup, phoneView, popupEl, positionPopup, showPopup } from "./popups.js";
 import { attachBlockInteraction, chipLabel, makeDropPlaceholder, movePlaceholder, placeholderCovered } from "./blockint.js";
 import { selectedSet, setSelectedSet } from "./sets.js";
@@ -589,7 +589,7 @@ const seqDefOf = () => pkgOf(state)?.sidesABCD || null;
 // (B31: leadingSeqEl / writeSeqSpace are DELETED with the block
 // popup's Offset type — they existed only to read/write the
 // following pin's leading offset element from that popup. In-
-// place offset cards write their own element via writeSeqOffset.)
+// place offset cards write their own element via writeSeqOffsetPair.)
 const isCataloguePart = () => state.pkg !== "Custom";
 const seqCustom = () => !isCataloguePart() && !!state.pkgCustom?.sides;
 const sidesReadonly = () => isCataloguePart() && !!seqDefOf() && !pinSortSorted();
@@ -744,55 +744,146 @@ function materialiseSides() {
 // silently lose the edit, so every gap read/write below resolves
 // its pin back to the state pin by number first.
 const statePinOf = pin => state.pins.find(p => p.n === pin.n) || pin;
-// Display format for the single offset field (B8): the stored
+// Display format for offset values (B8, kept by B27): the
 // value at its own precision — trailing float noise past 3dp
-// is trimmed, nothing is re-rounded to 2dp (the old fmtOffsetMM
-// display was one half of the B17 fidelity complaint).
+// is trimmed, nothing is re-rounded to 2dp (the old
+// fmtOffsetMM display was one half of the B17 fidelity
+// complaint). Used by the pair field's two inputs and by
+// the catalogue cards' plain-mm figure.
+// (B27: B8's clampOffsetMM is DELETED with the single-mm
+// field — the pair composes its total exactly as entered,
+// no clamp, no roll-up, no warning.)
 const fmtOffsetVal = v => { const x = Math.round((v || 0) * 1000) / 1000;
   return Object.is(x, -0) ? 0 : x; };
-// The single field's clamp (B8): the bound the rows+mm pair
-// implicitly had — ±99 rows of pitch plus the mm remainder —
-// expressed in mm: ±99.5 pitches. (The ±400 pt bound it
-// replaces was sized for a ±½-pitch REMAINDER: at 1.27 pitch
-// it capped a full offset value at ±6.05 mm, so a legitimate
-// -20.08 trailing offset could not be typed at all. The
-// format itself accepts any finite value; this clamp is a
-// typing guard, not a data rule.)
-const clampOffsetMM = v => {
-  const lim = 99.5 * (pitchMmOf(pkgOf(state)) || 2.54);
-  return Math.max(-lim, Math.min(lim, +v || 0)); };
-/* The offset-field builder (B8, 2026-12-26 — replaces the
-   2026-12-23 rows+mm builder): an offset is edited as ONE
-   signed mm field, the unit it is stored in, at the Pins-list
-   offset card — its only site since B31 removed the block
-   popup's Offset row. It builds on bindNumField: the card
-   commits through the helper's commit parse. The only clamp is
-   clampOffsetMM (the ±99.5-pitch bound, see its note),
-   applied in the set/read paths here; a commit writes exactly
-   the typed value (no recomposition, no rounding — B17's
-   fidelity requirement).
-   The field is a STANDARD unit-wrapped numCtl (unit "mm")
-   inside a .segCtl.offsetSeg cluster, so its steppers overlay
-   the unit cell exactly as in every other control. Returns the
-   label, the cluster (parts = [label, cluster]), the input and
-   the clamped read-back. */
-function buildOffsetField({ mm = 0, mmLabel, labelTip,
-    events = "change", onMm, onKeydown } = {}) {
-  const lbl = document.createElement("span"); lbl.className = "offsetLbl";
-  lbl.textContent = "Offset";
-  if (labelTip) lbl.dataset.tip = labelTip;
-  const inp = document.createElement("input");
-  inp.type = "number"; inp.value = fmtOffsetVal(mm || 0);
-  inp.setAttribute("aria-label", mmLabel);
-  const ctl = bindNumField(inp, { events, unit: "mm", step: "0.01",
-    ...(onMm ? { set: v => onMm(clampOffsetMM(v)) } : {}) });
-  inp.readValue = ctl.read;
-  if (onKeydown) inp.addEventListener("keydown", onKeydown);
+const round3 = v => { const x = Math.round((+v || 0) * 1000) / 1000;
+  return Object.is(x, -0) ? 0 : x; };
+/* B27 (2026-12-26, Mingjie's offset-field requirement;
+   prototyped in four iterations, approved, shipped as
+   built there): seed pair for a
+   stored offset total. The element's own entered pair wins
+   when it still composes to the stored total (rows × pitch +
+   sign × mm, within float noise); pair-less data (catalogue
+   materialisation, older files) falls back to the legacy
+   decomposition — rows = nearest whole pitches, signed
+   remainder within ±½ pitch — used ONLY as the opening seed:
+   once the user edits, their pair is what is stored and
+   shown. */
+const pairSeedFor = (el, total, pitch) => {
+  const p = el?.pair;
+  if (p && Math.abs(p.r * pitch + p.s * p.m - total) < 0.0005)
+    return { rows: p.r, sign: p.s < 0 ? -1 : 1, mm: Math.abs(p.m) };
+  const rows = Math.round(total / pitch);
+  const rem = round3(total - rows * pitch);
+  return { rows, sign: rem < 0 ? -1 : 1, mm: Math.abs(rem) };
+};
+/* B27 — the offset field, Mingjie's format:
+   [−] [rows] [+] row  ±(SVG)  [−] [mm] [+] mm — explicit
+   flanking steppers on BOTH fields (not the numCtl's
+   hover-revealed stacked arrows). ITERATION 2 (same day,
+   his correction — "Our pattern is everything in one box"):
+   each group is ONE box in the numCtl pattern, decrease,
+   field, increase and unit inside a single border; iteration
+   1's separately bordered flanking buttons broke that
+   pattern. ITERATION 3 (same day, his verdict on iteration
+   2): every following zone inside a box carries a straight
+   left border — the shipped controls' divider construction
+   (.numCtl .unit and .numCtl .arrows in style.css) — so the
+   decrease | field | increase | unit boundaries are plain
+   vertical lines, and an input's focus ring moves to the
+   whole box instead of outlining one field segment.
+   (The block popup site is gone entirely by his
+   B31 ruling — offsets live in their in-place rows only;
+   this builder's one site is the offset card.) The user may combine rows
+   and mm in ANY combination: the total is rows × pitch +
+   signed mm, committed exactly as composed — the pair is
+   NEVER rolled up (no renormalising mm into rows or rows
+   into mm) and nothing warns. The SVG sign between the
+   groups carries the mm component's sign; the mm field
+   shows the magnitude; clicking the sign toggles it. Each
+   stepper step is 0.5 of its own unit (0.5 rows / 0.5 mm);
+   the mm steppers move the magnitude (never below 0 — cross
+   zero with the sign toggle); the rows field carries its
+   own sign and accepts typed negatives. Typing is free-form
+   and exact; typing an explicit "−" in the mm field sets
+   the sign glyph. Change-mode sites commit on field change
+   and on every stepper/sign click; a manual-mode
+   caller would use events: "none" and read back through
+   readPair(). */
+function buildOffsetPairField({ pair, pitch, events = "change",
+    onCommit, onKeydown, ariaBase = "Offset" } = {}) {
+  const cur = { rows: +pair?.rows || 0,
+    sign: pair?.sign < 0 ? -1 : 1, mm: Math.abs(+pair?.mm || 0) };
   const seg = document.createElement("div");
-  seg.className = "segCtl offsetSeg";
-  seg.append(ctl.wrap);
-  return { parts: [lbl, seg], label: lbl, seg, mmInp: inp,
-    readMm: () => clampOffsetMM(ctl.read()) };
+  seg.className = "offsetPairSeg";
+  const wrap = document.createElement("div"); wrap.className = "offPair";
+  const mkStep = (field, dir) => {
+    const b = document.createElement("button"); b.type = "button";
+    b.className = "offStep" + (dir > 0 ? " offStepInc" : "");
+    b.textContent = dir < 0 ? "−" : "+";
+    b.setAttribute("aria-label", (dir < 0 ? "Decrease " : "Increase ") +
+      ariaBase + (field === "rows" ? " rows by 0.5" : " mm by 0.5"));
+    b.addEventListener("click", () => step(field, dir));
+    return b;
+  };
+  const mkUnit = t => { const u = document.createElement("span");
+    u.className = "offUnit"; u.textContent = t; return u; };
+  const rowsInp = document.createElement("input");
+  rowsInp.type = "number"; rowsInp.step = "0.5";
+  rowsInp.className = "offInp offRowsInp";
+  rowsInp.setAttribute("aria-label", `${ariaBase} (rows)`);
+  const signBtn = document.createElement("button"); signBtn.type = "button";
+  signBtn.className = "offSign";
+  signBtn.setAttribute("aria-label", "Toggle the mm sign (plus / minus)");
+  signBtn.innerHTML = `<svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">` +
+    `<path d="M2.5 8h11" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>` +
+    `<path class="signV" d="M8 2.5v11" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>`;
+  const mmInp = document.createElement("input");
+  mmInp.type = "number"; mmInp.step = "0.5";
+  mmInp.className = "offInp offMmInp";
+  mmInp.setAttribute("aria-label", `${ariaBase} (mm)`);
+  const mkBox = (...kids) => { const s = document.createElement("span");
+    s.className = "offBox"; s.append(...kids); return s; };
+  wrap.append(
+    mkBox(mkStep("rows", -1), rowsInp, mkStep("rows", 1), mkUnit("row")),
+    signBtn,
+    mkBox(mkStep("mm", -1), mmInp, mkStep("mm", 1), mkUnit("mm")));
+  seg.append(wrap);
+  const total = () => round3(cur.rows * pitch + cur.sign * cur.mm);
+  const paint = () => {
+    rowsInp.value = String(fmtOffsetVal(cur.rows));
+    mmInp.value = String(fmtOffsetVal(cur.mm));
+    signBtn.classList.toggle("neg", cur.sign < 0);
+    signBtn.setAttribute("aria-pressed", String(cur.sign < 0));
+  };
+  const readInputs = () => {
+    cur.rows = readNumField(rowsInp, cur.rows);
+    const raw = mmInp.value.trim();
+    let v = readNumField(mmInp, cur.mm);
+    if (raw.startsWith("-")) { cur.sign = -1; v = Math.abs(v); }
+    else if (raw.startsWith("+")) cur.sign = 1;
+    cur.mm = Math.abs(v);
+  };
+  const commit = () => { if (onCommit)
+    onCommit({ rows: cur.rows, sign: cur.sign, mm: cur.mm, total: total() }); };
+  const step = (field, dir) => {
+    readInputs();
+    if (field === "rows") cur.rows = round3(cur.rows + dir * 0.5);
+    else cur.mm = Math.max(0, round3(cur.mm + dir * 0.5));
+    paint(); commit();
+  };
+  signBtn.addEventListener("click", () => {
+    readInputs(); cur.sign = -cur.sign; paint(); commit();
+  });
+  if (events !== "none")
+    for (const inp of [rowsInp, mmInp])
+      inp.addEventListener("change", () => { readInputs(); paint(); commit(); });
+  if (onKeydown)
+    for (const inp of [rowsInp, mmInp])
+      inp.addEventListener("keydown", onKeydown);
+  paint();
+  return { seg, rowsInp, mmInp, signBtn,
+    readPair: () => { readInputs();
+      return { rows: cur.rows, sign: cur.sign, mm: cur.mm, total: total() }; } };
 }
 // Shift+Enter on a pin row: insert an offset directly after
 // that pin in its side (B9/B10: the same insertion path as
@@ -1243,15 +1334,15 @@ export function buildPins() {
   wrap.classList.toggle("pinsNumber", pinSortSorted());
   // Sequence offset card (Function 7 P5): a card for ONE
   // offset ELEMENT of a definition sequence — the datum
-  // itself, at its own position in the listing. The fields
-  // show the Q2 calculated view (rows + mm decomposed from
-  // the stored centre offset). Catalogue: read-only in full
-  // (Q9) — fields disabled, no duplicate/delete, inert grip.
-  // Custom: the fields write the element in place (the total
-  // recomposed from the edited component and the element's
-  // current other component), × removes the element, and
-  // the grip drags it within its side (the sequence drag
-  // commit rewrites the side from the DOM).
+  // itself, at its own position in the listing. B27
+  // PROTOTYPE: Custom cards carry the pair control
+  // ([-] rows [+] row ± [-] mm [+] mm; the pair is the
+  // element's own entered pair, never rolled up);
+  // Catalogue cards are read-only in full (Q9) and show a
+  // plain mm figure only — no fields, inert grip. Custom:
+  // the control writes the element in place, × removes the
+  // element, and the grip drags it within its side (the
+  // sequence drag commit rewrites the side from the DOM).
   const seqOffsetRowEl = ({ side, idx, mm }, key) => {
     const ro = isCataloguePart();
     const row = document.createElement("div");
@@ -1274,28 +1365,53 @@ export function buildPins() {
     const seq = () => state.pkgCustom?.sides?.[side] || [];
     const posName = idx === 0 ? "Leading offset"
       : idx === seq().length - 1 ? "End offset" : "Offset";
-    const offsetF = buildOffsetField({
-      mm,
-      mmLabel: `${posName} offset, side ${side} (mm)`,
-      labelTip: ro
-        ? "Package offset — part of the package definition (read-only)"
-        : "Offset element of this side's sequence (centre distance, mm)",
-      onMm: v => writeSeqOffset(side, idx, v, row) });
+    const pitch = pitchMmOf(pkgOf(state)) || 2.54;
+    // B27, ITERATION 3 (Mingjie 2026-12-26 23:29):
+    // no column wrapper on this row. The ↕ icon, the word
+    // "Offset" and the control are direct flex items flowing
+    // left after the grip, with the row's ordinary spacing;
+    // the × tools stay at the right. (This supersedes B25's
+    // two-cell label span.)
+    // ITERATION 4 (23:37): the icon is an inline SVG,
+    // symmetric about its centre — the ↕ text glyph's ink
+    // rides its font's line box and sat ~0.8px below the
+    // box's midline; the SVG's ink is centred by
+    // construction, in a 26px cell (see CSS). BUILD (B27):
+    // the glyph is Mingjie's picked SPACING icon (two bars
+    // with a double-headed arrow in the gap between them —
+    // the unbadged half of the Spacing + Plus pair whose
+    // badged half is the side header's add-offset button,
+    // B33), centred on the box midline by the same cell.
+    const icon = document.createElement("span");
+    icon.className = "offsetIcon";
+    icon.innerHTML = `<svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true">` +
+      `<path d="M4 5h16M4 19h16M12 7.5v9M9 10.5 12 7.5l3 3M9 13.5l3 3 3-3" fill="none" ` +
+      `stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+    icon.setAttribute("aria-hidden", "true");
+    const lbl = document.createElement("span"); lbl.className = "offsetLbl";
+    lbl.textContent = "Offset";
+    lbl.dataset.tip = ro
+      ? "Package offset — part of the package definition (read-only, shown in mm)"
+      : "Offset element of this side's sequence: rows × pitch ± mm, exactly as entered (no roll-up)";
+    let segNode;
     if (ro) {
-      for (const el of offsetF.seg.querySelectorAll("input, button"))
-        el.disabled = true;
+      // B27 (requirement point 3): a CATALOGUE
+      // offset is display-only and shows a PLAIN MM FIGURE —
+      // never decoded into rows + mm, no field at all.
       row.classList.add("seqReadonly");
+      segNode = document.createElement("div");
+      segNode.className = "offsetPairSeg";
+      const t = document.createElement("span"); t.className = "offMmOnly";
+      t.textContent = `${fmtOffsetVal(mm)} mm`;
+      segNode.appendChild(t);
+    } else {
+      const offsetF = buildOffsetPairField({
+        pair: pairSeedFor(seq()[idx], mm, pitch), pitch,
+        ariaBase: `${posName} offset, side ${side}`,
+        onCommit: p => writeSeqOffsetPair(side, idx, p, row) });
+      segNode = offsetF.seg;
     }
-    const numCol = document.createElement("div");
-    numCol.className = "offsetNumCol";
-    // B25 (2026-12-26): the card's label reads "↕ Offset" (the
-    // side-header Offset button's glyph + the word) and its
-    // box SPANS the number cell and the badge cell beside it
-    // (both empty on offset rows) — see .offsetNumCol in
-    // style.css.
-    offsetF.label.textContent = "↕ Offset";
-    numCol.appendChild(offsetF.label);
-    row.append(numCol, offsetF.seg);
+    row.append(icon, lbl, segNode);
     if (!ro && seqCustom()) {
       const tools = document.createElement("span");
       tools.className = "rowTools offsetTools";
@@ -1318,19 +1434,20 @@ export function buildPins() {
     }
     return row;
   };
-  const writeSeqOffset = (side, idx, total, rowEl) => {
-    // B8: the typed value is stored as-is (clampOffsetMM in the
-    // builder is the only bound) — no round2 recomposition.
-    const v = total;
+  const writeSeqOffsetPair = (side, idx, p, rowEl) => {
+    // B27: the pair composes the element total
+    // (rows × pitch + sign × mm) and is preserved ON the
+    // element exactly as entered — no roll-up, no clamp.
     const seq = state.pkgCustom?.sides?.[side];
     const el = seq?.[idx];
     if (!el || !("offset" in el)) return;
-    el.offset = v;
-    if (rowEl) rowEl.dataset.seqMm = String(v);
-    // B9/B10: editing any offset EXCEPT the trailing
-    // compensator is absorbed by the compensator, so the side
-    // keeps filling its axis exactly. Editing the compensator
-    // itself sets it directly (it IS the fill control).
+    el.offset = p.total;
+    el.pair = { r: p.rows, s: p.sign, m: p.mm };
+    if (rowEl) rowEl.dataset.seqMm = String(p.total);
+    // B9/B10 compensation, unchanged: editing any offset
+    // EXCEPT the trailing compensator is absorbed by the
+    // compensator (whose own pair seed then falls back to
+    // the decomposition — its total moved under it).
     if (idx < seq.length - 1) { compensateSide(side); syncSidePins4(); }
     buildPins(); render();
   };
