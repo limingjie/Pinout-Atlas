@@ -5,6 +5,7 @@ import { pkgById, DEFAULT_SETS, fallbackSet, activePins, pin0DefOf, pin0DefinedF
 import { chartSides, chartBands, twoBandSides, physicalBands, attachSolvedBands, solveSideSequences, rotateSides, turnBands, rotateSideKeys, orientOf, bodyDimsOf, pitchMmOf, lineHeightPt, unitKFor, ratioCapable, solveBlockMetrics, solvePinLines, solveBadgeReserve, solveBadgeAnchors, solveNumberSlot, solveNumberFs, fitBlockFont, fitCommentFont, pin1DotDiaMm, dipNotchRMm, PIN1_DOT_INSET, DIM_FS, DIM_PAD, DIM_ARROW, DIM_TEXT, dimTextW, DIM_INK_H, DIM_LABEL_GAP, footprintBox, solvePadMap, padPointIn, solveTabElement, tabReachOf, solveTabPlate, solveChartFrame, solveFooter, solveInkExtent, solveBandLayout, solveTextMetrics, solveSilkMetrics, solveSilkPlacement, solveBrandReserve, solveBrandPlacement, solveBodyBase, solveDiamondHalfH, diaCornersAt, diaPolyAt, solveTabBodyRect, solveBodyResize, footprintScaleOf, footprintLeadGrid, footprintTabSides, footprintTabSplit, pkgIsDip, sideLabelSlide, solveBottomRow, footprintHeaderCells, footprintHeaderDimsOf, footprintDipShoulder, footprintTabHole, footprintLeadRects, footprintPads, footprintBodyOf, footprintPin1Dot, footprintMarking, footprintDimsOf, SIDE_KEYS, pinDefOf } from "./model.js";
 
 import { DEFAULT_SPACING, svgViewBoxSize } from "./format.js";
+import { parseLabelRuns, stripMarkup, labelMatches, labelWidth, runWidth } from "./markup.js";
 import { themeByIndex, themeSetColor, mix } from "./themes.js";
 import { brandGroup, brandWidth } from "./brand.js";
 
@@ -25,10 +26,57 @@ const REDACT = () => THEME.id === "redacted";
 // Redacted: labels are stripped, not covered — nothing leaks into the
 // exported SVG text/metadata. First function + GND stay readable.
 let redactKeep = new Set();
+// Markup-aware text for the three SVG surfaces (chip, badge,
+// commentChip): ONE builder, no per-surface markup code (B42 §3.2).
+// A label with no over/sub run returns exactly the pre-markup output
+// (a single <text>, no lines) — that fast path is what keeps every
+// existing render byte-identical. Otherwise subscript runs become
+// <tspan>s (70% size, 0.24em drop, baseline restored after each)
+// and every maximal overline span gets an explicit SVG <line> —
+// never CSS overline, whose placement differs across renderers.
+// Line geometry (§3.3): the shared ADV metric, lineY = cy − 0.46·fs
+// (0.10·fs clear of the 0.72·fs cap height over the baseline at
+// cy + 0.36·fs), stroke-width 0.065·fs. openAttrs is the <text>
+// element's full attribute string; centreX must be the same centre
+// value the <text> itself carries, so the lines land on the glyphs
+// the browser centred. spinTransform (badge counter-rotation) rides
+// on the <text> for plain text, and on a wrapping <g> when markup
+// is present, so glyphs and lines turn together.
+const n2 = v => Math.round(v * 100) / 100;
+function markupText(openAttrs, rawText, centreX, cy, fs, fill, spinTransform = "") {
+  const runs = parseLabelRuns(rawText);
+  const spinAttr = spinTransform ? ` transform="${spinTransform}"` : "";
+  if (!runs.some(r => r.over || r.sub))
+    return { text: `<text ${openAttrs}${spinAttr}>${esc(rawText)}</text>`, lines: "", marked: false };
+  let inner = "", reset = false;
+  for (const r of runs) {
+    let seg = r.sub ? `<tspan dy="0.24em" font-size="70%">${esc(r.t)}</tspan>` : esc(r.t);
+    if (reset) { seg = `<tspan dy="-0.24em">${seg}</tspan>`; reset = false; }
+    if (r.sub) reset = true;
+    inner += seg;
+  }
+  if (reset) inner += `<tspan dy="-0.24em"></tspan>`;
+  const lineY = cy - 0.46 * fs, sw = n2(fs * 0.065);
+  let x = centreX - labelWidth(runs, fs) / 2, lines = "";
+  for (let k = 0; k < runs.length;) {
+    if (!runs[k].over) { x += runWidth(runs[k], fs); k++; continue; }
+    const x1 = x;
+    while (k < runs.length && runs[k].over) { x += runWidth(runs[k], fs); k++; }
+    lines += `<line x1="${n2(x1)}" y1="${n2(lineY)}" x2="${n2(x)}" y2="${n2(lineY)}" stroke="${fill}" stroke-width="${sw}" stroke-linecap="square"/>`;
+  }
+  const text = `<text ${openAttrs}>${inner}</text>`;
+  if (spinTransform) return { text: `<g transform="${spinTransform}">${lines}${text}</g>`, lines: "", marked: true };
+  return { text, lines, marked: true };
+}
+// Search dimming (B42 §4.1): ONE helper for all four band paths —
+// a label matches on its stripped or raw form; the category keeps
+// its plain comparison (categories are not markup text).
+const fnDim = (fn, query) => query &&
+  !(labelMatches(fn.label, query) || (fn.cat || "").toLowerCase().includes(query));
 function chip(x, cy, fn, dim, legend = false) {
   const set = setOf(fn.cat);
   const { bg:fill, fg, edge } = themeSetColor(THEME, set);
-  const redacted = REDACT() && !legend && fn.label !== "GND" && !redactKeep.has(fn._src || fn);
+  const redacted = REDACT() && !legend && stripMarkup(fn.label) !== "GND" && !redactKeep.has(fn._src || fn);
   const label = redacted ? "REDACTED" : fn.label;
   const dash = fn.kind === "r" ? ` stroke="${THEME.ink}" stroke-width="2.5" stroke-dasharray="7 5"` : "";
   const rx = THEME.rx === "pill" ? CHIP_H / 2 : THEME.rx;
@@ -63,8 +111,12 @@ function chip(x, cy, fn, dim, legend = false) {
   const tilt = THEME.form === "sticky" ? ` transform="rotate(${((x + cy) % 3) - 1} ${x+CHIP_W/2} ${cy})"` : "";
   const textFill = redacted ? "#ffffff" : fg;
   // anchor at the exact centre: estimating text width drifts off-centre
+  // (markup lines anchor to the same rounded centre the <text> carries)
+  const built = markupText(
+    `x="${(x+CHIP_W/2).toFixed(0)}" y="${(cy+fs*.36).toFixed(0)}" text-anchor="middle" font-family="${BFONT}" ${textAttrs(STATE,'block')} font-size="${fs}" fill="${textFill}"`,
+    label, Number((x + CHIP_W / 2).toFixed(0)), cy, fs, textFill);
   return `<g opacity="${dim ? .18 : 1}"${tilt}>${THEME.form === "glow" ? extra + shape : shape + extra}` +
-    `<text x="${(x+CHIP_W/2).toFixed(0)}" y="${(cy+fs*.36).toFixed(0)}" text-anchor="middle" font-family="${BFONT}" ${textAttrs(STATE,'block')} font-size="${fs}" fill="${textFill}">${esc(label)}</text></g>`;
+    `${built.lines}${built.text}</g>`;
 }
 function badge(cx, cy, b, counterRot = 0) {
   const set = setOf(b.cat);
@@ -84,8 +136,14 @@ function badge(cx, cy, b, counterRot = 0) {
   // rotation-invariant, so their glyph rule is separate.
   const spin = counterRot && !redacted &&
     (THEME.badgeForm === "circle" || THEME.badgeForm === "tile" || THEME.badgeForm === "ring" || THEME.badgeForm === "square")
-    ? ` transform="rotate(${counterRot} ${cx} ${cy})"` : "";
-  const label = `<text x="${cx}" y="${(cy+bfs*.36).toFixed(1)}" text-anchor="middle" font-family="${FONT}" font-size="${bfs.toFixed(1)}" font-weight="700" fill="${redacted ? "#fff" : fg}"${spin}>${esc(text)}</text>`;
+    ? `rotate(${counterRot} ${cx} ${cy})` : "";
+  // With markup, markupText wraps text + overline lines in one
+  // counter-rotated <g>; plain badges keep the transform on the
+  // <text> itself, byte-identically (B42 §3.2 badge rule).
+  const built = markupText(
+    `x="${cx}" y="${(cy+bfs*.36).toFixed(1)}" text-anchor="middle" font-family="${FONT}" font-size="${bfs.toFixed(1)}" font-weight="700" fill="${redacted ? "#fff" : fg}"`,
+    text, cx, cy, bfs, redacted ? "#fff" : fg, spin);
+  const label = built.lines + built.text;
   if (redacted) return `<rect x="${cx-BADGE_R}" y="${cy-BADGE_R}" width="${BADGE_R*2}" height="${BADGE_R*2}" fill="#111"/>` + label;
   if (THEME.badgeForm === "tile") // round 1x1 toy tile + raised stud
     return `<circle cx="${cx}" cy="${cy}" r="${BADGE_R}" fill="${fill}"/>` +
@@ -109,8 +167,11 @@ function commentChip(x, cy, pin, comment) {
   const cRedact = REDACT() && pin.n % 2 === 0;
   const cLabel = cRedact ? "REDACTED" : comment;
   const cFs = fitCommentFont(cLabel, BFS, w);
+  const built = markupText(
+    `x="${x + w / 2}" y="${(cy + cFs * .36).toFixed(1)}" text-anchor="middle" font-family="${BFONT}" ${textAttrs(STATE, 'block')} font-size="${cFs}" fill="${cRedact ? "#fff" : THEME.muted}"`,
+    cLabel, x + w / 2, cy, cFs, cRedact ? "#fff" : THEME.muted);
   return `<rect x="${x}" y="${cy - CHIP_H / 2}" width="${w}" height="${CHIP_H}" rx="${THEME.rx === "pill" ? CHIP_H / 2 : Math.min(THEME.rx, 10)}" fill="${cRedact ? "#111" : THEME.bg}" stroke="${THEME.muted}" stroke-width="2"/>` +
-    `<text x="${x + w / 2}" y="${(cy + cFs * .36).toFixed(1)}" text-anchor="middle" font-family="${BFONT}" ${textAttrs(STATE, 'block')} font-size="${cFs}" fill="${cRedact ? "#fff" : THEME.muted}">${esc(cLabel)}</text>`;
+    `${built.lines}${built.text}`;
 }
 // Lines for a pin = its rows. Badges sit at the beginning of a row,
 // a comment (longer text) only at the end, functions/spacers between.
@@ -753,7 +814,7 @@ export function renderSVG(state, opts = {}) {
     let i = 0;
     for (const pin of state.pins || []) for (const row of pin.rows || [])
       for (const b of row) if (b.label && !b.spacer) {
-        if (b.label === "GND" || i % 2 === 0) redactKeep.add(b);
+        if (stripMarkup(b.label) === "GND" || i % 2 === 0) redactKeep.add(b);
         i++;
       }
   }
@@ -1157,7 +1218,7 @@ export function renderSVG(state, opts = {}) {
       out.push(`<rect data-pin0-band="1" x="${(W/2 - totalW/2 - 14).toFixed(0)}" y="${gndBandTop.toFixed(0)}" width="${totalW + 28}" height="${LINE_H}" fill="${THEME.band}"/>`);
     chips.forEach((fn, i) =>
       out.push(chip(W/2 - totalW/2 + i * PITCH(), gndCy, fn,
-        query && !(fn.label.toLowerCase().includes(query) || (fn.cat||"").toLowerCase().includes(query)))));
+        fnDim(fn, query))));
   };
   const showFoot = state.showFootprint !== false;
   let footY = pinoutBottom + SP.footerGap;
@@ -2135,7 +2196,7 @@ export function renderSVG(state, opts = {}) {
         lastCol = Math.max(lastCol, fn.col);
         if (fn.spacer) continue;
         usedCats.add(fn.cat);
-        out.push(chip(fnX(fn.col), cy, fn, query && !(fn.label.toLowerCase().includes(query) || (fn.cat||"").toLowerCase().includes(query))));
+        out.push(chip(fnX(fn.col), cy, fn, fnDim(fn, query)));
       }
       if (ln.comment) {
         // x: the comment column is the next function column out;
@@ -2351,7 +2412,7 @@ export function renderSVG(state, opts = {}) {
           if (fn.spacer) continue;
           usedCats.add(fn.cat);
           parts.push(chip(chipX(fn.col), cy, fn,
-            query && !(fn.label.toLowerCase().includes(query) || (fn.cat || "").toLowerCase().includes(query))));
+            fnDim(fn, query)));
         }
         if (ln.comment) {
           parts.push(commentChip(chipX(lastCol + 1), cy, pin, ln.comment));
@@ -2784,7 +2845,7 @@ export function renderSVG(state, opts = {}) {
           lastCol = Math.max(lastCol, fn.col);
           if (fn.spacer) continue;
           row += chip(chipX(fn.col), cy, fn,
-            query && !(fn.label.toLowerCase().includes(query) || (fn.cat || "").toLowerCase().includes(query)));
+            fnDim(fn, query));
         }
         if (ln.comment)
           row += commentChip(chipX(lastCol + 1), cy, pin, ln.comment);

@@ -3,6 +3,7 @@
 // (repo-structure Phase 2, split from app.js).
 import { $ } from "../app.js";
 import { closePopup, phoneView } from "./popups.js";
+import { parseLabelRuns } from "../markup.js";
 
 function clearDropMarks() {
   document.querySelectorAll(".dropTarget,.dropBefore,.dropAfter")
@@ -231,6 +232,49 @@ export function attachBlockInteraction(el, { badge = false, canRemove = true,
 export function chipLabel(text) {
   const t = document.createElement("span");
   t.className = "chipLabel"; t.textContent = text;
+  return t;
+}
+// Markup-aware sibling of chipLabel for the pin list's function /
+// badge / comment chips (B42 §4.4): builds DOM nodes run by run —
+// text nodes for run text (never innerHTML with user text), a
+// <sub> for subscript runs, and ONE wrapper per maximal overline
+// span (nested <sub>s inside it when both flags are set).
+// The bar is a border-top on an inline-block wrapper, NOT CSS
+// text-decoration: .chipLabel is overflow:hidden at line-height:1
+// (css/style.css), and Chromium paints a CSS overline just above
+// that 12px box, where the cage clips it — verified in isolation:
+// text-decoration bars survive only on labels whose <sub> happens
+// to grow the line box, while the border-top wrapper renders for
+// every overline span, inside the chip, at a fixed offset. (The
+// popup samples keep the design's text-decoration form via
+// markupToHtml — their CSS context has no such cage.)
+export function chipMarkupLabel(text) {
+  const t = document.createElement("span");
+  t.className = "chipLabel";
+  const runs = parseLabelRuns(text);
+  for (let i = 0; i < runs.length;) {
+    const r = runs[i];
+    if (r.over) {
+      const w = document.createElement("span");
+      w.style.display = "inline-block";
+      w.style.borderTop = "1.5px solid currentColor";
+      w.style.paddingTop = "0.5px";
+      while (i < runs.length && runs[i].over) {
+        const rr = runs[i++];
+        if (rr.sub) {
+          const sub = document.createElement("sub");
+          sub.textContent = rr.t;
+          w.appendChild(sub);
+        } else w.appendChild(document.createTextNode(rr.t));
+      }
+      t.appendChild(w);
+    } else if (r.sub) {
+      const sub = document.createElement("sub");
+      sub.textContent = r.t;
+      t.appendChild(sub);
+      i++;
+    } else { t.appendChild(document.createTextNode(r.t)); i++; }
+  }
   return t;
 }
 

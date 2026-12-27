@@ -4,6 +4,7 @@
 // the catalogue, sets, colours and package helpers.
 import { activePins, epPinOf } from "./data.js";
 import { brandWidth } from "./brand.js";
+import { visibleUnits } from "./markup.js";
 
 // ---- Unified side model (2026-12-22 gap bundle) ----
 // Every 2-sided package resolves to the same shape: each side is a
@@ -1692,14 +1693,19 @@ export function solveNumberFs(label, base) {
 }
 // Function-block font fit: the length-estimate shrink (factor
 // .62), floored — the block itself is a fixed chipW x chipH.
+// The length is the label's VISIBLE units (B42 §3.4): markup
+// characters are not visible and subscript glyphs count 0.70, so
+// a marked-up label fits exactly like its stripped form. For
+// markup-free labels visibleUnits === length, bit-identically.
 export function fitBlockFont(label, bfs, chipW) {
-  let fs = bfs; const total = label.length * fs * .62;
+  let fs = bfs; const total = visibleUnits(label) * fs * .62;
   if (total > chipW - 14) fs = Math.floor(fs * (chipW - 14) / total);
   return fs;
 }
 // Comment-chip font fit: same estimate, capped at the base size.
+// The Math.max guard keeps an empty label from dividing by zero.
 export function fitCommentFont(label, bfs, chipW) {
-  return Math.min(bfs, Math.floor((chipW - 14) / (label.length * .62)));
+  return Math.min(bfs, Math.floor((chipW - 14) / (Math.max(visibleUnits(label), 1) * .62)));
 }
 // Pin-1 dot: ONE size rule for every package and BOTH views
 // (chart + footprint): diameter = 13.3% of the body's shorter

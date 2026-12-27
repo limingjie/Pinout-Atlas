@@ -421,10 +421,11 @@ await test("bundle: final func popup — plain dropdown, live demo, even highlig
     js.includes("Plain dropdown shell") &&
     !js.includes("setBtn.style.background"),
     "set dropdown is a plain shell; menu items are the real set blocks");
-  assert(js.includes('samples.function.textContent = txt || "FUNC"') &&
-    js.includes('samples.badge.textContent = (txt || "IO").slice(0, 2).toUpperCase()') &&
+  assert(js.includes('samples.function.innerHTML = markupToHtml(txt || "FUNC")') &&
+    js.includes('samples.badge.textContent = bTxt.slice(0, 2).toUpperCase()') &&
+    js.includes('samples.comment.innerHTML = markupToHtml(txt || "Comment")') &&
     js.includes("2px dashed ${s.bg}"),
-    "samples are a live demo of text + set (+ remap outline)");
+    "samples are a live demo of text + set (+ remap outline); B42: formatted markup previews, badge keeps its plain shaping");
   assert(!js.includes("input.style.background = s.bg") &&
     js.includes('input.className = "plainInput"'),
     "text input stays plain, never painted with set colours");

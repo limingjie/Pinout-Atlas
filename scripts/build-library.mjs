@@ -5,6 +5,7 @@ import fs from "node:fs"; import path from "node:path";
 import { parseJsonV1 } from "../js/format.js";
 import { collectEntries } from "./library-index.mjs";
 import { renderSVG, esc } from "../js/render.js";
+import { markupToHtml } from "../js/markup.js";
 import { encodeState } from "../js/codec.js";
 const root = path.resolve(path.dirname(new URL(import.meta.url).pathname), "..");
 const dist = path.join(root, "dist"), SITE = "https://limingjie.github.io/Pinout-Atlas";
@@ -40,9 +41,12 @@ for (const e of entries) {
   const page = e.page;
   const layer = e.layer;
   const frag = await encodeState(state);
+  // Pin-table text goes through markupToHtml (B42 §4.3): labels and
+  // comments render their markup (subscripts, overlines), badges keep
+  // the bracket convention — markupToHtml escapes as it serializes.
   const pins = [...state.pins].sort((a,b)=>a.n-b.n).map(pin =>
-    `<tr><td>${pin.n}</td><td>${esc(pin.rows.flat().map(b =>
-      b.badge ? `[${b.badge}]` : b.label || b.comment || "").filter(Boolean).join(" / "))}</td></tr>`).join("");
+    `<tr><td>${pin.n}</td><td>${pin.rows.flat().map(b =>
+      b.badge ? `[${markupToHtml(b.badge)}]` : markupToHtml(b.label || b.comment || "")).filter(Boolean).join(" / ")}</td></tr>`).join("");
   const title = `${state.part} ${state.pkg} Pinout — Pinout Atlas`;
   const desc = `${state.part} (${state.pkg}) pinout chart and pin table. ${state.spec || ""}`.slice(0,300);
   const html = `<!doctype html><html lang="en"><head><meta charset="utf-8">

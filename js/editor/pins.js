@@ -6,7 +6,8 @@ import { SIDE_KEYS, chartBands, chartSides, unitKFor, orientOf, physicalBands, p
 import { editorBands, editorSides, pkgOf } from "../render.js";
 import { $, DD_SVG, bindNumField, caretHistory, historyIdx, pin0Defined, pruneEmptyPin0, readNumField, render, restore, setOf, state, view } from "../app.js";
 import { closePopup, phoneView, popupEl, positionPopup, showPopup } from "./popups.js";
-import { attachBlockInteraction, chipLabel, makeDropPlaceholder, movePlaceholder, placeholderCovered } from "./blockint.js";
+import { attachBlockInteraction, chipLabel, chipMarkupLabel, makeDropPlaceholder, movePlaceholder, placeholderCovered } from "./blockint.js";
+import { markupToHtml, parseLabelRuns, stripMarkup } from "../markup.js";
 import { selectedSet, setSelectedSet } from "./sets.js";
 import { storeGet, storeRemove, storeSet } from "../storage.js";
 
@@ -126,19 +127,27 @@ function openBlockPopup(pin, ri, ci, block, anchor, startType, initLabel) {
       // comment samples; remap shows as a dashed outline on the
       // function sample. The text input itself stays plain.
       const s = setOf(cat), txt = input.value.trim();
-      samples.function.textContent = txt || "FUNC";
+      // Samples are FORMATTED previews of the raw input (B42 §4.4):
+      // the input itself always holds the markup text verbatim.
+      samples.function.innerHTML = markupToHtml(txt || "FUNC");
       samples.function.style.background = s.bg;
       samples.function.style.color = s.fg;
       samples.function.style.outline = dashed ? `2px dashed ${s.bg}` : "none";
-      samples.badge.textContent = (txt || "IO").slice(0, 2).toUpperCase();
+      // Badge sample: plain text keeps the 2-character upper-case
+      // shaping; markup-bearing input gets the formatted treatment
+      // instead (slicing raw markup could cut a construct in half).
+      const bTxt = txt || "IO";
+      if (parseLabelRuns(bTxt).some(r => r.over || r.sub))
+        samples.badge.innerHTML = markupToHtml(bTxt.toUpperCase());
+      else samples.badge.textContent = bTxt.slice(0, 2).toUpperCase();
       samples.badge.style.background = s.bg;
       samples.badge.style.color = s.fg;
-      samples.comment.textContent = txt || "Comment";
+      samples.comment.innerHTML = markupToHtml(txt || "Comment");
       setField.style.display = (type === "comment" || type === "spacer" || type === "badgeSpacer" || type === "newline") ? "none" : "";
       styleRow.style.display = type === "function" ? "" : "none";
       editRow.style.display = (type === "spacer" || type === "badgeSpacer" || type === "newline") ? "none" : "";
       input.placeholder = type === "badge" ? "IO, A, 5V, P, G…"
-        : type === "comment" ? "2.7-5.5V" : "label, e.g. T2CH3_";
+        : type === "comment" ? "2.7-5.5V" : "label, e.g. T2CH3_, ~{RST}, V_{CC}";
       input.className = "plainInput";
       positionPopup();
     };
@@ -1984,9 +1993,12 @@ export function buildPins() {
           chip.style.background = st.bg; chip.style.color = st.fg;
           label = block.label;
         }
-        chip.appendChild(chipLabel(label));
+        // Function/badge/comment chips render their markup (B42
+        // §4.4); spacers keep the plain builder. The aria-label
+        // reads the stripped text ("RST", not "~{RST}").
+        chip.appendChild(block.spacer || block.badgeSpacer ? chipLabel(label) : chipMarkupLabel(label));
         chip.setAttribute("aria-label", block.badgeSpacer ? "Badge spacer"
-          : block.spacer ? "Spacer" : block.badge ? `${label} badge` : label);
+          : block.spacer ? "Spacer" : block.badge ? `${stripMarkup(label)} badge` : stripMarkup(label));
         const refocusAt = (n, r2, c2) => requestAnimationFrame(() =>
           document.querySelector(
             `.fnChip[data-pin="${n}"][data-ri="${r2}"][data-ci="${c2}"]`)

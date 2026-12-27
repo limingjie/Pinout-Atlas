@@ -4,7 +4,7 @@ import { headerPreset } from "../js/format.js";
 // One of the per-area suites imported by tests/run.mjs
 // (repo-structure Phase 3: tests moved verbatim from the
 // single-file suite, in their original relative order).
-import { assert, fs, PACKAGES, DEFAULT_SETS, DEFAULT_SPACING, blankPart, pkgById, activePins, pin0DefOf, pin0DefinedFor, chartSides, chartBands, physicalBands, rotateSides, twoBandSides, SIDE_KEYS, lineHeightPt, pairPitchPt, unitKFor, pitchMmOf, orientOf, orientDefault, selSidesOf, sideCapability, bodyDimsOf, solveSideSequences, turnBands, canonicalizeState, toJsonV1, jsonV1Text, parseJsonV1, fromJsonV1, renderSVG, renderPackagePreview, footprintBox, pkgOf, editorSides, editorBands, esc, slug, pack, unpack, encodeState, decodeState, THEMES, themeSetColor, contrast, GENERIC_EXAMPLE, LIBRARY_INDEX, CATALOGUE, byPart, EDITOR_FILES, editorSource, test, blocks } from "./harness.mjs";
+import { assert, fs, PACKAGES, DEFAULT_SETS, DEFAULT_SPACING, blankPart, pkgById, activePins, pin0DefOf, pin0DefinedFor, chartSides, chartBands, physicalBands, rotateSides, twoBandSides, SIDE_KEYS, lineHeightPt, pairPitchPt, unitKFor, pitchMmOf, orientOf, orientDefault, selSidesOf, sideCapability, bodyDimsOf, solveSideSequences, turnBands, canonicalizeState, toJsonV1, jsonV1Text, parseJsonV1, fromJsonV1, renderSVG, renderPackagePreview, footprintBox, pkgOf, editorSides, editorBands, esc, slug, pack, unpack, encodeState, decodeState, THEMES, themeSetColor, contrast, GENERIC_EXAMPLE, LIBRARY_INDEX, CATALOGUE, byPart, EDITOR_FILES, editorSource, test, blocks, fitBlockFont, fitCommentFont, parseLabelRuns, stripMarkup, visibleUnits, markupToHtml, labelMatches, labelWidth } from "./harness.mjs";
 
 await test("library parts + generic example canonicalize and render both views", () => {
   for (const part of [...CATALOGUE, GENERIC_EXAMPLE]) {
@@ -5974,4 +5974,198 @@ await test("EP redesign: callout contracts — flat alignment + packing, diamond
     const wc = circlesOf(wg).find(c => c.r === 24);
     assert(wc && wc.cx - 24 >= vb[0] - 0.6, "WROOM: callout circle inside the crop");
   }
+});
+
+// ---- B42 label markup (Phase 0: feature ships dark) ----
+// Parser / strip / fit / render pins for js/markup.js and its
+// consumers (design §5). The fixture is an inline state, never a
+// library file.
+const P = (t) => ({ t, over: false, sub: false });
+const OV = (t) => ({ t, over: true, sub: false });
+const SB = (t) => ({ t, over: false, sub: true });
+const OS = (t) => ({ t, over: true, sub: true });
+
+await test("B42 parser: plain text, PWM tildes and underscore labels are untouched", () => {
+  assert.deepEqual(parseLabelRuns("PA9"), [P("PA9")]);
+  assert.equal(stripMarkup("PA9"), "PA9");
+  for (const s of ["~D3", "~D5", "~D6", "~D9", "~D10", "~D11"]) {
+    assert.deepEqual(parseLabelRuns(s), [P(s)], s);
+    assert.equal(stripMarkup(s), s, s);
+  }
+  for (const s of ["SPI2_NSS", "USART1_TX", "TMR1_"]) {
+    assert.deepEqual(parseLabelRuns(s), [P(s)], s);
+    assert.equal(stripMarkup(s), s, s);
+  }
+  assert.deepEqual(parseLabelRuns(""), []);
+});
+
+await test("B42 parser: overline, subscript, adjacency and nesting", () => {
+  assert.deepEqual(parseLabelRuns("~{RST}"), [OV("RST")]);
+  assert.equal(stripMarkup("~{RST}"), "RST");
+  assert.deepEqual(parseLabelRuns("R/~{W}"), [P("R/"), OV("W")]);
+  assert.equal(stripMarkup("R/~{W}"), "R/W");
+  assert.deepEqual(parseLabelRuns("~{OSC OUT}"), [OV("OSC OUT")]);
+  assert.deepEqual(parseLabelRuns("V_{CC}"), [P("V"), SB("CC")]);
+  assert.equal(stripMarkup("V_{CC}"), "VCC");
+  assert.deepEqual(parseLabelRuns("~{Q}_{H}"), [OV("Q"), SB("H")]);
+  assert.equal(stripMarkup("~{Q}_{H}"), "QH");
+  assert.deepEqual(parseLabelRuns("~{Q_{H}}"), [OV("Q"), OS("H")]);
+  assert.equal(stripMarkup("~{Q_{H}}"), "QH");
+  assert.deepEqual(parseLabelRuns("~{G}_{2A}"), [OV("G"), SB("2A")]);
+  assert.deepEqual(parseLabelRuns("~{IPL}_{0}"), [OV("IPL"), SB("0")]);
+  // overline inside a subscript is not a construct: the _{ attempt
+  // fails, and the §1.4 resumption then parses the inner ~{SS} —
+  // the mechanical result the design's §1.4 rule produces (its
+  // §1.1 "parses as literal" shorthand covers the _{...} construct
+  // itself, which never forms)
+  assert.deepEqual(parseLabelRuns("SPI*_{~{SS}}"), [P("SPI*_{"), OV("SS"), P("}")]);
+  assert.equal(stripMarkup("SPI*_{~{SS}}"), "SPI*_{SS}");
+});
+
+await test("B42 parser: malformed constructs are literal and stripping is idempotent", () => {
+  for (const s of ["~{RST", "~{}", "_{}", "RST}", "_{A", "A{B}C"])
+    assert.equal(stripMarkup(s), s, s);
+  // an unterminated overline fails, but resumption still finds the
+  // well-formed subscript inside it — same mechanical class as above
+  assert.deepEqual(parseLabelRuns("~{Q_{H}"), [P("~{Q"), SB("H")]);
+  assert.equal(stripMarkup("~{Q_{H}"), "~{QH");
+  // the §1.4 resumption rule, pinned: outer overline fails, the
+  // inner ~{B} still parses, the final } stays literal — so this
+  // one is NOT strip-identity (the design's §1.4 worked example
+  // governs over §5 item 9's blanket phrasing; see BUILD.md)
+  assert.deepEqual(parseLabelRuns("~{A~{B}}"), [P("~{A"), OV("B"), P("}")]);
+  assert.equal(stripMarkup("~{A~{B}}"), "~{AB}");
+  const cases = ["PA9", "~D11", "SPI2_NSS", "~{RST}", "R/~{W}", "V_{CC}",
+    "~{Q}_{H}", "~{Q_{H}}", "~{RST", "~{}", "_{}", "RST}"];
+  for (const s of cases)
+    assert.equal(stripMarkup(stripMarkup(s)), stripMarkup(s), s);
+  // Idempotence caveat, pinned deliberately: for "~{A~{B}}" the
+  // surviving literal "~{" and the surviving "}" recombine around
+  // the stripped remainder into a NEW construct on a second pass
+  // ("~{A~{B}}" -> "~{AB}" -> "AB"). The design's §2.2 idempotence
+  // claim does not survive its own §1.4 resumption rule for this
+  // input; every app consumer strips exactly once, so this is
+  // inert in practice. Flagged in BUILD.md as a design deviation.
+  // ("~{Q_{H}" has no surviving "}", so its strip IS a fixed point.)
+  assert.equal(stripMarkup(stripMarkup("~{A~{B}}")), "AB");
+  assert.equal(stripMarkup(stripMarkup("~{Q_{H}")), "~{QH");
+});
+
+await test("B42 visibleUnits + markupToHtml + labelMatches", () => {
+  assert.equal(visibleUnits("PA9"), 3);
+  assert.equal(visibleUnits("~{RST}"), 3);
+  assert.equal(visibleUnits("V_{CC}"), 2.4);
+  assert.equal(visibleUnits(parseLabelRuns("V_{CC}")), 2.4);
+  assert.equal(visibleUnits(""), 0);
+  assert.equal(markupToHtml("V_{CC}"), "V<sub>CC</sub>");
+  assert.equal(markupToHtml("~{RST}"), `<span style="text-decoration:overline">RST</span>`);
+  assert.equal(markupToHtml("~{Q_{H}}"),
+    `<span style="text-decoration:overline">Q</span><span style="text-decoration:overline"><sub>H</sub></span>`);
+  assert.equal(markupToHtml("A<B"), "A&lt;B");
+  assert.equal(markupToHtml("~D11"), "~D11");
+  assert(labelMatches("~{RST}", "RST"));
+  assert(labelMatches("~{RST}", "~{RST}"));
+  assert(labelMatches("~{RST}", "rst"));
+  assert(labelMatches("V_{CC}", "VCC"));
+  assert(labelMatches("SPI2_NSS", "nss"));
+  assert(!labelMatches("PA9", "RST"));
+});
+
+await test("B42 fit: markup length never shrinks the font", () => {
+  assert.equal(fitBlockFont("~{RST}", 36, 150), fitBlockFont("RST", 36, 150));
+  assert.equal(fitBlockFont("~{RST}", 36, 60), 24);        // fits as 3 glyphs
+  assert.equal(fitBlockFont("RSTXXX", 36, 60), 12);        // a real 6-glyph label
+  assert.equal(fitBlockFont("V_{CC}", 36, 150), 36);
+  assert.equal(fitCommentFont("V_{CC}", 36, 60), 30);      // 2.4 units, not 6 chars
+  assert.equal(fitCommentFont("VCC", 36, 60), 24);
+  assert.equal(fitCommentFont("~{RST}", 36, 60), fitCommentFont("RST", 36, 60));
+  for (const s of ["PA9", "SPI2_NSS", "~D11", "USART1_TX", "TMR1_"])
+    assert.equal(visibleUnits(s), s.length, s);
+});
+
+const b42Fixture = () => {
+  const s = canonicalizeState(structuredClone(GENERIC_EXAMPLE));
+  const fn = (label, cat) => ({ label, cat });
+  s.pins[0].rows = [[fn("~{RST}", "GPIO"), fn("V_{CC}", "Power")]];
+  s.pins[1].rows = [[fn("PA9", "GPIO")]];
+  s.pins[2].rows = [[fn("R/~{W}", "GPIO")]];
+  s.pins[3].rows = [[fn("GND", "Ground")]];
+  s.pins[4].rows = [[{ badge: "A_{12}", cat: "GPIO" }, fn("~{Q_{H}}", "GPIO")]];
+  s.pins[5].rows = [[fn("~{BROKEN", "GPIO")]];
+  s.pins[6].rows = [[fn("SPI2_NSS", "USART")]];
+  s.pins[7].rows = [[fn("~D11", "PWM")]];
+  return s;
+};
+// The chip group carrying a given text fragment, with its opacity.
+const chipGroupOf = (svg, frag) => {
+  for (const seg of svg.split(`<g opacity="`)) {
+    if (seg.includes(frag)) return seg.slice(0, seg.indexOf('"'));
+  }
+  return null;
+};
+
+await test("B42 render: overline line geometry follows the §3.3 metric", () => {
+  const svg = renderSVG(b42Fixture(), { view: "full" });
+  // overlines are the only lines carrying stroke-linecap="square"
+  const lines = [...svg.matchAll(/<line x1="(-?[\d.]+)" y1="(-?[\d.]+)" x2="(-?[\d.]+)" y2="(-?[\d.]+)" stroke="[^"]*" stroke-width="([\d.]+)" stroke-linecap="square"\/>/g)];
+  assert.equal(lines.length, 3, "one line per overline span (RST, W, Q+H)");
+  // the ~{RST} chip: fs = 36 (3 visible units, no shrink)
+  const tm = svg.match(/<text x="(-?[\d.]+)" y="(-?[\d.]+)"[^>]*>RST<\/text>/);
+  assert(tm, "RST text present");
+  const cx = +tm[1], baseY = +tm[2], fs = 36;
+  const w = labelWidth(parseLabelRuns("~{RST}"), fs); // 3 * 36 * 0.62
+  const line = lines.map(m => m.slice(1).map(Number))
+    .find(([x1, , x2]) => Math.abs(x1 - (cx - w / 2)) < 0.02 && Math.abs(x2 - (cx + w / 2)) < 0.02);
+  assert(line, "overline spans the run's estimated width about the text centre");
+  // text y is the baseline rounded to an integer; cy = baseY - .36fs,
+  // lineY = cy - .46fs — allow the text rounding only
+  assert(Math.abs(line[1] - (baseY - 0.82 * fs)) <= 0.51, "lineY = cy - 0.46fs");
+  assert.equal(line[1], line[3], "line is horizontal");
+  assert(Math.abs(line[4] - fs * 0.065) < 0.01, "stroke-width = 0.065fs");
+});
+
+await test("B42 render: subscript tspans, badge subscript, controls and malformed literal", () => {
+  const svg = renderSVG(b42Fixture(), { view: "full" });
+  assert(svg.includes(`<tspan dy="0.24em" font-size="70%">CC</tspan><tspan dy="-0.24em"></tspan>`),
+    "V_{CC}: subscript tspan followed by the reset tspan");
+  assert(svg.includes(`<tspan dy="0.24em" font-size="70%">12</tspan>`), "A_{12} badge subscript");
+  assert(svg.includes(`<tspan dy="0.24em" font-size="70%">H</tspan>`), "~{Q_{H}} nested subscript");
+  assert(svg.includes("~{BROKEN"), "malformed label renders literally");
+  assert(svg.includes(">~D11<"), "PWM tilde control unchanged");
+  assert(svg.includes(">SPI2_NSS<"), "underscore control unchanged");
+  assert(svg.includes(">PA9<"), "plain control unchanged");
+});
+
+await test("B42 search: stripped and raw queries both match markup labels", () => {
+  const s = b42Fixture();
+  let svg = renderSVG(s, { view: "full", query: "RST" });
+  assert.equal(chipGroupOf(svg, ">RST<"), "1", "RST chip not dimmed by stripped query");
+  assert.equal(chipGroupOf(svg, ">PA9<"), "0.18", "unrelated chip dimmed");
+  svg = renderSVG(s, { view: "full", query: "~{RST}" });
+  assert.equal(chipGroupOf(svg, ">RST<"), "1", "RST chip not dimmed by raw query");
+  svg = renderSVG(s, { view: "full", query: "VCC" });
+  assert(chipGroupOf(svg, `font-size="70%">CC<`) === "1", "V_{CC} chip not dimmed by VCC");
+  assert.equal(chipGroupOf(svg, ">RST<"), "0.18", "RST chip dimmed by VCC query");
+});
+
+await test("B42 REDACT: markup labels are stripped, GND stays readable, no line leaks", () => {
+  const s = canonicalizeState(structuredClone(GENERIC_EXAMPLE));
+  const fn = (label, cat) => ({ label, cat });
+  s.pins[0].rows = [[fn("PA9", "GPIO"), fn("~{RST}", "GPIO")]]; // RST at odd index: redacted
+  s.pins[4].rows = [[fn("GND", "Ground")]];
+  for (let i = 1; i < 8; i++) if (i !== 4) s.pins[i].rows = [[]];
+  s.style.chartTheme = THEMES.findIndex(t => t.id === "redacted");
+  const svg = renderSVG(s, { view: "full" });
+  assert(svg.includes("REDACTED"), "redacted substitution present");
+  assert(!svg.includes("RST"), "no trace of the stripped label, raw or visible");
+  assert(!svg.includes(`stroke-linecap="square"`), "no overline geometry leaks");
+  assert(svg.includes(">GND<"), "GND stays readable");
+});
+
+await test("B42 codec: markup labels round-trip through share links losslessly", async () => {
+  const s = b42Fixture();
+  const back = await decodeState(await encodeState(s));
+  const labels = back.pins.flatMap(p => p.rows.flat()).map(b => b.label || b.badge);
+  for (const want of ["~{RST}", "V_{CC}", "R/~{W}", "~{Q_{H}}", "A_{12}", "~{BROKEN", "SPI2_NSS", "~D11"])
+    assert(labels.includes(want), `round-trip keeps ${want}`);
 });
