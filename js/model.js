@@ -2447,10 +2447,10 @@ export function twoBandSides(pkg, numbered, state) {
 // Seat a PLACED pin 0 into a chart-frame band at k = 0 when a
 // stored four-band assignment landed its side's pins there:
 // pin 0's solved entry comes from the physical solve, seated
-// at its sequence index; its band-frame position is the
-// junction of its solved neighbours (pin 0 consumes no
-// travel — the offsets around it carry its place, so the
-// junction IS its position), spanned by its own entry height
+// at its sequence index with the solver's own start/end (the
+// solver gives pin 0 full pitch steps; B36, 2026-12-27 — the
+// earlier junction-of-neighbours derivation displaced a head
+// or tail pin 0 by half a pitch), spanned by its own entry height
 // so every band path draws the same block solveBandLayout's
 // old centred branch drew for the bottom band. No-op when
 // pin 0 is hidden or already seated. (P3d seated only the
@@ -2481,13 +2481,21 @@ function seatChartEP(pkg, bands, state, physical) {
       if (entries && epE.index != null) at = Math.min(epE.index, at);
       band.splice(at, 0, epE.entry.pin);
       if (entries) {
-        const prev = entries[at - 1], next = entries[at];
-        const pos = prev && next ? (prev.end + next.start) / 2
-          : prev ? prev.end : next ? next.start : 0;
-        const h = epE.entry.height || 0;
+        // B36 (2026-12-27): splice the solver's own epEntry —
+        // its start/end already ARE centre ∓ h/2 in this band's
+        // frame (solveSequenceSide gives pin 0 full pitch steps,
+        // exactly like a numbered pin). The old code derived the
+        // position from the neighbours' junction and used it as
+        // the centre: correct only for an interior pin 0, where
+        // the junction of two pitch-spaced neighbours IS the
+        // centre. At a band head/tail the junction is pin 0's
+        // block EDGE, displacing it by h/2 = pitch/2 toward its
+        // single neighbour (measured 0.50 pitch at both ends).
+        // Only centre is re-anchored to this band's total, the
+        // same conversion attachSolvedBands applies to entries.
         entries.splice(at, 0, { ...epE.entry,
-          start: pos - h / 2, end: pos + h / 2,
-          centre: pos - (band.total || 0) / 2 });
+          centre: (epE.entry.start + epE.entry.end) / 2
+            - (band.total || 0) / 2 });
         if (band.solvedItems) {
           const seq0 = definitionSequence(pkg, s);
           const sidx = seq0 ? seq0.findIndex(el =>
