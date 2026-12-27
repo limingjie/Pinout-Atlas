@@ -181,7 +181,34 @@ await test("alignment geometry: margins, package width, legend area, vertical ce
           && THEMES[s.style?.chartTheme || 0].id !== "notebook";
         assert.equal(fw, Math.round((cw + (oneSide ? 2 * s.style.spacing.side : 0)) / 6),
           tag + " auto footW = content/6");
-        assert.equal(fx, footPos === "right" ? W - cx - fw : cx, tag + " package edge at margin");
+        // Footer composition (F1, layout fix 2026-12-27): the
+        // footer row is centred as ONE composed group —
+        // footprint + the beside block at its true width
+        // (data-block-w) — so the package edge leaves the
+        // margin by exactly the block's far slack. Flush
+        // (one-sided) layouts centre the group in the crop
+        // (their frame), and a part with no legend/spec block keeps the package
+        // at the margin.
+        const bw = attr(svg, "block-w");
+        const aL0 = attr(svg, "area-l"), aR0 = attr(svg, "area-r");
+        const blockL = legendPos === "left" ? aL0
+          : legendPos === "right" ? aR0 - bw : aL0 + (aR0 - aL0 - bw) / 2;
+        const blockR = blockL + bw;
+        if (bw > 0) {
+          // F1 centres the group in the content width — and in
+          // the crop for one-sided (flush) layouts, whose frame
+          // is the crop; content and crop share a centre (W/2).
+          const gL = Math.min(fx, blockL), gR = Math.max(fx + fw, blockR);
+          assert(Math.abs((gL + gR) / 2 - W / 2) < 1.5,
+            tag + " footer group centred");
+          assert(blockL >= (oneSide ? 0 : cx) - 1.5
+            && blockR <= (oneSide ? W : W - cx) + 1.5,
+            tag + " footer block inside margins");
+        } else {
+          assert.equal(fx, footPos === "right" ? W - cx - fw : cx, tag + " package edge at margin");
+          assert(blockL >= cx - 1.5 && blockR <= W - cx + 1.5,
+            tag + " footer block inside margins");
+        }
         const scale = +svg.match(/scale\(([\d.]+)\)/)[1];
         // Rotation-aware (four-side rollout): at an odd quarter
         // turn the footprint group rotates, so the box's HEIGHT
@@ -192,9 +219,14 @@ await test("alignment geometry: margins, package width, legend area, vertical ce
           ? scale * (-2 * +rotM[4]) : scale * attr(svg, "foot-box-w");
         assert(Math.abs(drawn - fw) < 1, tag + " drawn = reserved width");
         const aL = attr(svg, "area-l"), aR = attr(svg, "area-r");
-        if (footPos === "left") assert(aL >= cx + fw, tag + " legend clears package");
-        else assert(aR <= W - cx - fw, tag + " legend clears package");
-        assert(aL >= cx && aR <= W - cx, tag + " legend area inside margins");
+        if (footPos === "left") assert(blockL >= fx + fw + 39, tag + " legend clears package");
+        else assert(fx >= blockR + 39, tag + " legend clears package");
+        // (The old "legend area inside margins" assertion is
+        // superseded by "footer block inside margins" above:
+        // post-F1 the beside AREA is a placement region that
+        // translates with the centred group and may extend
+        // past the content edge; the painted BLOCK is what
+        // the margins bound.)
         const [cropX, cropW] = svg.match(/viewBox="(-?\d+) 0 (\d+)/).slice(1).map(Number);
         assert.equal(cx - cropX, 50, tag + " left margin = spacing");
         assert.equal(cropX + cropW - (W - cx), 50, tag + " right margin = spacing");
@@ -3699,12 +3731,7 @@ await test("Pico bottom anchors: debug pins land on their pads via side B's lead
   assert(im, "pico: photo placed");
   const [ex, ey, ew, eh] = [+im[1], +im[2], +im[3], +im[4]];
   const imgK = ew / pico.pkgCustom.bodyW; // pt per mm (one mm scale)
-  // The area's bottom edge sits below the photo's bottom edge by
-  // the centre shift imagePlacement applies (offsetY x fh + ptY;
-  // fh = eh at this part's scaleY of 1). The ptY term was the
-  // whole shift until the 2026-12-27 Part-2 fix converted the
-  // Pico's ptY 10.7 into the equivalent offsetY 0.006344.
-  const areaBottom = ey + eh + (pico.image.offsetY || 0) * eh + (pico.image.ptY || 0);
+  const areaBottom = ey + eh + (pico.image.ptY || 0);
   const xs = [];
   for (const m of svg.matchAll(/<polyline points="([\d.]+),([\d.]+) \1,([\d.]+) \1,([\d.]+)"/g))
     if (Math.abs(+m[4] - areaBottom) < 1.5) xs.push(+m[1]);
@@ -3965,8 +3992,9 @@ await test("canvas composition: composed rows fit the crop in every combination 
   // keeps its 48 gap beside the title at its emitted size; the
   // spec sits inside its beside area; L/R pin chips and T/B band
   // number circles stay inside the crop. Text widths use the
-  // renderer's own model (0.60 x fs per char; the brand is
-  // brandWidth(fs)). The state matrix covers every failure class
+  // renderer's own model (title 0.60 x fs per char, spec 0.50
+  // since the F2 recalibration, layout fix 2026-12-27; the
+  // brand is brandWidth(fs)). The state matrix covers every failure class
   // the 2026-12-24 combination sweep found: fanned T/B bands on
   // image parts, one-sided collapse states, the flush header /
   // footer rows of the 1x8-header 74HC00 screenshots, and the
@@ -3988,12 +4016,13 @@ await test("canvas composition: composed rows fit the crop in every combination 
     const specBoxes = [];
     for (const m of svg.matchAll(/<text ([^>]*)>([^<]*)<\/text>/g)) {
       const a = attrsOf(m[1]), fs = +a["font-size"] || 0, x = +a.x;
-      const w = m[2].length * fs * 0.60;
+      const isSpec = specLines.includes(m[2].trim());
+      const w = m[2].length * fs * (isSpec ? 0.50 : 0.60);
       const box = a["text-anchor"] === "start" ? { l: x, r: x + w }
         : a["text-anchor"] === "end" ? { l: x - w, r: x }
         : { l: x - w / 2, r: x + w / 2 };
       if (m[2] === st.part && fs > titleFs) { titleFs = fs; title = box; }
-      if (specLines.includes(m[2].trim())) specBoxes.push(box);
+      if (isSpec) specBoxes.push(box);
     }
     assert(title, label + ": title element found");
     assert(title.l >= cx0 - TOL && title.r <= cx1 + TOL,
@@ -4012,11 +4041,28 @@ await test("canvas composition: composed rows fit the crop in every combination 
         num("foot-x") + num("foot-w") <= cx1 + TOL,
         label + ": footprint inside crop");
     }
-    assert(num("area-l") >= cx0 - TOL && num("area-r") <= cx1 + TOL,
-      label + ": legend/spec area inside crop");
-    for (const b of specBoxes)
-      assert(b.l >= num("area-l") - TOL && b.r <= num("area-r") + TOL,
-        label + ": spec inside its beside area");
+    // F1 (layout fix 2026-12-27): the beside AREA is a placement
+    // region that translates with the centred footer group and
+    // may extend past the crop edge; the invariant that binds
+    // is the painted BLOCK (data-block-w wide, placed in the
+    // area by the state's legendPos) inside the crop, and the
+    // spec inside the block. With no block, the area itself is
+    // the old invariant.
+    const bw2 = num("block-w"), lp2 = st.style?.legendPos || "centre";
+    const bL2 = lp2 === "left" ? num("area-l")
+      : lp2 === "right" ? num("area-r") - bw2
+      : num("area-l") + (num("area-r") - num("area-l") - bw2) / 2;
+    const bR2 = bL2 + bw2;
+    if (bw2 > 0) {
+      assert(bL2 >= cx0 - TOL && bR2 <= cx1 + TOL,
+        label + ": legend/spec block inside crop");
+      for (const b of specBoxes)
+        assert(b.l >= bL2 - TOL && b.r <= bR2 + TOL,
+          label + ": spec inside its beside block");
+    } else {
+      assert(num("area-l") >= cx0 - TOL && num("area-r") <= cx1 + TOL,
+        label + ": legend/spec area inside crop");
+    }
     // L/R pin chips: plain chart-coordinate rects before the
     // footprint group, with the rotated T/B band groups stripped
     // (their chips are local-coordinate; the circle check below

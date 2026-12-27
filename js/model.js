@@ -643,10 +643,14 @@ export function rotateSides(P, k) {
 // Title / subtitle / spec metrics: font sizes and the
 // descender allowance, from the state's strings and style.
 // All width math is the historic length x factor estimates
-// (.52 title/subtitle, .30 spec cap width, .60 spec ink) —
+// (.52 title/subtitle, .30 spec cap width, .50 spec ink) —
 // there is no real text measurement anywhere in the app,
-// and substituting any would change output bytes. `redact`
-// and `serifTitle` are theme verdicts the caller passes in.
+// and substituting any would change output bytes. The spec
+// ink factor was recalibrated .60 -> .50 on measurement
+// (layout analysis 2026-12-27: painted spec width / the .60
+// estimate = 0.83 median over 400 lines, so the true advance
+// is .60 x 0.83 = 0.498). `redact` and `serifTitle` are
+// theme verdicts the caller passes in.
 export function solveTextMetrics(state, { ts = 1, subtitleGap = 0,
     redact = false, serifTitle = false } = {}) {
   const titleFs = Math.round(Math.min(state.style?.titleFs || 100,
@@ -665,7 +669,7 @@ export function solveTextMetrics(state, { ts = 1, subtitleGap = 0,
   const specFs = Math.round(Math.min(state.style?.specFs || 36,
     1500 / Math.max(1, ...specLines.map(s => s.length), 1) / .30) * ts);
   const specLineH = Math.max(52, Math.ceil(specFs * 1.35));
-  const specTotalW = Math.max(0, ...specLines.map(s => s.length)) * specFs * 0.60;
+  const specTotalW = Math.max(0, ...specLines.map(s => s.length)) * specFs * 0.50;
   return { titleFs, subtitle, subtitleFs, titleDescends, subtitleExtra,
            specLines, specFs, specLineH, specTotalW };
 }
@@ -1024,7 +1028,8 @@ export function solveFooter(o) {
   const { contentW, contentX, W, cropFlush, cropLeft, cropRight,
     sideMargin, boxW, boxH, showFoot, footPos, styleFootW,
     legendOrSpec, itemsCount, specCount, specFs, specLineH,
-    legendSpecGap, chipW, chipH, gap, pitch } = o;
+    legendSpecGap, chipW, chipH, gap, pitch,
+    specTotalW = 0, legendPos = "centre" } = o;
   const footWAuto = Math.round(contentW / 6);
   const maxFootW = Math.max(80,
     contentW - (legendOrSpec ? 40 + chipW : 0));
@@ -1063,8 +1068,49 @@ export function solveFooter(o) {
   const legendSpecH = legendH +
     (legendH && specBlockH ? legendSpecGap : 0) + specBlockH;
   const footerH = Math.max(footH, legendSpecH);
+  // F1 (layout fix 2026-12-27): centre the footer row as ONE
+  // composed group — footprint box + the beside legend/spec
+  // block at its TRUE width — in the content width, the R2
+  // principle extended to the footer. Before, the footprint
+  // anchored at the content edge while the block centred in
+  // the beside area, so the block's shortfall (areaW - blockW)/2
+  // landed entirely on the right outer gap (analysis mechanism
+  // M1: 52% of part-steps wider-right). The group translates
+  // rigidly: footX / areaL / areaR all shift by the same delta,
+  // the internal order (footPos, legendPos anchoring within the
+  // group) is untouched. Flush layouts keep their composed-row
+  // fit (the frame solver's growth loop) and are not shifted.
+  const blockW = Math.max(
+    itemsCount ? Math.min(perRow, itemsCount) * pitch - gap : 0,
+    specCount ? specTotalW : 0);
+  let footShift = 0;
+  if (showFoot && blockW > 0) {
+    const blockL = legendPos === "left" ? areaL
+      : legendPos === "right" ? areaR - blockW
+      : areaL + (areaW - blockW) / 2;
+    const groupL = Math.min(footX, blockL);
+    const groupR = Math.max(footX + footW, blockL + blockW);
+    // Non-flush: centre the group in the content width. Flush
+    // (one-sided) layouts have no symmetric content — their
+    // frame IS the crop, the title already centres on it, and
+    // the frame solver's fit loop guarantees the composed row
+    // fits it with both side margins — so centre the group in
+    // the crop, guarded by that same fit. (First measurement
+    // round: the flush USB/image parts were the largest
+    // residual cluster, d up to 232, same M1 mechanism inside
+    // the flush composition.)
+    const fitW = cropFlush ? (cropRight - cropLeft) - 2 * sideMargin
+      : contentW;
+    const centre = cropFlush ? (cropLeft + cropRight) / 2
+      : contentX + contentW / 2;
+    if (groupR - groupL < fitW) {
+      footShift = centre - (groupL + groupR) / 2;
+      footX += footShift; areaL += footShift; areaR += footShift;
+    }
+  }
   return { footW, footK, footH, footX, areaL, areaR, areaW,
-    perRow, legendRows, legendH, specBlockH, legendSpecH, footerH };
+    perRow, legendRows, legendH, specBlockH, legendSpecH, footerH,
+    blockW, footShift };
 }
 // Band centring R2 ink extent: the pinout group's painted
 // x-extent estimated from the same anchors the painters use —
@@ -1206,7 +1252,15 @@ export function solveBandLayout(band, o) {
     }
   }
   return { entries,
-    len: band.total !== undefined ? band.total : a,
+    // F3 (layout fix 2026-12-27): a SOLVED band's length is its
+    // solved total (band.total, the body axis); an UNSOLVED
+    // band reports its accumulation extent `a` — the painted
+    // truth — even when the band carries a total. The frame
+    // reserve, the R2 ink estimate and the band origin all
+    // read len; reporting the body axis for a band that paints
+    // by accumulation left its overhang uncentred (analysis
+    // mechanism M3: STM8S103F3 accumulation 1029 vs total 840).
+    len: solved && band.total !== undefined ? band.total : a,
     // B23 (2026-12-26): the far end padding is 14, matching the
     // body side — the same rule the L/R strips carry (natStrip
     // in render.js); T/B bands are the same strips rotated.

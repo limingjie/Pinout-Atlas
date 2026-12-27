@@ -2016,9 +2016,10 @@ export function renderSVG(state, opts = {}) {
     legendOrSpec: state.showLegend !== false || specLines.length > 0,
     itemsCount: items.length, specCount: specLines.length,
     specFs, specLineH, legendSpecGap: SP.legendSpecGap,
-    chipW: CHIP_W, chipH: CHIP_H, gap: GAP, pitch: PITCH() });
+    chipW: CHIP_W, chipH: CHIP_H, gap: GAP, pitch: PITCH(),
+    specTotalW, legendPos: state.style?.legendPos });
   const { footW, footK, footH, footX, areaL, areaR, areaW, perRow,
-    legendRows, legendH, specBlockH, legendSpecH } = _foot;
+    legendRows, legendH, specBlockH, legendSpecH, blockW } = _foot;
   let footerH = _foot.footerH;
   // Chart brand B (2026-12-22): always on (our IP, no option), B2
   // wordmark in the title row, 0.42x
@@ -3029,7 +3030,7 @@ export function renderSVG(state, opts = {}) {
   out[0] = `<svg xmlns="http://www.w3.org/2000/svg" width="${cropW}" height="${H}" viewBox="${cropX} 0 ${cropW} ${H}"` +
     ` data-content-x="${emitContentX}" data-content-w="${emitContentW}" data-foot-w="${footW}"` +
     ` data-foot-x="${footX}" data-foot-y="${footY.toFixed(1)}" data-foot-box-w="${box.width.toFixed(1)}"` +
-    ` data-area-l="${areaL}" data-area-r="${areaR}" data-silk-fs="${Math.round(silkFs)}"` +
+    ` data-area-l="${areaL}" data-area-r="${areaR}" data-block-w="${blockW.toFixed(1)}" data-silk-fs="${Math.round(silkFs)}"` +
     (gndBottom ? ` data-pin0-cy="${gndCy.toFixed(1)}" data-pin0-band-top="${gndBandTop.toFixed(1)}"` : "") +
     ` data-footer-h="${footerH.toFixed(1)}" data-legend-spec-y="${legendSpecY.toFixed(1)}"` +
     ` data-brand-fs="${brandFs.toFixed(1)}" data-brand-x="${brandX.toFixed(1)}" data-base-content-w="${baseContentW}"` +
