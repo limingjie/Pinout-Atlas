@@ -1,6 +1,6 @@
 {
  "id": "LQFP-64-10x10",
- "ep": {},
+ "ep": true,
  "type": "LQFP",
  "silkRot": 90,
  "aliases": [

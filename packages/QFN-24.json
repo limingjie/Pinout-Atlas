@@ -1,6 +1,6 @@
 {
  "id": "QFN-24",
- "ep": {},
+ "ep": true,
  "type": "QFN",
  "silkRot": 90,
  "aliases": [],

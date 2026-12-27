@@ -1,6 +1,6 @@
 {
  "id": "DFN-10",
- "ep": {},
+ "ep": true,
  "type": "DFN",
  "silkRot": 90,
  "aliases": [],
@@ -14,9 +14,8 @@
    2,
    3,
    {
-    "offset": 0
+    "offset": 0.5
    },
-   0,
    4,
    5,
    {

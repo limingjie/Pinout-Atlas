@@ -489,19 +489,8 @@
           "type": "number"
         },
         "ep": {
-          "type": "object",
-          "additionalProperties": false,
-          "description": "Exposed pad (pin 0) of the package (EP redesign, 2026-12-26): presence = the package HAS an EP; a bare {} = EP exists, size unspecified (absorbs the pre-redesign strings 'inherent'/'varies'); {w, l} = the pad size in mm (both or neither). Absence = no EP. Placement is separate: a sequence carrying pin 0 makes it a normal pin; an EP no sequence places is drawn as the corner callout.",
-          "properties": {
-            "w": {
-              "type": "number",
-              "exclusiveMinimum": 0
-            },
-            "l": {
-              "type": "number",
-              "exclusiveMinimum": 0
-            }
-          }
+          "type": "boolean",
+          "description": "Exposed pad (pin 0) of the Custom package (EP consistency build, 2026-12-26 — Mingjie's unified EP model): ep is a BOOLEAN — true = the Custom could have an EP, absence = no EP. No size is stored (EP sizes are nominal and vary by device; the {w, l} object form shipped by the EP build earlier the same day is superseded and migrates to true on read). Placement is separate: a pkgCustom sequence carrying pin 0 makes it a normal pin; an EP no sequence places is drawn as the corner callout."
         },
         "lead": {
           "description": "Lead length in mm. Must be > 0 for IC types; for type IMG it may be 0 (an image area has no leads, and 0 is the Image default).",

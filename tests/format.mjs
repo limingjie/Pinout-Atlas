@@ -1359,27 +1359,39 @@ await test("silkRot resolution: part style > package field > 0 (amendment 2026-1
     /silkRot/, "pkgCustom.silkRot outside the enum is rejected");
 });
 
-await test("EP redesign: ep object grammar — packages migrated, pkgCustom.ep validated", () => {
-  // The migration: every catalogue package's ep is an object —
-  // sized {w, l} or bare {} (the old "inherent"/"varies"
-  // strings are gone); absence stays absence.
-  assert.deepEqual(pkgById("SOP-16").ep, { w: 2.4, l: 5.1 }, "SOP-16 ep is the sized object");
-  assert.deepEqual(pkgById("QFN-32").ep, {}, "QFN-32 ep is a bare object (was 'inherent')");
-  assert.deepEqual(pkgById("SOP-14").ep, {}, "SOP-14 ep is a bare object (was 'varies')");
+await test("EP consistency: ep boolean grammar — packages migrated, pkgCustom.ep validated", () => {
+  // The unified EP model (2026-12-26, supersedes the EP build's
+  // object grammar of the same day): every catalogue package's
+  // ep is the BOOLEAN true — presence only, no size stored
+  // (the sized {w, l} objects and bare {} are both gone);
+  // absence stays absence.
+  assert.equal(pkgById("SOP-16").ep, true, "SOP-16 ep is boolean true (was the sized object {2.4, 5.1})");
+  assert.equal(pkgById("QFN-32").ep, true, "QFN-32 ep is boolean true (was a bare object)");
+  assert.equal(pkgById("SOP-14").ep, true, "SOP-14 ep is boolean true (was a bare object)");
   assert.equal(pkgById("DIP-8").ep, undefined, "DIP-8 has no ep");
-  assert.equal(epOf(pkgById("SOP-16")).size, "2.4 × 5.1 mm", "display string composed from the numbers");
-  assert.equal(epOf(pkgById("QFN-32")).size, null, "bare object: no size string");
-  // pkgCustom.ep validation: both-or-neither positive numbers.
+  assert.equal(epOf(pkgById("SOP-16")), true, "epOf reads presence: true");
+  assert.equal(epOf(pkgById("DIP-8")), null, "epOf reads absence: null");
+  // pkgCustom.ep validation: canonical true; the EP build's
+  // object form migrates to true on read; junk is rejected.
   const base = { part: "EP Val", pkg: "Custom",
     pkgCustom: { pins: 8, bodyW: 3.9, bodyL: 4.9, span: 6, pitch: 1.27, lead: 0.45, type: "SOIC" },
     pins: [{ n: 1, rows: [[]] }] };
   assert.throws(() => canonicalizeState({ ...structuredClone(base),
-    pkgCustom: { ...base.pkgCustom, ep: { w: 2 } } }), /ep/,
-    "ep with only w is rejected (both-or-neither)");
-  assert.throws(() => canonicalizeState({ ...structuredClone(base),
     pkgCustom: { ...base.pkgCustom, ep: "inherent" } }), /ep/,
     "the legacy string form is rejected in pkgCustom");
+  assert.throws(() => canonicalizeState({ ...structuredClone(base),
+    pkgCustom: { ...base.pkgCustom, ep: 2 } }), /ep/,
+    "a numeric pkgCustom.ep is rejected");
   const ok = canonicalizeState({ ...structuredClone(base),
+    pkgCustom: { ...base.pkgCustom, ep: true } });
+  assert.equal(ok.pkgCustom.ep, true, "pkgCustom.ep true accepted");
+  const migrated = canonicalizeState({ ...structuredClone(base),
+    pkgCustom: { ...base.pkgCustom, ep: { w: 2.3, l: 2.3 } } });
+  assert.equal(migrated.pkgCustom.ep, true, "legacy sized object migrates to true on read");
+  const bare = canonicalizeState({ ...structuredClone(base),
     pkgCustom: { ...base.pkgCustom, ep: {} } });
-  assert.deepEqual(ok.pkgCustom.ep, {}, "bare pkgCustom.ep {} accepted");
+  assert.equal(bare.pkgCustom.ep, true, "legacy bare object migrates to true on read");
+  const dropped = canonicalizeState({ ...structuredClone(base),
+    pkgCustom: { ...base.pkgCustom, ep: false } });
+  assert.equal(dropped.pkgCustom.ep, undefined, "pkgCustom.ep false drops (absence)");
 });

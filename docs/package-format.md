@@ -47,7 +47,7 @@ lives after migration.
 | `span` | 107 | `span` | Lead-to-lead measure string, verbatim (incl. DIP's `"7.62 mm rows"` form). Not used by the side sequences (it is a cross-side/footprint measure); retained as data. |
 | `pitch` | 107 | `pitch` | Measure string, verbatim. The pitch is load-bearing in the new format: it defines the omitted-offset reading (§1.4) and the editor's rows+mm decomposition (Q2). |
 | `lead` | 107 | `lead` | Lead width measure string, verbatim. **Drawing property only** under centre semantics (Q1): it sizes the drawn lead/pad glyph and is NEVER used in positioning math. (This reverses the old plan, where `lead` was a pin's extent in the fill rule.) |
-| `ep` | 62 | `ep` | An OBJECT (EP redesign, 2026-12-26, supersedes the string form): presence = the package HAS an exposed pad; `{"w": <mm>, "l": <mm>}` (both, positive) = its size; a bare `{}` = EP exists, size unspecified (absorbs the old `"inherent"`/`"varies"` strings, which are gone). The display string is composed by the renderer (`epOf`). Pin 0's *placement* is separate: a sequence carrying pin 0 makes it a normal pin; an EP no sequence places is UNPLACED and renders as the corner callout (§1.6 as amended by the redesign — four-side packages and ESP32-WROOM-32 carry no pin 0 in any sequence). |
+| `ep` | 62 | `ep` | A BOOLEAN (EP consistency build, 2026-12-26 — Mingjie's unified EP model, superseding the EP build's `{w, l}` object form of the same day): `true` = the package could have an exposed pad; absence = no EP. No size is stored — EP sizes are nominal and vary by device (the recorded position since 2026-12-22), so the format carries presence only (`epOf` reads it). Pin 0's *placement* is separate, and for catalogue packages there is none: NO catalogue sequence carries pin 0 (the 23 two-side side-A placements were stripped, their flanking offsets merged, numbered centres proven identical); a defined EP is UNPLACED and renders as the corner callout (§1.6 as amended by the redesign and the unified model). Custom parts keep placement: a pkgCustom sequence carrying pin 0 makes it a normal pin. |
 | `note` | 1 (QFN-28) | `note` | Verbatim (`"45° diamond layout"`). |
 | `tabW`, `tabL`, `tabHole`, `tabHoleQ`, `tabPlastic` | 16–22 (TO/SOT) | same names | Tab geometry numbers, verbatim. The tab remains a drawing, never a pin (standing ruling). |
 | `tabSide` | 16 | `tabSide` | Value translated at generation: today's stored-frame `"right"` becomes the abstract side letter that side maps to under the §1.3 translation table, so the file speaks ABCD only. |
@@ -229,6 +229,17 @@ of A's span — by arithmetic, not by a rule about pin 3).
 
 ### 1.6 Pin 0 (EP) — an ordinary pin, centred in side A (Q5 + EP amendment)
 
+**Unified EP model (Mingjie, 2026-12-26 19:25; EP consistency build) —
+this note supersedes the placement rule below for catalogue packages.**
+In a package, EP is a boolean (§1.2). For existing (catalogue) packages
+the EP is ALWAYS the corner callout — bottom-left at non-diamond poses,
+vertically centred on the left at diamond poses — and pin 0 appears in
+NO catalogue sequence (the two-side packages' centred side-A placements
+described below were stripped, flanking offsets merged). Custom parts
+keep the flexibility below: EP definable in any position, placed in a
+side = a normal pin, unplaced = the callout. The Q5 text stands as the
+history of how the catalogue data was shaped before the strip.
+
 Mingjie's amendment (2026-12-26 01:31), which SUPERSEDES his EP ruling of
 2026-12-25 22:16 ("EP should be a special pin that always list on top of
 the other pins, not included as part of any side"):
@@ -255,6 +266,8 @@ the other pins, not included as part of any side"):
   off-centre, that is a §2.4-style data note for that part, not a second
   mechanism.
 - The package `ep` field keeps only its size semantics (§1.2).
+  (Superseded by the unified EP model above: `ep` is a boolean —
+  presence only, no size semantics at all.)
 - The editor's **show/hide option for pin 0 STAYS** (the state `ep`
   toggle): a display switch, not a geometry rule. Hidden = the glyph
   and its editor card are not shown; the sequence (and its fill) is

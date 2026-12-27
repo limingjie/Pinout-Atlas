@@ -230,7 +230,7 @@ export function syncCustomPkg() {
       }
       // B16: the seed is a copy of the package in use — its
       // DEFINITION rides with its measures. The ABCD sequences
-      // (every offset in them included), the EP object and the
+      // (every offset in them included), the EP flag and the
       // marking rotation are copied from the package being
       // switched away from; before this, the seed carried
       // measures only, the sequences were wiped, and the first

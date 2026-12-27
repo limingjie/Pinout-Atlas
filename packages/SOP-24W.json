@@ -1,6 +1,6 @@
 {
  "id": "SOP-24W",
- "ep": {},
+ "ep": true,
  "type": "SOIC",
  "silkRot": 90,
  "aliases": [
@@ -19,11 +19,7 @@
    5,
    6,
    {
-    "offset": 0.63
-   },
-   0,
-   {
-    "offset": 0.64
+    "offset": 1.27
    },
    7,
    8,

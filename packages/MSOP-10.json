@@ -1,9 +1,6 @@
 {
  "id": "MSOP-10",
- "ep": {
-  "w": 1.73,
-  "l": 2.39
- },
+ "ep": true,
  "type": "MSOP",
  "silkRot": 90,
  "aliases": [
@@ -19,9 +16,8 @@
    2,
    3,
    {
-    "offset": 0
+    "offset": 0.5
    },
-   0,
    4,
    5,
    {

@@ -1,9 +1,6 @@
 {
  "id": "TSSOP-16",
- "ep": {
-  "w": 3,
-  "l": 3
- },
+ "ep": true,
  "type": "TSSOP",
  "silkRot": 90,
  "aliases": [],
@@ -18,11 +15,7 @@
    3,
    4,
    {
-    "offset": 0.33
-   },
-   0,
-   {
-    "offset": 0.33
+    "offset": 0.66
    },
    5,
    6,

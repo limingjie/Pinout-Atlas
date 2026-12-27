@@ -940,7 +940,7 @@ await test("bundle: package taxonomy — unified row, type/family layers, DFN fa
   // inherent EP) is untouched, and a custom seeded from a DFN keeps
   // the QFN shape it always took (CUSTOM_PKG_TYPES has no DFN).
   assert.equal(pkgById("DFN-8").sides, 2, "DFN stays 2-sided");
-  assert.deepEqual(pkgById("DFN-8").ep, {}, "DFN EP is a bare object (exists, size unspecified — was the string 'inherent')");
+  assert.equal(pkgById("DFN-8").ep, true, "DFN EP is boolean true (presence only — was the string 'inherent', then a bare object)");
   assert.equal((js.match(/DFN:"QFN"/g) || []).length, 2,
     "shape + seed maps preserve DFN -> QFN custom shape");
   // QSOP customs take the QSOP shape (not the SOIC the SSOP family

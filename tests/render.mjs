@@ -451,64 +451,68 @@ await test("No Remapping badge removed; GND pad is Pin 0 (bottom-band overlay at
   assert(dCirc && Math.abs(+dCirc[2] - dCentreY) < 0.05,
     "diamond: pin 0 circle centred on the vertex height");
   assert(renderSVG(q, { view: "full" }).includes(">Remap</text>"), "legend Remap chip remains");
-  const s = canonicalizeState({ ...structuredClone(GENERIC_EXAMPLE), keepRatio: false }); // SOP-8 + EP data; the exact-integer row arithmetic below pins the stack-built body (the true SOP-8 body is fractional at k = 84/1.27)
+  const s = canonicalizeState({ ...structuredClone(GENERIC_EXAMPLE), keepRatio: false }); // SOP-8 + EP data
   s.ep = true;
   s.pins.push({ n: 0, rows: [[{ label: "GND", cat: "Ground" }]] });
   const svg = renderSVG(s);
-  const yOf = label => Math.min(...[...svg.matchAll(new RegExp(`y="([0-9.]+)"[^>]*>${label}</text>`, "g"))].map(m => +m[1]));
-  assert(svg.includes(">0</text>") && !svg.includes(">*</text>"), "2-sided pin 0 labelled 0");
-  assert(yOf("GND") > yOf("PB1"), "2-sided GND bottom row below last pin pair");
-  // narrow band + solid connector + circled 0, two exact band rows
-  const band = svg.match(/data-pin0-band="1" x="([\d.]+)" y="([\d.]+)" width="([\d.]+)"/);
-  assert(band, "narrow pin0 band present");
-  assert.equal(+band[3], 150 + 28, "narrow band = chip + 14 each side");
-  const cx = +svg.match(/data-content-x="(\d+)"/)[1], cw = +svg.match(/data-content-w="(\d+)"/)[1];
-  assert(Math.abs(+band[1] + +band[3] / 2 - (cx + cw / 2)) < 1, "band centred");
-  const line = svg.match(/<line data-pin0-line="1" x1="([\d.]+)" y1="([\d.]+)" x2="([\d.]+)" y2="([\d.]+)"([^>]*)\/>/);
-  assert(line, "connector present");
-  assert(!line[5].includes("stroke-dasharray"), "connector solid (dashed = remapping only)");
-  assert(+line[4] < +band[2], "line ends above the band (at the circle centre), no band overlap");
-  const circle = svg.match(/data-pin0-circle="1" cx="([\d.]+)" cy="([\d.]+)" r="24"/);
-  assert(circle && +circle[1] === +line[1], "circled 0 on the line");
-  assert.equal(+line[4], +circle[2], "line ends at the circle centre (Mingjie 2026-12-24 13:07)");
-  // RE-PIN (P3c, Function 7 Run 3): the clearances are still
-  // 14 by construction, but the measures body is fractional at
-  // k = 84/1.27, so the printed (0.1-rounded) values carry the
-  // fraction — tolerance replaces the stack era's exact
-  // integers (the comment on the state above).
-  assert(Math.abs(+circle[2] - 24 - +line[2] - 14) <= 0.5, "circle 14 clear of body (centred 38 into the 76 slot)");
-  assert(Math.abs(+band[2] - (+circle[2] + 24) - 14) <= 0.5, "circle 14 clear of band");
-  assert(Math.abs(+svg.match(/data-pin0-band-top="([\d.]+)"/)[1] - +line[2] - 76) <= 0.5,
-    "connector row = the standard 76 number slot (the L/R stubW), GND band = next row");
-  // RE-PIN (P3d, Function 7 Run 3): the footer-share squeeze
-  // is deleted with the EP apparatus — the footer takes its
-  // own row again: footY = GND band bottom + footerGap, chart
-  // height 1031 (the measures body is 10.7 taller than the
-  // stack body and the footer row is dedicated again; the
-  // squeeze read footY = band top / height 1020).
-  assert(Math.abs(+svg.match(/data-foot-y="([\d.]+)"/)[1] - (+band[2] + 68 + 50)) <= 1,
-    "footY = GND band bottom + footerGap (squeeze deleted, P3d)");
-  assert(Math.abs(+svg.match(/data-legend-spec-y="([\d.]+)"/)[1] - 746.5) <= 1,
-    "legend position in the dedicated footer (measured)");
-  assert.equal(+svg.match(/height="([\d.]+)"/)[1], 1031, "chart height (measures body, dedicated footer row)");
-  // enlarging footerGap past LINE_H pushes footer down 1:1
+  // RE-PIN (EP consistency build, 2026-12-26 — Mingjie's unified
+  // EP model): SOP-8 is a CATALOGUE package, so its unplaced
+  // pin 0 draws the CORNER CALLOUT, not the bottom-centre
+  // fallback band this block pinned since the EP bundle (the
+  // fallback survives only for a Custom part's PLACED pin 0).
+  // All geometry below is measured from the staged render.
+  assert(svg.includes(">0</text>") && !svg.includes(">*</text>"), "pin 0 labelled 0");
+  assert(!svg.includes("data-pin0-band") && !svg.includes("data-pin0-line") && !svg.includes("data-pin0-circle"),
+    "no bottom-centre fallback pieces for a catalogue package");
+  // The callout group nests chip <g> elements, so a non-greedy
+  // match to the first </g> truncates it before the circle; take
+  // a bounded slice from the group's start (the group is < 1k).
+  const calloutSlice = x => { const i = x.indexOf('<g data-ep-callout="1">');
+    return i < 0 ? "" : x.slice(i, i + 1500); };
+  const grp = calloutSlice(svg);
+  assert(grp.includes(">GND</text>"), "callout band carries the GND chip");
+  const band = grp.match(/<rect x="([\d.]+)" y="([\d.]+)" width="([\d.]+)" height="68"/);
+  assert(band, "callout band present");
+  assert.equal(+band[3], 150 + 28, "callout band = chip + 14 each side");
+  const circle = grp.match(/<circle cx="([\d.]+)" cy="([\d.]+)" r="24"/);
+  assert(circle, "circled 0 present");
+  assert(Math.abs(+circle[1] - (+band[1] + +band[3]) - 38) < 0.05,
+    "circle centre 38 past the band's right edge (14 clear of the band)");
+  const line = grp.match(/<polyline points="([\d.]+),([\d.]+) ([\d.]+),([\d.]+)"/);
+  assert(line, "callout connector present");
+  assert(+line[1] === +circle[1] && +line[2] === +circle[2], "line starts at the circle centre");
+  assert(Math.abs(+line[3] - +line[1] - 38) < 0.05 && Math.abs(+line[2] - +line[4] - 38) < 0.05,
+    "line runs 45 deg up-right, 38 x 38 (38 root-2 long), to the alignment point");
+  // The footer reads the CALLOUT band's bottom now: footY =
+  // band bottom + footerGap; chart height 959 (measured).
+  assert(Math.abs(+svg.match(/data-foot-y="([\d.]+)"/)[1] - (+band[2] + 68 + 50)) <= 0.05,
+    "footY = callout band bottom + footerGap");
+  assert(Math.abs(+svg.match(/data-legend-spec-y="([\d.]+)"/)[1] - 674.5) <= 0.05,
+    "legend position in the footer (measured)");
+  assert.equal(+svg.match(/height="([\d.]+)"/)[1], 959, "chart height (measured)");
+  // enlarging footerGap pushes the footer down 1:1
   const gap = structuredClone(s);
   gap.style = { ...(gap.style || {}), spacing: { ...(gap.style?.spacing || {}), footerGap: 150 } };
-  assert(Math.abs(+renderSVG(gap).match(/data-foot-y="([\d.]+)"/)[1] - (+band[2] + 68 + 150)) <= 1,
-    "footerGap 150: footer 150 below the GND band bottom");
-  // footprint overlapping the band (wide EP + huge footW) falls back
+  assert(Math.abs(+renderSVG(gap).match(/data-foot-y="([\d.]+)"/)[1] - (+band[2] + 68 + 150)) <= 0.05,
+    "footerGap 150: footer 150 below the callout band bottom");
+  // a wider callout band (4 chips) + huge footW: footer unmoved
   const wide = structuredClone(s);
   wide.pins = wide.pins.filter(p => p.n !== 0);
   wide.pins.push({ n: 0, rows: [[{ label: "GND", cat: "Ground" }, { label: "AGND", cat: "Ground" },
     { label: "PGND", cat: "Ground" }, { label: "DGND", cat: "Ground" }]] });
   wide.style = { ...(wide.style || {}), footW: 900 };
-  assert(Math.abs(+renderSVG(wide).match(/data-foot-y="([\d.]+)"/)[1] - (+band[2] + 68 + 50)) <= 1,
-    "overlap: dedicated rows (pinout bottom + footerGap)");
+  const wsvg = renderSVG(wide);
+  assert.equal(+(wsvg.match(/<g data-ep-callout="1">[\s\S]*?<rect x="[\d.-]+" y="[\d.-]+" width="([\d.]+)"/) || [])[1],
+    4 * 150 + 5 * 14, "wide callout band packs 4 chips");
+  assert(Math.abs(+wsvg.match(/data-foot-y="([\d.]+)"/)[1] - (+band[2] + 68 + 50)) <= 0.05,
+    "wide band: footer still at band bottom + footerGap");
   const hidden = structuredClone(s); hidden.ep = false;
   assert(!renderSVG(hidden).includes(">0</text>"), "merged EP option off hides Pin 0");
   const noBands = structuredClone(s); noBands.showPinBands = false;
   const nb = renderSVG(noBands);
-  assert(!nb.includes("data-pin0-band=\"1\"") && nb.includes("data-pin0-line"), "bands off: band gone, line+0 remain");
+  const nbGrp = calloutSlice(nb);
+  assert(nbGrp && !nbGrp.includes('height="68"') && nbGrp.includes("<polyline") && nbGrp.includes("<circle"),
+    "bands off: callout band rect gone, line + circled 0 remain");
   // merged EP option: bit16 = ep, bit4 = !ep (legacy hideGndPad)
   assert(pack(hidden)[7] & 4 && !(pack(hidden)[7] & 16), "EP off: bit4 set, bit16 clear");
   assert.equal(unpack(pack(hidden)).ep, false, "EP off with Pin 0 data survives link");
@@ -2439,9 +2443,23 @@ await test("bundle: pin numbers — one toggle, placement follows the edge's lea
   const ep = canonicalizeState(structuredClone(GENERIC_EXAMPLE));
   ep.ep = true;
   const epSvg = st => { const s = structuredClone(ep); s.pinNums = st; return renderSVG(canonicalizeState(s)); };
-  assert(epSvg("shown").includes('data-pin0-circle="1"'), "pin 0 shown: circled");
-  assert(!epSvg("hidden").includes('data-pin0-circle="1"'), "pin 0 hidden: no circle");
-  assert(!epSvg("hidden").includes('data-pin0-line="1"'), "pin 0 hidden: no connector line (slot reclaimed)");
+  // RE-PIN (EP consistency build, 2026-12-26 — the unified EP
+  // model): pin 0's drawing here is the CORNER CALLOUT
+  // (GENERIC_EXAMPLE is SOP-8, a catalogue package), not the
+  // retired centred fallback with its data-pin0-circle/line
+  // markers. The toggle rule itself is unchanged: shown =
+  // circled 0 with the connector starting at its centre;
+  // hidden = the callout group is EMPTY — no circle, no line,
+  // the slot reclaimed exactly as the fallback rule pinned.
+  const epGrp = x => { const i = x.indexOf('<g data-ep-callout="1">');
+    return i < 0 ? "" : x.slice(i, x.indexOf("</g>", i) + 4); };
+  const shownGrp = epGrp(epSvg("shown"));
+  const circ0 = shownGrp.match(/<circle cx="([\d.]+)" cy="([\d.]+)" r="24"/);
+  const line0 = shownGrp.match(/<polyline points="([\d.]+),([\d.]+) /);
+  assert(circ0 && line0 && line0[1] === circ0[1] && line0[2] === circ0[2],
+    "pin 0 shown: circled, connector starts at its centre");
+  assert.equal(epGrp(epSvg("hidden")), '<g data-ep-callout="1"></g>',
+    "pin 0 hidden: no circle, no connector line (slot reclaimed)");
   // No unnumbered pins remain (pin-number removal, 2026-12-24):
   // a legacy blank num ("") in the input is dropped by
   // canonicalize and the pin prints its true number.
@@ -4523,9 +4541,10 @@ await test("bug fix: pinout-to-footer gap is pose-invariant — the footer reads
   // Those states pin the squeezed placement itself, and their
   // uniformity across poses, instead of gap == footerGap.
   const EP_LINE_H = 68; // the EP band row height (LINE_H)
-  const gapAt = (part, step, epOff = false) => {
+  const gapAt = (part, step, epOff = false, epOn = false) => {
     const s = canonicalizeState(structuredClone(part));
     if (epOff) s.ep = false;
+    if (epOn) s.ep = true;
     s.orient = step;
     const svg = renderSVG(s);
     const footY = +svg.match(/data-foot-y="([\d.-]+)"/)[1];
@@ -4547,8 +4566,46 @@ await test("bug fix: pinout-to-footer gap is pose-invariant — the footer reads
   };
   for (const part of CATALOGUE) {
     const steps = pkgOf(part).sides === 4 ? 8 : 4;
-    const classic = gapAt(part, orientDefault(pkgOf(part)));
-    if (squeezed(classic)) assertSqueezed(classic, `${part.part} classic`);
+    const classicStep = orientDefault(pkgOf(part));
+    const classic = gapAt(part, classicStep);
+    // Carve-out (EP consistency build, 2026-12-26 — Mingjie's
+    // unified EP model): a TWO-SIDE package's pin 0 is now
+    // UNPLACED (the 23 in-sequence placements are stripped), so
+    // its parts join the callout class. The frame RESERVES the
+    // callout's row toggle-independently (render.js: state.ep
+    // gates only the ink) — at the L/R poses, where no bottom
+    // band extends past the body's bottom-left corner, the
+    // reservation IS the pinout bottom, so the stored (EP-off)
+    // gap reads footerGap + the reserved row (72 measured) and
+    // the EP-on gap reads footerGap + 10 (the empty callout's
+    // circle bottom sits 10 above the reserved row's bottom:
+    // centre + 24 against centre + LINE_H/2). At the T/B poses
+    // the bottom band already extends past the reservation and
+    // the gap is footerGap exactly. What the design guarantees,
+    // and what is pinned here: footY never moves with the EP
+    // toggle; with EP on the gap stays within [footerGap,
+    // footerGap + 10]; hiding the callout never pulls the
+    // footer up. (Four-side callout parts keep the plain path:
+    // a bottom band is present at every flat pose, so their
+    // reservation never binds; diamond poses have their own
+    // carve-out below.)
+    const stc = canonicalizeState(structuredClone(part));
+    const pkc = pkgOf(stc);
+    const callout2 = pkc.sides !== 4 && pin0DefinedFor(pkc, stc) && !pin0DefOf(pkc);
+    const assertCallout = (step, label) => {
+      const stored = gapAt(part, step);
+      const off = gapAt(part, step, true);
+      const on = gapAt(part, step, false, true);
+      assert(Math.abs(stored.footY - off.footY) <= 0.5 &&
+             Math.abs(on.footY - off.footY) <= 0.5,
+        `${label}: footY ${stored.footY} is EP-toggle-independent (on ${on.footY}, off ${off.footY}) — the frame reserves the callout row`);
+      assert(on.gap >= on.footerGap - 3 && on.gap <= on.footerGap + 13,
+        `${label}: EP-on gap ${on.gap.toFixed(1)} within [footerGap, footerGap + 10] of the reserved callout row`);
+      assert(stored.gap >= on.gap - 3 && stored.gap > 0,
+        `${label}: stored gap ${stored.gap.toFixed(1)} >= EP-on gap ${on.gap.toFixed(1)} (hiding the callout never pulls the footer up)`);
+    };
+    if (callout2) assertCallout(classicStep, `${part.part} classic`);
+    else if (squeezed(classic)) assertSqueezed(classic, `${part.part} classic`);
     else assert(Math.abs(classic.gap - classic.footerGap) <= 3,
       `${part.part} classic: gap ${classic.gap.toFixed(1)} == footerGap ${classic.footerGap}`);
     let squeezedGap = null;
@@ -4582,6 +4639,7 @@ await test("bug fix: pinout-to-footer gap is pose-invariant — the footer reads
           continue;
         }
       }
+      if (callout2) { assertCallout(step, `${part.part} step ${step}`); continue; }
       if (squeezed(r)) {
         assertSqueezed(r, `${part.part} step ${step}`);
         if (squeezedGap === null) squeezedGap = gap;
@@ -4600,6 +4658,19 @@ await test("bug fix: pinout-to-footer gap is pose-invariant — the footer reads
   // 50 for the reported part, the library's worst case, and the
   // photo-extent case.
   for (const name of ["74HC00", "CH552/4E", "Raspberry Pi Pico"]) {
+    // RE-PIN (EP consistency build, 2026-12-26): CH552/4E sits
+    // on a two-side EP package, so its 270° pose is a callout-
+    // reservation pose now (see the carve-out above): with EP
+    // on, the empty callout's circle leaves the gap at
+    // footerGap + 10 = 60; stored EP-off it reads 122 by the
+    // toggle-independent reservation. The other two named
+    // reports keep the plain 50.
+    if (name === "CH552/4E") {
+      const on = gapAt(byPart(name), 3, false, true);
+      assert(Math.abs(on.gap - 60) <= 3,
+        `CH552/4E at 270°: EP-on gap ${on.gap.toFixed(1)} == 60 (footerGap + the empty callout's 10 slack)`);
+      continue;
+    }
     const { gap } = gapAt(byPart(name), 3);
     assert(Math.abs(gap - 50) <= 3, `${name} at 270°: gap ${gap.toFixed(1)} == 50`);
   }
@@ -4795,19 +4866,62 @@ await test("band centring: bands extend only for symmetry, pinout centred when t
     for (let k = 0; k < 8; k++) for (const nums of ["shown", "hidden"]) {
       const s = canonicalizeState(structuredClone(part));
       s.orient = k; s.pinNums = nums;
+      // RE-PIN (EP consistency build, 2026-12-26): the frame
+      // reserves the EP callout's ink TOGGLE-INDEPENDENTLY
+      // (render.js: state.ep gates only the ink), so centring
+      // is defined on the callout-INCLUSIVE ink. A callout-
+      // class part (pin 0 defined, unplaced) stored with EP
+      // off paints no callout into its reserved frame and the
+      // walker reads it off-centre by the reservation (ADS1115
+      // k0: 38) — measure this class with EP on, where the
+      // reserved ink actually paints.
+      let callout2Side = false;
+      { const pk = pkgOf(s);
+        if (pin0DefinedFor(pk, s) && !pin0DefOf(pk)) {
+          s.ep = true;
+          callout2Side = s.pkg !== "Custom" && pk.sides !== 4;
+        } }
       const off = inkOffsetOf(renderSVG(s, { view: "full" }));
       const at = `${part.part} k${k} ${nums}`;
       // The ESP32 k0/k4 poses are pinned by their own branch
-      // below (B19 re-pin, 2026-12-26).
-      if (!(part.part === "ESP32-WROOM-32" && (k === 0 || k === 4)))
+      // below (B19 re-pin, 2026-12-26), as are the two-side
+      // callout parts at even k (EP consistency re-pin below).
+      if (!(part.part === "ESP32-WROOM-32" && (k === 0 || k === 4)) &&
+          !(callout2Side && k % 2 === 0))
         assert(Math.abs(off) <= 5.5, `${at}: |offset| ${off.toFixed(1)} <= 5.5 (estimate tolerance)`);
-      if (["CH32V003J4M6", "CH32V004F6P1", "CH32V005F6P6", "CH32V006F8P6", "CH32X033F8P6"].includes(part.part)) {
+      if (callout2Side && k % 2 === 0) {
+        // RE-PIN (EP consistency build, 2026-12-26 — Mingjie's
+        // unified EP model): a two-side catalogue part's pin 0
+        // is unplaced now, so at the T/B poses (even k) the
+        // callout's reserved reach binds on the left. The frame
+        // reserves that reach TOGGLE-INDEPENDENTLY (render.js:
+        // state.ep gates only the ink), and no library part on
+        // the 23 two-side packages defines a pin-0 row, so the
+        // callout is EMPTY — the reservation is the circle's
+        // alone. Measured across all 16 parts: numbers shown,
+        // the estimate under-reads the painted circle's reach
+        // (residual +7.0..7.6); numbers hidden, the callout
+        // paints nothing (the pin-numbers rule) and the
+        // reserved reach stands empty (+37.6..38.6). At the
+        // L/R poses (odd k) the side bands dominate the left
+        // reach and the class centres exactly (0.0 — the
+        // branches below, incl. the P3e pin for the five CH32
+        // parts). The residuals are pinned, not rounded to
+        // zero; whether the frame should release the
+        // reservation when nothing paints is a design question
+        // above this build (flagged in the build record).
+        if (nums === "shown")
+          assert(off >= 6 && off <= 8.5, `${at}: callout estimate residual in [6, 8.5], got ${off.toFixed(1)}`);
+        else
+          assert(off >= 36.5 && off <= 39.5, `${at}: unpainted callout reservation residual in [36.5, 39.5], got ${off.toFixed(1)}`);
+      } else if (["CH32V003J4M6", "CH32V004F6P1", "CH32V005F6P6", "CH32V006F8P6", "CH32X033F8P6"].includes(part.part)) {
         // RE-PIN (P3e, Function 7 Run 3): the ~-4 even-k
         // residual was the estimate's unmodelled multi-row
         // leader overhang under stack geometry. The solver's
         // multi-row advance is exact, the estimate reads the
-        // solved totals, and these parts now centre exactly
-        // at every step (measured 0.0).
+        // solved totals, and these parts centre exactly at
+        // every step that reaches this branch (measured 0.0;
+        // their even steps are the callout branch above).
         assert(Math.abs(off) <= 1, `${at}: centred, got ${off.toFixed(1)}`);
       } else if (pkgOf(s).img && k % 4 === 2) {
         // Turning fix (2026-12-25): an image part's half-turn
@@ -4956,8 +5070,28 @@ await test("band centring: bands extend only for symmetry, pinout centred when t
   // Bands hidden changes nothing: the squeeze test assumes the
   // band is still there (Mingjie 2026-12-24, bands-hidden
   // paint-only ruling), so bands on and off land identically.
+  // RE-PIN (EP consistency build, 2026-12-26 — the unified EP
+  // model): the scenario originally ran on LM358/SOP-8, whose
+  // pin 0 was placed in the catalogue sequence; that placement
+  // is stripped now and a catalogue pin 0 is the corner
+  // callout — no GND band exists to squeeze against. The band
+  // survives on exactly one path, a CUSTOM part's PLACED pin 0
+  // whose side misses the bottom band (the narrowed fallback,
+  // audit §6.1), so the scenario is rebuilt there: LM358's data
+  // on a Custom clone of the pre-migration SOP-8 definition
+  // (pin 0 placed in side A between pins 2 and 3). Every
+  // assertion below is unchanged (footY = band top + 118
+  // measured exactly; bands on/off identical).
   {
     const s = canonicalizeState({ ...structuredClone(byPart("LM358")), keepRatio: false });
+    s.pkg = "Custom";
+    s.pkgCustom = { type: "SOIC", pins: 8, bodyW: 3.9, bodyL: 5.0,
+      span: 6.0, pitch: 1.27, lead: 0.45, ep: true,
+      sides: { A: [{ offset: 0.6 }, 1, 2, { offset: 0.64 }, 0,
+                   { offset: 0.63 }, 3, 4, { offset: 0.59 }],
+               B: [],
+               C: [{ offset: 0.6 }, 8, 7, 6, 5, { offset: 0.59 }],
+               D: [] } };
     s.ep = true;
     s.pins.push({ n: 0, rows: [[{ label: "GND", cat: "Ground" }]] });
     s.pins.find(p => p.n === 1).rows[0].push({ label: "X2", cat: "Input" });

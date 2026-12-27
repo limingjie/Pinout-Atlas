@@ -67,17 +67,15 @@ export const PKG_COLORS = {
 export const MARKING_COLORS = {
   "Auto":null, "White":"#ffffff", "Grey":"#9e9e9e",
   "Black":"#111111", "Gold":"#d4a017" };
-export const epOf = pkg => {
-  const ep = pkg?.ep;
-  if (!ep || typeof ep !== "object") return null;
-  const sized = typeof ep.w === "number" && typeof ep.l === "number";
-  // Display string composed here (the file stores numbers):
-  // whole millimetres keep one decimal ("3.0"), fractions their
-  // shortest form ("1.83", "2.1") — the pre-migration strings'
-  // own convention.
-  const mm = v => Number.isInteger(v) ? v.toFixed(1) : String(v);
-  return { size: sized ? `${mm(ep.w)} × ${mm(ep.l)} mm` : null };
-};
+// EP presence (EP consistency build, 2026-12-26 — Mingjie's
+// unified EP model): a package's `ep` is a BOOLEAN — whether the
+// package could have an exposed pad or not. No size is stored:
+// the recorded position since 2026-12-22 is that EP sizes are
+// nominal and vary by device, so the {w, l} object the EP build
+// shipped for a few hours is gone again (decisions.md, EP
+// consistency entry). Any truthy legacy form ({} / {w, l} in an
+// unmigrated file) still reads as present; absence reads null.
+export const epOf = pkg => (pkg?.ep ? true : null);
 // Pin 0's PLACEMENT in a package definition: pin0DefOf scans the
 // package's ABCD sequences for the pin-0 element and reports its
 // side and its index among that side's pin elements, or null
@@ -102,12 +100,13 @@ export const pin0DefOf = pkg => {
 };
 // THE pin-0 definition (EP build, 2026-12-26 — ONE rule shared by
 // format.js epAvailable, app.js pin0Defined and render.js): pin 0
-// is defined iff the package carries an `ep` object OR a sequence
-// places pin 0. A bare package TYPE never synthesises one (the
-// Custom type clauses are deleted). For a Custom part, its own
-// pin-0 row WITH content also defines it — a Custom package's
-// "package file" is the part itself, and the row is where an
-// unplaced EP's data lives (the editor's EP section).
+// is defined iff the package carries `ep` (EP present, a boolean
+// since the EP consistency build) OR a sequence places pin 0.
+// A bare package TYPE never synthesises one (the Custom type
+// clauses are deleted). For a Custom part, its own pin-0 row
+// WITH content also defines it — a Custom package's "package
+// file" is the part itself, and the row is where an unplaced
+// EP's data lives (the editor's EP section).
 export const pin0DefinedFor = (pkg, state) => {
   if (epOf(pkg) || pin0DefOf(pkg)) return true;
   if (state?.pkg === "Custom") {
@@ -239,11 +238,11 @@ export const registerPackage = (filePkg, indexEntry) => {
 // the two equal, and ensurePackage re-registers the file's own
 // copy over it at startup.
 export const PLACEHOLDER_PACKAGE = {
-  id: "SOP-16", ep: { w: 2.4, l: 5.1 }, type: "SOIC", silkRot: 90,
+  id: "SOP-16", ep: true, type: "SOIC", silkRot: 90,
   aliases: ["SOIC-16"], pins: 16,
   sides: {
-    A: [{ offset: 0.51 }, 1, 2, 3, 4, { offset: 0.63 }, 0,
-        { offset: 0.63 }, 5, 6, 7, 8, { offset: 0.51 }],
+    A: [{ offset: 0.51 }, 1, 2, 3, 4, { offset: 1.26 },
+        5, 6, 7, 8, { offset: 0.51 }],
     B: [],
     C: [{ offset: 0.51 }, 16, 15, 14, 13, 12, 11, 10, 9, { offset: 0.5 }],
     D: [],

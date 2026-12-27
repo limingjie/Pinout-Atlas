@@ -158,9 +158,12 @@ const pkgCustomTuple = c => {
     c.tabW ? tabTuple(c) : 0,
     c.silkRot != null ? c.silkRot : 0,
     c.sides ? ["A", "B", "C", "D"].map(k => c.sides[k].map(seqElTuple)) : 0,
-    // Slot 14 (EP build, 2026-12-26): the pkgCustom ep object as
-    // [w, l], 0 for an unspecified size ({} writes [0, 0]).
-    c.ep ? [c.ep.w || 0, c.ep.l || 0] : 0];
+    // Slot 14 (EP build, 2026-12-26; EP consistency build, same
+    // day): the pkgCustom EP is a BOOLEAN under the unified EP
+    // model — 1 when present, 0/absent when not. The EP build's
+    // [w, l] pair form lived for a few hours; decode still
+    // accepts it (below) and reads it as present.
+    c.ep ? 1 : 0];
   let last = extras.length - 1;
   while (last >= 0 && !extras[last]) last--;
   if (last >= 0) t.push(...extras.slice(0, last + 1));
@@ -530,11 +533,15 @@ export function unpack(a) {
         C: sd[2].map(decEl), D: sd[3].map(decEl) };
     }
     if (pkgCustomRaw[14] != null && pkgCustomRaw[14] !== 0) {
-      // EP object (EP build, 2026-12-26): [w, l], 0 = unspecified.
+      // EP presence (EP consistency build, 2026-12-26): 1 = the
+      // Custom has an EP. The EP build's legacy pair form
+      // [w, l] (0 = unspecified) also reads as present — the
+      // size is not stored under the unified EP model.
       const epT = pkgCustomRaw[14];
-      if (!Array.isArray(epT) || epT.length !== 2 ||
-          epT.some(v => !isNum(v) || v < 0)) bad("pkgCustom ep");
-      pkgCustom.ep = epT[0] && epT[1] ? { w: epT[0], l: epT[1] } : {};
+      if (isNum(epT) && epT > 0) pkgCustom.ep = true;
+      else if (Array.isArray(epT) && epT.length === 2 &&
+          epT.every(v => isNum(v) && v >= 0)) pkgCustom.ep = true;
+      else bad("pkgCustom ep");
     }
     if (pkgCustomRaw[8]) {
       const h = pkgCustomRaw[8];

@@ -247,8 +247,9 @@ const fail = msgs => { throw new Error(msgs.join(" ")); };
 export function epAvailable(state) {
   // THE pin-0 definition (EP build, 2026-12-26): one rule with
   // data.js pin0DefinedFor and app.js pin0Defined — defined iff
-  // the package carries an `ep` object OR a sequence places
-  // pin 0; a bare Custom TYPE never synthesises one. For a
+  // the package carries `ep` (EP present, a boolean since the
+  // EP consistency build) OR a sequence places pin 0; a bare
+  // Custom TYPE never synthesises one. For a
   // Custom part the package is the part's own pkgCustom, whose
   // sequences are its sides; a pin-0 row with content also
   // defines it (pin0DefinedFor's Custom clause).
@@ -558,18 +559,16 @@ export function canonicalizeState(input) {
           errs.push('"pkgCustom.silkRot" must be 0, 90, 180 or 270.');
         else pkgCustom.silkRot = c.silkRot;
       }
-      // EP object (EP build, 2026-12-26): the same form as the
-      // package files — {} (exists, size unspecified) or
-      // { w, l } numeric mm. A Custom part's EP is its own data;
-      // no type ever synthesises one.
+      // EP presence (EP consistency build, 2026-12-26): the same
+      // form as the package files — a BOOLEAN, true = the Custom
+      // has an exposed pad; no size is stored (unified EP model).
+      // The EP build's object form ({} / { w, l }) is accepted on
+      // read and migrates to true; false drops. A Custom part's
+      // EP is its own data; no type ever synthesises one.
       if (c.ep != null) {
-        if (!isObj(c.ep) || Object.keys(c.ep).some(k => !["w", "l"].includes(k)) ||
-            ["w", "l"].some(k => c.ep[k] != null &&
-              (typeof c.ep[k] !== "number" || !Number.isFinite(c.ep[k]) || c.ep[k] <= 0)) ||
-            (c.ep.w == null) !== (c.ep.l == null))
-          errs.push('"pkgCustom.ep" must be {} or { "w": mm, "l": mm }.');
-        else pkgCustom.ep = c.ep.w == null ? {}
-          : { w: c.ep.w, l: c.ep.l };
+        if (c.ep === true || isObj(c.ep)) pkgCustom.ep = true;
+        else if (c.ep !== false)
+          errs.push('"pkgCustom.ep" must be true (EP presence only; no size is stored).');
       }
       // Package default orientation (package `orient` amendment,
       // 2026-12-26): a STEP INDEX with the part-orient meaning —

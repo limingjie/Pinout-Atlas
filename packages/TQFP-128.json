@@ -1,6 +1,6 @@
 {
  "id": "TQFP-128",
- "ep": {},
+ "ep": true,
  "type": "TQFP",
  "silkRot": 90,
  "aliases": [],

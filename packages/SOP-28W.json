@@ -1,6 +1,6 @@
 {
  "id": "SOP-28W",
- "ep": {},
+ "ep": true,
  "type": "SOIC",
  "silkRot": 90,
  "aliases": [
@@ -20,11 +20,7 @@
    6,
    7,
    {
-    "offset": 0.63
-   },
-   0,
-   {
-    "offset": 0.63
+    "offset": 1.26
    },
    8,
    9,

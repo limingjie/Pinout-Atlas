@@ -1,6 +1,6 @@
 {
  "id": "QFN-28-4x4-045",
- "ep": {},
+ "ep": true,
  "type": "QFN",
  "silkRot": 90,
  "aliases": [

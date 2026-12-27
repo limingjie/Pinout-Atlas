@@ -205,22 +205,29 @@ await test("pin-number removal: legacy slot-14 num dropped on decode, never writ
   assert(back.pins.every(p => !("num" in p)), "round-trip carries no num");
 });
 
-await test("EP redesign: pkgCustom.ep object — codec round-trips (sized, bare, absent)", async () => {
+await test("EP consistency: pkgCustom.ep boolean — codec round-trips (true, absent) + legacy pair decodes", async () => {
+  // The unified EP model: slot 14 of the pkgCustom tuple carries
+  // the boolean 1 (or 0); the EP build's sized [w, l] pair form
+  // still DECODES (to true) so links shared during its brief life
+  // keep working.
   const base = { part: "EP Codec", pkg: "Custom",
     pkgCustom: { pins: 8, bodyW: 3.9, bodyL: 4.9, span: 6, pitch: 1.27, lead: 0.45, type: "SOIC" },
     pins: [{ n: 1, rows: [[{ label: "A", cat: "GPIO" }]] }] };
-  const sized = canonicalizeState(structuredClone(base));
-  sized.pkgCustom.ep = { w: 2, l: 3 };
-  const backSized = await decodeState(await encodeState(sized));
-  assert.deepEqual(backSized.pkgCustom.ep, { w: 2, l: 3 }, "sized ep {w,l} survives the link");
-  const bare = canonicalizeState(structuredClone(base));
-  bare.pkgCustom.ep = {};
-  const backBare = await decodeState(await encodeState(bare));
-  assert.deepEqual(backBare.pkgCustom.ep, {}, "bare ep {} survives the link (exists, size unspecified)");
+  const withEp = canonicalizeState(structuredClone(base));
+  withEp.pkgCustom.ep = true;
+  const tuple = pack(withEp);
+  assert.equal(tuple[9][14], 1, "slot 14 writes the boolean 1");
+  const backEp = await decodeState(await encodeState(withEp));
+  assert.equal(backEp.pkgCustom.ep, true, "ep true survives the link");
   const none = canonicalizeState(structuredClone(base));
+  assert(!pack(none)[9][14], "slot 14 empty when no EP (tuple trimmed)");
   const backNone = await decodeState(await encodeState(none));
   assert.equal(backNone.pkgCustom.ep, undefined, "absent ep stays absent");
-  // JSON v1 carries the object form as-is.
-  const j = parseJsonV1(jsonV1Text(sized));
-  assert.deepEqual(j.pkgCustom.ep, { w: 2, l: 3 }, "JSON v1 carries pkgCustom.ep");
+  // Legacy: a link whose slot 14 holds the retired [w, l] pair.
+  const legacy = pack(withEp);
+  legacy[9][14] = [2, 3];
+  assert.equal(unpack(legacy).pkgCustom.ep, true, "legacy [w, l] pair decodes to boolean true");
+  // JSON v1 carries the boolean.
+  const j = parseJsonV1(jsonV1Text(withEp));
+  assert.equal(j.pkgCustom.ep, true, "JSON v1 carries pkgCustom.ep as true");
 });

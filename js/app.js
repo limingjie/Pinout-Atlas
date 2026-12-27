@@ -539,10 +539,11 @@ export function currentEp() {
 }
 // THE pin-0 definition (EP build, 2026-12-26): one rule with
 // data.js pin0DefinedFor and format.js epAvailable — pin 0 is
-// defined iff the package carries an `ep` object OR a sequence
-// places pin 0 (a Custom part's own pin-0 row with content also
-// defines it). A bare package TYPE never synthesises one. The
-// EP toggle is enabled iff pin 0 is defined.
+// defined iff the package carries `ep` (EP present, a boolean
+// since the EP consistency build) OR a sequence places pin 0
+// (a Custom part's own pin-0 row with content also defines it).
+// A bare package TYPE never synthesises one. The EP toggle is
+// enabled iff pin 0 is defined.
 export function pin0Defined() {
   return pin0DefinedFor(pkgOf(state), state);
 }
@@ -561,7 +562,7 @@ export function pruneEmptyPin0() {
 }
 export function syncEpControls() {
   // Single merged option; shown iff pin 0 is DEFINED (the one
-  // definition — ep object or sequence placement), e.g. hidden
+  // definition — ep flag or sequence placement), e.g. hidden
   // for 74HC00 DIP-14, which has neither.
   syncCtl($("epToggle"),
     { hidden: !pin0Defined(), on: !!state.ep, aria: "pressed" });
@@ -828,7 +829,7 @@ export function render() {
       ? [["Dimensions", p.body], ["Pitch", p.pitch]]
       : [["Body", p.body], ["Incl. leads", p.span], ["Pitch", p.pitch],
       ["Lead", p.lead],
-      ...(ep ? [["EP", ep.size || "available"]] : []),
+      ...(ep ? [["EP", "available"]] : []),
       ...(p.aliases?.length ? [["Also known", p.aliases.join(", ")]] : [])];
     $("pkgSizes").innerHTML = rows.map(([k, v]) =>
       `<div><dt>${k}</dt><dd>${v}</dd></div>`).join(""); }

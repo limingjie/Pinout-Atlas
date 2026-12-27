@@ -1,6 +1,6 @@
 {
  "id": "SOP-14",
- "ep": {},
+ "ep": true,
  "type": "SOIC",
  "silkRot": 90,
  "aliases": [
@@ -17,9 +17,8 @@
    3,
    4,
    {
-    "offset": 0
+    "offset": 1.27
    },
-   0,
    5,
    6,
    7,

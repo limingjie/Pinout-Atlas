@@ -1,6 +1,6 @@
 {
  "id": "SOP-20W",
- "ep": {},
+ "ep": true,
  "type": "SOIC",
  "silkRot": 90,
  "aliases": [
@@ -18,11 +18,7 @@
    4,
    5,
    {
-    "offset": 0.63
-   },
-   0,
-   {
-    "offset": 0.64
+    "offset": 1.27
    },
    6,
    7,

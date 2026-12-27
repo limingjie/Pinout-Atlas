@@ -1,7 +1,7 @@
 // SVG renderer simulating the WCH-MCU-Pinouts PNG design language:
 // category columns, overflow wrap lines, shared-pad sub-rows with the lead
 // anchored on one sub-row, rich-text chips, badges, dimension inset, legend.
-import { pkgById, DEFAULT_SETS, fallbackSet, activePins, pin0DefOf, pin0DefinedFor } from "./data.js";
+import { pkgById, DEFAULT_SETS, fallbackSet, activePins, pin0DefOf, pin0DefinedFor, pinHasContent } from "./data.js";
 import { chartSides, chartBands, twoBandSides, physicalBands, solveSideSequences, rotateSides, turnBands, rotateSideKeys, orientOf, bodyDimsOf, pitchMmOf, lineHeightPt, gapKFor, ratioCapable, solveBlockMetrics, solvePinLines, solveBadgeReserve, solveBadgeAnchors, solveNumberSlot, solveNumberFs, fitBlockFont, fitCommentFont, pin1DotDiaMm, dipNotchRMm, PIN1_DOT_INSET, DIM_FS, DIM_PAD, DIM_ARROW, DIM_TEXT, dimTextW, DIM_INK_H, DIM_LABEL_GAP, footprintBox, solvePadMap, padPointIn, solveTabElement, tabReachOf, solveTabPlate, solveChartFrame, solveFooter, solveInkExtent, solveBandLayout, solveTextMetrics, solveSilkMetrics, solveSilkPlacement, solveBrandReserve, solveBrandPlacement, solveBodyBase, solveDiamondHalfH, diaCornersAt, diaPolyAt, solveTabBodyRect, solveBodyResize, footprintScaleOf, footprintLeadGrid, footprintTabSides, footprintTabSplit, pkgIsDip, sideLabelSlide, solveBottomRow, footprintHeaderCells, footprintHeaderDimsOf, footprintDipShoulder, footprintTabHole, footprintLeadRects, footprintPads, footprintBodyOf, footprintPin1Dot, footprintMarking, footprintDimsOf } from "./model.js";
 import { DEFAULT_SPACING, svgViewBoxSize } from "./format.js";
 import { themeByIndex, themeSetColor, mix } from "./themes.js";
@@ -397,7 +397,7 @@ export function pkgOf(state) {
       pitch: `${c.pitch} mm`, lead: `${c.lead} mm`,
       sides: ["QFN", "QFP", "PLCC"].includes(c.type) ? 4 : 2,
       // EP build (2026-12-26): a bare Custom TYPE never
-      // synthesises an EP — the pkgCustom's own ep object (if
+      // synthesises an EP — the pkgCustom's own ep flag (if
       // the part carries one) is the only package-level EP data.
       ep: c.ep };
   }
@@ -879,30 +879,38 @@ export function renderSVG(state, opts = {}) {
   // Pin 0 (exposed pad): the single merged EP option (state.ep) decides.
   // On with no Pin 0 data synthesizes GND (editor also creates the row);
   // off hides Pin 0 but keeps its data. Name is 0 / GND, never *.
+  // (EP consistency build, 2026-12-26: for catalogue parts the
+  // synthesis is unreachable — a defined unplaced pin 0 is the
+  // callout below, which never synthesises. gndPin's live
+  // consumers are the Custom placed paths: the bottom-band
+  // seating check and the centred fallback.)
   const gndPin = active.find(p => p.n === 0) ||
     (state.ep && pkg.ep ? { n: 0, rows: [[{ label: "GND", cat: "Ground" }]] } : null);
   const showGndPad = !!state.ep && !!gndPin;
   // EP CALLOUT (EP build, 2026-12-26 — Mingjie's redesign,
-  // revisions 1-7): pin 0's rendering follows its DATA. PLACED
-  // (a sequence carries it) it is a normal pin — the paths
-  // below. UNPLACED but DEFINED (the package carries an ep
-  // object, or a Custom part's own pin-0 row with content) it
-  // draws as the corner callout instead: flat poses get the
+  // revisions 1-7; EP consistency build, same day — the unified
+  // EP model): pin 0's rendering follows its DATA. PLACED (a
+  // sequence carries it — a Custom part's own placement; no
+  // catalogue sequence places pin 0 any more) it is a normal
+  // pin — the paths below. UNPLACED but DEFINED (the package
+  // carries ep, or a Custom part's own pin-0 row with content)
+  // it draws as the corner callout instead: flat poses get the
   // bottom-left corner callout, diamond poses the vertex row.
-  // The callout pin is the part's OWN pin-0 row, or an EMPTY
-  // pin when the part defines none — never a synthesised GND
+  // A part's own pin-0 row WITH content also qualifies on its
+  // own (imported Pin 0 data on a no-EP package — the merged
+  // option's documented remit since 2026-12-22): unplaced data
+  // draws the callout, never the retired centred band. The
+  // callout pin is the part's OWN pin-0 row, or an EMPTY pin
+  // when the part defines none — never a synthesised GND
   // (the four library parts that relied on the synthesis,
   // CH32V208GBU6 / CH573F / CH582F / CH641D, now draw an empty
   // pin 0 until the part defines its row). The definition is
   // the ONE rule (data.js pin0DefinedFor).
-  const epCalloutPin = (!pin0DefOf(pkg) && pin0DefinedFor(pkg, state))
-    ? (active.find(p => p.n === 0) || { n: 0, rows: [[]] }) : null;
-  // 4-sided QFN keeps its existing centre row. Every other package:
-  // Pin 0 is a bottom centre row below the last pin pair (drawn below),
-  // narrow band, solid connector (no lead; dashed is remapping only),
-  // circled 0 on the line. In four-side mode the QFN centre row
-  // gives way to that same bottom centre row (anchored below the
-  // bottom band — see the bands4 geometry block below).
+  const ownPin0 = active.find(p => p.n === 0);
+  const epCalloutPin = (!pin0DefOf(pkg) &&
+      (pin0DefinedFor(pkg, state) ||
+       (ownPin0 && pinHasContent(ownPin0))))
+    ? (ownPin0 || { n: 0, rows: [[]] }) : null;
   // Bottom-band rule (Mingjie 2026-12-24; P3d form): when the
   // turn lands side A on the chart's bottom band, chartBands has
   // already seated Pin 0 in it at its sequence position, and the
@@ -911,15 +919,24 @@ export function renderSVG(state, opts = {}) {
   // centred band) runs only when no band carries Pin 0.
   const epInBand = !!(bands4 && showGndPad &&
     bands4.bottom.some(p => p && p.n === 0));
-  // TWO EP behaviours only (Mingjie 2026-12-24 12:28; P3d form):
-  // (1) no bottom pins -> the fallback centred band on the
-  // bottom (gndBottom below) — INCLUDING a 4-side part at a
-  // diamond step, which has no bottom band; (2) bottom pins ->
-  // Pin 0 as an ordinary entry of the bottom band (layoutBand).
-  // The diamond centre row is retired: a diamond's Pin 0 no
-  // longer slots into the left sequence (it sat on the left and
-  // shifted every left pin below it by one pitch).
-  const gndBottom = showGndPad && !epInBand && !epCalloutPin ? gndPin : null;
+  // THE CENTRED FALLBACK, narrowed (EP consistency build,
+  // 2026-12-26 — the unified EP model): for CATALOGUE parts it
+  // can never fire. No catalogue sequence places pin 0 (the 23
+  // two-side placements were stripped, offsets merged), a
+  // defined pin 0 is the callout above, and stray imported data
+  // takes the callout too — B20's bottom-centre drawing for
+  // two-side catalogue parts is retired. What survives is the
+  // Custom placed path only: a Custom part's pin 0 placed in a
+  // side whose turn does not land it on the chart bottom (the
+  // solver seats only the bottom landing; chartBands: "Unseated,
+  // it draws by the renderer's centred fallback") still draws
+  // here — deleting this outright would make a placed Custom
+  // pin 0 vanish at those poses, against the model's Custom
+  // clause (placed = normal pin). Its full retirement waits on
+  // seating the epEntry into the L/R/T bands (F5's painter
+  // clause), a separate prototyped change.
+  const gndBottom = showGndPad && !epInBand && !epCalloutPin &&
+    state.pkg === "Custom" && !!pin0DefOf(pkg) ? gndPin : null;
   // Image Replace mode no longer reorders pins: sides and order come
   // from the package alone; the photo is aligned to the rows with
   // gaps + Scale/Offset only (no anchors, no leader lines).

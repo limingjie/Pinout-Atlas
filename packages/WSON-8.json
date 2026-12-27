@@ -1,6 +1,6 @@
 {
  "id": "WSON-8",
- "ep": {},
+ "ep": true,
  "type": "DFN",
  "silkRot": 90,
  "aliases": [],
@@ -13,11 +13,7 @@
    1,
    2,
    {
-    "offset": 0.25
-   },
-   0,
-   {
-    "offset": 0.25
+    "offset": 0.5
    },
    3,
    4,
