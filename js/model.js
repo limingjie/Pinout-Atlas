@@ -41,6 +41,21 @@ export function headerColumns(h, pins) {
 // part's rows carry grips and drag exactly like a 2-sided part's.
 export function quadSides(pkg, numbered) {
   const byN = n => numbered.find(p => p.n === n) || null;
+  // Definition sequences govern when present (PLCC-52 prototype,
+  // 2026-12-27 — same rule as physicalBands): the two bands are
+  // the segments the perimeter derivation below concatenates,
+  // read from the sequences instead of the pin numbers: left band
+  // = D reversed ++ A, right band = C ++ B reversed. Identical to
+  // the derivation for every catalogue quad package except one
+  // whose numbering does not start at a corner (PLCC-52).
+  if (pkg.sidesABCD) {
+    const seg = k => (pkg.sidesABCD[k] || []).flatMap(e =>
+      typeof e === "number" ? (e === 0 ? [] : [e])
+      : (e && "pin" in e && e.pin !== 0) ? [e.pin] : [])
+      .map(byN).filter(Boolean);
+    return { left: [...seg("D").reverse(), ...seg("A")],
+             right: [...seg("C"), ...seg("B").reverse()] };
+  }
   const N = pkg.pins, side = Math.round(N / 4);
   const seq = (a, b) => Array.from({ length: Math.abs(b - a) + 1 },
     (_, i) => byN(a + Math.sign(b - a) * i)).filter(Boolean);
@@ -359,6 +374,24 @@ export function physicalBands(pkg, numbered) {
              bottom: taken[3] };
   }
   if (pkg.sides === 4) {
+    // Definition sequences govern when the package carries them
+    // (PLCC-52 prototype, 2026-12-27): the ABCD sequences ARE the
+    // assignment (A = left, B = bottom, C = right, D = top, the
+    // SEQ_OF_SIDE mapping), in sequence order, which for every
+    // catalogue quad package equals the number-perimeter
+    // derivation below — except a package whose numbering does
+    // not start at a corner (PLCC-52: pin 1 mid-side-C), which
+    // only the sequences can express.
+    if (pkg.sidesABCD) {
+      const pinsOf = seq => (seq || []).flatMap(e =>
+        typeof e === "number" ? (e === 0 ? [] : [e])
+        : (e && "pin" in e && e.pin !== 0) ? [e.pin] : []);
+      const { taken } = takeByNumber(numbered,
+        [pinsOf(pkg.sidesABCD.D), pinsOf(pkg.sidesABCD.A),
+         pinsOf(pkg.sidesABCD.C), pinsOf(pkg.sidesABCD.B)]);
+      return { top: taken[0], left: taken[1], right: taken[2],
+               bottom: taken[3] };
+    }
     // Perimeter edges from the pin numbers (s = N/4): the left
     // edge runs 1..s top -> bottom, the bottom edge s+1..2s
     // left -> right, the right edge 2s+1..3s bottom -> top (band
@@ -1628,6 +1661,40 @@ export const pin1DotDiaMm = shorterMm => Math.min(1.5, Math.max(0.5, 0.133 * sho
 // body's across-pins width, clamped [0.45, 0.9] mm.
 export const dipNotchRMm = bodyWidthMm => Math.min(0.9, Math.max(0.45, 0.10 * bodyWidthMm));
 export const PIN1_DOT_INSET = 2.4; // dot-centre distance from each body edge, in dot radii
+// Pin N's DEFINITION placement (PLCC-52 prototype, 2026-12-27): scan
+// the package's ABCD sequences for pin n and report its side, its
+// index among that side's pin elements, the side's pin count, and
+// its solved centre in mm from the side's start (centre semantics,
+// §1.4: travel accumulates offsets; a pin after a pin with no offset
+// between them advances exactly one pitch). Null when no sequence
+// places the pin. The pin-1 dot rule (render.js chart + the
+// footprint below) reads pin 1 through this ONE helper: an END pin
+// (index 0 or count-1) takes the historic corner dot; an INTERIOR
+// pin takes a dot beside pin 1 itself, inset from its own side.
+export function pinDefOf(pkg, n) {
+  const sides = pkg?.sidesABCD;
+  if (!sides) return null;
+  const pitch = parseFloat(String(pkg.pitch).match(/[\d.]+/)?.[0] || 0);
+  for (const k of ["A", "B", "C", "D"]) {
+    const seq = sides[k];
+    if (!Array.isArray(seq)) continue;
+    let index = 0, count = 0, travel = 0, prevPin = false, centre = null;
+    for (const el of seq) {
+      if (el && typeof el === "object" && "offset" in el) {
+        travel += el.offset; prevPin = false; continue;
+      }
+      const pn = typeof el === "number" ? el
+        : el && typeof el === "object" && "pin" in el ? el.pin : undefined;
+      if (pn === undefined) continue;
+      if (prevPin) travel += pitch;
+      if (pn === n) centre = travel;
+      if (pn !== 0) { if (pn === n) index = count; count++; }
+      prevPin = true;
+    }
+    if (centre !== null) return { side: k, index, count, centreMm: centre };
+  }
+  return null;
+}
 // Footprint dimension constants: the one text-clearance knob set
 // for the true-proportion package drawing. A label's ink is
 // dimTextW wide and ~0.71 x the font size tall (DIM_INK_H
@@ -1907,10 +1974,26 @@ export function footprintBodyOf(fp, bx, by, tabSide, tabPx, isDIP) {
 // Pin-1 dimple placement in the footprint: the shared rule
 // (pin1DotDiaMm), at pin 1's corner (footprint bottom-left),
 // drawn as the shaded dimple — the same physical dot as the
-// chart's.
+// chart's. PLCC-52 prototype (2026-12-27): when pin 1 is INTERIOR
+// to its definition side (pinDefOf), the dot sits beside pin 1
+// instead — at pin 1's solved centre along that side, inset from
+// the side's edge by the same PIN1_DOT_INSET radii. Footprint
+// frame: side A runs along the bottom edge left -> right as
+// written, C along the top right -> left as written (the
+// footprint's top row is C, its bottom row is A — the lr /
+// leadPos derivation), B up the right edge, D down the left.
+// An end pin keeps the corner placement, byte-identical.
 export function footprintPin1Dot(fp, bx, by) {
   const dr = pin1DotDiaMm(Math.min(fp.rawW, fp.rawL)) / 2 * fp.S,
         off = PIN1_DOT_INSET * dr;
+  const def = pinDefOf(fp.pkg, 1);
+  if (def && def.index > 0 && def.index < def.count - 1) {
+    const c = def.centreMm * fp.S;
+    if (def.side === "A") return { cx: bx + c, cy: by + fp.bh - off, r: dr };
+    if (def.side === "C") return { cx: bx + fp.bw - c, cy: by + off, r: dr };
+    if (def.side === "B") return { cx: bx + fp.bw - off, cy: by + fp.bh - c, r: dr };
+    if (def.side === "D") return { cx: bx + off, cy: by + c, r: dr };
+  }
   return { cx: bx + off, cy: by + fp.bh - off, r: dr };
 }
 // Package-name marking in the footprint: size off the body,

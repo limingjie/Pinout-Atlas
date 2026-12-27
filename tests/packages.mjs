@@ -3,7 +3,7 @@ import { createHash } from "node:crypto";
 // One of the per-area suites imported by tests/run.mjs
 // (repo-structure Phase 3: tests moved verbatim from the
 // single-file suite, in their original relative order).
-import { assert, fs, PACKAGES, PLACEHOLDER_PACKAGE, PKG_INDEX, allPackages, hasPackage, DEFAULT_SETS, DEFAULT_SET_COLORS, fallbackSet, blankPart, epOf, pkgById, CP_FAMILY, CP_REFERENCE, takeByNumber, canonicalizeState, jsonV1Text, parseJsonV1, renderSVG, renderPackagePreview, footprintBox, collectEntries, pack, unpack, encodeState, decodeState, GENERIC_EXAMPLE, LIBRARY_INDEX, CATALOGUE, editorSource, test, pitchMmOf, pkgOf, byPart } from "./harness.mjs";
+import { assert, fs, PACKAGES, PLACEHOLDER_PACKAGE, PKG_INDEX, allPackages, hasPackage, DEFAULT_SETS, DEFAULT_SET_COLORS, fallbackSet, blankPart, epOf, pkgById, CP_FAMILY, CP_REFERENCE, takeByNumber, canonicalizeState, jsonV1Text, parseJsonV1, renderSVG, renderPackagePreview, footprintBox, collectEntries, pack, unpack, encodeState, decodeState, GENERIC_EXAMPLE, LIBRARY_INDEX, CATALOGUE, editorSource, test, pitchMmOf, pkgOf, byPart, physicalBands } from "./harness.mjs";
 
 await test("P7: the inline placeholder package equals packages/SOP-16.json verbatim", () => {
   const file = JSON.parse(fs.readFileSync(new URL("../packages/SOP-16.json", import.meta.url), "utf8"));
@@ -922,4 +922,46 @@ await test("B24: no dummy offsets — an inter-pin offset of exactly one pitch i
     if (st.pkgCustom?.sides) walk(c.part, pkgOf(st));
   }
   assert.deepEqual(offenders, [], "dummy offsets are not stored");
+});
+
+await test("PLCC-52 ship (2026-12-27): pin 1 is the middle pin of side C", () => {
+  // Mingjie approved the prototype ("Ship it.", 2026-12-27
+  // 00:19): PLCC numbering does not start at a corner — pin 1
+  // is the middle pin (7th of 13) of side C and numbering runs
+  // counter-clockwise from it. The sequences below are the
+  // definition; offsets unchanged from the corner-numbered form.
+  const p = pkgById("PLCC-52");
+  const off = v => ({ offset: v });
+  assert.deepEqual(p.sidesABCD.A,
+    [off(1.93), 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, off(1.93)], "side A");
+  assert.deepEqual(p.sidesABCD.B,
+    [off(1.93), 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, off(1.93)], "side B");
+  assert.deepEqual(p.sidesABCD.C,
+    [off(1.93), 7, 6, 5, 4, 3, 2, 1, 52, 51, 50, 49, 48, 47, off(1.93)], "side C (pin 1 interior)");
+  assert.deepEqual(p.sidesABCD.D,
+    [off(1.93), 20, 19, 18, 17, 16, 15, 14, 13, 12, 11, 10, 9, 8, off(1.93)], "side D");
+});
+
+await test("PLCC-52 ship (2026-12-27): a quad package's physicalBands equal its stored sequences", () => {
+  // Quad assignment reads the definition sequences
+  // (physicalBands: sidesABCD authoritative when present —
+  // A = left, B = bottom, C = right, D = top); the
+  // number-perimeter derivation is only the fallback for a
+  // quad package carrying no sequences. For every catalogue
+  // quad package the bands' pin lists must equal the stored
+  // sequences' pin lists, side for side.
+  const pinsOf = seq => (seq || []).flatMap(e =>
+    typeof e === "number" ? (e === 0 ? [] : [e])
+    : (e && "pin" in e && e.pin !== 0) ? [e.pin] : []);
+  for (const e of PKG_INDEX) {
+    const pkg = pkgById(e.id);
+    if (pkg.sides !== 4 || !pkg.sidesABCD) continue;
+    const numbered = Array.from({ length: pkg.pins + 1 }, (_, n) => ({ n }));
+    const bands = physicalBands(pkg, numbered);
+    const nums = list => list.map(p => p.n);
+    assert.deepEqual(nums(bands.left), pinsOf(pkg.sidesABCD.A), `${e.id}: left band == side A sequence`);
+    assert.deepEqual(nums(bands.bottom), pinsOf(pkg.sidesABCD.B), `${e.id}: bottom band == side B sequence`);
+    assert.deepEqual(nums(bands.right), pinsOf(pkg.sidesABCD.C), `${e.id}: right band == side C sequence`);
+    assert.deepEqual(nums(bands.top), pinsOf(pkg.sidesABCD.D), `${e.id}: top band == side D sequence`);
+  }
 });

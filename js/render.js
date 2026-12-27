@@ -2,7 +2,7 @@
 // category columns, overflow wrap lines, shared-pad sub-rows with the lead
 // anchored on one sub-row, rich-text chips, badges, dimension inset, legend.
 import { pkgById, DEFAULT_SETS, fallbackSet, activePins, pin0DefOf, pin0DefinedFor, pinHasContent, epPinOf } from "./data.js";
-import { chartSides, chartBands, twoBandSides, physicalBands, solveSideSequences, rotateSides, turnBands, rotateSideKeys, orientOf, bodyDimsOf, pitchMmOf, lineHeightPt, unitKFor, ratioCapable, solveBlockMetrics, solvePinLines, solveBadgeReserve, solveBadgeAnchors, solveNumberSlot, solveNumberFs, fitBlockFont, fitCommentFont, pin1DotDiaMm, dipNotchRMm, PIN1_DOT_INSET, DIM_FS, DIM_PAD, DIM_ARROW, DIM_TEXT, dimTextW, DIM_INK_H, DIM_LABEL_GAP, footprintBox, solvePadMap, padPointIn, solveTabElement, tabReachOf, solveTabPlate, solveChartFrame, solveFooter, solveInkExtent, solveBandLayout, solveTextMetrics, solveSilkMetrics, solveSilkPlacement, solveBrandReserve, solveBrandPlacement, solveBodyBase, solveDiamondHalfH, diaCornersAt, diaPolyAt, solveTabBodyRect, solveBodyResize, footprintScaleOf, footprintLeadGrid, footprintTabSides, footprintTabSplit, pkgIsDip, sideLabelSlide, solveBottomRow, footprintHeaderCells, footprintHeaderDimsOf, footprintDipShoulder, footprintTabHole, footprintLeadRects, footprintPads, footprintBodyOf, footprintPin1Dot, footprintMarking, footprintDimsOf, SIDE_KEYS } from "./model.js";
+import { chartSides, chartBands, twoBandSides, physicalBands, solveSideSequences, rotateSides, turnBands, rotateSideKeys, orientOf, bodyDimsOf, pitchMmOf, lineHeightPt, unitKFor, ratioCapable, solveBlockMetrics, solvePinLines, solveBadgeReserve, solveBadgeAnchors, solveNumberSlot, solveNumberFs, fitBlockFont, fitCommentFont, pin1DotDiaMm, dipNotchRMm, PIN1_DOT_INSET, DIM_FS, DIM_PAD, DIM_ARROW, DIM_TEXT, dimTextW, DIM_INK_H, DIM_LABEL_GAP, footprintBox, solvePadMap, padPointIn, solveTabElement, tabReachOf, solveTabPlate, solveChartFrame, solveFooter, solveInkExtent, solveBandLayout, solveTextMetrics, solveSilkMetrics, solveSilkPlacement, solveBrandReserve, solveBrandPlacement, solveBodyBase, solveDiamondHalfH, diaCornersAt, diaPolyAt, solveTabBodyRect, solveBodyResize, footprintScaleOf, footprintLeadGrid, footprintTabSides, footprintTabSplit, pkgIsDip, sideLabelSlide, solveBottomRow, footprintHeaderCells, footprintHeaderDimsOf, footprintDipShoulder, footprintTabHole, footprintLeadRects, footprintPads, footprintBodyOf, footprintPin1Dot, footprintMarking, footprintDimsOf, SIDE_KEYS, pinDefOf } from "./model.js";
 
 import { DEFAULT_SPACING, svgViewBoxSize } from "./format.js";
 import { themeByIndex, themeSetColor, mix } from "./themes.js";
@@ -2477,6 +2477,65 @@ export function renderSVG(state, opts = {}) {
     // the same dot beside the notch, headers keep their triangle
     // marker instead. Drawn as the shaded dimple.
     const diaMm = pin1DotDiaMm(Math.min(_bw, _bl));
+    // Interior pin 1 (PLCC-52 prototype, 2026-12-27): when pin 1
+    // is INTERIOR to its definition side (pinDefOf — neither the
+    // first nor the last pin of its side), there is no pin-1
+    // corner: the dot sits beside pin 1 itself. Its position is
+    // pin 1's SOLVED point on the body edge (padPoint over the
+    // pad map — the same solved centres the leaders use), moved
+    // inward along the edge's inward NORMAL by PIN1_DOT_INSET
+    // radii, then shifted along the edge as needed so its
+    // perpendicular distance to BOTH adjacent edges is also at
+    // least PIN1_DOT_INSET radii (the clearance the corner rule
+    // guarantees). One construction for flat and diamond poses:
+    // at a diamond step the side is a SLANTED edge and pin 1's
+    // centre is that edge's midpoint — the normal is the edge's
+    // own perpendicular, never a vertex bisector. End pins fall
+    // through to the corner placements below, unchanged.
+    const pin1Def = pinDefOf(pkg, 1);
+    if (!hdr && padMap && pin1Def &&
+        pin1Def.index > 0 && pin1Def.index < pin1Def.count - 1) {
+      const pin1Obj = numbered.find(p => p.n === 1);
+      const V = quadDiamond ? diaCorners(W / 2, midY)
+        : [[pkgX, pkgTop], [pkgX, pkgBot],
+           [pkgX + pkgW, pkgBot], [pkgX + pkgW, pkgTop]];
+      const pt = pin1Obj ? padPoint(pin1Obj, V) : null;
+      const pe = padMap.get(1);
+      if (pt && pe) {
+        const r = quadDiamond
+          ? diaMm / 2 * (pkgW / (Math.SQRT2 * Math.max(_bw, _bl)))
+          : diaMm / 2 * (flatOdd ? pkgW / _bl
+            : useRatio ? (pkgBot - pkgTop) / _bl
+            : pkgW / _bw);
+        const ei = { left: 0, bottom: 1, right: 2, top: 3 }[pe.edge];
+        const A = V[ei], B = V[(ei + 1) % 4];
+        const C0 = [(V[0][0] + V[2][0]) / 2, (V[0][1] + V[2][1]) / 2];
+        let dx = B[0] - A[0], dy = B[1] - A[1];
+        const dl = Math.hypot(dx, dy); dx /= dl; dy /= dl;
+        // inward normal: the component of (centre - pt) across d
+        let nx = (C0[0] - pt[0]) - dx * ((C0[0] - pt[0]) * dx + (C0[1] - pt[1]) * dy),
+            ny = (C0[1] - pt[1]) - dy * ((C0[0] - pt[0]) * dx + (C0[1] - pt[1]) * dy);
+        const nl = Math.hypot(nx, ny); nx /= nl; ny /= nl;
+        const need = PIN1_DOT_INSET * r;
+        let px = pt[0] + nx * need, py = pt[1] + ny * need;
+        // Along-edge clamp: perpendicular distance to each
+        // adjacent edge (the edges meeting this edge at A and B)
+        // must reach `need` too; shifting along d by deficit /
+        // sin(angle between the edges) achieves exactly that.
+        const adj = [[A, V[(ei + 3) % 4], 1], [B, V[(ei + 2) % 4], -1]];
+        for (const [E, F, dir] of adj) {
+          let ex = E[0] - F[0], ey = E[1] - F[1];
+          const el = Math.hypot(ex, ey); ex /= el; ey /= el;
+          const dist = Math.abs((px - E[0]) * ey - (py - E[1]) * ex);
+          const sin = Math.abs(dx * ey - dy * ex);
+          if (dist < need && sin > 1e-9) {
+            const shift = (need - dist) / sin;
+            px += dir * dx * shift; py += dir * dy * shift;
+          }
+        }
+        return dimpleDot(px, py, r);
+      }
+    }
     if (quadDiamond) {
       // Pin 1's corner is a diamond VERTEX (the vertex cycle walks
       // L -> T -> R -> B with k, in diaCorners order [L, B, R, T]).

@@ -5393,6 +5393,63 @@ await test("pin-1 dot: rule size + 2.4-radii corner at every orientation (DIP-14
   }
 });
 
+await test("PLCC-52 ship (2026-12-27): interior pin 1 — dot beside pin 1, 2.4 radii in from its own edge, all 8 steps", () => {
+  // PLCC-52's pin 1 is INTERIOR to side C (the middle pin), so
+  // the corner dot rule cannot place it: the dot sits beside
+  // pin 1 itself — centred on pin 1's solved centre, inset
+  // PIN1_DOT_INSET (2.4) radii perpendicularly from pin 1's OWN
+  // edge (at diamond steps that edge is SLANTED and pin 1's
+  // point is the slanted edge's midpoint — the inset is
+  // measured perpendicular to the slanted edge, never from a
+  // vertex; Mingjie's correction). Expectations are derived
+  // from the drawn body: the dot's perpendicular distance to
+  // its nearest body edge must be 2.4 radii, and the foot of
+  // that perpendicular must land in the edge's middle stretch
+  // (pin 1 is at the side's centre).
+  const DIMPLE = /<circle cx="([0-9.-]+)" cy="([0-9.-]+)" r="([0-9.-]+)" fill="url\(#dimpleG\)"/g;
+  const bodyBefore = (svg, at) => {
+    const head = svg.slice(0, at);
+    const starts = [...head.matchAll(/<(rect|path|polygon)\s/g)].map(m => m.index);
+    const el = head.slice(starts[starts.length - 1]);
+    const tag = el.slice(0, el.indexOf(">") + 1);
+    const kind = tag.match(/<(\w+)/)[1];
+    if (kind === "rect") {
+      const g = a => +tag.match(new RegExp(`${a}="([0-9.-]+)"`))[1];
+      const x = g("x"), y = g("y"), w = g("width"), h = g("height");
+      return [[x, y], [x + w, y], [x + w, y + h], [x, y + h]];
+    }
+    if (kind === "polygon")
+      return tag.match(/points="([^"]+)"/)[1].trim().split(/\s+/).map(p => p.split(",").map(Number));
+    throw new Error("unexpected body element " + kind);
+  };
+  for (const part of ["MC68HC11A8", "MC68HC805B6"]) {
+    for (let step = 0; step < 8; step++) {
+      const st = canonicalizeState(Object.assign(structuredClone(byPart(part)), { orient: step }));
+      const svg = renderSVG(st, { view: "full" });
+      const m = [...svg.matchAll(DIMPLE)][0];
+      assert(m, `${part} step ${step}: chart dimple drawn`);
+      const dot = { x: +m[1], y: +m[2], r: +m[3] };
+      const corners = bodyBefore(svg, m.index);
+      let best = null;
+      for (let i = 0; i < corners.length; i++) {
+        const a = corners[i], b = corners[(i + 1) % corners.length];
+        const vx = b[0] - a[0], vy = b[1] - a[1];
+        const len = Math.hypot(vx, vy);
+        const t = ((dot.x - a[0]) * vx + (dot.y - a[1]) * vy) / (len * len);
+        if (t < 0 || t > 1) continue;
+        const fx = a[0] + t * vx, fy = a[1] + t * vy;
+        const d = Math.hypot(dot.x - fx, dot.y - fy);
+        if (!best || d < best.d) best = { d, t };
+      }
+      assert(best, `${part} step ${step}: dot projects onto a body edge`);
+      assert(Math.abs(best.d - 2.4 * dot.r) <= 0.03 * 2.4 * dot.r,
+        `${part} step ${step}: perpendicular distance to pin 1's edge is 2.40 radii (got ${(best.d / dot.r).toFixed(3)})`);
+      assert(best.t > 0.3 && best.t < 0.7,
+        `${part} step ${step}: dot sits beside pin 1 at the side's centre (foot at ${(best.t * 100).toFixed(0)}% of the edge)`);
+    }
+  }
+});
+
 await test("TO-220 chart body: black 9.0 + plate 6.0 = 15.0 at every orientation (2026-12-25)", () => {
   // A tab package's catalogue body length INCLUDES the tab
   // (TO-220-3 "15.0 x 10.2 mm" = 9.0 plastic + 6.0 tab plate; the
