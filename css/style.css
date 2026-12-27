@@ -1278,20 +1278,20 @@ html[data-theme="dark"] #tip{background:#0d1117;border:1px solid #30363d}
 /* Sequence offset cards + end-append row (Function 7 P5):
    an offset card is a gap card whose datum is a sequence
    element; read-only ones (catalogue by-sides, Q9) dim their
-   fields. The append row is a quiet full-width button row. */
+   fields. (The dashed end-append row was deleted by B9/B10 —
+   inserting elements is the side header's job now.) */
 .seqReadonly .offsetSeg{opacity:.55}
-.seqAppendCard{align-items:center;height:35px;box-sizing:border-box}
-.seqAppendBtn{border:1px dashed var(--border,#c8d2dc);background:transparent;
-  color:var(--muted);border-radius:6px;font-size:12px;padding:4px 10px;
-  cursor:pointer;margin-left:43px}
-.seqAppendBtn:hover{background:var(--hover);color:var(--ink)}
-/* "Gap" label in the pin-number column (Mingjie 2026-12-23):
-   the box mirrors .pinNum's metrics — the 34px number pill,
-   its 8px right padding and the 1px divider make a 43px
-   column — so the label occupies exactly the column a pin
-   number occupies and the combined control starts at the
-   content edge, aligned with the pin rows' blocks. */
-.offsetNumCol{flex:none;width:43px;align-self:stretch;display:flex;
+/* Offset label box (Mingjie 2026-12-23; B25, 2026-12-26):
+   the box SPANS the pin-number cell and the badge cell beside
+   it — 43px (the 34px number pill + 8px padding + 1px
+   divider) + 70px (the badge cell the pin rows' blocks sit
+   past) = 113px — because the word "Offset" in the 43px
+   number column alone stretched that column to word width.
+   The label reads "↕ Offset" across the span; the pin rows'
+   number column itself stays digit-width (43px, untouched),
+   and the mm cluster starts at the same absolute edge as
+   before (its old 70px margin is now inside this span). */
+.offsetNumCol{flex:none;width:113px;align-self:stretch;display:flex;
   align-items:center;justify-content:center;
   padding:0 8px 0 0;border-right:1px solid var(--line2)}
 /* Offset control (B8, 2026-12-26 — supersedes the rows+mm
@@ -1308,12 +1308,16 @@ html[data-theme="dark"] #tip{background:#0d1117;border:1px solid #30363d}
    cluster sizes to its content instead of flex-stretching —
    one fixed content column (a signed mm value plus its unit
    cell) — and it starts where the pin rows' function blocks
-   start (divider + badge column 65px + row gap 4px + rows
-   inset 1px = 70px), so the row's content shares one left
-   edge. flex:0 1 auto lets the column compress rather than
-   collide with the right-edge tools in a narrow panel. The
-   popup site keeps the stretching base rule above. */
-.offsetCard .offsetSeg{flex:0 1 auto;margin-left:70px;
+   start, so the row's content shares one left edge. B25
+   (2026-12-26): the 70px that used to be this left margin
+   (divider + badge column 65px + row gap 4px + rows inset
+   1px) is now the second cell of the label's span (see
+   .offsetNumCol), so the margin itself is 0 and the cluster's
+   absolute start is unchanged. flex:0 1 auto lets the column
+   compress rather than collide with the right-edge tools in
+   a narrow panel. The popup site keeps the stretching base
+   rule above. */
+.offsetCard .offsetSeg{flex:0 1 auto;margin-left:0;
   grid-template-columns:minmax(0,100px)}
 .offsetCard .offsetSeg .numCtl{height:26px}
 .imgScaleWrap{display:flex;align-items:center;gap:8px;max-width:calc(var(--ctlMax) + 68px)}

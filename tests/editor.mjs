@@ -1395,11 +1395,14 @@ await test("bundle: offset control — one mm numCtl in the cluster, label in th
   // the steppers; with one mm field the stock cell returns.
   assert(!css.includes(".offsetSeg .numCtl .unit{width:34px}"),
     "the 34px rows unit cell is gone with the rows field");
-  // The "Offset" label lives in the pin-number column at both list
-  // sites: a .offsetNumCol box with .pinNum's metrics (43px column
-  // = 34px pill + 8px padding + 1px divider).
-  assert(css.includes(".offsetNumCol{flex:none;width:43px"),
-    "label column box = the pin-number column's 43px");
+  // The offset label's box (B25, 2026-12-26) SPANS the
+  // pin-number cell and the badge cell: 43px (34px pill + 8px
+  // padding + 1px divider) + 70px badge cell = 113px, reading
+  // "↕ Offset"; the pin rows' number column stays 43px.
+  assert(css.includes(".offsetNumCol{flex:none;width:113px"),
+    "B25: label box spans number + badge cells (113px)");
+  assert(app.includes('offsetF.label.textContent = "↕ Offset";'),
+    "B25: the offset card's label reads glyph + word");
   assert(!css.includes("padding-left:44px"),
     "the old past-the-column label offset is gone");
   // The loose-field styling is gone with the loose fields.
@@ -2133,10 +2136,10 @@ await test("bundle: Pins rows vertical centring + gap cluster width (Mingjie 202
   // of flex:1 stretch, starting at the pin rows' function-
   // block edge (70px from the number column's divider). The
   // popup site keeps the stretching base .offsetSeg rule.
-  assert(css.includes(".offsetCard .offsetSeg{flex:0 1 auto;margin-left:70px;") &&
+  assert(css.includes(".offsetCard .offsetSeg{flex:0 1 auto;margin-left:0;") &&
     css.includes("grid-template-columns:minmax(0,100px)}") &&
     css.includes(".offsetSeg{flex:1 1 auto;min-width:0}"),
-    "offset cluster: content width + block-edge left space in cards, stretch kept in popups");
+    "offset cluster: content width in cards (B25: the 70px badge cell is inside the label span, margin 0 — same absolute start), stretch kept in popups");
 });
 
 await test("bundle: pins header icons — sort toggle (123 / Sides) + Remap/EP icon toggles", () => {
@@ -3795,13 +3798,18 @@ await test("bug bundle 1+2: B5 predefined load asserts by-number; B4R open-part 
 
 await test("EP redesign: editor EP section — pinned on top, no side; Custom drag round-trip (2026-12-26)", () => {
   const pins = fs.readFileSync(new URL("../js/editor/pins.js", import.meta.url), "utf8");
-  // The section exists in buildPins, ahead of the side groups,
-  // under its own header, and pin 0's card joins it (key "EP")
-  // whenever pin 0 is unplaced.
-  assert(pins.includes('orderedItems.push({ hdr: "EP / Pin 0", key: "EP", folded: epFolded });'),
-    "buildPins heads the list with the EP / Pin 0 section when pin 0 is unplaced");
-  assert(pins.includes('const it = { pin, key: "EP" };'),
-    "the unplaced pin-0 card belongs to the EP section, not a side");
+  // The pin-0 rows head the list in buildPins, ahead of the
+  // side groups, and pin 0's card joins them (key "EP")
+  // whenever pin 0 is unplaced. B26 (2026-12-26): the
+  // "EP / Pin 0" section title/header is REMOVED — no header
+  // item is created for EP; the row simply shows first, and
+  // the Custom drop zone renders without one too.
+  assert(!pins.includes('hdr: "EP / Pin 0"'),
+    "B26: no EP / Pin 0 section header is created in buildPins");
+  assert(pins.includes("orderedItems.push({ zone: \"EP\" });"),
+    "B26: the EP drop zone heads the list with no header above it");
+  assert(pins.includes('orderedItems.push({ pin, key: "EP" });'),
+    "the unplaced pin-0 card belongs to the EP group, not a side");
   assert(pins.includes("Pin 0 on no side — drawn as the corner callout."),
     "the EP drop zone explains the unplaced state");
   assert(pins.includes('item.key !== "EP"'),
@@ -3981,3 +3989,45 @@ await test("B17+B8: offset fidelity — the popup prefill never rewrites, and th
     assert.equal(fmt(v), v, `the single field displays ${v} at its stored precision`);
 });
 
+
+// B9/B10 (2026-12-26): the by-sides redesign — TWO header
+// buttons (pin + offset, no menu), the dashed end-append row
+// DELETED, and AUTO-CALCULATION: the side's LAST offset is
+// always the compensator, re-derived from the SOLVER's fill
+// accounting on every insert / remove / value edit, so the
+// side always fills its axis exactly (the compensator may go
+// negative). Behavioural proof (74HC00 SOIC Custom click
+// matrix, exact sequences) is the run's Playwright gate —
+// work/verify-b9b10.mjs; this test pins the structure.
+await test("editor: B9/B10 header buttons + solver compensation", () => {
+  const pins = fs.readFileSync(new URL("../js/editor/pins.js", import.meta.url), "utf8");
+  const css = fs.readFileSync(new URL("../css/style.css", import.meta.url), "utf8");
+  // The compensator is derived from the solver's accounting
+  // (the B17 lesson: never a second, divergent computation).
+  assert(pins.includes("const compensateSide = (side, keepTrailing = false) => {") &&
+         pins.includes("solveSideSequences(pkg, bands, state)") &&
+         pins.includes("const trail = axis - Math.max(...centres) / solved.unitK - otherSum;"),
+    "the compensator is re-derived from solveSideSequences");
+  // The old machinery is gone: no editor-side remainder walk,
+  // no end-append birth path, no dashed append row anywhere.
+  assert(!pins.includes("seqRemainder") && !pins.includes("appendSeqOffset") &&
+         !pins.includes("seqAppend") && !css.includes(".seqAppendBtn"),
+    "seqRemainder / appendSeqOffset / the append rows are deleted");
+  // The header carries TWO explicit buttons; insertion is the
+  // header's job, and the EP section takes no part.
+  assert(pins.includes('addOff.className = "pinSideAdd pinSideAddOff"') &&
+         pins.includes("addOffsetToSide(item.key)"),
+    "the side header builds the Offset button beside the pin button");
+  // Every mutation path compensates: header pin insert (before
+  // the trailing compensator), header/Shift+Enter offset
+  // insert, offset value edits (non-last), offset removal,
+  // pin removal.
+  assert(pins.includes("seq.splice(seq.length - 1, 0, n);") &&
+         pins.includes("compensateSide(m.side);"),
+    "addPinToSide inserts before the compensator and compensates");
+  assert(pins.includes("const insertSeqOffset = (side, atPin = null) => {") &&
+         pins.includes("seq.splice(idx, 0, { offset: pitch });"),
+    "one insertion path serves the header button and Shift+Enter");
+  assert(pins.includes("if (idx < seq.length - 1) { compensateSide(side); syncSidePins4(); }"),
+    "editing a non-last offset is absorbed by the compensator");
+});

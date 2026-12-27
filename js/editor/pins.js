@@ -703,42 +703,98 @@ const sidesReadonly = () => isCataloguePart() && !!seqDefOf() && !pinSortSorted(
 // mm value, the unit they are stored in; the decomposition
 // helpers have no remaining callers.)
 const round2 = v => Math.round(v * 100) / 100;
-// The signed fill remainder of a definition side (D1): the
-// side's axis minus what its elements already fill (offsets
-// sum; a pin advances one pitch from the previous reference,
-// an omitted offset reading as exactly one pitch, §1.4).
-// Negative when the side is over-full — the appended end
-// offset carries it signed.
-const seqRemainder = side => {
+// AUTO-CALCULATION (B9/B10, 2026-12-26): on a governed Custom
+// side, the LAST element is always an offset — the compensator.
+// After any insert / remove / value edit of the side's other
+// elements, the compensator is re-derived from the SOLVER's
+// fill accounting (solveSideSequences — the computation
+// materialiseSides reads; NOT a hand walk, which would be
+// blind to multi-row pins): compensator = axis − (the last
+// pin's solved centre). The side therefore always fills its
+// axis exactly; the compensator may go negative (a signed
+// offset, legal as a side's last element). A side with no pins
+// has nothing to compensate and is left alone. Callers run
+// this BEFORE syncSidePins4 / buildPins so the derived
+// assignment and the listing see the compensated sequence.
+const compensateSide = (side, keepTrailing = false) => {
   const pc = state.pkgCustom;
-  const seq = pc?.sides?.[side] || [];
+  const seq = pc?.sides?.[side];
+  if (!seq) return;
+  // The last PIN element splits the sequence: everything after
+  // it is trailing offsets. The final element is the
+  // compensator slot; any OTHER trailing offsets (just
+  // inserted after the last pin) are real elements that stay,
+  // and the compensator absorbs them too — an offset after the
+  // last pin moves no centre, so the solver alone cannot see
+  // it: the compensator = axis - last pin's solved centre -
+  // the other trailing offsets (plain mm, read off the data).
+  let lastPinIdx = -1;
+  seq.forEach((el, i) => {
+    if (typeof el === "number" || el?.pin != null) lastPinIdx = i;
+  });
+  if (lastPinIdx < 0) return;
+  const trailing = seq.slice(lastPinIdx + 1);
+  if (!trailing.every(el => el && typeof el === "object" && "offset" in el))
+    return; // not the governed shape; leave the side alone
+  // The compensator slot is the LAST trailing offset — except
+  // when the caller just REMOVED the compensator itself
+  // (keepTrailing): then every remaining trailing offset is a
+  // real element and a fresh compensator is appended after
+  // them (the compensator cannot be deleted, only re-derived).
+  const others = keepTrailing ? trailing : trailing.slice(0, -1);
+  const otherSum = others.reduce((a, el) => a + el.offset, 0);
+  const body = seq.slice(0, lastPinIdx + 1);
+  const saved = pc.sides[side];
+  pc.sides[side] = body;
+  const pkg = pkgOf(state);
+  const bands = physicalBands(pkg,
+    activePins(state).filter(p => p.n !== 0));
+  const solved = bands && solveSideSequences(pkg, bands, state);
+  const screen = { A: "left", B: "bottom", C: "right", D: "top" }[side];
+  const sol = solved?.[screen];
+  if (!sol?.entries?.length && !sol?.epEntry) { pc.sides[side] = saved; return; }
+  const centres = (sol.entries || []).map(e => e.centreFromEdge);
+  if (sol.epEntry) centres.push(sol.epEntry.entry.centreFromEdge);
   const axis = (side === "A" || side === "C") ? pc.bodyL : pc.bodyW;
-  let ref = 0, pending = null, prevPin = false;
-  for (const el of seq) {
-    if (el && typeof el === "object" && "offset" in el) {
-      pending = (pending ?? 0) + el.offset; prevPin = false; continue;
-    }
-    ref += pending ?? (prevPin ? pc.pitch : 0);
-    pending = null; prevPin = true;
+  const trail = axis - Math.max(...centres) / solved.unitK - otherSum;
+  pc.sides[side] = [...body, ...others, { offset: round2(trail) }];
+};
+// Insert an offset element into a governed side (B9/B10: the
+// side header's Offset button and Shift+Enter share this one
+// path). The new element lands at the END of the pin run —
+// just before the trailing compensator, or appended when the
+// side has none yet — valued at one pitch; compensation then
+// re-derives the compensator, so the side's fill is conserved.
+// atPin (Shift+Enter) inserts directly after that pin instead.
+const insertSeqOffset = (side, atPin = null) => {
+  const pc = state.pkgCustom;
+  if (!pc?.sides) return -1;
+  const seq = pc.sides[side];
+  const pitch = pitchMmOf(pkgOf(state)) || 2.54;
+  let idx;
+  if (atPin != null) {
+    const pi = seq.findIndex(el =>
+      (typeof el === "number" ? el : el?.pin) === atPin);
+    if (pi < 0) return -1;
+    idx = pi + 1;
+  } else {
+    const lastEl = seq[seq.length - 1];
+    idx = lastEl && typeof lastEl === "object" && "offset" in lastEl
+      ? seq.length - 1 : seq.length;
   }
-  return axis - (ref + (pending ?? 0));
+  seq.splice(idx, 0, { offset: pitch });
+  compensateSide(side);
+  syncSidePins4();
+  return idx;
 };
 // Group key -> { side, reversed } for every editor group the
 // listing built from a definition sequence (populated by
 // buildPins, read by the sequence drag commit).
 const seqGroups = new Map();
-// Append an offset element at the END of a Custom side's
-// list (§5.2's one discipline), valued at the signed fill
-// remainder. Materialises pkgCustom.sides first when the
-// part doesn't carry it yet (§5.3).
-const appendSeqOffset = side => {
-  if (isCataloguePart()) return;
-  if (!state.pkgCustom?.sides) materialiseSides();
-  if (!state.pkgCustom?.sides) return;
-  const v = round2(seqRemainder(side));
-  state.pkgCustom.sides[side] = [...state.pkgCustom.sides[side], { offset: v }];
-  buildPins(); render();
-};
+// The listing's groups from the latest buildPins (read by the
+// side header's Offset button to find an ungoverned group's
+// side by its pin set, B9/B10).
+let viewGroupsCache = [];
 // §5.3 materialisation: a user Custom package's sequences are
 // derived from its parameters until the first offset edit —
 // that edit writes them into the part (pkgCustom.sides) via
@@ -844,15 +900,13 @@ function buildOffsetField({ mm = 0, mmLabel, labelTip,
   return { parts: [lbl, seg], label: lbl, seg, mmInp: inp,
     readMm: () => clampOffsetMM(ctl.read()) };
 }
-// Shift+Enter on a pin row: create an offset for the pin's
-// side. Offsets are sequence elements (P7: the per-pin gap
-// carriers are deleted), and the one birth rule is §5.2's: a
-// new offset is APPENDED at the end of the side's list — for
-// a Custom part, in either listing mode; a part without
-// sequences materialises them first (§5.3). Catalogue parts
-// take no new offsets at all (Q9: their geometry is the
-// package definition). The new card's mm field is focused
-// so the size can be typed immediately.
+// Shift+Enter on a pin row: insert an offset directly after
+// that pin in its side (B9/B10: the same insertion path as
+// the side header's Offset button — the old end-append row is
+// deleted). A part without sequences materialises them first
+// (§5.3). Catalogue parts take no new offsets at all (Q9:
+// their geometry is the package definition). The new card's
+// mm field is focused so the size can be typed immediately.
 function addOffsetBelow(pinN) {
   if (isCataloguePart()) return;
   if (!state.pkgCustom) return;
@@ -862,12 +916,43 @@ function addOffsetBelow(pinN) {
   for (const side of ["A", "B", "C", "D"]) {
     if ((sides[side] || []).some(el =>
         (typeof el === "number" ? el : el?.pin) === pinN)) {
-      appendSeqOffset(side);
+      const idx = insertSeqOffset(side, pinN);
+      if (idx < 0) return;
+      buildPins(); render();
       focusOffsetField(`.seqOffCard[data-seq-side="${side}"]` +
-        `[data-seq-idx="${(state.pkgCustom.sides[side].length - 1)}"]`);
+        `[data-seq-idx="${idx}"]`);
       return;
     }
   }
+}
+// The side header's Offset button (B9/B10): inserting elements
+// is the header's job — this button beside the pin button, no
+// menu. For a governed group it inserts into that side; for a
+// Custom part that doesn't carry its sequences yet it
+// materialises them first (§5.3) and finds the side by the
+// group's pin set (the retired append-new row's matching).
+function addOffsetToSide(key) {
+  if (!state.pkgCustom) return;
+  if (!state.pkgCustom.sides) materialiseSides();
+  if (!state.pkgCustom.sides) return;
+  let side = seqGroups.get(key)?.side;
+  if (!side) {
+    const grp = viewGroupsCache?.find(g => g.key === key);
+    const want = new Set((grp?.pins || []).map(p => p.n).filter(n => n !== 0));
+    for (const sd of ["A", "B", "C", "D"]) {
+      const have = new Set((state.pkgCustom.sides[sd] || [])
+        .filter(el => typeof el === "number" || (el && "pin" in el))
+        .map(el => typeof el === "number" ? el : el.pin)
+        .filter(n => n !== 0));
+      if (have.size === want.size && [...want].every(n => have.has(n))) { side = sd; break; }
+    }
+  }
+  if (!side) return;
+  const idx = insertSeqOffset(side);
+  if (idx < 0) return;
+  buildPins(); render();
+  focusOffsetField(`.seqOffCard[data-seq-side="${side}"]` +
+    `[data-seq-idx="${idx}"]`);
 }
 const focusOffsetField = sel => requestAnimationFrame(() => {
   const inp = document.querySelector(`${sel} input`);
@@ -1121,8 +1206,18 @@ function addPinToSide(key) {
   if (seqCustom() && seqGroups.has(key)) {
     const m = seqGroups.get(key);
     const seq = state.pkgCustom.sides[m.side];
-    if (m.reversed) seq.unshift(n); else seq.push(n);
+    if (m.reversed) seq.unshift(n);
+    else {
+      // B9/B10: the pin lands at the end of the pin run — BEFORE
+      // the trailing compensator offset, which stays last; the
+      // compensator then absorbs the new pin's advance.
+      const lastEl = seq[seq.length - 1];
+      if (lastEl && typeof lastEl === "object" && "offset" in lastEl)
+        seq.splice(seq.length - 1, 0, n);
+      else seq.push(n);
+    }
     syncSidePins4(); // B18: the derived assignment follows the sequence
+    compensateSide(m.side);
     buildPins(); render();
     return;
   }
@@ -1197,12 +1292,19 @@ function removePin(pin) {
   const n = pin.n;
   state.pins = state.pins.filter(p => p !== pin);
   // Governed Custom (P5): the pin's element leaves its
-  // sequence (the derived assignment follows).
+  // sequence (the derived assignment follows); the side's
+  // compensator absorbs the removed pin's advance (B9/B10).
   if (seqCustom())
-    for (const side of ["A", "B", "C", "D"])
-      state.pkgCustom.sides[side] = state.pkgCustom.sides[side]
+    for (const side of ["A", "B", "C", "D"]) {
+      const before = state.pkgCustom.sides[side];
+      const after = before
         .filter(el => el !== n &&
           !(el && typeof el === "object" && el.pin === n));
+      if (after.length !== before.length) {
+        state.pkgCustom.sides[side] = after;
+        compensateSide(side);
+      }
+    }
   const strip = arr => (arr || []).filter(m => m !== n);
   if (state.pkgCustom?.sidePins4)
     for (const k of SIDE_KEYS)
@@ -1267,6 +1369,12 @@ export function buildPins() {
     }
     const numCol = document.createElement("div");
     numCol.className = "offsetNumCol";
+    // B25 (2026-12-26): the card's label reads "↕ Offset" (the
+    // side-header Offset button's glyph + the word) and its
+    // box SPANS the number cell and the badge cell beside it
+    // (both empty on offset rows) — see .offsetNumCol in
+    // style.css. The popup keeps the plain "Offset" label.
+    offsetF.label.textContent = "↕ Offset";
     numCol.appendChild(offsetF.label);
     row.append(numCol, offsetF.seg);
     if (!ro && seqCustom()) {
@@ -1276,7 +1384,14 @@ export function buildPins() {
       rm.textContent = "×";
       rm.setAttribute("aria-label", `Remove offset from side ${side}`);
       rm.addEventListener("click", () => {
+        const wasCompensator =
+          idx === state.pkgCustom.sides[side].length - 1;
         state.pkgCustom.sides[side].splice(idx, 1);
+        // B9/B10: the compensator absorbs the removed element's
+        // amount (removing the compensator itself re-derives it
+        // at the exact-fill value — it cannot be deleted).
+        compensateSide(side, wasCompensator);
+        syncSidePins4();
         buildPins(); render();
       });
       tools.append(rm);
@@ -1288,55 +1403,17 @@ export function buildPins() {
     // B8: the typed value is stored as-is (clampOffsetMM in the
     // builder is the only bound) — no round2 recomposition.
     const v = total;
-    const el = state.pkgCustom?.sides?.[side]?.[idx];
+    const seq = state.pkgCustom?.sides?.[side];
+    const el = seq?.[idx];
     if (!el || !("offset" in el)) return;
     el.offset = v;
     if (rowEl) rowEl.dataset.seqMm = String(v);
+    // B9/B10: editing any offset EXCEPT the trailing
+    // compensator is absorbed by the compensator, so the side
+    // keeps filling its axis exactly. Editing the compensator
+    // itself sets it directly (it IS the fill control).
+    if (idx < seq.length - 1) { compensateSide(side); syncSidePins4(); }
     buildPins(); render();
-  };
-  // End-append row (Function 7 P5, §5.2/§5.3): the ONE place
-  // a new offset is born — appended at the END of the side's
-  // list, valued at the signed fill remainder (shown on the
-  // new card by the listing rebuild). For a part that doesn't
-  // carry its sequences yet, the click materialises them
-  // first (§5.3), then appends to the side this group is.
-  const seqAppendRowEl = (side, key) => {
-    const row = document.createElement("div");
-    row.className = "pinCard seqAppendCard";
-    const btn = document.createElement("button"); btn.type = "button";
-    btn.className = "seqAppendBtn";
-    btn.textContent = "+ Add offset at end of side";
-    btn.setAttribute("aria-label", `Append an offset at the end of side ${side}`);
-    btn.addEventListener("click", () => appendSeqOffset(side));
-    row.appendChild(btn);
-    return row;
-  };
-  const seqAppendNewRowEl = (pinNums, key) => {
-    const row = document.createElement("div");
-    row.className = "pinCard seqAppendCard";
-    const btn = document.createElement("button"); btn.type = "button";
-    btn.className = "seqAppendBtn";
-    btn.textContent = "+ Add offset at end of side";
-    btn.setAttribute("aria-label", "Append an offset at the end of this side (materialises the package sequences)");
-    btn.addEventListener("click", () => {
-      materialiseSides();
-      const sides = state.pkgCustom?.sides;
-      if (!sides) return;
-      const want = new Set(pinNums.filter(n => n !== 0));
-      for (const side of ["A", "B", "C", "D"]) {
-        const have = new Set((sides[side] || [])
-          .filter(el => typeof el === "number" || (el && "pin" in el))
-          .map(el => typeof el === "number" ? el : el.pin)
-          .filter(n => n !== 0));
-        if (have.size === want.size && [...want].every(n => have.has(n))) {
-          appendSeqOffset(side);
-          return;
-        }
-      }
-      buildPins(); render();
-    });
-    row.appendChild(btn);
-    return row;
   };
   // Badge reserve (A28, Function 7 P5): the editor READS the
   // solver's one computation (solveBadgeReserve — the same
@@ -1372,36 +1449,34 @@ export function buildPins() {
         return have.size === want.size && [...want].every(n => have.has(n));
       });
     })();
-  // EP SECTION (EP build, 2026-12-26): pin 0 UNPLACED (no
-  // sequence carries it) heads the list under an "EP / Pin 0"
-  // header — a section pinned permanently on top, belonging to
-  // NO side; the editor face of the callout rule. Custom parts
-  // always get the section (with an empty drop zone while pin
-  // 0 is placed or absent): pin 0 dragged into a side becomes
-  // placed (a normal pin — it then lists in that side's
-  // verbatim group like any element); dragged back here it is
-  // unplaced again (the sequence commit drops it from the
-  // side). Catalogue parts get the section when pin 0 is
-  // defined and unplaced — its rows stay editable like every
-  // catalogue pin, but its grip is inert (placement is the
-  // package's data).
+  // EP ROWS (EP build, 2026-12-26; B26, same day): pin 0
+  // UNPLACED (no sequence carries it) heads the list — pinned
+  // permanently on top, belonging to NO side; the editor face
+  // of the callout rule. B26 removed the "EP / Pin 0" section
+  // title/header (Mingjie 2026-12-26 22:43): the pin-0 row
+  // simply shows first, with NO title bar and no collapse
+  // toggle of its own; when no pin 0 is defined for the part,
+  // nothing renders in its place. Custom parts always get the
+  // drop zone (empty while pin 0 is placed or absent): pin 0
+  // dragged into a side becomes placed (a normal pin — it
+  // then lists in that side's verbatim group like any
+  // element); dragged back here it is unplaced again (the
+  // sequence commit drops it from the side). Catalogue parts
+  // get the rows when pin 0 is defined and unplaced — its
+  // rows stay editable like every catalogue pin, but its grip
+  // is inert (placement is the package's data).
   const p0pins = state.pins.filter(p => p.n === 0);
-  const epFolded = sideFolded("EP");
   if (!pinSortSorted() && seqCustom() && pin0Grouped) {
-    orderedItems.push({ hdr: "EP / Pin 0", key: "EP", folded: epFolded });
-    if (!epFolded) orderedItems.push({ zone: "EP" });
+    orderedItems.push({ zone: "EP" });
   }
   if (!pin0Grouped) {
     const showEp = !pinSortSorted() &&
       (seqCustom() || (pin0Defined() && p0pins.length));
     if (showEp) {
-      orderedItems.push({ hdr: "EP / Pin 0", key: "EP", folded: epFolded });
       for (const pin of p0pins) {
-        const it = { pin, key: "EP" };
-        if (epFolded) it.folded = true;
-        orderedItems.push(it);
+        orderedItems.push({ pin, key: "EP" });
       }
-      if (seqCustom() && !p0pins.length && !epFolded)
+      if (seqCustom() && !p0pins.length)
         orderedItems.push({ zone: "EP" });
     } else {
       for (const pin of p0pins) orderedItems.push({ pin, key: "0" });
@@ -1418,6 +1493,7 @@ export function buildPins() {
     ? [{ name: null, key: "N",
          pins: pinGroups().flatMap(g => g.pins).sort((a, b) => a.n - b.n) }]
     : pinGroups();
+  viewGroupsCache = viewGroups;
   const offKeys = new Set(viewGroups.filter(g => g.off).map(g => g.key));
   // SEQUENCE-GOVERNED groups (Function 7 P5): when the
   // package carries the filled ABCD sequences, a group whose
@@ -1465,8 +1541,9 @@ export function buildPins() {
       // Verbatim definition listing (P5): the sequence's own
       // elements in the group's reading order — offset cards
       // at their own positions (both end offsets included),
-      // pins at theirs, pin 0 among them. A Custom group also
-      // carries the end-append row (§5.2).
+      // pins at theirs, pin 0 among them. (B9/B10 deleted the
+      // end-append row — the side header's buttons add
+      // elements now.)
       seqGroups.set(g.key, { side: gov.side, reversed: gov.reversed });
       const els = gov.seq.map((el, idx) => ({ el, idx }));
       if (gov.reversed) els.reverse();
@@ -1479,8 +1556,6 @@ export function buildPins() {
           if (pin) items.push({ pin, key: g.key });
         }
       }
-      if (seqCustom() && !g.off)
-        items.push({ seqAppend: gov.side, key: g.key });
     } else {
     // Ungoverned listing (fanout groups, header parts, the
     // by-number merge): pin cards only. P7 deleted the legacy
@@ -1489,12 +1564,6 @@ export function buildPins() {
     // gapEnd) has no carrier any more; offsets live in the
     // governed verbatim listing above, as sequence elements.
     for (const pin of g.pins) items.push({ pin, key: g.key });
-    // A user Custom package that doesn't carry its sequences
-    // yet (§5.3): the end-append row materialises them on
-    // first use, then appends like any governed Custom side.
-    if (!isCataloguePart() && state.pkgCustom && !state.pkgCustom.sides &&
-        assignmentEditable() && g.name && !pinSortSorted() && g.pins.length)
-      items.push({ seqAppendNew: g.pins.map(p => p.n), key: g.key });
     }
     if (folded) for (const it of items) it.folded = true;
     orderedItems.push(...items);
@@ -1604,6 +1673,26 @@ export function buildPins() {
         });
         h.appendChild(add);
       }
+      // B9/B10: TWO header buttons, no menu — the Offset button
+      // beside the pin button. Its domain is the EDITABLE
+      // OFFSET CARDS' domain (a governed Custom sequence, or an
+      // own part whose sequences can materialise), which is
+      // wider than assignmentEditable: a catalogue part wearing
+      // a Custom package edits its offsets but does not own its
+      // pin list. The EP section is not a side and gets no
+      // button (the item.key !== "EP" gate).
+      if (item.key !== "EP" &&
+          (seqCustom() || (!isCataloguePart() && state.pkgCustom))) {
+        const addOff = document.createElement("button"); addOff.type = "button";
+        addOff.className = "pinSideAdd pinSideAddOff"; addOff.textContent = "↕";
+        addOff.setAttribute("aria-label", `Add an offset to the ${item.hdr} side`);
+        addOff.dataset.tip = `Add an offset to the ${item.hdr} side`;
+        addOff.addEventListener("click", () => {
+          setSideFolded(item.key, false);
+          addOffsetToSide(item.key);
+        });
+        h.appendChild(addOff);
+      }
       if (item.folded) {
         // A pin dragged onto a FOLDED header joins that side,
         // appended: the card alone moves to the end of the group
@@ -1632,16 +1721,6 @@ export function buildPins() {
       const gr = seqOffsetRowEl(item.seqOff, item.key);
       if (item.folded) gr.classList.add("pinFoldedRow");
       if (offKeys.has(item.key)) gr.classList.add("pinInactive");
-      wrap.appendChild(gr); continue;
-    }
-    if (item.seqAppend) {
-      const gr = seqAppendRowEl(item.seqAppend, item.key);
-      if (item.folded) gr.classList.add("pinFoldedRow");
-      wrap.appendChild(gr); continue;
-    }
-    if (item.seqAppendNew) {
-      const gr = seqAppendNewRowEl(item.seqAppendNew, item.key);
-      if (item.folded) gr.classList.add("pinFoldedRow");
       wrap.appendChild(gr); continue;
     }
     const pin = item.pin;
