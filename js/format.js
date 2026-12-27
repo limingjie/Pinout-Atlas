@@ -533,11 +533,24 @@ export function canonicalizeState(input) {
     else {
       if (!Number.isInteger(c.pins) || c.pins < 2) errs.push('"pkgCustom.pins" must be an integer >= 2.');
       const type = c.type ?? "SOIC";
+      // F3 (2026-12-27): the file shape groups the body into one
+      // object — "body": {"w", "l"} — the pkgCustom mirror of
+      // F2's package body. The flat bodyW/bodyL pair is still
+      // accepted (files saved before F3) and migrates on the
+      // next write; the object wins when both are present. The
+      // runtime keeps the flat pair — this block is the one
+      // translation point.
+      const bodyIn = isObj(c.body) ? c.body : null;
+      if (bodyIn)
+        for (const k of ["w", "l"])
+          if (typeof bodyIn[k] !== "number" || !Number.isFinite(bodyIn[k]) || bodyIn[k] <= 0)
+            errs.push(`"pkgCustom.body.${k}" must be a number > 0 (mm).`);
       for (const k of ["bodyW", "bodyL", "span", "pitch", "lead"])
         // IMG lead may be exactly 0 (2026-12-24): an image area
         // has no leads, and 0 is its default; every other field
         // and type still needs a positive dimension.
-        if (typeof c[k] !== "number" || !Number.isFinite(c[k]) ||
+        if (bodyIn && (k === "bodyW" || k === "bodyL")) continue;
+        else if (typeof c[k] !== "number" || !Number.isFinite(c[k]) ||
             (k === "lead" && type === "IMG" ? c[k] < 0 : c[k] <= 0))
           errs.push(`"pkgCustom.${k}" must be a number > 0 (mm).`);
       if (!CUSTOM_PKG_TYPES.includes(type))
@@ -548,7 +561,8 @@ export function canonicalizeState(input) {
       // "auto" is a retired field (2026-12-24, Auto/Manual
       // removed): validated above, then DROPPED — canonical
       // states and new files never carry it, like pin "num".
-      pkgCustom = { pins: c.pins, bodyW: c.bodyW, bodyL: c.bodyL, span: c.span,
+      pkgCustom = { pins: c.pins, bodyW: bodyIn ? bodyIn.w : c.bodyW,
+        bodyL: bodyIn ? bodyIn.l : c.bodyL, span: c.span,
         pitch: c.pitch, lead: c.lead, type };
       // Package marking direction (silkRot amendment,
       // 2026-12-26): the same key as the package files and the
@@ -593,27 +607,57 @@ export function canonicalizeState(input) {
       // on the left, tab on the right) when geometry is present
       // but no side is named. Tab fields on any other type are
       // rejected — no other custom shape draws a tab.
+      // F3 (2026-12-27): the file shape groups the tab into one
+      // object — "tab": {"w", "l", "hole", "holeQ", "side",
+      // "pin", "plastic"} with the ABCD side — the pkgCustom
+      // mirror of F1's package tab object. The flat tab* fields
+      // are still accepted (files saved before F3) and migrate
+      // on the next write; the object wins when both are
+      // present. The runtime keeps the flat fields, the word
+      // side, and carries the pin as tabPin (data-only, as in
+      // F1 — no code reads it yet).
+      const tabIn = isObj(c.tab) ? c.tab : null;
+      const TAB_ABCD_TO_SIDE = { A: "left", B: "bottom", C: "right", D: "top" };
+      if (tabIn && tabIn.side != null && !(tabIn.side in TAB_ABCD_TO_SIDE))
+        errs.push('"pkgCustom.tab.side" must be "A", "B", "C" or "D".');
+      if (tabIn && tabIn.pin != null && (!Number.isInteger(tabIn.pin) || tabIn.pin < 1))
+        errs.push('"pkgCustom.tab.pin" must be an integer >= 1.');
+      const tc = tabIn ? {
+        tabW: typeof tabIn.w === "number" ? tabIn.w : c.tabW,
+        tabL: typeof tabIn.l === "number" ? tabIn.l : c.tabL,
+        tabHole: typeof tabIn.hole === "number" ? tabIn.hole : c.tabHole,
+        tabHoleQ: typeof tabIn.holeQ === "number" ? tabIn.holeQ : c.tabHoleQ,
+        tabSide: tabIn.side != null ? TAB_ABCD_TO_SIDE[tabIn.side] : c.tabSide,
+        tabPlastic: tabIn.plastic === true ? true : c.tabPlastic,
+      } : c;
       const tabKeys = ["tabW", "tabL", "tabHole", "tabHoleQ", "tabSide", "tabPlastic"];
-      if (tabKeys.some(k => c[k] != null)) {
+      if (tabKeys.some(k => tc[k] != null)) {
         if (type !== "TO")
           errs.push('"pkgCustom.tab*" fields are only valid for type "TO".');
         else {
           for (const k of ["tabW", "tabL"])
-            if (typeof c[k] !== "number" || !Number.isFinite(c[k]) || c[k] <= 0)
+            if (typeof tc[k] !== "number" || !Number.isFinite(tc[k]) || tc[k] <= 0)
               errs.push(`"pkgCustom.${k}" must be a number > 0 (mm).`);
           for (const k of ["tabHole", "tabHoleQ"])
-            if (c[k] != null && (typeof c[k] !== "number" || !Number.isFinite(c[k]) || c[k] <= 0))
+            if (tc[k] != null && (typeof tc[k] !== "number" || !Number.isFinite(tc[k]) || tc[k] <= 0))
               errs.push(`"pkgCustom.${k}" must be a number > 0 (mm).`);
-          const ts = c.tabSide ?? "right";
+          const ts = tc.tabSide ?? "right";
           if (!["left", "right", "top", "bottom"].includes(ts))
             errs.push('"pkgCustom.tabSide" must be "left", "right", "top" or "bottom".');
-          if (typeof c.tabW === "number" && c.tabW > 0 &&
-              typeof c.tabL === "number" && c.tabL > 0) {
-            pkgCustom.tabW = c.tabW; pkgCustom.tabL = c.tabL;
-            if (c.tabHole != null) pkgCustom.tabHole = c.tabHole;
-            if (c.tabHoleQ != null) pkgCustom.tabHoleQ = c.tabHoleQ;
+          if (typeof tc.tabW === "number" && tc.tabW > 0 &&
+              typeof tc.tabL === "number" && tc.tabL > 0) {
+            pkgCustom.tabW = tc.tabW; pkgCustom.tabL = tc.tabL;
+            if (tc.tabHole != null) pkgCustom.tabHole = tc.tabHole;
+            if (tc.tabHoleQ != null) pkgCustom.tabHoleQ = tc.tabHoleQ;
             pkgCustom.tabSide = ts;
-            if (c.tabPlastic === true) pkgCustom.tabPlastic = true;
+            if (tc.tabPlastic === true) pkgCustom.tabPlastic = true;
+            // The pin rides from the tab object on read; a
+            // runtime state already carrying tabPin (canonicalize
+            // is applied to canonical states too) keeps it.
+            const inPin = tabIn && Number.isInteger(tabIn.pin) && tabIn.pin >= 1
+              ? tabIn.pin
+              : (Number.isInteger(c.tabPin) && c.tabPin >= 1 ? c.tabPin : undefined);
+            if (inPin !== undefined) pkgCustom.tabPin = inPin;
           }
         }
       }
@@ -1239,7 +1283,12 @@ export function toJsonV1(input) {
   delete meta.author; // dead field (empty in every file): not emitted
   return {
     format: "pinout-atlas", version: 1, meta,
-    part: s.part, subtitle: s.subtitle, pkg: s.pkg, pkgCustom: s.pkgCustom ?? null,
+    part: s.part, subtitle: s.subtitle, pkg: s.pkg,
+    // pkgCustom leaves through the sparse writer (F3: it also
+    // performs the body/tab object translation), so toJsonV1's
+    // output is the file shape at this level too — the audit #8
+    // coverage walk holds for every key this function can emit.
+    pkgCustom: s.pkgCustom ? sparsePkgCustom(s.pkgCustom) : null,
     marking: s.marking, logo: s.logo, spec: s.spec ? s.spec.split("\n") : [],
     view: s.view, ep: s.ep,
     display: { footprint: s.showFootprint, legend: s.showLegend,
@@ -1323,8 +1372,10 @@ function sparsifyValue(val, def) {
   }
   return val;
 }
+const TAB_SIDE_TO_ABCD = { left: "A", bottom: "B", right: "C", top: "D" };
 function sparsePkgCustom(c) {
   const out = {};
+  let tabDone = false;
   for (const k of Object.keys(c)) {
     const v = c[k];
     // The derived assignment is not file data: when the filled
@@ -1332,9 +1383,41 @@ function sparsePkgCustom(c) {
     // definition only and canonicalize re-derives sidePins4.
     if (k === "sidePins4" && c.sides) continue;
     if (k === "type") { if (v !== "SOIC") out[k] = v; continue; }
-    if (k === "tabSide") { if (!(v === "right" && c.tabW != null && c.tabL != null)) out[k] = v; continue; }
+    // F3 (2026-12-27): the file writes the body as one object,
+    // "body": {"w", "l"}, at bodyW's position — the pkgCustom
+    // mirror of F2's package body.
+    if (k === "bodyW" || k === "bodyL") {
+      if (!("body" in out)) {
+        const body = {};
+        if (c.bodyW != null) body.w = c.bodyW;
+        if (c.bodyL != null) body.l = c.bodyL;
+        if (Object.keys(body).length) out.body = body;
+      }
+      continue;
+    }
+    // F3: the file writes the tab as one object at tabW's
+    // position, its side in ABCD. The default side (right =
+    // "C", with w and l present) is dropped inside the object,
+    // exactly where the flat tabSide default was dropped before.
+    if (k === "tabW" || k === "tabL" || k === "tabHole" || k === "tabHoleQ" ||
+        k === "tabSide" || k === "tabPin" || k === "tabPlastic") {
+      if (!tabDone) {
+        tabDone = true;
+        const tab = {};
+        if (c.tabW != null) tab.w = c.tabW;
+        if (c.tabL != null) tab.l = c.tabL;
+        if (c.tabHole != null) tab.hole = c.tabHole;
+        if (c.tabHoleQ != null) tab.holeQ = c.tabHoleQ;
+        if (c.tabSide != null && !(c.tabSide === "right" && c.tabW != null && c.tabL != null))
+          tab.side = TAB_SIDE_TO_ABCD[c.tabSide];
+        if (c.tabPin != null) tab.pin = c.tabPin;
+        if (c.tabPlastic != null) tab.plastic = c.tabPlastic;
+        if (Object.keys(tab).length) out.tab = tab;
+      }
+      continue;
+    }
     if (k === "header" && isObj(v)) { out[k] = sparseHeader(v); continue; }
-    out[k] = v; // dimensions, sidePins4, tab geometry: content
+    out[k] = v; // dimensions, sidePins4: content
   }
   return out;
 }
@@ -1412,7 +1495,13 @@ export const JSON_TOP_KEYS = ["format", "version", "meta", "part", "subtitle", "
 export const JSON_DISPLAY_KEYS = ["footprint", "legend", "spec", "pinBands", "showBadges", "pinNums", "keepRatio", "gndPad", "brand"];
 export const JSON_STYLE_KEYS = ["chipW", "chipH", "leadColor", "pkgColor", "markingColor", "silkRot",
   "fonts", "underline", "footPos", "legendPos", "footW", "spacing", "chartTheme"];
-export const JSON_PKG_CUSTOM_KEYS = ["pins", "bodyW", "bodyL", "span", "pitch", "lead", "type", "auto", "header", "sidePins", "sidePins4", "tabW", "tabL", "tabHole", "tabHoleQ", "tabSide", "tabPlastic", "silkRot", "orient", "sides", "ep"];
+export const JSON_PKG_CUSTOM_KEYS = ["pins", "body", "span", "pitch", "lead", "type", "auto", "header", "sidePins", "sidePins4", "tab", "silkRot", "orient", "sides", "ep"];
+// F3 (2026-12-27): the pre-F3 flat pkgCustom fields stay
+// ACCEPTED on read (part files users saved before F3) and
+// migrate to the body/tab objects on the next write; they are
+// never written, so the schema does not state them — the same
+// treatment as the legacy style font keys above.
+export const LEGACY_PKG_CUSTOM_KEYS = ["bodyW", "bodyL", "tabW", "tabL", "tabHole", "tabHoleQ", "tabSide", "tabPlastic"];
 export const JSON_HEADER_KEYS = ["rows", "positions", "pitch", "kind", "numbering", "head", "slot", "stripW", "stripH", "post", "socketH", "rowSpacing", "pin1"];
 export const JSON_IMAGE_KEYS = ["mode", "data", "src", "missing", "name", "fit", "opacity", "scale", "scaleY", "offsetX", "offsetY", "ptX", "ptY", "iw", "ih", "link", "rotate", "flip", "flipX", "flipY", "marking", "showNumbers", "leaders", "anchors"];
 export const JSON_SET_KEYS = ["name", "bg", "fg"];
@@ -1449,7 +1538,7 @@ export function fromJsonV1(obj) {
   unknownKeys(obj.style?.fonts, FONT_KEYS, "style.fonts", errs);
   unknownKeys(obj.style?.underline, FONT_KEYS, "style.underline", errs);
   unknownKeys(obj.style?.spacing, SPACING_KEYS, "style.spacing", errs);
-  unknownKeys(obj.pkgCustom, JSON_PKG_CUSTOM_KEYS, "pkgCustom", errs);
+  unknownKeys(obj.pkgCustom, [...JSON_PKG_CUSTOM_KEYS, ...LEGACY_PKG_CUSTOM_KEYS], "pkgCustom", errs);
   unknownKeys(obj.pkgCustom?.header, JSON_HEADER_KEYS, "pkgCustom.header", errs);
   unknownKeys(obj.image, JSON_IMAGE_KEYS, "image", errs);
   if (Array.isArray(obj.sets)) obj.sets.forEach((s, i) => {

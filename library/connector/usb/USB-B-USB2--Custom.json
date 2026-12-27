@@ -13,8 +13,10 @@
   "pkg": "Custom",
   "pkgCustom": {
     "pins": 4,
-    "bodyW": 8.576,
-    "bodyL": 9.256,
+    "body": {
+      "w": 8.576,
+      "l": 9.256
+    },
     "span": 8.576,
     "pitch": 1,
     "lead": 0,

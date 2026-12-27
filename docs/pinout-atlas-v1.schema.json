@@ -480,13 +480,24 @@
           "type": "array",
           "uniqueItems": true
         },
-        "bodyL": {
-          "exclusiveMinimum": 0,
-          "type": "number"
-        },
-        "bodyW": {
-          "exclusiveMinimum": 0,
-          "type": "number"
+        "body": {
+          "additionalProperties": false,
+          "description": "Custom package body in mm as one object (F3, 2026-12-27): w = width (the first body number), l = length -- the pkgCustom mirror of the package files' body (F2). The pre-F3 flat bodyW/bodyL pair is still accepted on read and migrates on write; it is not part of the written grammar.",
+          "properties": {
+            "l": {
+              "exclusiveMinimum": 0,
+              "type": "number"
+            },
+            "w": {
+              "exclusiveMinimum": 0,
+              "type": "number"
+            }
+          },
+          "required": [
+            "w",
+            "l"
+          ],
+          "type": "object"
         },
         "ep": {
           "type": "boolean",
@@ -588,32 +599,46 @@
           "exclusiveMinimum": 0,
           "type": "number"
         },
-        "tabW": {
-          "exclusiveMinimum": 0,
-          "type": "number"
-        },
-        "tabL": {
-          "exclusiveMinimum": 0,
-          "type": "number"
-        },
-        "tabHole": {
-          "exclusiveMinimum": 0,
-          "type": "number"
-        },
-        "tabHoleQ": {
-          "exclusiveMinimum": 0,
-          "type": "number"
-        },
-        "tabSide": {
-          "enum": [
-            "left",
-            "right",
-            "top",
-            "bottom"
-          ]
-        },
-        "tabPlastic": {
-          "type": "boolean"
+        "tab": {
+          "additionalProperties": false,
+          "description": "Tab geometry of a TO Custom as one object (F3, 2026-12-27): the pkgCustom mirror of the package files' tab object (F1) -- w/l in mm, optional hole / holeQ, side in ABCD (A left, B bottom, C right, D top; the default C is omitted when w and l are present), optional pin (the numbered pin the tab is; data-only), plastic present only when true. The pre-F3 flat tabW/tabL/tabHole/tabHoleQ/tabSide/tabPlastic fields are still accepted on read and migrate on write; they are not part of the written grammar.",
+          "properties": {
+            "hole": {
+              "exclusiveMinimum": 0,
+              "type": "number"
+            },
+            "holeQ": {
+              "exclusiveMinimum": 0,
+              "type": "number"
+            },
+            "l": {
+              "exclusiveMinimum": 0,
+              "type": "number"
+            },
+            "pin": {
+              "minimum": 1,
+              "type": "integer"
+            },
+            "plastic": {
+              "const": true
+            },
+            "side": {
+              "enum": [
+                "A",
+                "B",
+                "C",
+                "D"
+              ]
+            },
+            "w": {
+              "exclusiveMinimum": 0,
+              "type": "number"
+            }
+          },
+          "required": [
+            "w"
+          ],
+          "type": "object"
         },
         "type": {
           "enum": [
@@ -688,8 +713,7 @@
       },
       "required": [
         "pins",
-        "bodyW",
-        "bodyL",
+        "body",
         "span",
         "pitch",
         "lead"

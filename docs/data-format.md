@@ -119,7 +119,7 @@ permanently.
   "meta": { "license": "CC0-1.0", "family": "esp8266",
             "layer": "Community", "vendor": "espressif" },
   "part": "ESP-01", "subtitle": "ESP8266 Wi-Fi Module", "pkg": "Custom",
-  "pkgCustom": { "pins": 8, "bodyW": 5.08, "bodyL": 10.16, "span": 5.08,
+  "pkgCustom": { "pins": 8, "body": { "w": 5.08, "l": 10.16 }, "span": 5.08,
                  "pitch": 2.54, "lead": 0.64, "type": "HDR",
                  "header": { "rows": 2, "positions": 4, "pitch": 2.54,
                              "numbering": "sequential" } },
@@ -180,8 +180,11 @@ silently change what a file means).
 - `pkg`: a catalogue package id (`SOP-8`, `DIP-14`, …) or
   `"Custom"`.
 - `pkgCustom`: an object only when `pkg` is `"Custom"`, else
-  absent (sparse form of `null`). Fields: `pins`, `bodyW`, `bodyL`,
-  `span`, `pitch`, `lead` (mm), `type`, and per type:
+  absent (sparse form of `null`). Fields: `pins`, `body`
+  (`{"w", "l"}` in mm — w is the width, the first body number;
+  F3, 2026-12-27), `span`, `pitch`, `lead` (mm), `type`, and per
+  type. The pre-F3 flat `bodyW`/`bodyL` pair stays accepted on
+  read and migrates to `body` on the next write.
   - Custom types: SOIC/DIP/QFN/SOT/QFP/QSOP/TO/PLCC/HDR/IMG.
   - `type` defaults to `"SOIC"` and is omitted when SOIC.
   - HDR (pin header/socket): `pkgCustom.header` = `{rows (1/2),
@@ -193,19 +196,25 @@ silently change what a file means).
     `pitch` select the derivation and are always written. Pin 1
     marker is always shown (`pin1` omitted when true). Female =
     Pin Socket, slot = opening only; 3+ rows not supported.
-  - IMG (image area): `bodyW`/`bodyL`/`pitch` are the board's real
-    dimensions in mm; the chart scales them by ONE factor k (pt
-    per mm) = pair pitch ÷ pitch, so the pitch defines the pin row
-    height and the body area is `bodyL` × k pt tall × `bodyW` × k
-    pt wide with the same k as the rows — `lead`/`span` are ignored
+  - IMG (image area): `body`'s `w`/`l` and `pitch` are the board's
+    real dimensions in mm; the chart scales them by ONE factor k
+    (pt per mm) = pair pitch ÷ pitch, so the pitch defines the pin
+    row height and the body area is `body.l` × k pt tall ×
+    `body.w` × k pt wide with the same k as the rows — `lead`/`span` are ignored
     and no leads are drawn anywhere; only `pitch` derives via Auto;
     the body is transparent by default — an IMG part whose input
     never picked a package colour canonicalizes to
     `pkgColor: "none"`, an explicit colour is respected.
-  - TO: a custom may carry the catalogue's tab fields (`tabW` /
-    `tabL` / `tabHole` / `tabHoleQ` / `tabSide` / `tabPlastic`) —
-    the tab is drawing geometry, never a pin. `tabSide` defaults
-    to `"right"` when tab geometry is present and is then omitted.
+  - TO: a custom may carry a `tab` object — the same object as
+    the package files' (F1/F3, 2026-12-27): `{"w", "l", "hole",
+    "holeQ", "side", "pin", "plastic"}` with `side` in ABCD —
+    the tab is drawing geometry, never a pin. `side` defaults to
+    `"C"` (right) when tab geometry is present and is then
+    omitted; `plastic` is present only when true; `pin` names the
+    numbered pin the tab is (data-only). The pre-F3 flat fields
+    (`tabW` / `tabL` / `tabHole` / `tabHoleQ` / `tabSide` /
+    `tabPlastic`, word side) stay accepted on read and migrate
+    on the next write.
   - Side assignment: there is ONE side model for every package
     (2026-12-24): a four-side pin assignment. Board-style custom
     parts set `pkgCustom.sidePins4` = `{top, left, right, bottom}`
