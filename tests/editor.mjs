@@ -443,51 +443,51 @@ await test("bundle: final func popup — plain dropdown, live demo, even highlig
     "set popup shares the language: plain input class + primary Done");
 });
 
-await test("bundle: gap is a type in the block popup (row 2, inserts on click)", () => {
+await test("bundle: B31 — the block popup has NO Offset type (pins only; row 2 inserts on click)", () => {
   const js = editorSource();
   const css = fs.readFileSync(new URL("../css/style.css", import.meta.url), "utf8");
   // two type rows (prototype block-popup-2row v3): row 1 content
-  // types, row 2 no-content types with Offset last; the hidden-gem
-  // Tab cycle follows the rows and only ever selects
+  // types, row 2 no-content types; the hidden-gem Tab cycle
+  // follows the rows and only ever selects. B31 (Mingjie
+  // 2026-12-26): the Offset type is REMOVED from the popup —
+  // it duplicated the header-button / in-place model.
   assert(js.includes('const ROW1 = ["badge", "function", "comment", "newline"]') &&
-    js.includes('const ROW2 = ["badgeSpacer", "spacer", "offset"]'),
-    "type rows: row 1 badge/function/comment/newline, row 2 badgeSpacer/spacer/offset");
+    js.includes('const ROW2 = ["badgeSpacer", "spacer"]'),
+    "type rows: row 1 badge/function/comment/newline, row 2 badgeSpacer/spacer — no offset");
   assert(js.includes('"badge", "function", "comment", "newline", "badgeSpacer", "spacer"') &&
-    js.includes('if (nextPin) order.push("offset")'),
-    "Tab cycle follows the rows (offset last, only when a following pin exists)");
+    !js.includes('order.push("offset")'),
+    "Tab cycle follows the rows and never lands on an offset type");
   assert(css.includes(".popTypeRow{display:grid") &&
     css.includes("grid-template-columns:34px 88px 88px 30px"),
     "both rows share one column grid (sample + 4px highlight each side)");
   // row 2 click inserts at once and closes; row 1 selects for Done
   assert(js.includes("if (ROW2.includes(t)) { commit(false); return; }"),
     "row 2 click commits immediately (insert + close)");
-  // offset target = following pin in the side group (existing model)
-  assert(js.includes("grp.pins[grp.pins.indexOf(pin) + 1]"),
-    "offset lands on the following pin in its group");
-  // RE-PINNED (Function 7 P7): the popup offset writes the
-  // following pin's leading SEQUENCE OFFSET on a Custom part
-  // (writeSeqSpace); catalogue parts take no offset (Q9). Outside
-  // click still never commits an offset.
-  assert(js.includes('if (type === "offset") {') &&
-    js.includes("writeSeqSpace(nextPin.n, offsetF.readMm())") &&
-    js.includes('if (type === "offset") return false'),
-    "commit writes the following pin's leading sequence offset; outside click never commits an offset");
-  // settings row reuses the offset row's controls; sample is the
-  // dashed ↕ block at full function-block size (no row miniature)
-  assert(js.includes("popOffsetRow") && js.includes('offset:["↕","tOffset"]') &&
-    !js.includes("gapMini"),
-    "popup offset settings row + dashed ↕ offset sample, miniature gone");
-  assert(css.includes(".popSample.tOffset{width:80px;height:22px") &&
-    css.includes(".offsetSeg{flex:1 1 auto;min-width:0}"),
-    "offset sample 80x22 dashed block; popup + list share the one single-field offset cluster (B8 supersedes the rows+mm cluster)");
+  // the popup's whole offset path is gone: no type sample, no
+  // settings row, no following-pin target, no sequence write,
+  // no outside-commit special case — and the helpers that only
+  // served it (leadingSeqEl / writeSeqSpace) are deleted too
+  assert(!js.includes("popOffsetRow") && !js.includes('"tOffset"') &&
+    !js.includes("popTypeOff") && !js.includes('type === "offset"') &&
+    !js.includes("nextPin") && !js.includes("const writeSeqSpace") &&
+    !js.includes("const leadingSeqEl") && !js.includes("gapMini"),
+    "popup offset type, settings row, target and write path all deleted");
+  assert(!css.includes(".popSample.tOffset") && !css.includes(".popOffsetRow") &&
+    !css.includes(".popTypeOff") && css.includes(".offsetSeg{flex:1 1 auto;min-width:0}"),
+    "popup offset CSS deleted; the in-place card's single-field cluster (B8) stays");
+  // offsets still enter and edit where B9/B10 put them: the
+  // side header's Offset button, Shift+Enter, the in-place card
+  assert(js.includes("addOffsetToSide(item.key)") &&
+    js.includes("addOffsetBelow(pin.n)") &&
+    js.includes("const insertSeqOffset = (side, atPin = null) => {"),
+    "offset insertion lives in the header button + Shift+Enter; editing in place");
   // one entry point: the hover Offset action is gone from source + CSS
   assert(!js.includes("gapHover") && !css.includes(".gapHover"),
     "hover Offset action removed from app.js and style.css");
-  // popup width lives in ONE rule (the base shell), fitted to the
-  // 7-type row (measured in Playwright)
+  // popup width lives in ONE rule (the base shell)
   assert(css.includes("z-index:50;width:330px") &&
     !css.includes(".blockPopup{width:430px") && !css.includes(".blockPopup{width:320px"),
-    "block popup width fits all 7 types, single width rule in the base shell");
+    "block popup width, single width rule in the base shell");
 });
 
 await test("bundle: unified popups — one shell, labels everywhere, one selection", () => {
@@ -1336,7 +1336,7 @@ await test("bundle: one number-field helper for every numeric input", () => {
   assert(!app.includes("clampOffsetMM(parseFloat("), "no raw parseFloat offset parse remains");
 });
 
-await test("bundle: offset field built once — one shared single-mm builder for both sites (B8)", () => {
+await test("bundle: offset field built once — the single-mm builder, one site since B31 (B8)", () => {
   const app = editorSource();
   // One builder, defined once (B8: buildOffsetField replaces
   // the rows+mm buildOffsetFields); the per-site factories are
@@ -1348,21 +1348,20 @@ await test("bundle: offset field built once — one shared single-mm builder for
     "B8: the rows+mm decomposition and its builder are deleted");
   assert(!app.includes("mkGapNum") && !app.includes("const mkNum"),
     "the per-site gap field factories (mkGapNum / mkNum) are gone");
-  // Two sites call the shared builder — the block popup's
-  // Offset row and the sequence offset card (seqOffsetRowEl).
-  assert.equal(app.split("const offsetF = buildOffsetField({").length - 1, 2,
-    "both sites call the shared builder (popup, sequence offset card)");
-  // The popup calls it in manual mode and commits through the
-  // builder's clamped read-back, writing pitch + space via
-  // writeSeqSpace's single-value form.
-  assert(app.includes('events: "none",') &&
-    app.includes("writeSeqSpace(nextPin.n, offsetF.readMm())"),
-    "popup: events none + readMm commit");
+  // ONE site calls the builder since B31 — the sequence offset
+  // card (seqOffsetRowEl). The block popup's Offset row, the
+  // builder's second site, is removed with the popup's Offset
+  // type: no manual-mode call, no popup append of its parts.
+  assert.equal(app.split("const offsetF = buildOffsetField({").length - 1, 1,
+    "one site calls the builder (the sequence offset card)");
+  assert(!app.includes('events: "none",') &&
+    !app.includes("offsetRow.append(...offsetF.parts);") &&
+    !app.includes("const writeSeqSpace"),
+    "the popup's manual-mode builder call and its append are gone (B31)");
   assert.equal(app.split("row.append(numCol, offsetF.seg);").length - 1, 1,
     "the sequence offset card places the number column + cluster");
   assert.equal(app.split('numCol.className = "offsetNumCol";').length - 1, 1,
     "the sequence offset card builds the pin-number label column");
-  assert(app.includes("offsetRow.append(...offsetF.parts);"), "popup appends the builder's parts");
   // Clamping lives only in the builder: clampOffsetMM on the
   // set and read paths; the half-pitch warning is gone with the
   // rows it advised converting to.
@@ -3962,7 +3961,7 @@ await test("B16: switching to Custom seeds from the package in use — sequences
     "the derived assignment matches the seeded sequences");
 });
 
-await test("B17+B8: offset fidelity — the popup prefill never rewrites, and the single mm field stores the typed value as-is", () => {
+await test("B17+B8+B31: offset fidelity — the single mm field stores the typed value as-is; the popup no longer touches offsets", () => {
   // B17 investigation numbers (records/INVESTIGATION.md):
   // storage and solver were always faithful (770 stored
   // offsets, recompose loss 0), but two commit paths rewrote
@@ -3972,15 +3971,18 @@ await test("B17+B8: offset fidelity — the popup prefill never rewrites, and th
   // unsigned rows clamp rewrote a negative trailing offset to
   // its mm remainder (-20.08 -> +0.24). B17 fixed both inside
   // the rows+mm editor; B8 then DELETED the decomposition, so
-  // fidelity is now structural: one signed mm field, prefilled
+  // fidelity became structural: one signed mm field, prefilled
   // with the actual space, committing exactly the typed value.
+  // B31 closes the popup half of the story for good: the block
+  // popup's Offset type is REMOVED, so no popup prefill or
+  // popup commit can ever rewrite an offset again — the only
+  // offset editor left is the in-place card.
   const pinsSrc = fs.readFileSync(new URL("../js/editor/pins.js", import.meta.url), "utf8");
-  assert(pinsSrc.includes("const offsetInit = Math.abs(spaceMm) > 0.004 ? spaceMm : 0;"),
-    "the popup prefills the pin's actual space in mm, zero when it has none");
+  assert(!pinsSrc.includes("const offsetInit") && !pinsSrc.includes("spaceMm") &&
+    !pinsSrc.includes("const writeSeqSpace") && !pinsSrc.includes("const leadingSeqEl"),
+    "B31: the popup's offset prefill and its sequence write path are deleted");
   assert(!pinsSrc.includes("{ rows: 1, mm: 0 }") && !pinsSrc.includes("decomposeOffset"),
     "the one-row prefill default and the decomposition are gone");
-  assert(pinsSrc.includes("const writeSeqSpace = (n, spaceMm) => {"),
-    "the popup writes one space value (pitch + space)");
   assert(pinsSrc.includes("const v = total;"),
     "the card commit stores the typed value as-is (no round2 recomposition)");
   // The census result the decomposition era established, kept

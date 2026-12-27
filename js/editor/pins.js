@@ -17,28 +17,25 @@ function openBlockPopup(pin, ri, ci, block, anchor, startType, initLabel) {
   let type = startType || (block?.badge ? "badge" : block?.comment ? "comment" : block?.badgeSpacer ? "badgeSpacer" : block?.spacer ? "spacer" : "function");
   let cat = block?.cat || (state.sets.some(s => s.name === lastUsedSet) ? lastUsedSet : state.sets[selectedSet]?.name) || "Default";
   let dashed = block?.kind === "r";
-  // Offset type target: an offset lands on the pin that FOLLOWS this pin in
-  // its side group (the existing gap data model — the gap row renders
-  // directly above its owner pin). No following pin (Pin 0, or the
-  // last pin of a group) -> the Offset type is unavailable in the popup.
-  const grp = pinGroups().find(g => g.pins.includes(pin));
-  const nextPin = grp ? grp.pins[grp.pins.indexOf(pin) + 1] : undefined;
+  // The popup edits PINS only (B31, Mingjie 2026-12-26): there is
+  // no Offset type here — offsets are added from the side header's
+  // Offset button (or Shift+Enter) and edited in place as rows in
+  // the Pins list.
   showPopup(anchor, pop => {
     const types = document.createElement("div"); types.className = "popTypes";
     const SAMPLES = { badge:["IO","tBadge"], badgeSpacer:["","tBadgeSpacer"],
-      function:["FUNC","tFunction"], spacer:["","tSpacer"], comment:["Comment","tComment"], newline:["↵","tNewline"], offset:["↕","tOffset"] };
+      function:["FUNC","tFunction"], spacer:["","tSpacer"], comment:["Comment","tComment"], newline:["↵","tNewline"] };
     const samples = {}; // live demo: samples update from text + set
     const typeBtns = {};
     // Two type rows on one shared column grid (prototype
     // block-popup-2row v3): row 1 = content types (Badge, Function,
     // Comment, Newline) — click selects, edit below, then Done.
-    // Row 2 = no-content types (Badge Spacer, Function Spacer,
-    // Offset) — there is nothing to edit, so a click INSERTS the item
-    // at once and closes the popup. One Add entry point for every
-    // row item, offsets included (consistency over brevity). The Offset
-    // sample is the dashed ↕ block at full function-block size.
+    // Row 2 = no-content types (Badge Spacer, Function Spacer) —
+    // there is nothing to edit, so a click INSERTS the item at
+    // once and closes the popup. (B31: the Offset type that used
+    // to sit in row 2 is REMOVED — the popup edits pins only.)
     const ROW1 = ["badge", "function", "comment", "newline"];
-    const ROW2 = ["badgeSpacer", "spacer", "offset"];
+    const ROW2 = ["badgeSpacer", "spacer"];
     const mkTypeBtn = t => {
       // Even highlight: the sample sits in a box with a uniform 4px
       // pad on every side; the selected type's box turns card-white
@@ -53,16 +50,8 @@ function openBlockPopup(pin, ri, ci, block, anchor, startType, initLabel) {
       samples[t] = sample; typeBtns[t] = b;
       b.dataset.tip = t === "badgeSpacer" ? "Badge Spacer" : t[0].toUpperCase() + t.slice(1);
       b.setAttribute("aria-label", b.dataset.tip);
-      if (t === "offset" && !nextPin) {
-        b.disabled = true; b.classList.add("popTypeOff");
-        b.dataset.tip = "Offset — no pin below in this side";
-        b.setAttribute("aria-label", b.dataset.tip);
-      }
       b.addEventListener("click", () => { type = t; paint();
-        // Row 2 inserts immediately (commit closes the popup); the
-        // gap commits its prefilled values (the following pin's
-        // current total, or 1 row + 0 pt) and is then edited in the
-        // Pins-list gap row, like a Shift+Enter gap.
+        // Row 2 inserts immediately (commit closes the popup).
         if (ROW2.includes(t)) { commit(false); return; }
         input.focus(); });
       return b;
@@ -127,38 +116,6 @@ function openBlockPopup(pin, ri, ci, block, anchor, startType, initLabel) {
       dashed = !dashed;
       styleSw.setAttribute("aria-checked", String(dashed)); paint(); });
     styleRow.append(styleLbl, styleSw);
-    // Offset settings row: the SAME single-mm control as the
-    // offset cards in the Pins list (Offset label + one signed
-    // mm field, B8), prefilled from the following pin's current
-    // block SPACE — its leading offset element minus one pitch
-    // (P7: the popup's Offset type edits that sequence element;
-    // the per-pin gap carriers are deleted).
-    const offsetRow = document.createElement("div"); offsetRow.className = "popOffsetRow";
-    const lead = nextPin ? leadingSeqEl(nextPin.n) : null;
-    const spaceMm = lead?.offset != null
-      ? lead.offset - (pitchMmOf(pkgOf(state)) || 2.54) : 0;
-    // Prefill = the pin's ACTUAL current space in mm, zero when
-    // it has none (B17: the old one-row default made a commit
-    // with no field edit rewrite any lead offset up to a full
-    // pitch — a stored 1.27 mm lead became 5.08 — because
-    // writeSeqSpace writes pitch + space. Zero space is the
-    // omission rule: no element, no change.)
-    const offsetInit = Math.abs(spaceMm) > 0.004 ? spaceMm : 0;
-    // Shared offset-field builder, manual mode: the popup's own
-    // commit reads the field back through the builder's clamped
-    // readMm() (the helper's commit parse), so no per-field
-    // parsing or clamping lives here.
-    const offsetF = buildOffsetField({
-      mm: offsetInit,
-      mmLabel: "Offset mm", events: "none",
-      onKeydown: e => {
-        if (e.key === "Enter") { e.preventDefault(); e.stopPropagation(); commit(false); }
-        else if (e.key === "Tab") { e.preventDefault(); e.stopPropagation();
-          cycleType(e.shiftKey ? -1 : 1); }
-        else if (e.key === "Escape") { e.stopPropagation(); closePopup(); }
-      } });
-    const offsetMmInp = offsetF.mmInp;
-    offsetRow.append(...offsetF.parts);
     const paint = () => {
       pop.querySelectorAll(".popType").forEach(el =>
         el.classList.toggle("on", el.dataset.type === type));
@@ -177,10 +134,9 @@ function openBlockPopup(pin, ri, ci, block, anchor, startType, initLabel) {
       samples.badge.style.background = s.bg;
       samples.badge.style.color = s.fg;
       samples.comment.textContent = txt || "Comment";
-      setField.style.display = (type === "comment" || type === "spacer" || type === "badgeSpacer" || type === "newline" || type === "offset") ? "none" : "";
+      setField.style.display = (type === "comment" || type === "spacer" || type === "badgeSpacer" || type === "newline") ? "none" : "";
       styleRow.style.display = type === "function" ? "" : "none";
-      editRow.style.display = (type === "spacer" || type === "badgeSpacer" || type === "newline" || type === "offset") ? "none" : "";
-      offsetRow.style.display = type === "offset" ? "" : "none";
+      editRow.style.display = (type === "spacer" || type === "badgeSpacer" || type === "newline") ? "none" : "";
       input.placeholder = type === "badge" ? "IO, A, 5V, P, G…"
         : type === "comment" ? "2.7-5.5V" : "label, e.g. T2CH3_";
       input.className = "plainInput";
@@ -189,22 +145,6 @@ function openBlockPopup(pin, ri, ci, block, anchor, startType, initLabel) {
     const foot = document.createElement("div"); foot.className = "popFoot";
     const commit = next => {
       const label = input.value.trim();
-      if (type === "offset") {
-        // Insert (or update) the offset on the FOLLOWING pin:
-        // the offset element before it in its side's sequence
-        // (P7). Converting an existing block removes the block —
-        // an offset is a row, not a block. Zero space removes
-        // the element (the omission rule). Catalogue parts take
-        // no offset from the popup at all (Q9: their offsets are
-        // the package definition).
-        if (isCataloguePart()) { closePopup(); return; }
-        if (nextPin) {
-          writeSeqSpace(nextPin.n, offsetF.readMm());
-          if (block) pin.rows[ri].splice(ci, 1);
-          caret = { pin: nextPin.n, ri: 0, ci: 0, side: "func" };
-        }
-        buildPins(); render(); closePopup(); return;
-      }
       if (type === "newline") { const row = pin.rows[ri]; pin.rows.splice(ri + 1, 0, row.splice(ci)); caret = { pin: pin.n, ri: ri + 1, ci: 0, side: "func" }; buildPins(); render(); closePopup(); return; }
       if (!label && type !== "spacer" && type !== "badgeSpacer") { closePopup(); return; }
       const b = type === "badgeSpacer" ? { badgeSpacer: true }
@@ -243,7 +183,6 @@ function openBlockPopup(pin, ri, ci, block, anchor, startType, initLabel) {
       else closePopup();
     };
     pop._outsideCommit = () => {
-      if (type === "offset") return false; // an offset commits via Done only
       if (!input.value.trim()) return false; // nothing typed: plain close
       commit(false); return true;
     };
@@ -283,12 +222,10 @@ function openBlockPopup(pin, ri, ci, block, anchor, startType, initLabel) {
       // (row 1: focus the fields; row 2: the focused button's
       // native click inserts, exactly like a mouse click).
       const order = ["badge", "function", "comment", "newline", "badgeSpacer", "spacer"];
-      if (nextPin) order.push("offset"); // unavailable offset is skipped, never landed on
       const i = order.indexOf(type);
       type = order[(i + dir + order.length) % order.length];
       paint();
-      if (type === "offset") offsetMmInp.focus();
-      else if (editRow.style.display === "none") typeBtns[type].focus();
+      if (editRow.style.display === "none") typeBtns[type].focus();
       else input.focus();
     };
     const cycleSet = dir => {
@@ -321,7 +258,7 @@ function openBlockPopup(pin, ri, ci, block, anchor, startType, initLabel) {
     const typeField = document.createElement("div"); typeField.className = "popField";
     const typeLbl = document.createElement("label"); typeLbl.textContent = "Type";
     typeField.append(typeLbl, types);
-    pop.append(typeField, editRow, offsetRow, foot);
+    pop.append(typeField, editRow, foot);
     paint();
   });
 }
@@ -649,52 +586,10 @@ const assignmentEditable = () => {
 // offsets are appended at the END of a side's list, and drag
 // commits write the sequence itself.
 const seqDefOf = () => pkgOf(state)?.sidesABCD || null;
-// The offset element before a pin in the governing sequence
-// (P7: the block popup's Offset type reads/writes THIS element —
-// the per-pin gap carriers it used to write are deleted).
-// Returns { side, seq, pinIdx, offIdx, offset } or null; offIdx
-// is -1 and offset null when the pin's leading offset is the
-// omitted-at-pitch one (no element).
-const leadingSeqEl = n => {
-  const defs = seqDefOf();
-  if (!defs) return null;
-  for (const side of ["A", "B", "C", "D"]) {
-    const seq = defs[side];
-    if (!Array.isArray(seq)) continue;
-    for (let i = 0; i < seq.length; i++) {
-      const el = seq[i];
-      if ((typeof el === "number" ? el : el?.pin) !== n) continue;
-      const prev = i > 0 ? seq[i - 1] : null;
-      const has = prev && typeof prev === "object" && "offset" in prev;
-      return { side, seq, pinIdx: i,
-        offIdx: has ? i - 1 : -1, offset: has ? prev.offset : null };
-    }
-  }
-  return null;
-};
-// Write a block SPACE (one signed mm value, the popup's Offset
-// semantics, B8) as the offset element before a Custom pin: the
-// element's centre offset becomes pitch + space; a zero space
-// removes the element (the omission rule makes it exactly one
-// pitch). The stored value is the typed value composed with
-// the pitch — no rounding (B8: a commit writes only what the
-// user typed; the 2dp re-rounding of the old rows+mm pair is
-// gone with the decomposition).
-const writeSeqSpace = (n, spaceMm) => {
-  if (!state.pkgCustom) return;
-  if (!state.pkgCustom.sides) materialiseSides();
-  const lead = leadingSeqEl(n);
-  if (!lead) return;
-  const pitch = pitchMmOf(pkgOf(state)) || 2.54;
-  const target = pitch + spaceMm;
-  const seq = state.pkgCustom.sides[lead.side];
-  if (lead.offIdx >= 0) {
-    if (spaceMm === 0) seq.splice(lead.offIdx, 1);
-    else seq[lead.offIdx] = { offset: target };
-  } else if (target > pitch + 0.005) {
-    seq.splice(lead.pinIdx, 0, { offset: target });
-  }
-};
+// (B31: leadingSeqEl / writeSeqSpace are DELETED with the block
+// popup's Offset type — they existed only to read/write the
+// following pin's leading offset element from that popup. In-
+// place offset cards write their own element via writeSeqOffset.)
 const isCataloguePart = () => state.pkg !== "Custom";
 const seqCustom = () => !isCataloguePart() && !!state.pkgCustom?.sides;
 const sidesReadonly = () => isCataloguePart() && !!seqDefOf() && !pinSortSorted();
@@ -866,22 +761,21 @@ const fmtOffsetVal = v => { const x = Math.round((v || 0) * 1000) / 1000;
 const clampOffsetMM = v => {
   const lim = 99.5 * (pitchMmOf(pkgOf(state)) || 2.54);
   return Math.max(-lim, Math.min(lim, +v || 0)); };
-/* One shared offset-field builder (B8, 2026-12-26 — replaces
-   the 2026-12-23 rows+mm builder): an offset is edited as ONE
-   signed mm field, the unit it is stored in, at both sites —
-   the block popup's Offset row and the Pins-list offset card.
-   It builds on bindNumField: change-mode sites commit through
-   the helper's commit parse, the popup uses events: "none" and
-   reads back through readMm(). The only clamp is
+/* The offset-field builder (B8, 2026-12-26 — replaces the
+   2026-12-23 rows+mm builder): an offset is edited as ONE
+   signed mm field, the unit it is stored in, at the Pins-list
+   offset card — its only site since B31 removed the block
+   popup's Offset row. It builds on bindNumField: the card
+   commits through the helper's commit parse. The only clamp is
    clampOffsetMM (the ±99.5-pitch bound, see its note),
-   applied in the set/read paths here so every site behaves
-   identically; a commit writes exactly the typed value (no
-   recomposition, no rounding — B17's fidelity requirement).
+   applied in the set/read paths here; a commit writes exactly
+   the typed value (no recomposition, no rounding — B17's
+   fidelity requirement).
    The field is a STANDARD unit-wrapped numCtl (unit "mm")
    inside a .segCtl.offsetSeg cluster, so its steppers overlay
    the unit cell exactly as in every other control. Returns the
    label, the cluster (parts = [label, cluster]), the input and
-   the clamped read-back for manual-commit callers. */
+   the clamped read-back. */
 function buildOffsetField({ mm = 0, mmLabel, labelTip,
     events = "change", onMm, onKeydown } = {}) {
   const lbl = document.createElement("span"); lbl.className = "offsetLbl";
@@ -1398,7 +1292,7 @@ export function buildPins() {
     // side-header Offset button's glyph + the word) and its
     // box SPANS the number cell and the badge cell beside it
     // (both empty on offset rows) — see .offsetNumCol in
-    // style.css. The popup keeps the plain "Offset" label.
+    // style.css.
     offsetF.label.textContent = "↕ Offset";
     numCol.appendChild(offsetF.label);
     row.append(numCol, offsetF.seg);
@@ -1837,9 +1731,9 @@ export function buildPins() {
       tools.appendChild(rm);
       card.appendChild(tools);
     }
-    // No hover "Offset" action here: offsets are inserted from the row's
-    // Add (+) block popup, Offset type — one entry point for every row
-    // item (2026-12-22, merged for consistency).
+    // No hover "Offset" action here, and none in the block popup
+    // either (B31): offsets are inserted from the side header's
+    // Offset button or Shift+Enter, and edited in place.
 
     pin.rows.forEach((row, ri) => {
       const rowEl = document.createElement("div");

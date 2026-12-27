@@ -1424,18 +1424,9 @@ html[data-theme="dark"] #tip{background:#0d1117;border:1px solid #30363d}
   background:repeating-linear-gradient(45deg,transparent,transparent 5px,rgba(120,135,150,.10) 5px,rgba(120,135,150,.10) 10px)}
 .popSample.tComment{width:80px;height:22px;background:#f6f8fa;border:1.5px solid #b9c2cc;
   color:#39434e;font-size:11px;font-weight:400}
-/* Gap type sample: a dashed block the size of a function block,
-   with ↕ (prototype block-popup-2row v3 — supersedes the 52px
-   gap-row miniature). */
-.popSample.tOffset{width:80px;height:22px;border-radius:5px;background:#fbfcfd;
-  border:1.5px dashed #9aa6b2;color:#5b6774;font-size:12px;letter-spacing:2px}
-/* Unavailable type (Gap with no pin below in the side): greyed, inert */
-.blockPopup .popType.popTypeOff{opacity:.35;cursor:default}
-/* Gap settings inside the block popup: the same combined
-   control as the Pins-list gap row (label + [rows + mm]
-   cluster), at the standard 32px .segCtl height. */
-.popOffsetRow{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--muted)}
-.popOffsetRow .offsetLbl{font-weight:600;color:var(--ink)}
+/* (B31: the popup's Offset type sample, its unavailable-type
+   grey and the popup offset settings row are deleted with the
+   type itself — the popup edits pins only.) */
 .popField{display:flex;flex-direction:column;gap:4px}
 .popField.grow{flex:1;min-width:0}
 .popField>label{font-size:10px;letter-spacing:.05em;text-transform:uppercase;

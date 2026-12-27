@@ -45,9 +45,10 @@ export const DD_SVG = `<svg class="ddSvg" viewBox="0 0 24 24" width="14" height=
      parse (readNumField: strict parse, else the trailing-dot
      float, else 0 — the old change-time +v || 0 / parseFloat
      semantics, kept for those commit-only fields).
-   - events: "none" (the block popup's gap fields, read back by
-     the popup's own commit): no listeners; the returned read()
-     gives the same commit parse.
+   - events: "none": no listeners; the returned read() gives
+     the same commit parse, for a caller that commits manually
+     (no current caller — the block popup's gap fields, its last
+     user, were removed with the popup's Offset type, B31).
    get() supplies the model value: stepFieldBy steps FROM it when
    the field text is intermediate (stepNumText's fallback), so a
    stepper click mid-type can no longer restart from 0.
