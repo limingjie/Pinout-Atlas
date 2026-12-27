@@ -781,6 +781,12 @@ body.blockDragging #tip{display:none!important}
 .layoutChart button.tog{position:absolute;top:50%;right:8px;transform:translateY(-50%);
   width:28px!important;height:16px!important;border:none;background:transparent;
   cursor:pointer;padding:0;display:flex;align-items:center;justify-content:center;z-index:3}
+/* Measurements toggle beside the Layout section title
+   (Mingjie 2026-12-27): it belongs to the section header,
+   not the pinout lane — the header row carries the section
+   title's margins and the h3 inside it is marginless. */
+.layoutHead{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:12px 0 6px}
+.layoutHead h3{margin:0}
 .pkgSec button.tog{top:auto;bottom:7px;right:auto;left:50%;transform:translateX(-50%)}
 /* One on/off control (2026-12-23, morning suggestion 6): every
    on/off in the editor is a button.tog switch (role="switch",

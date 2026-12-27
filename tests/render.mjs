@@ -45,6 +45,17 @@ await test("Measurements overlay: opt-in only, strip-exact, off byte-identical (
     assert(!off.includes("data-measurements"), name + ": default render carries no overlay");
     assert(on.includes('data-measurements="1"'), name + ": overlay drawn when asked");
     assert(on.includes('stroke-dasharray="10 6"'), name + ": overlay borders dashed");
+    if (name === "74HC00") {
+      // Round 2: the header's three margins are distinct
+      // overlay items carrying the spacing values (top 50,
+      // subtitleGap 20, titleGap 50 by default), and the brand
+      // carries its measured WxH note.
+      const g = on.match(/<g data-measurements="1">([\s\S]*?)<\/g>/)[1];
+      const texts = [...g.matchAll(/<text[^>]*>([^<]*)<\/text>/g)].map(m => m[1]);
+      assert(texts.filter(t => t === "50.0").length >= 2, "margin bands: above (50) and below (50) labelled");
+      assert(texts.includes("20.0"), "margin band: between title and subtitle (20) labelled");
+      assert(texts.some(t => /^\d+x\d+$/.test(t)), "brand measured WxH note present");
+    }
     const stripped = on.replace(/\n<g data-measurements="1">.*<\/g>/, "");
     assert.equal(stripped, off, name + ": stripping the overlay restores the default render exactly");
   }

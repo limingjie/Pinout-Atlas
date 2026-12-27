@@ -3022,7 +3022,7 @@ export function renderSVG(state, opts = {}) {
     // against the body axis where they differ. Chart units,
     // one decimal, the chart's MONO face.
     const ACC = "#c62828";
-    const items = [], notes = [];
+    const items = [], notes = [], extras = [];
     const add = (x, y, w, h) => { if (w > 0 && h > 0) items.push({ x, y, w, h }); };
     if (quadDiamond) {
       const cs = diaCorners(W / 2, (pkgTop + pkgBot) / 2);
@@ -3055,9 +3055,40 @@ export function renderSVG(state, opts = {}) {
         : areaL + (areaW - blockW) / 2;
       add(bL, legendSpecY, blockW, legendSpecH);
     }
-    add(brandLeftTitle ? (cropFlush ? cropLeft + sideMargin : contentX)
-        : titleCx - titleWF / 2,
-      titleY - titleFs, titleWF, titleFs + subtitleExtra);
+    const titleItemX = brandLeftTitle ? (cropFlush ? cropLeft + sideMargin : contentX)
+      : titleCx - titleWF / 2;
+    add(titleItemX, titleY - titleCapH, titleWF, titleCapH + titleDesc);
+    if (subtitle) {
+      const subW = subtitle.length * subtitleFs * subAdv;
+      add(brandLeftTitle ? (cropFlush ? cropLeft + sideMargin : contentX)
+          : titleCx - subW / 2,
+        titleY + subtitleExtra - subCapH, subW, subCapH + subDesc);
+    }
+    // The header's THREE margins as distinct measured items
+    // (round 2): above the title (frame top -> title cap
+    // top), between title and subtitle (title descender line
+    // -> subtitle cap top), below the header (header ink
+    // bottom -> pinout top). Their heights ARE the spacing
+    // values by construction; each band carries its value.
+    const marginBand = (y, h, v) => {
+      if (h <= 0) return;
+      extras.push({ x: titleItemX, y, w: titleWF, h });
+      notes.push({ x: titleItemX - 10, y: y + h / 2 + 10, t: v.toFixed(1), anchor: "end" });
+    };
+    marginBand(0, SP.top, SP.top);
+    if (subtitle) marginBand(titleY + titleDesc, SP.subtitleGap, SP.subtitleGap);
+    marginBand(SP.top + headerH, SP.titleGap, SP.titleGap);
+    // The brand (wordmark) as its own measured item, with its
+    // cap-rule dimensions: height (cap + desc at brandFs)
+    // against the title's height, width against the space
+    // beside the title (both caps are solveBrandPlacement's).
+    {
+      const bBase = titleY - (titleFs - brandFs) * 0.716;
+      const bW2 = brandWidth(brandFs), bH2 = (0.716 + 0.212) * brandFs;
+      add(brandX, bBase - 0.716 * brandFs, bW2, bH2);
+      notes.push({ x: brandX + bW2 / 2, y: bBase + 0.212 * brandFs + 34,
+        t: `${bW2.toFixed(0)}x${bH2.toFixed(0)}` });
+    }
     if (epCalloutGroup) {
       if (quadDiamond) {
         const n = linesOf(epCalloutPin).length, li = leadIdxOf(epCalloutPin);
@@ -3074,18 +3105,19 @@ export function renderSVG(state, opts = {}) {
     const uL = Math.min(...items.map(i => i.x)), uR = Math.max(...items.map(i => i.x + i.w));
     const uT = Math.min(...items.map(i => i.y)), uB = Math.max(...items.map(i => i.y + i.h));
     const gapL = uL - cropLeft, gapR = cropRight - uR, gapT = uT, gapB = H - uB;
-    const txt = (x, y, t, rot) =>
-      `<text x="${x.toFixed(1)}" y="${y.toFixed(1)}" text-anchor="middle" font-family="${MONO}" font-size="30" fill="${ACC}"${rot ? ` transform="rotate(${rot} ${x.toFixed(1)} ${y.toFixed(1)})"` : ""}>${t}</text>`;
+    const txt = (x, y, t, rot, anchor) =>
+      `<text x="${x.toFixed(1)}" y="${y.toFixed(1)}" text-anchor="${anchor || "middle"}" font-family="${MONO}" font-size="30" fill="${ACC}"${rot ? ` transform="rotate(${rot} ${x.toFixed(1)} ${y.toFixed(1)})"` : ""}>${t}</text>`;
     const rect = (x, y, w, h) =>
       `<rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${w.toFixed(1)}" height="${h.toFixed(1)}" fill="none" stroke="${ACC}" stroke-width="2" stroke-dasharray="10 6"/>`;
     out.push(`<g data-measurements="1">` +
       rect(cropLeft, 0, cropRight - cropLeft, H) +
       items.map(i => rect(i.x, i.y, i.w, i.h)).join("") +
+      extras.map(i => rect(i.x, i.y, i.w, i.h)).join("") +
       txt(cropLeft + gapL / 2, H / 2, gapL.toFixed(1), -90) +
       txt(cropRight - gapR / 2, H / 2, gapR.toFixed(1), -90) +
       txt(W / 2, Math.max(28, gapT / 2 + 10), gapT.toFixed(1)) +
       txt(W / 2, H - Math.max(16, gapB / 2) + 10, gapB.toFixed(1)) +
-      notes.map(n => txt(n.x, n.y, n.t, n.rot)).join("") + `</g>`);
+      notes.map(n => txt(n.x, n.y, n.t, n.rot, n.anchor)).join("") + `</g>`);
   }
   out.push("</svg>");
   // Crop: symmetric, side margin exactly spacing.side on both sides
