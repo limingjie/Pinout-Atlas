@@ -783,7 +783,7 @@ await test("bundle: header fields show ONLY for Header packages", () => {
   // Exact repro (Mingjie): Custom Header -> DIP left the header options
   // on screen. The pkg change handler must re-sync the header section on
   // EVERY branch, not just the header one.
-  assert(js.includes('rederiveSides(state);\n  syncHeaderCfg(); syncEpControls(); buildPins(); render();'),
+  assert(js.includes('rederiveSides(state);\n    syncHeaderCfg(); syncEpControls(); buildPins(); render();'),
     "pkg change handler syncs headerCfg on the non-header branch too");
   // syncCustomPkg must convert a stale pkgCustom shape before computing
   // isHdr: a leftover type "HDR" hid the standard grouped fields forever
@@ -2878,6 +2878,64 @@ await test("bundle: Auto/Manual removed everywhere; frozen defaults; lead colour
   const app = fs.readFileSync(new URL("../js/app.js", import.meta.url), "utf8");
   assert(app.includes("colorZoneCtls.leadColor?.setOff(!!pkgOf(state)?.img)"),
     "lead colour zone disabled whenever pkgOf(state).img");
+});
+
+await test("B13: a fresh Custom seeds from the package in use, never zeros (2026-12-26)", () => {
+  // Root cause: the seed read cpDefaults, whose CP_FAMILY entry
+  // lazily parses the type's CP_REFERENCE package; read before
+  // that package registered, the entry is the zero placeholder
+  // and the seed baked the zeros in as plain values (74HC00 ->
+  // SOIC Custom arrived body 0 x 0.6, span/pitch/lead 0). The
+  // rule now (Mingjie: "keep reasonable package parameters"):
+  // the seed is an editable copy of the package in use.
+  const pkg = fs.readFileSync(new URL("../js/editor/package.js", import.meta.url), "utf8");
+  assert(pkg.includes("function seedFromPkg(p, type)"),
+    "seedFromPkg: the seed-from-package-in-use helper exists");
+  assert(pkg.includes("state.pkgCustom = seedFromPkg(p, seedType) ||"),
+    "the fresh seed goes through seedFromPkg (cpDefaults is the fallback)");
+  assert(pkg.includes("if (!(seed.pins >= 2 && seed.bodyW > 0 && seed.bodyL > 0 &&"),
+    "seedFromPkg refuses non-positive measures (falls back, never zeros)");
+  // The lazy-zero hazard itself is closed at the root: startup
+  // ensures every CP_REFERENCE package, so no live read of
+  // CP_FAMILY (seed, type-switch conversion, catalogue seed)
+  // can observe the zero entry.
+  const app = fs.readFileSync(new URL("../js/app.js", import.meta.url), "utf8");
+  assert(app.includes("Object.values(CP_REFERENCE)") &&
+    app.includes(".map(id => ensurePackage(id).catch(() => {}))"),
+    "startup ensures all CP_REFERENCE packages");
+  // The switch handler no longer throws on an unfetched pick:
+  // the tail is deferred to the fetch and completes whole.
+  assert(pkg.includes("const finishSwitch = () => {") &&
+    pkg.includes('if (state.pkg === "Custom" || pkgById(state.pkg)) finishSwitch();'),
+    "package switch: tail runs synchronously when readable, defers to the fetch otherwise");
+  // The values the seed must produce for the reported case:
+  // 74HC00 on SOP-14 (the SOIC family's 14-pin package).
+  const sop14 = pkgById("SOP-14");
+  assert(sop14, "SOP-14 registered in the harness");
+  const n = s => parseFloat(String(s).match(/[\d.]+/)?.[0] || 0);
+  const nums = String(sop14.body).match(/[\d.]+/g).map(Number);
+  const seed = { pins: sop14.pins, type: "SOIC", bodyW: nums[0],
+    bodyL: nums[1] || nums[0], span: n(sop14.span) || nums[0],
+    pitch: n(sop14.pitch), lead: n(sop14.lead) };
+  assert.deepEqual(seed, { pins: 14, type: "SOIC", bodyW: 3.9,
+    bodyL: 8.7, span: 6, pitch: 1.27, lead: 0.4 },
+    "the SOP-14 seed is SOP-14's own geometry at 14 pins");
+  const st = canonicalizeState({ part: "74HC00", pkg: "Custom",
+    pkgCustom: seed,
+    pins: Array.from({ length: 14 }, (_, i) =>
+      ({ n: i + 1, rows: [[{ label: "P" + (i + 1), cat: "GPIO" }]] })),
+    sets: [] });
+  assert(pkgOf(st).body === "3.9 × 8.7 mm" && pkgOf(st).span === "6 mm" &&
+    pkgOf(st).pitch === "1.27 mm" && pkgOf(st).lead === "0.4 mm",
+    "the seeded custom solves as the SOP-14 geometry");
+  // A zero-parameter custom can never be a stored state: the
+  // canonicalizer (share links, drafts, the open-part record
+  // all pass through it) refuses it outright.
+  assert.throws(() => canonicalizeState({ part: "X", pkg: "Custom",
+    pkgCustom: { pins: 14, bodyW: 0, bodyL: 0.6, span: 0, pitch: 0,
+      lead: 0, type: "SOIC" }, pins: [], sets: [] }),
+    /pkgCustom\.bodyW/,
+    "a zero-seeded custom is refused at load, never rendered");
 });
 
 await test("audit #2: a differing share link wins in a used tab; hashchange loads it (2026-12-24)", () => {

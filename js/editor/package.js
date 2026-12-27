@@ -65,6 +65,25 @@ export const cpCatalogSeed = type => {
   }
   return seed;
 };
+// Seed from the package in use (Mingjie 2026-12-26, B13:
+// "keep reasonable package parameters"): a fresh Custom is an
+// editable copy of the geometry the user is looking at — the
+// previous package's own measures, parsed with the codebase's
+// number pattern, at its own pin count. The family defaults
+// (cpDefaults) are only the fallback for a package whose
+// measures do not parse to positive values. Returns null then.
+function seedFromPkg(p, type) {
+  if (!p) return null;
+  const n = s => parseFloat(String(s).match(/[\d.]+/)?.[0] || 0);
+  const nums = String(p.body || "").match(/[\d.]+/g)?.map(Number) || [];
+  const seed = { pins: p.pins, type, bodyW: nums[0],
+    bodyL: nums[1] || nums[0], span: n(p.span) || nums[0],
+    pitch: n(p.pitch), lead: n(p.lead) };
+  if (!(seed.pins >= 2 && seed.bodyW > 0 && seed.bodyL > 0 &&
+        seed.span > 0 && seed.pitch > 0 && seed.lead >= 0))
+    return null;
+  return seed;
+}
 function cpDefaults(type, pins) {
   if (type === "TO" || type === "PLCC") {
     const seed = cpCatalogSeed(type);
@@ -190,16 +209,25 @@ export function syncCustomPkg() {
         state.style = state.style || {};
         state.style.pkgColor = "#111111";
       }
-      // Seed = the type's frozen defaults at that pin count
-      // (IMG: its own 16-pin defaults). HDR has no family entry:
-      // it keeps the seeded part's own dimensions, as before.
+      // Seed = an editable copy of the package in use (B13):
+      // its own measures at its own pin count (seedFromPkg) —
+      // never zeros. The type's frozen defaults (cpDefaults)
+      // remain for IMG (its own 16-pin defaults), for TO (the
+      // catalogue-entry seed: tab geometry and the one-sided
+      // assignment are not measure strings), and as the
+      // fallback when the package in use does not parse.
       if (seedType === "HDR") {
         const _n = s => parseFloat(String(s).match(/[\d.]+/)?.[0] || 0);
         const nums = String(p.body).match(/[\d.]+/g).map(Number);
         state.pkgCustom = { pins: p.pins, type: seedType,
           bodyW: nums[0], bodyL: nums[1] || nums[0],
           span: _n(p.span) || nums[0], pitch: _n(p.pitch), lead: _n(p.lead) };
-      } else state.pkgCustom = { type: seedType, ...cpDefaults(seedType, p.pins) };
+      } else if (seedType === "IMG" || seedType === "TO") {
+        state.pkgCustom = { type: seedType, ...cpDefaults(seedType, p.pins) };
+      } else {
+        state.pkgCustom = seedFromPkg(p, seedType) ||
+          { type: seedType, ...cpDefaults(seedType, p.pins) };
+      }
     }
     if (state.pins.filter(x => x.n !== 0).length < state.pkgCustom.pins)
       resizePins(state.pkgCustom.pins);
@@ -785,26 +813,39 @@ $("pkg").addEventListener("change", e => {
     return;
   }
   state.pkg = e.target.value;
-  // Q11 lazy load: fetch the package file on first use; the staged
-  // PACKAGES fallback renders identically until it lands, then the
-  // registry entry (with sidesABCD) serves later solves.
-  ensurePackage(state.pkg).then(() => { if (state.pkg === e.target.value) render(); }).catch(() => {});
-  // Switching to a package with no EP and no Pin 0 data clears the
-  // flag; canonicalizeState enforces the same on save/share.
-  if (state.ep && !currentEp() && !state.pins.some(p => p.n === 0)) state.ep = false;
-  if (state.pkg !== "Custom") resizePins(pkgById(state.pkg).pins);
-  syncCustomPkg();
-  // The side selection is re-derived for the NEW package's
-  // nature in the same edit (2026-12-24 capability rule): a
-  // selection stored under the old package — a quad's four
-  // sides, a rotated pair — must not survive into a package
-  // that does not offer those sides. syncCustomPkg runs first
-  // because it settles the new package's shape (seed/convert),
-  // which is the nature the correction reads. (The header
-  // branch above gets the same correction from its
-  // canonicalizeState call.)
-  rederiveSides(state);
-  syncHeaderCfg(); syncEpControls(); buildPins(); render();
+  // The switch tail, run once the picked package is readable:
+  // EP flag, pin resize, the Custom seed/convert, the side
+  // re-derivation and the editor rebuild.
+  const finishSwitch = () => {
+    // Switching to a package with no EP and no Pin 0 data clears the
+    // flag; canonicalizeState enforces the same on save/share.
+    if (state.ep && !currentEp() && !state.pins.some(p => p.n === 0)) state.ep = false;
+    if (state.pkg !== "Custom") resizePins(pkgById(state.pkg).pins);
+    syncCustomPkg();
+    // The side selection is re-derived for the NEW package's
+    // nature in the same edit (2026-12-24 capability rule): a
+    // selection stored under the old package — a quad's four
+    // sides, a rotated pair — must not survive into a package
+    // that does not offer those sides. syncCustomPkg runs first
+    // because it settles the new package's shape (seed/convert),
+    // which is the nature the correction reads. (The header
+    // branch above gets the same correction from its
+    // canonicalizeState call.)
+    rederiveSides(state);
+    syncHeaderCfg(); syncEpControls(); buildPins(); render();
+  };
+  // Q11 lazy load: fetch the package file on first use. A pick
+  // whose file has not landed yet has no registry entry to size
+  // or seed from — the old handler read pkgById(...).pins
+  // unconditionally and threw, aborting the switch mid-handler
+  // (the chart caught up on the fetch's render, the editor
+  // rebuild never ran). Now the tail defers to the fetch: when
+  // the file lands and the pick is still current, finishSwitch
+  // completes the switch whole. "Custom" needs no file.
+  if (state.pkg === "Custom" || pkgById(state.pkg)) finishSwitch();
+  else ensurePackage(state.pkg)
+    .then(() => { if (state.pkg === e.target.value) finishSwitch(); })
+    .catch(() => {});
 });
 export function classifyPkg() {
   // Package taxonomy (2026-12-23): classify the loaded state into

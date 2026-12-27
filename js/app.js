@@ -1116,6 +1116,17 @@ window.addEventListener("hashchange", async () => {
   // still proceeds on the placeholder registry, as before.
   await loadPackageIndex().catch(() => {});
   await ensurePackage("SOP-16").catch(() => {});
+  // B13: the Custom-package seeds and type-switch conversions
+  // read CP_FAMILY, which parses the CP_REFERENCE packages
+  // lazily — a read before a reference registers yields its
+  // zero entry, and the seed baked those zeros into the new
+  // pkgCustom as plain values (74HC00 -> SOIC Custom arrived
+  // with body/span/pitch/lead all 0). ensureForState below
+  // already ensures the references for a Custom state loaded
+  // at startup; ensure them for every session, so no live
+  // switch path can read the zero entry either.
+  await Promise.all(Object.values(CP_REFERENCE)
+    .map(id => ensurePackage(id).catch(() => {})));
   // Draft rescue: current drafts live under draftV3 {version:3,...}.
   // (The pre-cleanup "draft" key is no longer read: the one-time
   // migrateLegacyState rescue was removed on 2026-12-25, Mingjie
