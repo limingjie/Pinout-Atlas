@@ -1,6 +1,9 @@
 {
  "id": "TSSOP-20",
- "ep": "3.0 × 4.2 mm",
+ "ep": {
+  "w": 3,
+  "l": 4.2
+ },
  "type": "TSSOP",
  "silkRot": 90,
  "aliases": [

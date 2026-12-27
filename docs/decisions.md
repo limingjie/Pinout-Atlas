@@ -3918,3 +3918,56 @@ statement that package geometry lives in code. The full revised plan is
   uses the package-aware resolved step. Package COLOURS were
   considered in the same amendment and are explicitly OUT:
   only 4 of 200 parts override any colour, all part-specific.
+- EP / PIN 0 REDESIGN — the corner callout (2026-12-26, Mingjie
+  15:29–18:21, prototype iterations 1–6 + REVISION 7; SUPERSEDES
+  the "Pin 0 is an ordinary pin" amendment above for UNPLACED
+  pin 0, and the bottom-band/centred-fallback EP rules of
+  2026-12-22/24): pin 0's rendering follows its DATA. PLACED (a
+  sequence carries it) it is a normal pin in every respect —
+  the ordinary-pin amendment stands. UNPLACED but DEFINED it is
+  a corner callout, belonging to no side. DEFINED is one rule
+  (data.js pin0DefinedFor, used by the format gate, the toggle
+  sync and the renderer alike): the package carries an `ep`
+  OBJECT, or a sequence places pin 0; a Custom part also
+  defines it via `pkgCustom.ep` or its own pin-0 row with
+  content. A bare package TYPE never synthesises a pin 0 (the
+  QFN/SOIC type synthesis is deleted; the four parts that
+  relied on the synthesised GND — CH32V208GBU6, CH573F,
+  CH582F, CH641D — draw an EMPTY pin 0, line + circle only,
+  until the part defines its row). The package `ep` field is
+  an object: `{"w","l"}` mm, or bare `{}` = exists, size
+  unspecified (absorbs "inherent"/"varies"); absence = no EP.
+  DATA: pin 0 is stripped from the sequences of all 39
+  four-side EP packages and from ESP32-WROOM-32's pkgCustom
+  (40 files; neighbouring offsets merge, numbered centres
+  bit-identical — the build's centre-identity proof); two-side
+  packages keep Q5 (pin 0 placed, centred in side A). FLAT
+  poses: ONE 45° line from the body's bottom-left corner to
+  the centre of the circled 0 at the alignment point (one
+  number slot in from the left edge, one below the bottom
+  edge; measured a = b = 38.000, length 38·√2, derived from
+  solveNumberSlot, not a constant), plus a short band of the
+  pin's own content PACKED (badge spacers removed — no empty
+  badge slot; no badge, no slot; no content, no band). DIAMOND
+  poses: pin 0 is a full normal row of the left band centred
+  on the vertex height (badge space kept), and with EP on BOTH
+  fan stacks share ONE grid centred on the vertex — segments
+  shift rigidly, nearest rows exactly one pitch from the
+  vertex, the right vertex slot empty; EP off keeps the
+  natural fan (the sanctioned toggle-dependence); pads never
+  move. Numbers hidden hides the callout's line + circle only.
+  The chart frame and the R2 ink estimate carry the callout's
+  left reach (epCalloutRelL): when the callout-inclusive ink
+  is wider than a fixed image canvas while the pre-callout ink
+  fits, the centring shift falls back to the pre-callout ink
+  (the callout never pushes band ink out of the crop; ESP32
+  k0/k4 read at the pinned −159.2 residual). EDITOR: an
+  "EP / Pin 0" section is pinned permanently on top of the
+  Pins editor, belonging to no side; Custom pin 0 drags
+  between it and any side (into a side = placed; back =
+  unplaced); catalogue parts show it when pin 0 is defined
+  and unplaced (rows editable, placement is package data).
+  The EP toggle shows iff pin 0 is defined; for placed pins
+  it stays paint-only (USB Type-B SHELL on its own side is
+  hidden only by the toggle, never by side deselection —
+  verified unchanged; Type-B 2.0/3.0 renders byte-identical).

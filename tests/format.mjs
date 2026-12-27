@@ -2,7 +2,7 @@
 // One of the per-area suites imported by tests/run.mjs
 // (repo-structure Phase 3: tests moved verbatim from the
 // single-file suite, in their original relative order).
-import { assert, fs, DEFAULT_SETS, LEAD_COLORS, PKG_COLORS, MARKING_COLORS, activePins, pinHasContent, defaultRightOrder, effectiveRightOrder, ratioCapable, pkgOf, orientOf, orientDefault, canonicalizeState, toJsonV1, jsonV1Text, parseJsonV1, fromJsonV1, rederiveSides, CUSTOM_AUTO_KEYS, CUSTOM_PKG_TYPES, SPACING_KEYS, DEFAULT_SPACING, STYLE_DEFAULTS, LINK_SPACING_KEYS, legacyDefaultOrder, svgViewBoxSize, FONT_KEYS, VIEW_VALUES, META_KEYS, PIN_NUM_STYLES, RIGHT_ORDERS, SIDE_DIR_KEYS, JSON_TOP_KEYS, JSON_DISPLAY_KEYS, JSON_STYLE_KEYS, JSON_PKG_CUSTOM_KEYS, JSON_HEADER_KEYS, JSON_IMAGE_KEYS, JSON_SET_KEYS, JSON_PIN_KEYS, JSON_BLOCK_KEYS, renderSVG, pack, unpack, encodeState, decodeState, THEMES, GENERIC_EXAMPLE, CATALOGUE, byPart, editorSource, test, blocks, canonEq } from "./harness.mjs";
+import { assert, fs, pkgById, epOf, DEFAULT_SETS, LEAD_COLORS, PKG_COLORS, MARKING_COLORS, activePins, pinHasContent, defaultRightOrder, effectiveRightOrder, ratioCapable, pkgOf, orientOf, orientDefault, canonicalizeState, toJsonV1, jsonV1Text, parseJsonV1, fromJsonV1, rederiveSides, CUSTOM_AUTO_KEYS, CUSTOM_PKG_TYPES, SPACING_KEYS, DEFAULT_SPACING, STYLE_DEFAULTS, LINK_SPACING_KEYS, legacyDefaultOrder, svgViewBoxSize, FONT_KEYS, VIEW_VALUES, META_KEYS, PIN_NUM_STYLES, RIGHT_ORDERS, SIDE_DIR_KEYS, JSON_TOP_KEYS, JSON_DISPLAY_KEYS, JSON_STYLE_KEYS, JSON_PKG_CUSTOM_KEYS, JSON_HEADER_KEYS, JSON_IMAGE_KEYS, JSON_SET_KEYS, JSON_PIN_KEYS, JSON_BLOCK_KEYS, renderSVG, pack, unpack, encodeState, decodeState, THEMES, GENERIC_EXAMPLE, CATALOGUE, byPart, editorSource, test, blocks, canonEq } from "./harness.mjs";
 
 await test("badges lead rows, comments end rows, after canonicalize", () => {
   for (const part of CATALOGUE) {
@@ -1357,4 +1357,29 @@ await test("silkRot resolution: part style > package field > 0 (amendment 2026-1
     pkgCustom: { pins: 8, bodyW: 4, bodyL: 5, span: 6, pitch: 1.27, lead: 0.4,
       type: "SOIC", silkRot: 45 } }),
     /silkRot/, "pkgCustom.silkRot outside the enum is rejected");
+});
+
+await test("EP redesign: ep object grammar — packages migrated, pkgCustom.ep validated", () => {
+  // The migration: every catalogue package's ep is an object —
+  // sized {w, l} or bare {} (the old "inherent"/"varies"
+  // strings are gone); absence stays absence.
+  assert.deepEqual(pkgById("SOP-16").ep, { w: 2.4, l: 5.1 }, "SOP-16 ep is the sized object");
+  assert.deepEqual(pkgById("QFN-32").ep, {}, "QFN-32 ep is a bare object (was 'inherent')");
+  assert.deepEqual(pkgById("SOP-14").ep, {}, "SOP-14 ep is a bare object (was 'varies')");
+  assert.equal(pkgById("DIP-8").ep, undefined, "DIP-8 has no ep");
+  assert.equal(epOf(pkgById("SOP-16")).size, "2.4 × 5.1 mm", "display string composed from the numbers");
+  assert.equal(epOf(pkgById("QFN-32")).size, null, "bare object: no size string");
+  // pkgCustom.ep validation: both-or-neither positive numbers.
+  const base = { part: "EP Val", pkg: "Custom",
+    pkgCustom: { pins: 8, bodyW: 3.9, bodyL: 4.9, span: 6, pitch: 1.27, lead: 0.45, type: "SOIC" },
+    pins: [{ n: 1, rows: [[]] }] };
+  assert.throws(() => canonicalizeState({ ...structuredClone(base),
+    pkgCustom: { ...base.pkgCustom, ep: { w: 2 } } }), /ep/,
+    "ep with only w is rejected (both-or-neither)");
+  assert.throws(() => canonicalizeState({ ...structuredClone(base),
+    pkgCustom: { ...base.pkgCustom, ep: "inherent" } }), /ep/,
+    "the legacy string form is rejected in pkgCustom");
+  const ok = canonicalizeState({ ...structuredClone(base),
+    pkgCustom: { ...base.pkgCustom, ep: {} } });
+  assert.deepEqual(ok.pkgCustom.ep, {}, "bare pkgCustom.ep {} accepted");
 });

@@ -1,7 +1,7 @@
 // SVG renderer simulating the WCH-MCU-Pinouts PNG design language:
 // category columns, overflow wrap lines, shared-pad sub-rows with the lead
 // anchored on one sub-row, rich-text chips, badges, dimension inset, legend.
-import { pkgById, DEFAULT_SETS, fallbackSet, activePins } from "./data.js";
+import { pkgById, DEFAULT_SETS, fallbackSet, activePins, pin0DefOf, pin0DefinedFor } from "./data.js";
 import { chartSides, chartBands, twoBandSides, physicalBands, solveSideSequences, rotateSides, turnBands, rotateSideKeys, orientOf, bodyDimsOf, pitchMmOf, lineHeightPt, gapKFor, ratioCapable, solveBlockMetrics, solvePinLines, solveBadgeReserve, solveBadgeAnchors, solveNumberSlot, solveNumberFs, fitBlockFont, fitCommentFont, pin1DotDiaMm, dipNotchRMm, PIN1_DOT_INSET, DIM_FS, DIM_PAD, DIM_ARROW, DIM_TEXT, dimTextW, DIM_INK_H, DIM_LABEL_GAP, footprintBox, solvePadMap, padPointIn, solveTabElement, tabReachOf, solveTabPlate, solveChartFrame, solveFooter, solveInkExtent, solveBandLayout, solveTextMetrics, solveSilkMetrics, solveSilkPlacement, solveBrandReserve, solveBrandPlacement, solveBodyBase, solveDiamondHalfH, diaCornersAt, diaPolyAt, solveTabBodyRect, solveBodyResize, footprintScaleOf, footprintLeadGrid, footprintTabSides, footprintTabSplit, pkgIsDip, sideLabelSlide, solveBottomRow, footprintHeaderCells, footprintHeaderDimsOf, footprintDipShoulder, footprintTabHole, footprintLeadRects, footprintPads, footprintBodyOf, footprintPin1Dot, footprintMarking, footprintDimsOf } from "./model.js";
 import { DEFAULT_SPACING, svgViewBoxSize } from "./format.js";
 import { themeByIndex, themeSetColor, mix } from "./themes.js";
@@ -396,8 +396,10 @@ export function pkgOf(state) {
       body: `${c.bodyW} × ${c.bodyL} mm`, span: `${c.span} mm`,
       pitch: `${c.pitch} mm`, lead: `${c.lead} mm`,
       sides: ["QFN", "QFP", "PLCC"].includes(c.type) ? 4 : 2,
-      ep: c.type === "QFN" ? "inherent"
-        : ["SOIC", "QFP"].includes(c.type) || !c.type ? "varies" : undefined };
+      // EP build (2026-12-26): a bare Custom TYPE never
+      // synthesises an EP — the pkgCustom's own ep object (if
+      // the part carries one) is the only package-level EP data.
+      ep: c.ep };
   }
   return pkgById(state.pkg);
 }
@@ -880,6 +882,21 @@ export function renderSVG(state, opts = {}) {
   const gndPin = active.find(p => p.n === 0) ||
     (state.ep && pkg.ep ? { n: 0, rows: [[{ label: "GND", cat: "Ground" }]] } : null);
   const showGndPad = !!state.ep && !!gndPin;
+  // EP CALLOUT (EP build, 2026-12-26 — Mingjie's redesign,
+  // revisions 1-7): pin 0's rendering follows its DATA. PLACED
+  // (a sequence carries it) it is a normal pin — the paths
+  // below. UNPLACED but DEFINED (the package carries an ep
+  // object, or a Custom part's own pin-0 row with content) it
+  // draws as the corner callout instead: flat poses get the
+  // bottom-left corner callout, diamond poses the vertex row.
+  // The callout pin is the part's OWN pin-0 row, or an EMPTY
+  // pin when the part defines none — never a synthesised GND
+  // (the four library parts that relied on the synthesis,
+  // CH32V208GBU6 / CH573F / CH582F / CH641D, now draw an empty
+  // pin 0 until the part defines its row). The definition is
+  // the ONE rule (data.js pin0DefinedFor).
+  const epCalloutPin = (!pin0DefOf(pkg) && pin0DefinedFor(pkg, state))
+    ? (active.find(p => p.n === 0) || { n: 0, rows: [[]] }) : null;
   // 4-sided QFN keeps its existing centre row. Every other package:
   // Pin 0 is a bottom centre row below the last pin pair (drawn below),
   // narrow band, solid connector (no lead; dashed is remapping only),
@@ -902,7 +919,7 @@ export function renderSVG(state, opts = {}) {
   // The diamond centre row is retired: a diamond's Pin 0 no
   // longer slots into the left sequence (it sat on the left and
   // shifted every left pin below it by one pitch).
-  const gndBottom = showGndPad && !epInBand ? gndPin : null;
+  const gndBottom = showGndPad && !epInBand && !epCalloutPin ? gndPin : null;
   // Image Replace mode no longer reorders pins: sides and order come
   // from the package alone; the photo is aligned to the rows with
   // gaps + Scale/Offset only (no anchors, no leader lines).
@@ -1219,6 +1236,63 @@ export function renderSVG(state, opts = {}) {
   // pinout bottom here. (The bands4 block re-derives it from
   // the same live value at its own end.)
   if (!bands4) footY = pinoutBottom + SP.footerGap;
+  // EP CALLOUT placement (EP build): the number slot's centre
+  // offset, derived from the solver's own slot quantities (the
+  // iteration-5 probe measured stubW - circOff = 38.000 on BOTH
+  // axes of the QFN-32 — the T/B slot IS the L/R slot, one
+  // source). The anchor uses the SHOWN slot: the alignment is a
+  // property of the standard slot, so the band hangs at the
+  // same point when numbers are hidden (line + circle then hide
+  // together).
+  const epSlot = solveNumberSlot(true);
+  const epOff = epSlot.stubW - epSlot.circOff;
+  let epLeadY = null;
+  // DIAMOND recentring (REVISIONS 6+7): with EP on, BOTH fan
+  // stacks share ONE grid centred on the vertex height — the
+  // left vertex slot holds pin 0, the right vertex slot stays
+  // empty, and each segment's nearest row sits exactly one
+  // pitch from the vertex. Each segment shifts RIGIDLY (its
+  // internal spacing untouched; pads never move — leaders land
+  // on their physical pad points, only their band ends follow
+  // the rows). With EP off the fan keeps its natural solved
+  // positions (the sanctioned toggle-dependence). A downward
+  // lower-segment shift extends the pinout bottom by the same
+  // amount; the body (and with it the vertex) does not move.
+  if (epCalloutPin && quadDiamond) {
+    epLeadY = (pkgTop + pkgBot) / 2;
+    if (state.ep) {
+      const pitchU = LINE_H + 16;
+      let dDown = 0;
+      for (const s of ["L", "R"]) {
+        const arr = s === "L" ? left : right;
+        let lastUp = -1, firstDn = -1;
+        for (let i = 0; i < arr.length; i++) {
+          if (!arr[i]) continue;
+          if (sideLead[s][i] < epLeadY) lastUp = i;
+          else if (sideLead[s][i] > epLeadY && firstDn < 0) firstDn = i;
+        }
+        if (lastUp >= 0) {
+          const d = (epLeadY - pitchU) - sideLead[s][lastUp];
+          if (d) for (let i = 0; i <= lastUp; i++) {
+            sideTop[s][i] += d; sideLead[s][i] += d;
+          }
+        }
+        if (firstDn >= 0) {
+          const d = (epLeadY + pitchU) - sideLead[s][firstDn];
+          if (d) {
+            for (let i = firstDn; i < arr.length; i++) {
+              sideTop[s][i] += d; sideLead[s][i] += d;
+            }
+            if (d > dDown) dDown = d;
+          }
+        }
+      }
+      if (dDown > 0) {
+        pinoutBottom += dDown;
+        footY = pinoutBottom + SP.footerGap;
+      }
+    }
+  }
   // Diamond body geometry (rotation fix D4): the diamond is the
   // part's TRUE L x W rectangle turned 45°. The scale anchors the
   // longer stored edge to pkgW/sqrt(2); for a square body the
@@ -1686,6 +1760,51 @@ export function renderSVG(state, opts = {}) {
   }
   const besideNeed = Math.max(specLines.length ? specTotalW : 0,
     legendItemsPresent ? CHIP_W : 0);
+  // EP CALLOUT, flat case (REVISIONS 4-6): the circle centre
+  // sits at the ALIGNMENT POINT — epOff in from the body's left
+  // edge, epOff below its bottom edge — so the EP number aligns
+  // with BOTH sides (same column as the left numbers, same row
+  // as the bottom numbers; the measured factor is sqrt(2) at
+  // exactly 45 degrees). The pinout bottom reserves the
+  // callout's row (toggle-independent: state.ep gates only the
+  // ink). The leftward reach (epCalloutRelL, pkgX-relative)
+  // feeds the frame solver and the ink estimate so the chart
+  // frames WITH the callout — its chain counts DRAWN badges
+  // only (packed: a badge spacer leaves no empty slot), exactly
+  // the painter's arithmetic below, so the two cannot diverge.
+  const calloutChainLeft = pin => {
+    const lines = linesOf(pin);
+    const badgeCount = lines.reduce((m, l) =>
+      Math.max(m, l.badges.filter(b => !b.badgeSpacer).length), 0);
+    const badgeCx = j => -BADGE_R - GAP - j * BP;
+    const fnRight = badgeCount
+      ? badgeCx(badgeCount - 1) - BADGE_R - GAP : -GAP;
+    const chipX = c => fnRight - CHIP_W - c * PITCH();
+    let left = 0;
+    if (badgeCount)
+      left = Math.min(left, badgeCx(badgeCount - 1) - BADGE_R);
+    for (const ln of lines) {
+      let lastCol = -1;
+      for (const fn of ln.fns) lastCol = Math.max(lastCol, fn.col);
+      if (lastCol >= 0) left = Math.min(left, chipX(lastCol));
+      if (ln.comment) left = Math.min(left, chipX(lastCol + 1));
+    }
+    return left;
+  };
+  let epCalloutRelL = null;
+  if (epCalloutPin && !quadDiamond) {
+    const epLines = linesOf(epCalloutPin);
+    const epLeadIdx = leadIdxOf(epCalloutPin);
+    const need = bodyBot() + epOff +
+      (epLines.length - 1 - epLeadIdx) * LINE_H + LINE_H / 2;
+    if (pinoutBottom < need) {
+      pinoutBottom = need;
+      footY = pinoutBottom + SP.footerGap;
+    }
+    const epChainL = calloutChainLeft(epCalloutPin);
+    epCalloutRelL = (- epOff - epSlot.circOff) + epChainL +
+      (epChainL < 0 ? -14 : 0);
+  }
   // The frame cascade (content half, collapse, widen, crop,
   // flush fit, integer snap) is solved once in model.js; the
   // solver returns the ordered shift list and the renderer
@@ -1704,6 +1823,7 @@ export function renderSVG(state, opts = {}) {
     tbEmpty: !bands4 || (!bands4.top.length && !bands4.bottom.length),
     tabEdge, tabReach, stubW, besideNeed,
     legendOrSpec: state.showLegend !== false || specLines.length > 0,
+    epCalloutRelL,
     chipW: CHIP_W });
   const baseContentW = _frame.baseContentW;
   // Shift 1 — one-sided collapse.
@@ -1788,7 +1908,7 @@ export function renderSVG(state, opts = {}) {
         epOvTop: tbLayout.top.entries.find(e => e.overlay)?.top ?? null } : null,
       tbBottom: tbLayout?.bottom ? { len: tbLayout.bottom.len,
         epOvTop: tbLayout.bottom.entries.find(e => e.overlay)?.top ?? null } : null,
-      isQFN, useRatio, gndBottom,
+      isQFN, useRatio, gndBottom, epCalloutRelL,
       gndCount: gndChips.length, pitch: PITCH(), gap: GAP,
       isImg, img: img?.data ? img : null,
       imgBodyW: state.pkgCustom?.bodyW,
@@ -1830,7 +1950,11 @@ export function renderSVG(state, opts = {}) {
   let footBodyDx = 0, footBodyDy = 0;
   if (showFoot && box.bd) {
     footBodyDx = (box.width / 2 - (box.bd.x + box.bd.w / 2)) * footK;
-    footBodyDy = gndBottom
+    // EP callout parts keep the body-centred dy too (the
+    // prototype's rule): their pin-0 row is the callout, and the
+    // footer's vertical reference stays the body, as for a
+    // placed pin-0 band.
+    footBodyDy = (gndBottom || (state.ep && epCalloutPin))
       ? footerH / 2 - footOffY - (box.bd.y + box.bd.h / 2) * footK
       : (footerH - footH) / 2 - footOffY;
   }
@@ -2465,10 +2589,130 @@ export function renderSVG(state, opts = {}) {
       emitGndBandChips();
     }
   }
+  // EP CALLOUT drawing (EP build, 2026-12-26; prototype
+  // iterations 1-6, revisions 1-7). One row builder for both
+  // cases; only the anchors differ. The group flushes with the
+  // number furniture (after every leader, before the number
+  // glyphs), so the paint-order rule — leaders precede circles
+  // — holds for the callout's own line + circle too. Line and
+  // circle are one piece of number furniture: with pin numbers
+  // hidden, neither draws (the band still does).
+  // A. DIAMOND: pin 0 as a full NORMAL row at the vertex
+  // height (epLeadY, set by the recentring block above): same
+  // band (stripLen), same badge space (spacer-inclusive, as on
+  // normal rows), same line, circled number in its slot; the
+  // leader runs straight to the body edge at the row's height.
+  // B. FLAT: ONE 45-degree line from the body's bottom-left
+  // corner to the CENTRE of the circled 0 at the alignment
+  // point, and a SHORT band holding the pin's own badge (only
+  // if it has one — no badge, the space is RECLAIMED) and its
+  // function blocks, packed from drawn content only. A pin 0
+  // with no content at all draws no band in case B — line +
+  // circle only (case A keeps the full row: it is a band row).
+  let epCalloutGroup = null;
+  if (epCalloutPin && state.ep) {
+    const pin = epCalloutPin;
+    const lines = linesOf(pin);
+    const leadIdx = leadIdxOf(pin);
+    const grp = [];
+    const leader = (x1, y1, x2, y2) =>
+      `<polyline points="${x1.toFixed(1)},${y1.toFixed(1)} ${x2.toFixed(1)},${y2.toFixed(1)}" fill="none" stroke="${THEME.muted}" stroke-width="2.5"/>`;
+    const circleAt = (cx, cy) => {
+      const lbl = REDACT() ? "█" : pinLabel(pin);
+      return `<circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="24" fill="${REDACT() ? "#111" : THEME.bg}" stroke="${THEME.muted}" stroke-width="2"/>` +
+        `<text x="${cx.toFixed(1)}" y="${(cy + labelFs(lbl, 28) * .36).toFixed(1)}" text-anchor="middle" font-family="${FONT}" font-size="${labelFs(lbl, 28)}" fill="${REDACT() ? "#fff" : THEME.ink}">${esc(lbl)}</text>`;
+    };
+    const buildRows = (axisY, badgeCx, chipX, rowLines = lines, leadRow = leadIdx) => {
+      const blockTop = axisY - leadRow * LINE_H - LINE_H / 2;
+      const rows = [];
+      rowLines.forEach((ln, li) => {
+        const cy = blockTop + li * LINE_H + LINE_H / 2;
+        const fill = rowLines.length > 1 && li % 2 === 0 ? THEME.bandAlt : THEME.band;
+        let row = "";
+        ln.badges.forEach((b, j) => { if (b.badgeSpacer) return;
+          row += badge(badgeCx(j), cy, b); });
+        let lastCol = -1;
+        for (const fn of ln.fns) {
+          lastCol = Math.max(lastCol, fn.col);
+          if (fn.spacer) continue;
+          row += chip(chipX(fn.col), cy, fn,
+            query && !(fn.label.toLowerCase().includes(query) || (fn.cat || "").toLowerCase().includes(query)));
+        }
+        if (ln.comment)
+          row += commentChip(chipX(lastCol + 1), cy, pin, ln.comment);
+        rows.push({ li, fill, row });
+      });
+      return { blockTop, rows };
+    };
+    const stripRect = (x0, x1, blockTop, li, fill) =>
+      `<rect x="${x0.toFixed(1)}" y="${(blockTop + li * LINE_H).toFixed(1)}" width="${(x1 - x0).toFixed(1)}" height="${LINE_H}" fill="${fill}"${THEME.bandStroke ? ` stroke="${THEME.bandStroke}" stroke-width="2"` : ""}/>`;
+    if (quadDiamond) {
+      const circCx = bandEndL + epSlot.circOff;
+      const { blockTop, rows } = buildRows(epLeadY,
+        j => badge0 - j * BP,
+        c => fn0 - c * PITCH(), lines, leadIdx);
+      const diaV = diaCorners(W / 2, (pkgTop + pkgBot) / 2);
+      const diaCyc = [diaV[3], diaV[2], diaV[1], diaV[0]];
+      let edgeX = Infinity;
+      for (let i = 0; i < 4; i++) {
+        const [x1, y1] = diaCyc[i], [x2, y2] = diaCyc[(i + 1) % 4];
+        if (y1 === y2) continue;
+        const t = (epLeadY - y1) / (y2 - y1);
+        if (t >= 0 && t <= 1)
+          edgeX = Math.min(edgeX, x1 + t * (x2 - x1));
+      }
+      if (!isFinite(edgeX)) edgeX = pkgX;
+      if (pinShown) grp.push(leader(circCx, epLeadY, edgeX, epLeadY));
+      for (const r of rows) {
+        if (state.showPinBands !== false)
+          grp.push(stripRect(bandEndL - stripLen, bandEndL, blockTop, r.li, r.fill));
+        grp.push(r.row);
+      }
+      if (pinShown) grp.push(circleAt(circCx, epLeadY));
+    } else {
+      const circCx = pkgX - epOff,
+            circCy = bodyBot() + epOff;
+      const stripRight = circCx - epSlot.circOff;
+      const packed = lines.map(ln => ({ ...ln,
+        badges: ln.badges.filter(b => !b.badgeSpacer) }));
+      const badgeCount = packed.reduce((m, l) =>
+        Math.max(m, l.badges.length), 0);
+      const badgeCx = j => stripRight - GAP - BADGE_R - j * BP;
+      const fnRight = badgeCount
+        ? badgeCx(badgeCount - 1) - BADGE_R - GAP
+        : stripRight - GAP;
+      const chipX = c => fnRight - CHIP_W - c * PITCH();
+      let contentLeft = stripRight;
+      if (badgeCount)
+        contentLeft = Math.min(contentLeft, badgeCx(badgeCount - 1) - BADGE_R);
+      packed.forEach(ln => {
+        let lastCol = -1;
+        for (const fn of ln.fns) lastCol = Math.max(lastCol, fn.col);
+        if (lastCol >= 0)
+          contentLeft = Math.min(contentLeft, chipX(lastCol));
+        if (ln.comment)
+          contentLeft = Math.min(contentLeft, chipX(lastCol + 1));
+      });
+      const packedLead = Math.max(0,
+        packed.findIndex(l => l.badges.length));
+      const { blockTop, rows } = buildRows(circCy, badgeCx, chipX,
+        packed, packedLead);
+      const hasContent = contentLeft < stripRight;
+      if (pinShown) grp.push(leader(circCx, circCy, pkgX, bodyBot()));
+      for (const r of rows) {
+        if (hasContent && state.showPinBands !== false)
+          grp.push(stripRect(contentLeft - 14, stripRight, blockTop, r.li, r.fill));
+        grp.push(r.row);
+      }
+      if (pinShown) grp.push(circleAt(circCx, circCy));
+    }
+    epCalloutGroup = `<g data-ep-callout="1">${grp.join("")}</g>`;
+  }
   // Leader lines flush BEFORE the number glyphs (the shared
   // paint-order rule): every leader line in the chart is now in
   // the document, and every circle + number text follows it.
   out.push(...leaderLines);
+  if (epCalloutGroup) out.push(epCalloutGroup);
   if (gndBottom) {
     // Rule-1 EP glyph: circled 0 centred in the connector row
     // (the line's own midpoint, so it always sits ON the line).

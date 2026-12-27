@@ -62,13 +62,28 @@
           "maxItems": 3,
           "minItems": 2,
           "prefixItems": [
-            { "type": "string" },
-            { "type": ["number", "null"] },
-            { "enum": ["B", "I", "BI"] }
+            {
+              "type": "string"
+            },
+            {
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            {
+              "enum": [
+                "B",
+                "I",
+                "BI"
+              ]
+            }
           ],
           "type": "array"
         },
-        { "type": "string" }
+        {
+          "type": "string"
+        }
       ]
     },
     "blockTagged": {
@@ -79,9 +94,17 @@
           "maxItems": 3,
           "minItems": 3,
           "prefixItems": [
-            { "const": "f" },
-            { "minLength": 1, "type": "string" },
-            { "minLength": 1, "type": "string" }
+            {
+              "const": "f"
+            },
+            {
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "minLength": 1,
+              "type": "string"
+            }
           ],
           "type": "array"
         },
@@ -91,9 +114,17 @@
           "maxItems": 3,
           "minItems": 3,
           "prefixItems": [
-            { "const": "fr" },
-            { "minLength": 1, "type": "string" },
-            { "minLength": 1, "type": "string" }
+            {
+              "const": "fr"
+            },
+            {
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "minLength": 1,
+              "type": "string"
+            }
           ],
           "type": "array"
         },
@@ -103,9 +134,17 @@
           "maxItems": 3,
           "minItems": 3,
           "prefixItems": [
-            { "const": "b" },
-            { "minLength": 1, "type": "string" },
-            { "minLength": 1, "type": "string" }
+            {
+              "const": "b"
+            },
+            {
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "minLength": 1,
+              "type": "string"
+            }
           ],
           "type": "array"
         },
@@ -115,8 +154,13 @@
           "maxItems": 2,
           "minItems": 2,
           "prefixItems": [
-            { "const": "c" },
-            { "minLength": 1, "type": "string" }
+            {
+              "const": "c"
+            },
+            {
+              "minLength": 1,
+              "type": "string"
+            }
           ],
           "type": "array"
         },
@@ -126,7 +170,9 @@
           "maxItems": 1,
           "minItems": 1,
           "prefixItems": [
-            { "const": "fs" }
+            {
+              "const": "fs"
+            }
           ],
           "type": "array"
         },
@@ -136,7 +182,9 @@
           "maxItems": 1,
           "minItems": 1,
           "prefixItems": [
-            { "const": "bs" }
+            {
+              "const": "bs"
+            }
           ],
           "type": "array"
         }
@@ -146,8 +194,12 @@
     "row": {
       "items": {
         "anyOf": [
-          { "$ref": "#/$defs/block" },
-          { "$ref": "#/$defs/blockTagged" }
+          {
+            "$ref": "#/$defs/block"
+          },
+          {
+            "$ref": "#/$defs/blockTagged"
+          }
         ]
       },
       "type": "array"
@@ -194,13 +246,20 @@
       "description": "Positional pin (format rollout 2026-12-25): [n, row, …] with an optional trailing gap object (pinTrailer).",
       "items": {
         "anyOf": [
-          { "$ref": "#/$defs/row" },
-          { "$ref": "#/$defs/pinTrailer" }
+          {
+            "$ref": "#/$defs/row"
+          },
+          {
+            "$ref": "#/$defs/pinTrailer"
+          }
         ]
       },
       "minItems": 1,
       "prefixItems": [
-        { "minimum": 0, "type": "integer" }
+        {
+          "minimum": 0,
+          "type": "integer"
+        }
       ],
       "type": "array"
     },
@@ -233,9 +292,18 @@
       "maxItems": 3,
       "minItems": 3,
       "prefixItems": [
-        { "minLength": 1, "type": "string" },
-        { "pattern": "^#[0-9a-fA-F]{3}([0-9a-fA-F]{3})?$", "type": "string" },
-        { "pattern": "^#[0-9a-fA-F]{3}([0-9a-fA-F]{3})?$", "type": "string" }
+        {
+          "minLength": 1,
+          "type": "string"
+        },
+        {
+          "pattern": "^#[0-9a-fA-F]{3}([0-9a-fA-F]{3})?$",
+          "type": "string"
+        },
+        {
+          "pattern": "^#[0-9a-fA-F]{3}([0-9a-fA-F]{3})?$",
+          "type": "string"
+        }
       ],
       "type": "array"
     },
@@ -243,22 +311,38 @@
       "description": "A filled side sequence (the one grammar shared by package files and pkgCustom.sides, identical to docs/package-v1.schema.json's sequence): pin numbers, {\"offset\": mm} centre-offset elements and {\"pin\", \"rows\"} multi-row pins.",
       "items": {
         "anyOf": [
-          { "minimum": 0, "type": "integer" },
+          {
+            "minimum": 0,
+            "type": "integer"
+          },
           {
             "additionalProperties": false,
             "properties": {
-              "offset": { "type": "number" }
+              "offset": {
+                "type": "number"
+              }
             },
-            "required": ["offset"],
+            "required": [
+              "offset"
+            ],
             "type": "object"
           },
           {
             "additionalProperties": false,
             "properties": {
-              "pin": { "minimum": 0, "type": "integer" },
-              "rows": { "minimum": 1, "type": "integer" }
+              "pin": {
+                "minimum": 0,
+                "type": "integer"
+              },
+              "rows": {
+                "minimum": 1,
+                "type": "integer"
+              }
             },
-            "required": ["pin", "rows"],
+            "required": [
+              "pin",
+              "rows"
+            ],
             "type": "object"
           }
         ]
@@ -293,7 +377,7 @@
           "type": "boolean"
         },
         "showBadges": {
-          "description": "Show Badges (Layout \u2192 Pinout switch): true (default) draws each pin's badge discs in the chart; false hides them in the chart only (editor pin rows keep theirs) and the badge column reserve goes with them.",
+          "description": "Show Badges (Layout → Pinout switch): true (default) draws each pin's badge discs in the chart; false hides them in the chart only (editor pin rows keep theirs) and the badge column reserve goes with them.",
           "type": "boolean"
         },
         "pinBands": {
@@ -301,7 +385,14 @@
         },
         "pinNums": {
           "description": "Pin numbers for every package type: \"shown\" (default; on the lead where a lead exists, circle + leader where not) or \"hidden\" (no numbers, and the number slot is reclaimed for the function blocks). Legacy values from the retired four-style control are accepted and migrate on load: \"circled\" / \"dots\" / \"plain\" read as \"shown\", \"none\" as \"hidden\".",
-          "enum": ["shown", "hidden", "circled", "none", "dots", "plain"],
+          "enum": [
+            "shown",
+            "hidden",
+            "circled",
+            "none",
+            "dots",
+            "plain"
+          ],
           "type": "string"
         },
         "spec": {
@@ -356,8 +447,12 @@
     "pins": {
       "items": {
         "anyOf": [
-          { "$ref": "#/$defs/pinPositional" },
-          { "$ref": "#/$defs/pinObject" }
+          {
+            "$ref": "#/$defs/pinPositional"
+          },
+          {
+            "$ref": "#/$defs/pinObject"
+          }
         ]
       },
       "minItems": 1,
@@ -393,6 +488,21 @@
           "exclusiveMinimum": 0,
           "type": "number"
         },
+        "ep": {
+          "type": "object",
+          "additionalProperties": false,
+          "description": "Exposed pad (pin 0) of the package (EP redesign, 2026-12-26): presence = the package HAS an EP; a bare {} = EP exists, size unspecified (absorbs the pre-redesign strings 'inherent'/'varies'); {w, l} = the pad size in mm (both or neither). Absence = no EP. Placement is separate: a sequence carrying pin 0 makes it a normal pin; an EP no sequence places is drawn as the corner callout.",
+          "properties": {
+            "w": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "l": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            }
+          }
+        },
         "lead": {
           "description": "Lead length in mm. Must be > 0 for IC types; for type IMG it may be 0 (an image area has no leads, and 0 is the Image default).",
           "minimum": 0,
@@ -410,7 +520,9 @@
           "description": "LEGACY board-style two-side assignment: [left pin numbers in chart order, right pin numbers in chart order]. Accepted on input only; canonicalizes to sidePins4 with top/bottom empty (the one unified side model). New files write sidePins4 instead.",
           "deprecated": true,
           "items": {
-            "items": { "type": "integer" },
+            "items": {
+              "type": "integer"
+            },
             "type": "array"
           },
           "maxItems": 2,
@@ -422,19 +534,27 @@
           "description": "Four-side physical perimeter assignment for custom parts: pin numbers per side in band reading order.",
           "properties": {
             "bottom": {
-              "items": { "type": "integer" },
+              "items": {
+                "type": "integer"
+              },
               "type": "array"
             },
             "left": {
-              "items": { "type": "integer" },
+              "items": {
+                "type": "integer"
+              },
               "type": "array"
             },
             "right": {
-              "items": { "type": "integer" },
+              "items": {
+                "type": "integer"
+              },
               "type": "array"
             },
             "top": {
-              "items": { "type": "integer" },
+              "items": {
+                "type": "integer"
+              },
               "type": "array"
             }
           },
@@ -447,19 +567,32 @@
           "maximum": 7
         },
         "sides": {
-        "additionalProperties": false,
-        "description": "The part's own filled side sequences (Function 7): the definition for a Custom part, in the package grammar. When present it governs — sidePins4 is derived from it and never written alongside.",
-        "properties": {
-          "A": { "$ref": "#/$defs/sequence" },
-          "B": { "$ref": "#/$defs/sequence" },
-          "C": { "$ref": "#/$defs/sequence" },
-          "D": { "$ref": "#/$defs/sequence" }
+          "additionalProperties": false,
+          "description": "The part's own filled side sequences (Function 7): the definition for a Custom part, in the package grammar. When present it governs — sidePins4 is derived from it and never written alongside.",
+          "properties": {
+            "A": {
+              "$ref": "#/$defs/sequence"
+            },
+            "B": {
+              "$ref": "#/$defs/sequence"
+            },
+            "C": {
+              "$ref": "#/$defs/sequence"
+            },
+            "D": {
+              "$ref": "#/$defs/sequence"
+            }
+          },
+          "type": "object"
         },
-        "type": "object"
-      },
-      "silkRot": {
+        "silkRot": {
           "description": "The custom package's declared marking direction in degrees; the part's style.silkRot default resolves from it (silkRot amendment, 2026-12-26).",
-          "enum": [0, 90, 180, 270],
+          "enum": [
+            0,
+            90,
+            180,
+            270
+          ],
           "type": "integer"
         },
         "span": {
@@ -483,7 +616,12 @@
           "type": "number"
         },
         "tabSide": {
-          "enum": ["left", "right", "top", "bottom"]
+          "enum": [
+            "left",
+            "right",
+            "top",
+            "bottom"
+          ]
         },
         "tabPlastic": {
           "type": "boolean"
@@ -575,24 +713,39 @@
     "sets": {
       "items": {
         "anyOf": [
-          { "$ref": "#/$defs/setPositional" },
-          { "$ref": "#/$defs/setObject" }
+          {
+            "$ref": "#/$defs/setPositional"
+          },
+          {
+            "$ref": "#/$defs/setObject"
+          }
         ]
       },
       "type": "array"
     },
     "rightOrder": {
       "description": "Legacy RIGHT-group order pick, accepted on input and migrated to sideDir (\"reverse\" is sideDir.right = \"desc\"); never written — new files carry sideDir instead.",
-      "enum": ["natural", "reverse"]
+      "enum": [
+        "natural",
+        "reverse"
+      ]
     },
     "sideDir": {
       "additionalProperties": false,
       "description": "Per-side Pins-editor direction: only flipped sides are stored, each mapped to \"desc\"; absence = every side's list reads ascending. Editor/readout display only — the chart never reads it.",
       "properties": {
-        "bottom": { "const": "desc" },
-        "left": { "const": "desc" },
-        "right": { "const": "desc" },
-        "top": { "const": "desc" }
+        "bottom": {
+          "const": "desc"
+        },
+        "left": {
+          "const": "desc"
+        },
+        "right": {
+          "const": "desc"
+        },
+        "top": {
+          "const": "desc"
+        }
       },
       "type": "object"
     },

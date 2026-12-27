@@ -5,7 +5,7 @@
 // editor state is the canonical shape produced here. There is no
 // compatibility shim: the one-time legacy draft rescue
 // (migrateLegacyState) was removed on 2026-12-25 (see decisions.md).
-import { allPackages, knownPackageIds, DEFAULT_SETS, DEFAULT_SET_COLORS, fallbackSet, LEAD_COLORS, PKG_COLORS, MARKING_COLORS, pkgById, epOf, pkgPinCount, pinHasContent } from "./data.js";
+import { allPackages, knownPackageIds, DEFAULT_SETS, DEFAULT_SET_COLORS, fallbackSet, LEAD_COLORS, PKG_COLORS, MARKING_COLORS, pkgById, epOf, pin0DefinedFor, pkgPinCount, pinHasContent } from "./data.js";
 import { SIDE_KEYS, defaultRightOrder, degradeQuadStep, ratioCapable } from "./model.js";
 import { THEMES } from "./themes.js";
 import { checkSvgSafety, FONT_NAME_RE } from "./svgsafe.js";
@@ -245,15 +245,17 @@ const fail = msgs => { throw new Error(msgs.join(" ")); };
 // user "Do it"): the row exists only if EP is checked OR it has a
 // function/block; empty + unchecked is pruned (nothing to keep).
 export function epAvailable(state) {
+  // THE pin-0 definition (EP build, 2026-12-26): one rule with
+  // data.js pin0DefinedFor and app.js pin0Defined — defined iff
+  // the package carries an `ep` object OR a sequence places
+  // pin 0; a bare Custom TYPE never synthesises one. For a
+  // Custom part the package is the part's own pkgCustom, whose
+  // sequences are its sides; a pin-0 row with content also
+  // defines it (pin0DefinedFor's Custom clause).
   if (state.pkg === "Custom")
-    // Missing-type = SOIC reading (D2 item 4, phase (a2)): the
-    // codebase-wide reading currentEp() and pkgOf() already use
-    // (an unset type takes the SOIC shape, whose EP varies) — an
-    // unset type is EP-available here too, so canonicalizeState
-    // no longer clears an ep flag the editor would have shown.
-    return ["SOIC","QFN","QFP"].includes(state.pkgCustom?.type)
-      || !state.pkgCustom?.type;
-  return !!epOf(pkgById(state.pkg));
+    return pin0DefinedFor(
+      { ep: state.pkgCustom?.ep, sidesABCD: state.pkgCustom?.sides }, state);
+  return pin0DefinedFor(pkgById(state.pkg), state);
 }
 
 function canonBlock(b, where, errs) {
@@ -527,6 +529,19 @@ export function canonicalizeState(input) {
         if (![0, 90, 180, 270].includes(c.silkRot))
           errs.push('"pkgCustom.silkRot" must be 0, 90, 180 or 270.');
         else pkgCustom.silkRot = c.silkRot;
+      }
+      // EP object (EP build, 2026-12-26): the same form as the
+      // package files — {} (exists, size unspecified) or
+      // { w, l } numeric mm. A Custom part's EP is its own data;
+      // no type ever synthesises one.
+      if (c.ep != null) {
+        if (!isObj(c.ep) || Object.keys(c.ep).some(k => !["w", "l"].includes(k)) ||
+            ["w", "l"].some(k => c.ep[k] != null &&
+              (typeof c.ep[k] !== "number" || !Number.isFinite(c.ep[k]) || c.ep[k] <= 0)) ||
+            (c.ep.w == null) !== (c.ep.l == null))
+          errs.push('"pkgCustom.ep" must be {} or { "w": mm, "l": mm }.');
+        else pkgCustom.ep = c.ep.w == null ? {}
+          : { w: c.ep.w, l: c.ep.l };
       }
       // Package default orientation (package `orient` amendment,
       // 2026-12-26): a STEP INDEX with the part-orient meaning —
@@ -1369,7 +1384,7 @@ export const JSON_TOP_KEYS = ["format", "version", "meta", "part", "subtitle", "
 export const JSON_DISPLAY_KEYS = ["footprint", "legend", "spec", "pinBands", "showBadges", "pinNums", "keepRatio", "gndPad", "brand"];
 export const JSON_STYLE_KEYS = ["chipW", "chipH", "leadColor", "pkgColor", "markingColor", "silkRot",
   "fonts", "underline", "footPos", "legendPos", "footW", "spacing", "chartTheme"];
-export const JSON_PKG_CUSTOM_KEYS = ["pins", "bodyW", "bodyL", "span", "pitch", "lead", "type", "auto", "header", "sidePins", "sidePins4", "tabW", "tabL", "tabHole", "tabHoleQ", "tabSide", "tabPlastic", "silkRot", "orient", "sides"];
+export const JSON_PKG_CUSTOM_KEYS = ["pins", "bodyW", "bodyL", "span", "pitch", "lead", "type", "auto", "header", "sidePins", "sidePins4", "tabW", "tabL", "tabHole", "tabHoleQ", "tabSide", "tabPlastic", "silkRot", "orient", "sides", "ep"];
 export const JSON_HEADER_KEYS = ["rows", "positions", "pitch", "kind", "numbering", "head", "slot", "stripW", "stripH", "post", "socketH", "rowSpacing", "pin1"];
 export const JSON_IMAGE_KEYS = ["mode", "data", "src", "missing", "name", "fit", "opacity", "scale", "scaleY", "offsetX", "offsetY", "ptX", "ptY", "iw", "ih", "link", "rotate", "flip", "flipX", "flipY", "marking", "showNumbers", "leaders", "anchors"];
 export const JSON_SET_KEYS = ["name", "bg", "fg"];

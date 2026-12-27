@@ -67,16 +67,65 @@ export const PKG_COLORS = {
 export const MARKING_COLORS = {
   "Auto":null, "White":"#ffffff", "Grey":"#9e9e9e",
   "Black":"#111111", "Gold":"#d4a017" };
-export const epOf = pkg => !pkg?.ep ? null
-  : { inherent: pkg.ep === "inherent",
-      size: pkg.ep === "inherent" || pkg.ep === "varies" ? null : pkg.ep,
-      varies: pkg.ep === "varies" };
+export const epOf = pkg => {
+  const ep = pkg?.ep;
+  if (!ep || typeof ep !== "object") return null;
+  const sized = typeof ep.w === "number" && typeof ep.l === "number";
+  // Display string composed here (the file stores numbers):
+  // whole millimetres keep one decimal ("3.0"), fractions their
+  // shortest form ("1.83", "2.1") — the pre-migration strings'
+  // own convention.
+  const mm = v => Number.isInteger(v) ? v.toFixed(1) : String(v);
+  return { size: sized ? `${mm(ep.w)} × ${mm(ep.l)} mm` : null };
+};
+// Pin 0's PLACEMENT in a package definition: pin0DefOf scans the
+// package's ABCD sequences for the pin-0 element and reports its
+// side and its index among that side's pin elements, or null
+// when no sequence places pin 0 (the EP is then UNPLACED and the
+// renderer draws the corner callout).
+export const pin0DefOf = pkg => {
+  const sides = pkg?.sidesABCD;
+  if (!sides) return null;
+  for (const k of ["A", "B", "C", "D"]) {
+    const seq = sides[k];
+    if (!Array.isArray(seq)) continue;
+    let index = 0;
+    for (const el of seq) {
+      const n = typeof el === "number" ? el
+        : el && typeof el === "object" && "pin" in el ? el.pin : undefined;
+      if (n === undefined) continue;
+      if (n === 0) return { side: k, index };
+      index++;
+    }
+  }
+  return null;
+};
+// THE pin-0 definition (EP build, 2026-12-26 — ONE rule shared by
+// format.js epAvailable, app.js pin0Defined and render.js): pin 0
+// is defined iff the package carries an `ep` object OR a sequence
+// places pin 0. A bare package TYPE never synthesises one (the
+// Custom type clauses are deleted). For a Custom part, its own
+// pin-0 row WITH content also defines it — a Custom package's
+// "package file" is the part itself, and the row is where an
+// unplaced EP's data lives (the editor's EP section).
+export const pin0DefinedFor = (pkg, state) => {
+  if (epOf(pkg) || pin0DefOf(pkg)) return true;
+  if (state?.pkg === "Custom") {
+    const own = (state.pins || []).find(p => p.n === 0);
+    if (own && pinHasContent(own)) return true;
+  }
+  return false;
+};
 // The Pin 0 (EP) entry for a state, or null when the EP is off:
 // the state's own Pin 0 data when it carries any, else the
 // synthesized GND entry for a package with an EP — the same
 // entry render.js's gndPin has always fallen back to. The
 // bottom-band rule (chartBands below) seats this entry in the
 // bottom band; render.js keeps it for the fallback drawings.
+// NOTE: this synthesis serves PLACED pin 0 only (the solver and
+// the seating paths call it when a sequence carries pin 0); the
+// unplaced callout never synthesises — it draws the part's own
+// row or an empty pin.
 export const epPinOf = (pkg, state) => {
   if (!state?.ep) return null;
   const own = (state.pins || []).find(p => p.n === 0);
@@ -190,7 +239,7 @@ export const registerPackage = (filePkg, indexEntry) => {
 // the two equal, and ensurePackage re-registers the file's own
 // copy over it at startup.
 export const PLACEHOLDER_PACKAGE = {
-  id: "SOP-16", ep: "2.4 × 5.1 mm", type: "SOIC", silkRot: 90,
+  id: "SOP-16", ep: { w: 2.4, l: 5.1 }, type: "SOIC", silkRot: 90,
   aliases: ["SOIC-16"], pins: 16,
   sides: {
     A: [{ offset: 0.51 }, 1, 2, 3, 4, { offset: 0.63 }, 0,

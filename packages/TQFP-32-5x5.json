@@ -1,6 +1,6 @@
 {
  "id": "TQFP-32-5x5",
- "ep": "varies",
+ "ep": {},
  "type": "TQFP",
  "silkRot": 90,
  "aliases": [
@@ -17,11 +17,7 @@
    3,
    4,
    {
-    "offset": 0.25
-   },
-   0,
-   {
-    "offset": 0.25
+    "offset": 0.5
    },
    5,
    6,

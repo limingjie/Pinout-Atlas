@@ -1,6 +1,9 @@
 {
  "id": "SOP-16",
- "ep": "2.4 × 5.1 mm",
+ "ep": {
+  "w": 2.4,
+  "l": 5.1
+ },
  "type": "SOIC",
  "silkRot": 90,
  "aliases": [

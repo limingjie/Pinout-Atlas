@@ -115,6 +115,14 @@ await test("library states identical to the pre-rollout states (format rollout f
   // renders unchanged beyond the named stored-precision /
   // float-order / pin-0-seating classes; every other entry is
   // untouched.
+  // Regenerated again, deliberately, for the EP redesign
+  // (Mingjie 2026-12-26): the ESP32-WROOM-32 entry only — its
+  // pkgCustom side-A sequence no longer carries pin 0 (the
+  // redesign strips it: pin 0 is UNPLACED and renders as the
+  // corner callout); the neighbouring offsets merged by
+  // exactly one pitch (0.44 + 0.83 = 1.27), so every numbered
+  // centre is unchanged (proven by the build's centre-identity
+  // probe); every other entry is untouched.
   const hashes = JSON.parse(fs.readFileSync(
     new URL("./fixtures/pre-rollout-state-hashes.json", import.meta.url), "utf8"));
   const stable = v => JSON.stringify(v, (k, val) =>
@@ -402,7 +410,7 @@ await test("packages have sane metadata", () => {
   assert.equal(qfn5.sides, 4);
   assert.equal(qfn5.body, "5.0 × 5.0 mm"); assert.equal(qfn5.span, "5.0 mm");
   assert.equal(qfn5.pitch, "0.5 mm"); assert.equal(qfn5.lead, "0.25 mm");
-  assert.equal(epOf(qfn5)?.inherent, true, "C1: QFN-28-5x5 EP inherent");
+  assert(epOf(qfn5) && epOf(qfn5).size == null, "C1: QFN-28-5x5 EP defined, size unspecified (bare {} — the redesign merged inherent/varies)");
   // C1 guard: the original QFN-28 (WCH 4x4, 0.4 pitch) is untouched.
   const qfn28 = pkgById("QFN-28");
   assert.equal(qfn28.body, "4.0 × 4.0 mm", "C1: QFN-28 body unchanged");
@@ -419,7 +427,7 @@ await test("packages have sane metadata", () => {
   assert(vqfn28, "QFN-28-4x4-045 exists (ATmega328P 28M1 VQFN-28)");
   assert.equal(PACKAGES[PACKAGES.length - 14].id, "QFN-28-4x4-045", "QFN-28-4x4-045 appended at the end in its bundle (append-only catalogue; Tier 2 and ch32fun entries appended after it)");
   assert.equal(vqfn28.type, "QFN"); assert.equal(vqfn28.pins, 28);
-  assert.equal(vqfn28.sides, 4); assert.equal(epOf(vqfn28)?.inherent, true, "QFN-28-4x4-045 EP inherent");
+  assert.equal(vqfn28.sides, 4); assert(epOf(vqfn28) && epOf(vqfn28).size == null, "QFN-28-4x4-045 EP defined, size unspecified (bare {} — the redesign merged inherent/varies)");
   assert.equal(vqfn28.body, "4.0 × 4.0 mm"); assert.equal(vqfn28.span, "4.0 mm");
   assert.equal(vqfn28.pitch, "0.45 mm"); assert.equal(vqfn28.lead, "0.22 mm");
   // Tier 2 famous-MCU blockers (Library desk request, 2026-12-24):
@@ -429,19 +437,19 @@ await test("packages have sane metadata", () => {
   const qfn56 = pkgById("QFN-56");
   assert(qfn56, "QFN-56 exists (Raspberry Pi RP2040, datasheet §5.1: 7x7, 0.4 pitch, EP 3.1)");
   assert.equal(qfn56.type, "QFN"); assert.equal(qfn56.pins, 56);
-  assert.equal(qfn56.sides, 4); assert.equal(epOf(qfn56)?.inherent, true, "QFN-56 EP inherent");
+  assert.equal(qfn56.sides, 4); assert(epOf(qfn56) && epOf(qfn56).size == null, "QFN-56 EP defined, size unspecified (bare {} — the redesign merged inherent/varies)");
   assert.equal(qfn56.body, "7.0 × 7.0 mm"); assert.equal(qfn56.span, "7.0 mm");
   assert.equal(qfn56.pitch, "0.4 mm"); assert.equal(qfn56.lead, "0.2 mm");
   const qfn60 = pkgById("QFN-60");
   assert(qfn60, "QFN-60 exists (Raspberry Pi RP2350, datasheet §14.1: 7x7, 0.4 pitch, EP 3.4)");
   assert.equal(qfn60.type, "QFN"); assert.equal(qfn60.pins, 60);
-  assert.equal(qfn60.sides, 4); assert.equal(epOf(qfn60)?.inherent, true, "QFN-60 EP inherent");
+  assert.equal(qfn60.sides, 4); assert(epOf(qfn60) && epOf(qfn60).size == null, "QFN-60 EP defined, size unspecified (bare {} — the redesign merged inherent/varies)");
   assert.equal(qfn60.body, "7.0 × 7.0 mm"); assert.equal(qfn60.span, "7.0 mm");
   assert.equal(qfn60.pitch, "0.4 mm"); assert.equal(qfn60.lead, "0.2 mm");
   const qfn486 = pkgById("QFN-48-6x6");
   assert(qfn486, "QFN-48-6x6 exists (Nordic nRF52832 PS: QFN-48 6x6, 0.4 pitch, EP 4.6)");
   assert.equal(qfn486.type, "QFN"); assert.equal(qfn486.pins, 48);
-  assert.equal(qfn486.sides, 4); assert.equal(epOf(qfn486)?.inherent, true, "QFN-48-6x6 EP inherent");
+  assert.equal(qfn486.sides, 4); assert(epOf(qfn486) && epOf(qfn486).size == null, "QFN-48-6x6 EP defined, size unspecified (bare {} — the redesign merged inherent/varies)");
   assert.equal(qfn486.body, "6.0 × 6.0 mm"); assert.equal(qfn486.span, "6.0 mm");
   assert.equal(qfn486.pitch, "0.4 mm"); assert.equal(qfn486.lead, "0.2 mm");
   // Guard: the existing QFN-48 (7x7, 0.5 pitch) is untouched — the
@@ -474,7 +482,7 @@ await test("packages have sane metadata", () => {
   const qfn324 = pkgById("QFN-32-4x4");
   assert(qfn324, "QFN-32-4x4 exists (CH32V006K8U6 / CH32L103K8U6 / CH573X / CH32V007)");
   assert.equal(qfn324.type, "QFN"); assert.equal(qfn324.pins, 32);
-  assert.equal(qfn324.sides, 4); assert.equal(epOf(qfn324)?.inherent, true, "QFN-32-4x4 EP inherent");
+  assert.equal(qfn324.sides, 4); assert(epOf(qfn324) && epOf(qfn324).size == null, "QFN-32-4x4 EP defined, size unspecified (bare {} — the redesign merged inherent/varies)");
   assert.equal(qfn324.body, "4.0 × 4.0 mm"); assert.equal(qfn324.span, "4.0 mm");
   assert.equal(qfn324.pitch, "0.4 mm"); assert.equal(qfn324.lead, "0.2 mm");
   const qfn32 = pkgById("QFN-32");
@@ -485,7 +493,7 @@ await test("packages have sane metadata", () => {
   const qfn485 = pkgById("QFN-48-5x5");
   assert(qfn485, "QFN-48-5x5 exists (CH582M / CH583M)");
   assert.equal(qfn485.type, "QFN"); assert.equal(qfn485.pins, 48);
-  assert.equal(qfn485.sides, 4); assert.equal(epOf(qfn485)?.inherent, true, "QFN-48-5x5 EP inherent");
+  assert.equal(qfn485.sides, 4); assert(epOf(qfn485) && epOf(qfn485).size == null, "QFN-48-5x5 EP defined, size unspecified (bare {} — the redesign merged inherent/varies)");
   assert.equal(qfn485.body, "5.0 × 5.0 mm"); assert.equal(qfn485.span, "5.0 mm");
   assert.equal(qfn485.pitch, "0.35 mm"); assert.equal(qfn485.lead, "0.18 mm");
   // QFN-12: CH32V006DS0 V1.8 Ch.4 (QFN12 2*2mm, 0.4mm — the pitch
@@ -493,7 +501,7 @@ await test("packages have sane metadata", () => {
   const qfn12 = pkgById("QFN-12");
   assert(qfn12, "QFN-12 exists (CH32V002D4U6 / CH32X035D8U6 / CH32V005 D-suffix)");
   assert.equal(qfn12.type, "QFN"); assert.equal(qfn12.pins, 12);
-  assert.equal(qfn12.sides, 4); assert.equal(epOf(qfn12)?.inherent, true, "QFN-12 EP inherent");
+  assert.equal(qfn12.sides, 4); assert(epOf(qfn12) && epOf(qfn12).size == null, "QFN-12 EP defined, size unspecified (bare {} — the redesign merged inherent/varies)");
   assert.equal(qfn12.body, "2.0 × 2.0 mm"); assert.equal(qfn12.span, "2.0 mm");
   assert.equal(qfn12.pitch, "0.4 mm"); assert.equal(qfn12.lead, "0.2 mm");
   // CH32H417DS0 V1.9 Ch.4 packages table: QFN68 8x8/0.4, QFN88
@@ -502,14 +510,14 @@ await test("packages have sane metadata", () => {
   const qfn68 = pkgById("QFN-68");
   assert(qfn68, "QFN-68 exists (CH32V307WCU6 / CH32V208WBU6 / CH32H417WEU6)");
   assert.equal(qfn68.type, "QFN"); assert.equal(qfn68.pins, 68);
-  assert.equal(qfn68.sides, 4); assert.equal(epOf(qfn68)?.inherent, true, "QFN-68 EP inherent");
+  assert.equal(qfn68.sides, 4); assert(epOf(qfn68) && epOf(qfn68).size == null, "QFN-68 EP defined, size unspecified (bare {} — the redesign merged inherent/varies)");
   assert.equal(qfn68.body, "8.0 × 8.0 mm"); assert.equal(qfn68.span, "8.0 mm");
   assert.equal(qfn68.pitch, "0.4 mm"); assert.equal(qfn68.lead, "0.2 mm");
   const qfn606 = pkgById("QFN-60-6x6");
   assert(qfn606, "QFN-60-6x6 exists (CH32H416RDU6 / CH32H415REU6, WCH form QFN60x6)");
   assert.equal(PACKAGES[PACKAGES.length - 5].id, "QFN-60-6x6", "QFN-60-6x6 in the appended ch32fun block");
   assert.equal(qfn606.type, "QFN"); assert.equal(qfn606.pins, 60);
-  assert.equal(qfn606.sides, 4); assert.equal(epOf(qfn606)?.inherent, true, "QFN-60-6x6 EP inherent");
+  assert.equal(qfn606.sides, 4); assert(epOf(qfn606) && epOf(qfn606).size == null, "QFN-60-6x6 EP defined, size unspecified (bare {} — the redesign merged inherent/varies)");
   assert.equal(qfn606.body, "6.0 × 6.0 mm"); assert.equal(qfn606.span, "6.0 mm");
   assert.equal(qfn606.pitch, "0.35 mm"); assert.equal(qfn606.lead, "0.18 mm");
   // Guard: the plain QFN-60 stays the RP2350 7x7/0.4 entry — the
@@ -519,14 +527,14 @@ await test("packages have sane metadata", () => {
   const qfn88 = pkgById("QFN-88");
   assert(qfn88, "QFN-88 exists (CH32H417MEU6)");
   assert.equal(qfn88.type, "QFN"); assert.equal(qfn88.pins, 88);
-  assert.equal(qfn88.sides, 4); assert.equal(epOf(qfn88)?.inherent, true, "QFN-88 EP inherent");
+  assert.equal(qfn88.sides, 4); assert(epOf(qfn88) && epOf(qfn88).size == null, "QFN-88 EP defined, size unspecified (bare {} — the redesign merged inherent/varies)");
   assert.equal(qfn88.body, "10.0 × 10.0 mm"); assert.equal(qfn88.span, "10.0 mm");
   assert.equal(qfn88.pitch, "0.4 mm"); assert.equal(qfn88.lead, "0.2 mm");
   const qfn128 = pkgById("QFN-128");
   assert(qfn128, "QFN-128 exists (CH32H417QEU6)");
   assert.equal(PACKAGES[PACKAGES.length - 3].id, "QFN-128", "QFN-128 in the appended ch32fun block");
   assert.equal(qfn128.type, "QFN"); assert.equal(qfn128.pins, 128);
-  assert.equal(qfn128.sides, 4); assert.equal(epOf(qfn128)?.inherent, true, "QFN-128 EP inherent");
+  assert.equal(qfn128.sides, 4); assert(epOf(qfn128) && epOf(qfn128).size == null, "QFN-128 EP defined, size unspecified (bare {} — the redesign merged inherent/varies)");
   assert.equal(qfn128.body, "12.3 × 12.3 mm"); assert.equal(qfn128.span, "12.3 mm");
   assert.equal(qfn128.pitch, "0.35 mm"); assert.equal(qfn128.lead, "0.18 mm");
   // QSOP-24/-28: true QSOP bodies (JEDEC MO-137 form), their own
@@ -563,12 +571,12 @@ await test("EP: property on existing packages, codec flag, Pin 0 synthesis, foot
     "TSSOP-20","TSSOP-24","TSSOP-28","TSSOP-38","MSOP-8","MSOP-10","VSSOP-8","VSSOP-10"];
   for (const id of optional) {
     const ep = epOf(pkgById(id));
-    assert(ep && !ep.inherent, id + " EP optional");
+    assert(ep, id + " EP defined (was: optional/varies or sized)");
   }
   assert.equal(epOf(pkgById("SOP-8")).size, "2.3 × 2.3 mm");
   assert.equal(epOf(pkgById("TSSOP-16")).size, "3.0 × 3.0 mm");
   for (const id of ["DFN-6","DFN-8","DFN-10","WSON-8","QFN-16","QFN-28","QFN-64"])
-    assert(epOf(pkgById(id))?.inherent, id + " EP inherent");
+    assert(epOf(pkgById(id)) && epOf(pkgById(id)).size == null, id + " EP defined, size unspecified (bare {})");
   for (const id of ["SSOP-16","SSOP-20","SSOP-24","SSOP-28","DIP-8","SOT-223"])
     assert.equal(epOf(pkgById(id)), null, id + " no EP checkbox");
   // EP on, no Pin 0 data: synthesized bottom GND; codec bit 16 round-trips
@@ -834,11 +842,20 @@ await test("package files: schema shape + fill + inside-body (Q7)", () => {
     assert.equal(numbered.length, f.pins, `${e.id}: sequence carries exactly pins numbered pins`);
     for (const [n, c] of seen) assert.equal(c, 1, `${e.id}: pin ${n} appears exactly once`);
     if (f.ep) {
-      assert(pin0 && pin0.side === "A", `${e.id}: EP package carries pin 0 in side A (Q5)`);
-      // Stored offsets are rounded to 0.01 mm (§2.3), so the stored
-      // pin-0 centre can sit up to one rounding step off the exact
-      // midpoint (SOP-8: 2.51 vs 2.50); P1's solver-space check was exact.
-      assert(Math.abs(pin0.centre - L / 2) <= 0.0101, `${e.id}: pin 0 centred in side A`);
+      // EP REDESIGN (2026-12-26, supersedes Q5's placement half):
+      // a FOUR-side package's pin 0 is UNPLACED — no sequence
+      // carries it; the renderer draws the corner callout. A
+      // TWO-side package keeps Q5: pin 0 placed in side A,
+      // centred (a normal pin).
+      if (e.sides === 4)
+        assert(!pin0, `${e.id}: four-side EP package carries NO pin 0 in any sequence (callout)`);
+      else {
+        assert(pin0 && pin0.side === "A", `${e.id}: EP package carries pin 0 in side A (Q5)`);
+        // Stored offsets are rounded to 0.01 mm (§2.3), so the stored
+        // pin-0 centre can sit up to one rounding step off the exact
+        // midpoint (SOP-8: 2.51 vs 2.50); P1's solver-space check was exact.
+        assert(Math.abs(pin0.centre - L / 2) <= 0.0101, `${e.id}: pin 0 centred in side A`);
+      }
     } else assert(!pin0, `${e.id}: no pin 0 without an EP`);
   }
 });

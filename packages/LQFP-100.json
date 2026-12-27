@@ -1,6 +1,6 @@
 {
  "id": "LQFP-100",
- "ep": "varies",
+ "ep": {},
  "type": "LQFP",
  "silkRot": 90,
  "aliases": [],
@@ -24,9 +24,8 @@
    12,
    13,
    {
-    "offset": 0
+    "offset": 0.5
    },
-   0,
    14,
    15,
    16,

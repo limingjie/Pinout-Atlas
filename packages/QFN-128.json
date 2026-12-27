@@ -1,6 +1,6 @@
 {
  "id": "QFN-128",
- "ep": "inherent",
+ "ep": {},
  "type": "QFN",
  "silkRot": 90,
  "aliases": [],
@@ -27,11 +27,7 @@
    15,
    16,
    {
-    "offset": 0.17
-   },
-   0,
-   {
-    "offset": 0.17
+    "offset": 0.34
    },
    17,
    18,

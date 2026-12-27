@@ -1,9 +1,9 @@
 // Pins editor: pin builder rows, side groups, gaps, drag,
 // caret and the block popup (repo-structure Phase 2, split from app.js).
-import { activePins, pkgPinCount } from "../data.js";
+import { activePins, pkgPinCount, pin0DefOf } from "../data.js";
 import { SIDE_KEYS, chartBands, chartSides, gapKFor, orientOf, physicalBands, pitchMmOf, quadSides, rotateSides, selSidesOf, solveBadgeReserve, solveSideSequences } from "../model.js";
 import { editorBands, editorSides, pkgOf } from "../render.js";
-import { $, DD_SVG, bindNumField, caretHistory, historyIdx, pruneEmptyPin0, render, restore, setOf, state, view } from "../app.js";
+import { $, DD_SVG, bindNumField, caretHistory, historyIdx, pin0Defined, pruneEmptyPin0, render, restore, setOf, state, view } from "../app.js";
 import { closePopup, phoneView, popupEl, positionPopup, showPopup } from "./popups.js";
 import { attachBlockInteraction, chipLabel, makeDropPlaceholder, movePlaceholder, placeholderCovered } from "./blockint.js";
 import { selectedSet, setSelectedSet } from "./sets.js";
@@ -901,8 +901,12 @@ function commitSeqDrag(wrap) {
   for (const [key, m] of seqGroups) {
     const cards = [...wrap.querySelectorAll(
       `.pinCard[data-group="${key}"]`)];
-    if (!cards.length) continue;
     const cur = state.pkgCustom.sides[m.side] || [];
+    // No cards left AND nothing stored: nothing to write. No
+    // cards but a stored sequence: every element was dragged
+    // out (e.g. pin 0 into the EP section) — write the empty
+    // sequence, or the departed element would resurrect.
+    if (!cards.length && !cur.length) continue;
     const formOf = n => {
       const el = cur.find(e => e === n ||
         (e && typeof e === "object" && e.pin === n));
@@ -1365,8 +1369,41 @@ export function buildPins() {
         return have.size === want.size && [...want].every(n => have.has(n));
       });
     })();
-  for (const pin of state.pins.filter(p => p.n === 0 && !pin0Grouped))
-    orderedItems.push({ pin, key: "0" });
+  // EP SECTION (EP build, 2026-12-26): pin 0 UNPLACED (no
+  // sequence carries it) heads the list under an "EP / Pin 0"
+  // header — a section pinned permanently on top, belonging to
+  // NO side; the editor face of the callout rule. Custom parts
+  // always get the section (with an empty drop zone while pin
+  // 0 is placed or absent): pin 0 dragged into a side becomes
+  // placed (a normal pin — it then lists in that side's
+  // verbatim group like any element); dragged back here it is
+  // unplaced again (the sequence commit drops it from the
+  // side). Catalogue parts get the section when pin 0 is
+  // defined and unplaced — its rows stay editable like every
+  // catalogue pin, but its grip is inert (placement is the
+  // package's data).
+  const p0pins = state.pins.filter(p => p.n === 0);
+  const epFolded = sideFolded("EP");
+  if (!pinSortSorted() && seqCustom() && pin0Grouped) {
+    orderedItems.push({ hdr: "EP / Pin 0", key: "EP", folded: epFolded });
+    if (!epFolded) orderedItems.push({ zone: "EP" });
+  }
+  if (!pin0Grouped) {
+    const showEp = !pinSortSorted() &&
+      (seqCustom() || (pin0Defined() && p0pins.length));
+    if (showEp) {
+      orderedItems.push({ hdr: "EP / Pin 0", key: "EP", folded: epFolded });
+      for (const pin of p0pins) {
+        const it = { pin, key: "EP" };
+        if (epFolded) it.folded = true;
+        orderedItems.push(it);
+      }
+      if (seqCustom() && !p0pins.length && !epFolded)
+        orderedItems.push({ zone: "EP" });
+    } else {
+      for (const pin of p0pins) orderedItems.push({ pin, key: "0" });
+    }
+  }
   // Per group, items are built in CHART order and listed
   // exactly so — the fixed reading directions (2026-12-25
   // 23:45) mean the listed order IS the chart order; nothing
@@ -1472,7 +1509,9 @@ export function buildPins() {
   const groupZoneEl = key => {
     const z = document.createElement("div");
     z.className = "pinGroupEmpty"; z.dataset.group = key;
-    z.textContent = "No pins on this side — drop a pin here, or + to add one";
+    z.textContent = key === "EP"
+      ? "Pin 0 on no side — drawn as the corner callout. Drag pin 0 here to unplace it."
+      : "No pins on this side — drop a pin here, or + to add one";
     z.addEventListener("dragover", e => {
       const drag = wrap.querySelector(".pinCard.dragging");
       if (!drag || drag.classList.contains("gapCard")) return;
@@ -1544,7 +1583,7 @@ export function buildPins() {
         txt.className = "pinDirText"; txt.textContent = range;
         h.appendChild(txt);
       }
-      if (assignmentEditable()) {
+      if (assignmentEditable() && item.key !== "EP") {
         // Editable parts (assignmentEditable: image packages
         // from any origin, the user's own Custom parts) own
         // their pin list: any side group can grow a pin (the

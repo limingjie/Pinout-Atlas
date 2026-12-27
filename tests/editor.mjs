@@ -2,7 +2,7 @@
 // One of the per-area suites imported by tests/run.mjs
 // (repo-structure Phase 3: tests moved verbatim from the
 // single-file suite, in their original relative order).
-import { assert, fs, PACKAGES, DEFAULT_SETS, blankPart, pkgById, CP_FAMILY, activePins, chartSides, physicalBands, canonicalizeState, jsonV1Text, parseJsonV1, parseNumText, fmtNum, stepNumText, CUSTOM_PKG_TYPES, epAvailable, renderSVG, renderPackagePreview, pkgOf, editorSides, editorBands, orientOf, rotateSides, pack, unpack, encodeState, decodeState, brandGroup, brandStackedGroup, brandStackW, brandStackH, BRAND_PINOUT_EM, BRAND_ATLAS_EM, GENERIC_EXAMPLE, byPart, EDITOR_FILES, editorSource, sideCapability, SIDE_KEYS, SIDE_DIR_KEYS, test, blocks } from "./harness.mjs";
+import { assert, fs, PACKAGES, DEFAULT_SETS, blankPart, pkgById, pin0DefOf, CP_FAMILY, activePins, chartSides, physicalBands, canonicalizeState, jsonV1Text, parseJsonV1, parseNumText, fmtNum, stepNumText, CUSTOM_PKG_TYPES, epAvailable, renderSVG, renderPackagePreview, pkgOf, editorSides, editorBands, orientOf, rotateSides, pack, unpack, encodeState, decodeState, brandGroup, brandStackedGroup, brandStackW, brandStackH, BRAND_PINOUT_EM, BRAND_ATLAS_EM, GENERIC_EXAMPLE, byPart, EDITOR_FILES, editorSource, sideCapability, SIDE_KEYS, SIDE_DIR_KEYS, test, blocks } from "./harness.mjs";
 import { fileURLToPath } from "node:url";
 import { computeStamp, moduleFiles, verifyIndex } from "../scripts/stamp.mjs";
 import { LEAD_COLORS, PKG_COLORS, MARKING_COLORS } from "../js/data.js";
@@ -940,7 +940,7 @@ await test("bundle: package taxonomy — unified row, type/family layers, DFN fa
   // inherent EP) is untouched, and a custom seeded from a DFN keeps
   // the QFN shape it always took (CUSTOM_PKG_TYPES has no DFN).
   assert.equal(pkgById("DFN-8").sides, 2, "DFN stays 2-sided");
-  assert.equal(pkgById("DFN-8").ep, "inherent", "DFN EP stays inherent");
+  assert.deepEqual(pkgById("DFN-8").ep, {}, "DFN EP is a bare object (exists, size unspecified — was the string 'inherent')");
   assert.equal((js.match(/DFN:"QFN"/g) || []).length, 2,
     "shape + seed maps preserve DFN -> QFN custom shape");
   // QSOP customs take the QSOP shape (not the SOIC the SSOP family
@@ -1100,10 +1100,14 @@ await test("phase (a2): TO and PLCC are real custom types; TO Custom… dropped 
   assert.equal(pkgOf(plccState).type, "PLCC", "pkgOf passes the PLCC type through (J-lead stub)");
   const plccLink = await decodeState(await encodeState(plccState));
   assert.deepEqual(plccLink.pkgCustom, plccState.pkgCustom, "PLCC custom survives share-link round-trip");
-  // Rider (D2 item 4): a missing custom type reads as SOIC for EP
-  // availability — epAvailable agrees with currentEp/pkgOf.
-  assert.equal(epAvailable({ pkg: "Custom", pkgCustom: { pins: 8 } }), true,
-    "epAvailable: missing type = SOIC reading (EP varies)");
+  // EP REDESIGN (2026-12-26, supersedes the D2 rider): a bare
+  // package type NEVER synthesises a pin 0 — a Custom part
+  // defines pin 0 only through pkgCustom.ep, a sequence
+  // placement, or its own pin-0 row with content.
+  assert.equal(epAvailable({ pkg: "Custom", pkgCustom: { pins: 8 } }), false,
+    "epAvailable: missing type synthesises nothing");
+  assert.equal(epAvailable({ pkg: "Custom", pkgCustom: { pins: 8, ep: {} } }), true,
+    "epAvailable: pkgCustom.ep object defines pin 0");
 });
 
 await test("a2-fix: quad customs drop a two-side-only sidePins4; SMD footprint tab centred", async () => {
@@ -1575,7 +1579,7 @@ await test("bundle: one on/off control — the .tog switch everywhere", () => {
   assert(!html.includes('id="remapCheck"') && !html.includes('id="epCheck"'),
     "old .togWrap header wraps gone");
   assert(app.includes('$(\"noRemapView\").setAttribute("aria-pressed", String(view === "full"))') &&
-    app.includes('{ hidden: !(ep || hasPin0), on: !!state.ep, aria: "pressed" }'),
+    app.includes('{ hidden: !pin0Defined(), on: !!state.ep, aria: "pressed" }'),
     "header icons sync via aria-pressed, never .checked");
   assert(!app.includes('noRemapView").checked') && !app.includes('epToggle").checked') &&
     !app.includes('addEventListener("change", e => {\n  state.ep'),
@@ -2239,7 +2243,7 @@ await test("bundle: pins header icons — sort toggle (123 / Sides) + Remap/EP i
   assert(app.includes('$("noRemapView").classList.toggle("on", view === "full")') &&
     app.includes('syncCtl($("epToggle"),'),
     "icon state = .on + aria-pressed (the hdrCircle treatment; EP via the one sync mechanism)");
-  assert(app.includes('{ hidden: !(ep || hasPin0), on: !!state.ep, aria: "pressed" }'),
+  assert(app.includes('{ hidden: !pin0Defined(), on: !!state.ep, aria: "pressed" }'),
     "EP icon hides itself (no wrap span) when there is nothing to show");
   assert(app.includes('state.ep = $("epToggle").getAttribute("aria-pressed") !== "true";'),
     "EP click handler reads aria-pressed");
@@ -3623,8 +3627,8 @@ await test("audit Batch D #2: duplication unification — one draft write, one r
   // Comment chip: one drawing function, one call per band path.
   assert(render.includes("function commentChip(x, cy, pin, comment) {"),
     "render.js draws the comment chip in one place");
-  assert.equal(render.split("commentChip(").length - 1, 3,
-    "one definition, one call per band path");
+  assert.equal(render.split("commentChip(").length - 1, 4,
+    "one definition, one call per band path (L/R, T/B, GND band, and the EP callout row — EP redesign 2026-12-26)");
 });
 
 await test("library family labels: ch32v203/dac resolve via LIB_FAM_LABELS, not the Title-Case fallback", () => {
@@ -3805,4 +3809,36 @@ await test("bug bundle 1+2: B5 predefined load asserts by-number; B4R open-part 
     { ...byPart("LM358"), style: { ...(byPart("LM358").style || {}), leadColor: "#d4a017" } }));
   assert.notEqual(renderSVG(lmGold, { view: "full" }), renderSVG(lm, { view: "full" }),
     "B3: LM358 chart follows leadColor");
+});
+
+await test("EP redesign: editor EP section — pinned on top, no side; Custom drag round-trip (2026-12-26)", () => {
+  const pins = fs.readFileSync(new URL("../js/editor/pins.js", import.meta.url), "utf8");
+  // The section exists in buildPins, ahead of the side groups,
+  // under its own header, and pin 0's card joins it (key "EP")
+  // whenever pin 0 is unplaced.
+  assert(pins.includes('orderedItems.push({ hdr: "EP / Pin 0", key: "EP", folded: epFolded });'),
+    "buildPins heads the list with the EP / Pin 0 section when pin 0 is unplaced");
+  assert(pins.includes('const it = { pin, key: "EP" };'),
+    "the unplaced pin-0 card belongs to the EP section, not a side");
+  assert(pins.includes("Pin 0 on no side — drawn as the corner callout."),
+    "the EP drop zone explains the unplaced state");
+  assert(pins.includes('item.key !== "EP"'),
+    "no + add-pin button on the EP header (pin 0 is never minted by a side add)");
+  // The drag round-trip at the data level: the sequence drag
+  // commit writes each governed side from its cards — a side
+  // whose cards all left writes the EMPTY sequence (or pin 0
+  // would resurrect), and the EP group itself owns no side.
+  assert(pins.includes("if (!cards.length && !cur.length) continue;"),
+    "commitSeqDrag writes an emptied side's empty sequence");
+  assert(!pins.includes('seqGroups.set("EP"'),
+    "the EP section registers no side in seqGroups (it belongs to no side)");
+  // Placement is exactly pin0DefOf over the part's sequences:
+  // moving pin 0 into a side places it (normal pin); removing
+  // it unplaces it (callout).
+  const pc = { sidesABCD: { A: [{ offset: 1 }, 1, 2], B: [], C: [], D: [] } };
+  assert.equal(pin0DefOf(pc), null, "no pin 0 in any sequence: unplaced");
+  pc.sidesABCD.A = [{ offset: 1 }, 1, 0, 2];
+  assert.deepEqual(pin0DefOf(pc), { side: "A", index: 1 }, "pin 0 placed in side A");
+  pc.sidesABCD.A = [{ offset: 1 }, 1, 2];
+  assert.equal(pin0DefOf(pc), null, "pin 0 dragged back out: unplaced again");
 });

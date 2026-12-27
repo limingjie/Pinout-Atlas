@@ -1,6 +1,6 @@
 {
  "id": "QFN-48-6x6",
- "ep": "inherent",
+ "ep": {},
  "type": "QFN",
  "silkRot": 90,
  "aliases": [
@@ -19,11 +19,7 @@
    5,
    6,
    {
-    "offset": 0.2
-   },
-   0,
-   {
-    "offset": 0.2
+    "offset": 0.4
    },
    7,
    8,

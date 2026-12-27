@@ -1,4 +1,4 @@
-import { CP_REFERENCE, DEFAULT_SETS, LEAD_COLORS, MARKING_COLORS, PKG_COLORS, blankPart, ensurePackage, epOf, fallbackSet, loadPackageIndex, pkgById, pkgPinCount } from "./data.js";
+import { CP_REFERENCE, DEFAULT_SETS, LEAD_COLORS, MARKING_COLORS, PKG_COLORS, blankPart, ensurePackage, epOf, pin0DefinedFor, fallbackSet, loadPackageIndex, pkgById, pkgPinCount } from "./data.js";
 import { SIDE_KEYS, bodyDimsOf, defaultSidesOf, orientDefault, orientOf, rotateSideKeys, selSidesOf, sideCapability } from "./model.js";
 import { DEFAULT_SPACING, canonicalizeState, parseNumText, stepNumText } from "./format.js";
 import { decodeState } from "./codec.js";
@@ -534,9 +534,17 @@ export const redo = () => restore(historyIdx + 1);
    row is hidden and pruned. EP is not drawn in the footprint. */
 export function currentEp() {
   if (state.pkg === "Custom")
-    return epOf({ ep: state.pkgCustom?.type === "QFN" ? "inherent"
-      : ["SOIC","QFP"].includes(state.pkgCustom?.type) || !state.pkgCustom?.type ? "varies" : undefined });
+    return epOf({ ep: state.pkgCustom?.ep });
   return epOf(pkgById(state.pkg));
+}
+// THE pin-0 definition (EP build, 2026-12-26): one rule with
+// data.js pin0DefinedFor and format.js epAvailable — pin 0 is
+// defined iff the package carries an `ep` object OR a sequence
+// places pin 0 (a Custom part's own pin-0 row with content also
+// defines it). A bare package TYPE never synthesises one. The
+// EP toggle is enabled iff pin 0 is defined.
+export function pin0Defined() {
+  return pin0DefinedFor(pkgOf(state), state);
 }
 function ensurePin0() {
   if (!state.pins.some(p => p.n === 0))
@@ -552,11 +560,11 @@ export function pruneEmptyPin0() {
     state.pins = state.pins.filter(p => p.n !== 0 || p.rows.flat().length);
 }
 export function syncEpControls() {
-  const ep = currentEp(), hasPin0 = state.pins.some(p => p.n === 0);
-  // Single merged option; hidden only when there is nothing to show
-  // (no EP on the package and no Pin 0 data, e.g. 74HC00 DIP-14).
+  // Single merged option; shown iff pin 0 is DEFINED (the one
+  // definition — ep object or sequence placement), e.g. hidden
+  // for 74HC00 DIP-14, which has neither.
   syncCtl($("epToggle"),
-    { hidden: !(ep || hasPin0), on: !!state.ep, aria: "pressed" });
+    { hidden: !pin0Defined(), on: !!state.ep, aria: "pressed" });
 }
 /* Show Remapping Functions greyed out when no remapping function is
    defined anywhere (kind "r" block); toggling would change nothing. */
@@ -820,7 +828,7 @@ export function render() {
       ? [["Dimensions", p.body], ["Pitch", p.pitch]]
       : [["Body", p.body], ["Incl. leads", p.span], ["Pitch", p.pitch],
       ["Lead", p.lead],
-      ...(ep ? [["EP", ep.size || (ep.inherent ? "inherent" : "available")]] : []),
+      ...(ep ? [["EP", ep.size || "available"]] : []),
       ...(p.aliases?.length ? [["Also known", p.aliases.join(", ")]] : [])];
     $("pkgSizes").innerHTML = rows.map(([k, v]) =>
       `<div><dt>${k}</dt><dd>${v}</dd></div>`).join(""); }

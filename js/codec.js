@@ -157,7 +157,10 @@ const pkgCustomTuple = c => {
     c.sides ? 0 : c.sidePins4 ? SIDE_KEYS.map(k => [...c.sidePins4[k]]) : 0,
     c.tabW ? tabTuple(c) : 0,
     c.silkRot != null ? c.silkRot : 0,
-    c.sides ? ["A", "B", "C", "D"].map(k => c.sides[k].map(seqElTuple)) : 0];
+    c.sides ? ["A", "B", "C", "D"].map(k => c.sides[k].map(seqElTuple)) : 0,
+    // Slot 14 (EP build, 2026-12-26): the pkgCustom ep object as
+    // [w, l], 0 for an unspecified size ({} writes [0, 0]).
+    c.ep ? [c.ep.w || 0, c.ep.l || 0] : 0];
   let last = extras.length - 1;
   while (last >= 0 && !extras[last]) last--;
   if (last >= 0) t.push(...extras.slice(0, last + 1));
@@ -453,7 +456,7 @@ export function unpack(a) {
 
   let pkgCustom;
   if (pkgCustomRaw !== 0) {
-    if (!Array.isArray(pkgCustomRaw) || ![8, 9, 10, 11, 12, 13, 14].includes(pkgCustomRaw.length) ||
+    if (!Array.isArray(pkgCustomRaw) || ![8, 9, 10, 11, 12, 13, 14, 15].includes(pkgCustomRaw.length) ||
         pkgCustomRaw.slice(0, 6).some((v, i) => !isNum(v) ||
           // Slot 5 (lead) may be 0 for IMG only — no leads there.
           (i === 5 && CUSTOM_PKG_TYPES[pkgCustomRaw[6]] === "IMG" ? v < 0 : v <= 0)) ||
@@ -525,6 +528,13 @@ export function unpack(a) {
       };
       pkgCustom.sides = { A: sd[0].map(decEl), B: sd[1].map(decEl),
         C: sd[2].map(decEl), D: sd[3].map(decEl) };
+    }
+    if (pkgCustomRaw[14] != null && pkgCustomRaw[14] !== 0) {
+      // EP object (EP build, 2026-12-26): [w, l], 0 = unspecified.
+      const epT = pkgCustomRaw[14];
+      if (!Array.isArray(epT) || epT.length !== 2 ||
+          epT.some(v => !isNum(v) || v < 0)) bad("pkgCustom ep");
+      pkgCustom.ep = epT[0] && epT[1] ? { w: epT[0], l: epT[1] } : {};
     }
     if (pkgCustomRaw[8]) {
       const h = pkgCustomRaw[8];

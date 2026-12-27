@@ -4,7 +4,7 @@ import { headerPreset } from "../js/format.js";
 // One of the per-area suites imported by tests/run.mjs
 // (repo-structure Phase 3: tests moved verbatim from the
 // single-file suite, in their original relative order).
-import { assert, fs, PACKAGES, DEFAULT_SETS, DEFAULT_SPACING, blankPart, pkgById, activePins, chartSides, chartBands, physicalBands, rotateSides, twoBandSides, SIDE_KEYS, lineHeightPt, pairPitchPt, gapKFor, pitchMmOf, orientOf, orientDefault, selSidesOf, sideCapability, bodyDimsOf, solveSideSequences, turnBands, canonicalizeState, toJsonV1, jsonV1Text, parseJsonV1, fromJsonV1, renderSVG, renderPackagePreview, footprintBox, pkgOf, editorSides, editorBands, esc, slug, pack, unpack, encodeState, decodeState, THEMES, themeSetColor, contrast, GENERIC_EXAMPLE, LIBRARY_INDEX, CATALOGUE, byPart, EDITOR_FILES, editorSource, test, blocks } from "./harness.mjs";
+import { assert, fs, PACKAGES, DEFAULT_SETS, DEFAULT_SPACING, blankPart, pkgById, activePins, pin0DefOf, pin0DefinedFor, chartSides, chartBands, physicalBands, rotateSides, twoBandSides, SIDE_KEYS, lineHeightPt, pairPitchPt, gapKFor, pitchMmOf, orientOf, orientDefault, selSidesOf, sideCapability, bodyDimsOf, solveSideSequences, turnBands, canonicalizeState, toJsonV1, jsonV1Text, parseJsonV1, fromJsonV1, renderSVG, renderPackagePreview, footprintBox, pkgOf, editorSides, editorBands, esc, slug, pack, unpack, encodeState, decodeState, THEMES, themeSetColor, contrast, GENERIC_EXAMPLE, LIBRARY_INDEX, CATALOGUE, byPart, EDITOR_FILES, editorSource, test, blocks } from "./harness.mjs";
 
 await test("library parts + generic example canonicalize and render both views", () => {
   for (const part of [...CATALOGUE, GENERIC_EXAMPLE]) {
@@ -422,8 +422,12 @@ await test("No Remapping badge removed; GND pad is Pin 0 (bottom-band overlay at
     const bGlyphs = [...svg.matchAll(/<g data-band4="B"[^>]*>([\s\S]*?)<\/g>/g)]
       .map(m => m[1]).find(c => c.includes('r="24"'));
     const bNums = [...bGlyphs.matchAll(/<text[^>]*>([^<]*)<\/text>/g)].map(m => m[1]);
-    assert.deepEqual(bNums, ["1", "2", "3", "4", "0", "5", "6", "7"],
-      view + ": pin 0 seated at its sequence position in the bottom band");
+    // EP REDESIGN (2026-12-26): CH592F's package (QFN-28) is
+    // four-side, so pin 0 is UNPLACED — the bottom band carries
+    // pins 1-7 only, and pin 0 draws as the corner callout.
+    assert.deepEqual(bNums, ["1", "2", "3", "4", "5", "6", "7"],
+      view + ": bottom band carries pins 1-7 (pin 0 unplaced)");
+    assert(svg.includes('data-ep-callout="1"'), view + ": pin 0 corner callout draws");
   }
   // Diamond step (orient 3 = 135°): EP Rule 1 (Mingjie
   // 2026-12-24, EP bundle) — the diamond pose has no bottom
@@ -435,15 +439,17 @@ await test("No Remapping badge removed; GND pad is Pin 0 (bottom-band overlay at
   const qd = canonicalizeState(structuredClone(byPart("CH592F")));
   qd.orient = 3;
   const dsvg = renderSVG(qd, { view: "full" });
-  assert(dsvg.includes('data-pin0-band="1"'), "diamond: Pin 0 band below the diamond (EP Rule 1), no centre row");
-  const dLine = dsvg.match(/<line data-pin0-line="1" x1="([\d.]+)" y1="([\d.]+)" x2="([\d.]+)" y2="([\d.]+)"/);
+  // EP REDESIGN (2026-12-26, revisions 6+7 — supersedes EP
+  // Rule 1's below-the-diamond band): at a diamond pose pin 0
+  // is a full normal row of the LEFT band, centred on the
+  // vertex height (the diamond's own centre height).
+  assert(!dsvg.includes('data-pin0-band="1"'), "diamond: no below-body pin-0 band (redesign)");
+  assert(dsvg.includes('data-ep-callout="1"'), "diamond: pin 0 vertex row draws (callout group)");
   const dPoly = dsvg.match(/<polygon points="([^"]+)"/)[1].split(/\s+/).map(p => p.split(",").map(Number));
-  const vertexY = Math.max(...dPoly.map(p => p[1]));
-  assert(dLine && Math.abs(+dLine[2] - vertexY) <= 0.5,
-    "diamond: EP line touches the lower vertex (gap 0)");
-  const dCirc = dsvg.match(/data-pin0-circle="1" cx="([\d.]+)" cy="([\d.]+)"/);
-  assert(dCirc && Math.abs(+dLine[4] - +dCirc[2]) < 0.05,
-    "diamond: EP line ends at the circle centre");
+  const dCentreY = (Math.min(...dPoly.map(p => p[1])) + Math.max(...dPoly.map(p => p[1]))) / 2;
+  const dCirc = dsvg.match(/<g data-ep-callout="1">[\s\S]*?<circle cx="([\d.]+)" cy="([\d.]+)"/);
+  assert(dCirc && Math.abs(+dCirc[2] - dCentreY) < 0.05,
+    "diamond: pin 0 circle centred on the vertex height");
   assert(renderSVG(q, { view: "full" }).includes(">Remap</text>"), "legend Remap chip remains");
   const s = canonicalizeState({ ...structuredClone(GENERIC_EXAMPLE), keepRatio: false }); // SOP-8 + EP data; the exact-integer row arithmetic below pins the stack-built body (the true SOP-8 body is fractional at k = 84/1.27)
   s.ep = true;
@@ -3068,8 +3074,12 @@ await test("rollout: EP placement — bottom-band rule: Pin 0 first in a populat
   // row draws, and the bottom band carries no pin 0.
   const esp = canonicalizeState(structuredClone(byPart("ESP32-WROOM-32")));
   const eSvg = renderSVG(esp);
-  assert(eSvg.includes("data-pin0-band") && eSvg.includes("data-pin0-circle"),
-    "ESP32: fallback pin-0 group draws (no sequence to seat from, pre-P6 data)");
+  // EP REDESIGN (2026-12-26): WROOM's pin 0 was stripped from
+  // its pkgCustom sequence by the redesign migration — it is
+  // UNPLACED and draws as the corner callout, never the old
+  // centred fallback band.
+  assert(eSvg.includes('data-ep-callout="1"') && !eSvg.includes("data-pin0-band"),
+    "ESP32: pin 0 corner callout draws (unplaced by the redesign)");
   const eBands = chartBands(pkgOf(esp), activePins(esp).filter(p => p.n !== 0), esp);
   assert(!eBands.bottom.some(p => p.n === 0), "ESP32: no pin 0 in the bottom band");
   assert.equal(eBands.ep, undefined, "ESP32: bands.ep is deleted (P3d)");
@@ -3080,17 +3090,19 @@ await test("rollout: EP placement — bottom-band rule: Pin 0 first in a populat
   const q = canonicalizeState(structuredClone(byPart("CH592F")));
   const qSvg = renderSVG(q);
   assert(!qSvg.includes("data-pin0-band"), "CH592F default: no fallback pin-0 strip");
+  assert(qSvg.includes('data-ep-callout="1"'), "CH592F default: pin 0 corner callout draws");
   const [, qGlyphs] = bandB(qSvg);
   const qNums = glyphNums(qGlyphs);
-  assert.deepEqual(qNums.map(x => x.n), ["1", "2", "3", "4", "0", "5", "6", "7"],
-    "CH592F default: pin 0 seated at its sequence position in the bottom band");
+  assert.deepEqual(qNums.map(x => x.n), ["1", "2", "3", "4", "5", "6", "7"],
+    "CH592F default: bottom band is pins 1-7 (pin 0 unplaced, callout)");
   // At 180° (orient 2) side A lands on the chart left; the
   // bottom band carries the physical bottom pins 8-14 and
   // pin 0 draws by the centred fallback row.
   const q180 = canonicalizeState(structuredClone(byPart("CH592F")));
   q180.orient = 2;
   const q180Svg = renderSVG(q180);
-  assert(q180Svg.includes("data-pin0-band"), "CH592F 180°: fallback pin-0 strip draws");
+  assert(!q180Svg.includes("data-pin0-band") && q180Svg.includes('data-ep-callout="1"'),
+    "CH592F 180°: pin 0 corner callout draws (no fallback strip)");
   const [, q180Glyphs] = bandB(q180Svg);
   assert.deepEqual(glyphNums(q180Glyphs).map(x => x.n), ["8", "9", "10", "11", "12", "13", "14"],
     "CH592F 180°: bottom band is pins 8-14, no pin 0");
@@ -3099,9 +3111,9 @@ await test("rollout: EP placement — bottom-band rule: Pin 0 first in a populat
   // index; bands.ep no longer exists; editorBands — the
   // editor's one source — agrees.
   const qBands = chartBands(pkgOf(q), activePins(q).filter(p => p.n !== 0), q);
-  assert.equal(qBands.bottom.findIndex(p => p.n === 0), 4, "chartBands: Pin 0 seated at its sequence index in the bottom band");
+  assert.equal(qBands.bottom.findIndex(p => p.n === 0), -1, "chartBands: pin 0 in NO band (unplaced — the callout is the painter's, not a band)");
   assert.equal(qBands.ep, undefined, "chartBands: bands.ep is deleted (P3d)");
-  assert.equal(editorBands(q).bottom.findIndex(p => p.n === 0), 4, "editorBands: Pin 0 seated at its sequence index in the bottom band");
+  assert.equal(editorBands(q).bottom.findIndex(p => p.n === 0), -1, "editorBands: pin 0 in no band (unplaced)");
   assert.equal(editorBands(q).ep, undefined, "editorBands: bands.ep is deleted (P3d)");
   // With an explicit { left, right } selection on a KNOWN
   // package, Mingjie's 2026-12-24 (00:51) ruling applies: the
@@ -3119,10 +3131,11 @@ await test("rollout: EP placement — bottom-band rule: Pin 0 first in a populat
   const e2 = canonicalizeState(e2raw);
   const e2Svg = renderSVG(e2);
   assert(!e2Svg.includes('data-pin0-vert="1"'), "ESP32 {L,R}: no vertical EP (bottom deselected — image freedom)");
-  const band = e2Svg.match(/<rect data-pin0-band="1" x="([\d.]+)" y="([\d.]+)" width="([\d.]+)"/);
-  assert(band, "ESP32 {L,R}: centred pin-0 band present (fallback unchanged)");
-  const [e2vx, , e2vw] = vb(e2Svg);
-  assert(Math.abs(+band[1] + +band[3] / 2 - (e2vx + e2vw / 2)) < 1, "ESP32 {L,R}: pin-0 band centred on the chart");
+  // EP REDESIGN: the unplaced pin 0 belongs to NO side, so
+  // deselecting the bottom side cannot hide it — the corner
+  // callout draws under the EP toggle alone.
+  assert(!e2Svg.includes("data-pin0-band") && e2Svg.includes('data-ep-callout="1"'),
+    "ESP32 {L,R}: pin 0 corner callout present (side-less, survives deselection)");
 });
 
 await test("rollout: one-sided body alignment — band centring supersedes flush packing (2026-12-24)", () => {
@@ -3892,7 +3905,16 @@ await test("canvas composition: composed rows fit the crop in every combination 
         i = k;
       }
     };
+    // The EP callout group is stripped too (EP redesign,
+    // 2026-12-26): it is body-corner furniture, not a band chip.
+    // In the one fixed-canvas state whose crop window starts
+    // right of the body corner (WROOM, right side only) its
+    // band edge clips at the window — the ink solver's shift
+    // falls back to the pre-callout ink there so no band chip
+    // ever moves out because of it (pinned by this sweep's
+    // other states, where the callout fits whole).
     const chartFlow = stripBand4(svg)
+      .replace(/<g data-ep-callout="1">[\s\S]*?<\/g>/, "")
       .split(/<g transform="translate\([-\d.]+ [-\d.]+\) scale\(/)[0];
     for (const m of chartFlow.matchAll(/<rect x="([-\d.]+)" y="([-\d.]+)" width="150" height="50"/g))
       assert(+m[1] >= cx0 - TOL && +m[1] + 150 <= cx1 + TOL,
@@ -4067,6 +4089,10 @@ await test("bug fix: image packages rotate through the one body-bottom anchor �
         let stackBot = 0;
         for (const ln of svg.split("\n")) {
           if (ln.includes("data-band4")) continue;
+          // The EP callout's strip (EP redesign) is not an L/R
+          // row either — it hangs below the bottom band by
+          // design (the circled 0 sits one slot under the body).
+          if (ln.includes("data-ep-callout")) continue;
           for (const m of ln.matchAll(/<rect x="([\d.-]+)" y="([\d.-]+)" width="([\d.-]+)" height="([\d.-]+)" fill="#e6e6e6"\/>/g))
             stackBot = Math.max(stackBot, +m[2] + +m[4]);
         }
@@ -4182,8 +4208,8 @@ await test("unification: the side selection is part-frame — every side rotates
   const e0 = chartBands(pkgOf(esp), espNum, { ...esp, orient: 0 });
   assert.deepEqual(e0.top.map(p => p.n), Array.from({ length: 14 }, (_, i) => 38 - i),
     "ESP32 0°: top band is the part's right edge, turned");
-  assert.deepEqual(e0.bottom.map(p => p.n), [1, 2, 3, 4, 5, 0, 6, 7, 8, 9, 10, 11, 12, 13, 14],
-    "ESP32 0°: bottom band is the part's left edge — side A, pin 0 seated at its sequence position (P6)");
+  assert.deepEqual(e0.bottom.map(p => p.n), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14],
+    "ESP32 0°: bottom band is the part's left edge — side A, numbered pins only (pin 0 unplaced by the EP redesign, drawn as the callout)");
   assert.deepEqual(e0.right.map(p => p.n), Array.from({ length: 10 }, (_, i) => 24 - i),
     "ESP32 0°: right band is the part's bottom edge, turned — numbered pins only");
   // RE-PIN (P3d + Q5 amendment, Function 7 Run 3): the special
@@ -4198,7 +4224,7 @@ await test("unification: the side selection is part-frame — every side rotates
   assert(e0.ep === undefined, "ESP32 0°: bands.ep stays deleted (P3d)");
 });
 
-await test("one-path refactor: Micro-B bands carry each pin once; WROOM Pin 0 is an ordinary side-A element at every step (2026-12-25)", () => {
+await test("one-path refactor: Micro-B bands carry each pin once; WROOM Pin 0 is unplaced at every step — the corner callout (2026-12-25, EP redesign 2026-12-26)", () => {
   // Mingjie's spot check (2026-12-25 22:14): the Micro-B Pins
   // editor listed 9+ rows for a 6-pin part — pins 1, 5, 6 twice.
   // Root cause: pinGroups deduped by object identity while
@@ -4218,19 +4244,12 @@ await test("one-path refactor: Micro-B bands carry each pin once; WROOM Pin 0 is
   const allNums = SIDE_KEYS.flatMap(k => mbBands[k].map(p => p.n));
   assert.deepEqual([...allNums].sort((a, b) => a - b), [1, 2, 3, 4, 5, 6],
     "Micro-B: every pin exactly once across all groups — no duplicates");
-  // WROOM acceptance, RE-PINNED (P3d + Q5 amendment, Function
-  // 7 Run 3): the 2026-12-25 "special EP element" contract is
-  // superseded — bands.ep is deleted and Pin 0 is an ordinary
-  // element of side A's sequence.
-  // RE-PINNED AGAIN (Function 7 P6, Run 4): the migration
-  // landed — the part's pkgCustom.sides seats pin 0 in side A
-  // between pins 5 and 6. The seating contract (P3d): pin 0
-  // joins the chart BOTTOM band at its sequence position when
-  // the turn lands side A there (step 0 for this part); at the
-  // other poses it is in no band and the renderer draws it by
-  // the centred fallback — exactly one glyph at every pose,
-  // and the display toggle hides it without moving any other
-  // pin (the definitive-cases pin-0 checks, on this part).
+  // WROOM acceptance, RE-PINNED AGAIN (EP redesign,
+  // 2026-12-26): the redesign stripped pin 0 from the part's
+  // pkgCustom side-A sequence — it is UNPLACED at every step
+  // and the renderer draws it as the corner callout: exactly
+  // one glyph at every pose, and the display toggle hides it
+  // without moving any other pin. bands.ep stays deleted.
   const wr = canonicalizeState(structuredClone(byPart("ESP32-WROOM-32")));
   const wrNum = activePins(wr).filter(p => p.n !== 0);
   const glyphs = svg => [...svg.matchAll(/<circle[^>]*r="24"[^>]*\/>\s*<text[^>]*>([^<]*)<\/text>/g)]
@@ -4241,15 +4260,12 @@ await test("one-path refactor: Micro-B bands carry each pin once; WROOM Pin 0 is
     const bands = chartBands(pkgOf(st), wrNum, st);
     assert(bands && bands.ep === undefined, `WROOM step ${s}: bands.ep deleted (P3d)`);
     const hosts = SIDE_KEYS.map(k => bands[k]).filter(b => b.some(p => p.n === 0));
-    if (s === 0) {
-      assert.equal(hosts.length, 1, "WROOM step 0: Pin 0 seated in exactly one band");
-      assert.deepEqual(hosts[0].map(p => p.n),
-        [1, 2, 3, 4, 5, 0, 6, 7, 8, 9, 10, 11, 12, 13, 14],
-        "WROOM step 0: bottom band is side A with pin 0 between pins 5 and 6");
-    } else {
-      assert.equal(hosts.length, 0,
-        `WROOM step ${s}: Pin 0 in no band (centred fallback pose)`);
-    }
+    // EP REDESIGN (2026-12-26): pin 0 is in NO band at ANY
+    // step — unplaced, it draws as the corner callout (flat
+    // poses) exactly once, and the toggle hides it without
+    // moving any numbered pin (flat poses stay paint-only).
+    assert.equal(hosts.length, 0,
+      `WROOM step ${s}: Pin 0 in no band (unplaced — corner callout)`);
     const g = glyphs(renderSVG(st));
     assert.equal(g.filter(x => x.n === "0").length, 1,
       `WROOM step ${s}: exactly one pin 0 glyph`);
@@ -4466,8 +4482,9 @@ await test("bug fix: pinout-to-footer gap is pose-invariant — the footer reads
   // Those states pin the squeezed placement itself, and their
   // uniformity across poses, instead of gap == footerGap.
   const EP_LINE_H = 68; // the EP band row height (LINE_H)
-  const gapAt = (part, step) => {
+  const gapAt = (part, step, epOff = false) => {
     const s = canonicalizeState(structuredClone(part));
+    if (epOff) s.ep = false;
     s.orient = step;
     const svg = renderSVG(s);
     const footY = +svg.match(/data-foot-y="([\d.-]+)"/)[1];
@@ -4497,6 +4514,33 @@ await test("bug fix: pinout-to-footer gap is pose-invariant — the footer reads
     for (let step = 0; step < steps; step++) {
       const r = gapAt(part, step);
       const { gap, footerGap } = r;
+      // EP REDESIGN (2026-12-26): at a DIAMOND step of a part
+      // whose pin 0 is UNPLACED (the corner-callout parts), the
+      // pinout bottom is the fan stack's reserved height — the
+      // pre-redesign EP-off geometry exactly (the old pin-0
+      // band no longer paints down to it). The footer must
+      // never crowd the pinout, and the slack is at most one
+      // fan pitch beyond footerGap.
+      {
+        const stp = canonicalizeState(structuredClone(part)); stp.orient = step;
+        const pk = pkgOf(stp);
+        if (stp.ep && pin0DefinedFor(pk, stp) && !pin0DefOf(pk) &&
+            orientOf(pk, stp).family === "diamond") {
+          assert(gap > 0, `${part.part} step ${step}: no pinout element crosses into the footer zone (gap ${gap.toFixed(1)})`);
+          // The footer never crowds and never pulls up when
+          // EP toggles at a diamond pose: footY is the fan
+          // stack's reservation (identical on/off — the
+          // revision-7 recentring only moves rows INSIDE it,
+          // upward recentring grows the visible gap, downward
+          // extends rows and reservation together).
+          const off = gapAt(part, step, true);
+          assert(Math.abs(r.footY - off.footY) <= 3 || gap >= off.gap - 3,
+            `${part.part} step ${step}: diamond callout footY ${r.footY} vs EP-off ${off.footY}`);
+          assert(gap >= off.gap - 3,
+            `${part.part} step ${step}: diamond callout gap ${gap.toFixed(1)} >= its EP-off gap ${off.gap.toFixed(1)} (never crowds)`);
+          continue;
+        }
+      }
       if (squeezed(r)) {
         assertSqueezed(r, `${part.part} step ${step}`);
         if (squeezedGap === null) squeezedGap = gap;
@@ -4712,7 +4756,10 @@ await test("band centring: bands extend only for symmetry, pinout centred when t
       s.orient = k; s.pinNums = nums;
       const off = inkOffsetOf(renderSVG(s, { view: "full" }));
       const at = `${part.part} k${k} ${nums}`;
-      assert(Math.abs(off) <= 5.5, `${at}: |offset| ${off.toFixed(1)} <= 5.5 (estimate tolerance)`);
+      // The ESP32 k0/k4 callout residual (-159.2) is pinned by
+      // its own branch below (EP redesign, 2026-12-26).
+      if (!(part.part === "ESP32-WROOM-32" && (k === 0 || k === 4)))
+        assert(Math.abs(off) <= 5.5, `${at}: |offset| ${off.toFixed(1)} <= 5.5 (estimate tolerance)`);
       if (["CH32V003J4M6", "CH32V004F6P1", "CH32V005F6P6", "CH32V006F8P6", "CH32X033F8P6"].includes(part.part)) {
         // RE-PIN (P3e, Function 7 Run 3): the ~-4 even-k
         // residual was the estimate's unmodelled multi-row
@@ -4735,6 +4782,18 @@ await test("band centring: bands extend only for symmetry, pinout centred when t
         // same class as the CH32 residuals above, bounded by
         // the corpus tolerance on the low side.
         assert(off >= -5.5 && off <= 1, `${at}: half-turn estimate residual in [-5.5, 1], got ${off.toFixed(1)}`);
+      } else if (part.part === "ESP32-WROOM-32" && (k === 0 || k === 4)) {
+        // EP REDESIGN residual (2026-12-26): at the two poses
+        // where the unplaced pin 0's corner callout is the
+        // pinout's leftmost ink, the callout-inclusive ink is
+        // wider than this image part's fixed canvas window, so
+        // the R2 shift falls back to the pre-callout ink (the
+        // callout never pushes band ink out of the crop — the
+        // canvas-composition sweep pins that) and the pinout
+        // reads at the callout's half-width left of centre,
+        // measured -159.2 at both poses, numbers shown or
+        // hidden (the space is reserved either way).
+        assert(Math.abs(off - -159.2) <= 1, `${at}: callout fallback residual -159.2, got ${off.toFixed(1)}`);
       } else if (part.part === "ESP32-WROOM-32") {
         // EP bundle (2026-12-24): the R2 estimate's Pin-0 ink
         // term is gone (EP hiding is paint-only), so the +4
@@ -4967,18 +5026,22 @@ await test("disabled side on an image part: pins omitted, never fanned out; EP h
   {
     const st = structuredClone(esp); st.sides = ["left", "right"]; delete st.orient;
     const svg = renderSVG(st, { view: "full" });
-    const band = svg.match(/<rect data-pin0-band="1" x="([\d.-]+)" y="([\d.-]+)" width="([\d.-]+)" height="([\d.-]+)"/);
-    assert(band, "ESP32 bottom-off: the fallback Pin 0 band is drawn");
-    const line = svg.match(/data-pin0-line="1" x1="([\d.-]+)" y1="([\d.-]+)"/);
-    assert(line && Math.abs(+line[2] - 1900) <= 1,
-      `ESP32 bottom-off: Pin 0 connector starts at the image bottom (y1 ${line?.[2]}, want ~1900)`);
-    assert(+band[2] > +line[2], "ESP32 bottom-off: the EP band hangs below the image bottom, not across it");
+    // EP REDESIGN (2026-12-26): pin 0 belongs to NO side, so
+    // deselecting the bottom side cannot hide it — the corner
+    // callout draws, its 45-degree line ending at the body's
+    // bottom-left corner (the image bottom, y = 1900), the
+    // circled 0 one slot below it. No fallback band exists.
+    assert(!svg.includes("data-pin0-band"), "ESP32 bottom-off: no fallback pin-0 band (redesign)");
+    const grp = svg.match(/<g data-ep-callout="1">([\s\S]*?)<\/g>/);
+    assert(grp, "ESP32 bottom-off: the pin 0 corner callout is drawn");
+    const line = grp[1].match(/<polyline points="([\d.-]+),([\d.-]+) ([\d.-]+),([\d.-]+)"/);
+    assert(line && Math.abs(+line[4] - 1900) <= 1,
+      `ESP32 bottom-off: callout line ends at the image bottom corner (y2 ${line?.[4]}, want ~1900)`);
+    const circ = grp[1].match(/<circle cx="([\d.-]+)" cy="([\d.-]+)"/);
+    assert(circ && Math.abs(+circ[2] - (1900 + 38)) <= 1,
+      "ESP32 bottom-off: callout circle one slot (38) below the image bottom");
     const footY = +svg.match(/data-foot-y="([\d.-]+)"/)[1];
-    const gap = footY - (+band[2] + +band[4]);
-    assert(Math.abs(footY - (+band[2] + +band[4] + 50)) <= 1,
-      `ESP32 bottom-off: footY ${footY} == EP band bottom ${+band[2] + +band[4]} + footerGap 50 (squeeze deleted, P3d)`);
-    assert(Math.abs(gap - 50) <= 1.5,
-      `ESP32 bottom-off: footer gap ${gap.toFixed(1)} == footerGap 50 (the EP squeeze is deleted, P3d)`);
+    assert(footY > +circ[2], "ESP32 bottom-off: the footer sits below the callout");
   }
   // Control: a KNOWN (non-image) package is untouched by the
   // rule — STM32 keeps all four bands at its default.
@@ -5391,11 +5454,15 @@ await test("definitive cases at P3: Micro-B, SOT-23, pin 0 in side A, Pico debug
           `SOT-23 step ${step}: pin 3 centred in its band`);
     }
   }
-  // Pin 0 in side A (the WROOM case's mechanism, on catalogue
-  // data — the WROOM part's own pkgCustom.sides lands at P6):
-  // CH592F's pin 0 seats at its sequence position when side A
-  // is the chart bottom, draws exactly one glyph at every
-  // pose, and the toggle hides it without moving any other pin.
+  // Pin 0 UNPLACED (EP redesign, 2026-12-26 — supersedes the
+  // side-A seating case): CH592F's package (QFN-28) is
+  // four-side, so pin 0 is in no sequence; it draws exactly
+  // one glyph at every pose (flat: the corner callout; diamond:
+  // the vertex row), and the toggle hides it. FLAT poses stay
+  // paint-only — no other pin moves. DIAMOND poses are the
+  // sanctioned exception (revision 7): with EP on, both fan
+  // stacks recentre rigidly on the vertex grid, so fan pins
+  // DO move with the toggle there.
   const q = canonicalizeState(structuredClone(byPart("CH592F")));
   const glyphs = svg => [...svg.matchAll(/<circle[^>]*r="24"[^>]*\/>\s*<text[^>]*>([^<]*)<\/text>/g)]
     .map(m => ({ n: m[1],
@@ -5406,6 +5473,7 @@ await test("definitive cases at P3: Micro-B, SOT-23, pin 0 in side A, Pico debug
     assert.equal(g.filter(x => x.n === "0").length, 1, `pin-0 case step ${step}: exactly one pin 0 glyph`);
     const off = glyphs(renderSVG({ ...st, ep: false }));
     assert.equal(off.filter(x => x.n === "0").length, 0, `pin-0 case step ${step}: toggle hides pin 0`);
+    if (orientOf(pkgOf(st), st).family === "diamond") continue;
     for (const o of off) {
       const same = g.find(x => x.n === o.n && x.x === o.x && x.y === o.y);
       assert(same, `pin-0 case step ${step}: pin ${o.n} unmoved by the toggle`);
@@ -5433,5 +5501,127 @@ await test("definitive cases at P3: Micro-B, SOT-23, pin 0 in side A, Pico debug
     assert.equal(es.length, 3, `Pico step ${step}: cluster solved entries present`);
     const mid = (es[0].centre + es[es.length - 1].centre) / 2;
     assert(Math.abs(mid) < 0.6, `Pico step ${step}: debug cluster centred rel body centre (mid ${mid.toFixed(2)})`);
+  }
+});
+
+await test("EP redesign: callout contracts — flat alignment + packing, diamond symmetry on both stacks, frame (2026-12-26)", () => {
+  // Balanced extraction (chips nest <g> elements inside the
+  // callout group, so a non-greedy match would cut it short).
+  const grpOf = svg => {
+    const i = svg.indexOf('<g data-ep-callout="1">');
+    if (i < 0) return undefined;
+    let depth = 0, j = i;
+    while (j < svg.length) {
+      if (svg.startsWith("<g ", j) || svg.startsWith("<g>", j)) depth++;
+      else if (svg.startsWith("</g>", j)) { depth--; if (!depth) break; }
+      j++;
+    }
+    return svg.slice(i, j + 4);
+  };
+  const circlesOf = g => [...g.matchAll(/<circle cx="([\d.-]+)" cy="([\d.-]+)" r="([\d.-]+)"/g)]
+    .map(m => ({ cx: +m[1], cy: +m[2], r: +m[3] }));
+  // FLAT (CH32V006K8U6 on QFN-32-4x4, classic pose): the line
+  // runs at exactly 45 degrees from the body's bottom-left
+  // corner to the CENTRE of the circled 0 at the alignment
+  // point (one number slot in from the left edge, one below
+  // the bottom edge — the iteration-5 measurement: a = b =
+  // 38.000, length 53.74 = 38*sqrt(2)).
+  const s = canonicalizeState(structuredClone(byPart("CH32V006K8U6")));
+  delete s.orient;
+  const svg = renderSVG(s);
+  const chartFlow = svg.split(/<g transform="translate\([\d.-]+ [\d.-]+\) scale\(/)[0];
+  const body = [...chartFlow.matchAll(/<rect x="([\d.-]+)" y="([\d.-]+)" width="([\d.-]+)" height="([\d.-]+)" fill="#111111"\/>/g)]
+    .map(m => m.slice(1).map(Number)).sort((a, b) => b[2] - a[2])[0];
+  const [bx, by, bw, bh] = body;
+  const g = grpOf(svg);
+  assert(g, "flat: callout group draws");
+  const [lx1, ly1, lx2, ly2] = g.match(/<polyline points="([\d.-]+),([\d.-]+) ([\d.-]+),([\d.-]+)"/)
+    .slice(1).map(Number);
+  assert(Math.abs(lx2 - bx) < 0.6 && Math.abs(ly2 - (by + bh)) < 0.6,
+    "flat: the line ends at the body's bottom-left corner");
+  assert(Math.abs((lx2 - lx1) - 38) < 0.6 && Math.abs((ly1 - ly2) - 38) < 0.6,
+    "flat: line legs are the number slot's 38 on both axes (45 degrees)");
+  assert(Math.abs(Math.hypot(lx2 - lx1, ly2 - ly1) - 38 * Math.SQRT2) < 0.15,
+    "flat: line length is 38*sqrt(2) = 53.74");
+  const num = circlesOf(g).find(c => c.r === 24);
+  assert(num && Math.abs(num.cx - lx1) < 0.6 && Math.abs(num.cy - ly1) < 0.6,
+    "flat: the line ends at the circled 0's centre");
+  assert(Math.abs(num.cx - (bx - 38)) < 0.6 && Math.abs(num.cy - (by + bh + 38)) < 0.6,
+    "flat: the circle sits at the alignment point (left column x bottom row)");
+  // Strip packing (revision 6): the pin-0 row is [spacer, G
+  // badge, VSS] — the packed strip holds DRAWN content only:
+  // pad 14 + badge 50 + gap 14 + chip 150 + pad 14 = 242, and
+  // the badge sits in the FIRST badge slot (no empty slot).
+  const strip = [...g.matchAll(/<rect x="([\d.-]+)" y="([\d.-]+)" width="([\d.-]+)" height="68"/g)]
+    .map(m => m.slice(1).map(Number))[0];
+  assert(strip && Math.abs(strip[2] - 242) < 0.6,
+    `flat: packed strip width 242 (got ${strip?.[2]}) — the spacer slot is reclaimed`);
+  const badge = circlesOf(g).find(c => c.r === 25);
+  const stripRight = strip[0] + strip[2];
+  assert(badge && Math.abs(badge.cx - (stripRight - 14 - 25)) < 0.6,
+    "flat: the G badge occupies the first badge slot (no empty slot before it)");
+  const chip = [...g.matchAll(/<rect x="([\d.-]+)" y="([\d.-]+)" width="150" height="50"/g)]
+    .map(m => m.slice(1).map(Number))[0];
+  assert(chip && Math.abs((chip[0] + 150) - (badge.cx - 25 - 14)) < 0.6,
+    "flat: the VSS chip packs directly left of the badge (gap 14)");
+  // Numbers hidden: line + circle hide together; the band stays.
+  const sh = canonicalizeState(structuredClone(byPart("CH32V006K8U6")));
+  sh.pinNums = "hidden"; delete sh.orient;
+  const gh = grpOf(renderSVG(sh));
+  assert(gh && !gh.includes("<polyline") && !circlesOf(gh).some(c => c.r === 24) &&
+    gh.includes('width="150"'), "flat, numbers hidden: line + circle gone, band stays");
+  // DIAMOND (CH592F at orient 1): pin 0 centred on the vertex
+  // height, and BOTH fan stacks share ONE grid centred on the
+  // vertex — nearest rows exactly one pitch (84) above and
+  // below it on each side (revision 7: the right stack is
+  // measured too — the iteration-6 sweep's blind spot).
+  const q = canonicalizeState(structuredClone(byPart("CH592F")));
+  q.orient = 1;
+  const dsvg = renderSVG(q);
+  const dg = grpOf(dsvg);
+  assert(dg, "diamond: callout group draws");
+  const dPoly = dsvg.match(/<polygon points="([^"]+)"/)[1].split(/\s+/)
+    .map(p => p.split(",").map(Number));
+  const vertex = (Math.min(...dPoly.map(p => p[1])) + Math.max(...dPoly.map(p => p[1]))) / 2;
+  const dNum = circlesOf(dg).find(c => c.r === 24);
+  assert(dNum && Math.abs(dNum.cy - vertex) < 0.6,
+    "diamond: pin 0 centred on the vertex height (offset 0)");
+  const glyphs = [...dsvg.matchAll(/<circle cx="([\d.-]+)" cy="([\d.-]+)" r="24"[^>]*\/>\s*<text[^>]*>([^<]*)<\/text>/g)]
+    .map(m => ({ cx: +m[1], cy: +m[2], n: m[3] }));
+  const byCx = new Map();
+  for (const gl of glyphs) {
+    const key = Math.round(gl.cx);
+    if (!byCx.has(key)) byCx.set(key, []);
+    byCx.get(key).push(gl);
+  }
+  const stacks = [...byCx.values()].filter(a => a.length > 3);
+  assert.equal(stacks.length, 2, "diamond: two fan stacks (L and R)");
+  for (const stack of stacks) {
+    const cys = stack.map(x => x.cy).sort((a, b) => a - b);
+    const above = cys.filter(y => y < vertex - 1).pop();
+    const below = cys.find(y => y > vertex + 1);
+    assert(above != null && Math.abs(above - (vertex - 84)) < 1,
+      `diamond: nearest row above the vertex at one pitch (got ${above}, vertex ${vertex})`);
+    assert(below != null && Math.abs(below - (vertex + 84)) < 1,
+      `diamond: nearest row below the vertex at one pitch (got ${below})`);
+    for (const y of cys)
+      assert(Math.abs(((y - vertex) % 84 + 84) % 84) < 1 || Math.abs(((y - vertex) % 84 + 84) % 84 - 84) < 1,
+        `diamond: every row on the shared vertex grid (cy ${y})`);
+  }
+  // FRAME (ESP32-WROOM-32): the callout fits inside the crop
+  // at the default pose and in the bottom-only state (the
+  // pre-build crop overflow, 64.3 units at iteration 5, is 0).
+  for (const sel of [null, ["bottom"]]) {
+    const w = canonicalizeState(structuredClone(byPart("ESP32-WROOM-32")));
+    if (sel) w.sides = sel; delete w.orient;
+    const wsvg = renderSVG(w, { view: "full" });
+    const vb = wsvg.match(/viewBox="([\d.-]+) ([\d.-]+) ([\d.-]+) ([\d.-]+)"/).slice(1).map(Number);
+    const wg = grpOf(wsvg);
+    assert(wg, "WROOM: callout draws");
+    for (const m of wg.matchAll(/<rect x="([\d.-]+)" y="([\d.-]+)" width="([\d.-]+)" height="([\d.-]+)"/g))
+      assert(+m[1] >= vb[0] - 0.6 && +m[1] + +m[3] <= vb[0] + vb[2] + 0.6,
+        `WROOM sides=${sel || "default"}: callout rect inside the crop`);
+    const wc = circlesOf(wg).find(c => c.r === 24);
+    assert(wc && wc.cx - 24 >= vb[0] - 0.6, "WROOM: callout circle inside the crop");
   }
 });

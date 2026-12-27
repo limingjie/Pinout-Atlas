@@ -33,7 +33,7 @@
  "library/board/espressif/ESP-01--HDR-2x4.json": "fb68baeb49febf6aab2cd5691c5cd341fbe7cc1f7dd9ee050f29203a780ab832",
  "library/board/espressif/ESP32-DevKitC--Custom.json": "a39e8ee059d5e7a21dc57a35e2e436a238f6adcffd4b5df32531ff7171903e8f",
  "library/board/espressif/ESP32-S3-DevKitC-1--Custom.json": "b08bfef238dba2ed7f1f20b104d762a06da0d874899137415a92db219de24af5",
- "library/board/espressif/ESP32-WROOM-32--Custom.json": "39bc1ad06393f2ccee3387380573c02927be7697ba98e5b4d45ddf8583f76600",
+ "library/board/espressif/ESP32-WROOM-32--Custom.json": "91593f6ff4ee3b9897c3a0d83a62c36a8b080192a20d4f9419a6c3805d704f50",
  "library/board/generic/Adafruit-Feather--Custom.json": "604f65d77d73de7f470a4b3f9af89a363d3686c48023eab6d63bf07b04ced97e",
  "library/board/generic/BBC-micro-bit--Custom.json": "ead31ea411d90d6c5c77d98b9d97c8814516f120948737eb702600d5a12ab5f9",
  "library/board/generic/Blue-Pill--Custom.json": "d52e4028aa1b3dd3c1afe3175315cba931e81176e092fc690dccf31f3f96223f",

@@ -204,3 +204,23 @@ await test("pin-number removal: legacy slot-14 num dropped on decode, never writ
   const back = await decodeState(await encodeState(s));
   assert(back.pins.every(p => !("num" in p)), "round-trip carries no num");
 });
+
+await test("EP redesign: pkgCustom.ep object — codec round-trips (sized, bare, absent)", async () => {
+  const base = { part: "EP Codec", pkg: "Custom",
+    pkgCustom: { pins: 8, bodyW: 3.9, bodyL: 4.9, span: 6, pitch: 1.27, lead: 0.45, type: "SOIC" },
+    pins: [{ n: 1, rows: [[{ label: "A", cat: "GPIO" }]] }] };
+  const sized = canonicalizeState(structuredClone(base));
+  sized.pkgCustom.ep = { w: 2, l: 3 };
+  const backSized = await decodeState(await encodeState(sized));
+  assert.deepEqual(backSized.pkgCustom.ep, { w: 2, l: 3 }, "sized ep {w,l} survives the link");
+  const bare = canonicalizeState(structuredClone(base));
+  bare.pkgCustom.ep = {};
+  const backBare = await decodeState(await encodeState(bare));
+  assert.deepEqual(backBare.pkgCustom.ep, {}, "bare ep {} survives the link (exists, size unspecified)");
+  const none = canonicalizeState(structuredClone(base));
+  const backNone = await decodeState(await encodeState(none));
+  assert.equal(backNone.pkgCustom.ep, undefined, "absent ep stays absent");
+  // JSON v1 carries the object form as-is.
+  const j = parseJsonV1(jsonV1Text(sized));
+  assert.deepEqual(j.pkgCustom.ep, { w: 2, l: 3 }, "JSON v1 carries pkgCustom.ep");
+});

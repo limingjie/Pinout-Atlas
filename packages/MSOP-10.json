@@ -1,6 +1,9 @@
 {
  "id": "MSOP-10",
- "ep": "1.73 × 2.39 mm",
+ "ep": {
+  "w": 1.73,
+  "l": 2.39
+ },
  "type": "MSOP",
  "silkRot": 90,
  "aliases": [

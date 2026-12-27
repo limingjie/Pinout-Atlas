@@ -1,6 +1,9 @@
 {
  "id": "SOP-8",
- "ep": "2.3 × 2.3 mm",
+ "ep": {
+  "w": 2.3,
+  "l": 2.3
+ },
  "type": "SOIC",
  "silkRot": 90,
  "aliases": [

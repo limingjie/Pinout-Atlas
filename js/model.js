@@ -825,11 +825,20 @@ export function solveChartFrame(o) {
   let bandEndL = o.bandEndL, badge0 = o.badge0, fn0 = fn0In;
   const titleHalf = Math.max(partLen * titleFs * 0.30,
     subtitleLen * subtitleFs * 0.30);
+  // EP callout term (EP build, 2026-12-26): the flat callout's
+  // leftmost ink (pkgX + epCalloutRelL, a pkgX-relative term the
+  // renderer computes with the painter's own chain arithmetic)
+  // counts toward the pinout's half-extent, so the content —
+  // and with it the crop — frames WITH the callout instead of
+  // clipping it (the WROOM bottom-only crop overflow).
+  const calloutHalf = o.epCalloutRelL != null
+    ? W / 2 - (pkgX + o.epCalloutRelL) : 0;
   const specContentNeed = specCount
     ? (showFoot ? (styleFootW ? specTotalW + styleFootW + 40
                                : (specTotalW + 40) * 6 / 5)
                 : specTotalW) / 2 : 0;
-  const pinoutHalf = W / 2 - (fn0 - (maxExtent - 1) * pitch - 7);
+  const pinoutHalf = Math.max(
+    W / 2 - (fn0 - (maxExtent - 1) * pitch - 7), calloutHalf);
   // Edge-anchored T/B bands' reach from the chart centre (see
   // the solver-era comment in git history: a long fanned band
   // must widen the content itself; the symmetric widening
@@ -844,7 +853,7 @@ export function solveChartFrame(o) {
   }
   const hasTB = tbTopLen != null || tbBottomLen != null;
   const pinoutHalfH = (hasTB && leftLen === 0 && rightLen === 0)
-    ? tbReachHalf : pinoutHalf;
+    ? Math.max(tbReachHalf, calloutHalf) : pinoutHalf;
   const contentHalf = Math.max(pinoutHalfH, titleHalf,
     specContentNeed, tbReachHalf, brandHalf, brandHalfFlush);
   const shifts = { collapse: null, widen: 0, tb: [null, null] };
@@ -1023,6 +1032,17 @@ export function solveInkExtent(o, imagePlacement) {
     isImg, img, imgBodyW, imgBodyL, imgK, orientK,
     cropLeft, cropRight } = o;
   let inkL = pkgX, inkR = pkgX + pkgW;
+  // EP callout (EP build): the flat callout's left reach is ink
+  // like any band's — the pinout centres WITH it. Kept apart
+  // until the end: when the callout-inclusive ink is WIDER than
+  // the crop (a fixed image canvas whose window starts right
+  // of the body corner — the WROOM right-side-only state), the
+  // centring shift below falls back to the pre-callout ink, so
+  // the callout never pushes previously-fitting ink out of the
+  // crop; its own band edge clips at the window there, exactly
+  // as any body-corner-anchored ink would.
+  const inkLCallout = o.epCalloutRelL != null
+    ? pkgX + o.epCalloutRelL : null;
   if (tabEdge === "left") inkL = Math.min(inkL, pkgX - tabReach);
   if (tabEdge === "right")
     inkR = Math.max(inkR, pkgX + pkgW + tabReach);
@@ -1069,7 +1089,17 @@ export function solveInkExtent(o, imagePlacement) {
       .map(([x, y]) => turn(x, y)[0]);
     inkL = Math.min(inkL, ...xs); inkR = Math.max(inkR, ...xs);
   }
-  const s = ((cropLeft + cropRight) - (inkL + inkR)) / 2;
+  const inkLBase = inkL;
+  if (inkLCallout != null) inkL = Math.min(inkL, inkLCallout);
+  let s = ((cropLeft + cropRight) - (inkL + inkR)) / 2;
+  // The fallback fires only when the callout-inclusive ink is
+  // WIDER than the crop while the pre-callout ink fits it —
+  // when everything fits, the pinout centres WITH the callout,
+  // as the prototype measured it.
+  if (inkLCallout != null && inkL < inkLBase &&
+      inkR - inkL > cropRight - cropLeft &&
+      inkR - inkLBase <= cropRight - cropLeft)
+    s = ((cropLeft + cropRight) - (inkLBase + inkR)) / 2;
   return { inkL, inkR, s };
 }
 

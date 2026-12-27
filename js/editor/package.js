@@ -2,7 +2,7 @@
 // and header field sync (repo-structure Phase 2, split from app.js).
 import { CP_FAMILY, allPackages, blankPart, ensurePackage, pinHasContent, pkgById, pkgPinCount } from "../data.js";
 import { CUSTOM_PKG_TYPES, canonicalizeState, fmtNum, headerPreset, parseJsonV1, rederiveSides } from "../format.js";
-import { $, bindNumField, colorZoneCtls, confirmReplace, currentEp, history, load, migrateOrientLW, prevPkg, render, restoring, setPrevPkg, setState, showError, state, syncColorZones, syncCtl, syncEpControls, view } from "../app.js";
+import { $, bindNumField, colorZoneCtls, confirmReplace, currentEp, pin0Defined, history, load, migrateOrientLW, prevPkg, render, restoring, setPrevPkg, setState, showError, state, syncColorZones, syncCtl, syncEpControls, view } from "../app.js";
 import { closePopup, popupEl, showPopup } from "./popups.js";
 import { buildPins, caret } from "./pins.js";
 import { syncImgFields } from "./image.js";
@@ -819,7 +819,7 @@ $("pkg").addEventListener("change", e => {
   const finishSwitch = () => {
     // Switching to a package with no EP and no Pin 0 data clears the
     // flag; canonicalizeState enforces the same on save/share.
-    if (state.ep && !currentEp() && !state.pins.some(p => p.n === 0)) state.ep = false;
+    if (state.ep && !pin0Defined()) state.ep = false;
     if (state.pkg !== "Custom") resizePins(pkgById(state.pkg).pins);
     syncCustomPkg();
     // The side selection is re-derived for the NEW package's
