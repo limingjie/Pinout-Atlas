@@ -2938,6 +2938,30 @@ await test("B13: a fresh Custom seeds from the package in use, never zeros (2026
     "a zero-seeded custom is refused at load, never rendered");
 });
 
+await test("B14: the accordion never collapses the section being edited (2026-12-26)", () => {
+  // Root cause: committing a Package field in an unencodable
+  // state made the debounced share-link encode throw; files.js
+  // surfaced it via showError, which opens the Share step — and
+  // the accordion's toggle cascade closed every other step,
+  // including the Package step the user was standing in. The
+  // fix is one preservation path in the accordion, not per-field
+  // patches: the step that last took a pointer or keyboard
+  // interaction is exempt from the cascade, for every section.
+  const app = fs.readFileSync(new URL("../js/app.js", import.meta.url), "utf8");
+  assert(app.includes("let activeStep = steps.find(st => st.open) || null;"),
+    "the accordion tracks the step the user is working in");
+  assert(app.includes('step.addEventListener("pointerdown", () => { activeStep = step; }, true);') &&
+    app.includes('step.addEventListener("focusin", () => { activeStep = step; });'),
+    "pointer and keyboard interaction mark the active step");
+  assert(app.includes("if (other !== step && other !== activeStep) other.open = false;"),
+    "the toggle cascade never closes the active step");
+  // showError still opens Share to surface the message — the
+  // error path itself is unchanged; only the collateral close
+  // of the edited section is gone.
+  assert(app.includes('$("shareStep").open = true;'),
+    "showError still opens the Share step");
+});
+
 await test("audit #2: a differing share link wins in a used tab; hashchange loads it (2026-12-24)", () => {
   // The old startup rule (2026-12-21, for refresh-keeps-draft) let a
   // saved draft beat ANY hash on a same-tab load: sessionStorage

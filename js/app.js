@@ -1288,6 +1288,18 @@ window.addEventListener("hashchange", async () => {
 // Accordion: opening a step auto-collapses the others. The opened
 // section is remembered (localStorage openSection, viewer preference
 // only) so a page refresh keeps editing where you left off.
+//
+// B14: the cascade must never close the step the user is working
+// in. Committing a field can make the debounced share-link encode
+// fail (e.g. a field momentarily 0); files.js surfaces that via
+// showError, which OPENS the Share step — and the cascade then
+// closed the Package step under the user's hands ("after I enter
+// 20 in length, the package section collapse"). One preservation
+// path for every section: the step that last took a pointer or
+// keyboard interaction is exempt from the cascade. A deliberate
+// summary click lands in the step it opens first (pointerdown /
+// focusin precede the toggle), so the user's own navigation
+// keeps the one-open behaviour exactly.
 {
   const steps = [...document.querySelectorAll("details.step")];
   const titleOf = st => st.querySelector(".stepTitle").textContent.trim();
@@ -1295,11 +1307,16 @@ window.addEventListener("hashchange", async () => {
   saved = storeGet("openSection");
   if (saved && steps.some(st => titleOf(st) === saved))
     steps.forEach(st => { st.open = titleOf(st) === saved; });
+  let activeStep = steps.find(st => st.open) || null;
   steps.forEach(step => {
+    step.addEventListener("pointerdown", () => { activeStep = step; }, true);
+    step.addEventListener("focusin", () => { activeStep = step; });
     step.addEventListener("toggle", () => {
       if (!step.open) return;
       storeSet("openSection", titleOf(step));
-      steps.forEach(other => { if (other !== step) other.open = false; });
+      steps.forEach(other => {
+        if (other !== step && other !== activeStep) other.open = false;
+      });
     });
   });
 }
