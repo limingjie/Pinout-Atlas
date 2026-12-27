@@ -123,6 +123,15 @@ await test("library states identical to the pre-rollout states (format rollout f
   // exactly one pitch (0.44 + 0.83 = 1.27), so every numbered
   // centre is unchanged (proven by the build's centre-identity
   // probe); every other entry is untouched.
+  // Regenerated again, deliberately, for B32 (package data
+  // corrections, Mingjie 2026-12-27): the 95 entries whose
+  // canonical style.silkRot changes — the 92 library parts on
+  // DIP packages (DIP packages now DECLARE silkRot 90, reversing
+  // the 2026-12-26 omission = 0, so those parts resolve 90) and
+  // the 3 parts whose stored style.silkRot: 0 override B32
+  // removed (W25Q32, STM8S103F3, CY8C29466 — they now resolve
+  // their packages' 90). Only those 95 entries were re-hashed,
+  // from their new states; every other entry is untouched.
   // Regenerated again, deliberately, for B24 (dummy offsets,
   // Mingjie 2026-12-26): the ESP32-WROOM-32 entry only — the
   // merged inter-pin offset the EP redesign left in its pkgCustom
@@ -240,7 +249,7 @@ await test("packages have sane metadata", () => {
   assert((dip28n.pins / 2 - 1) * parseFloat(dip28n.pitch) < nL, "DIP-28N pin span fits its body length");
   assert(parseFloat(dip28n.span) > nW, "DIP-28N span (shoulders) wider than body");
   assert.equal(pkgById("DIP-40").body, "13.7 × 52.3 mm", "F2: DIP-40 body (Atmel 40P6)");
-  assert.equal(pkgById("DIP-24").body, "13.8 × 30.5 mm", "F3: DIP-24 body width is E1, not the row spacing");
+  assert.equal(pkgById("DIP-24").body, "13.8 × 31.75 mm", "F3 width (E1, not the row spacing); length 31.75 per B32 (2026-12-27): TI 4040053 / JEDEC MS-011 nominal 1.250 in — the F3-era 30.5 matched no drawing");
   assert.equal(pkgById("DIP-28").body, "13.8 × 35.6 mm", "F3: DIP-28 (wide) body width is E1, not the row spacing");
   // DIP-64: Motorola Case 754-01 (P suffix) from the M68000 User's
   // Manual, Section 11, Figure 11-10 — A 81.16-81.91 (nom 81.5),
@@ -813,19 +822,18 @@ await test("package files: schema shape + fill + inside-body (Q7)", () => {
     assert.equal(f.pins, e.pins, e.id + " pins");
     for (const k of ["aliases", "body", "span", "pitch", "lead"])
       assert(f[k] !== undefined, `${e.id}: required field ${k}`);
-    // silkRot (amendment, 2026-12-26): the schema's enum field.
-    // The generator rule: every non-DIP package declares its
-    // effective marking direction explicitly (90); DIP packages
-    // OMIT the field (omission = the default 0). No other value
-    // ships in the catalogue — an exception is a deliberate
-    // data edit to one file, which this assertion then flags
-    // for a matching test update.
-    if (f.type === "DIP")
-      assert(!("silkRot" in f), `${e.id}: DIP packages omit silkRot (= 0)`);
-    else {
-      assert([0, 90, 180, 270].includes(f.silkRot), `${e.id}: silkRot in the schema enum`);
-      assert.equal(f.silkRot, 90, `${e.id}: non-DIP packages declare silkRot 90`);
-    }
+    // silkRot (amendment, 2026-12-26; REVERSED for DIP by B32,
+    // 2026-12-27): the schema's enum field. The generator rule:
+    // every package declares its effective marking direction
+    // explicitly (90) — DIP packages included, since B32 reversed
+    // the 2026-12-26 choice that DIP files omit the field
+    // (real DIPs are marked along their length; decisions.md,
+    // B32 amendment entry). No other value ships in the
+    // catalogue — an exception is a deliberate data edit to one
+    // file, which this assertion then flags for a matching
+    // test update.
+    assert([0, 90, 180, 270].includes(f.silkRot), `${e.id}: silkRot in the schema enum`);
+    assert.equal(f.silkRot, 90, `${e.id}: packages declare silkRot 90 (DIP included, B32)`);
     // orient (amendment 2, 2026-12-26): optional STEP INDEX,
     // range-checked against the package's side structure (Q7) —
     // 0-3 two-sided, 0-7 four-sided. Absent = class default.
@@ -891,18 +899,36 @@ await test("package registry serves the files as source of truth (P2)", () => {
     [{ offset: 0.5 }, 1, { offset: 1.9 }, 2, { offset: 0.5 }], "SOT-23-3 side A per PLAN §2.2");
 });
 
-await test("B24: no dummy offsets — an inter-pin offset of exactly one pitch is not stored", () => {
+await test("B24/B32: no dummy offsets — an inter-pin offset within ±0.02 of one pitch is not stored", () => {
   // The solver reads an omitted interior offset as exactly one
   // pitch (solveSequenceSide), so a stored {"offset": pitch}
   // between two pin elements is dead data: it changes no centre,
   // and the format does not keep it (decisions.md, B24 entry).
-  // Leading/trailing offsets anchor the row's ends and are never
-  // dummies, whatever their value; runs of consecutive offsets
-  // are judged as data, not by this rule.
+  // B32 (2026-12-27) WIDENS the guard from exact-pitch to
+  // ±0.02 mm of pitch: the EP-consistency merges also left
+  // near-pitch residue (1.26 at pitch 1.27, 0.64 at 0.65,
+  // 0.34 at 0.35) that is the same defect class — residue of a
+  // removed slot, not an authored position — and §1 of the B32
+  // corrections deleted those. The reviewed census proves no
+  // intentional interior offset sits within the band (the
+  // do-not-remove packages TO-220-2, TO-220F-2, TO-252-3C,
+  // TO-263-3C, SOT-223, SOT-23-3, SOT-23-5, SC-70-5, SOT-89
+  // all clear it). Leading/trailing offsets anchor the row's
+  // ends and are never dummies, whatever their value; runs of
+  // consecutive offsets are judged as data, not by this rule.
+  // SCOPE OF THE BAND (B32 build note): the ±0.02 band applies
+  // to catalogue PACKAGES — the population the census covered.
+  // Library pkgCustom sequences keep the original exact-pitch
+  // rule: they are authored part data, and BBC micro:bit's
+  // pkgCustom carries interior offsets of 1.28 against a
+  // nominal 1.27 pitch throughout side A — a consistent real
+  // spacing, not residue — so a ±0.02 band over pkgCustom
+  // would false-positive on it. Flagged in the B32 record for
+  // Mingjie; micro:bit's data is NOT changed by B32.
   const isPin = el => typeof el === "number" ||
     (el && typeof el === "object" && "pin" in el);
   const offenders = [];
-  const walk = (owner, pkg) => {
+  const walk = (owner, pkg, band) => {
     const pitch = pitchMmOf(pkg);
     for (const key of ["A", "B", "C", "D"]) {
       const seq = pkg?.sidesABCD?.[key];
@@ -910,18 +936,53 @@ await test("B24: no dummy offsets — an inter-pin offset of exactly one pitch i
       for (let i = 1; i + 1 < seq.length; i++) {
         const el = seq[i];
         if (el && typeof el === "object" && "offset" in el &&
-            isPin(seq[i - 1]) && isPin(seq[i + 1]) && el.offset === pitch)
+            isPin(seq[i - 1]) && isPin(seq[i + 1]) &&
+            Math.abs(el.offset - pitch) <= band)
           offenders.push(`${owner} side ${key}: {"offset": ${el.offset}} ` +
             `between pins ${seq[i - 1]?.pin ?? seq[i - 1]} and ${seq[i + 1]?.pin ?? seq[i + 1]}`);
       }
     }
   };
-  for (const e of PKG_INDEX) walk(e.id, pkgById(e.id));
+  for (const e of PKG_INDEX) walk(e.id, pkgById(e.id), 0.02);
   for (const c of LIBRARY_INDEX) {
     const st = byPart(c.part);
-    if (st.pkgCustom?.sides) walk(c.part, pkgOf(st));
+    if (st.pkgCustom?.sides) walk(c.part, pkgOf(st), 0);
   }
-  assert.deepEqual(offenders, [], "dummy offsets are not stored");
+  assert.deepEqual(offenders, [], "dummy / near-pitch residue offsets are not stored");
+});
+
+await test("B32: every populated package side's total travel == its body side length, exactly", () => {
+  // The QSOP defect class (B32, 2026-12-27): QSOP-24/QSOP-28's
+  // stored ends summed to a total travel 0.005 mm OVER the body
+  // — invisible to an uneven-ends census (QSOP-24's ends were
+  // equal) and inside the Q7 fill test's 0.0051 tolerance. This
+  // test is EXACT: all quantities are scaled to integer units
+  // of 0.0001 mm (offsets carry at most 4dp after B32; pitch and
+  // body measures parse exactly at that scale), omitted interior
+  // offsets read as one pitch, and a populated side's total
+  // travel must equal its side length with zero remainder.
+  const u = v => Math.round(v * 10000);
+  const mmOf = s => { const m = String(s).match(/[\d.]+/); return m ? +m[0] : NaN; };
+  for (const e of PKG_INDEX) {
+    const f = JSON.parse(fs.readFileSync(new URL("../" + e.url, import.meta.url), "utf8"));
+    const dims = f.body.match(/([\d.]+)\s*×\s*([\d.]+)/);
+    const [W, L] = [+dims[1], +dims[2]], pitch = mmOf(f.pitch);
+    const sideLen = { A: L, C: L, B: W, D: W }; // §1.2: A/C along L, B/D along W
+    for (const s of ["A", "B", "C", "D"]) {
+      const seq = f.sides[s];
+      let acc = 0, pins = 0;
+      seq.forEach((el, i) => {
+        if (el && typeof el === "object" && "offset" in el) { acc += u(el.offset); return; }
+        pins++;
+        const prev = seq[i - 1];
+        if (i > 0 && (typeof prev === "number" || (prev && "pin" in prev)))
+          acc += u(pitch); // omitted interior = pitch
+      });
+      if (!pins) continue;
+      assert.equal(acc, u(sideLen[s]),
+        `${e.id}/${s}: total travel ${(acc / 10000)} == side length ${sideLen[s]} exactly`);
+    }
+  }
 });
 
 await test("PLCC-52 ship (2026-12-27): pin 1 is the middle pin of side C", () => {

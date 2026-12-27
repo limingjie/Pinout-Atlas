@@ -17,9 +17,6 @@
     "8-bit M8C / 32kB Flash / 2kB RAM",
     "Configurable analog and digital blocks / 3.0-5.25V"
   ],
-  "style": {
-    "silkRot": 0
-  },
   "sets": [
     [
       "GPIO",

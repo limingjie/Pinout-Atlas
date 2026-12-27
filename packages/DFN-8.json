@@ -10,36 +10,33 @@
  "sides": {
   "A": [
    {
-    "offset": 0.52
+    "offset": 0.75
    },
    1,
    2,
-   {
-    "offset": 0.64
-   },
    3,
    4,
    {
-    "offset": 0.54
+    "offset": 0.75
    }
   ],
   "B": [],
   "C": [
    {
-    "offset": 0.52
+    "offset": 0.75
    },
    8,
    7,
    6,
    5,
    {
-    "offset": 0.53
+    "offset": 0.75
    }
   ],
   "D": []
  },
  "body": "2.0 × 3.0 mm",
  "span": "2.0 mm",
- "pitch": "0.65 mm",
- "lead": "0.3 mm"
+ "pitch": "0.5 mm",
+ "lead": "0.25 mm"
 }

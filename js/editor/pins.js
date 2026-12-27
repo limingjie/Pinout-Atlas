@@ -597,7 +597,11 @@ const sidesReadonly = () => isCataloguePart() && !!seqDefOf() && !pinSortSorted(
 // with the two-field editor — offsets are edited as one signed
 // mm value, the unit they are stored in; the decomposition
 // helpers have no remaining callers.)
-const round2 = v => Math.round(v * 100) / 100;
+// B32 (2026-12-27): offset values are exact to 4dp (package-format
+// §2.3 as rewritten) — the offset paths below round at 4dp, not the
+// old 2dp, so a value like 0.8225 survives materialisation and the
+// compensator instead of regressing to 0.82.
+const round4 = v => Math.round(v * 10000) / 10000;
 // AUTO-CALCULATION (B9/B10, 2026-12-26): on a governed Custom
 // side, the LAST element is always an offset — the compensator.
 // After any insert / remove / value edit of the side's other
@@ -652,7 +656,7 @@ const compensateSide = (side, keepTrailing = false) => {
   if (sol.epEntry) centres.push(sol.epEntry.entry.centreFromEdge);
   const axis = (side === "A" || side === "C") ? pc.bodyL : pc.bodyW;
   const trail = axis - Math.max(...centres) / solved.unitK - otherSum;
-  pc.sides[side] = [...body, ...others, { offset: round2(trail) }];
+  pc.sides[side] = [...body, ...others, { offset: round4(trail) }];
 };
 // Insert an offset element into a governed side (B9/B10: the
 // side header's Offset button and Shift+Enter share this one
@@ -694,8 +698,9 @@ let viewGroupsCache = [];
 // derived from its parameters until the first offset edit —
 // that edit writes them into the part (pkgCustom.sides) via
 // the same centre-extraction the P6 migration used (centres
-// from the current solver, buildSeq semantics: 2dp half-up,
-// trailing absorbs the residual, interior == pitch omitted).
+// from the current solver, buildSeq semantics: 4dp half-up
+// (B32 — was 2dp), trailing absorbs the residual, interior ==
+// pitch omitted).
 function materialiseSides() {
   const pc = state.pkgCustom;
   if (!pc || pc.sides) return;
@@ -717,7 +722,7 @@ function materialiseSides() {
     if (s?.epEntry) pins.splice(s.epEntry.index, 0, 0);
     const els = [];
     let prev = 0;
-    const pushOff = v => { const r = round2(v); if (els.length && els.at(-1)?.offset != null) els.at(-1).offset = round2(els.at(-1).offset + r); else els.push({ offset: r }); };
+    const pushOff = v => { const r = round4(v); if (els.length && els.at(-1)?.offset != null) els.at(-1).offset = round4(els.at(-1).offset + r); else els.push({ offset: r }); };
     pins.forEach((n, i) => {
       const c = centres.get(n);
       if (c == null) return;
@@ -745,15 +750,16 @@ function materialiseSides() {
 // its pin back to the state pin by number first.
 const statePinOf = pin => state.pins.find(p => p.n === pin.n) || pin;
 // Display format for offset values (B8, kept by B27): the
-// value at its own precision — trailing float noise past 3dp
-// is trimmed, nothing is re-rounded to 2dp (the old
+// value at its own precision — trailing float noise past 4dp
+// is trimmed (B32 — was 3dp: a stored 0.8225 displayed as
+// 0.823), nothing is re-rounded to 2dp (the old
 // fmtOffsetMM display was one half of the B17 fidelity
 // complaint). Used by the pair field's two inputs and by
 // the catalogue cards' plain-mm figure.
 // (B27: B8's clampOffsetMM is DELETED with the single-mm
 // field — the pair composes its total exactly as entered,
 // no clamp, no roll-up, no warning.)
-const fmtOffsetVal = v => { const x = Math.round((v || 0) * 1000) / 1000;
+const fmtOffsetVal = v => { const x = Math.round((v || 0) * 10000) / 10000;
   return Object.is(x, -0) ? 0 : x; };
 const round3 = v => { const x = Math.round((+v || 0) * 1000) / 1000;
   return Object.is(x, -0) ? 0 : x; };

@@ -4023,9 +4023,9 @@ await test("B17+B8+B31+B27: offset fidelity — the pair field stores the compos
   // never wrong (WROOM A 7.23 @1.27; Pico 1.27 @2.54; the
   // -20.08 trailing case) — only the editor's view of them
   // lied, and B8 removed the view, not the data.
-  const fmt = v => { const x = Math.round((v || 0) * 1000) / 1000;
-    return Object.is(x, -0) ? 0 : x; }; // pins.js fmtOffsetVal, replicated
-  for (const v of [7.23, 1.27, -20.08, 0.63, 35.01, 1.005])
+  const fmt = v => { const x = Math.round((v || 0) * 10000) / 10000;
+    return Object.is(x, -0) ? 0 : x; }; // pins.js fmtOffsetVal, replicated (B32: 4dp — was 3dp)
+  for (const v of [7.23, 1.27, -20.08, 0.63, 35.01, 1.005, 0.8225])
     assert.equal(fmt(v), v, `the offset display shows ${v} at its stored precision`);
 });
 

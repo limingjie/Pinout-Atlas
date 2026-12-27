@@ -1,12 +1,13 @@
 {
  "id": "DIP-24N",
  "type": "DIP",
+ "silkRot": 90,
  "aliases": [],
  "pins": 24,
  "sides": {
   "A": [
    {
-    "offset": 1.9
+    "offset": 1.905
    },
    1,
    2,
@@ -21,13 +22,13 @@
    11,
    12,
    {
-    "offset": 1.91
+    "offset": 1.905
    }
   ],
   "B": [],
   "C": [
    {
-    "offset": 1.9
+    "offset": 1.905
    },
    24,
    23,
@@ -42,7 +43,7 @@
    14,
    13,
    {
-    "offset": 1.91
+    "offset": 1.905
    }
   ],
   "D": []

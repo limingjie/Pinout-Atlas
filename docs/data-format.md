@@ -317,8 +317,11 @@ silently change what a file means).
     the part's own value, else the PACKAGE's declared
     direction (package-file `silkRot`, or `pkgCustom.silkRot`
     for Custom parts), else 0. Package files carry the field
-    explicitly — every non-DIP catalogue package declares
-    `"silkRot": 90`; DIP package files omit it (omission = 0).
+    explicitly — every catalogue package declares
+    `"silkRot": 90`, DIP packages included (B32, 2026-12-27:
+    DIPs declare 90 like every other package — this reverses
+    the 2026-12-26 statement that DIP files omit the field;
+    see the amendment entry in docs/decisions.md).
     There is no per-family code fallback (amendment
     2026-12-26).
   - `fonts`: **one combined object** keyed by role (`title`,

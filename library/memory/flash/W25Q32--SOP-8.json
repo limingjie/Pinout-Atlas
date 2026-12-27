@@ -17,9 +17,6 @@
   "spec": [
     "32M-bit SPI NOR flash / Dual/Quad SPI / 2.7-3.6V"
   ],
-  "style": {
-    "silkRot": 0
-  },
   "sets": [
     [
       "Power",

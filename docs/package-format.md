@@ -502,19 +502,29 @@ fields). (2) The stub's slot is footprint data; under Q4 the footprint
 derives it from the tab fields + the solved sequences (§3.4) — no
 stored `leadPos`-equivalent survives.
 
-### 2.3 Rounding rule
+### 2.3 Rounding rule (rewritten by B32, 2026-12-27)
 
-Compute at full precision; round each offset to **0.01 mm** (2 dp,
-half-up). Then set the **trailing end offset** = side length −
-Σ(everything else, at stored precision, omitted interiors read as
-pitch), so the stored side fills *exactly* at 2 dp. If that trailing
-adjustment differs from the computed trailing value by more than
-**0.05 mm**, the package is flagged in the generation report as a data
-disagreement (§2.4) — the residual is never silently absorbed beyond
-that bound. (Today's IMG data shows why a rule is needed: Pico's
-Left/Right sides carry a 0.20 mm pitch-rounding residue, and the Uno's
-stored mm values carry full float noise, e.g. 0.7215054884569283.
-Generation normalises to 2 dp by this same rule.)
+Compute every offset **exactly** — from the side length, the pin
+count and the pitch, at full precision — and store the exact value,
+using **up to 4 decimal places** when the exact value needs them
+(0.505, 0.8575, 0.8225 are all ordinary stored values now). **End
+offsets are symmetric**: both ends of a populated side carry the
+same value, `(side length − pin-centre span) / 2`, computed exactly —
+never two near-equal ends produced by rounding each end separately.
+
+**There is NO residual dumping.** The old rule — round each offset
+to 2 dp, then set the trailing end offset to whatever makes the
+side fill — is **deleted**: it manufactured the defect class B32
+corrected (uneven ends like 0.82/0.83, and sides whose total travel
+overshot the body, e.g. QSOP-24/QSOP-28 at +0.005 mm). A side's
+stored offsets, with omitted interior offsets read as pitch, sum
+to the side length **exactly** at stored precision; a value that
+cannot be made exact and symmetric within 4 dp is a data
+disagreement (§2.4), flagged in the generation report — never
+absorbed into a trailing end. The editor follows the same rule:
+offset values are rounded at 4 dp on the offset paths
+(materialisation and the trailing compensator), and displayed at
+4 dp, so generated values do not regress to 2 dp in use.
 
 ### 2.4 Disagreements — leadPos vs pkgGap, and verification
 

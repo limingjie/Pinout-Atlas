@@ -1323,24 +1323,28 @@ await test("package orient resolution: part > package > class default (amendment
   assert.equal(quad.pkgCustom.orient, 5, "four-sided pkgCustom.orient 5 is accepted and carried");
 });
 
-await test("silkRot resolution: part style > package field > 0 (amendment 2026-12-26)", () => {
+await test("silkRot resolution: part style > package field > 0 (amendment 2026-12-26; DIP reversed by B32)", () => {
   // Package beats the bare default: a SOP-8 part with no style
   // value resolves the package file's declared 90; a DIP-8 part
-  // resolves 0 (DIP files omit the field — omission IS 0).
+  // resolves 90 too since B32 (2026-12-27) — DIP packages now
+  // DECLARE silkRot 90 (the 2026-12-26 omission = 0 choice is
+  // reversed; decisions.md B32 amendment entry).
   const sop = canonicalizeState(structuredClone(GENERIC_EXAMPLE));
   assert.equal(sop.style.silkRot, 90, "SOP-8: package silkRot 90 is the default");
   const dip = canonicalizeState(structuredClone(byPart("LM358")));
-  assert.equal(dip.style.silkRot, 0, "LM358 (DIP-8): omitted package field resolves 0");
+  assert.equal(dip.style.silkRot, 90, "LM358 (DIP-8): DIP package declares silkRot 90 (B32)");
   // Part beats package: an explicit style value wins over the
-  // package's 90 — the three library parts storing
-  // style.silkRot: 0 on 90-packages keep their override.
+  // package's 90. (B32: the three library parts that stored
+  // style.silkRot: 0 on 90-packages — CY8C29466, STM8S103F3,
+  // W25Q32 — had that override REMOVED, so they now resolve
+  // their package's 90 like every other part on those packages.)
   const over = canonicalizeState({ ...structuredClone(GENERIC_EXAMPLE),
     style: { silkRot: 0 } });
   assert.equal(over.style.silkRot, 0, "part style.silkRot 0 beats package 90");
   for (const name of ["CY8C29466", "STM8S103F3", "W25Q32"])
     assert.equal(canonicalizeState(structuredClone(
-      CATALOGUE.find(p => p.part.startsWith(name)))).style.silkRot, 0,
-      `${name}: stored part override 0 survives canonicalize`);
+      CATALOGUE.find(p => p.part.startsWith(name)))).style.silkRot, 90,
+      `${name}: B32 removed the stored override — package 90 resolves`);
   // Custom packages: pkgCustom.silkRot is the package value;
   // absent, the default is 0 for EVERY type — there is no
   // per-family fallback (a Custom SOIC without the field is 0,

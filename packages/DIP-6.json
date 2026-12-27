@@ -1,6 +1,7 @@
 {
  "id": "DIP-6",
  "type": "DIP",
+ "silkRot": 90,
  "aliases": [],
  "pins": 6,
  "sides": {

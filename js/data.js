@@ -241,10 +241,10 @@ export const PLACEHOLDER_PACKAGE = {
   id: "SOP-16", ep: true, type: "SOIC", silkRot: 90,
   aliases: ["SOIC-16"], pins: 16,
   sides: {
-    A: [{ offset: 0.51 }, 1, 2, 3, 4, { offset: 1.26 },
-        5, 6, 7, 8, { offset: 0.51 }],
+    A: [{ offset: 0.505 }, 1, 2, 3, 4,
+        5, 6, 7, 8, { offset: 0.505 }],
     B: [],
-    C: [{ offset: 0.51 }, 16, 15, 14, 13, 12, 11, 10, 9, { offset: 0.5 }],
+    C: [{ offset: 0.505 }, 16, 15, 14, 13, 12, 11, 10, 9, { offset: 0.505 }],
     D: [],
   },
   body: "3.9 × 9.9 mm", span: "6.0 mm", pitch: "1.27 mm", lead: "0.4 mm",

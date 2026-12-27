@@ -18,9 +18,6 @@
     "8-bit STM8 / 8kB Flash / 1kB RAM / 640B EEPROM",
     "UART / SPI / I²C / ADC / 2.95-5.5V"
   ],
-  "style": {
-    "silkRot": 0
-  },
   "sets": [
     [
       "GPIO",

@@ -1,6 +1,7 @@
 {
  "id": "DIP-8",
  "type": "DIP",
+ "silkRot": 90,
  "aliases": [
   "PDIP-8"
  ],

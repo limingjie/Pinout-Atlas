@@ -1750,14 +1750,15 @@ await test("bundle: valign, rotate/DIP/QFN silk, QFP dims, asymmetric, image, he
   assert(!svg.includes('y="') || !/1\.7-3\.6V/.test(svg) || svg.includes("1.7-3.6V"), "comment renders");
   const cFs = Math.min(36, Math.floor(136/(8*.62)));
   assert(svg.includes(`font-size="${cFs}"`), "comment fs shrinks with BFS cap");
-  // DIP silk default 0, others 90; QFN marking = silkRot-45 in
+  // DIP silk default 90 since B32 (was 0 — DIP packages omitted
+  // silkRot until the 2026-12-27 reversal), others 90; QFN marking = silkRot-45 in
   // the diamond frame. Rollout: at the square default (0°) the
   // marking sits upright (angle normalized mod 360); the classic
   // diamond step keeps the historic 45 — since the rotation fix
   // that pose is orient 1 = 45° (it was labelled 135° before the
   // CW anchor was unified).
   const dip = canonicalizeState({part:"X",pkg:"DIP-8",pins:[{n:1,rows:[[]]}]});
-  assert.equal(dip.style.silkRot, 0, "DIP silk 0 default");
+  assert.equal(dip.style.silkRot, 90, "DIP silk 90 default (B32: DIP packages declare silkRot 90)");
   const qfn = canonicalizeState(structuredClone(byPart("CH592F")));
   assert(renderSVG(qfn).includes("rotate(0 "), "QFN marking upright at the square default");
   const qfnD = canonicalizeState(structuredClone(byPart("CH592F")));
