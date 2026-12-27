@@ -3921,3 +3921,48 @@ await test("B18: a sequence commit keeps sidePins4 derived from sides (the drag-
   assert(solved?.left && solved.left.entries.length === 4,
     "the swapped side still solves as a sequence");
 });
+
+await test("B16: switching to Custom seeds from the package in use — sequences included, stale Custom never restored", () => {
+  // Mingjie 2026-12-26 (WROOM screenshot): switching from a
+  // predefined package to Custom wiped the gaps (B13 seeded
+  // geometry only), and a previously stored Custom could be
+  // restored instead of the package on screen. Root cause
+  // (records/INVESTIGATION.md): the switch never deleted
+  // state.pkgCustom, so syncCustomPkg's `if (!state.pkgCustom)`
+  // seed branch never ran for a part that had ever been Custom;
+  // and seedFromPkg copied measures only, never the sequences.
+  const pkg = fs.readFileSync(new URL("../js/editor/package.js", import.meta.url), "utf8");
+  // R1: the switch handler discards a leftover pkgCustom when
+  // entering Custom from a non-Custom package (the family-switch
+  // conversion, prevPkg === "Custom", keeps its live Custom).
+  assert(pkg.includes('if (state.pkg === "Custom" && prevPkg !== "Custom")\n    delete state.pkgCustom;'),
+    "the pkg change handler discards a stale pkgCustom on entering Custom");
+  // The seed extension: sequences + ep + silkRot copied from
+  // the package in use, behind the pin-count guard, with the
+  // derived assignment stored through the one derivation (B18).
+  assert(pkg.includes("state.pkgCustom.sides = structuredClone(p.sidesABCD);"),
+    "the seed copies the previous package's sequences (offsets included)");
+  assert(pkg.includes("state.pkgCustom.pins === p.pins"),
+    "the sequence copy is guarded on equal pin counts");
+  assert(pkg.includes("const sp4 = deriveSidePins4(state.pkgCustom.sides, seedType);"),
+    "the seed stores the derived assignment via deriveSidePins4");
+  assert(pkg.includes("state.pkgCustom.ep = structuredClone(p.ep);") &&
+         pkg.includes("state.pkgCustom.silkRot = p.silkRot;"),
+    "the seed copies the EP object and the marking rotation");
+  // The seeded shape is canonical: a state carrying exactly
+  // what the seed writes survives canonicalizeState with its
+  // sequences, offsets, ep and silkRot intact (this is the
+  // state the WROOM/SOP-14 switches now produce).
+  const sop14 = pkgById("SOP-14");
+  const seeded = canonicalizeState({ ...structuredClone(GENERIC_EXAMPLE), pkg: "Custom",
+    pkgCustom: { pins: sop14.pins, type: "SOIC", bodyW: 3.9, bodyL: 8.7,
+      span: 6, pitch: 1.27, lead: 0.4,
+      sides: structuredClone(sop14.sidesABCD),
+      ep: structuredClone(sop14.ep), silkRot: sop14.silkRot } });
+  assert.deepEqual(seeded.pkgCustom.sides, sop14.sidesABCD,
+    "the seeded sequences (0.54 offsets and the pin-0 element included) survive canonicalize");
+  assert.deepEqual(seeded.pkgCustom.ep, sop14.ep, "the seeded EP object survives");
+  assert.equal(seeded.pkgCustom.silkRot, 90, "the seeded silkRot survives");
+  assert.deepEqual(seeded.pkgCustom.sidePins4.left, [1, 2, 3, 4, 5, 6, 7],
+    "the derived assignment matches the seeded sequences");
+});

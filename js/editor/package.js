@@ -1,7 +1,7 @@
 // Package section: taxonomy, library browser, custom-package
 // and header field sync (repo-structure Phase 2, split from app.js).
 import { CP_FAMILY, allPackages, blankPart, ensurePackage, pinHasContent, pkgById, pkgPinCount } from "../data.js";
-import { CUSTOM_PKG_TYPES, canonicalizeState, fmtNum, headerPreset, parseJsonV1, rederiveSides } from "../format.js";
+import { CUSTOM_PKG_TYPES, canonicalizeState, deriveSidePins4, fmtNum, headerPreset, parseJsonV1, rederiveSides } from "../format.js";
 import { $, bindNumField, colorZoneCtls, confirmReplace, currentEp, pin0Defined, history, load, migrateOrientLW, prevPkg, render, restoring, setPrevPkg, setState, showError, state, syncColorZones, syncCtl, syncEpControls, view } from "../app.js";
 import { closePopup, popupEl, showPopup } from "./popups.js";
 import { buildPins, caret } from "./pins.js";
@@ -227,6 +227,33 @@ export function syncCustomPkg() {
       } else {
         state.pkgCustom = seedFromPkg(p, seedType) ||
           { type: seedType, ...cpDefaults(seedType, p.pins) };
+      }
+      // B16: the seed is a copy of the package in use — its
+      // DEFINITION rides with its measures. The ABCD sequences
+      // (every offset in them included), the EP object and the
+      // marking rotation are copied from the package being
+      // switched away from; before this, the seed carried
+      // measures only, the sequences were wiped, and the first
+      // offset edit's materialiseSides re-derived uniform-pitch
+      // sides that cemented the loss. The count guard keeps a
+      // seed whose pin count was snapped or defaulted away from
+      // the package's (the cpDefaults fallback) from wearing
+      // sequences that name pins it does not have. Tab geometry
+      // is copied only for a TO seed (the one shape that carries
+      // it — the kind cleanup above and canonicalize both keep
+      // tab fields on TO customs only), replacing the catalogue
+      // seed's tab with the switched-from package's own.
+      if (p?.sidesABCD && state.pkgCustom.pins === p.pins) {
+        state.pkgCustom.sides = structuredClone(p.sidesABCD);
+        const sp4 = deriveSidePins4(state.pkgCustom.sides, seedType);
+        if (sp4) state.pkgCustom.sidePins4 = sp4;
+        else delete state.pkgCustom.sidePins4;
+        if (p.ep) state.pkgCustom.ep = structuredClone(p.ep);
+        if (p.silkRot) state.pkgCustom.silkRot = p.silkRot;
+        if (seedType === "TO")
+          for (const k of ["tabW", "tabL", "tabHole", "tabHoleQ", "tabSide", "tabPlastic"])
+            if (p[k] !== undefined) state.pkgCustom[k] = p[k];
+            else delete state.pkgCustom[k];
       }
     }
     if (state.pins.filter(x => x.n !== 0).length < state.pkgCustom.pins)
@@ -813,6 +840,20 @@ $("pkg").addEventListener("change", e => {
     return;
   }
   state.pkg = e.target.value;
+  // B16 (Mingjie 2026-12-26): switching INTO Custom from a
+  // non-Custom package ALWAYS seeds fresh from the package in
+  // use (the seed branch in syncCustomPkg below) — a pkgCustom
+  // left over from an earlier Custom session on this part must
+  // never be restored by the switch. It otherwise survives
+  // every non-Custom switch inertly, and syncCustomPkg's
+  // `if (!state.pkgCustom)` seed branch then never runs: the
+  // user got the OLD Custom's parameters back instead of a copy
+  // of the package on screen. A switch whose previous package
+  // IS Custom (the family-switch conversion) keeps its
+  // pkgCustom — that path converts the live Custom, it does
+  // not seed.
+  if (state.pkg === "Custom" && prevPkg !== "Custom")
+    delete state.pkgCustom;
   // The switch tail, run once the picked package is readable:
   // EP flag, pin resize, the Custom seed/convert, the side
   // re-derivation and the editor rebuild.
