@@ -384,8 +384,8 @@ await test("bundle: pin gaps, legacy pin numbers dropped, precise image, link co
     "number cell is a static true-number value; custom input + duplicate flag removed");
   assert(js.includes("offsetCard") && !js.includes("gapHover") && js.includes("pinSideHdr")
     && js.includes("pinGroups()") && js.includes("commitRowDrag"), "offset rows + grouped pins editor; hover Offset action removed (popup type instead)");
-  assert(css.includes("height:24px;line-height:1;padding:0 8px;display:flex;align-items:center"),
-    "side group headers: one fixed 24px flex box — Left/Right exactly the same height");
+  assert(css.includes("height:24px;line-height:1;padding:0 12px 0 8px;display:flex;align-items:center"),
+    "side group headers: one fixed 24px flex box — Left/Right exactly the same height (B29: right padding 12px puts the header add buttons on the pin rows' action columns)");
   assert(js.includes("imgScalePct") && !js.includes("alignImageToRows") &&
     !js.includes("syncAlignReadout") && !js.includes("data-anchor"),
     "precise image controls; anchors/readout removed");

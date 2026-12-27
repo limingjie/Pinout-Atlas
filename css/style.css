@@ -1205,7 +1205,7 @@ html[data-theme="dark"] #tip{background:#0d1117;border:1px solid #30363d}
    height"). */
 .pinSideHdr{font-size:11px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;
   color:var(--muted);background:var(--card);
-  height:24px;line-height:1;padding:0 8px;display:flex;align-items:center;gap:6px}
+  height:24px;line-height:1;padding:0 12px 0 8px;display:flex;align-items:center;gap:6px}
 /* Side name in a fixed-width cell, so the direction toggles of
    all four groups form one aligned column regardless of name
    length (2026-12-24 side-order bundle, Mingjie's spec). */
@@ -1241,6 +1241,22 @@ html[data-theme="dark"] #tip{background:#0d1117;border:1px solid #30363d}
   border:none;background:transparent;color:var(--muted);border-radius:5px;
   display:inline-grid;place-items:center;font-size:14px;line-height:1;cursor:pointer}
 .pinSideHdr .pinSideAdd:hover{background:var(--hover);color:var(--ink)}
+/* B29 (2026-12-26): the two header add buttons form ONE cluster
+   on the pin rows' action columns. The Offset button carries
+   both classes, so the shared margin-left:auto above would give
+   EACH button an auto margin and split the header's free space
+   between them — the pin button floated mid-header, drifting
+   with the direction text's width. Directly after the pin
+   button, the Offset button instead takes a fixed 2px left
+   margin (flex gap 6 + 2 = 8, so the two 20px buttons' centres
+   sit 28px apart, exactly the rows' 28px action buttons), and
+   the header's 12px right padding puts the Offset button's
+   centre 22px from the list's right edge — the rows' x column —
+   with the pin button's centre 50px from the edge, the rows'
+   + column. A lone Offset button (catalogue part, Custom
+   package) keeps the shared margin-left:auto and lands on the
+   same x column. */
+.pinSideHdr .pinSideAdd + .pinSideAddOff{margin-left:2px}
 /* Drop zone under a selected side group that carries no pins:
    same row rhythm as the pin list, muted one-liner. */
 .pinGroupEmpty{font-size:11px;color:var(--muted);padding:7px 8px;
