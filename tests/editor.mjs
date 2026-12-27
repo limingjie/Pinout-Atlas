@@ -3966,3 +3966,38 @@ await test("B16: switching to Custom seeds from the package in use — sequences
   assert.deepEqual(seeded.pkgCustom.sidePins4.left, [1, 2, 3, 4, 5, 6, 7],
     "the derived assignment matches the seeded sequences");
 });
+
+await test("B17: offset round-trip fidelity — the popup prefill and the rows clamp no longer rewrite stored offsets", () => {
+  // Investigation numbers (records/INVESTIGATION.md): storage
+  // and solver are faithful (770 stored offsets, recompose loss
+  // 0), but two commit paths rewrote data the user never
+  // edited. (1) The block popup's Gap row prefilled
+  // {rows: 1, mm: 0} whenever the following pin's space was
+  // ~zero, and writeSeqSpace writes pitch + rows*pitch + mm —
+  // a no-edit commit moved the pin a full pitch (the Pico's
+  // 1.27 mm lead became 5.08). (2) clampGapRows clamped to
+  // 0..99, so a negative trailing offset (decomposed to
+  // negative rows) was rewritten to its mm remainder alone
+  // when the rows field was touched (-20.08 -> +0.24).
+  const pinsSrc = fs.readFileSync(new URL("../js/editor/pins.js", import.meta.url), "utf8");
+  assert(pinsSrc.includes("const gapInit = Math.abs(spaceMm) > 0.004\n      ? decomposeOffset(spaceMm) : { rows: 0, mm: 0 };"),
+    "the popup prefills the pin's actual space, zero when it has none");
+  assert(!pinsSrc.includes("decomposeOffset(spaceMm) : { rows: 1, mm: 0 }"),
+    "the one-row prefill default is gone");
+  assert(pinsSrc.includes("const clampGapRows = v => Math.max(-99, Math.min(99, Math.round(v)));"),
+    "the rows clamp is signed: a negative decomposition survives its own commit");
+  // The decomposition itself round-trips exactly at the
+  // stored 2dp precision (the census result), including the
+  // exhibits: WROOM A 7.23 @1.27 -> 6 rows + -0.39 -> 7.23;
+  // Pico 1.27 @2.54 -> 1 row + -1.27 -> 1.27 (the display lie
+  // is B8's to remove; the DATA was never wrong).
+  const dec = (mm, pitch) => { const rows = Math.round(mm / pitch);
+    return { rows, mm: Math.round((mm - rows * pitch) * 100) / 100 }; };
+  for (const [v, p] of [[7.23, 1.27], [1.27, 2.54], [35.01, 2.54], [5.14, 2.54],
+                        [3.97, 2.54], [-20.08, 2.54], [0.63, 1.27], [0, 2.54]])
+    assert.equal(Math.round((dec(v, p).rows * p + dec(v, p).mm) * 100) / 100,
+      Math.round(v * 100) / 100,
+      `decomposition round-trips ${v} @ ${p}`);
+  assert.deepEqual(dec(-20.08, 2.54), { rows: -8, mm: 0.24 },
+    "a negative trailing offset decomposes to negative rows (the clamp case)");
+});

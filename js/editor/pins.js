@@ -137,8 +137,14 @@ function openBlockPopup(pin, ri, ci, block, anchor, startType, initLabel) {
     const lead = nextPin ? leadingSeqEl(nextPin.n) : null;
     const spaceMm = lead?.offset != null
       ? lead.offset - (pitchMmOf(pkgOf(state)) || 2.54) : 0;
-    const gapInit = spaceMm > 0.004
-      ? decomposeOffset(spaceMm) : { rows: 1, mm: 0 };
+    // Prefill = the pin's ACTUAL current space, zero when it
+    // has none (B17: the old {rows: 1, mm: 0} default made a
+    // commit with no field edit rewrite any lead offset up to a
+    // full pitch — a stored 1.27 mm lead became 5.08 — because
+    // writeSeqSpace writes pitch + rows*pitch + mm. Zero rows +
+    // zero mm is the omission rule: no element, no change.)
+    const gapInit = Math.abs(spaceMm) > 0.004
+      ? decomposeOffset(spaceMm) : { rows: 0, mm: 0 };
     // Shared gap-field builder, manual mode: the popup's own
     // commit reads the fields back through the builder's clamped
     // readRows()/readMm() (the helper's commit parse), so no
@@ -795,7 +801,14 @@ const gapKOf = () => gapKFor(state.style?.chipH || 50,
   pitchMmOf(pkgOf(state)));
 const clampGapMM = v => { const lim = 400 / gapKOf();
   return Math.max(-lim, Math.min(lim, +v || 0)); };
-const clampGapRows = v => Math.max(0, Math.min(99, Math.round(v)));
+// Rows clamp is SIGNED (B17): a negative offset (legal as a
+// side's last element) decomposes to negative rows — stored
+// -20.08 at 2.54 pitch is "-8 rows + 0.24" — and an unsigned
+// clamp made touching the rows field rewrite it to +0.24
+// (a +20.32 mm jump) while the mm field stayed faithful. The
+// clamp bounds the decomposition's range, not its sign; the
+// TOTAL a commit writes is still what the format validates.
+const clampGapRows = v => Math.max(-99, Math.min(99, Math.round(v)));
 /* One shared gap-field builder (2026-12-23 bundle, morning
    suggestion 2): the Rows + mm gap editor is built ONCE here and
    used by all three sites that used to hand-build it — the block
