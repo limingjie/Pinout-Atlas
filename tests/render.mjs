@@ -3749,7 +3749,12 @@ await test("Pico bottom anchors: debug pins land on their pads via side B's lead
   assert(im, "pico: photo placed");
   const [ex, ey, ew, eh] = [+im[1], +im[2], +im[3], +im[4]];
   const imgK = ew / pico.pkgCustom.bodyW; // pt per mm (one mm scale)
-  const areaBottom = ey + eh + (pico.image.ptY || 0);
+  // The area's bottom edge sits below the photo's bottom edge by
+  // the centre shift imagePlacement applies (offsetY x fh + ptY;
+  // fh = eh at this part's scaleY of 1). The ptY term was the
+  // whole shift until the 2026-12-27 Part-2 fix converted the
+  // Pico's ptY 10.7 into the equivalent offsetY 0.006344.
+  const areaBottom = ey + eh + (pico.image.offsetY || 0) * eh + (pico.image.ptY || 0);
   const xs = [];
   for (const m of svg.matchAll(/<polyline points="([\d.]+),([\d.]+) \1,([\d.]+) \1,([\d.]+)"/g))
     if (Math.abs(+m[4] - areaBottom) < 1.5) xs.push(+m[1]);
