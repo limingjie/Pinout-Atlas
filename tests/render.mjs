@@ -487,10 +487,16 @@ await test("No Remapping badge removed; GND pad is Pin 0 (bottom-band overlay at
   // band bottom + footerGap; chart height 959 (measured).
   assert(Math.abs(+svg.match(/data-foot-y="([\d.]+)"/)[1] - (+band[2] + 68 + 50)) <= 0.05,
     "footY = callout band bottom + footerGap");
-  assert(Math.abs(+svg.match(/data-legend-spec-y="([\d.]+)"/)[1] - 674.5) <= 0.05,
+  // RE-PIN (B23 rebase, 2026-12-26): the band end padding
+  // 7 -> 14 widens the pinout half, so the auto footer is
+  // slightly wider/taller on this state too: legend-spec-y
+  // 674.5 -> 675.6, chart height 959 -> 961 (both measured on
+  // the EP + B23 tree; the callout geometry above is unmoved).
+  assert(Math.abs(+svg.match(/data-legend-spec-y="([\d.]+)"/)[1] - 675.6) <= 0.05,
     "legend position in the footer (measured)");
-  assert.equal(+svg.match(/height="([\d.]+)"/)[1], 959, "chart height (measured)");
+  assert.equal(+svg.match(/height="([\d.]+)"/)[1], 961, "chart height (measured)");
   // enlarging footerGap pushes the footer down 1:1
+
   const gap = structuredClone(s);
   gap.style = { ...(gap.style || {}), spacing: { ...(gap.style?.spacing || {}), footerGap: 150 } };
   assert(Math.abs(+renderSVG(gap).match(/data-foot-y="([\d.]+)"/)[1] - (+band[2] + 68 + 150)) <= 0.05,
@@ -3139,6 +3145,25 @@ await test("rollout: EP placement — bottom-band rule: Pin 0 first in a populat
         `B19: ${nm} sides=${JSON.stringify(sel)} step=${step}: callout inside the border`);
     }
   }
+  // B23 (2026-12-26): normal bands carry a 14-unit margin on
+  // BOTH sides of the fullest row — band width = fullest
+  // content + 14 + 14. QFN-32 (CH32V006K8U6): the shared strip
+  // was 1119 (content 1098 + 14 body side + 7 far side); it is
+  // now 1126 at flat AND rotated steps (T/B bands are the same
+  // strips rotated). The EP callout band is unchanged (242).
+  const stripWidths = svg => [...svg.matchAll(/<rect x="[\d.-]+" y="[\d.-]+" width="([\d.-]+)" height="68" fill="#[0-9a-fA-F]{6}"\/>/g)]
+    .map(m => +m[1]);
+  const q0 = canonicalizeState(structuredClone(byPart("CH32V006K8U6")));
+  assert(stripWidths(renderSVG(q0)).includes(1126),
+    "B23: QFN-32 band strip is 1126 (content + 14 + 14)");
+  assert(!stripWidths(renderSVG(q0)).includes(1119),
+    "B23: the old 1119 strip (far margin 7) is gone");
+  const q1 = canonicalizeState(structuredClone(byPart("CH32V006K8U6")));
+  q1.orient = 1;
+  assert(stripWidths(renderSVG(q1)).includes(1126),
+    "B23: QFN-32 rotated bands carry the same 1126 strip");
+  assert(stripWidths(eSvg).includes(242),
+    "B23: the EP callout band is unchanged (242, already 14/14)");
   const eBands = chartBands(pkgOf(esp), activePins(esp).filter(p => p.n !== 0), esp);
   assert(!eBands.bottom.some(p => p.n === 0), "ESP32: no pin 0 in the bottom band");
   assert.equal(eBands.ep, undefined, "ESP32: bands.ep is deleted (P3d)");
@@ -3242,10 +3267,14 @@ await test("rollout: one-sided body alignment — band centring supersedes flush
   // margin by half the narrowing (18): 186.3 -> 204,
   // 212.3 -> 230.5.
   const stripOf = svg => { const s = svg.match(/<rect x="(-?[\d.]+)" y="163" width="84" height="([\d.]+)"/); return { x: +s[1], w: 84 }; };
+  // RE-PIN (B23, 2026-12-26): the wider pinout half (end
+  // padding 7 -> 14) recentres the header body in a slightly
+  // different canvas: margins 204 -> 201 and 230.5 -> 227
+  // (measured on the B23 tree).
   const hrSvg = renderSVG(hdr(["right"])), [hvx, , hvw] = vb(hrSvg), hStrip = stripOf(hrSvg);
-  assert(Math.abs(hStrip.x - hvx - 204) < 1, "HDR-1x8 {Right}: strip centred, not flush (margin 204, was 50)");
+  assert(Math.abs(hStrip.x - hvx - 201) < 1, "HDR-1x8 {Right}: strip centred, not flush (margin 201, was 50)");
   const hlSvg = renderSVG(hdr(["left"])), [hlx, , hlw] = vb(hlSvg), hlStrip = stripOf(hlSvg);
-  assert(Math.abs(hlx + hlw - (hlStrip.x + hlStrip.w) - 230.5) < 1, "HDR-1x8 {Left}: strip centred, not flush (margin 230.5, was 50)");
+  assert(Math.abs(hlx + hlw - (hlStrip.x + hlStrip.w) - 227) < 1, "HDR-1x8 {Left}: strip centred, not flush (margin 227, was 50)");
 });
 
 await test("rollout: square-default all-4 fanout is crossing-free; user gaps retired (P7)", () => {
@@ -4992,7 +5021,8 @@ await test("band centring: bands extend only for symmetry, pinout centred when t
   }
   { // step 1 (pins on the right only): every strip on the one
     // populated side at the one x (no phantom strip mirrored to
-    // the empty side), ending 7 past its own last chip.
+    // the empty side), ending 14 past its own last chip (B23:
+    // the far end padding is 14, matching the body side).
     const st = hisState(); st.orient = 1;
     const svg = renderSVG(st, { view: "full" });
     const theme = THEMES[0];
@@ -5003,15 +5033,16 @@ await test("band centring: bands extend only for symmetry, pinout centred when t
     assert(strips.every(s2 => Math.abs(s2.x - strips[0].x) <= 1),
       "all strips on the populated side (one x) — no band on the empty side");
     const chips = inkBoxesOf(svg).boxes.filter(e => e.tag === "rect" && Math.abs(e.box[3] - e.box[1] - 50) < 1);
-    const ext = Math.max(...strips.map(s2 => s2.x + s2.w)) - Math.max(...chips.map(c => c.box[2])) - 7;
+    const ext = Math.max(...strips.map(s2 => s2.x + s2.w)) - Math.max(...chips.map(c => c.box[2])) - 14;
     assert(Math.abs(ext) <= 3, `one-sided extension beyond own content ~0, got ${ext.toFixed(1)}`);
   }
 
   // R1 measured on real parts (signature theme): the strip
   // length is the pair max of the two sides' naturals, so the
   // extension beyond a side's OWN content (strip edge minus
-  // outermost chip edge minus the 7 end padding) is 0 on the
-  // longer side and exactly the pair difference on the shorter.
+  // outermost chip edge minus the 14 end padding, B23) is 0 on
+  // the longer side and exactly the pair difference on the
+  // shorter.
   const extOf = svg => {
     const theme = THEMES[0];
     const strips = [...svg.matchAll(/<rect x="([\d.-]+)" y="([\d.-]+)" width="([\d.-]+)" height="([\d.-]+)" fill="([^"]*)"/g)]
@@ -5024,8 +5055,10 @@ await test("band centring: bands extend only for symmetry, pinout centred when t
       const ss = strips2.filter(s2 => (s2.x + s2.w / 2 < mid) === left);
       const cc = chips2.filter(c => ((c.x0 + c.x1) / 2 < mid) === left);
       return { w: ss[0].w,
-        ext: left ? Math.min(...cc.map(c => c.x0)) - Math.min(...ss.map(s2 => s2.x)) - 7
-                  : Math.max(...ss.map(s2 => s2.x + s2.w)) - Math.max(...cc.map(c => c.x1)) - 7 };
+        // B23: the end padding subtracted here is 14 (was 7) —
+        // the extension BEYOND the padding is what this measures.
+        ext: left ? Math.min(...cc.map(c => c.x0)) - Math.min(...ss.map(s2 => s2.x)) - 14
+                  : Math.max(...ss.map(s2 => s2.x + s2.w)) - Math.max(...cc.map(c => c.x1)) - 14 };
     };
     return { L: sideOf(strips, chips, true), R: sideOf(strips, chips, false) };
   };

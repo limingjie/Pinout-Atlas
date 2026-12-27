@@ -838,7 +838,9 @@ export function solveChartFrame(o) {
                                : (specTotalW + 40) * 6 / 5)
                 : specTotalW) / 2 : 0;
   const pinoutHalf = Math.max(
-    W / 2 - (fn0 - (maxExtent - 1) * pitch - 7), calloutHalf);
+    // B23: the far end padding this estimate mirrors is 14
+    // (was 7), so the frame reserves the widened strips.
+    W / 2 - (fn0 - (maxExtent - 1) * pitch - 14), calloutHalf);
   // Edge-anchored T/B bands' reach from the chart centre (see
   // the solver-era comment in git history: a long fanned band
   // must widen the content itself; the symmetric widening
@@ -1171,7 +1173,10 @@ export function solveBandLayout(band, o) {
   }
   return { entries,
     len: band.total !== undefined ? band.total : a,
-    ext: fnDist + (m - 1) * pitch + 7 };
+    // B23 (2026-12-26): the far end padding is 14, matching the
+    // body side — the same rule the L/R strips carry (natStrip
+    // in render.js); T/B bands are the same strips rotated.
+    ext: fnDist + (m - 1) * pitch + 14 };
 }
 
 // ---- Centre-frame solver (one-path refactor; Function 7 P3) ----

@@ -1751,7 +1751,14 @@ export function renderSVG(state, opts = {}) {
   // here. The T/B bands already follow this rule (lay.ext is the
   // A2 pair max); the L/R strips are the ones that stretched to
   // the content edge.
-  const natStrip = arr => (bandEndL - fn0) + (sideMaxExt(arr) - 1) * PITCH() + 7;
+  // End padding is 14 on BOTH sides of the fullest row (B23,
+  // 2026-12-26): the body side already sat at 14; the far side
+  // was the +7 remainder (QFN-32's fullest row: band 1119 =
+  // content 1098 + 14 + 7). Now the natural carries +14, so
+  // the fullest row's far margin is exactly 14 too (QFN-32:
+  // 1119 -> 1126); shorter rows keep their larger natural
+  // remainder — the width stays shared, never per-row.
+  const natStrip = arr => (bandEndL - fn0) + (sideMaxExt(arr) - 1) * PITCH() + 14;
   const stripLen = left.length && right.length
     ? Math.max(natStrip(left), natStrip(right))
     : left.length ? natStrip(left) : right.length ? natStrip(right) : 0;
