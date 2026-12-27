@@ -170,6 +170,16 @@ await test("library states identical to the pre-rollout states (format rollout f
   // input") now wear the Power set with badge N, per the
   // P/N scheme; labels unchanged. Every other entry is
   // untouched.
+  // Regenerated again, deliberately, for the Part-2 geometry
+  // fixes (Mingjie 2026-12-27, "Fix"): only the Blue-Pill and
+  // Raspberry Pi Pico entries were re-hashed from their new
+  // states — the Blue-Pill image placement re-solved from the
+  // board outline measured in its WebP (scaleY 1.106132 ->
+  // 1.10575, offsetY -0.035142 -> -0.034234; the notes'
+  // overhang figures corrected to the measured values), and the
+  // Pico's image ptY 10.7 (raw chart points, scale-dependent)
+  // converted to the equivalent fractional offsetY 0.006344
+  // (ptY removed); every other entry is untouched.
   const hashes = JSON.parse(fs.readFileSync(
     new URL("./fixtures/pre-rollout-state-hashes.json", import.meta.url), "utf8"));
   const stable = v => JSON.stringify(v, (k, val) =>
