@@ -209,6 +209,16 @@ await test("library states identical to the pre-rollout states (format rollout f
   // registration is preserved, and the notes now state both
   // the PCB size (23 x 53 mm) and the overall size
   // (23 x 57.704 mm). Every other entry is untouched.
+  // Regenerated again, deliberately, for the BBC micro:bit
+  // corrected edge-connector sequence (Mingjie 2026-12-27:
+  // Q1 A rings at pad geometric centres, Q2 A grid centred in
+  // the stored 52 mm side, Q3 accept, territory (a) Function
+  // applies): only the micro:bit entry was re-hashed from its
+  // new state — side A offsets are now the exact 1.27 mm grid
+  // values (1.235 mm ends, 3.175 mm across each ring pad) per
+  // the Foundation's 40-position edge connector, and one
+  // meta.notes sentence updated to match; every other entry
+  // is untouched.
   const hashes = JSON.parse(fs.readFileSync(
     new URL("./fixtures/pre-rollout-state-hashes.json", import.meta.url), "utf8"));
   const stable = v => JSON.stringify(v, (k, val) =>

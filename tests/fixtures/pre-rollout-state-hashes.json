@@ -44,7 +44,7 @@
   "library/mcu/atmega/ATmega328P--DIP-28N.json": "00860c44d4a25c22512e678b43da76525033411c443828f99f9222a43ebf3958",
   "library/mcu/atmega/ATmega328P--QFN-28-4x4-045.json": "48931995fd3ecd8b9098a90f8733e1fad1d3e558ac1dc71a7e41f720d0ab8dde",
   "library/mcu/attiny/ATtiny85--DIP-8.json": "1894c892a585dcee58e382eaa7fabaec441058bffd26752cdc95e2f3ae472bc0",
-  "library/board/generic/BBC-micro-bit--Custom.json": "757b1861060a6a1337e3c7af62352b0c165afbb639d9925be8a28bba58276508",
+  "library/board/generic/BBC-micro-bit--Custom.json": "6fe29c40c6f6b85cc193bb929d7986dcd94e66a416ab1bbc5d772a17f5def5ec",
   "library/board/generic/Blue-Pill--Custom.json": "130715d6035b48b756173f16d1b1f897490be679775e3d28d6b60aa2f0cf2b10",
   "library/logic/cd4000/CD4001--DIP-14.json": "51eceec9ebc5a65c19356166dc704ea3d39f46971b7b347e5097ec8fbea75728",
   "library/logic/cd4000/CD4011--DIP-14.json": "95ceb784e5e801e60c89bf8dbddb9aeef305070dc072b59b9d23a88db170911d",

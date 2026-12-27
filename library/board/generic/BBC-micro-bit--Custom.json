@@ -4,7 +4,7 @@
   "meta": {
     "source": "https://microbit.org/design-your-microbit/v2/",
     "license": "CC BY-SA 4.0 (photo)",
-    "notes": "Pin data: Micro:bit Educational Foundation official edge-connector documentation, V2 strip sequence. Board 51.6 × 42 mm (the physical board; it is stored in a rotated 43 × 52 mm frame — see the last paragraph). The connector is a single row along the bottom edge: 5 wide ring contacts (P0, P1, P2, 3V, GND) and 20 narrow strips at 1.27 mm pitch — the chart seats all 25 contacts at uniform 1.27 mm pitch, so ring widths are not to scale. Back small strips are unconnected. V1 shares the same strip sequence with different LED-column sharing. Board image: the Micro:bit Educational Foundation's official artwork (CC BY-SA 4.0, via the micro:bit artwork tool at microbit.org), rasterized and cropped to the board outline. The 25 edge contacts are not on a uniform grid — the 20 narrow strips sit on a 1.27 mm pitch within their groups and the 5 wide rings sit off that grid — so per-pin offsets in pkgCustom.sides encode every contact's measured centre from the artwork and all 25 contacts land on the artwork. The artwork is stored rotated 90° clockwise and the package orientation is set to 0°, so the board reads upright in both the chart and the package preview: the part is stored in the rotated frame (43 × 52 mm, the 25 contacts along the left edge in pin order) with the same per-pin offset values running along that edge.",
+    "notes": "Pin data: Micro:bit Educational Foundation official edge-connector documentation, V2 strip sequence. Board 51.6 × 42 mm (the physical board; it is stored in a rotated 43 × 52 mm frame — see the last paragraph). The connector is a single row along the bottom edge: 5 wide ring contacts (P0, P1, P2, 3V, GND) and 20 narrow strips at 1.27 mm pitch — the chart seats all 25 contacts at uniform 1.27 mm pitch, so ring widths are not to scale. Back small strips are unconnected. V1 shares the same strip sequence with different LED-column sharing. Board image: the Micro:bit Educational Foundation's official artwork (CC BY-SA 4.0, via the micro:bit artwork tool at microbit.org), rasterized and cropped to the board outline. The 25 edge contacts sit on the edge connector's 1.27 mm grid (Micro:bit Educational Foundation, tech.microbit.org/hardware/edge-connector: 40 front positions at 1.27 mm pitch; each wide ring pad spans 4 consecutive positions and is seated at its pad centre, and the 3V and GND guard strips are ordinary grid strips) — so per-pin offsets in pkgCustom.sides are the grid values: every step is exactly 1.27 mm (omitted) or 3.175 mm across a ring pad, with 1.235 mm end offsets centring the 40-position grid in the stored 52 mm side (sequence corrected 2026-12-27; previously the offsets were centres measured from the artwork, which is not to mechanical scale). The artwork is stored rotated 90° clockwise and the package orientation is set to 0°, so the board reads upright in both the chart and the package preview: the part is stored in the rotated frame (43 × 52 mm, the 25 contacts along the left edge in pin order) with the same per-pin offset values running along that edge.",
     "family": "microbit",
     "layer": "Community",
     "vendor": "generic"
@@ -27,101 +27,65 @@
     "sides": {
       "A": [
         {
-          "offset": 1.15
+          "offset": 1.235
         },
         1,
         {
-          "offset": 3.09
+          "offset": 3.175
         },
         2,
         {
-          "offset": 3.22
+          "offset": 3.175
         },
         3,
         4,
-        {
-          "offset": 1.29
-        },
         5,
-        {
-          "offset": 1.28
-        },
         6,
         {
-          "offset": 3.25
+          "offset": 3.175
         },
         7,
         {
-          "offset": 3.15
+          "offset": 3.175
         },
         8,
-        {
-          "offset": 1.28
-        },
         9,
-        {
-          "offset": 1.28
-        },
         10,
-        {
-          "offset": 1.28
-        },
         11,
-        {
-          "offset": 1.28
-        },
         12,
         {
-          "offset": 3.19
+          "offset": 3.175
         },
         13,
         {
-          "offset": 3.22
+          "offset": 3.175
         },
         14,
-        {
-          "offset": 1.28
-        },
         15,
-        {
-          "offset": 1.28
-        },
         16,
-        {
-          "offset": 1.28
-        },
         17,
-        {
-          "offset": 1.28
-        },
         18,
         {
-          "offset": 3.23
+          "offset": 3.175
         },
         19,
         {
-          "offset": 3.18
+          "offset": 3.175
         },
         20,
-        {
-          "offset": 1.29
-        },
         21,
-        {
-          "offset": 1.28
-        },
         22,
         23,
         {
-          "offset": 3.21
+          "offset": 3.175
         },
         24,
         {
-          "offset": 3.05
+          "offset": 3.175
         },
         25,
         {
-          "offset": 1.14
+          "offset": 1.235
         }
       ],
       "B": [],
