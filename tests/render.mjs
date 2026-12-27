@@ -3638,6 +3638,15 @@ await test("bundle: unified side model — one four-side assignment for every pa
   assert(app.includes("if (!assignmentEditable()) return;") &&
     app.includes("if (!assignmentEditable() || pin.n === 0) return;"),
     "addPinToSide / removePin route through the one kind-based gate");
+  // B34 (2026-12-27): re-pinned — the old vendor condition
+  // (`return !(state.meta && state.meta.vendor);`, under which a
+  // library Custom part carrying meta.vendor was locked) is
+  // dropped per Mingjie's ruling "Drop the vendor condition —
+  // Custom is always assignment-editable": the gate's fallthrough
+  // is exactly the Custom test, with no vendor term anywhere.
+  assert(app.includes('return state.pkg === "Custom";') &&
+    !app.includes("return !(state.meta && state.meta.vendor);"),
+    "B34: Custom is always assignment-editable — no vendor condition in the gate");
   const modelSrc = fs.readFileSync(new URL("../js/model.js", import.meta.url), "utf8");
   assert(modelSrc.includes('const pair = o.k % 2 ? ["top", "bottom"] : ["left", "right"];') &&
     modelSrc.includes('cap[k] = !pair.includes(k) ? "off"') &&

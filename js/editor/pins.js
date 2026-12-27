@@ -564,25 +564,28 @@ function pkgDefinedSides() {
   return !!(p.sidePins || p.sidePins4 || p.header);
 }
 // Whose pin-to-side assignment the user may edit (2026-12-24,
-// as corrected — and re-corrected the same day): editability
-// follows the package's KIND, never its origin. An IMAGE
-// package is fully user-controllable no matter where it came
-// from — the library's assignment (Pico, ESP32, Arduino) is
-// only the starting default, never a lock — so the image test
-// is the resolved package's own (pkgOf().img, the same signal
-// the renderer keys on), not the "Custom" sentinel the state
-// happened to arrive under. Any other Custom part the user
-// defined themselves is editable too (its file metadata names
-// no vendor; the app itself never sets one). The fixed
-// remainder is the non-image catalogue: defined IC packages
-// and connectors, whose pins are their definition. Fixed
-// parts keep every control (Orientation toggles, rotation,
-// reorder within a side); only the assignment is locked: no
-// adding or removing pins, no dragging a pin to another side.
+// as corrected — and re-corrected the same day; vendor
+// condition dropped 2026-12-27, B34): editability follows the
+// package's KIND, never its origin. An IMAGE package is fully
+// user-controllable no matter where it came from — the
+// library's assignment (Pico, ESP32, Arduino) is only the
+// starting default, never a lock — so the image test is the
+// resolved package's own (pkgOf().img, the same signal the
+// renderer keys on), not the "Custom" sentinel the state
+// happened to arrive under. Any other Custom part is editable
+// too — ALWAYS (Mingjie 2026-12-27 01:02: "Drop the vendor
+// condition — Custom is always assignment-editable"): a
+// library Custom part carrying meta.vendor (e.g. a non-image
+// HDR Custom) is no longer locked by that metadata. The fixed
+// remainder is the non-image, non-Custom catalogue: defined IC
+// packages and connectors, whose pins are their definition.
+// Fixed parts keep every control (Orientation toggles,
+// rotation, reorder within a side); only the assignment is
+// locked: no adding or removing pins, no dragging a pin to
+// another side.
 const assignmentEditable = () => {
   if (pkgOf(state)?.img) return true;
-  if (state.pkg !== "Custom") return false;
-  return !(state.meta && state.meta.vendor);
+  return state.pkg === "Custom";
 };
 // ---- Function 7 P5: sequence-governed parts ----
 // A part is SEQUENCE-GOVERNED when its package carries the
