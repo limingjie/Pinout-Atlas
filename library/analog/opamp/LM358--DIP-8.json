@@ -79,13 +79,13 @@
       [
         [
           "b",
-          "G",
-          "Ground"
+          "N",
+          "Power"
         ],
         [
           "f",
           "V-",
-          "Ground"
+          "Power"
         ]
       ]
     ],

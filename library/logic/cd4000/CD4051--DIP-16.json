@@ -105,13 +105,13 @@
       [
         [
           "b",
-          "G",
-          "Ground"
+          "N",
+          "Power"
         ],
         [
           "f",
           "VEE",
-          "Ground"
+          "Power"
         ]
       ]
     ],

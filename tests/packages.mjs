@@ -159,6 +159,17 @@ await test("library states identical to the pre-rollout states (format rollout f
   // in the pin row and its side-B seat; offsets, sides and
   // every other field unchanged, no ep field added (pin 0 is
   // derived from the seat). Every other entry is untouched.
+  // Regenerated again, deliberately, for the negative-rail
+  // badge corrective (Mingjie 2026-12-27, "Why V- still get
+  // G badge???"): only the five entries whose pins carried a
+  // negative rail in the Ground set were re-hashed — LM358
+  // pin 4 and LM324 pin 11 (TI SLOS068AB Table 4-1 /
+  // SLOS066AE Table 5-1 name them V– / VCC–, "Negative
+  // (lowest) supply or ground") and CD4051/CD4052/CD4053
+  // pin 7 VEE (TI SCHS047O Tables 4-1..4-3: "Negative power
+  // input") now wear the Power set with badge N, per the
+  // P/N scheme; labels unchanged. Every other entry is
+  // untouched.
   const hashes = JSON.parse(fs.readFileSync(
     new URL("./fixtures/pre-rollout-state-hashes.json", import.meta.url), "utf8"));
   const stable = v => JSON.stringify(v, (k, val) =>
