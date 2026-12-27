@@ -2,7 +2,7 @@
 // One of the per-area suites imported by tests/run.mjs
 // (repo-structure Phase 3: tests moved verbatim from the
 // single-file suite, in their original relative order).
-import { assert, fs, PACKAGES, DEFAULT_SETS, blankPart, pkgById, CP_FAMILY, activePins, chartSides, physicalBands, canonicalizeState, jsonV1Text, parseJsonV1, parseNumText, fmtNum, stepNumText, CUSTOM_PKG_TYPES, epAvailable, renderSVG, renderPackagePreview, pkgOf, editorSides, pack, unpack, encodeState, decodeState, brandGroup, brandStackedGroup, brandStackW, brandStackH, BRAND_PINOUT_EM, BRAND_ATLAS_EM, GENERIC_EXAMPLE, byPart, EDITOR_FILES, editorSource, sideCapability, SIDE_KEYS, SIDE_DIR_KEYS, test, blocks } from "./harness.mjs";
+import { assert, fs, PACKAGES, DEFAULT_SETS, blankPart, pkgById, CP_FAMILY, activePins, chartSides, physicalBands, canonicalizeState, jsonV1Text, parseJsonV1, parseNumText, fmtNum, stepNumText, CUSTOM_PKG_TYPES, epAvailable, renderSVG, renderPackagePreview, pkgOf, editorSides, editorBands, orientOf, rotateSides, pack, unpack, encodeState, decodeState, brandGroup, brandStackedGroup, brandStackW, brandStackH, BRAND_PINOUT_EM, BRAND_ATLAS_EM, GENERIC_EXAMPLE, byPart, EDITOR_FILES, editorSource, sideCapability, SIDE_KEYS, SIDE_DIR_KEYS, test, blocks } from "./harness.mjs";
 import { fileURLToPath } from "node:url";
 import { computeStamp, moduleFiles, verifyIndex } from "../scripts/stamp.mjs";
 import { LEAD_COLORS, PKG_COLORS, MARKING_COLORS } from "../js/data.js";
@@ -2092,8 +2092,8 @@ await test("bundle: unify-move — one Pins-editor row-move model for every pack
   // catalogue parts; the two-band row commit keeps the flat
   // model for the families that already used it.
   assert(app.includes("if (editorBands(state)) return commitBandDrag(wrap);") &&
-    app.includes("else pc.sidePins4 = seqs;"),
-    "commitRowDrag routes band drags to the assignment commit (P7)");
+    app.includes("pc.sidePins4 = rotateSides(seqs, -k);"),
+    "commitRowDrag routes band drags to the assignment commit (P7; B15: stored un-turned)");
   // A stored quad override is dropped unread (P7): the chart is
   // the derivation's, byte-identical with or without it.
   const qfn = canonicalizeState(blankPart("QFN-28"));
@@ -2960,6 +2960,61 @@ await test("B14: the accordion never collapses the section being edited (2026-12
   // of the edited section is gone.
   assert(app.includes('$("shareStep").open = true;'),
     "showError still opens the Share step");
+});
+
+await test("B15: the band-drag commit un-turns chart lists into the part frame (2026-12-26)", () => {
+  // Root cause: commitBandDrag read the DOM's band groups —
+  // CHART-frame lists, posed by the orientation turn — and
+  // stored them verbatim into pkgCustom.sidePins4, a PART-frame
+  // store. At any non-zero orientation the next build applied
+  // the turn a second time: the whole assignment flipped and
+  // the dragged pair landed swapped at the wrong end of the
+  // other side (74HC00, SOIC Custom, 270 degrees, drag 8 onto 9
+  // — reproduced digit-for-digit). The commit now routes
+  // through the one core frame mapping (model.js rotateSides),
+  // un-turned by k; addPinToSide's band branch, which shared
+  // the verbatim store, goes through the same mapping.
+  const pins = fs.readFileSync(new URL("../js/editor/pins.js", import.meta.url), "utf8");
+  assert(pins.includes("pc.sidePins4 = rotateSides(seqs, -k);"),
+    "commitBandDrag stores the un-turned lists");
+  assert(pins.includes("pc.sidePins4 = rotateSides(seqs,"),
+    "addPinToSide's band branch stores through the same mapping");
+  // Round-trip through the real editor/model functions: at
+  // every orientation step where the band commit can fire,
+  // pose the bands, swap two entries in the posed lists (the
+  // drag), un-turn, store — the re-posed bands must be exactly
+  // the dragged lists, i.e. the drag changed exactly two pins.
+  const mkState = orient => canonicalizeState({ part: "X", pkg: "Custom",
+    pkgCustom: { pins: 14, bodyW: 3.9, bodyL: 8.7, span: 6,
+      pitch: 1.27, lead: 0.4, type: "SOIC" },
+    orient,
+    pins: Array.from({ length: 14 }, (_, i) =>
+      ({ n: i + 1, rows: [[{ label: "P" + (i + 1), cat: "GPIO" }]] })),
+    sets: [] });
+  const listsOf = bands => Object.fromEntries(SIDE_KEYS.map(k =>
+    [k, (bands?.[k] || []).filter(p => p.n !== 0).map(p => p.n)]));
+  for (const s of [0, 1, 2, 3]) {
+    const st = mkState(s);
+    const bands = editorBands(st);
+    if (!bands) continue; // diamond steps take the two-band commit
+    const before = listsOf(bands);
+    // The drag: swap the first two entries of the first
+    // non-trivial posed list.
+    const key = SIDE_KEYS.find(k => before[k].length >= 2);
+    const dragged = structuredClone(before);
+    [dragged[key][0], dragged[key][1]] = [dragged[key][1], dragged[key][0]];
+    const k = orientOf(pkgOf(st), st).k;
+    const st2 = structuredClone(st);
+    st2.pkgCustom.sidePins4 = rotateSides(dragged, -k);
+    assert.deepEqual(listsOf(editorBands(st2)), dragged,
+      `step ${s}: the stored assignment re-poses to exactly the dragged lists`);
+    // And a no-op drag un-turns back to the default assignment.
+    const st3 = structuredClone(st);
+    st3.pkgCustom.sidePins4 = rotateSides(before, -k);
+    const pb = physicalBands(pkgOf(st3), activePins(st3));
+    assert.deepEqual(listsOf(pb), listsOf(physicalBands(pkgOf(st), activePins(st))),
+      `step ${s}: a no-op drag stores the default assignment`);
+  }
 });
 
 await test("audit #2: a differing share link wins in a used tab; hashchange loads it (2026-12-24)", () => {

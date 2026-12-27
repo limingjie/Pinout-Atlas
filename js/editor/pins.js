@@ -945,7 +945,22 @@ function commitBandDrag(wrap) {
   const same = dflt && SIDE_KEYS.every(k =>
     seqs[k].join() === dflt[k].filter(p => p.n !== 0).map(p => p.n).join());
   if (same) delete pc.sidePins4;
-  else pc.sidePins4 = seqs;
+  else {
+    // The DOM lists are CHART-frame band lists, posed by the
+    // orientation turn; sidePins4 is a PART-frame store. Route
+    // the commit through the one core frame mapping — model.js
+    // rotateSides, the same turn the chart applies — un-turned
+    // by k, instead of storing the posed lists verbatim.
+    // Verbatim storage applied the turn a second time on the
+    // next build: at any non-zero orientation the whole
+    // assignment flipped and the dragged pair landed swapped
+    // at the wrong end of the other side (B15, Mingjie
+    // 2026-12-26: "a mapping problem in different
+    // orientation"). At k = 0 the un-turn is the identity, so
+    // 0-degree behaviour is unchanged.
+    const k = orientOf(pkgOf(state), state).k;
+    pc.sidePins4 = rotateSides(seqs, -k);
+  }
   buildPins(); render();
 }
 
@@ -1109,7 +1124,11 @@ function addPinToSide(key) {
       right: strip(bands.right.map(p => p.n)).filter(m => m !== 0),
       bottom: strip(bands.bottom.map(p => p.n)).filter(m => m !== 0) };
     seqs[name].push(n); // unplaced pins stay unplaced (not listed)
-    if (pc) pc.sidePins4 = seqs;
+    // Same frame rule as the drag commit (B15): bands are
+    // chart-frame, sidePins4 is part-frame — store un-turned
+    // through the core mapping.
+    if (pc) pc.sidePins4 = rotateSides(seqs,
+      -orientOf(pkgOf(state), state).k);
   } else if (pc?.sidePins4) {
     // Two-band path with a stored band assignment: extend the
     // target side in place.
