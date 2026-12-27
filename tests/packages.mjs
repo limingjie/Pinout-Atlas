@@ -261,6 +261,23 @@ await test("library states identical to the pre-rollout states (format rollout f
   // their migrated states — 40 pin labels gained ~{...}
   // overlines per the B42 pin list; every other entry is
   // untouched. (M5-Q2 vendor names are a separate batch.)
+  // Regenerated again, deliberately, for B42 migration batch
+  // M5-Q2 (vendor pin names, bar only after per-pin datasheet
+  // validation, Mingjie 2026-12-27): only the 33 M5-Q2 entries
+  // (Blue Pill, CH32H415REU6, CH32H416RDU6, CH32H417MEU6,
+  // CH32H417QEU6, CH32H417WEU6, CH32L103C8T6, CH32L103G8R6,
+  // CH32L103K8U6, CH32V002F4P6, CH32V003F4P6, CH32V003J4M6,
+  // CH32V004F6P1, CH32V005F6P6, CH32V006E8R6, CH32V006F8P6,
+  // CH32V006K8U6, CH32V007E8R6, CH32V007K8U6, CH32V103C8T6,
+  // CH32V203C8T6, CH32V203G8R6, CH32V203K8U7, CH32V208GBU6,
+  // CH32V208WBU6, CH32V307RCT6, CH32V307WCU6, CH32X033F8P6,
+  // CH32X035C8T6, CH32X035G8R6, STM32F100C4T6B,
+  // STM32F103C8T6, STM8S103F3) were re-hashed from their
+  // migrated states — 106 pin labels migrated per the B42
+  // pin list (90 ~{NSS}, 14 ~{NRST}, 2 ~{NJTRST}; the
+  // STM32F103C8T6 pin 40 entry includes the JNTRST ->
+  // NJTRST data fix, Discrepancy 1); every other entry is
+  // untouched.
   const hashes = JSON.parse(fs.readFileSync(
     new URL("./fixtures/pre-rollout-state-hashes.json", import.meta.url), "utf8"));
   const stable = v => JSON.stringify(v, (k, val) =>
