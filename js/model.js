@@ -640,37 +640,82 @@ export function rotateSides(P, k) {
   return out;
 }
 // ---- Text metrics, marking, brand (Stage 3) ----
-// Title / subtitle / spec metrics: font sizes and the
-// descender allowance, from the state's strings and style.
-// All width math is the historic length x factor estimates
-// (.52 title/subtitle, .30 spec cap width, .50 spec ink) —
-// there is no real text measurement anywhere in the app,
-// and substituting any would change output bytes. The spec
-// ink factor was recalibrated .60 -> .50 on measurement
-// (layout analysis 2026-12-27: painted spec width / the .60
-// estimate = 0.83 median over 400 lines, so the true advance
-// is .60 x 0.83 = 0.498). `redact` and `serifTitle` are
-// theme verdicts the caller passes in.
+// Per-class font metrics (Mingjie 2026-12-27, layout round 2):
+// ONE table for every text class the chart paints — advance
+// (mean glyph advance / em, measured in headless Chromium over
+// the full A-Z a-z 0-9 alphabet: sans .581, serif .553, mono
+// .602; the painted title factor over all 200 library titles
+// medians .580 for the sans class, letter-spacing excluded),
+// cap height and descender depth (the named stacks' published
+// metrics: Arial/Helvetica class, Georgia, Menlo class).
+// Every width and vertical estimate in the app reads its own
+// class row — the pre-round-2 code mixed .52 (title/subtitle
+// caps), .30 (spec cap), .60 (title frame width) and .72 (cap
+// height for every font), which mis-sized the title against
+// the frame, mis-capped the spec size, and left the header
+// margins at the mercy of the title string's glyphs.
+export const FONT_METRICS = {
+  sans:  { adv: 0.581, titleAdv: 0.606, cap: 0.716, desc: 0.212 },
+  serif: { adv: 0.553, titleAdv: 0.553, cap: 0.692, desc: 0.238 },
+  mono:  { adv: 0.602, titleAdv: 0.602, cap: 0.730, desc: 0.220 },
+};
+// titleAdv is the PART-NAME advance: titles are capitals +
+// digits + hyphens, whose raw advance over the 200-part
+// library corpus medians .606 for the sans class (measured,
+// letter-spacing excluded) — wider than the mixed-alphabet
+// .581, which remains the right factor for prose (subtitles).
+// Mono is uniform by construction; serif keeps its alphabet
+// value (no separate corpus measurement).
+export const fontClassOf = name => {
+  const n = String(name || "").toLowerCase();
+  if (/serif|georgia|times|palatino|book/.test(n)) return "serif";
+  if (/mono|menlo|consolas|courier|code/.test(n)) return "mono";
+  return "sans";
+};
+// Title / subtitle / spec metrics. The header's THREE margins
+// are separate, exact quantities by construction (Mingjie
+// 2026-12-27): the title's CAP TOP sits spacing.top below the
+// frame top (the renderer sets titleY = top + titleCapH); the
+// subtitle's cap top sits spacing.subtitleGap below the
+// title's descender bottom (subtitleExtra below is exactly
+// titleDesc + subtitleGap + subCapH, baseline to baseline,
+// content-independent — the old rule reserved the descender
+// only when the title string happened to contain one, so the
+// painted margin changed with the part name); and the first
+// chip row sits spacing.titleGap below the header's ink
+// bottom (headerH carries the full header extent; the
+// renderer anchors gridTop to top + headerH + titleGap).
 export function solveTextMetrics(state, { ts = 1, subtitleGap = 0,
-    redact = false, serifTitle = false } = {}) {
+    redact = false, titleClass = "sans", subClass = "sans" } = {}) {
+  const tm = FONT_METRICS[titleClass] || FONT_METRICS.sans;
+  const sm = FONT_METRICS[subClass] || FONT_METRICS.sans;
   const titleFs = Math.round(Math.min(state.style?.titleFs || 100,
-    1500 / Math.max(1, String(state.part).length) / .52) * ts);
+    1500 / Math.max(1, String(state.part).length) / tm.titleAdv) * ts);
   const subtitle = redact ? "" : String(state.subtitle || "").trim();
   const subtitleFs = subtitle ? Math.round(Math.min(state.style?.subtitleFs || 42,
-    1500 / Math.max(1, subtitle.length) / .52) * ts) : 0;
-  const titleDescends = /[gjpqy\/()[\]{}]/.test(String(state.part || "")) ||
-    (serifTitle && /[QJ34579]/.test(String(state.part || "")));
+    1500 / Math.max(1, subtitle.length) / sm.adv) * ts) : 0;
+  const titleCapH = tm.cap * titleFs, titleDesc = tm.desc * titleFs;
+  const subCapH = subtitle ? sm.cap * subtitleFs : 0;
+  const subDesc = subtitle ? sm.desc * subtitleFs : 0;
   const subtitleExtra = subtitle
-    ? (titleDescends ? titleFs * 0.22 : 0) + subtitleGap + subtitleFs * 0.72
-    : 0;
+    ? titleDesc + subtitleGap + subCapH : 0;
+  const headerH = titleCapH + titleDesc +
+    (subtitle ? subtitleGap + subCapH + subDesc : 0);
   const specLines = state.style?.showSpec === false ? []
     : redact ? ["SPECIFICATION WITHHELD PENDING CLEARANCE"]
     : String(state.spec || "").split("\n").filter(s => s.trim());
+  // Spec: ONE factor (0.50, measured — layout analysis
+  // 2026-12-27) for both the size cap and the total width;
+  // the old cap divided by .30 while the width multiplied by
+  // .50, so the cap and the frame disagreed about the same
+  // line by 67%.
   const specFs = Math.round(Math.min(state.style?.specFs || 36,
-    1500 / Math.max(1, ...specLines.map(s => s.length), 1) / .30) * ts);
+    1500 / Math.max(1, ...specLines.map(s => s.length), 1) / .50) * ts);
   const specLineH = Math.max(52, Math.ceil(specFs * 1.35));
   const specTotalW = Math.max(0, ...specLines.map(s => s.length)) * specFs * 0.50;
-  return { titleFs, subtitle, subtitleFs, titleDescends, subtitleExtra,
+  return { titleFs, subtitle, subtitleFs, subtitleExtra,
+           titleCapH, titleDesc, subCapH, subDesc, headerH,
+           titleAdv: tm.titleAdv, subAdv: sm.adv,
            specLines, specFs, specLineH, specTotalW };
 }
 // Marking (silk) set + size: the lines (part name under
@@ -681,8 +726,13 @@ export function solveSilkMetrics(state, { pkgW, bodyH, redact = false }) {
     : [...(state.marking || []), ...(state.logo ? [state.logo] : [])].filter(Boolean);
   const rot = state.style?.silkRot ?? 0; // canonicalize materialises the resolved package value; 0 is the bare default (silkRot amendment)
   const vertical = rot % 180 !== 0;
+  // Width fit reads the marking font's OWN class advance
+  // (FONT_METRICS; the default silk face is Mono, .602) — the
+  // pre-round-2 flat .58 under-measured mono markings and
+  // over-shrank sans ones.
+  const adv = FONT_METRICS[fontClassOf(state.style?.fonts?.silk || "Mono")].adv;
   const fs = Math.max(16, Math.min(state.style?.silkFs || 54,
-    ((vertical ? bodyH : pkgW) - 24) / Math.max(1, ...lines.map(s => s.length)) / 0.58,
+    ((vertical ? bodyH : pkgW) - 24) / Math.max(1, ...lines.map(s => s.length)) / adv,
     ((vertical ? pkgW : bodyH) - 40) / Math.max(1, lines.length) / 1.25));
   return { lines, rot, vertical, fs };
 }
@@ -1068,49 +1118,30 @@ export function solveFooter(o) {
   const legendSpecH = legendH +
     (legendH && specBlockH ? legendSpecGap : 0) + specBlockH;
   const footerH = Math.max(footH, legendSpecH);
-  // F1 (layout fix 2026-12-27): centre the footer row as ONE
-  // composed group — footprint box + the beside legend/spec
-  // block at its TRUE width — in the content width, the R2
-  // principle extended to the footer. Before, the footprint
-  // anchored at the content edge while the block centred in
-  // the beside area, so the block's shortfall (areaW - blockW)/2
-  // landed entirely on the right outer gap (analysis mechanism
-  // M1: 52% of part-steps wider-right). The group translates
-  // rigidly: footX / areaL / areaR all shift by the same delta,
-  // the internal order (footPos, legendPos anchoring within the
-  // group) is untouched. Flush layouts keep their composed-row
-  // fit (the frame solver's growth loop) and are not shifted.
+  // FOOTER COMPOSITION — the complete rules (Mingjie
+  // 2026-12-27, layout round 2; this list is exhaustive —
+  // there are no other footer placement rules):
+  // 1. The package (footprint) is ALWAYS anchored at the
+  //    border: footPos left puts its left edge on the content
+  //    left edge (flush: the crop left edge + side margin);
+  //    footPos right mirrors it. It never floats — the
+  //    group-centring tried earlier the same day (F1) is
+  //    superseded by this rule.
+  // 2. The beside area is what remains: from the package
+  //    edge + 40 to the opposite content edge (flush: the
+  //    opposite crop edge − side margin).
+  // 3. The legend/spec block sits in the beside area at its
+  //    true width (blockW below), anchored by legendPos:
+  //    left → the area's left edge, right → its right edge,
+  //    centre → centred in the area.
+  // 4. Frame sizing is unchanged (besideNeed reserve and the
+  //    flush composed-row fit in the frame solver).
   const blockW = Math.max(
     itemsCount ? Math.min(perRow, itemsCount) * pitch - gap : 0,
     specCount ? specTotalW : 0);
-  let footShift = 0;
-  if (showFoot && blockW > 0) {
-    const blockL = legendPos === "left" ? areaL
-      : legendPos === "right" ? areaR - blockW
-      : areaL + (areaW - blockW) / 2;
-    const groupL = Math.min(footX, blockL);
-    const groupR = Math.max(footX + footW, blockL + blockW);
-    // Non-flush: centre the group in the content width. Flush
-    // (one-sided) layouts have no symmetric content — their
-    // frame IS the crop, the title already centres on it, and
-    // the frame solver's fit loop guarantees the composed row
-    // fits it with both side margins — so centre the group in
-    // the crop, guarded by that same fit. (First measurement
-    // round: the flush USB/image parts were the largest
-    // residual cluster, d up to 232, same M1 mechanism inside
-    // the flush composition.)
-    const fitW = cropFlush ? (cropRight - cropLeft) - 2 * sideMargin
-      : contentW;
-    const centre = cropFlush ? (cropLeft + cropRight) / 2
-      : contentX + contentW / 2;
-    if (groupR - groupL < fitW) {
-      footShift = centre - (groupL + groupR) / 2;
-      footX += footShift; areaL += footShift; areaR += footShift;
-    }
-  }
   return { footW, footK, footH, footX, areaL, areaR, areaW,
     perRow, legendRows, legendH, specBlockH, legendSpecH, footerH,
-    blockW, footShift };
+    blockW, footShift: 0 };
 }
 // Band centring R2 ink extent: the pinout group's painted
 // x-extent estimated from the same anchors the painters use —

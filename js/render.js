@@ -2,7 +2,7 @@
 // category columns, overflow wrap lines, shared-pad sub-rows with the lead
 // anchored on one sub-row, rich-text chips, badges, dimension inset, legend.
 import { pkgById, DEFAULT_SETS, fallbackSet, activePins, pin0DefOf, pin0DefinedFor, pinHasContent, epPinOf } from "./data.js";
-import { chartSides, chartBands, twoBandSides, physicalBands, attachSolvedBands, solveSideSequences, rotateSides, turnBands, rotateSideKeys, orientOf, bodyDimsOf, pitchMmOf, lineHeightPt, unitKFor, ratioCapable, solveBlockMetrics, solvePinLines, solveBadgeReserve, solveBadgeAnchors, solveNumberSlot, solveNumberFs, fitBlockFont, fitCommentFont, pin1DotDiaMm, dipNotchRMm, PIN1_DOT_INSET, DIM_FS, DIM_PAD, DIM_ARROW, DIM_TEXT, dimTextW, DIM_INK_H, DIM_LABEL_GAP, footprintBox, solvePadMap, padPointIn, solveTabElement, tabReachOf, solveTabPlate, solveChartFrame, solveFooter, solveInkExtent, solveBandLayout, solveTextMetrics, solveSilkMetrics, solveSilkPlacement, solveBrandReserve, solveBrandPlacement, solveBodyBase, solveDiamondHalfH, diaCornersAt, diaPolyAt, solveTabBodyRect, solveBodyResize, footprintScaleOf, footprintLeadGrid, footprintTabSides, footprintTabSplit, pkgIsDip, sideLabelSlide, solveBottomRow, footprintHeaderCells, footprintHeaderDimsOf, footprintDipShoulder, footprintTabHole, footprintLeadRects, footprintPads, footprintBodyOf, footprintPin1Dot, footprintMarking, footprintDimsOf, SIDE_KEYS, pinDefOf } from "./model.js";
+import { chartSides, chartBands, twoBandSides, physicalBands, attachSolvedBands, solveSideSequences, rotateSides, turnBands, rotateSideKeys, orientOf, bodyDimsOf, pitchMmOf, lineHeightPt, unitKFor, ratioCapable, solveBlockMetrics, solvePinLines, solveBadgeReserve, solveBadgeAnchors, solveNumberSlot, solveNumberFs, fitBlockFont, fitCommentFont, pin1DotDiaMm, dipNotchRMm, PIN1_DOT_INSET, DIM_FS, DIM_PAD, DIM_ARROW, DIM_TEXT, dimTextW, DIM_INK_H, DIM_LABEL_GAP, footprintBox, solvePadMap, padPointIn, solveTabElement, tabReachOf, solveTabPlate, solveChartFrame, solveFooter, solveInkExtent, solveBandLayout, solveTextMetrics, solveSilkMetrics, solveSilkPlacement, solveBrandReserve, solveBrandPlacement, fontClassOf, solveBodyBase, solveDiamondHalfH, diaCornersAt, diaPolyAt, solveTabBodyRect, solveBodyResize, footprintScaleOf, footprintLeadGrid, footprintTabSides, footprintTabSplit, pkgIsDip, sideLabelSlide, solveBottomRow, footprintHeaderCells, footprintHeaderDimsOf, footprintDipShoulder, footprintTabHole, footprintLeadRects, footprintPads, footprintBodyOf, footprintPin1Dot, footprintMarking, footprintDimsOf, SIDE_KEYS, pinDefOf } from "./model.js";
 
 import { DEFAULT_SPACING, svgViewBoxSize } from "./format.js";
 import { parseLabelRuns, stripMarkup, labelMatches, labelWidth, runWidth } from "./markup.js";
@@ -1042,10 +1042,10 @@ export function renderSVG(state, opts = {}) {
   BADGE_R = _metrics.badgeR;                   // badges never exceed block height
   const _tm = solveTextMetrics(state, { ts: TS,
     subtitleGap: SP.subtitleGap, redact: REDACT(),
-    serifTitle: THEME.title.font
-      ? THEME.title.font === "serif"
-      : /serif|georgia|times|palatino/i.test(state.style?.fonts?.title || "") });
+    titleClass: THEME.title.font || fontClassOf(state.style?.fonts?.title),
+    subClass: THEME.title.font || fontClassOf(state.style?.fonts?.subtitle) });
   const { titleFs, subtitle, subtitleFs, subtitleExtra,
+          titleCapH, titleDesc, subCapH, subDesc, headerH, titleAdv, subAdv,
           specLines, specFs, specLineH, specTotalW } = _tm;
   const leadIdxOf = p => Math.max(0, linesOf(p).findIndex(l => l.badges.length));
   const chipInset = 8 + (LINE_H - CHIP_H) / 2; // pin top -> first chip top
@@ -1091,7 +1091,7 @@ export function renderSVG(state, opts = {}) {
   // estimate below measure the silhouette, plate included.
   const tabReach = tabReachOf(_tab, pkg, unitK);
   const sideTop = { L: [], R: [] }, sideLead = { L: [], R: [] };
-  let gridTop = SP.top + titleFs * 0.72 + subtitleExtra + SP.titleGap - chipInset;
+  let gridTop = SP.top + headerH + SP.titleGap - chipInset;
   let bodyBottom = gridTop;
   // P3(b): ONE physical solve for the whole render — the stacks
   // and the body both consume it. A side's solved entries are in
@@ -1869,7 +1869,10 @@ export function renderSVG(state, opts = {}) {
     : left.length ? natStrip(left) : right.length ? natStrip(right) : 0;
   // content edge = pin-band edge; title/spec wider than the pinout widen
   // the content (bands/footer stretch), never just the crop
-  const titleWF = String(state.part).length * titleFs * 0.60;
+  // Painted title width: the title class's own advance, less
+  // the -3 letter-spacing over the string's gaps (round 2).
+  const titleWF = String(state.part).length * titleFs * titleAdv
+    - 3 * Math.max(0, String(state.part).length - 1);
   const { brandHalf, brandHalfFlush } = solveBrandReserve({
     align: THEME.title.align, titleWF, pkgW, sideMargin,
     oneSide: (left.length === 0) !== (right.length === 0) &&
@@ -2028,7 +2031,7 @@ export function renderSVG(state, opts = {}) {
   // Shrinks to available width; bounds keep it inside crop/banner frame
   // (Poster banner right crop fix) and follow content edge/margin.
   const brandLeftTitle = THEME.title.align === "left";
-  const titleW = String(state.part).length * titleFs * 0.60;
+  const titleW = titleWF;
   const _brand = solveBrandPlacement({ leftTitle: brandLeftTitle,
     contentX, contentW, cropLeft, cropRight, titleW, titleCx, titleFs });
   const brandFs = _brand.fs, brandX = _brand.x;
@@ -2115,7 +2118,7 @@ export function renderSVG(state, opts = {}) {
     legendSpecH ? legendSpecY + legendSpecH : 0);
   const H = Math.ceil(contentBottom + SP.bottom);
   const cropX0 = cropLeft, cropW0 = cropRight - cropLeft;
-  const titleY = SP.top + titleFs * 0.72;
+  const titleY = SP.top + titleCapH;
   // Notebook ruled lines: first band top (header rule) + every band
   // row bottom, Pin 0 bottom row included. Exact, not a fixed period:
   // pair pitch is LINE_H+16, multi-line rows step LINE_H. Rows are

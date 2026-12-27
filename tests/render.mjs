@@ -199,34 +199,21 @@ await test("alignment geometry: margins, package width, legend area, vertical ce
           && THEMES[s.style?.chartTheme || 0].id !== "notebook";
         assert.equal(fw, Math.round((cw + (oneSide ? 2 * s.style.spacing.side : 0)) / 6),
           tag + " auto footW = content/6");
-        // Footer composition (F1, layout fix 2026-12-27): the
-        // footer row is centred as ONE composed group —
-        // footprint + the beside block at its true width
-        // (data-block-w) — so the package edge leaves the
-        // margin by exactly the block's far slack. Flush
-        // (one-sided) layouts centre the group in the crop
-        // (their frame), and a part with no legend/spec block keeps the package
-        // at the margin.
+        // Footer composition (Mingjie 2026-12-27, round 2 —
+        // the package-at-border rule): the package is ALWAYS
+        // anchored at the border (content edge; flush: crop
+        // edge + side margin), the legend/spec block sits in
+        // the beside area at its true width (data-block-w),
+        // anchored by legendPos. The group-centring tried as
+        // F1 earlier the same day is superseded.
         const bw = attr(svg, "block-w");
         const aL0 = attr(svg, "area-l"), aR0 = attr(svg, "area-r");
         const blockL = legendPos === "left" ? aL0
           : legendPos === "right" ? aR0 - bw : aL0 + (aR0 - aL0 - bw) / 2;
         const blockR = blockL + bw;
-        if (bw > 0) {
-          // F1 centres the group in the content width — and in
-          // the crop for one-sided (flush) layouts, whose frame
-          // is the crop; content and crop share a centre (W/2).
-          const gL = Math.min(fx, blockL), gR = Math.max(fx + fw, blockR);
-          assert(Math.abs((gL + gR) / 2 - W / 2) < 1.5,
-            tag + " footer group centred");
-          assert(blockL >= (oneSide ? 0 : cx) - 1.5
-            && blockR <= (oneSide ? W : W - cx) + 1.5,
-            tag + " footer block inside margins");
-        } else {
-          assert.equal(fx, footPos === "right" ? W - cx - fw : cx, tag + " package edge at margin");
-          assert(blockL >= cx - 1.5 && blockR <= W - cx + 1.5,
-            tag + " footer block inside margins");
-        }
+        assert.equal(fx, footPos === "right" ? W - cx - fw : cx, tag + " package edge at margin");
+        assert(blockL >= cx - 1.5 && blockR <= W - cx + 1.5,
+          tag + " footer block inside margins");
         const scale = +svg.match(/scale\(([\d.]+)\)/)[1];
         // Rotation-aware (four-side rollout): at an odd quarter
         // turn the footprint group rotates, so the box's HEIGHT
@@ -542,9 +529,14 @@ await test("No Remapping badge removed; GND pad is Pin 0 (bottom-band overlay at
   // slightly wider/taller on this state too: legend-spec-y
   // 674.5 -> 675.6, chart height 959 -> 961 (both measured on
   // the EP + B23 tree; the callout geometry above is unmoved).
-  assert(Math.abs(+svg.match(/data-legend-spec-y="([\d.]+)"/)[1] - 675.6) <= 0.05,
+  // RE-PIN (layout round 2, 2026-12-27): the header margins
+  // became exact per-class quantities (cap/desc from
+  // FONT_METRICS, descender always reserved), which lengthens
+  // this header: legend-spec-y 675.6 -> 696.4, chart height
+  // 961 -> 982 (both re-measured on the round-2 tree).
+  assert(Math.abs(+svg.match(/data-legend-spec-y="([\d.]+)"/)[1] - 696.4) <= 0.05,
     "legend position in the footer (measured)");
-  assert.equal(+svg.match(/height="([\d.]+)"/)[1], 961, "chart height (measured)");
+  assert.equal(+svg.match(/height="([\d.]+)"/)[1], 982, "chart height (measured)");
   // enlarging footerGap pushes the footer down 1:1
 
   const gap = structuredClone(s);
@@ -1609,8 +1601,11 @@ await test("bundle: subtitle, marking color, B/I, segmented controls", async () 
   const svg = renderSVG(c);
   assert(svg.includes('data-subtitle="1"') && svg.includes(">Advanced 8051 MCU<"),
     "subtitle under title");
-  assert(Math.abs(+svg.match(/data-subtitle-extra="([\d.]+)"/)[1] - (20 + 50 * .72)) < .2,
-    "subtitle extra = gap + cap height");
+  // Round 2: subtitle extra = the title class's descender
+  // (Sans .212 x 100, always reserved) + the gap + the
+  // subtitle class's cap height (Georgia/serif .692 x 50).
+  assert(Math.abs(+svg.match(/data-subtitle-extra="([\d.]+)"/)[1] - (0.212 * 100 + 20 + 0.692 * 50)) < .2,
+    "subtitle extra = title descender + gap + subtitle cap height (per-class, round 2)");
   assert(svg.includes('font-style="italic"') && !svg.includes('text-decoration="underline"'),
     "italic renders, underline removed (legacy data stripped)");
   assert(svg.includes("#d4a017"), "marking Gold renders (silk/dot)");
@@ -1723,25 +1718,27 @@ await test("bundle: descender gap B, set lock/cleanup, JSON array order", () => 
     if (titleFont) s.style.fonts.title = titleFont;
     return canonicalizeState(s);
   };
-  // Datasheet Georgia old-style digits 5/9 descend: +0.22*100 allowance,
-  // so gap 12 = 12 clear below the ink (was ~6 units of overlap).
-  assert(Math.abs(extra(mk("CH592F", 1)) - (22 + 12 + 42 * .72)) < .2,
-    "Datasheet CH592F descender allowance");
-  assert(Math.abs(extra(mk("CH592F", 16)) - (22 + 12 + 42 * .72)) < .2,
-    "Retro serif descender allowance");
-  // Sans digits sit on the baseline; caps-only serif title unchanged.
-  assert(Math.abs(extra(mk("CH592F", 0)) - (12 + 42 * .72)) < .2,
-    "Signature Sans digits do not descend");
-  assert(Math.abs(extra(mk("EXAMPLE", 1)) - (12 + 42 * .72)) < .2,
-    "Datasheet caps-only title unchanged");
-  // Slash descends in any font; user Serif/Georgia title counts;
-  // a mono theme font overrides the user title font.
-  assert(Math.abs(extra(mk("CH552/4T", 0)) - (22 + 12 + 42 * .72)) < .2,
-    "slash descender allowance");
-  assert(Math.abs(extra(mk("CH592F", 0, "Serif")) - (22 + 12 + 42 * .72)) < .2,
-    "user Serif title descender allowance");
-  assert(Math.abs(extra(mk("CH592F", 5, "Serif")) - (12 + 42 * .72)) < .2,
-    "mono theme font overrides user Serif");
+  // Round 2 (2026-12-27): the descender allowance is the
+  // TITLE FONT CLASS's descender, ALWAYS reserved — the
+  // margin between title and subtitle is subtitleGap exactly,
+  // whatever glyphs the part name contains. (The pre-round-2
+  // rule reserved it only for strings containing a descender
+  // glyph, so the painted margin varied with the name.)
+  // extra = desc(title class) x 100 + gap 12 + cap(sub class) x 42.
+  assert(Math.abs(extra(mk("CH592F", 1)) - (0.238 * 100 + 12 + 0.692 * 42)) < .2,
+    "Datasheet serif: desc .238 + gap + serif cap .692");
+  assert(Math.abs(extra(mk("CH592F", 16)) - (0.238 * 100 + 12 + 0.692 * 42)) < .2,
+    "Retro serif: same class metrics");
+  assert(Math.abs(extra(mk("CH592F", 0)) - (0.212 * 100 + 12 + 0.716 * 42)) < .2,
+    "Signature sans: desc .212 + gap + sans cap .716");
+  assert(Math.abs(extra(mk("EXAMPLE", 1)) - (0.238 * 100 + 12 + 0.692 * 42)) < .2,
+    "Datasheet caps-only title: identical (content-independent)");
+  assert(Math.abs(extra(mk("CH552/4T", 0)) - (0.212 * 100 + 12 + 0.716 * 42)) < .2,
+    "slash title: identical sans metrics (content-independent)");
+  assert(Math.abs(extra(mk("CH592F", 0, "Serif")) - (0.238 * 100 + 12 + 0.716 * 42)) < .2,
+    "user Serif title: serif desc, sans subtitle cap");
+  assert(Math.abs(extra(mk("CH592F", 5, "Serif")) - (0.220 * 100 + 12 + 0.730 * 42)) < .2,
+    "mono theme font overrides user Serif (both classes mono)");
 
   // JSON array order is the sequence (format B, no order fields):
   // sets = legend priority, rows top-first, blocks outward,
@@ -3346,15 +3343,21 @@ await test("rollout: one-sided body alignment — band centring supersedes flush
   // placement is unchanged; the narrower body grows each
   // margin by half the narrowing (18): 186.3 -> 204,
   // 212.3 -> 230.5.
-  const stripOf = svg => { const s = svg.match(/<rect x="(-?[\d.]+)" y="163" width="84" height="([\d.]+)"/); return { x: +s[1], w: 84 }; };
+  const stripOf = svg => { const s = [...svg.matchAll(/<rect x="(-?[\d.]+)" y="(-?[\d.]+)" width="84" height="([\d.]+)"/g)]
+    .map(m => ({ x: +m[1], y: +m[2], h: +m[3] })).find(r => r.h > 100); return { x: s.x, w: 84 }; };
   // RE-PIN (B23, 2026-12-26): the wider pinout half (end
   // padding 7 -> 14) recentres the header body in a slightly
   // different canvas: margins 204 -> 201 and 230.5 -> 227
   // (measured on the B23 tree).
+  // RE-PIN (layout round 2, 2026-12-27): the strip top moves
+  // 163 -> 183.8 (exact header margins) and the title width
+  // estimate (part-name advance .606, letter-spacing netted)
+  // re-frames the canvas: margins 201 -> 194 and 227 -> 220
+  // (re-measured on the round-2 tree).
   const hrSvg = renderSVG(hdr(["right"])), [hvx, , hvw] = vb(hrSvg), hStrip = stripOf(hrSvg);
-  assert(Math.abs(hStrip.x - hvx - 201) < 1, "HDR-1x8 {Right}: strip centred, not flush (margin 201, was 50)");
+  assert(Math.abs(hStrip.x - hvx - 194) < 1, "HDR-1x8 {Right}: strip centred, not flush (margin 194, was 50)");
   const hlSvg = renderSVG(hdr(["left"])), [hlx, , hlw] = vb(hlSvg), hlStrip = stripOf(hlSvg);
-  assert(Math.abs(hlx + hlw - (hlStrip.x + hlStrip.w) - 227) < 1, "HDR-1x8 {Left}: strip centred, not flush (margin 227, was 50)");
+  assert(Math.abs(hlx + hlw - (hlStrip.x + hlStrip.w) - 220) < 1, "HDR-1x8 {Left}: strip centred, not flush (margin 220, was 50)");
 });
 
 await test("rollout: square-default all-4 fanout is crossing-free; user gaps retired (P7)", () => {
@@ -4040,7 +4043,16 @@ await test("canvas composition: composed rows fit the crop in every combination 
     for (const m of svg.matchAll(/<text ([^>]*)>([^<]*)<\/text>/g)) {
       const a = attrsOf(m[1]), fs = +a["font-size"] || 0, x = +a.x;
       const isSpec = specLines.includes(m[2].trim());
-      const w = m[2].length * fs * (isSpec ? 0.50 : 0.60);
+      // Title width = the renderer's painted model (round 2):
+      // the title class's advance less the -3 letter-spacing.
+      const isTitle = m[2] === st.part;
+      const tAdv = !isTitle ? 0.60
+        : (THEMES[st.style?.chartTheme || 0].title.font === "serif" ? 0.553
+          : THEMES[st.style?.chartTheme || 0].title.font === "mono" ? 0.602
+          : /serif/i.test(st.style?.fonts?.title || "") ? 0.553
+          : /mono/i.test(st.style?.fonts?.title || "") ? 0.602 : 0.581);
+      const w = m[2].length * fs * (isSpec ? 0.50 : tAdv)
+        - (isTitle ? 3 * (m[2].length - 1) : 0);
       const box = a["text-anchor"] === "start" ? { l: x, r: x + w }
         : a["text-anchor"] === "end" ? { l: x - w, r: x }
         : { l: x - w / 2, r: x + w / 2 };
@@ -4064,28 +4076,15 @@ await test("canvas composition: composed rows fit the crop in every combination 
         num("foot-x") + num("foot-w") <= cx1 + TOL,
         label + ": footprint inside crop");
     }
-    // F1 (layout fix 2026-12-27): the beside AREA is a placement
-    // region that translates with the centred footer group and
-    // may extend past the crop edge; the invariant that binds
-    // is the painted BLOCK (data-block-w wide, placed in the
-    // area by the state's legendPos) inside the crop, and the
-    // spec inside the block. With no block, the area itself is
-    // the old invariant.
-    const bw2 = num("block-w"), lp2 = st.style?.legendPos || "centre";
-    const bL2 = lp2 === "left" ? num("area-l")
-      : lp2 === "right" ? num("area-r") - bw2
-      : num("area-l") + (num("area-r") - num("area-l") - bw2) / 2;
-    const bR2 = bL2 + bw2;
-    if (bw2 > 0) {
-      assert(bL2 >= cx0 - TOL && bR2 <= cx1 + TOL,
-        label + ": legend/spec block inside crop");
-      for (const b of specBoxes)
-        assert(b.l >= bL2 - TOL && b.r <= bR2 + TOL,
-          label + ": spec inside its beside block");
-    } else {
-      assert(num("area-l") >= cx0 - TOL && num("area-r") <= cx1 + TOL,
-        label + ": legend/spec area inside crop");
-    }
+    // Package-at-border (round 2): the beside area is anchored
+    // to the content edges again and stays inside the crop;
+    // the spec stays inside its area. (The F1 group-centring
+    // briefly made the area a translating region; superseded.)
+    assert(num("area-l") >= cx0 - TOL && num("area-r") <= cx1 + TOL,
+      label + ": legend/spec area inside crop");
+    for (const b of specBoxes)
+      assert(b.l >= num("area-l") - TOL && b.r <= num("area-r") + TOL,
+        label + ": spec inside its beside area");
     // L/R pin chips: plain chart-coordinate rects before the
     // footprint group, with the rotated T/B band groups stripped
     // (their chips are local-coordinate; the circle check below
@@ -5394,7 +5393,7 @@ await test("disabled side on an image part: pins omitted, never fanned out; EP h
   }
   // EP geometry, ESP32 bottom-off at the classic pose: the
   // fallback Pin 0 band hangs from the IMAGE bottom (the pin0
-  // connector starts at bodyBot() = 1900, the photo bottom).
+  // connector starts at bodyBot() (the photo bottom).
   // RE-PIN (P3d, Function 7 Run 3): the UNIFIED EP squeeze
   // (2026-12-24) is deleted with the rest of the EP apparatus,
   // so the footer takes its own row again: footY == band
@@ -5408,16 +5407,21 @@ await test("disabled side on an image part: pins omitted, never fanned out; EP h
     // EP REDESIGN (2026-12-26): pin 0 belongs to NO side, so
     // deselecting the bottom side cannot hide it — the corner
     // callout draws, its 45-degree line ending at the body's
-    // bottom-left corner (the image bottom, y = 1900), the
+    // bottom-left corner (the image bottom), the
     // circled 0 one slot below it. No fallback band exists.
     assert(!svg.includes("data-pin0-band"), "ESP32 bottom-off: no fallback pin-0 band (redesign)");
     const grp = svg.match(/<g data-ep-callout="1">([\s\S]*?)<\/g>/);
     assert(grp, "ESP32 bottom-off: the pin 0 corner callout is drawn");
+    // RE-PIN (layout round 2, 2026-12-27): the exact header
+    // margins lengthen this header (the title class descender
+    // is always reserved now), so the image bottom moves
+    // 1900 -> 1929.4; the relationship (line ends AT the
+    // image bottom corner, circle one slot below) is unmoved.
     const line = grp[1].match(/<polyline points="([\d.-]+),([\d.-]+) ([\d.-]+),([\d.-]+)"/);
-    assert(line && Math.abs(+line[4] - 1900) <= 1,
-      `ESP32 bottom-off: callout line ends at the image bottom corner (y2 ${line?.[4]}, want ~1900)`);
+    assert(line && Math.abs(+line[4] - 1929.4) <= 1,
+      `ESP32 bottom-off: callout line ends at the image bottom corner (y2 ${line?.[4]}, want ~1929.4)`);
     const circ = grp[1].match(/<circle cx="([\d.-]+)" cy="([\d.-]+)"/);
-    assert(circ && Math.abs(+circ[2] - (1900 + 38)) <= 1,
+    assert(circ && Math.abs(+circ[2] - (1929.4 + 38)) <= 1,
       "ESP32 bottom-off: callout circle one slot (38) below the image bottom");
     const footY = +svg.match(/data-foot-y="([\d.-]+)"/)[1];
     assert(footY > +circ[2], "ESP32 bottom-off: the footer sits below the callout");
