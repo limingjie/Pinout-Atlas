@@ -86,7 +86,7 @@
         ],
         [
           "f",
-          "RESET",
+          "~{RESET}",
           "Reset"
         ],
         [

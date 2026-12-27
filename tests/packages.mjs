@@ -250,6 +250,17 @@ await test("library states identical to the pre-rollout states (format rollout f
   // their migrated states — 16 pin labels gained ~{...}
   // overlines per the B42 pin list; every other entry is
   // untouched.
+  // Regenerated again, deliberately, for B42 migration batch
+  // M5 (MCU/board settled label markup, Mingjie 2026-12-27):
+  // only the 26 M5 entries (CH573F, CH573X, CH582F, CH582M,
+  // CH583M, PIC12C508A, PIC16C84, PIC16F628A, PIC16F84A,
+  // PIC18F4550, PIC24FJ64GA002, RP2040, RP2350, Raspberry Pi
+  // Pico, AT89S52, P8048AH, ATmega328P (both packages),
+  // ATmega32A, ATmega32U4, ATmega8A, ATtiny85, Arduino Nano,
+  // Arduino Uno, nRF52832, LPC1114FN28) were re-hashed from
+  // their migrated states — 40 pin labels gained ~{...}
+  // overlines per the B42 pin list; every other entry is
+  // untouched. (M5-Q2 vendor names are a separate batch.)
   const hashes = JSON.parse(fs.readFileSync(
     new URL("./fixtures/pre-rollout-state-hashes.json", import.meta.url), "utf8"));
   const stable = v => JSON.stringify(v, (k, val) =>
