@@ -1,10 +1,12 @@
 {
  "id": "TO-220-3",
- "tabW": 7.9,
- "tabL": 6,
- "tabHole": 3.7,
- "tabHoleQ": 2.79,
- "tabSide": "C",
+ "tab": {
+  "w": 7.9,
+  "l": 6,
+  "hole": 3.7,
+  "holeQ": 2.79,
+  "side": "C"
+ },
  "type": "TO",
  "silkRot": 90,
  "aliases": [

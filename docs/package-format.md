@@ -49,8 +49,7 @@ lives after migration.
 | `lead` | 107 | `lead` | Lead width measure string, verbatim. **Drawing property only** under centre semantics (Q1): it sizes the drawn lead/pad glyph and is NEVER used in positioning math. (This reverses the old plan, where `lead` was a pin's extent in the fill rule.) |
 | `ep` | 62 | `ep` | A BOOLEAN (EP consistency build, 2026-12-26 — Mingjie's unified EP model, superseding the EP build's `{w, l}` object form of the same day): `true` = the package could have an exposed pad; absence = no EP. No size is stored — EP sizes are nominal and vary by device (the recorded position since 2026-12-22), so the format carries presence only (`epOf` reads it). Pin 0's *placement* is separate, and for catalogue packages there is none: NO catalogue sequence carries pin 0 (the 23 two-side side-A placements were stripped, their flanking offsets merged, numbered centres proven identical); a defined EP is UNPLACED and renders as the corner callout (§1.6 as amended by the redesign and the unified model). Custom parts keep placement: a pkgCustom sequence carrying pin 0 makes it a normal pin. |
 | `note` | 1 (QFN-28) | `note` | Verbatim (`"45° diamond layout"`). |
-| `tabW`, `tabL`, `tabHole`, `tabHoleQ`, `tabPlastic` | 16–22 (TO/SOT) | same names | Tab geometry numbers, verbatim. The tab remains a drawing, never a pin (standing ruling). |
-| `tabSide` | 16 | `tabSide` | Value translated at generation: today's stored-frame `"right"` becomes the abstract side letter that side maps to under the §1.3 translation table, so the file speaks ABCD only. |
+| `tabW`, `tabL`, `tabHole`, `tabHoleQ`, `tabPlastic`, `tabSide` | 16–22 (TO/SOT) | `tab` | **F1 (2026-12-27):** the six flat fields are grouped into one `tab` object with lowercase keys — `"tab": {"w": …, "l": …, "hole": …, "holeQ": …, "side": …, "pin": …, "plastic": …}` — values verbatim, key order w, l, hole, holeQ, side, pin, plastic, absent keys omitted. `w` is required; `l`/`hole`/`holeQ`/`side` are optional, so all five pre-F1 combinations stay legal. `plastic` is present only when true. `side` speaks ABCD only: the stored-frame `"right"` becomes the abstract side letter that side maps to under the §1.3 translation table. The tab remains a drawing, never a pin (standing ruling) — with one declared exception: a **pin-tab** package (tabW with neither tabSide nor tabL; the census finds exactly one, SOT-223) carries `"pin": 4`, the numbered pin its tab is; `pin` is data-only until the F6 solver unification consumes it. Conversion: `scripts/convert-tab-object.mjs`. |
 | `lr` | 22 | — **retired** | Pins-per-side counts; fully contained in the sequences. |
 | `leadPos` | 22 | — **retired as stored data** | Slot positions; fully contained in the sequences (§2). Its footprint role is settled by Q4 (§3.4): the footprint derives slots from the same solved sequences. |
 | `sidePins` | 22 | — **retired** | Pin assignment per classic side; becomes the ABCD sequences. |
@@ -491,9 +490,9 @@ string's along-side dimension for this entry; slots 0,1,2 on the pin
 side): centre span = 5.08; ends = (10.2 − 5.08)/2 = **2.56**; interior
 = pitch → omitted.
 `A = [{"offset":2.56}, 1, 2, 3, {"offset":2.56}]` — Σ = 2.56 + 2×2.54 + 2.56 = 10.20 ✓
-The tab is **not** a sequence element: `tabW/tabL/tabHole/tabHoleQ/
-tabSide` carry into the package file as tab fields (§1.2), with
-`tabSide` translated to its abstract letter. Two data-cleaning notes
+The tab is **not** a sequence element: the tab geometry carries
+into the package file as the `tab` object (§1.2, as amended by
+F1), with its `side` translated to its abstract letter. Two data-cleaning notes
 the generation must surface, not bury: (1) `lr: [3,1]`'s second count
 and `leadPos`'s second row `[1]` describe the **tab's footprint
 stub**, not a pin — `sidePins` correctly lists no pin there; the

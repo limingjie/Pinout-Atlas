@@ -1,6 +1,9 @@
 {
  "id": "SOT-223",
- "tabW": 3,
+ "tab": {
+  "w": 3,
+  "pin": 4
+ },
  "type": "SOT",
  "silkRot": 90,
  "aliases": [],

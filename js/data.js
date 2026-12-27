@@ -146,7 +146,7 @@ export const epPinOf = (pkg, state) => {
 const PKG_REGISTRY = new Map();
 let PKG_ORDER = [];
 let PKG_INDEX = null;
-// File tabSide speaks ABCD (§1.2); the pre-P4 runtime speaks the
+// File tab.side speaks ABCD (§1.2); the pre-P4 runtime speaks the
 // stored frame, so the shim translates back (A=left, B=bottom,
 // C=right, D=top — the inverse of the generation translation).
 const TAB_SIDE_BACK = { A: "left", B: "bottom", C: "right", D: "top" };
@@ -188,7 +188,7 @@ const derivePkgOffsets = (sides, pitch) => {
 // grid indices from each side's solved centres, centred over the
 // widest span; a tab side's slot is [1] (the table's convention).
 const deriveFrame = (filePkg, sides, pitch, pkgOffsets) => {
-  if (!filePkg.tabSide && !pkgOffsets && filePkg.type !== "TO") return null;
+  if (!filePkg.tab?.side && !pkgOffsets && filePkg.type !== "TO") return null;
   const centresOf = seq => {
     const out = []; let travel = 0, prevPin = false;
     for (const el of seq || []) {
@@ -210,19 +210,29 @@ const deriveFrame = (filePkg, sides, pitch, pkgOffsets) => {
   return {
     sidePins: [seqPinsOf(sides?.A), seqPinsOf(sides?.C)],
     lr: [seqPinsOf(sides?.A).length,
-         seqPinsOf(sides?.C).length + (filePkg.tabSide ? 1 : 0)],
-    leadPos: [centred(sA), filePkg.tabSide ? [1] : centred(sC)],
+         seqPinsOf(sides?.C).length + (filePkg.tab?.side ? 1 : 0)],
+    leadPos: [centred(sA), filePkg.tab?.side ? [1] : centred(sC)],
   };
 };
 const adaptPackage = (filePkg, indexEntry) => {
-  const { sides, ...rest } = filePkg;
+  const { sides, tab, ...rest } = filePkg;
   const derived = (sides?.B?.length || sides?.D?.length) ? 4 : 2;
   const pitch = pkgNumOf(filePkg.pitch);
   const pkgOffsets = pitch > 0 ? derivePkgOffsets(sides, pitch) : undefined;
   const frame = pitch > 0 ? deriveFrame(filePkg, sides, pitch, pkgOffsets) : null;
+  // F1 (2026-12-27): the file groups the tab fields into one `tab`
+  // object (lowercase keys, side in ABCD); the runtime keeps the
+  // flat fields it has always carried, so the expansion happens
+  // here and nowhere else — the same shim discipline as the
+  // tabSide translation below.
   return { ...rest, ...(pkgOffsets ? { pkgOffsets } : {}), ...(frame || {}),
     sides: indexEntry?.sides ?? derived, sidesABCD: sides,
-    ...(rest.tabSide ? { tabSide: TAB_SIDE_BACK[rest.tabSide] || rest.tabSide } : {}) };
+    ...(tab ? { tabW: tab.w,
+      ...(tab.l !== undefined ? { tabL: tab.l } : {}),
+      ...(tab.hole !== undefined ? { tabHole: tab.hole } : {}),
+      ...(tab.holeQ !== undefined ? { tabHoleQ: tab.holeQ } : {}),
+      ...(tab.side ? { tabSide: TAB_SIDE_BACK[tab.side] || tab.side } : {}),
+      ...(tab.plastic ? { tabPlastic: true } : {}) } : {}) };
 };
 export const registerPackage = (filePkg, indexEntry) => {
   if (!filePkg?.id) return;

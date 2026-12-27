@@ -1,7 +1,9 @@
 {
  "id": "TO-263-3",
- "tabW": 8.4,
- "tabSide": "C",
+ "tab": {
+  "w": 8.4,
+  "side": "C"
+ },
  "type": "TO",
  "silkRot": 90,
  "aliases": [

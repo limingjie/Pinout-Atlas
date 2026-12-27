@@ -1,11 +1,13 @@
 {
  "id": "TO-220F-2",
- "tabW": 10.2,
- "tabL": 6.7,
- "tabHole": 3.2,
- "tabHoleQ": 3.3,
- "tabSide": "C",
- "tabPlastic": true,
+ "tab": {
+  "w": 10.2,
+  "l": 6.7,
+  "hole": 3.2,
+  "holeQ": 3.3,
+  "side": "C",
+  "plastic": true
+ },
  "type": "TO",
  "silkRot": 90,
  "aliases": [

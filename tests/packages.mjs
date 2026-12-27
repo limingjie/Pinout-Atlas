@@ -267,8 +267,9 @@ await test("packages have sane metadata", () => {
   // TO family (Mingjie 2026-12-24: TO is its own family, not SOT;
   // longer pins as in reality; the pinout keeps the real component
   // ratio on pin position; the TO-220-3 thermal tab is package
-  // drawing, not a pin — declared via tabSide (Mingjie
-  // 2026-12-25; it was pin 4, SOT-223 style, until then).
+  // drawing, not a pin — declared via the file's tab object
+  // (tab.side; Mingjie 2026-12-25; it was pin 4, SOT-223 style,
+  // until then).
   // Supersedes the F4 body/span pins that stood
   // here: body is now written in the model's convention
   // [protrusion axis × row axis] and span is the true one-sided
@@ -316,8 +317,8 @@ await test("packages have sane metadata", () => {
   // only; TO-252-5 + TO-218 ruled in; values settled from
   // manufacturer drawings — SETTLED.md in the (a1) workspace).
   // pins = leads only everywhere; the tab is a drawing declared
-  // via tabW/tabL/tabHole/tabHoleQ/tabSide (+ tabPlastic on the
-  // full-packs), never a pin.
+  // via the file's tab object (w/l/hole/holeQ/side, + plastic on
+  // the full-packs), never a pin.
   assert.deepEqual(PACKAGES.filter(p => p.type === "TO").map(p => p.id),
     ["TO-220-3", "TO-220-2", "TO-220-5", "TO-220F-3", "TO-220F-2",
      "TO-252-3", "TO-252-3C", "TO-252-5", "TO-263-3", "TO-263-3C",
@@ -841,6 +842,39 @@ await test("package files: schema shape + fill + inside-body (Q7)", () => {
       assert(Number.isInteger(f.orient), `${e.id}: orient is an integer step`);
       assert(f.orient >= 0 && f.orient <= (e.sides === 4 ? 7 : 3),
         `${e.id}: orient in range for its side structure`);
+    }
+    // tab (F1, 2026-12-27): the six flat tab fields are grouped
+    // into one object with lowercase keys — mirrors the schema's
+    // `tab` property. w required; l/hole/holeQ/side optional (all
+    // five pre-F1 combinations stay legal); side speaks ABCD;
+    // plastic present only when true. No flat tab* field survives
+    // at the top level. The pin-tab exception (Mingjie's scope
+    // addition, 2026-12-27 08:45): a tabW carrier with neither
+    // side nor l is a pin-tab and must declare "pin" — the census
+    // finds exactly one (SOT-223, pin 4, pinned below); any other
+    // package growing that shape fails here until its pin is
+    // ruled, and a pin-tab shape WITHOUT pin fails outright.
+    const isPinTabShape = "tab" in f && !("side" in f.tab) && !("l" in f.tab);
+    if (isPinTabShape) assert("pin" in f.tab, `${e.id}: pin-tab shape must declare tab.pin`);
+    if ("tab" in f && "pin" in f.tab) {
+      assert.equal(e.id, "SOT-223", `${e.id}: tab.pin is SOT-223-only until another pin-tab is ruled`);
+      assert.equal(f.tab.pin, 4, "SOT-223: the tab is pin 4 (alone in side C)");
+      assert.equal(f.tab.w, 3, "SOT-223: tab width 3 mm");
+    }
+    for (const k of ["tabW", "tabL", "tabHole", "tabHoleQ", "tabSide", "tabPlastic"])
+      assert(!(k in f), `${e.id}: flat ${k} retired by F1 — the tab object carries it`);
+    if ("tab" in f) {
+      const t = f.tab;
+      assert(t && typeof t === "object" && !Array.isArray(t), `${e.id}: tab is an object`);
+      assert.deepEqual(Object.keys(t).filter(k => !["w", "l", "hole", "holeQ", "side", "pin", "plastic"].includes(k)), [],
+        `${e.id}: tab carries only the F1 keys`);
+      assert(typeof t.w === "number" && t.w > 0, `${e.id}: tab.w is a positive number (required)`);
+      for (const k of ["l", "hole", "holeQ"])
+        if (k in t) assert(typeof t[k] === "number" && t[k] > 0, `${e.id}: tab.${k} is a positive number`);
+      if ("side" in t) assert(["A", "B", "C", "D"].includes(t.side), `${e.id}: tab.side speaks ABCD`);
+      if ("pin" in t) assert(Number.isInteger(t.pin) && t.pin >= 1,
+        `${e.id}: tab.pin is a positive integer (pin-tab, data-only until F6)`);
+      if ("plastic" in t) assert.equal(t.plastic, true, `${e.id}: tab.plastic is sparse-true`);
     }
     assert(Array.isArray(f.aliases), e.id + " aliases is an array");
     const dims = f.body.match(/([\d.]+)\s*×\s*([\d.]+)/);
