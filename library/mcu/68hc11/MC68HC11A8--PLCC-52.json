@@ -411,7 +411,7 @@
       [
         [
           "f",
-          "RESET",
+          "~{RESET}",
           "Reset"
         ]
       ]

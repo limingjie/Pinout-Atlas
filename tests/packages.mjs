@@ -236,6 +236,13 @@ await test("library states identical to the pre-rollout states (format rollout f
   // Q'S, was NOT migrated: its prime is a delayed output,
   // not a complement — see the B42-M2 record); every other
   // entry is untouched.
+  // Regenerated again, deliberately, for B42 migration batch
+  // M3 (retro CPU label markup, Mingjie 2026-12-27): only the
+  // 10 M3 entries (6502, 6809, 8080, 8085, 8086, 8088,
+  // MC68000, Z80, MC68HC805B6, MC68HC11A8) were re-hashed
+  // from their migrated states — 69 pin labels gained
+  // ~{...} overlines / _{...} subscripts per the B42 pin
+  // list; every other entry is untouched.
   const hashes = JSON.parse(fs.readFileSync(
     new URL("./fixtures/pre-rollout-state-hashes.json", import.meta.url), "utf8"));
   const stable = v => JSON.stringify(v, (k, val) =>

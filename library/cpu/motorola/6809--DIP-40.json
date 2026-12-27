@@ -86,7 +86,7 @@
       [
         [
           "f",
-          "NMI",
+          "~{NMI}",
           "Interrupt"
         ]
       ]
@@ -96,7 +96,7 @@
       [
         [
           "f",
-          "IRQ",
+          "~{IRQ}",
           "Interrupt"
         ]
       ]
@@ -106,7 +106,7 @@
       [
         [
           "f",
-          "FIRQ",
+          "~{FIRQ}",
           "Interrupt"
         ]
       ]
@@ -395,7 +395,7 @@
       [
         [
           "f",
-          "R/W",
+          "R/~{W}",
           "System"
         ]
       ]
@@ -405,7 +405,7 @@
       [
         [
           "f",
-          "DMA/BREQ",
+          "~{DMA}/~{BREQ}",
           "System"
         ]
       ]
@@ -445,7 +445,7 @@
       [
         [
           "f",
-          "RESET",
+          "~{RESET}",
           "Reset"
         ]
       ]
@@ -475,7 +475,7 @@
       [
         [
           "f",
-          "HALT",
+          "~{HALT}",
           "System"
         ]
       ]
