@@ -346,6 +346,15 @@ await test("library states identical to the pre-rollout states (format rollout f
   // download URLs (wch-ic.com/download/file?id=397 / id=398,
   // CH32V002DS0 V1.7 / CH32V004DS0 V1.9); no pin data
   // changed; every other entry is untouched.
+  // Regenerated again, deliberately, for the B42 CH591/592
+  // 5VT set step (Mingjie 2026-12-27, Q2 ruling A): only the
+  // 2 entries (CH591F, CH592F) were re-hashed from their new
+  // states — both files gained a dedicated 5VT function set
+  // (white on #7a5c00, after GPIO in legend order) and the
+  // pins 8–11 badge 5V_{T} moved from the Power set to 5VT
+  // (PB12–PB15 are I/O pins with a 5VT attribute per
+  // CH592DS1, not power pins); badge text unchanged; every
+  // other entry is untouched.
   const hashes = JSON.parse(fs.readFileSync(
     new URL("./fixtures/pre-rollout-state-hashes.json", import.meta.url), "utf8"));
   const stable = v => JSON.stringify(v, (k, val) =>
