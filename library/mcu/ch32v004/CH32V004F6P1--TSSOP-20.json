@@ -2,7 +2,7 @@
   "format": "pinout-atlas",
   "version": 1,
   "meta": {
-    "source": "https://raw.githubusercontent.com/ch32-riscv-ug/CH32V004/main/datasheet_en/CH32V004DS0.PDF",
+    "source": "https://www.wch-ic.com/download/file?id=398",
     "license": "CC0-1.0",
     "family": "ch32v004",
     "layer": "Community",

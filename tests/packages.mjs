@@ -337,6 +337,15 @@ await test("library states identical to the pre-rollout states (format rollout f
   // record's datasheet finding (the prime denotes a delayed
   // output, not a complement); pin 9 QS has no listed row
   // and is unchanged; every other entry is untouched.
+  // Regenerated again, deliberately, for the CH32 source-URL
+  // rider (Mingjie 2026-12-27, option A — WCH official URLs):
+  // only the 2 rider entries (CH32V002F4P6, CH32V004F6P1)
+  // were re-hashed from their new states — meta.source only,
+  // the dead raw.githubusercontent.com datasheet URLs (HTTP
+  // 404) replaced by the content-verified WCH official
+  // download URLs (wch-ic.com/download/file?id=397 / id=398,
+  // CH32V002DS0 V1.7 / CH32V004DS0 V1.9); no pin data
+  // changed; every other entry is untouched.
   const hashes = JSON.parse(fs.readFileSync(
     new URL("./fixtures/pre-rollout-state-hashes.json", import.meta.url), "utf8"));
   const stable = v => JSON.stringify(v, (k, val) =>
