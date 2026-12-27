@@ -16,7 +16,7 @@
   ],
   "logo": "WCH",
   "spec": [
-    "RISC-V 96MHz / 64kB Flash / 20kB RAM",
+    "RISC-V 96MHz / 64kB Flash / 20kB SRAM",
     "31 GPIO / USB / USB PD / CAN / ADC / 1.8-3.6V"
   ],
   "sets": [

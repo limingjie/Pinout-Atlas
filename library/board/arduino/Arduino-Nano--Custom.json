@@ -77,7 +77,9 @@
   "spec": [
     "ATmega328P 16MHz / 5V logic",
     "2 × 15 headers / Mini-USB",
-    "Image: Arduino S.r.l., CC BY-SA 4.0, via arduino.cc — modified: perspective-corrected, cropped to the board outline and resized"
+    "Image: Arduino S.r.l., CC BY-SA 4.0, via arduino.cc",
+    "— modified: perspective-corrected,",
+    "cropped to the board outline and resized"
   ],
   "sets": [
     [
@@ -127,11 +129,6 @@
     ],
     [
       "System",
-      "#ffffff",
-      "#78909c"
-    ],
-    [
-      "Default",
       "#ffffff",
       "#78909c"
     ]

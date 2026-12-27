@@ -16,7 +16,8 @@
     "TO-220 NPN BCE"
   ],
   "spec": [
-    "Members: BD243C / MJE3055T / TIP31C / TIP41C / TIP120 / TIP121 / TIP122",
+    "Members: BD243C / MJE3055T / TIP31C / TIP41C",
+    "TIP120 / TIP121 / TIP122",
     "NPN power transistors",
     "Tab = Collector",
     "TIP120 / TIP121 / TIP122 are Darlington transistors"

@@ -16,7 +16,8 @@
     "TO-220 PNP BCE"
   ],
   "spec": [
-    "Members: BD244C / MJE2955T / TIP32C / TIP42C / TIP125 / TIP126 / TIP127",
+    "Members: BD244C / MJE2955T / TIP32C / TIP42C",
+    "TIP125 / TIP126 / TIP127",
     "PNP power transistors",
     "Tab = Collector",
     "TIP125 / TIP126 / TIP127 are Darlington transistors"

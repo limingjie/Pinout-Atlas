@@ -15,7 +15,8 @@
     "CP2102"
   ],
   "spec": [
-    "USB 2.0 to UART bridge / Integrated regulator / No crystal needed"
+    "USB 2.0 to UART bridge / Integrated regulator",
+    "No crystal needed"
   ],
   "sets": [
     [
@@ -39,11 +40,6 @@
       "#37474f"
     ],
     [
-      "I/O",
-      "#ffffff",
-      "#546e7a"
-    ],
-    [
       "USB",
       "#ffffff",
       "#90a4ae"
@@ -52,11 +48,6 @@
       "UART",
       "#ffffff",
       "#5e35b1"
-    ],
-    [
-      "XTAL",
-      "#0d2a6b",
-      "#bbdefb"
     ],
     [
       "Default",

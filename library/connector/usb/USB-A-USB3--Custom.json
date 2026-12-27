@@ -4,6 +4,7 @@
   "meta": {
     "source": "https://commons.wikimedia.org/wiki/File:USB_connector_illustration,_to_scale,_front_view,_Type-A,_USB_3_receptacle.svg",
     "license": "CC BY-SA 4.0 (photo)",
+    "notes": "Drawing: Matthew Wynn, CC BY-SA 4.0, via Wikimedia Commons.",
     "family": "usb",
     "layer": "Community",
     "vendor": "generic"
@@ -69,17 +70,14 @@
   },
   "spec": [
     "USB 3.0 Type-A receptacle, mating face.",
-    "9 contacts + shell (pin 10): USB 2.0 row (1-4) below, SuperSpeed row (5-9) above;",
-    "TX/RX named from the host perspective per the USB 3.1 legacy connector spec",
+    "9 contacts + shell (pin 10): USB 2.0 row (1-4) below,",
+    "SuperSpeed row (5-9) above;",
+    "TX/RX named from the host perspective",
+    "per the USB 3.1 legacy connector spec",
     "(StdA_SSTX on 8/9, StdA_SSRX on 5/6).",
     "Drawing: Matthew Wynn, CC BY-SA 4.0, via Wikimedia Commons."
   ],
   "sets": [
-    [
-      "GPIO",
-      "#ffffff",
-      "#1e9bf0"
-    ],
     [
       "Power",
       "#ffffff",
@@ -89,56 +87,6 @@
       "Ground",
       "#ffffff",
       "#424242"
-    ],
-    [
-      "ADC",
-      "#111111",
-      "#ffc400"
-    ],
-    [
-      "DAC",
-      "#ffffff",
-      "#7cb342"
-    ],
-    [
-      "Touch",
-      "#ffffff",
-      "#26a69a"
-    ],
-    [
-      "SPI",
-      "#ffffff",
-      "#0d2a6b"
-    ],
-    [
-      "UART",
-      "#ffffff",
-      "#ec008c"
-    ],
-    [
-      "SD",
-      "#ffffff",
-      "#6a1b9a"
-    ],
-    [
-      "Debug",
-      "#ffffff",
-      "#ff7043"
-    ],
-    [
-      "EMAC",
-      "#ffffff",
-      "#546e7a"
-    ],
-    [
-      "XTAL",
-      "#0d2a6b",
-      "#bbdefb"
-    ],
-    [
-      "System",
-      "#ffffff",
-      "#78909c"
     ],
     [
       "USB",

@@ -2,6 +2,7 @@
   "format": "pinout-atlas",
   "version": 1,
   "meta": {
+    "source": "https://www.onsemi.com/download/data-sheet/pdf/2n7000-d.pdf",
     "license": "CC0-1.0",
     "notes": "Family part: the member shares this pinout (1 = Source, 2 = Gate, 3 = Drain). Data carried over from the shipped 2N7000 part.",
     "family": "mosfet",

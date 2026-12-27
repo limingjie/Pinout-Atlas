@@ -25,6 +25,12 @@ Use **Share → Download JSON**, then rename the file:
 Examples: `NE555--DIP-8.json`, `STM32F103C8T6--LQFP-48.json`,
 `ESP32-WROOM-32--Custom.json`.
 
+Exception: a Custom part that is a header connector names its
+header geometry in the filename instead of `Custom` —
+`HDR-<rows>x<positions>`, for example `ESP-01--HDR-2x4.json`,
+`Raspberry-Pi-GPIO--HDR-2x20.json`, `HD44780--HDR-1x16.json`.
+Its `pkg` field still reads `Custom`.
+
 The downloaded file is in the current JSON v1 written form
 (docs/data-format.md): sparse (fields at their default are
 omitted — what is in the file is what your part changes),

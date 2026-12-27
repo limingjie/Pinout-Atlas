@@ -15,7 +15,8 @@
     "74HC154"
   ],
   "spec": [
-    "4-line to 16-line decoder/demultiplexer / Active-low outputs / 2-6V"
+    "4-line to 16-line decoder/demultiplexer / Active-low outputs",
+    "2-6V"
   ],
   "sets": [
     [

@@ -9,7 +9,7 @@
     "vendor": "winbond"
   },
   "part": "W25Q32",
-  "subtitle": "SPI NOR Flash 32M-Bit",
+  "subtitle": "SPI NOR Flash 32M-bit",
   "pkg": "SOP-8",
   "marking": [
     "W25Q32"

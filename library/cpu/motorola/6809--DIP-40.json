@@ -2,6 +2,7 @@
   "format": "pinout-atlas",
   "version": 1,
   "meta": {
+    "source": "http://bitsavers.trailing-edge.com/components/motorola/_dataSheets/6809.pdf",
     "license": "CC0-1.0",
     "family": "6809",
     "layer": "Community",
@@ -37,11 +38,6 @@
       "Data",
       "#ffffff",
       "#6a1b9a"
-    ],
-    [
-      "Bus",
-      "#ffffff",
-      "#00838f"
     ],
     [
       "Clock",

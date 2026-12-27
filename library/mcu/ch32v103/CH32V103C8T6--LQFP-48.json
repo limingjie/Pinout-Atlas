@@ -16,7 +16,8 @@
   ],
   "logo": "WCH",
   "spec": [
-    "32-bit RISC-V / 64kB Flash / 20kB SRAM / USB FS / ADC / USART / SPI / I²C / CAN / 2.7-5.5V"
+    "32-bit RISC-V / 64kB Flash / 20kB SRAM / USB FS / ADC",
+    "USART / SPI / I²C / CAN / 2.7-5.5V"
   ],
   "sets": [
     [

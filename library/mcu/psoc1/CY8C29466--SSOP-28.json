@@ -2,6 +2,7 @@
   "format": "pinout-atlas",
   "version": 1,
   "meta": {
+    "source": "https://docs.rs-online.com/c2bd/A700000010153635.pdf",
     "license": "CC0-1.0",
     "family": "psoc1",
     "layer": "Community",

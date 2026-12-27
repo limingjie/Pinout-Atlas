@@ -2,6 +2,7 @@
   "format": "pinout-atlas",
   "version": 1,
   "meta": {
+    "source": "https://www.wch-ic.com/downloads/CH552DS1_PDF.html",
     "license": "CC0-1.0",
     "family": "ch55x",
     "layer": "Verified",
@@ -11,11 +12,13 @@
   "subtitle": "8-Bit USB Microcontroller",
   "pkg": "MSOP-10",
   "marking": [
-    "552ED42"
+    "CH552E"
   ],
   "logo": "WCH",
   "spec": [
-    "8-bit E8051 24MHz / 16kB Flash / 1kB + 256B RAM / USB Type-C / Touch Key / ADC / Timer / CAP / PWM / UART / SPI"
+    "8-bit E8051 24MHz / 16kB Flash / 1kB + 256B RAM",
+    "USB 2.0 FS + Type-C CC / Touch Key / ADC / Timer / CAP / PWM",
+    "UART / SPI"
   ],
   "sets": [
     [

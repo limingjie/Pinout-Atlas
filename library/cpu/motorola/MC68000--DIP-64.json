@@ -2,6 +2,7 @@
   "format": "pinout-atlas",
   "version": 1,
   "meta": {
+    "source": "https://ftp.unix.org.pl/_atari/ftp.pigwa.net/stuff/collections/Atari%20documents/CPUs%20Datasheets%20and%20Databooks/16_bit/68000/Motorola/mc68000.pdf",
     "license": "CC0-1.0",
     "family": "68000",
     "layer": "Community",
@@ -39,17 +40,7 @@
       "#6a1b9a"
     ],
     [
-      "Bus",
-      "#ffffff",
-      "#00838f"
-    ],
-    [
       "Clock",
-      "#0d2a6b",
-      "#bbdefb"
-    ],
-    [
-      "XTAL",
       "#0d2a6b",
       "#bbdefb"
     ],

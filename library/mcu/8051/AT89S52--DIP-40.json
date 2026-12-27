@@ -15,7 +15,8 @@
     "AT89S52"
   ],
   "spec": [
-    "8-bit 8051 / 8kB ISP Flash / 256B RAM / 32 I/O / 3 timers / 4-5.5V"
+    "8-bit 8051 / 8kB ISP Flash / 256B RAM / 32 I/O / 3 timers",
+    "4-5.5V"
   ],
   "sets": [
     [

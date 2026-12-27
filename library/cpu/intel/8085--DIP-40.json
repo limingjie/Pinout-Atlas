@@ -2,6 +2,7 @@
   "format": "pinout-atlas",
   "version": 1,
   "meta": {
+    "source": "https://cdn.hackaday.io/files/2047518760066784/8085_datasheet.pdf",
     "license": "CC0-1.0",
     "family": "8085",
     "layer": "Community",
@@ -32,11 +33,6 @@
       "Address",
       "#ffffff",
       "#0277bd"
-    ],
-    [
-      "Data",
-      "#ffffff",
-      "#6a1b9a"
     ],
     [
       "Bus",

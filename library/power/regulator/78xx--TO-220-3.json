@@ -23,11 +23,6 @@
   ],
   "sets": [
     [
-      "Power",
-      "#ffffff",
-      "#ff0000"
-    ],
-    [
       "Ground",
       "#ffffff",
       "#424242"
@@ -41,16 +36,6 @@
       "Output",
       "#ffffff",
       "#37474f"
-    ],
-    [
-      "Analog",
-      "#ffffff",
-      "#7e57c2"
-    ],
-    [
-      "Default",
-      "#ffffff",
-      "#78909c"
     ]
   ],
   "pins": [

@@ -4,18 +4,19 @@
   "meta": {
     "source": "https://ww1.microchip.com/downloads/en/DeviceDoc/doc0670.pdf",
     "license": "CC0-1.0",
+    "notes": "Pin 3 is NC on the original AT24C256 (doc0670); on the later AT24C256C it is address input A2.",
     "family": "eeprom",
     "layer": "Community",
     "vendor": "microchip"
   },
   "part": "AT24C256",
-  "subtitle": "256k Serial EEPROM",
+  "subtitle": "256 kbit Serial EEPROM",
   "pkg": "DIP-8",
   "marking": [
     "AT24C256"
   ],
   "spec": [
-    "256kbit (32k x 8) I²C EEPROM / 64-byte page write"
+    "256kbit (32k × 8) I²C EEPROM / 64-byte page write"
   ],
   "sets": [
     [
@@ -32,11 +33,6 @@
       "Input",
       "#ffffff",
       "#607d8b"
-    ],
-    [
-      "Output",
-      "#ffffff",
-      "#37474f"
     ],
     [
       "I2C",

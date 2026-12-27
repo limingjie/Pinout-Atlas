@@ -2,6 +2,7 @@
   "format": "pinout-atlas",
   "version": 1,
   "meta": {
+    "source": "https://docs.rs-online.com/b09b/0900766b81405ea0.pdf",
     "license": "CC0-1.0",
     "family": "propeller",
     "layer": "Community",

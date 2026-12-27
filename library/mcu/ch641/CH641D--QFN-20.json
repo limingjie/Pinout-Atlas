@@ -16,7 +16,8 @@
   ],
   "logo": "WCH",
   "spec": [
-    "32-bit RISC-V / USB PD / Type-C CC / Wireless Charging / OpAmp / ADC / 5-12V Input"
+    "32-bit RISC-V / USB PD / Type-C CC / Wireless Charging",
+    "OpAmp / ADC / 5-12V Input"
   ],
   "ep": true,
   "sets": [

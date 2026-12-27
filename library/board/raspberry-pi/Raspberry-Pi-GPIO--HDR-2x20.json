@@ -2,6 +2,7 @@
   "format": "pinout-atlas",
   "version": 1,
   "meta": {
+    "source": "https://pinout.xyz/",
     "license": "CC0-1.0",
     "notes": "3.3 V logic, GPIO not 5 V tolerant\n50 mA maximum total across all GPIO pins\nGPIO2 and GPIO3 have fixed 1.8 kΩ pull-ups\nBCM GPIO numbering; circled numbers are physical pins\nSPI, PWM and other alternate functions must be enabled in software\nPWM0 (GPIO12/18) and PWM1 (GPIO13/19) each share one channel between two pins",
     "family": "gpio",

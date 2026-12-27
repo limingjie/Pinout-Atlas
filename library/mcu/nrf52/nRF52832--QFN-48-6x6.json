@@ -2,6 +2,7 @@
   "format": "pinout-atlas",
   "version": 1,
   "meta": {
+    "source": "https://docs.rs-online.com/c8fe/0900766b8161c946.pdf",
     "license": "CC0-1.0",
     "family": "nrf52",
     "layer": "Community",

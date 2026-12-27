@@ -16,17 +16,13 @@
     "79xx"
   ],
   "spec": [
-    "Members: 7905 -5V / 7906 -6V / 7908 -8V / 7909 -9V / 7910 -10V",
+    "Members: 7905 -5V / 7906 -6V / 7908 -8V",
+    "7909 -9V / 7910 -10V",
     "7912 -12V / 7915 -15V / 7918 -18V / 7924 -24V",
     "1A fixed negative linear regulators",
     "Input max -35V (7924: -40V), dropout ~2V / Tab = INPUT"
   ],
   "sets": [
-    [
-      "Power",
-      "#ffffff",
-      "#ff0000"
-    ],
     [
       "Ground",
       "#ffffff",
@@ -41,16 +37,6 @@
       "Output",
       "#ffffff",
       "#37474f"
-    ],
-    [
-      "Analog",
-      "#ffffff",
-      "#7e57c2"
-    ],
-    [
-      "Default",
-      "#ffffff",
-      "#78909c"
     ]
   ],
   "pins": [

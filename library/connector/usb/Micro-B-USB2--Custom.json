@@ -4,6 +4,7 @@
   "meta": {
     "source": "https://commons.wikimedia.org/wiki/File:USB_connector_illustration,_to_scale,_front_view,_Micro-B,_USB_2_receptacle.svg",
     "license": "CC BY-SA 4.0 (photo)",
+    "notes": "Drawing: Matthew Wynn, CC BY-SA 4.0, via Wikimedia Commons.",
     "family": "usb",
     "layer": "Community",
     "vendor": "generic"
@@ -52,16 +53,12 @@
   },
   "spec": [
     "USB 2.0 Micro-B receptacle, mating face.",
-    "5 contacts + shell (pin 6), numbered right to left as drawn (5 at the left);",
+    "5 contacts + shell (pin 6),",
+    "numbered right to left as drawn (5 at the left);",
     "pin 4 is the ID pin.",
     "Drawing: Matthew Wynn, CC BY-SA 4.0, via Wikimedia Commons."
   ],
   "sets": [
-    [
-      "GPIO",
-      "#ffffff",
-      "#1e9bf0"
-    ],
     [
       "Power",
       "#ffffff",
@@ -71,56 +68,6 @@
       "Ground",
       "#ffffff",
       "#424242"
-    ],
-    [
-      "ADC",
-      "#111111",
-      "#ffc400"
-    ],
-    [
-      "DAC",
-      "#ffffff",
-      "#7cb342"
-    ],
-    [
-      "Touch",
-      "#ffffff",
-      "#26a69a"
-    ],
-    [
-      "SPI",
-      "#ffffff",
-      "#0d2a6b"
-    ],
-    [
-      "UART",
-      "#ffffff",
-      "#ec008c"
-    ],
-    [
-      "SD",
-      "#ffffff",
-      "#6a1b9a"
-    ],
-    [
-      "Debug",
-      "#ffffff",
-      "#ff7043"
-    ],
-    [
-      "EMAC",
-      "#ffffff",
-      "#546e7a"
-    ],
-    [
-      "XTAL",
-      "#0d2a6b",
-      "#bbdefb"
-    ],
-    [
-      "System",
-      "#ffffff",
-      "#78909c"
     ],
     [
       "USB",

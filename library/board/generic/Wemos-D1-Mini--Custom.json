@@ -4,7 +4,7 @@
   "meta": {
     "source": "https://commons.wikimedia.org/wiki/File:WeMos_D1_Mini_front.jpg",
     "license": "CC BY-SA 4.0 (photo)",
-    "notes": "Pin functions and board size (34.2 × 25.6 mm) from the official WEMOS D1 mini v3.1.0 documentation; side assignment follows the board's printed pinout. Ground is printed \"G\" on the board and charted as GND. The current V4.0.0 board changes USB to Type-C with the same pin functions. Board image: photograph by Tpkull (CC BY-SA 4.0, via Wikimedia Commons), perspective-corrected and cropped to the board outline. The header rows start well in from the USB end (first hole centres 10.57 mm on the left, 9.67 mm on the right), encoded as the leading gaps on pins 1 and 9.",
+    "notes": "Pin functions and board size (34.2 × 25.6 mm) from the official WEMOS D1 mini v3.1.0 documentation; side assignment follows the board's printed pinout. Ground is printed \"G\" on the board and charted as GND. The current V4.0.0 board changes USB to Type-C with the same pin functions. Board image: photograph by Tpkull (CC BY-SA 4.0, via Wikimedia Commons), perspective-corrected and cropped to the board outline. The header rows start well in from the USB end (first hole centres 10.57 mm on the left, 9.67 mm on the right), encoded as the leading end offsets in pkgCustom.sides on pins 1 and 9.",
     "family": "esp8266",
     "layer": "Community",
     "vendor": "generic"
@@ -63,7 +63,9 @@
   "spec": [
     "ESP8266 / Wi-Fi 802.11 b/g/n",
     "2 × 8 headers / 3.3V logic",
-    "Image: Tpkull, CC BY-SA 4.0, via Wikimedia Commons — modified: perspective-corrected, cropped to the board outline and resized"
+    "Image: Tpkull, CC BY-SA 4.0, via Wikimedia Commons",
+    "— modified: perspective-corrected,",
+    "cropped to the board outline and resized"
   ],
   "sets": [
     [
@@ -100,11 +102,6 @@
       "Reset",
       "#ffffff",
       "#ff0000"
-    ],
-    [
-      "Default",
-      "#ffffff",
-      "#78909c"
     ]
   ],
   "pins": [

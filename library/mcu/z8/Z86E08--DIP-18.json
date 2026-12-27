@@ -2,6 +2,7 @@
   "format": "pinout-atlas",
   "version": 1,
   "meta": {
+    "source": "https://datasheets.ibselectronics.com/Z86E0812PSG1866-Zilog-datasheet-7326.pdf",
     "license": "CC0-1.0",
     "family": "z8",
     "layer": "Community",
@@ -14,7 +15,7 @@
     "Z86E08"
   ],
   "spec": [
-    "8-bit Z8 / 8kB OTP EPROM / 236B RAM",
+    "8-bit Z8 / 2kB OTP EPROM / 125B RAM",
     "14 I/O / 2 analog comparators"
   ],
   "sets": [
@@ -42,11 +43,6 @@
       "Analog",
       "#ffffff",
       "#7e57c2"
-    ],
-    [
-      "System",
-      "#ffffff",
-      "#78909c"
     ]
   ],
   "pins": [

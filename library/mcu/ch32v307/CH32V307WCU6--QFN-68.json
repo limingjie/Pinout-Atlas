@@ -16,7 +16,8 @@
   ],
   "logo": "WCH",
   "spec": [
-    "32-bit RISC-V 144MHz / 256kB Flash / 64kB SRAM / Ethernet 10/100 / USB HS / CAN / SDIO / ADC / DAC"
+    "32-bit RISC-V 144MHz / 256kB Flash / 64kB SRAM",
+    "Ethernet 10/100 / USB HS / CAN / SDIO / ADC / DAC"
   ],
   "sets": [
     [

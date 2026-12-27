@@ -17,7 +17,8 @@
   "logo": "WCH",
   "spec": [
     "RISC-V QingKe V4B 144MHz / 64kB Flash / 20kB SRAM / 2.4-3.6V",
-    "USB FS x2 / CAN / OpAmp / 12-Bit ADC / 4x USART / 2x I2C / SPI"
+    "USB FS x2 / CAN / OpAmp / 12-Bit ADC / 4x USART / 2x I²C",
+    "SPI"
   ],
   "sets": [
     [

@@ -15,7 +15,7 @@
     "LM741"
   ],
   "spec": [
-    "Operational amplifier / ±5-±18V / DIP-8"
+    "Operational amplifier / ±5V to ±18V / DIP-8"
   ],
   "sets": [
     [
@@ -80,13 +80,13 @@
       [
         [
           "b",
-          "G",
-          "Ground"
+          "N",
+          "Power"
         ],
         [
           "f",
           "V-",
-          "Ground"
+          "Power"
         ]
       ]
     ],

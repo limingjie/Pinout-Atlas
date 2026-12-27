@@ -16,7 +16,8 @@
   ],
   "logo": "WCH",
   "spec": [
-    "32-bit RISC-V 48MHz / 16kB Flash / 2kB SRAM / 6 GPIO / SWIO / ADC / OpAmp / USART / I²C / SPI / 2.7-5.5V"
+    "32-bit RISC-V 48MHz / 16kB Flash / 2kB SRAM / 6 GPIO / SWIO",
+    "ADC / OpAmp / USART / I²C / SPI / 2.7-5.5V"
   ],
   "display": {
     "keepRatio": false

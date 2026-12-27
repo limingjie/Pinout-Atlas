@@ -87,7 +87,10 @@
   "spec": [
     "STM32F103C8T6 Cortex-M3 72MHz / 64KB Flash",
     "2 × 20 headers / Micro-USB / 3.3V logic",
-    "Image: Avandalen, CC BY-SA 4.0, via Wikimedia Commons — modified: perspective-corrected, cropped to the full board with the USB connector and SWD pins kept whole and resized"
+    "Image: Avandalen, CC BY-SA 4.0, via Wikimedia Commons",
+    "— modified: perspective-corrected,",
+    "cropped to the full board with the USB connector",
+    "and SWD pins kept whole and resized"
   ],
   "sets": [
     [
@@ -139,11 +142,6 @@
       "Reset",
       "#ffffff",
       "#ff0000"
-    ],
-    [
-      "Default",
-      "#ffffff",
-      "#78909c"
     ]
   ],
   "pins": [

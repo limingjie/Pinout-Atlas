@@ -16,8 +16,11 @@
   ],
   "logo": "WCH",
   "spec": [
-    "QingKe RISC-V5F 400MHz + RISC-V3F 160MHz / 960KB Flash / 896KB SRAM",
-    "USB 2.0 HS/FS / Type-C PD / 54 GPIO / 8 USART / 4 I2C / 1 I3C / 4 SPI / 3 CAN / Dual 12-bit ADC / 10-bit HSADC / 3.3V"
+    "QingKe RISC-V5F 400MHz + RISC-V3F 160MHz / 960kB Flash",
+    "896kB SRAM",
+    "USB 2.0 HS/FS / Type-C PD / 54 GPIO / 8 USART / 4 I²C",
+    "1 I3C / 4 SPI / 3 CAN / Dual 12-bit ADC / 10-bit HSADC",
+    "3.3V"
   ],
   "sets": [
     [

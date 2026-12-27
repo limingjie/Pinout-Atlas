@@ -31,7 +31,8 @@
     }
   },
   "spec": [
-    "16-pin character LCD module interface / HD44780 controller / 5V"
+    "16-pin character LCD module interface / HD44780 controller",
+    "5V"
   ],
   "display": {
     "footprint": false
@@ -68,11 +69,6 @@
       "Analog",
       "#ffffff",
       "#7e57c2"
-    ],
-    [
-      "Default",
-      "#ffffff",
-      "#78909c"
     ],
     [
       "Anode",

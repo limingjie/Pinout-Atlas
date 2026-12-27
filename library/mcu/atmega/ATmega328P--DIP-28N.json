@@ -15,7 +15,8 @@
     "ATMEGA328P"
   ],
   "spec": [
-    "8-bit AVR / 32kB Flash / 2kB SRAM / 23 GPIO / ADC / USART / SPI / I²C / 2.7-5.5V"
+    "8-bit AVR / 32kB Flash / 2kB SRAM / 23 GPIO",
+    "ADC / USART / SPI / I²C / 2.7-5.5V"
   ],
   "sets": [
     [

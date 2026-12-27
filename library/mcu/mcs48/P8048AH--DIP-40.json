@@ -2,6 +2,7 @@
   "format": "pinout-atlas",
   "version": 1,
   "meta": {
+    "source": "https://s3-us-west-1.amazonaws.com/ptab-filings%2FIPR2016-00753%2F1018",
     "license": "CC0-1.0",
     "family": "mcs48",
     "layer": "Community",

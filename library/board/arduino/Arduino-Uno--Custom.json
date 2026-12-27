@@ -10,7 +10,7 @@
     "vendor": "arduino"
   },
   "part": "Arduino Uno",
-  "subtitle": "Rev3 / SMD Edition Photo",
+  "subtitle": "Rev3",
   "pkg": "Custom",
   "pkgCustom": {
     "pins": 32,
@@ -83,7 +83,8 @@
     }
   },
   "spec": [
-    "ATmega328P / Digital + Power + Analog headers",
+    "ATmega328P 16MHz / 5V logic",
+    "Digital + Power + Analog headers",
     "Image: Arduino S.r.l., CC BY-SA 4.0, via Arduino Store",
     "— modified: cropped, resized and re-encoded to WebP"
   ],

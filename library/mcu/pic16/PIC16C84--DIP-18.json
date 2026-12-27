@@ -16,7 +16,7 @@
   ],
   "spec": [
     "8-bit PIC / 1k words EEPROM / 36B RAM",
-    "64B data EEPROM / 13 I/O / First EEPROM MCU (1993)"
+    "64B data EEPROM / 13 I/O / First PIC with EEPROM (1993)"
   ],
   "sets": [
     [

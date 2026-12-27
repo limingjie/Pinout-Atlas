@@ -2,6 +2,7 @@
   "format": "pinout-atlas",
   "version": 1,
   "meta": {
+    "source": "https://www.pcjs.org/documents/datasheets/intel/INTEL_8088_CPU.pdf",
     "license": "CC0-1.0",
     "family": "8086",
     "layer": "Community",
@@ -34,22 +35,12 @@
       "#0277bd"
     ],
     [
-      "Data",
-      "#ffffff",
-      "#6a1b9a"
-    ],
-    [
       "Bus",
       "#ffffff",
       "#00838f"
     ],
     [
       "Clock",
-      "#0d2a6b",
-      "#bbdefb"
-    ],
-    [
-      "XTAL",
       "#0d2a6b",
       "#bbdefb"
     ],

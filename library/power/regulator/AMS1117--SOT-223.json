@@ -2,7 +2,7 @@
   "format": "pinout-atlas",
   "version": 1,
   "meta": {
-    "source": "http://www.advanced-monolithic.com/pdf/ds1117.pdf",
+    "source": "https://www.advanced-monolithic.com/pdf/ds1117.pdf",
     "license": "CC0-1.0",
     "family": "regulator",
     "layer": "Community",
@@ -20,16 +20,6 @@
   ],
   "sets": [
     [
-      "Power",
-      "#ffffff",
-      "#ff0000"
-    ],
-    [
-      "Ground",
-      "#ffffff",
-      "#424242"
-    ],
-    [
       "Input",
       "#ffffff",
       "#607d8b"
@@ -43,11 +33,6 @@
       "Analog",
       "#ffffff",
       "#7e57c2"
-    ],
-    [
-      "Default",
-      "#ffffff",
-      "#78909c"
     ]
   ],
   "pins": [

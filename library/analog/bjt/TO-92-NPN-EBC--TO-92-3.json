@@ -16,7 +16,8 @@
     "TO-92 NPN EBC"
   ],
   "spec": [
-    "Members: 2N3904 / 2N5551 / MPS2222A / MPSA06 / MPSA13 / MPSA14 / MPSA42",
+    "Members: 2N3904 / 2N5551 / MPS2222A / MPSA06",
+    "MPSA13 / MPSA14 / MPSA42",
     "PN2222A / S9013 / S9014 / SS8050",
     "General-purpose NPN transistors",
     "MPSA13 / MPSA14 are Darlington transistors",

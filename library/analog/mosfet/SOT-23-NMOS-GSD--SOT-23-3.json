@@ -16,7 +16,8 @@
     "SOT-23 NMOS GSD"
   ],
   "spec": [
-    "Members: 2N7002 / AO3400 / BSS138 / DMG3414U / IRLML2402 / SI2300 / SI2302",
+    "Members: 2N7002 / AO3400 / BSS138 / DMG3414U",
+    "IRLML2402 / SI2300 / SI2302",
     "N-channel MOSFETs"
   ],
   "sets": [

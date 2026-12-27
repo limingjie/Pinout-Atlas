@@ -16,7 +16,8 @@
     "SOT-23 PMOS GSD"
   ],
   "spec": [
-    "Members: AO3401 / AO3407A / BSS84 / DMG3415U / IRLML6402 / SI2301 / SI2305",
+    "Members: AO3401 / AO3407A / BSS84 / DMG3415U",
+    "IRLML6402 / SI2301 / SI2305",
     "P-channel MOSFETs"
   ],
   "sets": [

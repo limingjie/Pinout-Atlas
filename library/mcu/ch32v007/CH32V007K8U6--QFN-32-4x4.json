@@ -16,8 +16,8 @@
   ],
   "logo": "WCH",
   "spec": [
-    "RISC-V 48MHz / 62kB Flash / 8kB RAM",
-    "31 GPIO / ADC / OPA / CMP / USART / I2C / SPI / 2.5-5V"
+    "RISC-V 48MHz / 62kB Flash / 8kB SRAM",
+    "31 GPIO / ADC / OPA / CMP / USART / I²C / SPI / 2.0-5.5V"
   ],
   "sets": [
     [

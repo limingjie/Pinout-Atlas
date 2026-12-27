@@ -4,12 +4,13 @@
   "meta": {
     "source": "https://datasheets.raspberrypi.com/rp2350/rp2350-datasheet.pdf",
     "license": "CC0-1.0",
+    "notes": "This QFN-60 part is the RP2350A variant (30 GPIO). The selectable cores are dual Arm Cortex-M33 or dual Hazard3 RISC-V. The 1.8-3.3V range in spec is IOVDD; the core supply is 1.1V.",
     "family": "rp2350",
     "layer": "Community",
     "vendor": "raspberry-pi"
   },
   "part": "RP2350",
-  "subtitle": "Dual-Core ARM Cortex-M33 Microcontroller",
+  "subtitle": "Dual-Core Cortex-M33 / RISC-V Microcontroller",
   "pkg": "QFN-60",
   "marking": [
     "RP2350"

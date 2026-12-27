@@ -15,7 +15,8 @@
     "ATTINY85"
   ],
   "spec": [
-    "8-bit AVR / 8kB Flash / 512B SRAM / 512B EEPROM / ADC / 2.7-5.5V"
+    "8-bit AVR / 8kB Flash / 512B SRAM / 512B EEPROM / ADC",
+    "2.7-5.5V"
   ],
   "sets": [
     [
@@ -42,11 +43,6 @@
       "SPI",
       "#ffffff",
       "#0d2a6b"
-    ],
-    [
-      "I2C",
-      "#ffffff",
-      "#c04df0"
     ],
     [
       "Timer",

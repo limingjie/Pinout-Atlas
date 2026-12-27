@@ -16,7 +16,8 @@
   ],
   "logo": "WCH",
   "spec": [
-    "32-bit RISC-V 48MHz / 62kB Flash / 20kB SRAM / USB FS / OpAmp / Comparator / USART / SPI / I²C / 2.0-5.5V"
+    "32-bit RISC-V 48MHz / 62kB Flash / 20kB SRAM / USB FS",
+    "OpAmp / Comparator / USART / SPI / I²C / 2.0-5.5V"
   ],
   "display": {
     "keepRatio": false

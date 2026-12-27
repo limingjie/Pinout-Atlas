@@ -2,6 +2,7 @@
   "format": "pinout-atlas",
   "version": 1,
   "meta": {
+    "source": "https://www.wch-ic.com/downloads/CH592DS1_PDF.html",
     "license": "CC0-1.0",
     "family": "ch59x",
     "layer": "Verified",
@@ -11,12 +12,12 @@
   "subtitle": "32-Bit RISC-V BLE Microcontroller",
   "pkg": "QFN-28",
   "marking": [
-    "CH591F",
-    "1251TE26"
+    "CH591F"
   ],
   "logo": "WCH",
   "spec": [
-    "32-bit RISC-V4C 20MHz / BLE 5.4 / 256kB Flash / 26kB SRAM / USB Device / SPI / PWM / UART / ADC"
+    "32-bit RISC-V4C 20MHz / BLE 5.4 / 256kB Flash / 26kB SRAM",
+    "USB Device / SPI / PWM / UART / ADC"
   ],
   "sets": [
     [
@@ -78,11 +79,6 @@
       "ADC",
       "#111111",
       "#ffc400"
-    ],
-    [
-      "LCD",
-      "#111111",
-      "#9e9d24"
     ],
     [
       "Ground",
@@ -327,7 +323,7 @@
       [
         [
           "b",
-          "5V",
+          "5V_{T}",
           "Power"
         ],
         [
@@ -370,7 +366,7 @@
       [
         [
           "b",
-          "5V",
+          "5V_{T}",
           "Power"
         ],
         [
@@ -415,7 +411,7 @@
       [
         [
           "b",
-          "5V",
+          "5V_{T}",
           "Power"
         ],
         [
@@ -456,7 +452,7 @@
       [
         [
           "b",
-          "5V",
+          "5V_{T}",
           "Power"
         ],
         [

@@ -16,19 +16,9 @@
   ],
   "spec": [
     "Adjustable 1.25-37V",
-    "1.5A linear regulator / Tab = OUTPUT"
+    "1.5A linear regulator / Tab = VOUT"
   ],
   "sets": [
-    [
-      "Power",
-      "#ffffff",
-      "#ff0000"
-    ],
-    [
-      "Ground",
-      "#ffffff",
-      "#424242"
-    ],
     [
       "Input",
       "#ffffff",
@@ -43,11 +33,6 @@
       "Analog",
       "#ffffff",
       "#7e57c2"
-    ],
-    [
-      "Default",
-      "#ffffff",
-      "#78909c"
     ]
   ],
   "pins": [

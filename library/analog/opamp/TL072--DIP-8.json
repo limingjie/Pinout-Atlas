@@ -16,7 +16,7 @@
   ],
   "spec": [
     "Dual JFET-input operational amplifier",
-    "±5-±15V / DIP-8"
+    "±5V to ±15V / DIP-8"
   ],
   "sets": [
     [
@@ -76,13 +76,13 @@
       [
         [
           "b",
-          "G",
-          "Ground"
+          "N",
+          "Power"
         ],
         [
           "f",
           "V-",
-          "Ground"
+          "Power"
         ]
       ]
     ],

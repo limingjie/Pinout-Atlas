@@ -2,6 +2,7 @@
   "format": "pinout-atlas",
   "version": 1,
   "meta": {
+    "source": "https://www.hardwarebook.info/ESP-01",
     "license": "CC0-1.0",
     "family": "esp8266",
     "layer": "Community",

@@ -121,11 +121,6 @@
       "PWM",
       "#ffffff",
       "#00bcd4"
-    ],
-    [
-      "Default",
-      "#ffffff",
-      "#78909c"
     ]
   ],
   "pins": [

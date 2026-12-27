@@ -2,6 +2,7 @@
   "format": "pinout-atlas",
   "version": 1,
   "meta": {
+    "source": "https://www.mouser.com/datasheet/2/450/z8400-36282.pdf",
     "license": "CC0-1.0",
     "family": "z80",
     "layer": "Community",
@@ -39,17 +40,7 @@
       "#6a1b9a"
     ],
     [
-      "Bus",
-      "#ffffff",
-      "#00838f"
-    ],
-    [
       "Clock",
-      "#0d2a6b",
-      "#bbdefb"
-    ],
-    [
-      "XTAL",
       "#0d2a6b",
       "#bbdefb"
     ],

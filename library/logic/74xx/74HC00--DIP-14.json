@@ -2,6 +2,7 @@
   "format": "pinout-atlas",
   "version": 1,
   "meta": {
+    "source": "https://www.ti.com/lit/ds/symlink/sn74hc00.pdf",
     "license": "CC0-1.0",
     "family": "74xx",
     "layer": "Community",

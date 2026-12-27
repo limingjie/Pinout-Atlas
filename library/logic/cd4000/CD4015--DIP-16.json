@@ -15,7 +15,8 @@
     "CD4015"
   ],
   "spec": [
-    "Dual 4-bit static shift register / Serial-in parallel-out / 3-18V"
+    "Dual 4-bit static shift register / Serial-in parallel-out",
+    "3-18V"
   ],
   "sets": [
     [

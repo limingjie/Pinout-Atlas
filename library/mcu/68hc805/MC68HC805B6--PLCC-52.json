@@ -2,7 +2,9 @@
   "format": "pinout-atlas",
   "version": 1,
   "meta": {
+    "source": "https://archive.org/download/bitsavers_motoroladaMicroprocessorMicrocontrollerandPeripher_41391858/1988_Motorola_Microprocessor_Microcontroller_and_Peripheral_Data_Volume_2.pdf",
     "license": "CC0-1.0",
+    "notes": "Source is the part's own Motorola Technical Summary (MC68HC805B6, 8-Bit Microcontroller Unit), printed in Motorola's Microprocessor, Microcontroller and Peripheral Data book, Volume II (1988), book pages 3-1218 ff. (bitsavers scan, via archive.org). The MC68HC05B6/D family book does not cover this EEPROM variant.",
     "family": "68hc805",
     "layer": "Community",
     "vendor": "motorola"
@@ -15,7 +17,7 @@
   ],
   "spec": [
     "8-bit MCU / 8kB EEPROM / 176B RAM",
-    "32 I/O / ADC / SCI / First EEPROM MCU / 5V"
+    "32 I/O / ADC / SCI / Early EEPROM MCU / 5V"
   ],
   "sets": [
     [

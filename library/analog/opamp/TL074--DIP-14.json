@@ -16,7 +16,7 @@
   ],
   "spec": [
     "Quad JFET-input operational amplifier",
-    "±5-±15V / DIP-14"
+    "±5V to ±15V / DIP-14"
   ],
   "sets": [
     [
@@ -155,13 +155,13 @@
       [
         [
           "b",
-          "G",
-          "Ground"
+          "N",
+          "Power"
         ],
         [
           "f",
           "V-",
-          "Ground"
+          "Power"
         ]
       ]
     ],

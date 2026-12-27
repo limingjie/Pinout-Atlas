@@ -16,7 +16,8 @@
   ],
   "logo": "WCH",
   "spec": [
-    "32-bit RISC-V 48MHz / 16kB Flash / 4kB SRAM / 12-Bit ADC / Touch / USART / I²C / SPI / 2.0-5.5V"
+    "32-bit RISC-V 48MHz / 16kB Flash / 4kB SRAM / 12-Bit ADC",
+    "Touch / USART / I²C / SPI / 2.0-5.5V"
   ],
   "sets": [
     [

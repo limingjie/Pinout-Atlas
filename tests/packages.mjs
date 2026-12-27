@@ -142,6 +142,16 @@ await test("library states identical to the pre-rollout states (format rollout f
   // (proven by the build's centre-identity probe: 4,565 centres
   // bit-exact, 1,012 renders byte-identical); every other entry
   // is untouched.
+  // Regenerated again, deliberately, for B41 (library audit
+  // fixes, staged 2026-12-27, pending Mingjie's push decision):
+  // only the entries for the parts the audit changed were
+  // re-hashed from their corrected states — verified datasheet /
+  // source / spec / marking corrections, LM358 + split-supply
+  // op-amp badge fixes, stale-note and image-credit updates, and
+  // the removal of sets no pin references (state-identical
+  // renders; the golden sweep is the proof). The ATmega328P
+  // DIP-28 entry moved to its DIP-28N key with the file rename.
+  // Every other entry is untouched.
   const hashes = JSON.parse(fs.readFileSync(
     new URL("./fixtures/pre-rollout-state-hashes.json", import.meta.url), "utf8"));
   const stable = v => JSON.stringify(v, (k, val) =>

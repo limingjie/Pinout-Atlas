@@ -4,7 +4,7 @@
   "meta": {
     "source": "https://github.com/sparkfun/Pro_Micro/blob/main/Documentation/ProMicro16MHzv2.svg",
     "license": "CC BY-SA 4.0 (photo)",
-    "notes": "SparkFun board (DEV-12640, 5 V / 16 MHz version) — not an Arduino product. Pin data: SparkFun hookup guide and graphical datasheet. Board 33.02 × 17.78 mm per the hookup guide (excluding USB overhang). D17 (RX LED) and D30 (TX LED) are not broken out. Board image: the board photograph embedded in SparkFun's graphical datasheet ProMicro16MHzv2.svg (CC BY-SA 4.0), cropped to the PCB outline — the USB connector overhangs the end by about 1.6 mm and is clipped at the frame edge. The first header holes sit one pitch from the USB end (centres 3.81 mm), encoded as the leading gaps on pins 1 and 13.",
+    "notes": "SparkFun board (DEV-12640, 5 V / 16 MHz version) — not an Arduino product. Pin data: SparkFun hookup guide and graphical datasheet. Board 33.02 × 17.78 mm per the hookup guide (excluding USB overhang). D17 (RX LED) and D30 (TX LED) are not broken out. Board image: the board photograph embedded in SparkFun's graphical datasheet ProMicro16MHzv2.svg (CC BY-SA 4.0), cropped to the PCB outline — the USB connector overhangs the end by about 1.6 mm and is clipped at the frame edge. The first header holes sit one pitch from the USB end (centres 3.81 mm), encoded as the leading end offsets in pkgCustom.sides on pins 1 and 13.",
     "family": "pro-micro",
     "layer": "Community",
     "vendor": "generic"
@@ -71,7 +71,9 @@
   "spec": [
     "ATmega32U4 16MHz / 5V logic (5V version)",
     "2 × 12 headers / Micro-USB",
-    "Image: SparkFun Electronics, CC BY-SA 4.0, via sparkfun/Pro_Micro (GitHub) — modified: cropped to the board illustration and resized"
+    "Image: SparkFun Electronics, CC BY-SA 4.0,",
+    "via sparkfun/Pro_Micro (GitHub)",
+    "— modified: cropped to the board illustration and resized"
   ],
   "sets": [
     [
@@ -118,11 +120,6 @@
       "Reset",
       "#ffffff",
       "#ff0000"
-    ],
-    [
-      "Default",
-      "#ffffff",
-      "#78909c"
     ]
   ],
   "pins": [

@@ -16,7 +16,8 @@
   ],
   "logo": "WCH",
   "spec": [
-    "32-bit RISC-V / BLE 5.1 / USB FS / ADC / UART / SPI / PWM / 1.7-3.6V"
+    "32-bit RISC-V / BLE 5.1 / USB FS / ADC / UART / SPI / PWM",
+    "1.7-3.6V"
   ],
   "ep": true,
   "sets": [

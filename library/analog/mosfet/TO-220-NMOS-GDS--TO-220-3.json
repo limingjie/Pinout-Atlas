@@ -16,7 +16,8 @@
     "TO-220 NMOS GDS"
   ],
   "spec": [
-    "Members: IRF540N / IRF1405 / IRF3205 / IRF3710 / IRFZ44N / IRL540N / IRLZ44N",
+    "Members: IRF540N / IRF1405 / IRF3205 / IRF3710",
+    "IRFZ44N / IRL540N / IRLZ44N",
     "N-channel power MOSFETs",
     "Tab = Drain"
   ],

@@ -16,7 +16,8 @@
     "SOT-23 NPN BEC"
   ],
   "spec": [
-    "Members: BC817 / BC847 / MMBT2222A / MMBT3904 / MMBT5551 / MMBT8050",
+    "Members: BC817 / BC847 / MMBT2222A",
+    "MMBT3904 / MMBT5551 / MMBT8050",
     "General-purpose NPN transistors",
     "BC817 per Nexperia — other makers may differ"
   ],

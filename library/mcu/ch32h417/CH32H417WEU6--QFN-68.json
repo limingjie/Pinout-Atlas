@@ -16,7 +16,9 @@
   ],
   "logo": "WCH",
   "spec": [
-    "32-bit RISC-V dual-core 400MHz+160MHz / 512kB Flash / 896kB SRAM / USB 3.2 Gen1 / GbE MAC / 100M PHY / SerDes / Type-C PD / SDMMC / UHSIF / ADC / DAC"
+    "32-bit RISC-V dual-core 400MHz+160MHz / 960kB Flash",
+    "896kB SRAM / USB 3.2 Gen1 / 10/100M Ethernet MAC+PHY / SDMMC",
+    "UHSIF / ADC / DAC"
   ],
   "sets": [
     [

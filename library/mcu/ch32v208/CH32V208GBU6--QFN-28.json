@@ -16,7 +16,8 @@
   ],
   "logo": "WCH",
   "spec": [
-    "32-bit RISC-V 144MHz / 128kB Flash / BLE / Ethernet PHY / USB FS / CAN / OpAmp / ADC"
+    "32-bit RISC-V 144MHz / 128kB Flash / BLE / Ethernet PHY",
+    "USB FS / CAN / OpAmp / ADC"
   ],
   "ep": true,
   "sets": [

@@ -35,16 +35,6 @@
       "#607d8b"
     ],
     [
-      "Output",
-      "#ffffff",
-      "#37474f"
-    ],
-    [
-      "I/O",
-      "#ffffff",
-      "#546e7a"
-    ],
-    [
       "USB",
       "#ffffff",
       "#90a4ae"
@@ -58,11 +48,6 @@
       "XTAL",
       "#0d2a6b",
       "#bbdefb"
-    ],
-    [
-      "Default",
-      "#ffffff",
-      "#78909c"
     ]
   ],
   "pins": [

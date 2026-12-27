@@ -2,6 +2,7 @@
   "format": "pinout-atlas",
   "version": 1,
   "meta": {
+    "source": "https://www.onsemi.com/pdf/datasheet/bc327-d.pdf",
     "license": "CC0-1.0",
     "notes": "Family part: the member follows this pinout (1 = Collector, 2 = Base, 3 = Emitter) — the reverse of the 2N3906 order. Verified against onsemi BC556/D (BC557; TO-92 Case 29, Style 17).",
     "family": "bjt",
