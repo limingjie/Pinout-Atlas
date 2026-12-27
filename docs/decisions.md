@@ -3971,3 +3971,7 @@ statement that package geometry lives in code. The full revised plan is
   it stays paint-only (USB Type-B SHELL on its own side is
   hidden only by the toggle, never by side deselection —
   verified unchanged; Type-B 2.0/3.0 renders byte-identical).
+
+## Image Overlay: the chart never zooms the image (B21, 2026-12-26)
+
+- Mingjie (Function 7 chat, 2026-12-26 19:47): REMOVE mouse zoom on the image in the pinout chart. The wheel-over-image handler in the Image Overlay editor (wheel = uniform scale, switching Fit to Custom) is deleted. The image is scaled and positioned ONLY through the Image Overlay section's controls (Scale / Stretch Y / Move sliders, fields and steppers) — completing the principle that removed chart drag on 2026-12-24. The section's help text no longer mentions drag/wheel on the chart. A source guard in tests/render.mjs pins the absence of a chart wheel listener beside the existing pointerdown guard.
