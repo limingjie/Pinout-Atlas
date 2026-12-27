@@ -3,7 +3,7 @@ import { createHash } from "node:crypto";
 // One of the per-area suites imported by tests/run.mjs
 // (repo-structure Phase 3: tests moved verbatim from the
 // single-file suite, in their original relative order).
-import { assert, fs, PACKAGES, PLACEHOLDER_PACKAGE, PKG_INDEX, allPackages, hasPackage, DEFAULT_SETS, DEFAULT_SET_COLORS, fallbackSet, blankPart, epOf, pkgById, CP_FAMILY, CP_REFERENCE, takeByNumber, canonicalizeState, jsonV1Text, parseJsonV1, renderSVG, renderPackagePreview, footprintBox, collectEntries, pack, unpack, encodeState, decodeState, GENERIC_EXAMPLE, LIBRARY_INDEX, CATALOGUE, editorSource, test } from "./harness.mjs";
+import { assert, fs, PACKAGES, PLACEHOLDER_PACKAGE, PKG_INDEX, allPackages, hasPackage, DEFAULT_SETS, DEFAULT_SET_COLORS, fallbackSet, blankPart, epOf, pkgById, CP_FAMILY, CP_REFERENCE, takeByNumber, canonicalizeState, jsonV1Text, parseJsonV1, renderSVG, renderPackagePreview, footprintBox, collectEntries, pack, unpack, encodeState, decodeState, GENERIC_EXAMPLE, LIBRARY_INDEX, CATALOGUE, editorSource, test, pitchMmOf, pkgOf, byPart } from "./harness.mjs";
 
 await test("P7: the inline placeholder package equals packages/SOP-16.json verbatim", () => {
   const file = JSON.parse(fs.readFileSync(new URL("../packages/SOP-16.json", import.meta.url), "utf8"));
@@ -123,6 +123,16 @@ await test("library states identical to the pre-rollout states (format rollout f
   // exactly one pitch (0.44 + 0.83 = 1.27), so every numbered
   // centre is unchanged (proven by the build's centre-identity
   // probe); every other entry is untouched.
+  // Regenerated again, deliberately, for B24 (dummy offsets,
+  // Mingjie 2026-12-26): the ESP32-WROOM-32 entry only — the
+  // merged inter-pin offset the EP redesign left in its pkgCustom
+  // side A (0.44 + 0.83 = 1.27, exactly one pitch) is removed:
+  // the solver reads an omitted interior offset as exactly one
+  // pitch, so the element was dead data (decisions.md, B24
+  // entry). Every numbered centre and every render is unchanged
+  // (proven by the build's centre-identity probe: 4,565 centres
+  // bit-exact, 1,012 renders byte-identical); every other entry
+  // is untouched.
   const hashes = JSON.parse(fs.readFileSync(
     new URL("./fixtures/pre-rollout-state-hashes.json", import.meta.url), "utf8"));
   const stable = v => JSON.stringify(v, (k, val) =>
@@ -879,4 +889,37 @@ await test("package registry serves the files as source of truth (P2)", () => {
   assert(hasPackage("SOT-23-3") && !hasPackage("NOPE-1"), "hasPackage");
   assert.deepEqual(pkgById("SOT-23-3").sidesABCD.A,
     [{ offset: 0.5 }, 1, { offset: 1.9 }, 2, { offset: 0.5 }], "SOT-23-3 side A per PLAN §2.2");
+});
+
+await test("B24: no dummy offsets — an inter-pin offset of exactly one pitch is not stored", () => {
+  // The solver reads an omitted interior offset as exactly one
+  // pitch (solveSequenceSide), so a stored {"offset": pitch}
+  // between two pin elements is dead data: it changes no centre,
+  // and the format does not keep it (decisions.md, B24 entry).
+  // Leading/trailing offsets anchor the row's ends and are never
+  // dummies, whatever their value; runs of consecutive offsets
+  // are judged as data, not by this rule.
+  const isPin = el => typeof el === "number" ||
+    (el && typeof el === "object" && "pin" in el);
+  const offenders = [];
+  const walk = (owner, pkg) => {
+    const pitch = pitchMmOf(pkg);
+    for (const key of ["A", "B", "C", "D"]) {
+      const seq = pkg?.sidesABCD?.[key];
+      if (!Array.isArray(seq)) continue;
+      for (let i = 1; i + 1 < seq.length; i++) {
+        const el = seq[i];
+        if (el && typeof el === "object" && "offset" in el &&
+            isPin(seq[i - 1]) && isPin(seq[i + 1]) && el.offset === pitch)
+          offenders.push(`${owner} side ${key}: {"offset": ${el.offset}} ` +
+            `between pins ${seq[i - 1]?.pin ?? seq[i - 1]} and ${seq[i + 1]?.pin ?? seq[i + 1]}`);
+      }
+    }
+  };
+  for (const e of PKG_INDEX) walk(e.id, pkgById(e.id));
+  for (const c of LIBRARY_INDEX) {
+    const st = byPart(c.part);
+    if (st.pkgCustom?.sides) walk(c.part, pkgOf(st));
+  }
+  assert.deepEqual(offenders, [], "dummy offsets are not stored");
 });
