@@ -1207,6 +1207,26 @@ window.addEventListener("hashchange", async () => {
     await ensureForState(draft.state);
     load({ ...draft.state, view: draft.view || draft.state.view }); return;
   }
+  // Image-refresh fix (2026-12-27, B3-B): the hash also names the
+  // OPEN-PART record when it is the frag updateShareLink wrote
+  // together with that record's full state (saveOpenPart(frag) in
+  // files.js). "Matches" means exactly this string equality:
+  // hashFrag === open.frag. It can only hold for the current
+  // part's OWN link — load() clears a replaced part's frag from
+  // the URL and the link refresh writes only the open part's frag
+  // — never for a foreign shared link, whose frag differs and
+  // falls through to the hash decode below, and never with no
+  // record, which also falls through. Restoring the record
+  // instead of the decode matters because the codec carries no
+  // image bytes (only an optional downscaled image.link copy that
+  // must fit the link budget): a refresh of an untouched part
+  // with a large embedded image used to decode image.data === ""
+  // and silently render no image, while the full bytes sat in
+  // this record the whole time.
+  if (open?.state && hashFrag && open.frag && hashFrag === open.frag) {
+    await ensureForState(open.state);
+    load({ ...open.state, view: open.view || open.state.view }); return;
+  }
   if (location.hash.length > 4) {
     try { const st = await decodeState(location.hash);
       await ensureForState(st); load(st); return; }
