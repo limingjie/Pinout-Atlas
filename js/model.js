@@ -923,6 +923,20 @@ export function solveChartFrame(o) {
       (tabEdge === "left" ? tabReach : 0) - sideMargin;
     else cropRight = pkgX + pkgW +
       (tabEdge === "right" ? tabReach : 0) + sideMargin;
+    // EP callout (B19): the flat callout hangs off the body's
+    // bottom-left corner, beyond the body edge this flush
+    // anchors to — an image part's frame call sees an empty
+    // left band list (its bands live in the T/B layout), so the
+    // saved ESP32-WROOM-32 state flushed the crop to the body
+    // edge and the callout band (268 units of it) sat outside
+    // the border. The frame reserves the callout's ink like
+    // any other ink: the crop edge extends to the callout's
+    // left reach (epCalloutRelL is pkgX-relative, so the
+    // frame's own shifts cannot stale it) less the margin —
+    // the canvas grows instead of the band clipping.
+    if (oneSide.emptyLeft && o.epCalloutRelL != null)
+      cropLeft = Math.min(cropLeft,
+        pkgX + o.epCalloutRelL - sideMargin);
     if (hasTB) {
       const bands = [[tbTopLen, false], [tbBottomLen, true]];
       for (const [len, isBottom] of bands) {

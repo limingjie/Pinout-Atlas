@@ -3080,6 +3080,37 @@ await test("rollout: EP placement — bottom-band rule: Pin 0 first in a populat
   // centred fallback band.
   assert(eSvg.includes('data-ep-callout="1"') && !eSvg.includes("data-pin0-band"),
     "ESP32: pin 0 corner callout draws (unplaced by the redesign)");
+  // B19 (2026-12-26): the flat callout's ink is INSIDE the
+  // viewBox in every state — the frame reserves it. On the
+  // pre-fix tree the WROOM saved state (sides left+right+
+  // bottom) flushed the crop to the body edge (the image
+  // part's frame call sees an empty left band list) and the
+  // band sat 268.3 units outside the left border, the number
+  // circle 12.3. Sweep the saved state and the single-side
+  // selections across all steps; the QFN-32 control rides
+  // along.
+  const calloutOverflow = (svg) => {
+    const vb = svg.match(/viewBox="([\d.-]+) ([\d.-]+) ([\d.-]+) ([\d.-]+)"/);
+    const g = svg.match(/<g data-ep-callout="1">([\s\S]*?)<\/g>/);
+    if (!g) return 0;
+    const rect = g[1].match(/<rect x="([\d.-]+)"[^>]*width="([\d.-]+)"/);
+    const line = g[1].match(/<polyline points="([\d.-]+),([\d.-]+) /);
+    if (!rect || !line) return 999;
+    const vx = +vb[1], vw = +vb[3], bandL = +rect[1], cx = +line[1];
+    return Math.max(0, vx - bandL, bandL + +rect[2] - (vx + vw),
+      vx - (cx - 24), (cx + 24) - (vx + vw));
+  };
+  for (const [nm, sel] of [["ESP32-WROOM-32", null],
+      ["ESP32-WROOM-32", ["left"]], ["ESP32-WROOM-32", ["right"]],
+      ["ESP32-WROOM-32", ["bottom"]], ["CH32V006K8U6", null]]) {
+    for (let step = 0; step < 8; step++) {
+      const s2 = canonicalizeState(structuredClone(byPart(nm)));
+      s2.orient = step; s2.ep = true;
+      if (sel) s2.sides = sel;
+      assert.equal(calloutOverflow(renderSVG(s2)), 0,
+        `B19: ${nm} sides=${JSON.stringify(sel)} step=${step}: callout inside the border`);
+    }
+  }
   const eBands = chartBands(pkgOf(esp), activePins(esp).filter(p => p.n !== 0), esp);
   assert(!eBands.bottom.some(p => p.n === 0), "ESP32: no pin 0 in the bottom band");
   assert.equal(eBands.ep, undefined, "ESP32: bands.ep is deleted (P3d)");
@@ -4756,8 +4787,8 @@ await test("band centring: bands extend only for symmetry, pinout centred when t
       s.orient = k; s.pinNums = nums;
       const off = inkOffsetOf(renderSVG(s, { view: "full" }));
       const at = `${part.part} k${k} ${nums}`;
-      // The ESP32 k0/k4 callout residual (-159.2) is pinned by
-      // its own branch below (EP redesign, 2026-12-26).
+      // The ESP32 k0/k4 poses are pinned by their own branch
+      // below (B19 re-pin, 2026-12-26).
       if (!(part.part === "ESP32-WROOM-32" && (k === 0 || k === 4)))
         assert(Math.abs(off) <= 5.5, `${at}: |offset| ${off.toFixed(1)} <= 5.5 (estimate tolerance)`);
       if (["CH32V003J4M6", "CH32V004F6P1", "CH32V005F6P6", "CH32V006F8P6", "CH32X033F8P6"].includes(part.part)) {
@@ -4783,17 +4814,20 @@ await test("band centring: bands extend only for symmetry, pinout centred when t
         // the corpus tolerance on the low side.
         assert(off >= -5.5 && off <= 1, `${at}: half-turn estimate residual in [-5.5, 1], got ${off.toFixed(1)}`);
       } else if (part.part === "ESP32-WROOM-32" && (k === 0 || k === 4)) {
-        // EP REDESIGN residual (2026-12-26): at the two poses
-        // where the unplaced pin 0's corner callout is the
-        // pinout's leftmost ink, the callout-inclusive ink is
-        // wider than this image part's fixed canvas window, so
-        // the R2 shift falls back to the pre-callout ink (the
-        // callout never pushes band ink out of the crop — the
-        // canvas-composition sweep pins that) and the pinout
-        // reads at the callout's half-width left of centre,
-        // measured -159.2 at both poses, numbers shown or
-        // hidden (the space is reserved either way).
-        assert(Math.abs(off - -159.2) <= 1, `${at}: callout fallback residual -159.2, got ${off.toFixed(1)}`);
+        // RE-PIN (B19, 2026-12-26): the EP redesign pinned a
+        // -159.2 residual here — at these two poses the
+        // callout-inclusive ink was wider than the crop, the
+        // R2 shift fell back to the pre-callout ink, AND the
+        // callout band itself sat 268.3 units outside the
+        // border (the frame's one-sided flush anchored the
+        // crop at the body edge: an image part's frame call
+        // sees an empty left band list). B19 makes the frame
+        // reserve the callout's ink in the flush too, so the
+        // canvas grows, the ink fits, and the pinout centres
+        // (measured -0.2 at both poses, numbers shown or
+        // hidden). The B19 containment sweep above pins the
+        // band/circle inside the viewBox directly.
+        assert(Math.abs(off) <= 1, `${at}: centred (B19), got ${off.toFixed(1)}`);
       } else if (part.part === "ESP32-WROOM-32") {
         // EP bundle (2026-12-24): the R2 estimate's Pin-0 ink
         // term is gone (EP hiding is paint-only), so the +4
