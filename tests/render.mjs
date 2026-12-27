@@ -2547,6 +2547,14 @@ await test("bundle: overlay 45-degree Fit bbox + Custom stretch ratio + title-ba
     "chart image is not draggable (drag removed 2026-12-24; Move fields only)");
   assert(!app.includes('$("chart").addEventListener("wheel"'),
     "chart image does not zoom on the mouse wheel (B21, 2026-12-26; Image Overlay section only)");
+  // B22 (2026-12-26): Scale is UNIFORM — every Scale control
+  // (slider, % field, steppers) writes through scaleUniformPatch
+  // so scaleY follows scale and the current ratio survives;
+  // no control writes scale alone.
+  assert(app.includes("function scaleUniformPatch(v)") &&
+    (app.match(/updateImage\(scaleUniformPatch\(/g) || []).length >= 3 &&
+    !app.includes("updateImage({ scale:"),
+    "B22: Scale controls scale uniformly through scaleUniformPatch (ratio preserved)");
   const imgSec = html.slice(html.indexOf('stepTitle">Image Overlay'),
     html.indexOf('stepTitle">Function Sets'));
   assert(imgSec.includes('id="imgStretchRow"') && imgSec.includes('id="imgScaleYPct"'),

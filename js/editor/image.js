@@ -607,12 +607,32 @@ $("imgOpacityRange").addEventListener("input", e =>
    step 1 (the field's step), Shift+arrow steps 10. These are the
    ONLY controls that scale or move the image (B21, 2026-12-26):
    the chart image is neither draggable nor wheel-zoomable. */
+/* Scale is UNIFORM (B22 — Mingjie's ruling, Function 6 chat
+   2026-12-26 01:28: "The behavior of Image Overlay -> Scale is
+   working like a Stretch X, it should scale image while
+   keeping the ratio, the ratio could be the image's original
+   ratio, or stretched."). Every Scale control (slider, %
+   field, steppers) writes BOTH axis factors through this one
+   patch: scaleY follows scale by the same ratio, so the
+   image's CURRENT ratio — natural, or a deliberate stretch —
+   survives scaling. Only the Stretch Y control changes the
+   ratio. (The removed wheel zoom, B21, scaled this way too.) */
+function scaleUniformPatch(v) {
+  const im = state.image;
+  const s = Math.min(4, Math.max(0.1, v));
+  if (!im) return { scale: s };
+  const s0 = im.scale || 1, y0 = im.scaleY ?? s0;
+  return { scale: s,
+    scaleY: Math.min(4, Math.max(0.1,
+      Math.round(y0 * s / s0 * 1000) / 1000)) };
+}
 $("imgScaleRange").addEventListener("input", e =>
-  updateImage({ scale: Math.min(4, Math.max(0.1, (+e.target.value || 100) / 100)) }));
-/* Stretch Y: the independent Y scale (Custom only). Scale % is the
-   X scale; Stretch Y % is the Y scale — together they set the
-   Custom box the image fills exactly, so the aspect can be
-   changed deliberately. Wired like Scale % (helper + slider). */
+  updateImage(scaleUniformPatch((+e.target.value || 100) / 100)));
+/* Stretch Y: the independent Y scale (Custom only) — the ONE
+   control that changes the image's ratio. Scale % scales both
+   axes uniformly (B22 above); Stretch Y % sets the Y factor
+   alone, and a later Scale preserves the ratio it creates.
+   Wired like Scale % (helper + slider). */
 $("imgScaleYRange").addEventListener("input", e =>
   updateImage({ scaleY: Math.min(4, Math.max(0.1, (+e.target.value || 100) / 100)) }));
 /* Fine steppers (Item E): ONE reusable pattern for the slider rows
@@ -630,7 +650,7 @@ function bindPctSteppers(minusId, plusId, get, set, min = 10, max = 400) {
   $(plusId).addEventListener("click", () => stepBy(1));
 }
 bindPctSteppers("imgScaleMinus", "imgScalePlus",
-  () => state.image?.scale, v => updateImage({ scale: v / 100 }));
+  () => state.image?.scale, v => updateImage(scaleUniformPatch(v / 100)));
 bindPctSteppers("imgScaleYMinus", "imgScaleYPlus",
   () => state.image?.scaleY ?? state.image?.scale, v => updateImage({ scaleY: v / 100 }));
 bindPctSteppers("imgOpacityMinus", "imgOpacityPlus",
@@ -673,7 +693,7 @@ bindNumField($("imgOpacity"), { unit: "%",
 bindNumField($("imgScalePct"), { unit: "%",
   get: () => state.image ? Math.round((state.image.scale || 1) * 1000) / 10 : undefined,
   set: v => { if (v > 0)
-    updateImage({ scale: Math.min(4, Math.max(0.1, v / 100)) }); },
+    updateImage(scaleUniformPatch(v / 100)); },
   commit: () => syncImageCfg() });
 bindNumField($("imgScaleYPct"), { unit: "%",
   get: () => state.image ? Math.round((state.image.scaleY ?? state.image.scale ?? 1) * 1000) / 10 : undefined,
