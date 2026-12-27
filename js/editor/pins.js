@@ -347,9 +347,27 @@ function pinGroups() {
   const mkGroup = (name, key, band) => {
     const seq = [];
     const pins = once(band, seq);
+    // B39 ONE CONSTRUCTION: the group's ITEM list is the
+    // solver's band item list (band.solvedItems) verbatim —
+    // offset elements as items alongside pins, each carrying
+    // its home (stored) side + stored sequence index, its
+    // band position and the band's reversed flag. Pin cards,
+    // offset cards, the drag commit and the header buttons
+    // all consume THIS list; nothing re-derives a mapping.
+    let items = null;
+    if (band?.solvedItems) {
+      const claimed = new Set(pins.map(p => p.n));
+      items = band.solvedItems
+        .filter(it => it.kind === "offset" || claimed.has(it.n))
+        .map(it => ({ ...it }));
+      items.forEach((it, i) => { it.bandPos = i; it.bandLen = items.length; });
+    }
     return { name, key, pins, seq, trail: band?.trail || null,
              trailSeq: !!band?.trailSeq,
-             seqsolved: band?.solvedEntries || null };
+             seqsolved: band?.solvedEntries || null,
+             items, homeSide: band?.homeSide || null,
+             homeRev: !!band?.homeRev,
+             governed: !!band?.seqGoverned };
   };
   const withExtra = groups => {
     const extra = numbered.filter(p => !seen.has(p.n));
@@ -585,14 +603,16 @@ const assignmentEditable = () => {
 // own data — offset cards edit the elements in place, new
 // offsets are appended at the END of a side's list, and drag
 // commits write the sequence itself.
-const seqDefOf = () => pkgOf(state)?.sidesABCD || null;
+// B39: the editor's private definition-sequence handle is
+// DELETED with the second mapping — the one remaining
+// existence check reads pkgOf directly.
 // (B31: leadingSeqEl / writeSeqSpace are DELETED with the block
 // popup's Offset type — they existed only to read/write the
 // following pin's leading offset element from that popup. In-
 // place offset cards write their own element via writeSeqOffsetPair.)
 const isCataloguePart = () => state.pkg !== "Custom";
 const seqCustom = () => !isCataloguePart() && !!state.pkgCustom?.sides;
-const sidesReadonly = () => isCataloguePart() && !!seqDefOf() && !pinSortSorted();
+const sidesReadonly = () => isCataloguePart() && !!pkgOf(state)?.sidesABCD && !pinSortSorted();
 // (B8, 2026-12-26: the Q2 rows+mm decomposition is DELETED
 // with the two-field editor — offsets are edited as one signed
 // mm value, the unit they are stored in; the decomposition
@@ -658,42 +678,125 @@ const compensateSide = (side, keepTrailing = false) => {
   const trail = axis - Math.max(...centres) / solved.unitK - otherSum;
   pc.sides[side] = [...body, ...others, { offset: round4(trail) }];
 };
-// Insert an offset element into a governed side (B9/B10: the
-// side header's Offset button and Shift+Enter share this one
-// path). The new element lands at the END of the pin run —
-// just before the trailing compensator, or appended when the
-// side has none yet — valued at one pitch; compensation then
-// re-derives the compensator, so the side's fill is conserved.
-// atPin (Shift+Enter) inserts directly after that pin instead.
-const insertSeqOffset = (side, atPin = null) => {
-  const pc = state.pkgCustom;
-  if (!pc?.sides) return -1;
-  const seq = pc.sides[side];
-  const pitch = pitchMmOf(pkgOf(state)) || 2.54;
-  let idx;
-  if (atPin != null) {
-    const pi = seq.findIndex(el =>
-      (typeof el === "number" ? el : el?.pin) === atPin);
-    if (pi < 0) return -1;
-    idx = pi + 1;
-  } else {
-    const lastEl = seq[seq.length - 1];
-    idx = lastEl && typeof lastEl === "object" && "offset" in lastEl
-      ? seq.length - 1 : seq.length;
-  }
-  seq.splice(idx, 0, { offset: pitch });
-  compensateSide(side);
-  syncSidePins4();
-  return idx;
+// B39 ONE CONSTRUCTION — the group registry and the ONE
+// commit path. buildPins registers every emitted group here,
+// keyed by group key, with the group's solver item list
+// (groupItems). Every sequence mutation — offset edit, offset
+// remove, drag commit, add-pin, header add-offset,
+// Shift+Enter add-offset, pin remove — builds the group's new
+// element list IN BAND ORDER from that item list and writes it
+// through commitGroupSequence, which stores it (un-reversing
+// for a reversed band) and applies compensation AT THE BAND'S
+// TRAILING END: the band's last offset element is the
+// compensator slot. For an unreversed band that is the stored
+// sequence's last element (compensateSide); for a reversed
+// band it is the stored sequence's FIRST element
+// (compensateLeading, the exact mirror). An edit OF the
+// band-trailing element itself skips compensation — the
+// element IS the compensator, its entered value stands (the
+// band-frame form of the old trailing-edit rule).
+const groupItems = new Map();
+// The group's stored-form elements in BAND order, read off
+// its solver items (identity comes from the item's home side
+// + stored index — never from a re-derived match).
+const bandElsOf = grp => {
+  const seq = state.pkgCustom?.sides?.[grp?.homeSide] || [];
+  return (grp?.items || []).map(it => {
+    if (it.kind === "offset") {
+      const el = seq[it.idx];
+      return el && typeof el === "object" && "offset" in el
+        ? { ...el } : { offset: it.mm };
+    }
+    const el = seq[it.idx];
+    return el && typeof el === "object" ? { ...el } : it.n;
+  });
 };
-// Group key -> { side, reversed } for every editor group the
-// listing built from a definition sequence (populated by
-// buildPins, read by the sequence drag commit).
-const seqGroups = new Map();
-// The listing's groups from the latest buildPins (read by the
-// side header's Offset button to find an ungoverned group's
-// side by its pin set, B9/B10).
-let viewGroupsCache = [];
+// Mirror of compensateSide for a reversed band: re-derive the
+// stored LEADING offset (the band's trailing element) as
+// axis − last pin's solved centre − trailing offsets − the
+// other leading offsets, solving the side with its leading
+// offsets removed (the same solver read compensateSide uses).
+const compensateLeading = side => {
+  const pc = state.pkgCustom;
+  const seq = pc?.sides?.[side];
+  if (!seq) return;
+  let firstPinIdx = -1, lastPinIdx = -1;
+  seq.forEach((el, i) => {
+    if (typeof el === "number" || el?.pin != null) {
+      if (firstPinIdx < 0) firstPinIdx = i;
+      lastPinIdx = i;
+    }
+  });
+  if (firstPinIdx <= 0 || lastPinIdx < 0) return;
+  const leading = seq.slice(0, firstPinIdx);
+  if (!leading.every(el => el && typeof el === "object" && "offset" in el))
+    return;
+  const others = leading.slice(1);
+  const otherSum = others.reduce((a, el) => a + el.offset, 0);
+  const trailingSum = seq.slice(lastPinIdx + 1)
+    .reduce((a, el) => a + (el?.offset || 0), 0);
+  const body = seq.slice(firstPinIdx);
+  const saved = pc.sides[side];
+  pc.sides[side] = body;
+  const pkg = pkgOf(state);
+  const bands = physicalBands(pkg,
+    activePins(state).filter(p => p.n !== 0));
+  const solved = bands && solveSideSequences(pkg, bands, state);
+  const screen = { A: "left", B: "bottom", C: "right", D: "top" }[side];
+  const sol = solved?.[screen];
+  if (!sol?.entries?.length && !sol?.epEntry) { pc.sides[side] = saved; return; }
+  const centres = (sol.entries || []).map(e => e.centreFromEdge);
+  if (sol.epEntry) centres.push(sol.epEntry.entry.centreFromEdge);
+  const axis = (side === "A" || side === "C") ? pc.bodyL : pc.bodyW;
+  const comp = axis - Math.max(...centres) / solved.unitK
+    - trailingSum - otherSum;
+  pc.sides[side] = [{ offset: round4(comp) }, ...others, ...body];
+};
+// THE one commit path (B39): write a group's band-order
+// element list to its home side and compensate at the band's
+// trailing end (unless the mutation edited that element
+// itself). Returns true when a governed group was written.
+const commitGroupSequence = (grp, bandEls, opts = {}) => {
+  const pc = state.pkgCustom;
+  if (!pc?.sides || !grp?.homeSide || !grp.governed) return false;
+  const side = grp.homeSide;
+  pc.sides[side] = grp.homeRev ? [...bandEls].reverse() : [...bandEls];
+  if (!opts.skipCompensate) {
+    if (grp.homeRev) compensateLeading(side);
+    else compensateSide(side);
+  }
+  syncSidePins4();
+  return true;
+};
+// Insert an offset element into a governed group (B9/B10:
+// the side header's Offset button and Shift+Enter share this
+// one path), in BAND order: at the end of the pin run — just
+// before the band-trailing compensator, or appended when the
+// band has none yet — valued at one pitch; the commit then
+// re-derives the compensator, so the side's fill is conserved.
+// atPin (Shift+Enter) inserts directly after that pin in band
+// order instead. Returns the inserted element's stored
+// { side, idx } for focus, or null.
+const insertSeqOffset = (grp, atPin = null) => {
+  if (!grp?.homeSide || !state.pkgCustom?.sides) return null;
+  const pitch = pitchMmOf(pkgOf(state)) || 2.54;
+  const els = bandElsOf(grp);
+  let bp;
+  if (atPin != null) {
+    const pi = els.findIndex(el =>
+      (typeof el === "number" ? el : el?.pin) === atPin);
+    if (pi < 0) return null;
+    bp = pi + 1;
+  } else {
+    const lastEl = els[els.length - 1];
+    bp = lastEl && typeof lastEl === "object" && "offset" in lastEl
+      ? els.length - 1 : els.length;
+  }
+  els.splice(bp, 0, { offset: pitch });
+  if (!commitGroupSequence(grp, els)) return null;
+  return { side: grp.homeSide,
+           idx: grp.homeRev ? els.length - 1 - bp : bp };
+};
 // §5.3 materialisation: a user Custom package's sequences are
 // derived from its parameters until the first offset edit —
 // that edit writes them into the part (pkgCustom.sides) via
@@ -905,49 +1008,44 @@ function buildOffsetPairField({ pair, pitch, events = "change",
 function addOffsetBelow(pinN) {
   if (isCataloguePart()) return;
   if (!state.pkgCustom) return;
-  if (!state.pkgCustom.sides) materialiseSides();
-  const sides = state.pkgCustom.sides;
-  if (!sides) return;
-  for (const side of ["A", "B", "C", "D"]) {
-    if ((sides[side] || []).some(el =>
-        (typeof el === "number" ? el : el?.pin) === pinN)) {
-      const idx = insertSeqOffset(side, pinN);
-      if (idx < 0) return;
-      buildPins(); render();
-      focusOffsetField(`.seqOffCard[data-seq-side="${side}"]` +
-        `[data-seq-idx="${idx}"]`);
-      return;
-    }
+  if (!state.pkgCustom.sides) { materialiseSides(); buildPins(); }
+  if (!state.pkgCustom.sides) return;
+  // B39: the pin's group + position come from the one
+  // construction's registry — no scan of the stored sides.
+  for (const grp of groupItems.values()) {
+    if (!grp.governed) continue;
+    if (!(grp.items || []).some(it => it.kind === "pin" && it.n === pinN))
+      continue;
+    const r = insertSeqOffset(grp, pinN);
+    if (!r) return;
+    buildPins(); render();
+    focusOffsetField(`.seqOffCard[data-seq-side="${r.side}"]` +
+      `[data-seq-idx="${r.idx}"]`);
+    return;
   }
 }
 // The side header's Offset button (B9/B10): inserting elements
 // is the header's job — this button beside the pin button, no
-// menu. For a governed group it inserts into that side; for a
-// Custom part that doesn't carry its sequences yet it
-// materialises them first (§5.3) and finds the side by the
-// group's pin set (the retired append-new row's matching).
+// menu. B39: the group's home side is the one construction's
+// (groupItems, registered by buildPins from the solver's band
+// items) — the pin-set fallback derivation is DELETED. A part
+// that doesn't carry its sequences yet materialises them first
+// (§5.3, the store's constructor, upstream of the construction)
+// and rebuilds so the registry reflects them.
 function addOffsetToSide(key) {
   if (!state.pkgCustom) return;
-  if (!state.pkgCustom.sides) materialiseSides();
-  if (!state.pkgCustom.sides) return;
-  let side = seqGroups.get(key)?.side;
-  if (!side) {
-    const grp = viewGroupsCache?.find(g => g.key === key);
-    const want = new Set((grp?.pins || []).map(p => p.n).filter(n => n !== 0));
-    for (const sd of ["A", "B", "C", "D"]) {
-      const have = new Set((state.pkgCustom.sides[sd] || [])
-        .filter(el => typeof el === "number" || (el && "pin" in el))
-        .map(el => typeof el === "number" ? el : el.pin)
-        .filter(n => n !== 0));
-      if (have.size === want.size && [...want].every(n => have.has(n))) { side = sd; break; }
-    }
+  let grp = groupItems.get(key);
+  if (!grp?.homeSide && !state.pkgCustom.sides) {
+    materialiseSides();
+    buildPins();
+    grp = groupItems.get(key);
   }
-  if (!side) return;
-  const idx = insertSeqOffset(side);
-  if (idx < 0) return;
+  if (!grp?.homeSide || !grp.governed) return;
+  const r = insertSeqOffset(grp);
+  if (!r) return;
   buildPins(); render();
-  focusOffsetField(`.seqOffCard[data-seq-side="${side}"]` +
-    `[data-seq-idx="${idx}"]`);
+  focusOffsetField(`.seqOffCard[data-seq-side="${r.side}"]` +
+    `[data-seq-idx="${r.idx}"]`);
 }
 const focusOffsetField = sel => requestAnimationFrame(() => {
   const inp = document.querySelector(`${sel} input`);
@@ -972,7 +1070,7 @@ const focusOffsetField = sel => requestAnimationFrame(() => {
 // derivation, format.js deriveSidePins4 — the same one
 // canonicalizeState applies), and every sequence writer must
 // refresh it, or the two stores disagree: the listing's group
-// matcher (seqMatchFor) then no longer recognises the side as
+// registry (groupItems) then no longer recognises the side as
 // governed and it falls back to a bare pin-only listing — its
 // offset cards vanish and later drags in it are swallowed
 // (B18, Mingjie 2026-12-26: a pin-to-pin drag "wipes all
@@ -987,10 +1085,16 @@ const syncSidePins4 = () => {
 function commitSeqDrag(wrap) {
   if (!seqCustom()) return false;
   let wrote = false;
-  for (const [key, m] of seqGroups) {
+  // B39: iterate the ONE construction's registry — an entry
+  // exists for every emitted group (empty groups included, so
+  // a group whose cards all left still commits its empty
+  // sequence and no element resurrects, B37), each with its
+  // home side + reversed flag from the solver.
+  for (const [key, grp] of groupItems) {
+    if (!grp.governed || !grp.homeSide) continue;
     const cards = [...wrap.querySelectorAll(
       `.pinCard[data-group="${key}"]`)];
-    const cur = state.pkgCustom.sides[m.side] || [];
+    const cur = state.pkgCustom.sides[grp.homeSide] || [];
     // No cards left AND nothing stored: nothing to write. No
     // cards but a stored sequence: every element was dragged
     // out (e.g. pin 0 into the EP section) — write the empty
@@ -1006,9 +1110,9 @@ function commitSeqDrag(wrap) {
       if (c.dataset.seqOff) els.push({ offset: +c.dataset.seqMm });
       else if (c.dataset.n != null) els.push(formOf(+c.dataset.n));
     }
-    if (m.reversed) els.reverse();
-    state.pkgCustom.sides[m.side] = els;
-    wrote = true;
+    // DOM order IS band order; the one commit path stores it
+    // (un-reversing) and compensates at the band's trailing end.
+    if (commitGroupSequence(grp, els)) wrote = true;
   }
   if (wrote) { syncSidePins4(); buildPins(); render(); }
   return wrote;
@@ -1194,25 +1298,19 @@ function addPinToSide(key) {
                 ...(gnd ? [gnd] : [])];
   if (state.pkgCustom && n > (state.pkgCustom.pins || 0))
     state.pkgCustom.pins = n;
-  // Governed Custom (P5): the assignment IS the sequence —
-  // the new pin element lands at the end of the group it was
-  // added from (the sequence's end, or its start when the
-  // group reads reversed), and no legacy carrier is written.
-  if (seqCustom() && seqGroups.has(key)) {
-    const m = seqGroups.get(key);
-    const seq = state.pkgCustom.sides[m.side];
-    if (m.reversed) seq.unshift(n);
-    else {
-      // B9/B10: the pin lands at the end of the pin run — BEFORE
-      // the trailing compensator offset, which stays last; the
-      // compensator then absorbs the new pin's advance.
-      const lastEl = seq[seq.length - 1];
-      if (lastEl && typeof lastEl === "object" && "offset" in lastEl)
-        seq.splice(seq.length - 1, 0, n);
-      else seq.push(n);
-    }
-    syncSidePins4(); // B18: the derived assignment follows the sequence
-    compensateSide(m.side);
+  // Governed Custom (P5 + B39): the assignment IS the
+  // sequence — the new pin element lands at the end of the
+  // group's pin run IN BAND ORDER (before the band-trailing
+  // compensator, which stays last in the band), through the
+  // one commit path; no legacy carrier is written.
+  const grp39 = groupItems.get(key);
+  if (seqCustom() && grp39?.governed && grp39.homeSide) {
+    const els = bandElsOf(grp39);
+    const lastEl = els[els.length - 1];
+    if (lastEl && typeof lastEl === "object" && "offset" in lastEl)
+      els.splice(els.length - 1, 0, n);
+    else els.push(n);
+    commitGroupSequence(grp39, els);
     buildPins(); render();
     return;
   }
@@ -1286,19 +1384,20 @@ function removePin(pin) {
   if (!assignmentEditable() || pin.n === 0) return;
   const n = pin.n;
   state.pins = state.pins.filter(p => p !== pin);
-  // Governed Custom (P5): the pin's element leaves its
-  // sequence (the derived assignment follows); the side's
-  // compensator absorbs the removed pin's advance (B9/B10).
+  // Governed Custom (P5 + B39): the pin's element leaves its
+  // group through the one commit path — the group is the one
+  // construction's registry entry containing the pin (the old
+  // scan of all four stored sides is DELETED); the commit's
+  // compensation absorbs the removed pin's advance (B9/B10).
   if (seqCustom())
-    for (const side of ["A", "B", "C", "D"]) {
-      const before = state.pkgCustom.sides[side];
-      const after = before
-        .filter(el => el !== n &&
-          !(el && typeof el === "object" && el.pin === n));
-      if (after.length !== before.length) {
-        state.pkgCustom.sides[side] = after;
-        compensateSide(side);
-      }
+    for (const grp of groupItems.values()) {
+      if (!grp.governed || !grp.homeSide) continue;
+      if (!(grp.items || []).some(it => it.kind === "pin" && it.n === n))
+        continue;
+      const els = bandElsOf(grp).filter(el => el !== n &&
+        !(el && typeof el === "object" && el.pin === n));
+      commitGroupSequence(grp, els);
+      break;
     }
   const strip = arr => (arr || []).filter(m => m !== n);
   if (state.pkgCustom?.sidePins4)
@@ -1353,7 +1452,11 @@ export function buildPins() {
   // the control writes the element in place, × removes the
   // element, and the grip drags it within its side (the
   // sequence drag commit rewrites the side from the DOM).
-  const seqOffsetRowEl = ({ side, idx, mm }, key) => {
+  const seqOffsetRowEl = (item, key) => {
+    // B39: the card's identity is its solver band item — home
+    // side + stored idx, band position + band length — carried
+    // in from the one construction, never re-derived.
+    const { side, idx, mm } = item;
     const ro = isCataloguePart();
     const row = document.createElement("div");
     row.className = "pinCard offsetCard seqOffCard"; row.dataset.seqOff = "1";
@@ -1373,8 +1476,10 @@ export function buildPins() {
       if (!ro && seqCustom()) armCardDrag(wrap, row, grip);
     }
     const seq = () => state.pkgCustom?.sides?.[side] || [];
-    const posName = idx === 0 ? "Leading offset"
-      : idx === seq().length - 1 ? "End offset" : "Offset";
+    // B39: position names are BAND-frame (the frame the user
+    // sees): the group's first card is its Leading offset.
+    const posName = item.bandPos === 0 ? "Leading offset"
+      : item.bandPos === item.bandLen - 1 ? "End offset" : "Offset";
     const pitch = pitchMmOf(pkgOf(state)) || 2.54;
     // B27, ITERATION 3 (Mingjie 2026-12-26 23:29):
     // no column wrapper on this row. The ↕ icon, the word
@@ -1418,7 +1523,7 @@ export function buildPins() {
       const offsetF = buildOffsetPairField({
         pair: pairSeedFor(seq()[idx], mm, pitch), pitch,
         ariaBase: `${posName} offset, side ${side}`,
-        onCommit: p => writeSeqOffsetPair(side, idx, p, row) });
+        onCommit: p => writeSeqOffsetPair(item, p, row) });
       segNode = offsetF.seg;
     }
     row.append(icon, lbl, segNode);
@@ -1429,14 +1534,17 @@ export function buildPins() {
       rm.textContent = "×";
       rm.setAttribute("aria-label", `Remove offset from side ${side}`);
       rm.addEventListener("click", () => {
-        const wasCompensator =
-          idx === state.pkgCustom.sides[side].length - 1;
-        state.pkgCustom.sides[side].splice(idx, 1);
-        // B9/B10: the compensator absorbs the removed element's
-        // amount (removing the compensator itself re-derives it
-        // at the exact-fill value — it cannot be deleted).
-        compensateSide(side, wasCompensator);
-        syncSidePins4();
+        // B39: removal goes through the one commit path, in
+        // band order. Removing the band-trailing compensator
+        // re-derives it at the exact-fill value (a fresh
+        // placeholder takes its band-end slot and the commit's
+        // compensation re-derives it) — it cannot be deleted.
+        const grp = groupItems.get(key);
+        if (!grp) return;
+        const els = bandElsOf(grp);
+        els.splice(item.bandPos, 1);
+        if (item.bandPos === item.bandLen - 1) els.push({ offset: 0 });
+        commitGroupSequence(grp, els);
         buildPins(); render();
       });
       tools.append(rm);
@@ -1444,23 +1552,28 @@ export function buildPins() {
     }
     return row;
   };
-  const writeSeqOffsetPair = (side, idx, p, rowEl) => {
+  const writeSeqOffsetPair = (item, p, rowEl) => {
     // B27: the pair composes the element total
     // (rows × pitch + signed mm) and is preserved ON the
     // element exactly as entered — no roll-up, no clamp.
     // B38: the stored pair is {r, signed mm} — the sign
     // lives in the mm value itself.
-    const seq = state.pkgCustom?.sides?.[side];
-    const el = seq?.[idx];
-    if (!el || !("offset" in el)) return;
+    // B39: the write goes through the ONE commit path, in
+    // band order, addressed by the card's solver item.
+    // Compensation absorbs at the band's TRAILING end —
+    // EXCEPT when the edited card IS the band-trailing
+    // element: that element is the compensator slot, its
+    // entered value stands (skipCompensate).
+    const grp = groupItems.get(item.key);
+    if (!grp?.homeSide) return;
+    const els = bandElsOf(grp);
+    const el = els[item.bandPos];
+    if (!el || typeof el !== "object" || !("offset" in el)) return;
     el.offset = p.total;
     el.pair = { r: p.rows, m: p.mm };
     if (rowEl) rowEl.dataset.seqMm = String(p.total);
-    // B9/B10 compensation, unchanged: editing any offset
-    // EXCEPT the trailing compensator is absorbed by the
-    // compensator (whose own pair seed then falls back to
-    // the decomposition — its total moved under it).
-    if (idx < seq.length - 1) { compensateSide(side); syncSidePins4(); }
+    commitGroupSequence(grp, els,
+      { skipCompensate: item.bandPos === item.bandLen - 1 });
     buildPins(); render();
   };
   // Badge reserve (A28, Function 7 P5): the editor READS the
@@ -1481,22 +1594,10 @@ export function buildPins() {
   // sequence-governed listing carries it in its side-A group
   // (§1.6 — the listing shows the definition, pin 0 included,
   // at every pose); only an ungrouped pin 0 leads the list.
-  const pin0Grouped = pinGroups().some(g => g.pins.some(p => p.n === 0)) ||
-    (() => {
-      const defs = seqDefOf();
-      if (!defs || pinSortSorted()) return false;
-      const sideA = defs.A;
-      if (!Array.isArray(sideA) || !sideA.some(el => el === 0 ||
-          (el && typeof el === "object" && el.pin === 0))) return false;
-      const want = new Set(sideA
-        .filter(el => typeof el === "number" || (el && "pin" in el))
-        .map(el => typeof el === "number" ? el : el.pin)
-        .filter(n => n !== 0));
-      return pinGroups().some(g => {
-        const have = new Set(g.pins.filter(p => p.n !== 0).map(p => p.n));
-        return have.size === want.size && [...want].every(n => have.has(n));
-      });
-    })();
+  // B39: pin 0 groups exactly when a solver band carries it
+  // (its item is in that band's item list like any pin's) —
+  // the side-A pin-set IIFE derivation is DELETED.
+  const pin0Grouped = pinGroups().some(g => g.pins.some(p => p.n === 0));
   // EP ROWS (EP build, 2026-12-26; B26, same day; B30, same
   // day): pin 0 UNPLACED (no sequence carries it) heads the
   // list — pinned permanently on top, belonging to NO side;
@@ -1539,66 +1640,31 @@ export function buildPins() {
     ? [{ name: null, key: "N",
          pins: pinGroups().flatMap(g => g.pins).sort((a, b) => a.n - b.n) }]
     : pinGroups();
-  viewGroupsCache = viewGroups;
   const offKeys = new Set(viewGroups.filter(g => g.off).map(g => g.key));
-  // SEQUENCE-GOVERNED groups (Function 7 P5): when the
-  // package carries the filled ABCD sequences, a group whose
-  // numbered pins are exactly one definition side's numbered
-  // pins (in the side's order, or reversed by the turn) lists
-  // THE DEFINITION VERBATIM: every offset element is a card
-  // at its own position — both end offsets included (A8: the
-  // trail has a position of its own) — and pin 0 lists at
-  // its sequence position in side A (§1.6), whether or not
-  // this pose seats it in the chart's bottom band. Matching
-  // is by pin NUMBER against the definition, so the listing
-  // and the chart read the same solved sequences at every
-  // orientation step (the orientation control and the sides
-  // view share the one core). Groups that match no side
-  // (fanout under a deselected side) keep the legacy listing.
-  const seqMatchFor = groupPins => {
-    const defs = seqDefOf();
-    if (!defs || pinSortSorted() || !groupPins.length) return null;
-    const order = groupPins.filter(p => p.n !== 0).map(p => p.n);
-    if (!order.length) return null;
-    for (const side of ["A", "B", "C", "D"]) {
-      const seq = defs[side];
-      if (!Array.isArray(seq)) continue;
-      const pins = seq.filter(el => typeof el === "number" || (el && "pin" in el))
-        .map(el => typeof el === "number" ? el : el.pin)
-        .filter(n => n !== 0);
-      if (pins.length !== order.length || !pins.every((n, i) => n === order[i]) &&
-          !pins.every((n, i) => n === order[order.length - 1 - i])) continue;
-      const reversed = pins.length > 1 &&
-        pins.every((n, i) => n === order[order.length - 1 - i]) &&
-        !pins.every((n, i) => n === order[i]);
-      return { side, seq, reversed };
-    }
-    return null;
-  };
-  // (The group key -> { side, reversed } map for the drag
-  // commit is the module-level seqGroups, populated below.)
-  seqGroups.clear();
+  // SEQUENCE-GOVERNED groups (Function 7 P5, rebuilt B39):
+  // a governed group's items are built from the group's own
+  // SOLVER BAND ITEMS (group.items — the one construction):
+  // every offset element is a card at its own band position,
+  // both end offsets included, pins at theirs, pin 0 among
+  // them when the band seats it. No second mapping matches
+  // pin numbers against stored sequences any more: the
+  // second mapping and its registry are DELETED, and the
+  // registry below (groupItems) is populated for EVERY
+  // emitted group — empty groups included — so the one commit
+  // path always has an entry per group (B37).
+  groupItems.clear();
   for (const g of viewGroups) {
     const folded = !!g.name && sideFolded(g.key);
     if (g.name) orderedItems.push({ hdr: g.name, key: g.key, pins: g.pins, folded, off: !!g.off });
+    if (!pinSortSorted()) groupItems.set(g.key, g);
     const items = [];
-    const gov = seqMatchFor(g.pins);
+    const gov = !pinSortSorted() && g.governed && g.items;
     if (gov) {
-      // Verbatim definition listing (P5): the sequence's own
-      // elements in the group's reading order — offset cards
-      // at their own positions (both end offsets included),
-      // pins at theirs, pin 0 among them. (B9/B10 deleted the
-      // end-append row — the side header's buttons add
-      // elements now.)
-      seqGroups.set(g.key, { side: gov.side, reversed: gov.reversed });
-      const els = gov.seq.map((el, idx) => ({ el, idx }));
-      if (gov.reversed) els.reverse();
-      for (const { el, idx } of els) {
-        if (el && typeof el === "object" && "offset" in el)
-          items.push({ seqOff: { side: gov.side, idx, mm: el.offset }, key: g.key });
+      for (const it of g.items) {
+        if (it.kind === "offset")
+          items.push({ seqOff: { ...it, key: g.key }, key: g.key });
         else {
-          const n = typeof el === "number" ? el : el.pin;
-          const pin = state.pins.find(p => p.n === n);
+          const pin = state.pins.find(p => p.n === it.n);
           if (pin) items.push({ pin, key: g.key });
         }
       }

@@ -2,7 +2,7 @@
 // One of the per-area suites imported by tests/run.mjs
 // (repo-structure Phase 3: tests moved verbatim from the
 // single-file suite, in their original relative order).
-import { assert, fs, PACKAGES, DEFAULT_SETS, blankPart, pkgById, pin0DefOf, CP_FAMILY, activePins, chartSides, physicalBands, canonicalizeState, jsonV1Text, parseJsonV1, parseNumText, fmtNum, stepNumText, CUSTOM_PKG_TYPES, epAvailable, renderSVG, renderPackagePreview, pkgOf, editorSides, editorBands, orientOf, rotateSides, pack, unpack, encodeState, decodeState, brandGroup, brandStackedGroup, brandStackW, brandStackH, BRAND_PINOUT_EM, BRAND_ATLAS_EM, GENERIC_EXAMPLE, byPart, deriveSidePins4, EDITOR_FILES, editorSource, sideCapability, SIDE_KEYS, SIDE_DIR_KEYS, solveSideSequences, test, blocks } from "./harness.mjs";
+import { assert, fs, PACKAGES, DEFAULT_SETS, blankPart, pkgById, pin0DefOf, CP_FAMILY, activePins, chartSides, physicalBands, canonicalizeState, jsonV1Text, parseJsonV1, parseNumText, fmtNum, stepNumText, CUSTOM_PKG_TYPES, epAvailable, renderSVG, renderPackagePreview, pkgOf, editorSides, editorBands, chartBands, orientOf, rotateSides, pack, unpack, encodeState, decodeState, brandGroup, brandStackedGroup, brandStackW, brandStackH, BRAND_PINOUT_EM, BRAND_ATLAS_EM, GENERIC_EXAMPLE, byPart, deriveSidePins4, EDITOR_FILES, editorSource, sideCapability, SIDE_KEYS, SIDE_DIR_KEYS, solveSideSequences, test, blocks } from "./harness.mjs";
 import { fileURLToPath } from "node:url";
 import { computeStamp, moduleFiles, verifyIndex } from "../scripts/stamp.mjs";
 import { LEAD_COLORS, PKG_COLORS, MARKING_COLORS } from "../js/data.js";
@@ -479,7 +479,7 @@ await test("bundle: B31 — the block popup has NO Offset type (pins only; row 2
   // side header's Offset button, Shift+Enter, the in-place card
   assert(js.includes("addOffsetToSide(item.key)") &&
     js.includes("addOffsetBelow(pin.n)") &&
-    js.includes("const insertSeqOffset = (side, atPin = null) => {"),
+    js.includes("const insertSeqOffset = (grp, atPin = null) => {"),
     "offset insertion lives in the header button + Shift+Enter; editing in place");
   // one entry point: the hover Offset action is gone from source + CSS
   assert(!js.includes("gapHover") && !css.includes(".gapHover"),
@@ -3886,8 +3886,11 @@ await test("B18: a sequence commit keeps sidePins4 derived from sides (the drag-
     "commitSeqDrag refreshes the derived assignment before rebuilding");
   const add = pinsSrc.slice(pinsSrc.indexOf("function addPinToSide"),
     pinsSrc.indexOf("function removePin"));
-  assert(add.includes("syncSidePins4();"),
-    "addPinToSide's governed branch refreshes the derived assignment");
+  assert(add.includes("commitGroupSequence(grp39, els);") &&
+         pinsSrc.includes("const commitGroupSequence = (grp, bandEls, opts = {}) => {") &&
+         pinsSrc.slice(pinsSrc.indexOf("const commitGroupSequence"),
+           pinsSrc.indexOf("const insertSeqOffset")).includes("syncSidePins4();"),
+    "B39: addPinToSide's governed branch commits through the one path, which refreshes the derived assignment");
   const mat = pinsSrc.slice(pinsSrc.indexOf("function materialiseSides"),
     pinsSrc.indexOf("// Gap values live"));
   assert(mat.includes("syncSidePins4();"),
@@ -4062,12 +4065,134 @@ await test("editor: B9/B10 header buttons + solver compensation", () => {
   // the trailing compensator), header/Shift+Enter offset
   // insert, offset value edits (non-last), offset removal,
   // pin removal.
-  assert(pins.includes("seq.splice(seq.length - 1, 0, n);") &&
-         pins.includes("compensateSide(m.side);"),
-    "addPinToSide inserts before the compensator and compensates");
-  assert(pins.includes("const insertSeqOffset = (side, atPin = null) => {") &&
-         pins.includes("seq.splice(idx, 0, { offset: pitch });"),
-    "one insertion path serves the header button and Shift+Enter");
-  assert(pins.includes("if (idx < seq.length - 1) { compensateSide(side); syncSidePins4(); }"),
-    "editing a non-last offset is absorbed by the compensator");
+  assert(pins.includes("els.splice(els.length - 1, 0, n);") &&
+         pins.includes("commitGroupSequence(grp39, els);"),
+    "B39: addPinToSide inserts before the band-trailing compensator and commits (which compensates)");
+  assert(pins.includes("const insertSeqOffset = (grp, atPin = null) => {") &&
+         pins.includes("els.splice(bp, 0, { offset: pitch });"),
+    "B39: one band-order insertion path serves the header button and Shift+Enter");
+  assert(pins.includes("if (grp.homeRev) compensateLeading(side);") &&
+         pins.includes("else compensateSide(side);") &&
+         pins.includes("{ skipCompensate: item.bandPos === item.bandLen - 1 }"),
+    "B39: editing a non-band-trailing offset is absorbed at the band's trailing end (compensateSide / compensateLeading mirror); editing the band-trailing element itself stands");
+});
+
+await test("B39: solver band items — the one construction's mapping matrix", () => {
+  // The solver emits offset elements as band items (band.
+  // solvedItems), each carrying its home (stored) side +
+  // stored sequence index. For every GOVERNED band, at every
+  // orientation step: the items are exactly the stored
+  // sequence's elements (item count == sequence length), their
+  // stored indices run monotonically (ascending in band order
+  // for an unreversed band, descending for a reversed one),
+  // pin items match the band's pin order, and offset items
+  // point at the stored offset element with the same value.
+  const fixtures = ["MC68HC11A8", "74HC02", "74HC08", "CP2102",
+                    "ESP32-WROOM-32", "74HC00"];
+  let governedBands = 0, reversedSeen = false;
+  for (const name of fixtures) {
+    const base = byPart(name);
+    assert(base, name + ": fixture exists in the catalogue");
+    const st0 = canonicalizeState(structuredClone(base));
+    const pkg = pkgOf(st0);
+    const defs = pkg?.sidesABCD;
+    assert(defs, name + ": fixture carries definition sequences");
+    const steps = pkg.sides === 4 ? [0, 1, 2, 3, 4, 5, 6, 7] : [0, 1, 2, 3];
+    for (const step of steps) {
+      const st = { ...structuredClone(st0), orient: step };
+      const bands = editorBands(st) ||
+        (() => { const lr = editorSides(st);
+                 return { left: lr.left, right: lr.right, top: [], bottom: [] }; })();
+      for (const key of SIDE_KEYS) {
+        const band = bands[key];
+        if (!band || !band.solvedItems) continue;
+        const pinNs = band.solvedItems.filter(i => i.kind === "pin").map(i => i.n);
+        assert.deepEqual(pinNs, band.map(p => p.n),
+          `${name} step ${step} ${key}: pin items are the band's pins in band order`);
+        for (const it of band.solvedItems) {
+          if (it.kind !== "offset") continue;
+          const el = defs[it.side]?.[it.idx];
+          assert(el && typeof el === "object" && "offset" in el &&
+            Math.abs(el.offset - it.mm) < 1e-9,
+            `${name} step ${step} ${key}: offset item (${it.side},${it.idx}) points at its stored element`);
+        }
+        if (!band.seqGoverned) continue;
+        governedBands++;
+        const seq = defs[band.homeSide];
+        assert(seq, `${name} step ${step} ${key}: governed band has a home sequence`);
+        assert.equal(band.solvedItems.length, seq.length,
+          `${name} step ${step} ${key}: governed band items are the whole sequence, verbatim`);
+        const idxs = band.solvedItems.map(i => i.idx);
+        const want = band.homeRev ? [...idxs].sort((a, b) => b - a)
+                                  : [...idxs].sort((a, b) => a - b);
+        assert.deepEqual(idxs, want,
+          `${name} step ${step} ${key}: stored indices run monotonically in band order (rev=${band.homeRev})`);
+        if (band.homeRev) reversedSeen = true;
+      }
+    }
+  }
+  assert(governedBands >= 20, `governed bands exercised (${governedBands})`);
+  assert(reversedSeen, "at least one reversed governed band exercised (the PLCC-52 class)");
+});
+
+await test("B39: a band-frame leading edit advances exactly that band by one pitch", () => {
+  // Simulate the editor's band-frame write at the solver
+  // level: take a turned governed band whose FIRST item is an
+  // offset, add one pitch to THAT element (addressed by its
+  // item's home side + stored index), subtract one pitch from
+  // the band's LAST item (compensation at the band's trailing
+  // end), re-solve through chartBands with the modified
+  // definition, and require: every pin centre of that band
+  // moves by exactly one pitch (band-frame magnitude), and no
+  // other band's centre moves at all.
+  const cases = [["MC68HC11A8", null], ["74HC02", 2], ["74HC08", 2],
+                 ["CP2102", null]];
+  let edits = 0;
+  for (const [name, onlyStep] of cases) {
+    const st0 = canonicalizeState(structuredClone(byPart(name)));
+    const pkg = pkgOf(st0);
+    const numbered = activePins(st0).filter(p => p.n !== 0);
+    const steps = pkg.sides === 4 ? [0, 1, 2, 3, 4, 5, 6, 7] : [0, 1, 2, 3];
+    for (const step of steps) {
+      if (onlyStep != null && step !== onlyStep) continue;
+      const st = { ...structuredClone(st0), orient: step };
+      const bands = chartBands(pkg, numbered, st);
+      if (!bands) continue;
+      const centresOf = bs => Object.fromEntries(SIDE_KEYS.map(k =>
+        [k, Object.fromEntries((bs[k]?.solvedEntries || []).map(e => [e.n, e.centre]))]));
+      const before = centresOf(bands);
+      for (const key of SIDE_KEYS) {
+        const band = bands[key];
+        if (!band?.seqGoverned || !band.solvedItems?.length) continue;
+        const first = band.solvedItems[0];
+        const last = band.solvedItems[band.solvedItems.length - 1];
+        if (first.kind !== "offset" || last.kind !== "offset" ||
+            first.side !== last.side || first.idx === last.idx) continue;
+        const pitch = parseFloat(pkg.pitch) || 2.54;
+        const defs2 = structuredClone(pkg.sidesABCD);
+        defs2[first.side][first.idx] =
+          { ...defs2[first.side][first.idx],
+            offset: defs2[first.side][first.idx].offset + pitch };
+        defs2[last.side][last.idx] =
+          { ...defs2[last.side][last.idx],
+            offset: defs2[last.side][last.idx].offset - pitch };
+        const b2 = chartBands({ ...pkg, sidesABCD: defs2 }, numbered, st);
+        if (!b2) continue;
+        const after = centresOf(b2);
+        const unitK = band.unitK;
+        for (const k2 of SIDE_KEYS) {
+          for (const [n, c] of Object.entries(before[k2])) {
+            const d = Math.abs((after[k2]?.[n] ?? c) - c);
+            if (k2 === key)
+              assert(Math.abs(d - pitch * unitK) < 0.51,
+                `${name} step ${step} ${key}: pin ${n} advances exactly one pitch (${d} vs ${pitch * unitK})`);
+            else
+              assert(d < 0.01, `${name} step ${step}: other band ${k2} pin ${n} does not move (${d})`);
+          }
+        }
+        edits++;
+      }
+    }
+  }
+  assert(edits >= 4, `band-frame leading edits exercised (${edits})`);
 });

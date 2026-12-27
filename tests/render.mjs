@@ -936,9 +936,10 @@ await test("Micro-B end gap: the 2.23 mm end space reads at the side's end at ev
   // is the seqMatchFor matcher over the definition sequences
   // (P5) — the P7 deletion of the legacy gap-card listing makes
   // the no-placement-rule property structural.
-  assert(pinsSrc.includes("seqMatchFor") &&
+  assert(pinsSrc.includes("band.solvedItems") &&
+    pinsSrc.includes("groupItems") &&
     !pinsSrc.includes("headAtTail") && !pinsSrc.includes("headPinOf"),
-    "editor lists the solved sequence verbatim (no head-pin placement rule)");
+    "B39: editor lists the solver's band items verbatim through the one construction (no head-pin placement rule, no second mapping)");
 });
 
 await test("SOT-23 interior gap: the gap between pins 1 and 2 stays between them at every orientation (Mingjie's definitive case #2, 2026-12-25)", async () => {

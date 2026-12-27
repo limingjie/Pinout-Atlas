@@ -1287,16 +1287,21 @@ function solveSequenceSide(pkg, side, seq, band, state, ctx) {
   const byN = new Map();
   for (const p of band || []) if (p) byN.set(p.n, p);
   const entries = [];
+  const items = [];
+  const homeSide = SEQ_OF_SIDE[side];
   let travel = 0, adv = 0, pending = 0, prevPin = false, epEntry = null;
-  for (const el of seq) {
+  seq.forEach((el, idx) => {
     if (el && typeof el === "object" && "offset" in el) {
+      const start = travel + adv;
       travel += el.offset * unitK;
       pending += el.offset * unitK;
+      items.push({ kind: "offset", side: homeSide, idx, mm: el.offset,
+        start, end: travel + adv, centreFromEdge: start + el.offset * unitK / 2 });
       prevPin = false;
-      continue;
+      return;
     }
     const n = typeof el === "number" ? el : el?.pin;
-    if (n == null) continue;
+    if (n == null) return;
     if (prevPin) { travel += pitch; pending += pitch; }
     if (n === 0) {
       const pin = byN.get(0) || epPinOf(pkg, state) || { n: 0, rows: [] };
@@ -1316,8 +1321,10 @@ function solveSequenceSide(pkg, side, seq, band, state, ctx) {
         entry: { pin, n: 0, gap: { rows: 0, mm: 0 }, offsetUnits: pending,
           height: h0, centreFromEdge: travel + adv,
           start: travel + adv - h0 / 2, end: travel + adv + h0 / 2 } };
+      items.push({ kind: "pin", side: homeSide, idx, n: 0,
+        entry: epEntry.entry, centreFromEdge: epEntry.entry.centreFromEdge });
       pending = 0; prevPin = true;
-      continue;
+      return;
     }
     const pin = byN.get(n) || { n, rows: [[]] };
     // The sequence position IS the pin's position (P7: the
@@ -1332,13 +1339,16 @@ function solveSequenceSide(pkg, side, seq, band, state, ctx) {
       (pin.rows?.length || 1);
     const h = pitch + (rows - 1) * lineH;
     const centreFromEdge = travel + adv + (h - pitch) / 2;
-    entries.push({ pin, n, gap: total,
+    const entry = { pin, n, gap: total,
       offsetUnits: pending,
       height: h, centreFromEdge, sequence: true,
-      start: centreFromEdge - h / 2, end: centreFromEdge + h / 2 });
+      start: centreFromEdge - h / 2, end: centreFromEdge + h / 2 };
+    entries.push(entry);
+    items.push({ kind: "pin", side: homeSide, idx, n, entry,
+      centreFromEdge });
     adv += h - pitch;
     pending = 0; prevPin = true;
-  }
+  });
   // The side's trailing term is the BLOCK SPACE after the last
   // pin: the pending offset is a centre distance (§1.4), so the
   // space past the last pin's block is the offset minus the
@@ -1354,7 +1364,7 @@ function solveSequenceSide(pkg, side, seq, band, state, ctx) {
   // the sequence's own trailing offset is GEOMETRY (accounted
   // in the entries and filledLen), never a gap, and turns read
   // the head entry's space datum from the mirrored geometry.
-  return { entries, epEntry,
+  return { entries, epEntry, items,
            filledLen: (lastE ? lastE.end : 0) + tailSpace,
            adv, trail: null, trailUnits: 0,
            sequence: true };
@@ -1381,6 +1391,8 @@ function solveBandSide(pkg, side, band, state, ctx) {
     if (pin && !pin.__ep) adv += h - pitch;
   }
   return { entries, epEntry: null, filledLen: cursor,
+           items: entries.map(e => ({ kind: "pin", side: SEQ_OF_SIDE[side],
+             idx: null, n: e.n, entry: e, centreFromEdge: e.centreFromEdge })),
            adv, trail: null, trailUnits: 0, sequence: false };
 }
 export function solveSideSequences(pkg, bands, state) {
@@ -1429,7 +1441,12 @@ export function solveSideSequences(pkg, bands, state) {
     const epEntry = r.epEntry ? { index: r.epEntry.index,
       entry: { ...r.epEntry.entry,
         centre: r.epEntry.entry.centreFromEdge - bodyAxis / 2 } } : null;
-    solved[side] = { side, entries, epEntry,
+    const items = (r.items || []).map(it => it.kind === "pin"
+      ? { ...it, entry: { ...it.entry,
+          centre: it.entry.centreFromEdge - bodyAxis / 2 },
+          centre: it.centreFromEdge - bodyAxis / 2 }
+      : { ...it, centre: it.centreFromEdge - bodyAxis / 2 });
+    solved[side] = { side, entries, epEntry, items,
       extent: r.filledLen, filledLen: r.filledLen, adv: r.adv,
       bodyAxis, trail: r.trail, trailUnits: r.trailUnits,
       axis: dims ? (isLR(side) ? dims[1] : dims[0]) * unitK : null,
@@ -1449,6 +1466,15 @@ export function attachSolvedBands(pkg, bands, state) {
     const band = bands[side];
     if (!band) continue;
     band.solvedEntries = solved[side].entries;
+    // Pin 0's item rides only when the band itself carries
+    // pin 0 (seatChartEP may seat it afterwards and splices
+    // its item in there); an unseated pin 0 is no band item.
+    band.solvedItems = band.some(p => p && p.n === 0)
+      ? solved[side].items
+      : solved[side].items.filter(it => it.n !== 0);
+    band.homeSide = SEQ_OF_SIDE[side];
+    band.homeRev = false;
+    band.seqGoverned = !!solved[side].sequence;
     band.unitK = solved.unitK;
     band.pitch = solved.pitch;
     if (band.length) {
@@ -1506,8 +1532,10 @@ export function turnSolvedBands(pkg, solved, k, state, opts = {}) {
     let trail = seq.sequence ? null : seq.trail;
     let trailUnits = seq.sequence ? 0 : seq.trailUnits;
     let trailSeq = false;
+    let revFrame = null;
     if (rev) {
       const frame = dims ? seq.axis : seq.bodyAxis;
+      revFrame = frame;
       total = dims ? frame : seq.bodyAxis;
       const srcE = entries;
       entries = [...srcE].reverse().map((e, j) => {
@@ -1556,6 +1584,27 @@ export function turnSolvedBands(pkg, solved, k, state, opts = {}) {
       band = [...band.slice(0, idx), epE.pin, ...band.slice(idx)];
     }
     band.solvedEntries = entries;
+    // B39: the band's ITEM list — offset elements as band items
+    // alongside the pins, in band order, each carrying its home
+    // (stored) side + stored sequence index from the solver.
+    // The Pins editor's one construction consumes this list
+    // verbatim; no second mapping re-derives it.
+    {
+      const entryByN = new Map(entries.map(e => [e.n, e]));
+      let its = (seq.items || []).filter(it =>
+        it.kind === "offset" || entryByN.has(it.n));
+      if (rev) its = [...its].reverse();
+      band.solvedItems = its.map(it => {
+        if (it.kind === "pin")
+          return { ...it, entry: entryByN.get(it.n), rev };
+        return rev ? { ...it, start: revFrame - it.end,
+          end: revFrame - it.start, centre: -it.centre, rev }
+          : { ...it, rev };
+      });
+      band.homeSide = SEQ_OF_SIDE[src];
+      band.homeRev = rev;
+      band.seqGoverned = !!seq.sequence;
+    }
     band.unitK = solved.unitK;
     band.pitch = solved.pitch;
     if (band.length) {
@@ -2328,6 +2377,17 @@ export function reverseBandSegment(pkg, band, trailIn, unitK) {
       const start = frame - e.end, end = frame - e.start;
       return { ...e, start, end, centre: start + (end - start) / 2 };
     });
+    if (band.solvedItems) {
+      const eByN = new Map(list.solvedEntries.map(e => [e.n, e]));
+      // Mirror each item within the segment frame; offset
+      // centres recompute from their mirrored start/end.
+      list.solvedItems = [...band.solvedItems].reverse().map(it =>
+        it.kind === "pin" ? { ...it, entry: eByN.get(it.n), rev: !it.rev }
+          : { ...it, start: frame - it.end, end: frame - it.start,
+              centre: (frame - it.end) + ((frame - it.start) - (frame - it.end)) / 2,
+              rev: !it.rev });
+      list.homeRev = !band.homeRev;
+    }
     list.total = frame;
     list.unitK = band.unitK;
     list.pitch = band.pitch;
@@ -2346,6 +2406,14 @@ function concatSolvedBands(a, b) {
     list.solvedEntries = [...ea, ...eb.map(e => ({ ...e,
       start: e.start + off, end: e.end + off,
       centre: e.centre !== undefined ? e.centre + off : e.centre }))];
+    if (a.solvedItems && b.solvedItems) {
+      const eByN = new Map(list.solvedEntries.map(e => [e.n, e]));
+      list.solvedItems = [...a.solvedItems,
+        ...b.solvedItems.map(it => it.kind === "pin"
+          ? { ...it, entry: eByN.get(it.n) }
+          : { ...it, start: it.start + off, end: it.end + off,
+              centre: it.centre !== undefined ? it.centre + off : it.centre })];
+    }
     list.total = off + (b.total !== undefined ? b.total
       : eb.length ? eb[eb.length - 1].end : 0);
     list.unitK = a.unitK || b.unitK;
@@ -2420,6 +2488,15 @@ function seatChartEP(pkg, bands, state, physical) {
         entries.splice(at, 0, { ...epE.entry,
           start: pos - h / 2, end: pos + h / 2,
           centre: pos - (band.total || 0) / 2 });
+        if (band.solvedItems) {
+          const seq0 = definitionSequence(pkg, s);
+          const sidx = seq0 ? seq0.findIndex(el =>
+            el === 0 || (el && typeof el === "object" && el.pin === 0)) : -1;
+          if (sidx >= 0)
+            band.solvedItems.splice(Math.min(sidx, band.solvedItems.length), 0,
+              { kind: "pin", side: { left: "A", bottom: "B", right: "C", top: "D" }[s],
+                idx: sidx, n: 0, entry: entries[at], rev: false });
+        }
       }
     }
   }
