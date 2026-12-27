@@ -50,7 +50,7 @@
       [
         [
           "f",
-          "OFFSET N1",
+          "OFFSET N_{1}",
           "Default"
         ]
       ]
@@ -95,7 +95,7 @@
       [
         [
           "f",
-          "OFFSET N2",
+          "OFFSET N_{2}",
           "Default"
         ]
       ]

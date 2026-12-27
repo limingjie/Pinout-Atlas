@@ -287,6 +287,48 @@ await test("library states identical to the pre-rollout states (format rollout f
   // pins 8–11, badge 5V -> 5V_{T}) were already applied in
   // B41, so those two entries are unchanged; every other
   // entry is untouched.
+  // Regenerated again, deliberately, for B42 migration batch
+  // M7 (subscript polish pass, Mingjie 2026-12-27): only the
+  // 160 M7 entries (
+  // 6502, 6809, 74HC00, 74HC02, 74HC04, 74HC08, 74HC125,
+  // 74HC138, 74HC14, 74HC154, 74HC157, 74HC161, 74HC164,
+  // 74HC165, 74HC245, 74HC27, 74HC273, 74HC283, 74HC32,
+  // 74HC373, 74HC374, 74HC393, 74HC595, 74HC74, 74HC85,
+  // 74HC86, 8080, 8085, 8086, 8088, ADS1115, AMS1117, Arduino
+  // Nano, AT24C256, AT89S52, ATmega328P (DIP-28N), ATmega328P
+  // (QFN-28-4x4-045), ATmega32A, ATmega32U4, ATmega8A,
+  // ATtiny85, Blue Pill, CD4001, CD40106, CD4011, CD4013,
+  // CD4015, CD4017, CD4021, CD4027, CD4029, CD4040, CD4046,
+  // CD4049, CD4051, CD4052, CD4053, CD4060, CD4066, CD4069,
+  // CD4070, CD4071, CD4081, CD4093, CD4094, CD4511,
+  // CH32H415REU6, CH32H416RDU6, CH32H417MEU6, CH32H417QEU6,
+  // CH32H417WEU6, CH32L103C8T6, CH32L103G8R6, CH32L103K8U6,
+  // CH32V002D4U6, CH32V002F4P6, CH32V003F4P6, CH32V003J4M6,
+  // CH32V004F6P1, CH32V005D6U6, CH32V005F6P6, CH32V006E8R6,
+  // CH32V006F8P6, CH32V006K8U6, CH32V007E8R6, CH32V007K8U6,
+  // CH32V103C8T6, CH32V203C8T6, CH32V203G8R6, CH32V203K8U7,
+  // CH32V208GBU6, CH32V208WBU6, CH32V307RCT6, CH32V307WCU6,
+  // CH32X033F8P6, CH32X035C8T6, CH32X035D8U6, CH32X035G8R6,
+  // CH340C, CH340G, CH552/4E, CH552/4G, CH552/4T, CH573X,
+  // CH591F, CH592F, CH641D, CP2102, CY8C29466, DS3231,
+  // EFM8BB10F2G, ESP-01, HD44780, L293D, LM339, LM393,
+  // LPC1114FN28, MAX232, MAX485, MC68000, MC68HC11A8,
+  // MC68HC805B6, MCP4725, NE555, NE556, NodeMCU V2, nRF52832,
+  // P8048AH, P8X32A, PCF8574, PIC12C508A, PIC16C84,
+  // PIC16F628A, PIC16F84A, PIC18F4550, PIC24FJ64GA002,
+  // R5F100GGAFB, Raspberry Pi Pico, RP2040, RP2350, SparkFun
+  // Pro Micro, STM32F100C4T6B, STM32F103C8T6, STM8S103F3,
+  // Teensy 4.0, TMS1000, USB Micro-B Receptacle (USB 2.0), USB
+  // Micro-B Receptacle (USB 3.0), USB Mini-B Receptacle (USB
+  // 2.0), USB Type-A Receptacle (USB 2.0), USB Type-A
+  // Receptacle (USB 3.0), USB Type-B Receptacle (USB 2.0), USB
+  // Type-B Receptacle (USB 3.0), USB Type-C Receptacle (Full-
+  // Featured), W25Q32, Z80, Z86E08, INA219, LM741, MAX7219
+  // ) were re-hashed from their migrated states — 578 pin
+  // labels gained _{...} subscripts per the B42 pin list
+  // (M7a power rails 323, M7b logic/analog subscripts 255;
+  // no overline is introduced by this batch and no MCU port
+  // label is in scope); every other entry is untouched.
   const hashes = JSON.parse(fs.readFileSync(
     new URL("./fixtures/pre-rollout-state-hashes.json", import.meta.url), "utf8"));
   const stable = v => JSON.stringify(v, (k, val) =>
