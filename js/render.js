@@ -1,8 +1,8 @@
 // SVG renderer simulating the WCH-MCU-Pinouts PNG design language:
 // category columns, overflow wrap lines, shared-pad sub-rows with the lead
 // anchored on one sub-row, rich-text chips, badges, dimension inset, legend.
-import { pkgById, DEFAULT_SETS, fallbackSet, activePins, pin0DefOf, pin0DefinedFor, pinHasContent } from "./data.js";
-import { chartSides, chartBands, twoBandSides, physicalBands, solveSideSequences, rotateSides, turnBands, rotateSideKeys, orientOf, bodyDimsOf, pitchMmOf, lineHeightPt, unitKFor, ratioCapable, solveBlockMetrics, solvePinLines, solveBadgeReserve, solveBadgeAnchors, solveNumberSlot, solveNumberFs, fitBlockFont, fitCommentFont, pin1DotDiaMm, dipNotchRMm, PIN1_DOT_INSET, DIM_FS, DIM_PAD, DIM_ARROW, DIM_TEXT, dimTextW, DIM_INK_H, DIM_LABEL_GAP, footprintBox, solvePadMap, padPointIn, solveTabElement, tabReachOf, solveTabPlate, solveChartFrame, solveFooter, solveInkExtent, solveBandLayout, solveTextMetrics, solveSilkMetrics, solveSilkPlacement, solveBrandReserve, solveBrandPlacement, solveBodyBase, solveDiamondHalfH, diaCornersAt, diaPolyAt, solveTabBodyRect, solveBodyResize, footprintScaleOf, footprintLeadGrid, footprintTabSides, footprintTabSplit, pkgIsDip, sideLabelSlide, solveBottomRow, footprintHeaderCells, footprintHeaderDimsOf, footprintDipShoulder, footprintTabHole, footprintLeadRects, footprintPads, footprintBodyOf, footprintPin1Dot, footprintMarking, footprintDimsOf } from "./model.js";
+import { pkgById, DEFAULT_SETS, fallbackSet, activePins, pin0DefOf, pin0DefinedFor, pinHasContent, epPinOf } from "./data.js";
+import { chartSides, chartBands, twoBandSides, physicalBands, solveSideSequences, rotateSides, turnBands, rotateSideKeys, orientOf, bodyDimsOf, pitchMmOf, lineHeightPt, unitKFor, ratioCapable, solveBlockMetrics, solvePinLines, solveBadgeReserve, solveBadgeAnchors, solveNumberSlot, solveNumberFs, fitBlockFont, fitCommentFont, pin1DotDiaMm, dipNotchRMm, PIN1_DOT_INSET, DIM_FS, DIM_PAD, DIM_ARROW, DIM_TEXT, dimTextW, DIM_INK_H, DIM_LABEL_GAP, footprintBox, solvePadMap, padPointIn, solveTabElement, tabReachOf, solveTabPlate, solveChartFrame, solveFooter, solveInkExtent, solveBandLayout, solveTextMetrics, solveSilkMetrics, solveSilkPlacement, solveBrandReserve, solveBrandPlacement, solveBodyBase, solveDiamondHalfH, diaCornersAt, diaPolyAt, solveTabBodyRect, solveBodyResize, footprintScaleOf, footprintLeadGrid, footprintTabSides, footprintTabSplit, pkgIsDip, sideLabelSlide, solveBottomRow, footprintHeaderCells, footprintHeaderDimsOf, footprintDipShoulder, footprintTabHole, footprintLeadRects, footprintPads, footprintBodyOf, footprintPin1Dot, footprintMarking, footprintDimsOf, SIDE_KEYS } from "./model.js";
 
 import { DEFAULT_SPACING, svgViewBoxSize } from "./format.js";
 import { themeByIndex, themeSetColor, mix } from "./themes.js";
@@ -912,14 +912,16 @@ export function renderSVG(state, opts = {}) {
       (pin0DefinedFor(pkg, state) ||
        (ownPin0 && pinHasContent(ownPin0))))
     ? (ownPin0 || { n: 0, rows: [[]] }) : null;
-  // Bottom-band rule (Mingjie 2026-12-24; P3d form): when the
-  // turn lands side A on the chart's bottom band, chartBands has
-  // already seated Pin 0 in it at its sequence position, and the
-  // band draws it like every other bottom pin — the fallback
-  // group below is suppressed. The fallback (centre row /
-  // centred band) runs only when no band carries Pin 0.
+  // Band rule (Mingjie 2026-12-24; P3d form; B28, 2026-12-26):
+  // when a placed Pin 0's side lands on a chart band, the
+  // seating (chartBands / turnSolvedBands / seatChartEP, or
+  // the classic-path seating below) has already put Pin 0 in
+  // that band at its sequence position, and the band draws it
+  // like every other pin — the fallback group below is
+  // suppressed. The fallback (centre row / centred band) runs
+  // only when no band carries Pin 0.
   const epInBand = !!(bands4 && showGndPad &&
-    bands4.bottom.some(p => p && p.n === 0));
+    SIDE_KEYS.some(k => (bands4[k] || []).some(p => p && p.n === 0)));
   // THE CENTRED FALLBACK, narrowed (EP consistency build,
   // 2026-12-26 — the unified EP model): for CATALOGUE parts it
   // can never fire. No catalogue sequence places pin 0 (the 23
@@ -927,21 +929,20 @@ export function renderSVG(state, opts = {}) {
   // defined pin 0 is the callout above, and stray imported data
   // takes the callout too — B20's bottom-centre drawing for
   // two-side catalogue parts is retired. What survives is the
-  // Custom placed path only: a Custom part's pin 0 placed in a
-  // side whose turn does not land it on the chart bottom (the
-  // solver seats only the bottom landing; chartBands: "Unseated,
-  // it draws by the renderer's centred fallback") still draws
-  // here — deleting this outright would make a placed Custom
-  // pin 0 vanish at those poses, against the model's Custom
-  // clause (placed = normal pin). Its full retirement waits on
-  // seating the epEntry into the L/R/T bands (F5's painter
-  // clause), a separate prototyped change.
-  const gndBottom = showGndPad && !epInBand && !epCalloutPin &&
+  // Custom placed path only, and since B28 (2026-12-26) the
+  // seating lands a placed pin 0 in whichever band its side
+  // reaches (all four chartBands landings + the classic-path
+  // seating below), so this fallback is now only the safety
+  // net for a placed pin 0 no seating reached (a fanout band
+  // the sequence no longer governs, a diamond pose) — it
+  // still draws here rather than vanish, against the model's
+  // Custom clause (placed = normal pin).
+  let gndBottom = showGndPad && !epInBand && !epCalloutPin &&
     state.pkg === "Custom" && !!pin0DefOf(pkg) ? gndPin : null;
   // Image Replace mode no longer reorders pins: sides and order come
   // from the package alone; the photo is aligned to the rows with
   // gaps + Scale/Offset only (no anchors, no leader lines).
-  const rows = Math.max(left.length, right.length);
+  let rows = Math.max(left.length, right.length);
   const linesOf = p => pinLines(p, view);
   // ---- single geometry source ----
   // Spacing semantics (Layout fields = visual gaps between named edges):
@@ -1031,6 +1032,37 @@ export function renderSVG(state, opts = {}) {
   const solvedPhys = solveSideSequences(pkg,
     physicalBands(pkg, numbered), state);
   const classicSolved = !bands4 ? solvedPhys : null;
+  // B28 (2026-12-26): the classic two-band path seats a PLACED
+  // pin 0 itself. chartBands is bypassed on this path, so the
+  // seatings in model.js never run — without this, a Custom
+  // part's pin 0 placed in its left or right side still drew
+  // by the centred fallback at the bottom while its side's
+  // band started at pin 1 (Mingjie's 74HC161 report: EP moved
+  // to the left side, still showing in the bottom). The splice
+  // is admitted only when the classic band IS the physical
+  // side's band — the same pin-identity precondition
+  // solvedEntriesFor verifies below — so header columns,
+  // sidePins splits and the diamond fans (which rebuild these
+  // arrays further down) are untouched; any state this does
+  // not reach keeps the fallback.
+  if (classicSolved && !quadDiamond && epPinOf(pkg, state)) {
+    let seated = false;
+    for (const [arr, key] of [[left, "left"], [right, "right"]]) {
+      const rec = classicSolved[key];
+      const epE = rec?.epEntry;
+      if (!epE) continue;
+      if (rec.entries.length !== arr.length ||
+          !rec.entries.every((e, i) => e.pin === arr[i])) continue;
+      const at = Math.min(epE.index, arr.length);
+      arr.splice(at, 0, epE.entry.pin);
+      rec.entries.splice(at, 0, epE.entry);
+      seated = true;
+    }
+    if (seated) {
+      rows = Math.max(left.length, right.length);
+      gndBottom = null;
+    }
+  }
   const bodyTopAbs = gridTop + 8;
   const solvedEntriesFor = (arr, sideKey) => {
     if (arr.solvedEntries && arr.solvedEntries.length === arr.length &&

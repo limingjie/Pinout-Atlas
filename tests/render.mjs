@@ -3110,7 +3110,10 @@ await test("rollout: EP placement — bottom-band rule: Pin 0 first in a populat
   // sequence, centred in it; it seats into the chart bottom
   // band at its SEQUENCE position when side A lands there,
   // and otherwise draws by the centred fallback row. The
-  // bands.ep overlay element is deleted.
+  // bands.ep overlay element is deleted. (B28, 2026-12-26:
+  // the "otherwise" case now seats into whichever band its
+  // side lands on; the centred fallback row survives only
+  // for a placed pin 0 no seating reaches.)
   // ESP32: the part carries no pkgCustom.sides sequence yet
   // (that data is P6), so nothing seats: the centred fallback
   // row draws, and the bottom band carries no pin 0.
@@ -5123,6 +5126,18 @@ await test("band centring: bands extend only for symmetry, pinout centred when t
   // (pin 0 placed in side A between pins 2 and 3). Every
   // assertion below is unchanged (footY = band top + 118
   // measured exactly; bands on/off identical).
+  // RE-PIN (B28, 2026-12-26 — Mingjie's 74HC161 report): the
+  // fallback path this scenario stood on is retired for a
+  // PLACED pin 0 — B28 seats it into the band its own side
+  // lands on (here the left band), so no centred GND band
+  // exists for the squeeze to measure against and the
+  // footY == bandTop + 118 assertion has no referent. The
+  // scenario state is kept and now pins the new behaviour:
+  // no fallback band, no callout, pin 0 drawn exactly once at
+  // its sequence position (the left band's numbers run
+  // 1,2,0,3,4), and the surviving half of the original
+  // ruling — band visibility is paint-only, so footY is
+  // identical with bands on and off (measured 593.9 both).
   {
     const s = canonicalizeState({ ...structuredClone(byPart("LM358")), keepRatio: false });
     s.pkg = "Custom";
@@ -5140,16 +5155,24 @@ await test("band centring: bands extend only for symmetry, pinout centred when t
     s.showFootprint = true; s.showLegend = true; s.style.showSpec = true;
     s.style = { ...s.style, footW: 900 };
     const svg = renderSVG(canonicalizeState(s));
+    assert(!svg.includes("data-pin0-band"),
+      "B28: a placed pin 0 seats in its side's band — no centred fallback band");
+    assert(!svg.includes("data-ep-callout"),
+      "B28: a placed pin 0 is not the corner callout either");
+    assert.equal((svg.match(/>0<\/text>/g) || []).length, 1,
+      "B28: pin 0 drawn exactly once");
     const footY = +svg.match(/data-foot-y="([\d.-]+)"/)[1];
-    const bandTop = +svg.match(/data-pin0-band-top="([\d.-]+)"/)[1];
-    assert(Math.abs(footY - (bandTop + 118)) <= 0.6,
-      `squeeze assumes the band is still there: footY ${footY} == GND band top ${bandTop} + 118 (dedicated rows)`);
     const sOn = structuredClone(s); sOn.showPinBands = true;
     const svgOn = renderSVG(canonicalizeState(sOn));
     assert.equal(+svgOn.match(/data-foot-y="([\d.-]+)"/)[1], footY,
       "bands on: same footY — layout independent of band visibility");
-    assert.equal(+svgOn.match(/data-pin0-band-top="([\d.-]+)"/)[1], bandTop,
-      "bands on: same GND band top");
+    const nums = [...svgOn.matchAll(/<text x="([\d.]+)" y="([\d.]+)"[^>]*>([^<]*)<\/text>/g)]
+      .map(m => ({ x: +m[1], y: +m[2], t: m[3] }))
+      .filter(t => /^\d+$/.test(t.t));
+    const minX = Math.min(...nums.map(t => t.x));
+    assert.equal(nums.filter(t => t.x === minX).sort((a, b) => a.y - b.y).map(t => t.t).join(","),
+      "1,2,0,3,4",
+      "B28: the left band's numbers run 1,2,0,3,4 — pin 0 at its sequence position");
   }
 });
 

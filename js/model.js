@@ -1201,8 +1201,11 @@ export function solveBandLayout(band, o) {
 // sequence position like any pin — the offsets around it carry
 // its place, it advances no other pin, and its entry is exposed
 // as the side's epEntry, never seated in a band by the solver
-// itself (turnSolvedBands seats it, §1.6, when its side lands
-// on the chart's bottom band).
+// itself (turnSolvedBands seats it, §1.6, into the band its
+// side lands on — B28, 2026-12-26: any of the four bands;
+// P3d seated only the bottom landing and left the rest to
+// the renderer's centred fallback, which is not the unified
+// model's "placed = a normal pin").
 const SEQ_OF_SIDE = { left: "A", bottom: "B", right: "C", top: "D" };
 export function definitionSequence(pkg, side) {
   const seq = pkg?.sidesABCD?.[SEQ_OF_SIDE[side]];
@@ -1264,10 +1267,22 @@ function solveSequenceSide(pkg, side, seq, band, state, ctx) {
     if (prevPin) { travel += pitch; pending += pitch; }
     if (n === 0) {
       const pin = byN.get(0) || epPinOf(pkg, state) || { n: 0, rows: [] };
+      // B28 (2026-12-26): the ep entry is a FULL pin entry —
+      // the same height/span derivation as a numbered pin —
+      // so whichever band seating lands it in draws it as an
+      // ordinary member. Through solveBandLayout (the T/B
+      // bands) the drawn block is identical to the old
+      // height-0 centred branch (pairPitchPt = lineHeightPt
+      // + 16 makes the two derivations equal); through the
+      // classic stack loop (the L/R bands, which have no
+      // centred branch) the entry now spans its row like any
+      // pin instead of collapsing to its centre point.
+      const rows0 = (pin.rows && pin.rows.length) || 1;
+      const h0 = pitch + (rows0 - 1) * lineH;
       epEntry = { index: entries.length,
         entry: { pin, n: 0, gap: { rows: 0, mm: 0 }, offsetUnits: pending,
-          height: 0, centreFromEdge: travel + adv,
-          start: travel + adv, end: travel + adv } };
+          height: h0, centreFromEdge: travel + adv,
+          start: travel + adv - h0 / 2, end: travel + adv + h0 / 2 } };
       pending = 0; prevPin = true;
       continue;
     }
@@ -1434,14 +1449,17 @@ export function turnSolvedBands(pkg, solved, k, state, opts = {}) {
   const dims = solved.dims;
   const srcOf = side => t ? map[side].src : side;
   const revOf = side => t ? map[side].rev : false;
-  // Pin 0 seating (P3d, §1.6): when the turn carries side A
-  // (stored left) onto the chart's BOTTOM band, pin 0's pin
-  // object joins that band at its sequence position — an
-  // ordinary band member at its solved centre. The show/hide
+  // Pin 0 seating (P3d, §1.6; B28, 2026-12-26): a PLACED
+  // pin 0 joins the band its own side lands on — ANY of the
+  // four chart bands — at its sequence position, an ordinary
+  // band member at its solved centre. (P3d seated only the
+  // bottom landing; a pin 0 placed in a side that landed on
+  // the left, right or top band fell to the renderer's
+  // centred fallback and drew at the bottom instead — B28,
+  // Mingjie's 74HC161-on-Custom report.) The show/hide
   // toggle stays display-only (epPinOf is null with it off):
   // unseated, no numbered entry moves.
-  const seatSide = opts.seatEP && epPinOf(pkg, state)
-    ? SIDE_KEYS.find(s => srcOf(s) === "left") : null;
+  const canSeatEP = !!(opts.seatEP && epPinOf(pkg, state));
   const out = {};
   for (const side of SIDE_KEYS) {
     const src = srcOf(side), rev = revOf(side);
@@ -1492,7 +1510,7 @@ export function turnSolvedBands(pkg, solved, k, state, opts = {}) {
         : 0;
       trail = srcE[0]?.gap || { rows: 0, mm: 0 };
     }
-    if (side === seatSide && side === "bottom" && seq.epEntry) {
+    if (canSeatEP && seq.epEntry) {
       const epE = rev ? (() => {
         const frame = total;
         const e = seq.epEntry.entry;
@@ -2275,34 +2293,52 @@ export function twoBandSides(pkg, numbered, state) {
   }
   return chartSides(pkg, numbered);
 }
-// Seat pin 0 into a chart-frame bottom band at k = 0 when a
-// stored four-band assignment landed side A's pins there: pin
-// 0's solved entry comes from the physical solve, seated at its
-// sequence index; its band-frame position is the junction of
-// its solved neighbours (pin 0 consumes no travel — the offsets
-// around it carry its place, so the junction IS its position).
-// No-op when pin 0 is hidden, already placed, or the bottom
-// band is not side A's sequence.
-function seatChartBottomEP(pkg, bands, state, physical) {
-  if (!bands?.bottom?.length || !epPinOf(pkg, state)) return;
-  if (bands.bottom.some(p => p && p.n === 0)) return;
+// Seat a PLACED pin 0 into a chart-frame band at k = 0 when a
+// stored four-band assignment landed its side's pins there:
+// pin 0's solved entry comes from the physical solve, seated
+// at its sequence index; its band-frame position is the
+// junction of its solved neighbours (pin 0 consumes no
+// travel — the offsets around it carry its place, so the
+// junction IS its position), spanned by its own entry height
+// so every band path draws the same block solveBandLayout's
+// old centred branch drew for the bottom band. No-op when
+// pin 0 is hidden or already seated. (P3d seated only the
+// bottom band and only side A; B28, 2026-12-26, tries every
+// chart band for every physical side carrying an epEntry. A
+// side carrying ONLY pin 0 — USB Type-B's SHELL side — has
+// no numbered anchor to match a fanned band against and is
+// deliberately not seated here: its band is its own side,
+// which turnSolvedBands seats at turned poses.)
+function seatChartEP(pkg, bands, state, physical) {
+  if (!bands || !epPinOf(pkg, state)) return;
   const solved = solveSideSequences(pkg, physical, state);
-  const epE = solved?.left?.epEntry;
-  if (!epE) return;
-  const seqPins = solved.left.entries.map(e => e.n);
-  const bandPins = bands.bottom.filter(Boolean).map(p => p.n);
-  if (bandPins.length !== seqPins.length ||
-      bandPins.some((n, i) => n !== seqPins[i])) return;
-  const entries = bands.bottom.solvedEntries;
-  let at = bands.bottom.length;
-  if (entries && epE.index != null) at = Math.min(epE.index, at);
-  bands.bottom.splice(at, 0, epE.entry.pin);
-  if (entries) {
-    const prev = entries[at - 1], next = entries[at];
-    const pos = prev && next ? (prev.end + next.start) / 2
-      : prev ? prev.end : next ? next.start : 0;
-    entries.splice(at, 0, { ...epE.entry, start: pos, end: pos,
-      centre: pos - (bands.bottom.total || 0) / 2 });
+  if (!solved) return;
+  for (const s of SIDE_KEYS) {
+    const epE = solved[s]?.epEntry;
+    if (!epE) continue;
+    const seqPins = solved[s].entries.map(e => e.n);
+    if (!seqPins.length) continue;
+    for (const c of SIDE_KEYS) {
+      const band = bands[c];
+      if (!band?.length) continue;
+      if (band.some(p => p && p.n === 0)) continue;
+      const bandPins = band.filter(Boolean).map(p => p.n);
+      if (bandPins.length !== seqPins.length ||
+          bandPins.some((n, i) => n !== seqPins[i])) continue;
+      const entries = band.solvedEntries;
+      let at = band.length;
+      if (entries && epE.index != null) at = Math.min(epE.index, at);
+      band.splice(at, 0, epE.entry.pin);
+      if (entries) {
+        const prev = entries[at - 1], next = entries[at];
+        const pos = prev && next ? (prev.end + next.start) / 2
+          : prev ? prev.end : next ? next.start : 0;
+        const h = epE.entry.height || 0;
+        entries.splice(at, 0, { ...epE.entry,
+          start: pos - h / 2, end: pos + h / 2,
+          centre: pos - (band.total || 0) / 2 });
+      }
+    }
   }
 }
 // Effective chart bands for a state: the bands are the fanout
@@ -2338,10 +2374,11 @@ export function chartBands(pkg, numbered, state) {
   if (o.k) physical = turnBands(pkg, physical, o.k, state);
   // Pin 0 is an ordinary element of side A's sequence (Q5
   // amendment): the solver solves it in place and exposes it as
-  // side A's epEntry; finishTurn seats it into the chart bottom
-  // band when the turn lands side A there and the display
-  // toggle shows it. Unseated, it draws by the renderer's
-  // centred fallback — its solved centre IS the body centre.
+  // its side's epEntry; finishTurn seats it into the band its
+  // side lands on — any chart band (B28, 2026-12-26; P3d
+  // seated only the bottom landing) — when the display toggle
+  // shows it. Unseated (a fanout the sequence no longer
+  // governs), it draws by the renderer's centred fallback.
   // The toggle stays display-only: with it off, no band carries
   // pin 0 and no numbered pin moves.
   const finishTurn = bands => {
@@ -2349,7 +2386,7 @@ export function chartBands(pkg, numbered, state) {
     if (o.k) return turnBands(pkg, bands, o.k, state,
                               { seatEP: true });
     const solved = attachSolvedBands(pkg, bands, state);
-    seatChartBottomEP(pkg, solved, state, physicalPart);
+    seatChartEP(pkg, solved, state, physicalPart);
     return solved;
   };
   // 1-row header: exactly one side, living in the part frame —
