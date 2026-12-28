@@ -2018,6 +2018,7 @@ export function renderSVG(state, opts = {}) {
   const titleWF = titleSolvedW;
   const { brandHalf, brandHalfFlush } = solveBrandReserve({
     align: THEME.title.align, titleWF, pkgW, sideMargin,
+    brandTargetFs: titleFs, brandGap: 50,
     oneSide: (left.length === 0) !== (right.length === 0) &&
         THEME.id !== "notebook"
       ? { emptyLeft: left.length === 0 } : null });
@@ -2107,7 +2108,7 @@ export function renderSVG(state, opts = {}) {
   // applies each shift to its live anchors at the historic
   // sites, in the historic order.
   const _frame = solveChartFrame({ W, pkgX, bandEndL, badge0, fn0,
-    sideMargin, themeId: THEME.id, titleFs, subtitleFs,
+    sideMargin, themeId: THEME.id, titleAlign: THEME.title.align, titleFs, subtitleFs,
     partLen: String(state.part).length, subtitleLen: subtitle.length,
     specCount: specLines.length, specTotalW, showFoot,
     styleFootW: state.style?.footW, pitch: PITCH(), maxExtent,
@@ -2121,17 +2122,19 @@ export function renderSVG(state, opts = {}) {
     legendOrSpec: state.showLegend !== false || specLines.length > 0,
     epCalloutRelL,
     titleHalfW: Math.max(titleWF, subtitleW) / 2,
-    // B-4 (round 3): the flush crop width at which the brand
-    // placement's avail reaches brandExtent(12) exactly —
-    // derived from the placement formulas: centred title,
-    // avail = cropW/2 - titleW/2 - 48 - sideMargin, solved
-    // for avail = brandExtent(12); left-aligned title, brand
-    // on the right, avail = cropW - titleW - 48 -
-    // 2*sideMargin, solved the same way. The frame widens a
-    // flush crop symmetrically to at least this width.
+    // B-4 (round 3), re-ruled by Point 3 (Mingjie
+    // 2026-12-27): the flush crop width at which the brand
+    // placement's avail reaches brandExtent(titleFs)
+    // exactly — derived from the placement formulas:
+    // centred title, avail = cropW/2 - titleW/2 - 50 -
+    // sideMargin, solved for avail = brandExtent(titleFs);
+    // left-aligned title, brand on the right, avail =
+    // cropW - titleW - 50 - 2*sideMargin, solved the same
+    // way. The frame widens a flush crop symmetrically to
+    // at least this width.
     brandFlushNeed: THEME.title.align === "left"
-      ? titleWF + 48 + brandExtent(12) + 2 * sideMargin
-      : titleWF + 96 + 2 * brandExtent(12) + 2 * sideMargin,
+      ? titleWF + 50 + brandExtent(titleFs) + 2 * sideMargin
+      : titleWF + 100 + 2 * brandExtent(titleFs) + 2 * sideMargin,
     besideGap: SP.footerBesideGap,
     chipW: CHIP_W });
   const baseContentW = _frame.baseContentW;
@@ -2152,6 +2155,16 @@ export function renderSVG(state, opts = {}) {
     if (sh == null) continue;
     W += sh * 2; pkgX += sh; bandEndL += sh; badge0 += sh;
     fn0 += sh; contentX += sh;
+  }
+  // Shift 4 — brand translation (Point 3, centred flush
+  // emptyRight only): the pinout translates by the flush
+  // brand deficit; W and contentX are unmoved (a pure
+  // translation inside the canvas — the solver's crop
+  // edges already carry it).
+  if (_frame.shifts.brand) {
+    const shift = _frame.shifts.brand;
+    pkgX += shift; bandEndL += shift; badge0 += shift;
+    fn0 += shift;
   }
   const contentW = W - contentX * 2;
   const cropFlush = _frame.cropFlush, titleCx = _frame.titleCx;
@@ -2189,16 +2202,37 @@ export function renderSVG(state, opts = {}) {
     legendRows, legendH, specBlockH, legendSpecH, blockW } = _foot;
   let footerH = _foot.footerH;
   // Chart brand B (2026-12-22): always on (our IP, no option), B2
-  // wordmark in the title row, 0.42x
-  // title size, cap-top aligned with title. Flexible side: centred
-  // title -> brand left; left title (Datasheet/Swiss) -> brand right.
-  // Shrinks to available width; bounds keep it inside crop/banner frame
-  // (Poster banner right crop fix) and follow content edge/margin.
+  // wordmark in the title row at the title's own size (Point 3,
+  // Mingjie 2026-12-27; before that 0.42x), cap-top aligned with
+  // title, at least 50 units clear of the title. Flexible side:
+  // centred title -> brand left; left title (Datasheet/Swiss) ->
+  // brand right. The frame widens until the size fits (reserve +
+  // brand widen shift + flush need); bounds keep it inside
+  // crop/banner frame (Poster banner right crop fix) and follow
+  // content edge/margin.
   const brandLeftTitle = THEME.title.align === "left";
   const titleW = titleWF;
+  // Point 3 honesty (left title + flush): the placement's
+  // left form measures the title from contentX, but a
+  // flush left title PAINTS at cropLeft + sideMargin (the
+  // title push below) — under the old 0.42 cap the
+  // overstatement never bound; at title size it let the
+  // brand paint over the title's right end (measured:
+  // Datasheet TO-92 at diamond steps, painted gap -253).
+  // Pass the painted edge instead, with contentW adjusted
+  // so the right content edge (contentX + contentW, the
+  // boundR term) is unchanged; boundL is unused by the
+  // left form. With avail honest, the placement's own
+  // arithmetic keeps the painted separation >= brandGap
+  // everywhere (gap == avail - brandExtent(fs) + brandGap
+  // by construction); the frame-side widening for this
+  // branch is the recorded follow-up in LAYOUT-POINTS-BUILD.
+  const brandTitleX = brandLeftTitle && cropFlush
+    ? cropLeft + sideMargin : contentX;
   const _brand = solveBrandPlacement({ leftTitle: brandLeftTitle,
-    contentX, contentW, cropLeft, cropRight, titleW, titleCx, titleFs,
-    sideMargin });
+    contentX: brandTitleX, contentW: contentW - (brandTitleX - contentX),
+    cropLeft, cropRight, titleW, titleCx, titleFs,
+    sideMargin, brandGap: 50 });
   const brandFs = _brand.fs, brandX = _brand.x;
   // legend+spec block vertically centred in the footer area beside the
   // package (footer height = max(package, legend+spec), so this is 0

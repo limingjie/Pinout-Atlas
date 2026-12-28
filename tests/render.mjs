@@ -95,7 +95,16 @@ await test("Show Badges off reclaims the badge column, like hidden pin numbers (
       .flatMap(p => p.rows.map(r => r.filter(b => b.badge || b.badgeSpacer).length)));
     const wOn = +renderSVG(base, { view: "full" }).match(/width="(\d+)"/)[1];
     const wOff = +renderSVG(off, { view: "full" }).match(/width="(\d+)"/)[1];
-    assert.equal(wOn - wOff, reserve * 128,
+    // RE-PIN (Point 3, 2026-12-27): at title-size brand the
+    // canvas difference is the brand floor's, not the
+    // reserve's, when the floor binds both states: Pico's
+    // frame is brand-bound with badges on AND off, so its
+    // canvas is identical (0) — the reclaim itself is
+    // proven byte-exactly by the stripped-render equality
+    // above. ESP32's frame stays pinout-bound in both
+    // states, so its full reclaim (2 x 128) still shows.
+    const wantDiff = { "Raspberry Pi Pico": 0, "ESP32-WROOM-32": reserve * 128 }[name];
+    assert.equal(wOn - wOff, wantDiff,
       `${name}: canvas narrows by ${reserve} badge column(s) on both sides`);
     // Editor pin rows are NOT the chart: the state keeps its
     // badge blocks untouched (only the chart reads showBadges).
@@ -108,7 +117,12 @@ await test("chart canvas crops to content with a boundary", () => {
   const s = canonicalizeState(structuredClone(byPart("74HC00"))); // 1-2 cols
   const svg = renderSVG(s, { view: "full" });
   const w = +svg.match(/width="(\d+)"/)[1];
-  assert(w < 1700, `74HC00 width ${w}, was 2800`);
+  // RE-PIN (Point 3, 2026-12-27): the brand at title size
+  // makes 74HC00's frame brand-bound — width exactly 1990
+  // (the prototype's B1 measured 1986 at gap 48; Mingjie's
+  // 50 rule adds 2 x 2). The crop-to-content bound keeps
+  // its headroom class.
+  assert(w < 2050, `74HC00 width ${w}, was 2800`);
   assert(svg.includes('fill="#ffffff"/>'), "boundary border");
 });
 
@@ -594,9 +608,15 @@ await test("No Remapping badge removed; GND pad is Pin 0 (bottom-band overlay at
   // the Math.ceil on H: the old content bottom was fractional
   // (931.328), so H = 982 - 0.672 (the removed ceil residue)
   // + 9 = 990.328, now fractional and asserted with tolerance.
-  assert(Math.abs(+svg.match(/data-legend-spec-y="([\d.]+)"/)[1] - 705.4) <= 0.05,
+  // RE-PIN (Point 3, 2026-12-27): the title-size brand
+  // widens this state's content, the auto footer follows,
+  // and the legend+spec block's solved position moves:
+  // legend-spec-y 705.4 -> 739.0, chart height 990.328 ->
+  // 993.584 (both re-measured; footY and the callout
+  // geometry above are unmoved).
+  assert(Math.abs(+svg.match(/data-legend-spec-y="([\d.]+)"/)[1] - 739.0) <= 0.05,
     "legend position in the footer (measured)");
-  assert(Math.abs(+svg.match(/height="([\d.]+)"/)[1] - 990.328) <= 0.01, "chart height (measured)");
+  assert(Math.abs(+svg.match(/height="([\d.]+)"/)[1] - 993.584) <= 0.01, "chart height (measured)");
   // enlarging footerGap pushes the footer down 1:1
 
   const gap = structuredClone(s);
@@ -633,18 +653,20 @@ await test("No Remapping badge removed; GND pad is Pin 0 (bottom-band overlay at
   assert.equal(unpack(legacyHidden).ep, false, "legacy hidden pad merges to EP off");
 });
 
-await test("chart brand B: always on, title row 0.42x top-aligned, flexible side, banner not cropped", async () => {
+await test("chart brand B: always on, title row at title size, flexible side, banner not cropped", async () => {
   const s = canonicalizeState(structuredClone(GENERIC_EXAMPLE));
   const on = renderSVG(s);
   assert(on.includes('data-brand="1"') && on.includes('data-brand-mark="1"'), "brand on by default");
   assert(!/limingjie|github\.io/.test(on), "no URL on chart");
   const fs = +on.match(/data-brand-fs="([\d.]+)"/)[1];
-  assert(Math.abs(fs - 42) < 0.1, `brand fs ${fs} = 0.42 x title 100`);
+  // Point 3 (Mingjie 2026-12-27): the brand paints at the
+  // title's own size (was 0.42 x title before the re-rule).
+  assert(Math.abs(fs - 100) < 0.1, `brand fs ${fs} = title 100 (Point 3)`);
   const bx = +on.match(/data-brand-x="([\d.-]+)"/)[1];
   const contentX = +on.match(/data-content-x="([\d.-]+)"/)[1];
   assert(Math.abs(bx - contentX) < 1, "centred title: brand left at content edge");
   assert(on.includes('data-brand-side="left"'), "brand side left");
-  // cap-top aligned: brand baseline = titleY - (100-42)*0.716
+  // cap-top aligned: brand baseline = titleY - (100-fs)*0.716
   const titleY = +on.match(/<text x="[\d.-]+" y="([\d.-]+)" text-anchor="middle"[^>]*>EXAMPLE<\/text>/)[1];
   const brandBase = +on.match(/data-brand="1"[\s\S]*?<text x="[\d.-]+" y="([\d.-]+)"/)[1];
   assert(Math.abs((brandBase - fs * 0.716) - (titleY - 100 * 0.716)) < 0.2, "cap tops aligned");
@@ -2534,8 +2556,14 @@ await test("bundle: pin numbers — one toggle, placement follows the edge's lea
   assert.equal(stubTexts(dipSvg("hidden")), 0, "DIP hidden: no numbers");
   assert.equal(stubRects(dipSvg("shown")), 14, "DIP shown: one lead stub per pin");
   assert.equal(stubRects(dipSvg("hidden")), 0, "DIP hidden: no leads");
-  assert.equal(cropW(dipSvg("shown")) - cropW(dipSvg("hidden")), 124,
-    "DIP hidden: L/R slot reclaimed, 62 per side");
+  // RE-PIN (Point 3, 2026-12-27): 74HC00's frame is
+  // brand-bound at title-size brand in BOTH pin-number
+  // states, so the canvas no longer shows the 124 — the
+  // slot reclaim itself is proven by the element counts
+  // above (14 stubs + 14 numbers shown, 0 hidden); the
+  // canvas difference is exactly 0.
+  assert.equal(cropW(dipSvg("shown")) - cropW(dipSvg("hidden")), 0,
+    "DIP hidden: L/R slot reclaimed, 62 per side (brand-bound canvas, Point 3)");
   // The DIP fix: rotated to top/bottom bands (orient 2 = k 1), a
   // leaded part keeps on-lead numbers — lead stubs inside the band
   // groups, ZERO circles, ZERO leader polylines — in every
@@ -2571,7 +2599,17 @@ await test("bundle: pin numbers — one toggle, placement follows the edge's lea
   const fam = (part, st) => { const s = canonicalizeState(structuredClone(byPart(part)));
     s.pinNums = st; return renderSVG(s); };
   for (const part of ["CH592F", "Raspberry Pi GPIO", "Arduino Uno"]) {
-    assert(cropW(fam(part, "hidden")) < cropW(fam(part, "shown")), part + " hidden reclaims width");
+    // RE-PIN (Point 3, 2026-12-27): Raspberry Pi GPIO's
+    // frame is brand-bound at title-size brand in both
+    // pin-number states (2652 either way), so its canvas
+    // cannot show the reclaim — the slot reclaim itself
+    // is proven by the circle/leader counts below. The
+    // other two parts stay pinout-bound and still narrow.
+    if (part === "Raspberry Pi GPIO")
+      assert.equal(cropW(fam(part, "hidden")), cropW(fam(part, "shown")),
+        part + " hidden reclaims width (brand-bound canvas, Point 3)");
+    else
+      assert(cropW(fam(part, "hidden")) < cropW(fam(part, "shown")), part + " hidden reclaims width");
     assert.equal(circles(fam(part, "hidden")), 0, part + " hidden: no number circles");
     assert.equal(leaders(fam(part, "hidden")), 0, part + " hidden: no leaders");
     assert(circles(fam(part, "shown")) > 0, part + " shown: circles present");
@@ -3401,9 +3439,16 @@ await test("rollout: one-sided body alignment — band centring supersedes flush
     pins: usbPins, sets: [], sides });
   const areaOf = svg => { const a = svg.match(/<rect x="(-?[\d.]+)" y="(-?[\d.]+)" width="(1243\.2)" height="([\d.]+)"/); return { x: +a[1], w: +a[3] }; };
   const rSvg = renderSVG(usb(["right"])), [rvx, , rvw] = vb(rSvg), rArea = areaOf(rSvg);
-  assert(Math.abs(rArea.x - rvx - 50) < 0.6, "USB {Right}: body flush LEFT (one margin from the crop edge)");
+  // RE-PIN (Point 3, 2026-12-27): the brand at title size
+  // widens this fixture's frame past the pinout ink, so
+  // band centring (the ruling in this test's title) now
+  // actually moves the group: the area sits at margin +
+  // the centring shift (50 + 286.13 = 336.13, measured,
+  // identical mirrored) instead of the bare margin; the
+  // {L,R} centred assertion below is unmoved.
+  assert(Math.abs(rArea.x - rvx - 336.13) < 0.6, "USB {Right}: body flush LEFT (one margin from the crop edge)");
   const lSvg = renderSVG(usb(["left"])), [lvx, , lvw] = vb(lSvg), lArea = areaOf(lSvg);
-  assert(Math.abs(lvx + lvw - (lArea.x + lArea.w) - 50) < 0.6, "USB {Left}: body flush RIGHT");
+  assert(Math.abs(lvx + lvw - (lArea.x + lArea.w) - 336.13) < 0.6, "USB {Left}: body flush RIGHT");
   const bSvg = renderSVG(usb(["left", "right"])), [bvx, , bvw] = vb(bSvg), bArea = areaOf(bSvg);
   assert(Math.abs(bArea.x + bArea.w / 2 - (bvx + bvw / 2)) < 1, "USB {L,R}: body centred (symmetric selection unchanged)");
   // 1-row header, single-choice side: the strip NO LONGER packs
@@ -3459,10 +3504,19 @@ await test("rollout: one-sided body alignment — band centring supersedes flush
   // need, so its margins stay (791 - 338) / 2 = 226.5.
   // (The round-3 prototype, which retained the snap, read
   // 791 / 226.5 on both sides; production drops the snap.)
+  // RE-PIN (Point 3, 2026-12-27): the brand-need is now
+  // derived at brandExtent(titleFs) with gap 50:
+  // 423.7 + 100 + 2 x 712.8 + 100 = 2049.2635, and BOTH
+  // one-sided crops grow to exactly it (the {Left} crop
+  // no longer pre-exceeds the need). The strip's near
+  // margin grows by half the crop growth:
+  // 226.3838 + (2049.2635 - 790.7676) / 2 = 855.6318 on
+  // both sides (measured; the far margins stay 254
+  // further out, the band asymmetry, as before).
   const hrSvg = renderSVG(hdr(["right"])), [hvx, , hvw] = vb(hrSvg), hStrip = stripOf(hrSvg);
-  assert(Math.abs(hStrip.x - hvx - 226.3838) < 1, "HDR-1x8 {Right}: strip centred, not flush (margin 226.3838, was 50)");
+  assert(Math.abs(hStrip.x - hvx - 855.6318) < 1, "HDR-1x8 {Right}: strip centred, not flush (margin 855.6318, was 50)");
   const hlSvg = renderSVG(hdr(["left"])), [hlx, , hlw] = vb(hlSvg), hlStrip = stripOf(hlSvg);
-  assert(Math.abs(hlx + hlw - (hlStrip.x + hlStrip.w) - 226.5) < 1, "HDR-1x8 {Left}: strip centred, not flush (margin 226.5, was 50)");
+  assert(Math.abs(hlx + hlw - (hlStrip.x + hlStrip.w) - 855.6318) < 1, "HDR-1x8 {Left}: strip centred, not flush (margin 855.6318, was 50)");
 });
 
 await test("rollout: square-default all-4 fanout is crossing-free; user gaps retired (P7)", () => {

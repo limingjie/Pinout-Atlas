@@ -841,27 +841,31 @@ export function solveSilkPlacement(metrics, mode, ctx) {
   return { ang, cx: ctx.cx, cy: ctx.cy, ys };
 }
 
-// Chart brand, phase 1 (reserve): the brand's floor size is
-// a content width — the wordmark shrinks to the width beside
-// the title but never below fs 12, so the content must always
-// hold title + the 48 gap + the floor-size brand. The flush
-// (one-sided) form seats the brand's bound on the crop edge;
-// which flush formula applies depends on the title alignment
-// and which side is empty. Ordering is load-bearing: this
-// reserve feeds the frame's contentHalf BEFORE the frame is
-// solved; placement (phase 2) runs after the crop exists.
+// Chart brand, phase 1 (reserve): the brand's target size is
+// a content width — the content must always hold title +
+// the brandGap + the target-size brand. The target is fs 12
+// by default (the historic floor) and the title's own size
+// since Point 3 (Mingjie 2026-12-27: brand as big as the
+// title, with at least 50 units between title and brand —
+// the caller passes brandTargetFs = titleFs, brandGap = 50).
+// The flush (one-sided) form seats the brand's bound on the
+// crop edge; which flush formula applies depends on the
+// title alignment and which side is empty. Ordering is
+// load-bearing: this reserve feeds the frame's contentHalf
+// BEFORE the frame is solved; placement (phase 2) runs
+// after the crop exists.
 export function solveBrandReserve({ align, titleWF, pkgW, sideMargin,
-    oneSide }) {
+    oneSide, brandTargetFs = 12, brandGap = 48 }) {
   // The chart brand's width term is its TRUE extent
   // (brandExtent, round 3) — the reserve, the placement cap and
   // the overlay all read the same quantity, so the box the
   // frame reserves is the box the painter paints.
   const brandHalf = align === "left"
-    ? (titleWF + 48 + brandExtent(12)) / 2
-    : titleWF / 2 + 48 + brandExtent(12);
+    ? (titleWF + brandGap + brandExtent(brandTargetFs)) / 2
+    : titleWF / 2 + brandGap + brandExtent(brandTargetFs);
   let brandHalfFlush = 0;
   if (oneSide) {
-    const bw12 = brandExtent(12);
+    const bw12 = brandExtent(brandTargetFs);
     if (align === "left") {
       if (!oneSide.emptyLeft) // empty side is right
         brandHalfFlush = titleWF + pkgW / 2 - sideMargin + 72 + bw12;
@@ -874,11 +878,13 @@ export function solveBrandReserve({ align, titleWF, pkgW, sideMargin,
 }
 // Chart brand, phase 2 (placement): bounds keep the wordmark
 // inside the crop/banner frame and follow the content edge;
-// the size shrinks to the available width beside the title,
-// floored at 12; cap-top aligned with the title (the caller
-// computes base from titleY).
+// the size is the title's own (Point 3), capped by the
+// available width beside the title as a safety; cap-top
+// aligned with the title (the caller computes base from
+// titleY).
 export function solveBrandPlacement({ leftTitle, contentX, contentW,
-    cropLeft, cropRight, titleW, titleCx, titleFs, sideMargin = 24 }) {
+    cropLeft, cropRight, titleW, titleCx, titleFs, sideMargin = 24,
+    brandGap = 48 }) {
   // Bounds honour the BORDER MARGIN (round 3, point 6): the
   // brand box sits exactly spacing.side inside the crop edges
   // — boundL = cropLeft + sideMargin, boundR = cropRight -
@@ -893,13 +899,17 @@ export function solveBrandPlacement({ leftTitle, contentX, contentW,
   const boundL = Math.max(contentX, cropLeft + sideMargin);
   const boundR = Math.min(contentX + contentW, cropRight - sideMargin);
   const avail = leftTitle
-    ? boundR - (contentX + titleW + 48)
-    : (titleCx - titleW / 2 - 48) - boundL;
-  // B-4 (option A): fs floors at 12 and the FRAME widens until
-  // avail >= brandExtent(12) (reserve + the frame solver's
-  // flush brand need), so the cap below never has to shrink
-  // the wordmark under its floor to fit.
-  const fs = Math.max(12, Math.min(titleFs * 0.42, avail / brandExtent(1)));
+    ? boundR - (contentX + titleW + brandGap)
+    : (titleCx - titleW / 2 - brandGap) - boundL;
+  // B-4 (option A) as re-ruled by Point 3 (Mingjie
+  // 2026-12-27): the brand paints at the TITLE's size and
+  // the FRAME widens until avail >= brandExtent(titleFs)
+  // (the reserve at the target size + the frame solver's
+  // brand widen shift + the flush brand need), so the cap
+  // below is a safety the corpus verifies never binds; the
+  // painted title<->brand separation is avail -
+  // brandExtent(fs) + brandGap >= brandGap by construction.
+  const fs = Math.min(titleFs, avail / brandExtent(1));
   const x = leftTitle ? boundR - brandExtent(fs) : boundL;
   return { boundL, boundR, avail, fs, x };
 }
@@ -1017,7 +1027,8 @@ export function solveChartFrame(o) {
     isImg, useRatio, leftLen, rightLen, pkgW,
     brandHalf, brandHalfFlush, tbEmpty, tabEdge, tabReach,
     stubW, besideNeed, legendOrSpec, chipW,
-    titleHalfW = null, brandFlushNeed = 0, besideGap = 50 } = o;
+    titleHalfW = null, brandFlushNeed = 0, besideGap = 50,
+    titleAlign = "center" } = o;
   let W = o.W, pkgX = o.pkgX;
   let bandEndL = o.bandEndL, badge0 = o.badge0, fn0 = fn0In;
   // Title half-extent (round 3): the SOLVED title/subtitle
@@ -1083,7 +1094,7 @@ export function solveChartFrame(o) {
     ? Math.max(tbReachHalf, calloutHalf) : pinoutHalf;
   const contentHalf = Math.max(pinoutHalfH, titleHalf,
     specContentNeed, tbReachHalf, brandHalf, brandHalfFlush);
-  const shifts = { collapse: null, widen: 0, tb: [null, null] };
+  const shifts = { collapse: null, widen: 0, tb: [null, null], brand: 0 };
   // Shift 1 — one-sided collapse: translate the assembly
   // toward the empty side by half the extent difference. The
   // content half-extent is NOT shrunk (the crop cuts the
@@ -1104,7 +1115,22 @@ export function solveChartFrame(o) {
   // Package Size slider max derives from this.
   const baseContentW = Math.round(2 * Math.max(pinoutHalf, titleHalf,
     specCount ? specTotalW / 2 : 0));
-  const contentX0 = Math.round(W / 2 - contentHalf);
+  let contentX0 = Math.round(W / 2 - contentHalf);
+  // Brand floor (Point 3, Mingjie 2026-12-27): contentX0's
+  // rounding can leave the realised content half under
+  // brandHalf (the pitch-grid canvas quantizes W; at the
+  // title-size target the 7 retro CPUs lost 0.1 of brand
+  // size to it). The placement's avail is exactly
+  // realisedHalf - (brandHalf - brandExtent(target)) in
+  // both alignments, so avail >= brandExtent(target) iff
+  // realisedHalf >= brandHalf: pull contentX0 down to the
+  // brand floor when the rounding under-ran it. Only
+  // brand-bound frames move, by under a unit; the crop
+  // widens by twice the pull, the title centre (W/2) is
+  // unmoved, and a flush layout's body anchor (a pkgX
+  // distance) is untouched.
+  if (W / 2 - contentX0 < brandHalf)
+    contentX0 = Math.floor(W / 2 - brandHalf);
   let contentX = contentX0;
   // Shift 2 — widen-to-margin: many columns widen the canvas,
   // margins kept.
@@ -1197,9 +1223,49 @@ export function solveChartFrame(o) {
     // widening Mingjie's ruling requires, applied to the
     // flush path whose crop is body-anchored and so does not
     // inherit the symmetric contentHalf reserve.
-    if (brandFlushNeed > cropRight - cropLeft) {
-      const grow = (brandFlushNeed - (cropRight - cropLeft)) / 2;
-      cropLeft -= grow; cropRight += grow;
+    // Point 3 completion (centred form): the need is
+    // derived against boundL - cropLeft == sideMargin, but
+    // the placement's bound is max(contentX, cropLeft +
+    // sideMargin), so avail == brandExtent(titleFs) iff
+    // cropW == need + 2 * (boundOff - sideMargin) with
+    // boundOff = max(contentX - cropLeft, sideMargin).
+    // A SYMMETRIC grow cannot deliver it on the canvas
+    // branch (boundL == contentX): the crop centre and the
+    // bound are both fixed, so avail is invariant under it
+    // — measured on the corpus: every shortfall render
+    // (52, brand 99.70-99.73 against titleFs 100) is a
+    // centred emptyRight flush whose free edge is the
+    // canvas-formula left edge. The exact mechanisms, by
+    // which edge is anchored:
+    //   emptyLeft (cropLeft anchored): grow the FREE edge
+    //   (cropRight) by the whole deficit — boundL and the
+    //   anchor are untouched, titleCx gains deficit / 2,
+    //   avail gains deficit / 2, exact.
+    //   emptyRight (cropRight anchored): translate the
+    //   pinout by the deficit (shift 4, recorded below like
+    //   shifts 1-3): pkgX and the anchored cropRight move
+    //   together (the flush margin stays exactly
+    //   sideMargin), cropLeft/contentX stay on the canvas
+    //   formula, titleCx gains deficit / 2, avail gains
+    //   deficit / 2, exact.
+    // The left form's bound is the crop's own right edge;
+    // it keeps the symmetric grow it shipped with (R3).
+    if (titleAlign === "left") {
+      if (brandFlushNeed > cropRight - cropLeft) {
+        const grow = (brandFlushNeed - (cropRight - cropLeft)) / 2;
+        cropLeft -= grow; cropRight += grow;
+      }
+    } else if (brandFlushNeed > 0) {
+      const boundOff = Math.max(contentX - cropLeft, sideMargin);
+      const effNeed = brandFlushNeed + 2 * (boundOff - sideMargin);
+      const deficit = effNeed - (cropRight - cropLeft);
+      if (deficit > 0) {
+        if (oneSide.emptyLeft) cropRight += deficit;
+        else {
+          shifts.brand = deficit;
+          pkgX += deficit; cropRight += deficit;
+        }
+      }
     }
     if (showFoot || besideNeed) {
       for (let i = 0; i < 6; i++) {
