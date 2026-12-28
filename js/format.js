@@ -15,8 +15,16 @@ export { FONT_NAME_RE };
 // subtitleGap rides in the style extension slot). titleGap is the gap
 // below the title block: subtitle baseline -> pinout when a subtitle
 // is present, title baseline -> pinout when it is empty (zero height).
-export const SPACING_KEYS = ["top", "bottom", "side", "titleGap", "footerGap", "legendSpecGap", "subtitleGap"];
-export const DEFAULT_SPACING = { top: 50, bottom: 50, side: 50, titleGap: 50, footerGap: 50, legendSpecGap: 25, subtitleGap: 20 };
+// footerBesideGap appended LAST (layout round 3, point 4): the
+// horizontal gap between the footprint package and the legend/spec
+// block when they sit side by side in the footer. It rides the
+// share-link style tuple as its 23rd element, appended only when
+// non-default (codec.js), so default links stay byte-identical.
+// DEFAULT 50, like the other margins — Mingjie's ruling
+// 2026-12-27 16:00 supersedes the round-3 prototype's 40, which
+// merely preserved the old hard-coded literal.
+export const SPACING_KEYS = ["top", "bottom", "side", "titleGap", "footerGap", "legendSpecGap", "subtitleGap", "footerBesideGap"];
+export const DEFAULT_SPACING = { top: 50, bottom: 50, side: 50, titleGap: 50, footerGap: 50, footerBesideGap: 50, legendSpecGap: 25, subtitleGap: 20 };
 // Style defaults live in exactly ONE place (duplication audit #2):
 // canonicalizeState fills missing style fields from STYLE_DEFAULTS,
 // and codec.js pack/unpack elide and restore against the same values,
@@ -451,7 +459,7 @@ export function canonicalizeState(input) {
   // legacy underline (removed 2026-12-22) is accepted and stripped
   const spacingIn = isObj(st.spacing) ? st.spacing : {};
   if (st.spacing != null && !isObj(st.spacing))
-    errs.push('"style.spacing" must be an object with top/bottom/side/titleGap/footerGap/legendSpecGap/subtitleGap.');
+    errs.push('"style.spacing" must be an object with top/bottom/side/titleGap/footerGap/legendSpecGap/subtitleGap/footerBesideGap.');
   const spacing = {};
   for (const k of SPACING_KEYS) spacing[k] = num(spacingIn[k], `spacing.${k}`, DEFAULT_SPACING[k]);
   // Position letters are the file form (format rollout 2026-12-25):

@@ -17,7 +17,7 @@ await test("badges lead rows, comments end rows, after canonicalize", () => {
 await test("spacing named keys + subtitleGap; side margin mirrored", () => {
   const a = canonicalizeState(structuredClone(byPart("CH32V003J4M6")));
   assert.deepEqual(Object.keys(a.style.spacing),
-    ["top", "bottom", "side", "titleGap", "footerGap", "legendSpecGap", "subtitleGap"]);
+    ["top", "bottom", "side", "titleGap", "footerGap", "legendSpecGap", "subtitleGap", "footerBesideGap"]);
   const c = structuredClone(a); c.style.spacing.side = 80;
   const svg = renderSVG(c);
   const cx = +svg.match(/data-content-x="(\d+)"/)[1];

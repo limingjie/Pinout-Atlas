@@ -355,6 +355,13 @@ await test("library states identical to the pre-rollout states (format rollout f
   // (PB12–PB15 are I/O pins with a 5VT attribute per
   // CH592DS1, not power pins); badge text unchanged; every
   // other entry is untouched.
+  // Regenerated again, deliberately, for layout round 3
+  // point 4 (footerBesideGap, Mingjie 2026-12-27; default 50
+  // per his 16:00 ruling): ALL 200 entries re-hashed — every
+  // canonical state gains style.spacing.footerBesideGap at
+  // its default 50. Representation only, proven in the build
+  // record: deleting the new key from each parsed state
+  // reproduces all 200 previous hashes exactly.
   const hashes = JSON.parse(fs.readFileSync(
     new URL("./fixtures/pre-rollout-state-hashes.json", import.meta.url), "utf8"));
   const stable = v => JSON.stringify(v, (k, val) =>

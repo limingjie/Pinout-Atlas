@@ -871,6 +871,10 @@
               "minimum": 0,
               "type": "number"
             },
+            "footerBesideGap": {
+              "minimum": 0,
+              "type": "number"
+            },
             "footerGap": {
               "minimum": 0,
               "type": "number"

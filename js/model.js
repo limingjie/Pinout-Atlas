@@ -992,7 +992,7 @@ export function solveChartFrame(o) {
     isImg, useRatio, leftLen, rightLen, pkgW,
     brandHalf, brandHalfFlush, tbEmpty, tabEdge, tabReach,
     stubW, besideNeed, legendOrSpec, chipW,
-    titleHalfW = null, brandFlushNeed = 0 } = o;
+    titleHalfW = null, brandFlushNeed = 0, besideGap = 50 } = o;
   let W = o.W, pkgX = o.pkgX;
   let bandEndL = o.bandEndL, badge0 = o.badge0, fn0 = fn0In;
   // Title half-extent (round 3): the SOLVED title/subtitle
@@ -1012,9 +1012,12 @@ export function solveChartFrame(o) {
   // clipping it (the WROOM bottom-only crop overflow).
   const calloutHalf = o.epCalloutRelL != null
     ? W / 2 - (pkgX + o.epCalloutRelL) : 0;
+  // The beside term is the footerBesideGap spacing field
+  // (round 3, point 4; default 50 — Mingjie 2026-12-27 16:00;
+  // the hard-coded 40 it replaces was the old literal).
   const specContentNeed = specCount
-    ? (showFoot ? (styleFootW ? specTotalW + styleFootW + 40
-                               : (specTotalW + 40) * 6 / 5)
+    ? (showFoot ? (styleFootW ? specTotalW + styleFootW + besideGap
+                               : (specTotalW + besideGap) * 6 / 5)
                 : specTotalW) / 2 : 0;
   const pinoutHalf = Math.max(
     // B23: the far end padding this estimate mirrors is 14
@@ -1159,10 +1162,10 @@ export function solveChartFrame(o) {
       for (let i = 0; i < 6; i++) {
         const cropW2 = cropRight - cropLeft;
         const fw = Math.min(
-          Math.max(80, cropW2 - (legendOrSpec ? 40 + chipW : 0)),
+          Math.max(80, cropW2 - (legendOrSpec ? besideGap + chipW : 0)),
           Math.max(80, styleFootW || Math.round(cropW2 / 6)));
         const need = 2 * sideMargin + (showFoot ? fw : 0) +
-          (showFoot && besideNeed ? 40 : 0) + besideNeed;
+          (showFoot && besideNeed ? besideGap : 0) + besideNeed;
         if (need <= cropW2) break;
         if (oneSide.emptyLeft) cropLeft -= need - cropW2;
         else cropRight += need - cropW2;
@@ -1186,7 +1189,7 @@ export function solveChartFrame(o) {
 }
 // Footer geometry: the footprint width (auto = content width
 // / 6, user value overrides, floored at 80 and capped so the
-// beside block keeps its 40 + chip), its scale and position —
+// beside block keeps its besideGap + chip), its scale and position —
 // in a flush layout the footer spans the asymmetric crop —
 // and the legend/spec beside-area metrics the painters read.
 export function solveFooter(o) {
@@ -1194,10 +1197,10 @@ export function solveFooter(o) {
     sideMargin, boxW, boxH, showFoot, footPos, styleFootW,
     legendOrSpec, itemsCount, specCount, specFs, specLineH,
     legendSpecGap, chipW, chipH, gap, pitch,
-    specTotalW = 0, legendPos = "centre" } = o;
+    specTotalW = 0, legendPos = "centre", besideGap = 50 } = o;
   const footWAuto = Math.round(contentW / 6);
   const maxFootW = Math.max(80,
-    contentW - (legendOrSpec ? 40 + chipW : 0));
+    contentW - (legendOrSpec ? besideGap + chipW : 0));
   let footW = Math.min(maxFootW,
     Math.max(80, styleFootW || footWAuto));
   let footK = footW / boxW;
@@ -1206,7 +1209,7 @@ export function solveFooter(o) {
   if (cropFlush) { // the footer spans the (asymmetric) crop
     const cropW2 = cropRight - cropLeft;
     footW = Math.min(
-      Math.max(80, cropW2 - (legendOrSpec ? 40 + chipW : 0)),
+      Math.max(80, cropW2 - (legendOrSpec ? besideGap + chipW : 0)),
       Math.max(80, styleFootW || Math.round(cropW2 / 6)));
     footK = footW / boxW;
     footH = showFoot ? boxH * footK : 0;
@@ -1214,22 +1217,58 @@ export function solveFooter(o) {
       ? cropRight - sideMargin - footW : cropLeft + sideMargin;
   }
   let areaL = showFoot && footPos !== "right"
-    ? contentX + footW + 40 : contentX;
+    ? contentX + footW + besideGap : contentX;
   let areaR = showFoot && footPos === "right"
-    ? W - contentX - footW - 40 : W - contentX;
+    ? W - contentX - footW - besideGap : W - contentX;
   if (cropFlush) {
     areaL = showFoot && footPos !== "right"
-      ? footX + footW + 40 : cropLeft + sideMargin;
+      ? footX + footW + besideGap : cropLeft + sideMargin;
     areaR = showFoot && footPos === "right"
-      ? footX - 40 : cropRight - sideMargin;
+      ? footX - besideGap : cropRight - sideMargin;
   }
-  const areaW = Math.max(chipW, areaR - areaL);
-  const perRow = Math.max(1, Math.floor((areaW + gap) / pitch));
-  const legendRows = itemsCount ? Math.ceil(itemsCount / perRow) : 0;
-  const legendH = legendRows
-    ? legendRows * chipH + (legendRows - 1) * gap : 0;
+  let areaW = Math.max(chipW, areaR - areaL);
   const specBlockH = specCount
     ? specFs + (specCount - 1) * specLineH : 0;
+  // Row metrics as a function of the beside area's width, so
+  // the B-R2-1 extension below can re-derive them at the
+  // extended width and every returned value stays consistent.
+  const rowsFor = w => {
+    const perRow = Math.max(1, Math.floor((w + gap) / pitch));
+    const legendRows = itemsCount ? Math.ceil(itemsCount / perRow) : 0;
+    const legendH = legendRows
+      ? legendRows * chipH + (legendRows - 1) * gap : 0;
+    const blockW = Math.max(
+      itemsCount ? Math.min(perRow, itemsCount) * pitch - gap : 0,
+      specCount ? specTotalW : 0);
+    return { perRow, legendRows, legendH, blockW };
+  };
+  let rows = rowsFor(areaW);
+  // B-R2-1 option C (Mingjie 2026-12-27): the beside reserve
+  // is max(blockW, areaW) BY CONSTRUCTION. When the block is
+  // wider than the area the four branches above reserved,
+  // the area's FAR edge extends by the overshoot before any
+  // placement reads it — the package-side edge never moves,
+  // so the painted package<->block gap equals besideGap
+  // exactly in every branch (footPos x legendPos x flush),
+  // with no case analysis. The re-derivation at the extended
+  // width is a proven fixed point: perRow can only grow, and
+  // min(perRow, items) x pitch - gap <= areaW + gap - gap =
+  // areaW at the new width, while the spec term is already
+  // <= blockW — so blockW is unchanged and legendRows can
+  // only shrink to its true value. (Measured on the build's
+  // full corpus — every part x orientation x footPos x
+  // legendPos, 9,456 footer solves: the overshoot is exactly
+  // 1.00 wherever it occurs, on 25 parts in some orientation
+  // or position, five of them — 74HC161, 74HC283, 74HC595,
+  // NE556, PC817 — at the default state itself; everywhere
+  // else this is a no-op.)
+  if (rows.blockW > areaW) {
+    if (footPos === "right") areaL = areaR - rows.blockW;
+    else areaR = areaL + rows.blockW;
+    areaW = rows.blockW;
+    rows = rowsFor(areaW);
+  }
+  const { perRow, legendRows, legendH, blockW } = rows;
   const legendSpecH = legendH +
     (legendH && specBlockH ? legendSpecGap : 0) + specBlockH;
   const footerH = Math.max(footH, legendSpecH);
@@ -1243,17 +1282,19 @@ export function solveFooter(o) {
   //    group-centring tried earlier the same day (F1) is
   //    superseded by this rule.
   // 2. The beside area is what remains: from the package
-  //    edge + 40 to the opposite content edge (flush: the
-  //    opposite crop edge − side margin).
+  //    edge + besideGap (the footerBesideGap spacing field,
+  //    round 3 point 4) to the opposite content edge (flush:
+  //    the opposite crop edge − side margin) — extended at
+  //    its far edge to max(blockW, areaW) when the block is
+  //    wider (B-R2-1 option C, above), so the package-side
+  //    gap is besideGap exactly in every branch.
   // 3. The legend/spec block sits in the beside area at its
-  //    true width (blockW below), anchored by legendPos:
-  //    left → the area's left edge, right → its right edge,
-  //    centre → centred in the area.
+  //    true width (blockW, derived with the row metrics
+  //    above), anchored by legendPos: left → the area's left
+  //    edge, right → its right edge, centre → centred in the
+  //    area.
   // 4. Frame sizing is unchanged (besideNeed reserve and the
   //    flush composed-row fit in the frame solver).
-  const blockW = Math.max(
-    itemsCount ? Math.min(perRow, itemsCount) * pitch - gap : 0,
-    specCount ? specTotalW : 0);
   return { footW, footK, footH, footX, areaL, areaR, areaW,
     perRow, legendRows, legendH, specBlockH, legendSpecH, footerH,
     blockW, footShift: 0 };

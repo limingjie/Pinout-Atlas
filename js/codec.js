@@ -226,10 +226,21 @@ export function pack(input) {
   const extDefault = styleExt[0] === 0 && styleExt[1] === "" &&
     styleExt[2] === 0 && styleExt[3] === 0 && styleExt[4] === "" &&
     styleExt[5] === DEFAULT_SPACING.subtitleGap && styleExt[6] === 0;
+  // footerBesideGap (layout round 3, point 4 — FORMAT CHANGE): a
+  // non-default value rides as a 23rd style element, appended
+  // only when non-default — default links keep their exact
+  // historic 15/22-element form byte-for-byte, and no retired
+  // slot is reinterpreted (a legacy underline mask can never be
+  // misread as a gap). When the gap is non-default the full
+  // extension rides too, so the element lands at index 22.
+  const besideGap = st.spacing.footerBesideGap ?? DEFAULT_SPACING.footerBesideGap;
+  const besideDefault = besideGap === DEFAULT_SPACING.footerBesideGap;
+  const styleArr = extDefault && besideDefault ? styleBase
+    : [...styleBase, ...styleExt, ...(besideDefault ? [] : [besideGap])];
   const tuple = [
     state.part, state.pkg, state.marking, state.logo, state.spec,
     state.view === "no-remap" ? 1 : 0,
-    extDefault ? styleBase : [...styleBase, ...styleExt],
+    styleArr,
     (state.showFootprint ? 0 : 1) | (state.showLegend ? 0 : 2) |
     (state.ep ? 0 : 4) | (state.showPinBands ? 0 : 8) |
     (state.ep ? 16 : 0),
@@ -413,7 +424,7 @@ export function unpack(a) {
       typeof logo !== "string" || typeof spec !== "string") bad("part fields");
   if (view !== 0 && view !== 1) bad("view");
   if (!Number.isInteger(flags) || flags < 0 || flags > 63) bad("flags");
-  if (!Array.isArray(style) || ![15, 22].includes(style.length)) bad("style");
+  if (!Array.isArray(style) || ![15, 22, 23].includes(style.length)) bad("style");
   const [chipW, chipH, leadColor, pkgColor, silkRot, titleFs, blockFs, specFs,
     silkFs, fonts, boldMask, layout, spacing6, footW, chartTheme,
     subtitleFs, fontSubtitle, italicMask, underlineMask, markingColor,
@@ -425,6 +436,8 @@ export function unpack(a) {
        typeof markingColor !== "string" ||
        !isNum(subtitleGap) || subtitleGap < 0 ||
        ![0, 1].includes(subtitleBold))) bad("style extension");
+  if (style.length === 23 && (!isNum(style[22]) || style[22] < 0))
+    bad("style beside gap");
   if (![chipW, chipH, silkRot, titleFs, blockFs, specFs, silkFs, footW].every(isNum) ||
       typeof leadColor !== "string" || typeof pkgColor !== "string") bad("style values");
   if (!Array.isArray(fonts) || fonts.length !== 4 || fonts.some(f => typeof f !== "string"))
@@ -658,6 +671,10 @@ export function unpack(a) {
   } else if (imgLink || imgSrc || imgPt.ptX || imgPt.ptY || imgDims.iw) bad("image extension without image");
   const maskObj = m => ({ title: !!(m & 1), subtitle: !!(m & 2),
     block: !!(m & 4), spec: !!(m & 8), silk: !!(m & 16) });
+  // The 23rd style element (footerBesideGap, round 3 point 4):
+  // present only when the link carries a non-default gap.
+  const besideFromLink = style.length > 22 &&
+    style[22] !== DEFAULT_SPACING.footerBesideGap ? style[22] : null;
   const out = canonicalizeState({
     part, subtitle: subtitle || "", pkg, marking, logo, spec, view: view ? "no-remap" : "full",
     style: { chipW: chipW || STYLE_DEFAULTS.chipW, chipH: chipH || STYLE_DEFAULTS.chipH,
@@ -676,10 +693,11 @@ export function unpack(a) {
       footPos: layout[0] ? "right" : "left",
       legendPos: ["centre", "left", "right"][layout[1]],
       showSpec: !layout[2],
-      spacing: spacing6 === 0 && subtitleGap == null ? undefined
+      spacing: spacing6 === 0 && subtitleGap == null && besideFromLink == null ? undefined
         : { ...(spacing6 === 0 ? {} :
               Object.fromEntries(LINK_SPACING_KEYS.map((k, i) => [k, spacing6[i]]))),
-            ...(subtitleGap != null ? { subtitleGap } : {}) },
+            ...(subtitleGap != null ? { subtitleGap } : {}),
+            ...(besideFromLink != null ? { footerBesideGap: besideFromLink } : {}) },
       footW: footW || undefined, chartTheme },
     showFootprint: !(flags & 1), showLegend: !(flags & 2),
     // legacy bit 4 (hideGndPad) merges into ep via canonicalizeState

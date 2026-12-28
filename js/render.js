@@ -2049,6 +2049,7 @@ export function renderSVG(state, opts = {}) {
     brandFlushNeed: THEME.title.align === "left"
       ? titleWF + 48 + brandExtent(12) + 2 * sideMargin
       : titleWF + 96 + 2 * brandExtent(12) + 2 * sideMargin,
+    besideGap: SP.footerBesideGap,
     chipW: CHIP_W });
   const baseContentW = _frame.baseContentW;
   // Shift 1 — one-sided collapse.
@@ -2092,7 +2093,8 @@ export function renderSVG(state, opts = {}) {
     itemsCount: items.length, specCount: specLines.length,
     specFs, specLineH, legendSpecGap: SP.legendSpecGap,
     chipW: CHIP_W, chipH: CHIP_H, gap: GAP, pitch: PITCH(),
-    specTotalW, legendPos: state.style?.legendPos });
+    specTotalW, legendPos: state.style?.legendPos,
+    besideGap: SP.footerBesideGap });
   const { footW, footK, footH, footX, areaL, areaR, areaW, perRow,
     legendRows, legendH, specBlockH, legendSpecH, blockW } = _foot;
   let footerH = _foot.footerH;
