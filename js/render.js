@@ -7,7 +7,7 @@ import { chartSides, chartBands, twoBandSides, physicalBands, attachSolvedBands,
 import { DEFAULT_SPACING, svgViewBoxSize } from "./format.js";
 import { parseLabelRuns, stripMarkup, labelMatches, labelWidth, runWidth } from "./markup.js";
 import { themeByIndex, themeSetColor, mix } from "./themes.js";
-import { brandGroup, brandWidth, brandExtent } from "./brand.js";
+import { brandGroup, brandExtent } from "./brand.js";
 import { measureText, textStack } from "./measure.js";
 
 const FONT = "'Noto Sans','Helvetica Neue',Arial,sans-serif";
@@ -3087,20 +3087,42 @@ export function renderSVG(state, opts = {}) {
       brandGroup(brandX, base, brandFs, { ink: THEME.ink, hole }) + `</g>`);
   }
   if (opts.measure) {
-    // Measurements overlay (Layout toggle, Mingjie 2026-12-27):
-    // SCREEN-ONLY — app.js passes opts.measure for the live
-    // render only; exports and share-link renders never set it,
-    // and the flag lives outside chart state, so no file or
-    // link can carry the overlay. A dashed border (the REDACT
-    // seals' theme-independent accent, #c62828) around each
-    // composed item — frame, IC body, each band, the footer
-    // footprint block, the legend/spec block, the title block,
-    // the EP callout — plus the measured gaps between the
-    // items' union and the frame edges, and each band's extent
-    // against the body axis where they differ. Chart units,
-    // one decimal, the chart's MONO face.
-    const ACC = "#c62828";
-    const items = [], notes = [], extras = [];
+    // Measurements overlay (Layout toggle, Mingjie 2026-12-27;
+    // drawing rules round 3 / B-5 option B): SCREEN-ONLY —
+    // app.js passes opts.measure for the live render only;
+    // exports and share-link renders never set it, and the flag
+    // lives outside chart state, so no file or link can carry
+    // the overlay. TWO vocabularies, no third style:
+    //   MARGIN LINES — SOLID BLUE (#1565c0), a pair of rails at
+    //   BOTH edges of each margin band, drawn from solver
+    //   coordinates across the margin's whole region end to
+    //   end (frame margins span the full crop; a section's
+    //   margin stays inside its section). A rail pair's
+    //   separation IS the spacing value by the point-3 proofs,
+    //   so its label reports the proof, not a measurement.
+    //   OBJECT REGIONS — DASHED RED (#c62828, dash 10 6)
+    //   rectangles at the object's TRUE extent: solver-defined
+    //   extents, with text objects (title / subtitle / brand /
+    //   spec block) at their solved widths (browser-measured
+    //   in the app, per-weight table in node; brand at its
+    //   exact placement extent, brandExtent).
+    // Plus the gaps between the items' union and the frame
+    // edges, and each band's extent against the body axis
+    // where they differ. Chart units, one decimal, MONO face.
+    const ACC = "#c62828", BLUE = "#1565c0";
+    const items = [], notes = [], rails = [];
+    const rail = (x1, y1, x2, y2) => rails.push({ x1, y1, x2, y2 });
+    const bandRailsH = (y, h, x0, x1, v) => { // horizontal band: rails at both edges
+      if (h < 0) return;
+      rail(x0, y, x1, y); rail(x0, y + h, x1, y + h);
+      if (v != null) notes.push({ x: (x0 + x1) / 2, y: y + h / 2 + 10, t: v.toFixed(1) });
+    };
+    const bandRailsV = (x, w, y0, y1, v) => { // vertical band: rails at both edges
+      if (w < 0) return;
+      rail(x, y0, x, y1); rail(x + w, y0, x + w, y1);
+      if (v != null) notes.push({ x: x + w / 2, y: (y0 + y1) / 2,
+        t: v.toFixed(1), rot: -90 });
+    };
     const add = (x, y, w, h) => { if (w > 0 && h > 0) items.push({ x, y, w, h }); };
     if (quadDiamond) {
       const cs = diaCorners(W / 2, (pkgTop + pkgBot) / 2);
@@ -3128,41 +3150,67 @@ export function renderSVG(state, opts = {}) {
     }
     if (showFoot) add(footX + footBodyDx, footY + footBodyDy + footOffY,
       box.width * footK, box.height * footK);
+    let blockX = null;
     if (blockW > 0) {
-      const bL = lpos === "left" ? areaL : lpos === "right" ? areaR - blockW
+      blockX = lpos === "left" ? areaL : lpos === "right" ? areaR - blockW
         : areaL + (areaW - blockW) / 2;
-      add(bL, legendSpecY, blockW, legendSpecH);
+      add(blockX, legendSpecY, blockW, legendSpecH);
     }
     const titleItemX = brandLeftTitle ? (cropFlush ? cropLeft + sideMargin : contentX)
       : titleCx - titleWF / 2;
     add(titleItemX, titleY - titleCapH, titleWF, titleCapH + titleDesc);
     if (subtitle) {
-      const subW = subtitle.length * subtitleFs * subAdv;
+      const subW = subtitleW;
       add(brandLeftTitle ? (cropFlush ? cropLeft + sideMargin : contentX)
           : titleCx - subW / 2,
         titleY + subtitleExtra - subCapH, subW, subCapH + subDesc);
     }
-    // The header's THREE margins as distinct measured items
-    // (round 2): above the title (frame top -> title cap
-    // top), between title and subtitle (title descender line
-    // -> subtitle cap top), below the header (header ink
-    // bottom -> pinout top). Their heights ARE the spacing
-    // values by construction; each band carries its value.
-    const marginBand = (y, h, v) => {
-      if (h <= 0) return;
-      extras.push({ x: titleItemX, y, w: titleWF, h });
-      notes.push({ x: titleItemX - 10, y: y + h / 2 + 10, t: v.toFixed(1), anchor: "end" });
-    };
-    marginBand(0, SP.top, SP.top);
-    if (subtitle) marginBand(titleY + titleDesc, SP.subtitleGap, SP.subtitleGap);
-    marginBand(SP.top + headerH, SP.titleGap, SP.titleGap);
-    // The brand (wordmark) as its own measured item, with its
-    // cap-rule dimensions: height (cap + desc at brandFs)
-    // against the title's height, width against the space
-    // beside the title (both caps are solveBrandPlacement's).
+    // Margin rails (round 3): every margin as a blue rail pair
+    // at both band edges, spanning its region end to end.
+    // Frame margins span the full crop; the header margins
+    // span the header section (the title's extent for
+    // subtitleGap, the full crop for the full-width top and
+    // below-header bands); footer margins span the footer
+    // section. Rail separations are the spacing values by
+    // construction (point-3 proofs in the build record).
+    bandRailsH(0, SP.top, cropLeft, cropRight, SP.top);
+    bandRailsH(H - SP.bottom, SP.bottom, cropLeft, cropRight, SP.bottom);
+    bandRailsV(cropLeft, SP.side, 0, H, SP.side);
+    bandRailsV(cropRight - SP.side, SP.side, 0, H, SP.side);
+    if (subtitle)
+      bandRailsH(titleY + titleDesc, SP.subtitleGap,
+        titleItemX, titleItemX + titleWF, SP.subtitleGap);
+    bandRailsH(SP.top + headerH, SP.titleGap, cropLeft, cropRight, SP.titleGap);
+    bandRailsH(pinoutBottom, SP.footerGap, cropLeft, cropRight, SP.footerGap);
+    if (showFoot && blockX != null) {
+      // Beside-gap rails from the SOLVED coordinates, not the
+      // spacing field: the pair spans [footX + footW, areaL]
+      // (footPos left) or [areaR, footX] (right), whose
+      // separation is the beside gap by the point-4
+      // substitution in solveFooter — the label reports the
+      // solved difference, which IS the field's value by
+      // construction. (Production divergence from the round-2
+      // prototype, which read SP.footerBesideGap directly:
+      // the geometry-derived form keeps the overlay correct
+      // for any spacing state and keeps point 7 independent
+      // of point 4's format change.)
+      if (state.style?.footPos === "right")
+        bandRailsV(areaR, footX - areaR,
+          footY, footY + footerH, footX - areaR);
+      else
+        bandRailsV(footX + footW, areaL - (footX + footW),
+          footY, footY + footerH, areaL - (footX + footW));
+      if (legendH && specBlockH)
+        bandRailsH(legendSpecY + legendH, SP.legendSpecGap,
+          blockX, blockX + blockW, SP.legendSpecGap);
+    }
+    // The brand (wordmark) as its own object region, at its
+    // TRUE extent: width brandExtent(brandFs) (the placement
+    // sum the painter advances by), height cap + desc at
+    // brandFs against the title's height.
     {
       const bBase = titleY - (titleFs - brandFs) * 0.716;
-      const bW2 = brandWidth(brandFs), bH2 = (0.716 + 0.212) * brandFs;
+      const bW2 = brandExtent(brandFs), bH2 = (0.716 + 0.212) * brandFs;
       add(brandX, bBase - 0.716 * brandFs, bW2, bH2);
       notes.push({ x: brandX + bW2 / 2, y: bBase + 0.212 * brandFs + 34,
         t: `${bW2.toFixed(0)}x${bH2.toFixed(0)}` });
@@ -3187,10 +3235,11 @@ export function renderSVG(state, opts = {}) {
       `<text x="${x.toFixed(1)}" y="${y.toFixed(1)}" text-anchor="${anchor || "middle"}" font-family="${MONO}" font-size="30" fill="${ACC}"${rot ? ` transform="rotate(${rot} ${x.toFixed(1)} ${y.toFixed(1)})"` : ""}>${t}</text>`;
     const rect = (x, y, w, h) =>
       `<rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${w.toFixed(1)}" height="${h.toFixed(1)}" fill="none" stroke="${ACC}" stroke-width="2" stroke-dasharray="10 6"/>`;
+    const line = r =>
+      `<line x1="${r.x1.toFixed(1)}" y1="${r.y1.toFixed(1)}" x2="${r.x2.toFixed(1)}" y2="${r.y2.toFixed(1)}" stroke="${BLUE}" stroke-width="2"/>`;
     out.push(`<g data-measurements="1">` +
-      rect(cropLeft, 0, cropRight - cropLeft, H) +
+      rails.map(line).join("") +
       items.map(i => rect(i.x, i.y, i.w, i.h)).join("") +
-      extras.map(i => rect(i.x, i.y, i.w, i.h)).join("") +
       txt(cropLeft + gapL / 2, H / 2, gapL.toFixed(1), -90) +
       txt(cropRight - gapR / 2, H / 2, gapR.toFixed(1), -90) +
       txt(W / 2, Math.max(28, gapT / 2 + 10), gapT.toFixed(1)) +
