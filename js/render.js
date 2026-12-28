@@ -3328,18 +3328,20 @@ export function renderSVG(state, opts = {}) {
     // Margin rails (round 3): every margin as a blue rail pair
     // at both band edges, spanning its region end to end.
     // Frame margins span the full crop; the header margins
-    // span the header section (the title's extent for
-    // subtitleGap, the full crop for the full-width top and
-    // below-header bands); footer margins span the footer
-    // section. Rail separations are the spacing values by
-    // construction (point-3 proofs in the build record).
+    // span the header section — since Point 6 (Mingjie
+    // 2026-12-27, Q2 = A) the subtitleGap pair spans the
+    // full crop like the full-width top and below-header
+    // bands (it formerly spanned the title's extent only);
+    // footer margins span the footer section. Rail
+    // separations are the spacing values by construction
+    // (point-3 proofs in the build record).
     bandRailsH(0, SP.top, cropLeft, cropRight, SP.top);
     bandRailsH(H - SP.bottom, SP.bottom, cropLeft, cropRight, SP.bottom);
     bandRailsV(cropLeft, SP.side, 0, H, SP.side);
     bandRailsV(cropRight - SP.side, SP.side, 0, H, SP.side);
     if (subtitle)
       bandRailsH(titleY + titleDesc, SP.subtitleGap,
-        titleItemX, titleItemX + titleWF, SP.subtitleGap);
+        cropLeft, cropRight, SP.subtitleGap);
     bandRailsH(SP.top + headerH, SP.titleGap, cropLeft, cropRight, SP.titleGap);
     bandRailsH(pinoutBottom, SP.footerGap, cropLeft, cropRight, SP.footerGap);
     if (showFoot && blockX != null) {
