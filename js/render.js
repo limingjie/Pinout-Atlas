@@ -7,7 +7,7 @@ import { chartSides, chartBands, twoBandSides, physicalBands, attachSolvedBands,
 import { DEFAULT_SPACING, svgViewBoxSize } from "./format.js";
 import { parseLabelRuns, stripMarkup, labelMatches, labelWidth, runWidth } from "./markup.js";
 import { themeByIndex, themeSetColor, mix } from "./themes.js";
-import { brandGroup, brandWidth } from "./brand.js";
+import { brandGroup, brandWidth, brandExtent } from "./brand.js";
 import { measureText, textStack } from "./measure.js";
 
 const FONT = "'Noto Sans','Helvetica Neue',Arial,sans-serif";
@@ -2038,6 +2038,17 @@ export function renderSVG(state, opts = {}) {
     legendOrSpec: state.showLegend !== false || specLines.length > 0,
     epCalloutRelL,
     titleHalfW: Math.max(titleWF, subtitleW) / 2,
+    // B-4 (round 3): the flush crop width at which the brand
+    // placement's avail reaches brandExtent(12) exactly —
+    // derived from the placement formulas: centred title,
+    // avail = cropW/2 - titleW/2 - 48 - sideMargin, solved
+    // for avail = brandExtent(12); left-aligned title, brand
+    // on the right, avail = cropW - titleW - 48 -
+    // 2*sideMargin, solved the same way. The frame widens a
+    // flush crop symmetrically to at least this width.
+    brandFlushNeed: THEME.title.align === "left"
+      ? titleWF + 48 + brandExtent(12) + 2 * sideMargin
+      : titleWF + 96 + 2 * brandExtent(12) + 2 * sideMargin,
     chipW: CHIP_W });
   const baseContentW = _frame.baseContentW;
   // Shift 1 — one-sided collapse.
@@ -2094,7 +2105,8 @@ export function renderSVG(state, opts = {}) {
   const brandLeftTitle = THEME.title.align === "left";
   const titleW = titleWF;
   const _brand = solveBrandPlacement({ leftTitle: brandLeftTitle,
-    contentX, contentW, cropLeft, cropRight, titleW, titleCx, titleFs });
+    contentX, contentW, cropLeft, cropRight, titleW, titleCx, titleFs,
+    sideMargin });
   const brandFs = _brand.fs, brandX = _brand.x;
   // legend+spec block vertically centred in the footer area beside the
   // package (footer height = max(package, legend+spec), so this is 0

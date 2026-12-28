@@ -26,6 +26,13 @@ const ADV = { P: .66, N: .76, U: .76, T: .66, A: .72, t: .36, l: .28, a: .60, s:
 // 7.10em + 2px offset, clipping the s by ~1.5px at 22px).
 export const BRAND_W_EM = 7.32;
 export const brandWidth = fs => fs * BRAND_W_EM;
+// The chart wordmark's TRUE extent (Layout round 3): the painter
+// places every letter by the ADV table above and the two runs'
+// widths are the run constants below, so the painted extent is
+// the sum of the advances it advances by — exact by construction,
+// independent of any font's glyph ink. brandWidth (7.32em) stays
+// the anti-crop RESERVE for the nav/favicon uses; the chart's
+// placement, reserve and measurement read brandExtent.
 
 // The wordmark is two runs — PINOUT (ink, with resistor I and chip O)
 // and Atlas (blue) — drawn by separate helpers so the narrow header can
@@ -35,6 +42,10 @@ export const brandWidth = fs => fs * BRAND_W_EM;
 const CHIP_SLOT_EM = 2 * (0.716 * 0.52) + 2 * (0.716 * 0.52) * 0.34 - 0.06;
 export const BRAND_PINOUT_EM = ADV.P + 0.54 + 0.02 + ADV.N + CHIP_SLOT_EM + ADV.U + ADV.T; // ≈4.338
 export const BRAND_ATLAS_EM = [..."Atlas"].reduce((s, ch) => s + ADV[ch], 0); // 2.51
+// brandGroup seats the Atlas run at x + PINOUT_EM*fs + 0.28*fs,
+// so the one-row extent is PINOUT + 0.28 + ATLAS ≈ 7.128em.
+export const BRAND_EXTENT_EM = BRAND_PINOUT_EM + 0.28 + BRAND_ATLAS_EM;
+export const brandExtent = fs => fs * BRAND_EXTENT_EM;
 
 function pinoutRun(x, base, fs, { ink, blue, hole }) {
   const cap = fs * 0.716, out = [];

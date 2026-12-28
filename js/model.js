@@ -3,7 +3,7 @@
 // Moved out of data.js (repo-structure Phase 2); data.js keeps
 // the catalogue, sets, colours and package helpers.
 import { activePins, epPinOf } from "./data.js";
-import { brandWidth } from "./brand.js";
+import { brandExtent } from "./brand.js";
 import { visibleUnits } from "./markup.js";
 
 // ---- Unified side model (2026-12-22 gap bundle) ----
@@ -827,12 +827,16 @@ export function solveSilkPlacement(metrics, mode, ctx) {
 // solved; placement (phase 2) runs after the crop exists.
 export function solveBrandReserve({ align, titleWF, pkgW, sideMargin,
     oneSide }) {
+  // The chart brand's width term is its TRUE extent
+  // (brandExtent, round 3) — the reserve, the placement cap and
+  // the overlay all read the same quantity, so the box the
+  // frame reserves is the box the painter paints.
   const brandHalf = align === "left"
-    ? (titleWF + 48 + brandWidth(12)) / 2
-    : titleWF / 2 + 48 + brandWidth(12);
+    ? (titleWF + 48 + brandExtent(12)) / 2
+    : titleWF / 2 + 48 + brandExtent(12);
   let brandHalfFlush = 0;
   if (oneSide) {
-    const bw12 = brandWidth(12);
+    const bw12 = brandExtent(12);
     if (align === "left") {
       if (!oneSide.emptyLeft) // empty side is right
         brandHalfFlush = titleWF + pkgW / 2 - sideMargin + 72 + bw12;
@@ -849,14 +853,29 @@ export function solveBrandReserve({ align, titleWF, pkgW, sideMargin,
 // floored at 12; cap-top aligned with the title (the caller
 // computes base from titleY).
 export function solveBrandPlacement({ leftTitle, contentX, contentW,
-    cropLeft, cropRight, titleW, titleCx, titleFs }) {
-  const boundL = Math.max(contentX, cropLeft + 24);
-  const boundR = Math.min(contentX + contentW, cropRight - 24);
+    cropLeft, cropRight, titleW, titleCx, titleFs, sideMargin = 24 }) {
+  // Bounds honour the BORDER MARGIN (round 3, point 6): the
+  // brand box sits exactly spacing.side inside the crop edges
+  // — boundL = cropLeft + sideMargin, boundR = cropRight -
+  // sideMargin — never the old hard-coded 24 (which put the
+  // brand 26 units inside the default 50 margin, and silently
+  // replaced a user's smaller margin). The content-edge terms
+  // stay as the second bound, as before. By substitution the
+  // brand's box margin to the crop edge is exactly
+  // min(sideMargin, content-edge distance) on its side; the
+  // census in the build record verifies the crop-edge term is
+  // the binding one (or names the exceptions).
+  const boundL = Math.max(contentX, cropLeft + sideMargin);
+  const boundR = Math.min(contentX + contentW, cropRight - sideMargin);
   const avail = leftTitle
     ? boundR - (contentX + titleW + 48)
     : (titleCx - titleW / 2 - 48) - boundL;
-  const fs = Math.max(12, Math.min(titleFs * 0.42, avail / brandWidth(1)));
-  const x = leftTitle ? boundR - brandWidth(fs) : boundL;
+  // B-4 (option A): fs floors at 12 and the FRAME widens until
+  // avail >= brandExtent(12) (reserve + the frame solver's
+  // flush brand need), so the cap below never has to shrink
+  // the wordmark under its floor to fit.
+  const fs = Math.max(12, Math.min(titleFs * 0.42, avail / brandExtent(1)));
+  const x = leftTitle ? boundR - brandExtent(fs) : boundL;
   return { boundL, boundR, avail, fs, x };
 }
 
@@ -973,7 +992,7 @@ export function solveChartFrame(o) {
     isImg, useRatio, leftLen, rightLen, pkgW,
     brandHalf, brandHalfFlush, tbEmpty, tabEdge, tabReach,
     stubW, besideNeed, legendOrSpec, chipW,
-    titleHalfW = null } = o;
+    titleHalfW = null, brandFlushNeed = 0 } = o;
   let W = o.W, pkgX = o.pkgX;
   let bandEndL = o.bandEndL, badge0 = o.badge0, fn0 = fn0In;
   // Title half-extent (round 3): the SOLVED title/subtitle
@@ -1126,6 +1145,16 @@ export function solveChartFrame(o) {
   // (iterating because the auto footer width grows with the
   // crop).
   if (cropFlush) {
+    // B-4 (round 3): widen the flush crop symmetrically
+    // (titleCx, the crop centre, is unmoved) until the brand
+    // placement's avail reaches brandExtent(12) — the frame
+    // widening Mingjie's ruling requires, applied to the
+    // flush path whose crop is body-anchored and so does not
+    // inherit the symmetric contentHalf reserve.
+    if (brandFlushNeed > cropRight - cropLeft) {
+      const grow = (brandFlushNeed - (cropRight - cropLeft)) / 2;
+      cropLeft -= grow; cropRight += grow;
+    }
     if (showFoot || besideNeed) {
       for (let i = 0; i < 6; i++) {
         const cropW2 = cropRight - cropLeft;

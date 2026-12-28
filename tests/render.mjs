@@ -1,5 +1,5 @@
 // Render suite — the side/gap model (js/model.js) and the chart renderer (js/render.js, themes, brand).
-import { brandWidth } from "../js/brand.js";
+import { brandWidth, brandExtent } from "../js/brand.js";
 import { headerPreset } from "../js/format.js";
 // One of the per-area suites imported by tests/run.mjs
 // (repo-structure Phase 3: tests moved verbatim from the
@@ -3429,10 +3429,23 @@ await test("rollout: one-sided body alignment — band centring supersedes flush
   // margin by exactly 8.5: 194 -> 202.5 and 220 -> 228.5
   // (measured on the round-3 point-1 tree; derivation in
   // LAYOUT-R3-BUILD).
+  // RE-PIN (layout round 3, points 1+6, 2026-12-27): the
+  // frame now reserves the title's TRUE bold width (above)
+  // and the brand's TRUE painted extent (brandExtent in
+  // place of the 7.32em reserve). This part is FLUSH, so
+  // the B-4 flush widening applies: the {Right} crop grows
+  // to the brand-need width titleW + 96 + 2*brandExtent(12)
+  // + 2*side = 423.7 + 96 + 2 x 85.5338 + 100 = 790.7676 —
+  // EXACTLY, no integer snap (point 3 / B-R2-2) — and its
+  // strip margins equalise at (790.7676 - 338) / 2 =
+  // 226.3838. The {Left} crop (791) already exceeds the
+  // need, so its margins stay (791 - 338) / 2 = 226.5.
+  // (The round-3 prototype, which retained the snap, read
+  // 791 / 226.5 on both sides; production drops the snap.)
   const hrSvg = renderSVG(hdr(["right"])), [hvx, , hvw] = vb(hrSvg), hStrip = stripOf(hrSvg);
-  assert(Math.abs(hStrip.x - hvx - 202.5) < 1, "HDR-1x8 {Right}: strip centred, not flush (margin 202.5, was 50)");
+  assert(Math.abs(hStrip.x - hvx - 226.3838) < 1, "HDR-1x8 {Right}: strip centred, not flush (margin 226.3838, was 50)");
   const hlSvg = renderSVG(hdr(["left"])), [hlx, , hlw] = vb(hlSvg), hlStrip = stripOf(hlSvg);
-  assert(Math.abs(hlx + hlw - (hlStrip.x + hlStrip.w) - 228.5) < 1, "HDR-1x8 {Left}: strip centred, not flush (margin 228.5, was 50)");
+  assert(Math.abs(hlx + hlw - (hlStrip.x + hlStrip.w) - 226.5) < 1, "HDR-1x8 {Left}: strip centred, not flush (margin 226.5, was 50)");
 });
 
 await test("rollout: square-default all-4 fanout is crossing-free; user gaps retired (P7)", () => {
@@ -4095,7 +4108,10 @@ await test("canvas composition: composed rows fit the crop in every combination 
   // number circles stay inside the crop. Text widths use the
   // renderer's own model (title 0.60 x fs per char, spec 0.50
   // since the F2 recalibration, layout fix 2026-12-27; the
-  // brand is brandWidth(fs)). The state matrix covers every failure class
+  // brand is brandExtent(fs) — the PAINTED extent (layout
+  // round 3, point 6: brandWidth stays the larger reserve
+  // used for nav/favicon only; placement and this clearance
+  // assertion both work in the painted extent now). The state matrix covers every failure class
   // the 2026-12-24 combination sweep found: fanned T/B bands on
   // image parts, one-sided collapse states, the flush header /
   // footer rows of the 1x8-header 74HC00 screenshots, and the
@@ -4138,7 +4154,7 @@ await test("canvas composition: composed rows fit the crop in every combination 
     assert(title.l >= cx0 - TOL && title.r <= cx1 + TOL,
       label + ": title inside crop");
     // brand vs title: the 48 gap at the emitted brand size
-    const bW = brandWidth(num("brand-fs")), bX = num("brand-x");
+    const bW = brandExtent(num("brand-fs")), bX = num("brand-x");
     if (svg.includes('data-brand-side="left"'))
       assert(bX + bW + 48 <= title.l + TOL,
         label + `: brand clears title (brand ends ${(bX + bW).toFixed(0)}, title starts ${title.l.toFixed(0)})`);
