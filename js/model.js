@@ -1255,6 +1255,29 @@ export function solveChartFrame(o) {
         const grow = (brandFlushNeed - (cropRight - cropLeft)) / 2;
         cropLeft -= grow; cropRight += grow;
       }
+      // Canvas-bound completion (points-build Blocker 2 = A,
+      // Mingjie 2026-12-27): the symmetric grow above delivers
+      // the CROP-bound form of the need (avail = cropW -
+      // titleW - 50 - 2*sideMargin), but the left placement's
+      // avail is boundR - (cropLeft + sideMargin) - titleW -
+      // 50 with boundR = min(contentX + contentW, cropRight -
+      // sideMargin) — when the CANVAS edge binds, the grow
+      // cannot raise avail (the canvas edge is fixed and the
+      // anchored crop edge moves with its body). Measured on
+      // the themed corpus: all 44 shortfall renders are this
+      // sub-case (cropW == brandFlushNeed exactly, avail short
+      // by up to 303.4). avail >= brandExtent(titleFs) iff
+      // boundR - cropLeft >= brandFlushNeed - sideMargin, so
+      // grow the crop's LEFT edge by the exact deficit: it is
+      // the unanchored edge when emptyRight, and when
+      // emptyLeft growing the anchored edge outward past
+      // sideMargin is the composed-row fit's own move below.
+      // The title paints at cropLeft + sideMargin and follows
+      // the edge, so the painted separation lands exactly on
+      // the need identity (gap == 50 at the boundary).
+      const boundR = Math.min(contentX + contentW, cropRight - sideMargin);
+      const spanDeficit = (brandFlushNeed - sideMargin) - (boundR - cropLeft);
+      if (spanDeficit > 0) cropLeft -= spanDeficit;
     } else if (brandFlushNeed > 0) {
       const boundOff = Math.max(contentX - cropLeft, sideMargin);
       const effNeed = brandFlushNeed + 2 * (boundOff - sideMargin);
