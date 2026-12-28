@@ -740,10 +740,12 @@ export function solveTextMetrics(state, { ts = 1, subtitleGap = 0,
   // .50, so the cap and the frame disagreed about the same
   // line by 67%. The factor is weight-aware (round 3): .50 is
   // the corpus factor measured on the library's spec lines AS
-  // PAINTED (layout analysis 2026-12-27) — and spec paints
+  // PAINTED (layout analysis 2026-12-27) — spec then painted
   // BOLD by default, so .50 is the bold factor; the regular
   // factor is derived from it by the measured sans advance
-  // ratio, .50 x .581/.610 = .476 (stated, not fitted).
+  // ratio, .50 x .581/.610 = .476 (stated, not fitted). Since
+  // 2026-12-27 spec's default is regular, so .476 is the
+  // default-path factor; .50 still applies to explicit bold.
   const specFactor = weights.spec ? 0.50 : 0.476;
   const specFs = Math.round(Math.min(state.style?.specFs || 36,
     1500 / Math.max(1, ...specLines.map(s => s.length), 1) / specFactor) * ts);

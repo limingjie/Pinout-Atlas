@@ -42,6 +42,7 @@ export function buildFontRows() {
       state.style = state.style || {}; state.style.fonts = state.style.fonts || {};
       state.style.fonts[key] = font.value; render(); });
     const size = document.createElement("input"); size.type = "number"; size.step = 2;
+    size.min = 5;
     size.dataset.fsKey = fsKey;
     size.value = state.style?.[fsKey] ?? (key === "silk" ? "" : def);
     if (key === "silk") size.placeholder = "auto";
@@ -49,18 +50,35 @@ export function buildFontRows() {
     // One number-field helper: complete numbers apply live (0 or
     // a cleared field = undefined, i.e. the default / silk auto —
     // the cleared case lands on commit, like every other field).
-    const sizeCtl = bindNumField(size, { unit: "pt",
-      get: () => state.style?.[fsKey],
-      set: v => { (state.style = state.style || {})[fsKey] = v || undefined; render(); },
-      commit: () => { (state.style = state.style || {})[fsKey] =
-        sizeCtl.read() || undefined; render(); } });
+    // 5 pt floor (Mingjie 2026-12-27): a complete number under 5
+    // clamps to 5 in set and commit alike, and the min registered
+    // with bindNumField stops the stepper's own text at 5 — a
+    // font size can no longer be decremented to 0 or below, or
+    // typed at 1–4. 0 keeps its reset meaning (undefined above).
+    const clampFs = v => !v ? undefined : Math.max(5, v);
+    const sizeCtl = bindNumField(size, { unit: "pt", min: 5,
+      get: () => state.style?.[fsKey] ??
+        // Marking only: with no override the field is blank and
+        // its placeholder shows the current AUTO size (render()
+        // mirrors the solved size into it), so a stepper press
+        // seeds from the number the field shows — never from 0.
+        (key === "silk" ? (Number(size.placeholder) || undefined) : undefined),
+      set: v => { (state.style = state.style || {})[fsKey] = clampFs(v); render(); },
+      commit: () => { const raw = sizeCtl.read(), v = clampFs(raw);
+        (state.style = state.style || {})[fsKey] = v;
+        // A commit resyncs the field from the model (the
+        // bindNumField pattern): when the floor changed the
+        // committed number, the field shows the clamped value,
+        // never the sub-5 text that was typed.
+        if (v !== undefined && raw !== v) size.value = v;
+        render(); } });
     const sizeWrap = sizeCtl.wrap;
     const fmt = document.createElement("span"); fmt.className = "fmtBtns";
     for (const [prop, glyph, word] of [["bold","B","Bold"],["italic","I","Italic"]]) {
       const b = document.createElement("button"); b.type = "button";
       b.textContent = glyph;
       const defOn = prop === "bold" &&
-        (key === "title" || key === "block" || key === "spec");
+        (key === "title" || key === "block");
       const on = state.style?.[prop]?.[key] ?? defOn;
       b.className = "fmt" + glyph + (on ? " on" : "");
       b.setAttribute("aria-label", `${label} ${word}`);

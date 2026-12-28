@@ -362,6 +362,17 @@ await test("library states identical to the pre-rollout states (format rollout f
   // its default 50. Representation only, proven in the build
   // record: deleting the new key from each parsed state
   // reproduces all 200 previous hashes exactly.
+  // Regenerated again, deliberately, for the spec font
+  // default change (Mingjie 2026-12-27: "Set the spec font
+  // default to normal text, without bold or italic"): 197
+  // entries re-hashed — their canonical states' only change
+  // is style.bold.spec true -> false (the canonicalize
+  // default), proven in the build record: forcing bold.spec
+  // back to true in each parsed state reproduces all 197
+  // previous hashes exactly. The remaining 3 entries
+  // (ESP-01, HD44780, Raspberry Pi GPIO) are byte-unchanged:
+  // their files carry the combined font form, whose omitted
+  // attrs element already made bold.spec explicitly false.
   const hashes = JSON.parse(fs.readFileSync(
     new URL("./fixtures/pre-rollout-state-hashes.json", import.meta.url), "utf8"));
   const stable = v => JSON.stringify(v, (k, val) =>

@@ -356,14 +356,20 @@ await test("B43 A5 proof: rendered WARN and FAIL cases land in their tiers", () 
   // equal (asserted below — its ink is centred by construction).
   // The rendered FAIL exemplar is now the catalogue 78xx: a
   // one-sided TO-220 layout whose BODY is genuinely off-centre —
-  // centre 59.8 at the odd steps, and 59.8 > 30 -> FAIL; the gate
-  // rejects it. (78xx is not a gated fixture; it serves here as
-  // the rendered proof that the FAIL tier fires on a genuine
-  // centring deviation, not on a measurement artefact.)
+  // centre 59.7 at step 1 (59.8 at steps 3/7), and 59.7 > 30 ->
+  // FAIL; the gate rejects it. (78xx is not a gated fixture; it
+  // serves here as the rendered proof that the FAIL tier fires
+  // on a genuine centring deviation, not on a measurement
+  // artefact.) The step-1 read was 59.8 until the spec font
+  // default change (Mingjie 2026-12-27, spec normal by
+  // default): at the regular spec factor the spec block and
+  // frame narrow (cropW 1568 -> 1501.75 at the turned steps),
+  // moving the read to 59.724 — the body is as off-centre as
+  // ever; only the frame it is read against moved.
   const v78 = a5Evaluate(byPart("78xx"));
   const f1 = v78.find(v => v.metric === "centre" && v.step === 1);
   assert.equal(f1.tier, "FAIL", "78xx step 1 centre is FAIL tier");
-  assert.equal(f1.value.toFixed(1), "59.8", "78xx step 1 centre reads 59.8");
+  assert.equal(f1.value.toFixed(1), "59.7", "78xx step 1 centre reads 59.7");
   assert.equal(a5GateOk(v78), false, "78xx: FAIL blocks the gate");
   const quad = SYN_PACKAGE_FIXTURES[0];
   const pins = Array.from({ length: quad.pins }, (_, i) => ({ n: i + 1, rows: [[{ label: "P" + (i + 1), cat: "GPIO" }]] }));

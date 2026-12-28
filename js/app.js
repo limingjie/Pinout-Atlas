@@ -1,6 +1,6 @@
 import { CP_REFERENCE, DEFAULT_SETS, LEAD_COLORS, MARKING_COLORS, PKG_COLORS, blankPart, ensurePackage, epOf, pin0DefinedFor, fallbackSet, loadPackageIndex, pkgById, pkgPinCount } from "./data.js";
 import { SIDE_KEYS, bodyDimsOf, defaultSidesOf, orientDefault, orientOf, rotateSideKeys, selSidesOf, sideCapability } from "./model.js";
-import { DEFAULT_SPACING, canonicalizeState, parseNumText, stepNumText } from "./format.js";
+import { DEFAULT_SPACING, canonicalizeState, fmtNum, parseNumText, stepNumText } from "./format.js";
 import { decodeState } from "./codec.js";
 import { storeGet, storeRemove, storeSet } from "./storage.js";
 import { pkgOf, renderPackagePreview, renderSVG } from "./render.js";
@@ -57,16 +57,24 @@ export const DD_SVG = `<svg class="ddSvg" viewBox="0 0 24 24" width="14" height=
    separate label (gap rows) or the layout overlay stack (.sp)
    omit them. */
 const NUM_GET = new WeakMap();
+/* Opt-in stepper floor: bindNumField's `min` registers a value
+   stepFieldBy's rewritten text never crosses, so the +/- buttons
+   stop AT the floor instead of stepping past it. Only the Fonts
+   size rows register one (5 pt, 2026-12-27); every other field
+   steps exactly as before. Typed values are the caller's own
+   set/commit business, not this hook's. */
+const NUM_MIN = new WeakMap();
 export const readNumField = (input, fallback = 0) => {
   const v = parseNumText(input.value);
   if (v !== null) return v;
   const f = parseFloat(input.value);
   return Number.isFinite(f) ? f : fallback;
 };
-export function bindNumField(input, { get, set, step, unit, tag,
+export function bindNumField(input, { get, set, step, unit, tag, min,
     events = "input", commit } = {}) {
   if (step != null) input.step = step;
   if (get) NUM_GET.set(input, get);
+  if (min != null) NUM_MIN.set(input, min);
   const wrap = unit !== undefined || tag !== undefined
     ? wrapNum(input, unit, tag) : null;
   if (events === "input" && set)
@@ -82,8 +90,11 @@ export function bindNumField(input, { get, set, step, unit, tag,
   return { input, wrap, read: (fallback = 0) => readNumField(input, fallback) };
 }
 const stepFieldBy = (input, dir) => {
-  input.value = stepNumText(input.value, parseFloat(input.step) || 1, dir,
+  let t = stepNumText(input.value, parseFloat(input.step) || 1, dir,
     NUM_GET.get(input)?.());
+  const mn = NUM_MIN.get(input);
+  if (mn != null) { const v = parseNumText(t); if (v !== null && v < mn) t = fmtNum(mn); }
+  input.value = t;
   input.dispatchEvent(new Event("input", { bubbles: true }));
   input.dispatchEvent(new Event("change", { bubbles: true }));
 };

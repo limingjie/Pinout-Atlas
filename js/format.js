@@ -452,7 +452,7 @@ export function canonicalizeState(input) {
   const boldIn = isObj(st.bold) ? st.bold : {};
   const bold = {};
   for (const k of FONT_KEYS) bold[k] = bool(boldIn[k] ?? combBold[k], `bold.${k}`,
-    k === "title" || k === "block" || k === "spec");
+    k === "title" || k === "block");
   const italicIn = isObj(st.italic) ? st.italic : {};
   const italic = {};
   for (const k of FONT_KEYS) italic[k] = bool(italicIn[k] ?? combItalic[k], `italic.${k}`, false);

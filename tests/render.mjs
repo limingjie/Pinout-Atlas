@@ -4254,7 +4254,11 @@ await test("canvas composition: composed rows fit the crop in every combination 
           : THEMES[st.style?.chartTheme || 0].title.font === "mono" ? 0.602
           : /serif/i.test(st.style?.fonts?.title || "") ? 0.553
           : /mono/i.test(st.style?.fonts?.title || "") ? 0.602 : 0.581);
-      const w = m[2].length * fs * (isSpec ? 0.50 : tAdv)
+      // Spec width factor mirrors the renderer's own weight-aware
+      // pair (model.js specFactor): .50 bold, .476 regular. Spec's
+      // default became regular on 2026-12-27 (Mingjie), so the
+      // factor follows the state's actual spec weight.
+      const w = m[2].length * fs * (isSpec ? (st.style?.bold?.spec ? 0.50 : 0.476) : tAdv)
         - (isTitle ? 3 * (m[2].length - 1) : 0);
       const box = a["text-anchor"] === "start" ? { l: x, r: x + w }
         : a["text-anchor"] === "end" ? { l: x - w, r: x }

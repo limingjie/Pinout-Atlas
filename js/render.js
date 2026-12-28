@@ -843,12 +843,14 @@ const fontFamily = name => esc(({ mono:"ui-monospace,Menlo,Consolas,monospace",
   condensed:FONT, sans:"system-ui,sans-serif", serif:"Georgia,serif" }
   [String(name||"").toLowerCase()] || `'${String(name).replace(/'/g,"")}',sans-serif`));
 const fontOf = (st, key, def="Sans") => fontFamily(st?.style?.fonts?.[key] || def);
-// Bold is the default for every text row; explicit false = regular 400.
-// (Block text used to default to 600, so Bold 700 looked almost identical.)
+// Bold is the default for Title and Block only; explicit false =
+// regular 400. (Block text used to default to 600, so Bold 700
+// looked almost identical. Spec joined the bold defaults until
+// 2026-12-27, when Mingjie set its default to normal text.)
 const boldOf = (st, key) => (st?.style?.bold?.[key] ??
-  (key === "title" || key === "block" || key === "spec")) ? "700" : "400";
-// B/I per font row (Fonts segmented control): subtitle + marking
-// normal by default, Title/Block/Spec bold; italic off (legacy
+  (key === "title" || key === "block")) ? "700" : "400";
+// B/I per font row (Fonts segmented control): subtitle, spec and
+// marking normal by default, Title/Block bold; italic off (legacy
 // Underline data is stripped on canonicalize).
 const textAttrs = (st, key) =>
   `font-weight="${boldOf(st, key)}"` +
