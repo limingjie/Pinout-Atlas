@@ -3309,11 +3309,12 @@ export function renderSVG(state, opts = {}) {
     const pinItemCount = items.length;
     if (showFoot) add(footX + footBodyDx, footY + footBodyDy + footOffY,
       box.width * footK, box.height * footK);
-    let blockX = null;
+    let blockX = null, blockItem = null;
     if (blockW > 0) {
       blockX = lpos === "left" ? areaL : lpos === "right" ? areaR - blockW
         : areaL + (areaW - blockW) / 2;
       add(blockX, legendSpecY, blockW, legendSpecH);
+      blockItem = items[items.length - 1];
     }
     const titleItemX = brandLeftTitle ? (cropFlush ? cropLeft + sideMargin : contentX)
       : titleCx - titleWF / 2;
@@ -3343,22 +3344,28 @@ export function renderSVG(state, opts = {}) {
     bandRailsH(pinoutBottom, SP.footerGap, cropLeft, cropRight, SP.footerGap);
     if (showFoot && blockX != null) {
       // Beside-gap rails from the SOLVED coordinates, not the
-      // spacing field: the pair spans [footX + footW, areaL]
-      // (footPos left) or [areaR, footX] (right), whose
-      // separation is the beside gap by the point-4
-      // substitution in solveFooter — the label reports the
-      // solved difference, which IS the field's value by
-      // construction. (Production divergence from the round-2
-      // prototype, which read SP.footerBesideGap directly:
-      // the geometry-derived form keeps the overlay correct
-      // for any spacing state and keeps point 7 independent
-      // of point 4's format change.)
+      // spacing field — and, since Point 2 variant G2 (Mingjie
+      // 2026-12-27, Q1 = A), spanning the TRUE free interval
+      // between the package and the legend+spec GROUP: the pair
+      // spans [footX + footW, blockX] (footPos left) or
+      // [blockX + blockW, footX] (right), and the label is that
+      // interval's true width. The earlier form railed the
+      // package↔AREA interval [footX + footW, areaL], whose
+      // separation is the beside gap field by the point-4
+      // substitution in solveFooter; when legendPos centres or
+      // rights the block inside its area, the block's own edge
+      // sits farther out by the centring slack, so the true
+      // package↔group interval is the field value plus that
+      // slack (at legendPos left blockX == areaL and the two
+      // readings coincide). The geometry-derived form keeps
+      // the overlay correct for any spacing state and keeps
+      // point 7 independent of point 4's format change.
       if (state.style?.footPos === "right")
-        bandRailsV(areaR, footX - areaR,
-          footY, footY + footerH, footX - areaR);
+        bandRailsV(blockX + blockW, footX - (blockX + blockW),
+          footY, footY + footerH, footX - (blockX + blockW));
       else
-        bandRailsV(footX + footW, areaL - (footX + footW),
-          footY, footY + footerH, areaL - (footX + footW));
+        bandRailsV(footX + footW, blockX - (footX + footW),
+          footY, footY + footerH, blockX - (footX + footW));
       if (legendH && specBlockH)
         bandRailsH(legendSpecY + legendH, SP.legendSpecGap,
           blockX, blockX + blockW, SP.legendSpecGap);
@@ -3439,7 +3446,8 @@ export function renderSVG(state, opts = {}) {
       `<line x1="${r.x1.toFixed(1)}" y1="${r.y1.toFixed(1)}" x2="${r.x2.toFixed(1)}" y2="${r.y2.toFixed(1)}" stroke="${BLUE}" stroke-width="2"/>`;
     out.push(`<g data-measurements="1">` +
       rails.map(line).join("") +
-      items.map(i => rect(i.x, i.y, i.w, i.h)).join("") +
+      items.filter(i => i !== blockItem).map(i => rect(i.x, i.y, i.w, i.h)).join("") +
+      (blockItem ? `<rect data-group="legend-spec" x="${blockItem.x.toFixed(1)}" y="${blockItem.y.toFixed(1)}" width="${blockItem.w.toFixed(1)}" height="${blockItem.h.toFixed(1)}" fill="none" stroke="${BLUE}" stroke-width="2.5"/>` : "") +
       txt(cropLeft + gapL / 2, H / 2, gapL.toFixed(1), -90) +
       txt(cropRight - gapR / 2, H / 2, gapR.toFixed(1), -90) +
       txt(W / 2, Math.max(28, gapT / 2 + 10), gapT.toFixed(1)) +
