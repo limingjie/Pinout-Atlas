@@ -351,9 +351,19 @@ await test("footprint box: per-side reserves, labels inside, preview matches", (
     if (/^QFN/.test(p.id)) // left pads (stub 6) + pad
       assert(box.left === 14, p.id + " left is stub+pad, left=" + box.left);
     const s = canonicalizeState({ ...structuredClone(GENERIC_EXAMPLE), pkg: p.id });
-    const vb = renderPackagePreview(s).match(/viewBox="0 0 ([\d.]+) ([\d.]+)"/);
-    assert(Math.abs(+vb[1] - box.width) < .1 && Math.abs(+vb[2] - box.height) < .1,
-      p.id + " preview box");
+    const vb = renderPackagePreview(s).match(/viewBox="([\d.-]+) 0 ([\d.]+) ([\d.]+)"/);
+    assert(Math.abs(+vb[3] - box.height) < .1, p.id + " preview height");
+    // Preview framing (skew fix, 2026-12-27): the viewBox expands
+    // on the short side by the reserve difference, so the BODY
+    // centre is the frame centre (footprintBox's reserves are
+    // asymmetric — right always carries the width dimension's
+    // sideNeed, left only when a span dimension is drawn there);
+    // the frame still covers the whole box.
+    const vx = +vb[1], vw = +vb[2];
+    assert(Math.abs(vx + vw / 2 - (box.bd.x + box.bd.w / 2)) < .1,
+      p.id + " preview body centred in frame");
+    assert(vx <= .001 && vx + vw >= box.width - .1,
+      p.id + " preview frame covers the box");
   }
 });
 

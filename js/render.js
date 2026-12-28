@@ -789,10 +789,34 @@ export function renderPackagePreview(state) {
   const per = Math.max(1, Math.ceil((pkg.pins || state.pins.length) / 2));
   const footTurns = footTurnsOf(pkg, state);
   const box = footprintBox(pkg, pkg.id || state.pkg, footTurns);
+  // Preview framing (skew fix, 2026-12-27): footprintBox's
+  // horizontal reserves are NOT mirror-symmetric — the right
+  // reserve always carries sideNeed (the width dimension's line
+  // and rotated label), while the left reserve carries the same
+  // sideNeed only when a span dimension is drawn on the left
+  // (span > bodyW). For same-span packages (span <= bodyW: QFN /
+  // DFN quads, headers, image boards — most Custom types) the
+  // left reserve collapses to the pad or the pad stub, so the
+  // body sat (right - left) / 2 left of the box centre (45.1875
+  // units for a QFN quad, 48.1875 for a header / image board).
+  // The chart footer never showed this: it centres the body in
+  // its area from box.bd (footBodyDx). The preview framed the
+  // raw box, so it alone skewed. The preview now expands its
+  // viewBox on the short side by the reserve difference, which
+  // puts the body centre — and the lead ink's centre, which is
+  // symmetric about the body centre — at the exact centre of
+  // the frame. The drawing itself does not move, every
+  // dimension stays inside the frame, and footprintBox (and
+  // with it the chart footer, whose scale derives from
+  // box.width) is untouched.
+  const padL = Math.max(0, box.right - box.left),
+        padR = Math.max(0, box.left - box.right);
+  const vbX = padL ? (-padL).toFixed(1) : "0",
+        vbW = (box.width + padL + padR).toFixed(1);
   // The drawing itself is the ONE package renderer
   // (packageDrawing above); the preview's condition set is:
   // orientation turns, the state's colours, its own clip id.
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${box.width.toFixed(1)} ${box.height.toFixed(1)}" width="100%">` + GRAD +
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${vbX} 0 ${vbW} ${box.height.toFixed(1)}" width="100%">` + GRAD +
     packageDrawing(state, pkg, box, { per, turns: footTurns, clipId: "pkgPrevClip",
       colors: { lead:leadFill(state), pkg:pkg.img ? imgFill(state) : pkgFill(state), silk:silkFill(state) } }) + "</svg>";
 }
