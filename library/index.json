@@ -1671,6 +1671,20 @@
     ]
   },
   {
+    "part": "CH32V307VCT6",
+    "pkg": "LQFP-100",
+    "layer": "Community",
+    "vendor": "wch",
+    "family": "ch32v307",
+    "category": "mcu",
+    "url": "library/mcu/ch32v307/CH32V307VCT6--LQFP-100.json",
+    "page": "part/CH32V307VCT6/",
+    "spec": [
+      "32-bit RISC-V 144MHz / 256kB Flash / 64kB SRAM",
+      "Ethernet 10/100 / USB HS / CAN / SDIO / FSMC / DVP / ADC / DAC"
+    ]
+  },
+  {
     "part": "CH32V307WCU6",
     "pkg": "QFN-68",
     "layer": "Community",
@@ -1724,6 +1738,20 @@
     "spec": [
       "32-bit RISC-V 48MHz / 62kB Flash / 20kB SRAM / USB FS",
       "USB PD / OpAmp / 2.0-5.5V"
+    ]
+  },
+  {
+    "part": "CH32X035F7P6",
+    "pkg": "TSSOP-20",
+    "layer": "Community",
+    "vendor": "wch",
+    "family": "ch32x035",
+    "category": "mcu",
+    "url": "library/mcu/ch32x035/CH32X035F7P6--TSSOP-20.json",
+    "page": "part/CH32X035F7P6/",
+    "spec": [
+      "32-bit RISC-V 48MHz / 62kB Flash / 20kB SRAM / USB FS",
+      "USB PD / OpAmp / Comparator / 2.0-5.5V"
     ]
   },
   {
@@ -2037,6 +2065,19 @@
     ]
   },
   {
+    "part": "ESP32-WROOM-32E",
+    "pkg": "Custom",
+    "layer": "Community",
+    "vendor": "espressif",
+    "family": "esp32",
+    "category": "board",
+    "url": "library/board/espressif/ESP32-WROOM-32E--Custom.json",
+    "page": "part/ESP32-WROOM-32E/",
+    "spec": [
+      "ESP32-D0WD-V3 / Wi-Fi + BT/BLE / 4MB Flash / 3.0-3.6V"
+    ]
+  },
+  {
     "part": "HD44780",
     "pkg": "Custom",
     "layer": "Community",
@@ -2076,6 +2117,20 @@
     "spec": [
       "Quadruple half-H driver",
       "600mA per channel / Internal clamp diodes"
+    ]
+  },
+  {
+    "part": "LGT8F328P",
+    "pkg": "LQFP-32",
+    "layer": "Community",
+    "vendor": "logicgreen",
+    "family": "lgt8f",
+    "category": "mcu",
+    "url": "library/mcu/lgt8f/LGT8F328P--LQFP-32.json",
+    "page": "part/LGT8F328P/",
+    "spec": [
+      "8-bit LGT8XM 32MHz / 32kB Flash / 2kB SRAM",
+      "12-bit ADC / 8-bit DAC / SWD / 1.8-5.5V"
     ]
   },
   {
@@ -2665,6 +2720,20 @@
       "Image: SparkFun Electronics, CC BY-SA 4.0,",
       "via sparkfun/Pro_Micro (GitHub)",
       "— modified: cropped to the board illustration and resized"
+    ]
+  },
+  {
+    "part": "STC8H2K12U",
+    "pkg": "SOP-8",
+    "layer": "Community",
+    "vendor": "stc",
+    "family": "stc8",
+    "category": "mcu",
+    "url": "library/mcu/stc8/STC8H2K12U--SOP-8.json",
+    "page": "part/STC8H2K12U/",
+    "spec": [
+      "8-bit 8051 1T 45MHz / 12kB Flash / 256B + 2304B RAM",
+      "USB FS / 12-bit ADC / PWM / 1.9-5.5V"
     ]
   },
   {

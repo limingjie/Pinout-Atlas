@@ -378,6 +378,11 @@ await test("library states identical to the pre-rollout states (format rollout f
   // from 2026-12-10 — every type on it now has a pinout): only
   // the 24 new entries were added, hashed from their new
   // states; all 200 existing entries verified unchanged.
+  // Regenerated again, deliberately, for Mingjie's own-MCU
+  // additions (2026-12-28): only the 5 new entries were added
+  // (CH32X035F7P6, STC8H2K12U, LGT8F328P, CH32V307VCT6,
+  // ESP32-WROOM-32E); all 224 existing entries verified
+  // unchanged.
   const hashes = JSON.parse(fs.readFileSync(
     new URL("./fixtures/pre-rollout-state-hashes.json", import.meta.url), "utf8"));
   const stable = v => JSON.stringify(v, (k, val) =>
@@ -442,7 +447,7 @@ await test("library Custom parts: pkgCustom.sides fill their axes and keep every
       }
     }
   }
-  assert.equal(checked, 21, "the 21 migrated Custom parts carry pkgCustom.sides");
+  assert.equal(checked, 22, "the 22 migrated Custom parts carry pkgCustom.sides");
 });
 
 await test("blankPart SOP-16: + New blank start (no sample content)", () => {
@@ -1033,7 +1038,7 @@ await test("bundle: LQFP/TQFP, custom defaults (Auto removed), SEO library layer
   (function walk(d){ for (const e of fs.readdirSync(d,{withFileTypes:true}))
     e.isDirectory() ? walk(new URL(e.name+"/",d)) :
       e.name.endsWith(".json") && e.name !== "index.json" && lib.push(new URL(e.name,d)); })(new URL("../library/",import.meta.url));
-  assert.equal(lib.length, 224, "224 curated library files");
+  assert.equal(lib.length, 229, "229 curated library files");
   assert(build.includes("collectEntries") && build.includes('"library"') &&
     !build.includes('"examples"'), "build copies library only, entries carry category");
   assert(js.includes('fetch("library/index.json")') && !js.includes("examples/index.json"),
