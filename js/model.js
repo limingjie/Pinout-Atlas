@@ -659,6 +659,28 @@ export const FONT_METRICS = {
   serif: { adv: 0.553, titleAdv: 0.553, cap: 0.692, desc: 0.238 },
   mono:  { adv: 0.602, titleAdv: 0.602, cap: 0.730, desc: 0.220 },
 };
+// Per-weight rows (Layout round 3, B-1 hybrid): the SAME
+// measurement method as the regular rows (headless Chromium,
+// canvas measureText over the mixed alphabet and the title set
+// A-Z0-9-), at weight 700 — sans adv .610 / titleAdv .631,
+// serif adv .582 / titleAdv .640, mono .602 at both weights
+// (uniform by construction, measured identical). Everywhere
+// the browser does not supply a real measurement (title / spec
+// / brand are measured there — see measure.js), the solver
+// reads the row for the text's ACTUAL weight, so a bold toggle
+// changes the geometry by the table difference instead of
+// painting wider into a reserve sized for the other weight.
+export const FONT_METRICS_BOLD = {
+  sans:  { adv: 0.610, titleAdv: 0.631 },
+  serif: { adv: 0.582, titleAdv: 0.640 },
+  mono:  { adv: 0.602, titleAdv: 0.602 },
+};
+export const metricsFor = (cls, bold) => {
+  const base = FONT_METRICS[cls] || FONT_METRICS.sans;
+  if (!bold) return base;
+  const b = FONT_METRICS_BOLD[cls] || FONT_METRICS_BOLD.sans;
+  return { ...base, adv: b.adv, titleAdv: b.titleAdv };
+};
 // titleAdv is the PART-NAME advance: titles are capitals +
 // digits + hyphens, whose raw advance over the 200-part
 // library corpus medians .606 for the sans class (measured,
@@ -686,9 +708,18 @@ export const fontClassOf = name => {
 // bottom (headerH carries the full header extent; the
 // renderer anchors gridTop to top + headerH + titleGap).
 export function solveTextMetrics(state, { ts = 1, subtitleGap = 0,
-    redact = false, titleClass = "sans", subClass = "sans" } = {}) {
-  const tm = FONT_METRICS[titleClass] || FONT_METRICS.sans;
-  const sm = FONT_METRICS[subClass] || FONT_METRICS.sans;
+    redact = false, titleClass = "sans", subClass = "sans",
+    weights = {}, measure = null, families = {} } = {}) {
+  // Weight-aware rows (round 3): the title/subtitle advances are
+  // read for the weight the painter will emit, so toggling Bold
+  // re-derives every width below. `measure` (B-1 hybrid) is the
+  // browser's real text measurement — (text, {family, weight,
+  // italic, size}) -> width at that size, or null; where it
+  // answers, its width REPLACES the table estimate for title,
+  // subtitle and spec (the margin-attaining texts); where it
+  // does not (node), the per-weight tables answer instead.
+  const tm = metricsFor(titleClass, !!weights.title);
+  const sm = metricsFor(subClass, !!weights.subtitle);
   const titleFs = Math.round(Math.min(state.style?.titleFs || 100,
     1500 / Math.max(1, String(state.part).length) / tm.titleAdv) * ts);
   const subtitle = redact ? "" : String(state.subtitle || "").trim();
@@ -704,18 +735,50 @@ export function solveTextMetrics(state, { ts = 1, subtitleGap = 0,
   const specLines = state.style?.showSpec === false ? []
     : redact ? ["SPECIFICATION WITHHELD PENDING CLEARANCE"]
     : String(state.spec || "").split("\n").filter(s => s.trim());
-  // Spec: ONE factor (0.50, measured — layout analysis
-  // 2026-12-27) for both the size cap and the total width;
+  // Spec: ONE factor for both the size cap and the total width;
   // the old cap divided by .30 while the width multiplied by
   // .50, so the cap and the frame disagreed about the same
-  // line by 67%.
+  // line by 67%. The factor is weight-aware (round 3): .50 is
+  // the corpus factor measured on the library's spec lines AS
+  // PAINTED (layout analysis 2026-12-27) — and spec paints
+  // BOLD by default, so .50 is the bold factor; the regular
+  // factor is derived from it by the measured sans advance
+  // ratio, .50 x .581/.610 = .476 (stated, not fitted).
+  const specFactor = weights.spec ? 0.50 : 0.476;
   const specFs = Math.round(Math.min(state.style?.specFs || 36,
-    1500 / Math.max(1, ...specLines.map(s => s.length), 1) / .50) * ts);
+    1500 / Math.max(1, ...specLines.map(s => s.length), 1) / specFactor) * ts);
   const specLineH = Math.max(52, Math.ceil(specFs * 1.35));
-  const specTotalW = Math.max(0, ...specLines.map(s => s.length)) * specFs * 0.50;
+  // Widths: measured where the browser answers, table otherwise.
+  // The title paints with letter-spacing -3 over its gaps, so
+  // the measured advance sum is reduced by exactly that.
+  const titleText = String(state.part);
+  let titleW = titleText.length * titleFs * tm.titleAdv
+    - 3 * Math.max(0, titleText.length - 1);
+  let subtitleW = subtitle ? subtitle.length * subtitleFs * sm.adv : 0;
+  let specTotalW = Math.max(0, ...specLines.map(s => s.length)) * specFs * specFactor;
+  if (measure) {
+    const mw = (text, fam, bold, italic, fs) => text
+      ? measure(text, { family: fam, weight: bold ? 700 : 400,
+          italic: !!italic, size: fs }) : null;
+    const tM = mw(titleText, families.title, weights.title,
+      state.style?.italic?.title, titleFs);
+    if (tM != null) titleW = tM - 3 * Math.max(0, titleText.length - 1);
+    const sM = mw(subtitle, families.subtitle, weights.subtitle,
+      state.style?.italic?.subtitle, subtitleFs);
+    if (sM != null) subtitleW = sM;
+    let spM = null;
+    for (const line of specLines) {
+      const w = mw(line, families.spec, weights.spec,
+        state.style?.italic?.spec, specFs);
+      if (w == null) { spM = null; break; }
+      spM = Math.max(spM ?? 0, w);
+    }
+    if (spM != null) specTotalW = spM;
+  }
   return { titleFs, subtitle, subtitleFs, subtitleExtra,
            titleCapH, titleDesc, subCapH, subDesc, headerH,
            titleAdv: tm.titleAdv, subAdv: sm.adv,
+           titleW, subtitleW,
            specLines, specFs, specLineH, specTotalW };
 }
 // Marking (silk) set + size: the lines (part name under
@@ -730,7 +793,8 @@ export function solveSilkMetrics(state, { pkgW, bodyH, redact = false }) {
   // (FONT_METRICS; the default silk face is Mono, .602) — the
   // pre-round-2 flat .58 under-measured mono markings and
   // over-shrank sans ones.
-  const adv = FONT_METRICS[fontClassOf(state.style?.fonts?.silk || "Mono")].adv;
+  const adv = metricsFor(fontClassOf(state.style?.fonts?.silk || "Mono"),
+    state.style?.bold?.silk ?? false).adv;
   const fs = Math.max(16, Math.min(state.style?.silkFs || 54,
     ((vertical ? bodyH : pkgW) - 24) / Math.max(1, ...lines.map(s => s.length)) / adv,
     ((vertical ? pkgW : bodyH) - 40) / Math.max(1, lines.length) / 1.25));

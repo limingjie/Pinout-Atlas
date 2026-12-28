@@ -3381,10 +3381,21 @@ await test("rollout: one-sided body alignment — band centring supersedes flush
   // estimate (part-name advance .606, letter-spacing netted)
   // re-frames the canvas: margins 201 -> 194 and 227 -> 220
   // (re-measured on the round-2 tree).
+  // RE-PIN (layout round 3, point 1, 2026-12-27): the title
+  // width is the SOLVED width at the title's actual weight —
+  // "HDR-1x8" paints bold, so titleWF = 7 x 100 x .631 - 18
+  // = 423.7 (was 406.2 at the regular .606 advance). The
+  // brand reserve reads titleWF, so brandHalf grows by
+  // (423.7 - 406.2) / 2 = 8.75; the frame's contentX0 integer
+  // rounding absorbs 0.5 of the doubled growth, the crop
+  // widens by exactly 17 (726 -> 743) and each centred strip
+  // margin by exactly 8.5: 194 -> 202.5 and 220 -> 228.5
+  // (measured on the round-3 point-1 tree; derivation in
+  // LAYOUT-R3-BUILD).
   const hrSvg = renderSVG(hdr(["right"])), [hvx, , hvw] = vb(hrSvg), hStrip = stripOf(hrSvg);
-  assert(Math.abs(hStrip.x - hvx - 194) < 1, "HDR-1x8 {Right}: strip centred, not flush (margin 194, was 50)");
+  assert(Math.abs(hStrip.x - hvx - 202.5) < 1, "HDR-1x8 {Right}: strip centred, not flush (margin 202.5, was 50)");
   const hlSvg = renderSVG(hdr(["left"])), [hlx, , hlw] = vb(hlSvg), hlStrip = stripOf(hlSvg);
-  assert(Math.abs(hlx + hlw - (hlStrip.x + hlStrip.w) - 220) < 1, "HDR-1x8 {Left}: strip centred, not flush (margin 220, was 50)");
+  assert(Math.abs(hlx + hlw - (hlStrip.x + hlStrip.w) - 228.5) < 1, "HDR-1x8 {Left}: strip centred, not flush (margin 228.5, was 50)");
 });
 
 await test("rollout: square-default all-4 fanout is crossing-free; user gaps retired (P7)", () => {

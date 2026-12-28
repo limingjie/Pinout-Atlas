@@ -8,6 +8,7 @@ import { DEFAULT_SPACING, svgViewBoxSize } from "./format.js";
 import { parseLabelRuns, stripMarkup, labelMatches, labelWidth, runWidth } from "./markup.js";
 import { themeByIndex, themeSetColor, mix } from "./themes.js";
 import { brandGroup, brandWidth } from "./brand.js";
+import { measureText, textStack } from "./measure.js";
 
 const FONT = "'Noto Sans','Helvetica Neue',Arial,sans-serif";
 const MONO = "'DejaVu Sans Mono',monospace";
@@ -1040,12 +1041,29 @@ export function renderSVG(state, opts = {}) {
   CHIP_H = _metrics.chipH;
   LINE_H = _metrics.lineH;                     // rows never overlap tall blocks
   BADGE_R = _metrics.badgeR;                   // badges never exceed block height
+  // B-1 hybrid (round 3): the stacks the painter will emit for
+  // title / subtitle / spec, so the browser's canvas measurement
+  // (measure.js) is taken in the same face, weight and size.
+  // In node there is no canvas and solveTextMetrics falls back
+  // to the per-weight tables — same solver, table inputs.
+  const _titleStack = THEME.title.font === "serif" ? "Georgia,serif"
+    : THEME.title.font === "mono" ? MONO
+    : textStack(state.style?.fonts?.title || "Sans");
   const _tm = solveTextMetrics(state, { ts: TS,
     subtitleGap: SP.subtitleGap, redact: REDACT(),
     titleClass: THEME.title.font || fontClassOf(state.style?.fonts?.title),
-    subClass: THEME.title.font || fontClassOf(state.style?.fonts?.subtitle) });
+    subClass: THEME.title.font || fontClassOf(state.style?.fonts?.subtitle),
+    weights: { title: boldOf(state, "title") === "700",
+               subtitle: boldOf(state, "subtitle") === "700",
+               spec: boldOf(state, "spec") === "700" },
+    families: { title: _titleStack,
+                subtitle: THEME.title.font ? _titleStack
+                  : textStack(state.style?.fonts?.subtitle || "Sans"),
+                spec: textStack(state.style?.fonts?.spec || "Sans") },
+    measure: (text, o) => measureText(text, o) });
   const { titleFs, subtitle, subtitleFs, subtitleExtra,
           titleCapH, titleDesc, subCapH, subDesc, headerH, titleAdv, subAdv,
+          titleW: titleSolvedW, subtitleW,
           specLines, specFs, specLineH, specTotalW } = _tm;
   const leadIdxOf = p => Math.max(0, linesOf(p).findIndex(l => l.badges.length));
   const chipInset = 8 + (LINE_H - CHIP_H) / 2; // pin top -> first chip top
@@ -1869,10 +1887,11 @@ export function renderSVG(state, opts = {}) {
     : left.length ? natStrip(left) : right.length ? natStrip(right) : 0;
   // content edge = pin-band edge; title/spec wider than the pinout widen
   // the content (bands/footer stretch), never just the crop
-  // Painted title width: the title class's own advance, less
-  // the -3 letter-spacing over the string's gaps (round 2).
-  const titleWF = String(state.part).length * titleFs * titleAdv
-    - 3 * Math.max(0, String(state.part).length - 1);
+  // Painted title width: the SOLVED width from solveTextMetrics
+  // (round 3) — browser-measured in the app, per-weight table
+  // in node — the one width the reserve, the frame and the
+  // painter all read, so they cannot disagree by construction.
+  const titleWF = titleSolvedW;
   const { brandHalf, brandHalfFlush } = solveBrandReserve({
     align: THEME.title.align, titleWF, pkgW, sideMargin,
     oneSide: (left.length === 0) !== (right.length === 0) &&
