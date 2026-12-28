@@ -46,7 +46,7 @@ button:hover,.fileBtn:hover{background:var(--btnHover)}
    editor panel right with its own scroll. */
 main{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) 8px var(--panelW,460px);gap:6px;
   padding:14px 18px}
-#chartWrap{background:var(--card);border:1px solid var(--line);border-radius:14px;
+#chartWrap{background:var(--card);border-radius:14px;
   padding:12px;display:flex;flex-direction:column;min-height:0}
 #chart{flex:1;min-height:0;display:flex;align-items:center;justify-content:center}
 /* Boot state (2026-12-24 P0): until the startup load() lands, the
