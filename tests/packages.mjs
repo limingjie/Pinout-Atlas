@@ -373,6 +373,11 @@ await test("library states identical to the pre-rollout states (format rollout f
   // (ESP-01, HD44780, Raspberry Pi GPIO) are byte-unchanged:
   // their files carry the combined font form, whose omitted
   // attrs element already made bold.spec explicitly false.
+  // Regenerated again, deliberately, for the 24 stocking-list
+  // additions (Mingjie 2026-12-28: the 74HC/CD4000 buying list
+  // from 2026-12-10 — every type on it now has a pinout): only
+  // the 24 new entries were added, hashed from their new
+  // states; all 200 existing entries verified unchanged.
   const hashes = JSON.parse(fs.readFileSync(
     new URL("./fixtures/pre-rollout-state-hashes.json", import.meta.url), "utf8"));
   const stable = v => JSON.stringify(v, (k, val) =>
@@ -1028,7 +1033,7 @@ await test("bundle: LQFP/TQFP, custom defaults (Auto removed), SEO library layer
   (function walk(d){ for (const e of fs.readdirSync(d,{withFileTypes:true}))
     e.isDirectory() ? walk(new URL(e.name+"/",d)) :
       e.name.endsWith(".json") && e.name !== "index.json" && lib.push(new URL(e.name,d)); })(new URL("../library/",import.meta.url));
-  assert.equal(lib.length, 200, "200 curated library files");
+  assert.equal(lib.length, 224, "224 curated library files");
   assert(build.includes("collectEntries") && build.includes('"library"') &&
     !build.includes('"examples"'), "build copies library only, entries carry category");
   assert(js.includes('fetch("library/index.json")') && !js.includes("examples/index.json"),

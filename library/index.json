@@ -52,6 +52,32 @@
     ]
   },
   {
+    "part": "74HC10",
+    "pkg": "DIP-14",
+    "layer": "Community",
+    "vendor": "generic",
+    "family": "74xx",
+    "category": "logic",
+    "url": "library/logic/74xx/74HC10--DIP-14.json",
+    "page": "part/74HC10/",
+    "spec": [
+      "Triple 3-input NAND / 2-6V / 3 gates"
+    ]
+  },
+  {
+    "part": "74HC11",
+    "pkg": "DIP-14",
+    "layer": "Community",
+    "vendor": "generic",
+    "family": "74xx",
+    "category": "logic",
+    "url": "library/logic/74xx/74HC11--DIP-14.json",
+    "page": "part/74HC11/",
+    "spec": [
+      "Triple 3-input AND / 2-6V / 3 gates"
+    ]
+  },
+  {
     "part": "74HC14",
     "pkg": "DIP-14",
     "layer": "Community",
@@ -62,6 +88,19 @@
     "page": "part/74HC14/",
     "spec": [
       "Hex Schmitt inverter / 2-6V / 6 gates"
+    ]
+  },
+  {
+    "part": "74HC21",
+    "pkg": "DIP-14",
+    "layer": "Community",
+    "vendor": "generic",
+    "family": "74xx",
+    "category": "logic",
+    "url": "library/logic/74xx/74HC21--DIP-14.json",
+    "page": "part/74HC21/",
+    "spec": [
+      "Dual 4-input AND / 2-6V / 2 gates"
     ]
   },
   {
@@ -78,6 +117,19 @@
     ]
   },
   {
+    "part": "74HC30",
+    "pkg": "DIP-14",
+    "layer": "Community",
+    "vendor": "generic",
+    "family": "74xx",
+    "category": "logic",
+    "url": "library/logic/74xx/74HC30--DIP-14.json",
+    "page": "part/74HC30/",
+    "spec": [
+      "Single 8-input NAND / 2-6V / 1 gate"
+    ]
+  },
+  {
     "part": "74HC32",
     "pkg": "DIP-14",
     "layer": "Community",
@@ -88,6 +140,32 @@
     "page": "part/74HC32/",
     "spec": [
       "Quad 2-input OR / 2-6V / 4 gates"
+    ]
+  },
+  {
+    "part": "74HC47",
+    "pkg": "DIP-16",
+    "layer": "Community",
+    "vendor": "generic",
+    "family": "74xx",
+    "category": "logic",
+    "url": "library/logic/74xx/74HC47--DIP-16.json",
+    "page": "part/74HC47/",
+    "spec": [
+      "BCD to 7-segment decoder/driver / Active-low outputs / 2-6V"
+    ]
+  },
+  {
+    "part": "74HC73",
+    "pkg": "DIP-14",
+    "layer": "Community",
+    "vendor": "generic",
+    "family": "74xx",
+    "category": "logic",
+    "url": "library/logic/74xx/74HC73--DIP-14.json",
+    "page": "part/74HC73/",
+    "spec": [
+      "Dual J-K flip-flop / Clear / 2-6V"
     ]
   },
   {
@@ -130,6 +208,45 @@
     ]
   },
   {
+    "part": "74HC109",
+    "pkg": "DIP-16",
+    "layer": "Community",
+    "vendor": "generic",
+    "family": "74xx",
+    "category": "logic",
+    "url": "library/logic/74xx/74HC109--DIP-16.json",
+    "page": "part/74HC109/",
+    "spec": [
+      "Dual J-K flip-flop / Preset + Clear / 2-6V"
+    ]
+  },
+  {
+    "part": "74HC112",
+    "pkg": "DIP-16",
+    "layer": "Community",
+    "vendor": "generic",
+    "family": "74xx",
+    "category": "logic",
+    "url": "library/logic/74xx/74HC112--DIP-16.json",
+    "page": "part/74HC112/",
+    "spec": [
+      "Dual J-K flip-flop / Preset + Clear / 2-6V"
+    ]
+  },
+  {
+    "part": "74HC123",
+    "pkg": "DIP-16",
+    "layer": "Community",
+    "vendor": "generic",
+    "family": "74xx",
+    "category": "logic",
+    "url": "library/logic/74xx/74HC123--DIP-16.json",
+    "page": "part/74HC123/",
+    "spec": [
+      "Dual retriggerable monostable / With reset / 2-6V"
+    ]
+  },
+  {
     "part": "74HC125",
     "pkg": "DIP-14",
     "layer": "Community",
@@ -143,6 +260,32 @@
     ]
   },
   {
+    "part": "74HC126",
+    "pkg": "DIP-14",
+    "layer": "Community",
+    "vendor": "generic",
+    "family": "74xx",
+    "category": "logic",
+    "url": "library/logic/74xx/74HC126--DIP-14.json",
+    "page": "part/74HC126/",
+    "spec": [
+      "Quad bus buffer / 3-state outputs / 2-6V"
+    ]
+  },
+  {
+    "part": "74HC132",
+    "pkg": "DIP-14",
+    "layer": "Community",
+    "vendor": "generic",
+    "family": "74xx",
+    "category": "logic",
+    "url": "library/logic/74xx/74HC132--DIP-14.json",
+    "page": "part/74HC132/",
+    "spec": [
+      "Quad 2-input Schmitt-trigger NAND / 2-6V / 4 gates"
+    ]
+  },
+  {
     "part": "74HC138",
     "pkg": "DIP-16",
     "layer": "Community",
@@ -153,6 +296,45 @@
     "page": "part/74HC138/",
     "spec": [
       "3-to-8 line decoder / Demultiplexer / 2-6V"
+    ]
+  },
+  {
+    "part": "74HC139",
+    "pkg": "DIP-16",
+    "layer": "Community",
+    "vendor": "generic",
+    "family": "74xx",
+    "category": "logic",
+    "url": "library/logic/74xx/74HC139--DIP-16.json",
+    "page": "part/74HC139/",
+    "spec": [
+      "Dual 2-to-4 line decoder / Demultiplexer / 2-6V"
+    ]
+  },
+  {
+    "part": "74HC151",
+    "pkg": "DIP-16",
+    "layer": "Community",
+    "vendor": "generic",
+    "family": "74xx",
+    "category": "logic",
+    "url": "library/logic/74xx/74HC151--DIP-16.json",
+    "page": "part/74HC151/",
+    "spec": [
+      "8-line to 1-line data selector / Multiplexer / 2-6V"
+    ]
+  },
+  {
+    "part": "74HC153",
+    "pkg": "DIP-16",
+    "layer": "Community",
+    "vendor": "generic",
+    "family": "74xx",
+    "category": "logic",
+    "url": "library/logic/74xx/74HC153--DIP-16.json",
+    "page": "part/74HC153/",
+    "spec": [
+      "Dual 4-line to 1-line data selector / Multiplexer / 2-6V"
     ]
   },
   {
@@ -183,6 +365,19 @@
     ]
   },
   {
+    "part": "74HC160",
+    "pkg": "DIP-16",
+    "layer": "Community",
+    "vendor": "generic",
+    "family": "74xx",
+    "category": "logic",
+    "url": "library/logic/74xx/74HC160--DIP-16.json",
+    "page": "part/74HC160/",
+    "spec": [
+      "4-bit synchronous BCD decade counter / Presettable / 2-6V"
+    ]
+  },
+  {
     "part": "74HC161",
     "pkg": "DIP-16",
     "layer": "Community",
@@ -191,6 +386,19 @@
     "category": "logic",
     "url": "library/logic/74xx/74HC161--DIP-16.json",
     "page": "part/74HC161/",
+    "spec": [
+      "4-bit synchronous binary counter / Presettable / 2-6V"
+    ]
+  },
+  {
+    "part": "74HC163",
+    "pkg": "DIP-16",
+    "layer": "Community",
+    "vendor": "generic",
+    "family": "74xx",
+    "category": "logic",
+    "url": "library/logic/74xx/74HC163--DIP-16.json",
+    "page": "part/74HC163/",
     "spec": [
       "4-bit synchronous binary counter / Presettable / 2-6V"
     ]
@@ -219,6 +427,84 @@
     "page": "part/74HC165/",
     "spec": [
       "8-bit parallel-in serial-out shift register / 2-6V"
+    ]
+  },
+  {
+    "part": "74HC174",
+    "pkg": "DIP-16",
+    "layer": "Community",
+    "vendor": "generic",
+    "family": "74xx",
+    "category": "logic",
+    "url": "library/logic/74xx/74HC174--DIP-16.json",
+    "page": "part/74HC174/",
+    "spec": [
+      "Hex D flip-flop / Clear / 2-6V"
+    ]
+  },
+  {
+    "part": "74HC175",
+    "pkg": "DIP-16",
+    "layer": "Community",
+    "vendor": "generic",
+    "family": "74xx",
+    "category": "logic",
+    "url": "library/logic/74xx/74HC175--DIP-16.json",
+    "page": "part/74HC175/",
+    "spec": [
+      "Quad D flip-flop / Clear / 2-6V"
+    ]
+  },
+  {
+    "part": "74HC191",
+    "pkg": "DIP-16",
+    "layer": "Community",
+    "vendor": "generic",
+    "family": "74xx",
+    "category": "logic",
+    "url": "library/logic/74xx/74HC191--DIP-16.json",
+    "page": "part/74HC191/",
+    "spec": [
+      "4-bit synchronous binary up/down counter / Presettable / 2-6V"
+    ]
+  },
+  {
+    "part": "74HC192",
+    "pkg": "DIP-16",
+    "layer": "Community",
+    "vendor": "generic",
+    "family": "74xx",
+    "category": "logic",
+    "url": "library/logic/74xx/74HC192--DIP-16.json",
+    "page": "part/74HC192/",
+    "spec": [
+      "4-bit synchronous BCD up/down counter / Presettable / 2-6V"
+    ]
+  },
+  {
+    "part": "74HC193",
+    "pkg": "DIP-16",
+    "layer": "Community",
+    "vendor": "generic",
+    "family": "74xx",
+    "category": "logic",
+    "url": "library/logic/74xx/74HC193--DIP-16.json",
+    "page": "part/74HC193/",
+    "spec": [
+      "4-bit synchronous binary up/down counter / Presettable / 2-6V"
+    ]
+  },
+  {
+    "part": "74HC244",
+    "pkg": "DIP-20",
+    "layer": "Community",
+    "vendor": "generic",
+    "family": "74xx",
+    "category": "logic",
+    "url": "library/logic/74xx/74HC244--DIP-20.json",
+    "page": "part/74HC244/",
+    "spec": [
+      "Octal buffer / Line driver / 3-state outputs / 2-6V"
     ]
   },
   {
@@ -310,6 +596,19 @@
     "page": "part/74HC595/",
     "spec": [
       "8-bit serial-in parallel-out / 3-state outputs / 2-6V"
+    ]
+  },
+  {
+    "part": "74HC4075",
+    "pkg": "DIP-14",
+    "layer": "Community",
+    "vendor": "generic",
+    "family": "74xx",
+    "category": "logic",
+    "url": "library/logic/74xx/74HC4075--DIP-14.json",
+    "page": "part/74HC4075/",
+    "spec": [
+      "Triple 3-input OR / 2-6V / 3 gates"
     ]
   },
   {
@@ -949,6 +1248,19 @@
     "page": "part/CD4511/",
     "spec": [
       "BCD to 7-segment latch/decoder/driver / 3-18V"
+    ]
+  },
+  {
+    "part": "CD4543",
+    "pkg": "DIP-16",
+    "layer": "Community",
+    "vendor": "generic",
+    "family": "cd4000",
+    "category": "logic",
+    "url": "library/logic/cd4000/CD4543--DIP-16.json",
+    "page": "part/CD4543/",
+    "spec": [
+      "BCD to 7-segment latch/decoder/driver / LCD / 3-18V"
     ]
   },
   {
