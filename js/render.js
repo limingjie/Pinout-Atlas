@@ -2218,7 +2218,14 @@ export function renderSVG(state, opts = {}) {
   // squeeze on purpose: the squeeze's overlap test compares
   // the footer against the GND band's x-extent, and the band
   // paints at the SHIFTED position.
-  if (THEME.id !== "notebook") {
+  // Point 5 (Mingjie 2026-12-27): the centred ink extents
+  // the Measurements overlay's pinout margins read — solved
+  // for every theme (the solver is pure; Notebook merely
+  // never APPLIES the shift, its crop carrying a dedicated
+  // page margin by design), in final chart coordinates
+  // (solver extent + the shift actually applied).
+  let inkC = null;
+  {
     const _ink = solveInkExtent({ W, pkgX, pkgW, pkgTop, imgAreaH,
       tabEdge, tabReach,
       leftLen: left.length, rightLen: right.length,
@@ -2234,9 +2241,12 @@ export function renderSVG(state, opts = {}) {
       imgBodyL: state.pkgCustom?.bodyL,
       imgK, orientK: ORIENT.k, cropLeft, cropRight }, imagePlacement);
     const s = _ink.s;
-    if (Math.abs(s) >= 0.5) {
+    let sApplied = 0;
+    if (THEME.id !== "notebook" && Math.abs(s) >= 0.5) {
       W += 2 * s; pkgX += s; bandEndL += s; badge0 += s; fn0 += s;
+      sApplied = s;
     }
+    inkC = { l: _ink.cL + sApplied, r: _ink.cR + sApplied };
   }
   // The EP footer squeeze is DELETED (P3d, with solveEPSqueeze
   // in model.js): the footer never shares the GND band's row —
@@ -3258,6 +3268,11 @@ export function renderSVG(state, opts = {}) {
       const tw = gndChips.length * PITCH() - GAP + 28;
       add(W / 2 - tw / 2, bodyBot(), tw, gndBandTop + gndBandH - bodyBot());
     }
+    // Point 5: the pinout items end here (body, bands, T/B
+    // bands, pin-0 band); the EP callout items are captured
+    // separately below — together they span the pinout
+    // margins' rails.
+    const pinItemCount = items.length;
     if (showFoot) add(footX + footBodyDx, footY + footBodyDy + footOffY,
       box.width * footK, box.height * footK);
     let blockX = null;
@@ -3325,6 +3340,7 @@ export function renderSVG(state, opts = {}) {
       notes.push({ x: brandX + bW2 / 2, y: bBase + 0.212 * brandFs + 34,
         t: `${bW2.toFixed(0)}x${bH2.toFixed(0)}` });
     }
+    const epItemStart = items.length;
     if (epCalloutGroup) {
       if (quadDiamond) {
         const n = linesOf(epCalloutPin).length, li = leadIdxOf(epCalloutPin);
@@ -3336,6 +3352,46 @@ export function renderSVG(state, opts = {}) {
         const leftEdge = Math.min(circCx - 24, pkgX + (epCalloutRelL ?? -epOff - 24));
         add(leftEdge, circCy - li * LINE_H - LINE_H / 2,
           pkgX - leftEdge, n * LINE_H);
+      }
+    }
+    // Block margins (Point 5, Mingjie 2026-12-27): blue rail
+    // pairs with exact labels, each shown ONLY when its
+    // margin is non-zero, so a centred pair reads as two
+    // equal values. Definitions (solver edges):
+    //   pinout L/R — crop edge to the CENTRED ink extent
+    //     (solveInkExtent's cL/cR plus the shift the R2 site
+    //     applied — the same extent the solver centres, so
+    //     image parts read their true centred margins, not
+    //     the item union's); the rails span the pinout
+    //     items' vertical union.
+    //   preview T/B — footer area edge (footY / footY +
+    //     footerH) to the footprint drawing box's painted
+    //     edge (footY + footBodyDy + footOffY, height footH).
+    //   legend+spec T/B — footer area edge to the block's
+    //     edge (legendSpecY, height legendSpecH).
+    {
+      const pinItems = [...items.slice(0, pinItemCount),
+        ...items.slice(epItemStart)];
+      if (pinItems.length && inkC) {
+        const pT = Math.min(...pinItems.map(i => i.y)),
+          pB = Math.max(...pinItems.map(i => i.y + i.h));
+        const mL = inkC.l - cropLeft, mR = cropRight - inkC.r;
+        if (mL > 0) bandRailsV(cropLeft, mL, pT, pB, mL);
+        if (mR > 0) bandRailsV(inkC.r, mR, pT, pB, mR);
+      }
+      if (showFoot) {
+        const pvT = footBodyDy + footOffY;
+        const pvB = footerH - pvT - footH;
+        if (pvT > 0) bandRailsH(footY, pvT, footX, footX + footW, pvT);
+        if (pvB > 0) bandRailsH(footY + footerH - pvB, pvB,
+          footX, footX + footW, pvB);
+      }
+      if (blockX != null) {
+        const lT = legendSpecY - footY;
+        const lB = footerH - lT - legendSpecH;
+        if (lT > 0) bandRailsH(footY, lT, blockX, blockX + blockW, lT);
+        if (lB > 0) bandRailsH(footY + footerH - lB, lB,
+          blockX, blockX + blockW, lB);
       }
     }
     const uL = Math.min(...items.map(i => i.x)), uR = Math.max(...items.map(i => i.x + i.w));

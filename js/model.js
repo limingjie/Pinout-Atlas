@@ -1442,15 +1442,23 @@ export function solveInkExtent(o, imagePlacement) {
   const inkLBase = inkL;
   if (inkLCallout != null) inkL = Math.min(inkL, inkLCallout);
   let s = ((cropLeft + cropRight) - (inkL + inkR)) / 2;
+  // cL/cR: the extent the shift s actually centres — the
+  // callout-inclusive ink normally, the pre-callout ink when
+  // the fallback below fires. The Measurements overlay's
+  // pinout margins (Point 5) read cL/cR, so the displayed
+  // margins measure the same extent the solver centres.
+  let cL = inkL;
   // The fallback fires only when the callout-inclusive ink is
   // WIDER than the crop while the pre-callout ink fits it —
   // when everything fits, the pinout centres WITH the callout,
   // as the prototype measured it.
   if (inkLCallout != null && inkL < inkLBase &&
       inkR - inkL > cropRight - cropLeft &&
-      inkR - inkLBase <= cropRight - cropLeft)
+      inkR - inkLBase <= cropRight - cropLeft) {
     s = ((cropLeft + cropRight) - (inkLBase + inkR)) / 2;
-  return { inkL, inkR, s };
+    cL = inkLBase;
+  }
+  return { inkL, inkR, s, cL, cR: inkR };
 }
 
 // T/B band entry layout (Stage 3; Function 7 P3): a band's
