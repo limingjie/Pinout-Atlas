@@ -194,44 +194,30 @@ await test("alignment geometry: margins, package width, legend area, vertical ce
         const cx = attr(svg, "content-x"), cw = attr(svg, "content-w");
         const fw = attr(svg, "foot-w"), fx = attr(svg, "foot-x");
         const W = 2 * cx + cw, tag = `${s.part} ${footPos}/${legendPos}`;
-        // One-sided (cropFlush) layouts: the footer spans the
-        // crop, so the auto width derives from the CROP width —
-        // the emitted content width plus both side margins (the
-        // renderer's flush rule, cropW/6; the content box itself
-        // is the post-crop box, see the emit site in render.js).
-        // Every other layout derives it from the content width.
-        // The one-sided condition mirrors the renderer's own
-        // resolution (fork (i), Mingjie 2026-12-25): renderSVG
-        // resolves its sides from the render-time pin list —
-        // the part's numbered pins PLUS any pin the package
-        // seats via sidePins/sidePins4 that the part omits —
-        // through chartBands || twoBandSides, the very functions
-        // editorBands/editorSides wrap. The editor's grouping
-        // never sees the seated pins (they are render-time
-        // only), so mirroring the editor here could call a part
-        // one-sided while the renderer lays it out two-sided
-        // (or vice versa). Feed the mirror the renderer's list.
+        // Point 8 (Mingjie 2026-12-27, alpha = 0.25): the auto
+        // width is the target percentage of the ENTIRE chart
+        // width in both footer branches. The chart width
+        // reconstructs from the emitted box the same way in
+        // both branches: the emitted content width plus both
+        // side margins — a symmetric layout emits contentW
+        // (its crop is contentW + 2*side); a one-sided
+        // (cropFlush) layout emits the post-crop box
+        // (cropW - 2*side, see the emit site in render.js),
+        // so cw + 2*side is the crop width either way. This
+        // assertion replaces the historic "auto footW =
+        // content/6" pin (Point 8's sanctioned re-pin: the
+        // /6 share is the rule Point 8 retired).
         const pkgA = pkgOf(s);
-        const partPins = activePins(s).filter(p => p.n !== 0);
-        const haveA = new Set(partPins.map(p => p.n));
-        const seatedA = pkgA.sidePins ? [...pkgA.sidePins[0], ...pkgA.sidePins[1]]
-          : pkgA.sidePins4 ? Object.values(pkgA.sidePins4).flat() : [];
-        const numberedA = [...partPins,
-          ...[...new Set(seatedA)].filter(n => n !== 0 && !haveA.has(n))
-            .map(n => ({ n, rows: [[]] }))];
-        const lr = chartBands(pkgA, numberedA, s) || twoBandSides(pkgA, numberedA, s);
-        const oneSide = (lr.left.length === 0) !== (lr.right.length === 0)
-          && THEMES[s.style?.chartTheme || 0].id !== "notebook";
-        const autoW = Math.round((cw + (oneSide ? 2 * s.style.spacing.side : 0)) / 6);
+        const autoW = Math.round(0.25 * (cw + 2 * s.style.spacing.side));
         // Point 4 preview height cap (Mingjie 2026-12-27):
         // where the auto width would make the footprint
         // preview taller than footHCap = (0.30/0.70) x
         // (footY + spacing.bottom) — the width-clamp form of
         // footH <= 0.30 x H in solveFooter — the solved width
-        // is the cap's width instead of content/6. (footY is
-        // emitted at one decimal, hence the tolerance on the
-        // capped height only; the uncapped width stays an
-        // exact equality.)
+        // is the cap's width instead of the Point 8 target.
+        // (footY is emitted at one decimal, hence the tolerance
+        // on the capped height only; the uncapped width stays
+        // an exact equality.)
         const boxT = footprintBox(pkgA, pkgA.id || s.pkg, 0);
         const capH = 0.30 / (1 - 0.30) *
           (attr(svg, "foot-y") + (s.style?.spacing?.bottom ?? DEFAULT_SPACING.bottom));
@@ -239,7 +225,7 @@ await test("alignment geometry: margins, package width, legend area, vertical ce
           assert(Math.abs(boxT.height * (fw / boxT.width) - capH) <= 0.2,
             tag + " auto footW capped at footH = 0.30 H bound");
         else
-          assert.equal(fw, autoW, tag + " auto footW = content/6");
+          assert.equal(fw, autoW, tag + " auto footW = 0.25 x chartW (Point 8)");
         // Footer composition (Mingjie 2026-12-27, round 2 —
         // the package-at-border rule): the package is ALWAYS
         // anchored at the border (content edge; flush: crop
@@ -325,7 +311,8 @@ await test("one-sided content box: data-content-* describe the cropped canvas (2
   // to the body + margins. The emitted content box must
   // describe that FINAL canvas: before the fix it carried the
   // pre-crop symmetric width, so data-foot-w (which the flush
-  // footer derives from the crop, cropW/6) disagreed with
+  // footer derives from the crop — Point 8: round(0.25 x
+  // cropW); the historic cropW/6 before it) disagreed with
   // data-content-w and the box's far edge sat past the crop —
   // the latent failure any one-sided library part trips in the
   // alignment sweep above (its corpus had none). Synthetic
@@ -348,7 +335,7 @@ await test("one-sided content box: data-content-* describe the cropped canvas (2
     const side = s.style.spacing.side;
     assert.equal(cx - vx, side, tag + ": content left edge one margin inside the crop");
     assert.equal(vx + vw - (cx + cw), side, tag + ": content right edge one margin inside the crop");
-    assert.equal(fw, Math.round((cw + 2 * side) / 6), tag + ": auto footW on the flush (crop) basis");
+    assert.equal(fw, Math.round(0.25 * (cw + 2 * side)), tag + ": auto footW on the flush (crop) basis — Point 8 target, cw + 2*side == cropW");
     const titleX = +svg.match(/<text x="([\d.-]+)" y="[\d.-]+" text-anchor="middle"[^>]*>ONE-SIDED FIXTURE<\/text>/)[1];
     assert(Math.abs(titleX - (cx + cw / 2)) < 1, tag + ": title at exact content centre");
   }

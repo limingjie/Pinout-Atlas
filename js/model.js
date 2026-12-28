@@ -1010,6 +1010,17 @@ export function solveBodyResize(pkgW, need) {
 }
 
 // ---- Chart frame + footer (Stage 3) ----
+// Point 8 (Mingjie 2026-12-27, alpha = 0.25 ruled): the auto
+// footprint-preview width is a TARGET percentage of the ENTIRE
+// chart width (cropRight - cropLeft), replacing the historic
+// contentW/6 fraction that gave every package the same ~15.5%
+// share regardless of size. One constant, read by every site
+// that derives or reserves the auto width: solveFooter's auto
+// width (both branches), the frame's flush composed-row loop,
+// and the frame's spec reserve search — whose f is the same
+// share stated against a content width C (the chart is the
+// content plus both side margins: chartW = C + 2*sideMargin).
+const FOOT_PCT = 0.25;
 // The frame cascade is sequential: each widening shift is
 // computed from the canvas the previous shifts produced. The
 // solver simulates the whole cascade on its own copies and
@@ -1053,18 +1064,24 @@ export function solveChartFrame(o) {
   // the hard-coded 40 it replaces was the old literal).
   // blockW fix (2026-12-27, Option A): the auto branch's need is
   // integer-exact — Cmin is the smallest integer C with
-  // C - round(C/6) >= specTotalW + besideGap, and the branch value
-  // is Cmin + 1 (halved below). The closed form (T * 6 / 5) lost
-  // up to 1 unit to the two stacked roundings (contentX0 and
-  // footWAuto); see BLOCKW-AUDIT.md / BLOCKW-FIX.md. (The fix was
-  // derived against the pre-round-3 literal 40; point 4 replaced
-  // that literal with the besideGap field — the same constant
-  // solveFooter deducts — so T carries besideGap here.)
+  // C - f_share(C) >= specTotalW + besideGap, and the branch value
+  // is Cmin + 1 (halved below). The closed form lost up to 1 unit
+  // to the two stacked roundings (contentX0 and footWAuto); see
+  // BLOCKW-AUDIT.md / BLOCKW-FIX.md. (The fix was derived against
+  // the pre-round-3 literal 40; point 4 replaced that literal
+  // with the besideGap field — the same constant solveFooter
+  // deducts — so T carries besideGap here.) Point 8 generalised
+  // the share: f_share(C) was round(C/6) under the historic
+  // contentW/6 auto width; under the percentage rule the footer
+  // takes round(FOOT_PCT * (C + 2*sideMargin)) of a content
+  // width C, and the seed is the same closed form inverted,
+  // T / (1 - FOOT_PCT) — the search itself is unchanged, so the
+  // need stays integer-exact.
   let specAutoNeed2 = 0;
   if (specCount && showFoot && !styleFootW) {
     const T = specTotalW + besideGap;
-    const f = c => c - Math.round(c / 6);
-    let C = Math.max(0, Math.floor(T * 6 / 5) - 2);
+    const f = c => c - Math.round(FOOT_PCT * (c + 2 * sideMargin));
+    let C = Math.max(0, Math.floor(T / (1 - FOOT_PCT)) - 2);
     while (f(C) < T) C++;
     while (C > 0 && f(C - 1) >= T) C--;
     specAutoNeed2 = C + 1;
@@ -1295,7 +1312,7 @@ export function solveChartFrame(o) {
         const cropW2 = cropRight - cropLeft;
         const fw = Math.min(
           Math.max(80, cropW2 - (legendOrSpec ? besideGap + chipW : 0)),
-          Math.max(80, styleFootW || Math.round(cropW2 / 6)));
+          Math.max(80, styleFootW || Math.round(FOOT_PCT * cropW2)));
         const need = 2 * sideMargin + (showFoot ? fw : 0) +
           (showFoot && besideNeed ? besideGap : 0) + besideNeed;
         if (need <= cropW2) break;
@@ -1319,9 +1336,10 @@ export function solveChartFrame(o) {
     contentX, contentW, cropLeft, cropRight, cropFlush, titleCx,
     oneSide };
 }
-// Footer geometry: the footprint width (auto = content width
-// / 6, user value overrides, floored at 80 and capped so the
-// beside block keeps its besideGap + chip), its scale and position —
+// Footer geometry: the footprint width (auto = FOOT_PCT of
+// the entire chart width — Point 8; user value overrides,
+// floored at 80 and capped so the beside block keeps its
+// besideGap + chip), its scale and position —
 // in a flush layout the footer spans the asymmetric crop —
 // and the legend/spec beside-area metrics the painters read.
 export function solveFooter(o) {
@@ -1331,7 +1349,7 @@ export function solveFooter(o) {
     legendSpecGap, chipW, chipH, gap, pitch,
     specTotalW = 0, legendPos = "centre", besideGap = 50,
     footHCap = Infinity } = o;
-  const footWAuto = Math.round(contentW / 6);
+  const footWAuto = Math.round(FOOT_PCT * (cropRight - cropLeft));
   const maxFootW = Math.max(80,
     contentW - (legendOrSpec ? besideGap + chipW : 0));
   let footW = Math.min(maxFootW,
@@ -1343,7 +1361,7 @@ export function solveFooter(o) {
     const cropW2 = cropRight - cropLeft;
     footW = Math.min(
       Math.max(80, cropW2 - (legendOrSpec ? besideGap + chipW : 0)),
-      Math.max(80, styleFootW || Math.round(cropW2 / 6)));
+      Math.max(80, styleFootW || Math.round(FOOT_PCT * cropW2)));
     footK = footW / boxW;
     footH = showFoot ? boxH * footK : 0;
     footX = footPos === "right"
