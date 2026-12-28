@@ -2050,7 +2050,13 @@ export function renderSVG(state, opts = {}) {
   const titleWF = titleSolvedW;
   const { brandHalf, brandHalfFlush } = solveBrandReserve({
     align: THEME.title.align, titleWF, pkgW, sideMargin,
-    brandTargetFs: titleFs, brandGap: 50,
+    // Brand interval rule (Mingjie 2026-12-27, revising
+    // Point 3): the NEED is the interval FLOOR, titleFs / 2 —
+    // the frame reserves and widens for the floor only; the
+    // placement then paints the largest size in
+    // [titleFs / 2, titleFs] that the floor-solved frame's
+    // avail admits.
+    brandTargetFs: titleFs / 2, brandGap: 50,
     oneSide: (left.length === 0) !== (right.length === 0) &&
         THEME.id !== "notebook"
       ? { emptyLeft: left.length === 0 } : null });
@@ -2155,18 +2161,21 @@ export function renderSVG(state, opts = {}) {
     epCalloutRelL,
     titleHalfW: Math.max(titleWF, subtitleW) / 2,
     // B-4 (round 3), re-ruled by Point 3 (Mingjie
-    // 2026-12-27): the flush crop width at which the brand
-    // placement's avail reaches brandExtent(titleFs)
-    // exactly — derived from the placement formulas:
-    // centred title, avail = cropW/2 - titleW/2 - 50 -
-    // sideMargin, solved for avail = brandExtent(titleFs);
-    // left-aligned title, brand on the right, avail =
-    // cropW - titleW - 50 - 2*sideMargin, solved the same
-    // way. The frame widens a flush crop symmetrically to
-    // at least this width.
+    // 2026-12-27) and revised by the brand interval rule
+    // (same day): the flush crop width at which the brand
+    // placement's avail reaches brandExtent(titleFs / 2)
+    // — the interval FLOOR — exactly; derived from the
+    // placement formulas: centred title, avail = cropW/2 -
+    // titleW/2 - 50 - sideMargin, solved for avail =
+    // brandExtent(titleFs / 2); left-aligned title, brand
+    // on the right, avail = cropW - titleW - 50 -
+    // 2*sideMargin, solved the same way. The frame widens
+    // a flush crop symmetrically to at least this width —
+    // for the floor only; any size above the floor comes
+    // from slack the floor-solved frame already has.
     brandFlushNeed: THEME.title.align === "left"
-      ? titleWF + 50 + brandExtent(titleFs) + 2 * sideMargin
-      : titleWF + 100 + 2 * brandExtent(titleFs) + 2 * sideMargin,
+      ? titleWF + 50 + brandExtent(titleFs / 2) + 2 * sideMargin
+      : titleWF + 100 + 2 * brandExtent(titleFs / 2) + 2 * sideMargin,
     besideGap: SP.footerBesideGap,
     chipW: CHIP_W });
   const baseContentW = _frame.baseContentW;
@@ -2234,14 +2243,18 @@ export function renderSVG(state, opts = {}) {
     legendRows, legendH, specBlockH, legendSpecH, blockW } = _foot;
   let footerH = _foot.footerH;
   // Chart brand B (2026-12-22): always on (our IP, no option), B2
-  // wordmark in the title row at the title's own size (Point 3,
-  // Mingjie 2026-12-27; before that 0.42x), cap-top aligned with
-  // title, at least 50 units clear of the title. Flexible side:
+  // wordmark in the title row at the largest size in the
+  // interval [titleFs / 2, titleFs] that fits WITHOUT
+  // brand-driven widening (brand interval rule, Mingjie
+  // 2026-12-27, revising Point 3's title-size identity;
+  // before Point 3, 0.42x), cap-top aligned with title, at
+  // least 50 units clear of the title. Flexible side:
   // centred title -> brand left; left title (Datasheet/Swiss) ->
-  // brand right. The frame widens until the size fits (reserve +
-  // brand widen shift + flush need); bounds keep it inside
-  // crop/banner frame (Poster banner right crop fix) and follow
-  // content edge/margin.
+  // brand right. The frame widens only for the interval
+  // floor (reserve + brand widen shift + flush need, all
+  // sized at titleFs / 2); bounds keep it inside crop/banner
+  // frame (Poster banner right crop fix) and follow content
+  // edge/margin.
   const brandLeftTitle = THEME.title.align === "left";
   const titleW = titleWF;
   // Point 3 honesty (left title + flush): the placement's

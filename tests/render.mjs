@@ -103,7 +103,12 @@ await test("Show Badges off reclaims the badge column, like hidden pin numbers (
     // proven byte-exactly by the stripped-render equality
     // above. ESP32's frame stays pinout-bound in both
     // states, so its full reclaim (2 x 128) still shows.
-    const wantDiff = { "Raspberry Pi Pico": 0, "ESP32-WROOM-32": reserve * 128 }[name];
+    // RE-PIN (brand interval rule, 2026-12-27): the need is
+    // now the interval floor (titleFs / 2), which no longer
+    // binds Pico's frame in either state — the frame is
+    // pinout-bound again, so Pico's full reclaim (1 x 128)
+    // shows like ESP32's (2 x 128, unmoved).
+    const wantDiff = { "Raspberry Pi Pico": reserve * 128, "ESP32-WROOM-32": reserve * 128 }[name];
     assert.equal(wOn - wOff, wantDiff,
       `${name}: canvas narrows by ${reserve} badge column(s) on both sides`);
     // Editor pin rows are NOT the chart: the state keeps its
@@ -122,6 +127,10 @@ await test("chart canvas crops to content with a boundary", () => {
   // (the prototype's B1 measured 1986 at gap 48; Mingjie's
   // 50 rule adds 2 x 2). The crop-to-content bound keeps
   // its headroom class.
+  // RE-PIN (brand interval rule, 2026-12-27): the frame is
+  // still brand-bound, but at the interval FLOOR —
+  // contentHalf = brandHalf(titleFs / 2) = 588.19 — so the
+  // width is exactly 1278 (measured), not 1990.
   assert(w < 2050, `74HC00 width ${w}, was 2800`);
   assert(svg.includes('fill="#ffffff"/>'), "boundary border");
 });
@@ -617,7 +626,16 @@ await test("No Remapping badge removed; GND pad is Pin 0 (bottom-band overlay at
   // legend-spec-y 705.4 -> 739.0, chart height 990.328 ->
   // 993.584 (both re-measured; footY and the callout
   // geometry above are unmoved).
-  assert(Math.abs(+svg.match(/data-legend-spec-y="([\d.]+)"/)[1] - 739.0) <= 0.05,
+  // RE-PIN (brand interval rule, 2026-12-27): the frame
+  // narrows back (this state is the GENERIC_EXAMPLE frame
+  // whose brand now fits at 72), the auto footer width
+  // (Point 8 share of chartW) and footer height follow it
+  // down, and the centred block's y moves back by exactly
+  // 32.0: legend-spec-y 739.0 -> 707.0 (re-measured; the
+  // chart height is unmoved at 993.584 within tolerance —
+  // 993.5838 — and footY / the callout geometry above are
+  // unmoved).
+  assert(Math.abs(+svg.match(/data-legend-spec-y="([\d.]+)"/)[1] - 707.0) <= 0.05,
     "legend position in the footer (measured)");
   assert(Math.abs(+svg.match(/height="([\d.]+)"/)[1] - 993.584) <= 0.01, "chart height (measured)");
   // enlarging footerGap pushes the footer down 1:1
@@ -656,15 +674,21 @@ await test("No Remapping badge removed; GND pad is Pin 0 (bottom-band overlay at
   assert.equal(unpack(legacyHidden).ep, false, "legacy hidden pad merges to EP off");
 });
 
-await test("chart brand B: always on, title row at title size, flexible side, banner not cropped", async () => {
+await test("chart brand B: always on, brand interval [title/2, title], flexible side, banner not cropped", async () => {
   const s = canonicalizeState(structuredClone(GENERIC_EXAMPLE));
   const on = renderSVG(s);
   assert(on.includes('data-brand="1"') && on.includes('data-brand-mark="1"'), "brand on by default");
   assert(!/limingjie|github\.io/.test(on), "no URL on chart");
   const fs = +on.match(/data-brand-fs="([\d.]+)"/)[1];
-  // Point 3 (Mingjie 2026-12-27): the brand paints at the
-  // title's own size (was 0.42 x title before the re-rule).
-  assert(Math.abs(fs - 100) < 0.1, `brand fs ${fs} = title 100 (Point 3)`);
+  // Brand interval rule (Mingjie 2026-12-27, revising
+  // Point 3's title-size identity): the brand paints at the
+  // largest size in [titleFs / 2, titleFs] fitting the frame
+  // solved with the brand need at the floor — the frame no
+  // longer widens to reach title size. RE-PIN: this fixture
+  // painted 100 under Point 3; its floor-solved frame gives
+  // avail 513.2, so fs = 513.2 / 7.12782 = 72.0 (measured;
+  // cropW 1650, no brand-driven growth beyond the floor).
+  assert(Math.abs(fs - 72) < 0.1, `brand fs ${fs} in [50, 100], largest fitting (interval rule)`);
   const bx = +on.match(/data-brand-x="([\d.-]+)"/)[1];
   const contentX = +on.match(/data-content-x="([\d.-]+)"/)[1];
   assert(Math.abs(bx - contentX) < 1, "centred title: brand left at content edge");
@@ -2608,11 +2632,12 @@ await test("bundle: pin numbers — one toggle, placement follows the edge's lea
     // cannot show the reclaim — the slot reclaim itself
     // is proven by the circle/leader counts below. The
     // other two parts stay pinout-bound and still narrow.
-    if (part === "Raspberry Pi GPIO")
-      assert.equal(cropW(fam(part, "hidden")), cropW(fam(part, "shown")),
-        part + " hidden reclaims width (brand-bound canvas, Point 3)");
-    else
-      assert(cropW(fam(part, "hidden")) < cropW(fam(part, "shown")), part + " hidden reclaims width");
+    // RE-PIN (brand interval rule, 2026-12-27): at the
+    // floor need GPIO's frame is pinout-bound again in
+    // both states (shown 2128, hidden 2004, measured), so
+    // the generic reclaim assertion covers all three
+    // parts once more.
+    assert(cropW(fam(part, "hidden")) < cropW(fam(part, "shown")), part + " hidden reclaims width");
     assert.equal(circles(fam(part, "hidden")), 0, part + " hidden: no number circles");
     assert.equal(leaders(fam(part, "hidden")), 0, part + " hidden: no leaders");
     assert(circles(fam(part, "shown")) > 0, part + " shown: circles present");
@@ -3449,9 +3474,14 @@ await test("rollout: one-sided body alignment — band centring supersedes flush
   // the centring shift (50 + 286.13 = 336.13, measured,
   // identical mirrored) instead of the bare margin; the
   // {L,R} centred assertion below is unmoved.
-  assert(Math.abs(rArea.x - rvx - 336.13) < 0.6, "USB {Right}: body flush LEFT (one margin from the crop edge)");
+  // RE-PIN (brand interval rule, 2026-12-27): the floor
+  // need fits this fixture's pinout frame (cropW 1597.6),
+  // so no brand widening moves the group — the area sits
+  // at the bare margin 50 again (measured, identical
+  // mirrored); the {L,R} centred assertion is unmoved.
+  assert(Math.abs(rArea.x - rvx - 50) < 0.6, "USB {Right}: body flush LEFT (one margin from the crop edge)");
   const lSvg = renderSVG(usb(["left"])), [lvx, , lvw] = vb(lSvg), lArea = areaOf(lSvg);
-  assert(Math.abs(lvx + lvw - (lArea.x + lArea.w) - 336.13) < 0.6, "USB {Left}: body flush RIGHT");
+  assert(Math.abs(lvx + lvw - (lArea.x + lArea.w) - 50) < 0.6, "USB {Left}: body flush RIGHT");
   const bSvg = renderSVG(usb(["left", "right"])), [bvx, , bvw] = vb(bSvg), bArea = areaOf(bSvg);
   assert(Math.abs(bArea.x + bArea.w / 2 - (bvx + bvw / 2)) < 1, "USB {L,R}: body centred (symmetric selection unchanged)");
   // 1-row header, single-choice side: the strip NO LONGER packs
@@ -3516,10 +3546,18 @@ await test("rollout: one-sided body alignment — band centring supersedes flush
   // 226.3838 + (2049.2635 - 790.7676) / 2 = 855.6318 on
   // both sides (measured; the far margins stay 254
   // further out, the band asymmetry, as before).
+  // RE-PIN (brand interval rule, 2026-12-27): the need is
+  // derived at the interval FLOOR brandExtent(titleFs / 2)
+  // with gap 50: 423.7 + 100 + 2 x 356.39088 + 100 =
+  // 1336.48176 exactly, and both crops grow to exactly it
+  // (measured cropW 1336.48176). The strip's near margin
+  // follows the same half-growth derivation from the
+  // pre-Point-3 base: 226.3838 + (1336.48176 - 790.7676)
+  // / 2 = 499.24088 on both sides (measured).
   const hrSvg = renderSVG(hdr(["right"])), [hvx, , hvw] = vb(hrSvg), hStrip = stripOf(hrSvg);
-  assert(Math.abs(hStrip.x - hvx - 855.6318) < 1, "HDR-1x8 {Right}: strip centred, not flush (margin 855.6318, was 50)");
+  assert(Math.abs(hStrip.x - hvx - 499.2409) < 1, "HDR-1x8 {Right}: strip centred, not flush (margin 499.2409, was 50)");
   const hlSvg = renderSVG(hdr(["left"])), [hlx, , hlw] = vb(hlSvg), hlStrip = stripOf(hlSvg);
-  assert(Math.abs(hlx + hlw - (hlStrip.x + hlStrip.w) - 855.6318) < 1, "HDR-1x8 {Left}: strip centred, not flush (margin 855.6318, was 50)");
+  assert(Math.abs(hlx + hlw - (hlStrip.x + hlStrip.w) - 499.2409) < 1, "HDR-1x8 {Left}: strip centred, not flush (margin 499.2409, was 50)");
 });
 
 await test("rollout: square-default all-4 fanout is crossing-free; user gaps retired (P7)", () => {

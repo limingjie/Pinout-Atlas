@@ -189,9 +189,9 @@ await test("B43 proof: a deliberately broken package is caught by the gate asser
      - image parts' CENTRE read: for image.mode "replace" parts the
        overlay's body item rect is the image extent, not the body
        (Phase 1 record section 4 artefact). Their asymmetry metric
-       stays magnitude-tiered normally (ink read: Pico worst 0.1,
-       WROOM worst 0.3 — both PASS; the union read's 5.5/20.3+
-       values were union artefacts, now retired).
+       stays magnitude-tiered normally (ink read: Pico worst
+       0.0071, WROOM worst 0.3 — both PASS; the union read's
+       5.5/20.3+ values were union artefacts, now retired).
      - USB Micro-B's asymmetry AND centre: one-sided crop-flush
        layout by settled design (centre reads 127.0; its ink
        margins happen to read equal, but the class rule covers
@@ -383,16 +383,23 @@ await test("B43 A5 proof: rendered WARN and FAIL cases land in their tiers", () 
   assert(vMB.some(v => v.value > A5_WARN_MAX), "Micro-B: raw magnitudes exceed the warning level (class rule is load-bearing)");
   assert(a5GateOk(vMB), "Micro-B: WARN by class does not block the gate");
   // Image parts: centre is WARN-by-class at every step; asymmetry
-  // stays magnitude-tiered — on the ink read Pico's asym is 0.1
-  // at step 0 -> PASS, not by class (the union read's 5.5 WARN
-  // was an artefact of the same retired read).
+  // stays magnitude-tiered — on the ink read Pico's asym is
+  // 0.0071 at step 0 -> PASS, not by class (the union read's 5.5
+  // WARN was an artefact of the same retired read).
+  // RECALIBRATION (brand interval rule, 2026-12-27): the pinned
+  // read was 0.1 under Point 3. The interval rule narrows Pico's
+  // frame (the brand no longer widens it), the band-centring
+  // shift changes with the frame, and the ink-margin residue —
+  // the Point 5 class, Delta = 2|s| <= 0.40 in image parts —
+  // reads 0.0071. The verdict's TIER is unchanged (PASS, not by
+  // class); only the residue's exact value moved.
   const pico = FIXTURE_PARTS.find(p => p.part === "Raspberry Pi Pico");
   const vPico = a5Evaluate(pico);
   assert(vPico.filter(v => v.metric === "centre").every(v => v.tier === "WARN" && v.byClass),
     "Pico: centre verdicts are WARN by class");
   const p0 = vPico.find(v => v.metric === "asym" && v.step === 0);
   assert.equal(p0.tier, "PASS", "Pico step 0 asym is PASS on the ink read");
-  assert.equal(p0.value.toFixed(1), "0.1", "Pico step 0 asym reads 0.1");
+  assert.equal(p0.value.toFixed(3), "0.007", "Pico step 0 asym reads 0.0071");
   assert.equal(p0.byClass, false, "Pico step 0 asym is not a by-class verdict");
   assert(a5GateOk(vPico), "Pico: gate stays green");
 });

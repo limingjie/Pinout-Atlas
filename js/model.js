@@ -844,10 +844,16 @@ export function solveSilkPlacement(metrics, mode, ctx) {
 // Chart brand, phase 1 (reserve): the brand's target size is
 // a content width — the content must always hold title +
 // the brandGap + the target-size brand. The target is fs 12
-// by default (the historic floor) and the title's own size
-// since Point 3 (Mingjie 2026-12-27: brand as big as the
-// title, with at least 50 units between title and brand —
-// the caller passes brandTargetFs = titleFs, brandGap = 50).
+// by default (the historic floor), was the title's own size
+// under Point 3, and is the interval FLOOR titleFs / 2 since
+// the brand interval rule (Mingjie 2026-12-27: brand height
+// capped at the title's, floored at half the title's, at
+// least 50 units between title and brand — the caller
+// passes brandTargetFs = titleFs / 2, brandGap = 50). The
+// reserve guarantees the floor fits; the placement paints
+// the largest size in [floor, titleFs] the solved frame's
+// avail admits, so no frame ever widens for more than the
+// floor.
 // The flush (one-sided) form seats the brand's bound on the
 // crop edge; which flush formula applies depends on the
 // title alignment and which side is empty. Ordering is
@@ -878,10 +884,11 @@ export function solveBrandReserve({ align, titleWF, pkgW, sideMargin,
 }
 // Chart brand, phase 2 (placement): bounds keep the wordmark
 // inside the crop/banner frame and follow the content edge;
-// the size is the title's own (Point 3), capped by the
-// available width beside the title as a safety; cap-top
-// aligned with the title (the caller computes base from
-// titleY).
+// the size is the largest in [titleFs / 2, titleFs] fitting
+// the available width beside the title (brand interval
+// rule; under Point 3 it was the title's own size, the cap
+// a safety); cap-top aligned with the title (the caller
+// computes base from titleY).
 export function solveBrandPlacement({ leftTitle, contentX, contentW,
     cropLeft, cropRight, titleW, titleCx, titleFs, sideMargin = 24,
     brandGap = 48 }) {
@@ -901,14 +908,19 @@ export function solveBrandPlacement({ leftTitle, contentX, contentW,
   const avail = leftTitle
     ? boundR - (contentX + titleW + brandGap)
     : (titleCx - titleW / 2 - brandGap) - boundL;
-  // B-4 (option A) as re-ruled by Point 3 (Mingjie
-  // 2026-12-27): the brand paints at the TITLE's size and
-  // the FRAME widens until avail >= brandExtent(titleFs)
-  // (the reserve at the target size + the frame solver's
-  // brand widen shift + the flush brand need), so the cap
-  // below is a safety the corpus verifies never binds; the
-  // painted title<->brand separation is avail -
-  // brandExtent(fs) + brandGap >= brandGap by construction.
+  // B-4 (option A) as re-ruled by Point 3 and revised by
+  // the brand interval rule (Mingjie 2026-12-27): the
+  // FRAME widens only until avail >= brandExtent(titleFs
+  // / 2) — the interval floor (the reserve, the frame
+  // solver's brand widen shift and the flush brand need
+  // are all sized at the floor) — so the size below is
+  // the operative choice, not a safety: the largest fs in
+  // [titleFs / 2, titleFs] whose extent fits the avail the
+  // floor-solved frame provides. The floor itself always
+  // fits (the needs guarantee avail >= brandExtent(floor)
+  // on every path), and the painted title<->brand
+  // separation is avail - brandExtent(fs) + brandGap >=
+  // brandGap by construction.
   const fs = Math.min(titleFs, avail / brandExtent(1));
   const x = leftTitle ? boundR - brandExtent(fs) : boundL;
   return { boundL, boundR, avail, fs, x };
@@ -1133,19 +1145,21 @@ export function solveChartFrame(o) {
   const baseContentW = Math.round(2 * Math.max(pinoutHalf, titleHalf,
     specCount ? specTotalW / 2 : 0));
   let contentX0 = Math.round(W / 2 - contentHalf);
-  // Brand floor (Point 3, Mingjie 2026-12-27): contentX0's
-  // rounding can leave the realised content half under
-  // brandHalf (the pitch-grid canvas quantizes W; at the
-  // title-size target the 7 retro CPUs lost 0.1 of brand
-  // size to it). The placement's avail is exactly
-  // realisedHalf - (brandHalf - brandExtent(target)) in
-  // both alignments, so avail >= brandExtent(target) iff
-  // realisedHalf >= brandHalf: pull contentX0 down to the
-  // brand floor when the rounding under-ran it. Only
-  // brand-bound frames move, by under a unit; the crop
-  // widens by twice the pull, the title centre (W/2) is
-  // unmoved, and a flush layout's body anchor (a pkgX
-  // distance) is untouched.
+  // Brand floor (Point 3, Mingjie 2026-12-27; target now
+  // the interval floor titleFs / 2 under the brand
+  // interval rule): contentX0's rounding can leave the
+  // realised content half under brandHalf (the pitch-grid
+  // canvas quantizes W; at the title-size target the 7
+  // retro CPUs lost 0.1 of brand size to it). The
+  // placement's avail is exactly realisedHalf -
+  // (brandHalf - brandExtent(target)) in both alignments,
+  // so avail >= brandExtent(target) iff realisedHalf >=
+  // brandHalf: pull contentX0 down to the brand floor
+  // when the rounding under-ran it. Only brand-bound
+  // frames move, by under a unit; the crop widens by
+  // twice the pull, the title centre (W/2) is unmoved,
+  // and a flush layout's body anchor (a pkgX distance)
+  // is untouched.
   if (W / 2 - contentX0 < brandHalf)
     contentX0 = Math.floor(W / 2 - brandHalf);
   let contentX = contentX0;
@@ -1236,14 +1250,17 @@ export function solveChartFrame(o) {
   if (cropFlush) {
     // B-4 (round 3): widen the flush crop symmetrically
     // (titleCx, the crop centre, is unmoved) until the brand
-    // placement's avail reaches brandExtent(12) — the frame
+    // placement's avail reaches the brand need — the frame
     // widening Mingjie's ruling requires, applied to the
     // flush path whose crop is body-anchored and so does not
-    // inherit the symmetric contentHalf reserve.
+    // inherit the symmetric contentHalf reserve. The need
+    // is sized at the interval floor titleFs / 2 since the
+    // brand interval rule (it was brandExtent(12) in round
+    // 3, brandExtent(titleFs) under Point 3).
     // Point 3 completion (centred form): the need is
     // derived against boundL - cropLeft == sideMargin, but
     // the placement's bound is max(contentX, cropLeft +
-    // sideMargin), so avail == brandExtent(titleFs) iff
+    // sideMargin), so avail == brandExtent(titleFs / 2) iff
     // cropW == need + 2 * (boundOff - sideMargin) with
     // boundOff = max(contentX - cropLeft, sideMargin).
     // A SYMMETRIC grow cannot deliver it on the canvas
@@ -1283,8 +1300,9 @@ export function solveChartFrame(o) {
       // anchored crop edge moves with its body). Measured on
       // the themed corpus: all 44 shortfall renders are this
       // sub-case (cropW == brandFlushNeed exactly, avail short
-      // by up to 303.4). avail >= brandExtent(titleFs) iff
-      // boundR - cropLeft >= brandFlushNeed - sideMargin, so
+      // by up to 303.4). avail >= brandExtent(titleFs / 2)
+      // (the interval floor; the identity is target-generic)
+      // iff boundR - cropLeft >= brandFlushNeed - sideMargin, so
       // grow the crop's LEFT edge by the exact deficit: it is
       // the unanchored edge when emptyRight, and when
       // emptyLeft growing the anchored edge outward past
