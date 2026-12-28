@@ -545,9 +545,15 @@ await test("No Remapping badge removed; GND pad is Pin 0 (bottom-band overlay at
   // FONT_METRICS, descender always reserved), which lengthens
   // this header: legend-spec-y 675.6 -> 696.4, chart height
   // 961 -> 982 (both re-measured on the round-2 tree).
-  assert(Math.abs(+svg.match(/data-legend-spec-y="([\d.]+)"/)[1] - 696.4) <= 0.05,
+  // RE-PIN (layout round 3, point 2 / B-2, 2026-12-27): the
+  // below-header margin's boundary is now the pinout/body top
+  // itself, so the whole pinout sits chipInset - 8 = 9 lower:
+  // legend-spec-y 696.4 -> 705.4 exactly, and the chart height
+  // 982 -> 991 (the same +9; the Math.ceil on H is still in
+  // place at this step — point 3 removes it).
+  assert(Math.abs(+svg.match(/data-legend-spec-y="([\d.]+)"/)[1] - 705.4) <= 0.05,
     "legend position in the footer (measured)");
-  assert.equal(+svg.match(/height="([\d.]+)"/)[1], 982, "chart height (measured)");
+  assert.equal(+svg.match(/height="([\d.]+)"/)[1], 991, "chart height (measured)");
   // enlarging footerGap pushes the footer down 1:1
 
   const gap = structuredClone(s);
@@ -5455,11 +5461,17 @@ await test("disabled side on an image part: pins omitted, never fanned out; EP h
     // is always reserved now), so the image bottom moves
     // 1900 -> 1929.4; the relationship (line ends AT the
     // image bottom corner, circle one slot below) is unmoved.
+    // RE-PIN (layout round 3, point 2 / B-2, 2026-12-27): the
+    // below-header margin's boundary is now the pinout/body
+    // top itself, not the first chip top — the whole pinout
+    // (image included) sits chipInset - 8 = 9 lower, so the
+    // image bottom moves 1929.4 -> 1938.4; the relationship
+    // is again unmoved.
     const line = grp[1].match(/<polyline points="([\d.-]+),([\d.-]+) ([\d.-]+),([\d.-]+)"/);
-    assert(line && Math.abs(+line[4] - 1929.4) <= 1,
-      `ESP32 bottom-off: callout line ends at the image bottom corner (y2 ${line?.[4]}, want ~1929.4)`);
+    assert(line && Math.abs(+line[4] - 1938.4) <= 1,
+      `ESP32 bottom-off: callout line ends at the image bottom corner (y2 ${line?.[4]}, want ~1938.4)`);
     const circ = grp[1].match(/<circle cx="([\d.-]+)" cy="([\d.-]+)"/);
-    assert(circ && Math.abs(+circ[2] - (1929.4 + 38)) <= 1,
+    assert(circ && Math.abs(+circ[2] - (1938.4 + 38)) <= 1,
       "ESP32 bottom-off: callout circle one slot (38) below the image bottom");
     const footY = +svg.match(/data-foot-y="([\d.-]+)"/)[1];
     assert(footY > +circ[2], "ESP32 bottom-off: the footer sits below the callout");

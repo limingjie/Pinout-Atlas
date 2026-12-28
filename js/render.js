@@ -1109,7 +1109,22 @@ export function renderSVG(state, opts = {}) {
   // estimate below measure the silhouette, plate included.
   const tabReach = tabReachOf(_tab, pkg, unitK);
   const sideTop = { L: [], R: [] }, sideLead = { L: [], R: [] };
-  let gridTop = SP.top + headerH + SP.titleGap - chipInset;
+  // Below-header margin (round 3, point 2 / B-2): the margin's
+  // lower boundary is the MAX of (A) the pinout top including
+  // the top band and (B) the body top — the margin must clear
+  // whichever extends higher, i.e. the boundary coordinate is
+  // min(A, B) in chart y. Classic path: the pinout top IS
+  // bandTop = gridTop + 8 (band and body tops coincide), so
+  // gridTop := SP.top + headerH + SP.titleGap - 8 puts the
+  // boundary at exactly headerBottom + titleGap by
+  // substitution. (The historic - chipInset anchored the first
+  // CHIP top there instead, letting the band/body top sit
+  // titleGap - (LINE_H - CHIP_H)/2 = titleGap - 9 higher, inside
+  // the margin; the first chip top is now the derived quantity
+  // titleGap + chipInset - 8.) The four-band path applies the
+  // same rule as a correction at its top-band shift site below,
+  // where the top band's extent first exists.
+  let gridTop = SP.top + headerH + SP.titleGap - 8;
   let bodyBottom = gridTop;
   // P3(b): ONE physical solve for the whole render — the stacks
   // and the body both consume it. A side's solved entries are in
@@ -1677,6 +1692,32 @@ export function renderSVG(state, opts = {}) {
     // diamond pose itself is drawn from solveBodyBase's
     // diamond extents, so there is no box left to contain it.
     // diaGrow stays 0.)
+    // B-2 correction (round 3, point 2): the top-band shift
+    // below seats the top band's outer edge at pkgTop + 8
+    // (pkgTop + (ext + 8) - ext, the ext cancels — the band
+    // top after the shift is independent of the extent), and
+    // the body top after it at pkgTop + ext + 8, so the
+    // MAX-of-A-and-B boundary after the shift is pkgTop + 8.
+    // With no top band the boundary is min(bandTop, pkgTop)
+    // as the anchors stand here. Translate the whole pinout
+    // anchor set by the exact difference so the boundary
+    // lands at SP.top + headerH + SP.titleGap — the same
+    // substitution the classic path makes at gridTop.
+    {
+      const boundaryAfter = tbLayout.top ? pkgTop + 8
+        : Math.min(bandTop, pkgTop);
+      const dy = (SP.top + headerH + SP.titleGap) - boundaryAfter;
+      if (dy !== 0) {
+        gridTop += dy; bodyBottom += dy;
+        for (const s of ["L", "R"]) {
+          sideTop[s] = sideTop[s].map(y => y + dy);
+          sideLead[s] = sideLead[s].map(y => y + dy);
+        }
+        bandTop += dy; bandBottom += dy; pkgTop += dy; pkgBot += dy;
+        if (gndBottom) { gndBandTop += dy; gndCy += dy; }
+        pinoutBottom += dy;
+      }
+    }
     if (tbLayout.top) {
       const sh = tbLayout.top.ext + 8;
       gridTop += sh; bodyBottom += sh;
