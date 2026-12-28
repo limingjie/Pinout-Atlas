@@ -1028,7 +1028,7 @@ html[data-theme="dark"] #tip{background:#0d1117;border:1px solid #30363d}
    row on the shared 468px right edge the labelled rows end on. */
 .pkgPreviewRow{max-width:calc(var(--ctlMax) + 68px);box-sizing:border-box}
 .ctlIndent{padding-left:68px;max-width:calc(var(--ctlMax) + 68px);box-sizing:border-box} /* padding: step>* margin !important kills margin-left */
-#themePicker,.layoutChart,.shareGrid,.step .field,.fontsHead{max-width:calc(var(--ctlMax) + 68px)}
+#themePicker,.layoutChart,.shareGrid,.step .field,.fontsHead,.layoutHead{max-width:calc(var(--ctlMax) + 68px)}
 .sizeRow{width:100%}
 .blockDimSeg{grid-template-columns:1fr 1fr;width:100%}
 /* One dropdown handle everywhere: 24px zone, 1px divider, no bg,
