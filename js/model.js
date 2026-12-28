@@ -972,10 +972,18 @@ export function solveChartFrame(o) {
     pitch, maxExtent, fn0: fn0In, tbTopLen, tbBottomLen, isQFN,
     isImg, useRatio, leftLen, rightLen, pkgW,
     brandHalf, brandHalfFlush, tbEmpty, tabEdge, tabReach,
-    stubW, besideNeed, legendOrSpec, chipW } = o;
+    stubW, besideNeed, legendOrSpec, chipW,
+    titleHalfW = null } = o;
   let W = o.W, pkgX = o.pkgX;
   let bandEndL = o.bandEndL, badge0 = o.badge0, fn0 = fn0In;
-  const titleHalf = Math.max(partLen * titleFs * 0.30,
+  // Title half-extent (round 3): the SOLVED title/subtitle
+  // width (browser-measured in the app, per-weight table in
+  // node) halved — the old partLen x titleFs x 0.30 was a
+  // fourth, unrelated title-width formula that disagreed with
+  // the painter's titleWF by construction. Fallback keeps the
+  // historic estimate for callers that pass no solved width.
+  const titleHalf = titleHalfW != null ? titleHalfW
+    : Math.max(partLen * titleFs * 0.30,
     subtitleLen * subtitleFs * 0.30);
   // EP callout term (EP build, 2026-12-26): the flat callout's
   // leftmost ink (pkgX + epCalloutRelL, a pkgX-relative term the
@@ -1053,7 +1061,14 @@ export function solveChartFrame(o) {
                      : pkgX + len) - (W - contentX)
         : len / 2 - (W / 2 - contentX);
       if (over > 0) {
-        const shift = Math.ceil(over);
+        // Exact widening (round 3, point 3): the historic
+        // Math.ceil(over) grew the canvas by up to 1 unit more
+        // than the band's overrun, so the margin the shift was
+        // protecting landed in [value, value+1) instead of at
+        // the value. The shift is the overrun itself; the
+        // content edge then sits exactly one sideMargin from
+        // the band end by substitution.
+        const shift = over;
         shifts.tb[i] = shift;
         W += shift * 2; pkgX += shift; bandEndL += shift;
         badge0 += shift; fn0 += shift; contentX += shift;
@@ -1109,7 +1124,7 @@ export function solveChartFrame(o) {
   // composed row of its own; when it is wider than the packed
   // crop, the crop grows on the EMPTY side until the row fits
   // (iterating because the auto footer width grows with the
-  // crop). Then both crop edges snap to integers, once, here.
+  // crop).
   if (cropFlush) {
     if (showFoot || besideNeed) {
       for (let i = 0; i < 6; i++) {
@@ -1124,8 +1139,15 @@ export function solveChartFrame(o) {
         else cropRight += need - cropW2;
       }
     }
-    titleCx = (cropLeft + cropRight) / 2;
-    cropLeft = Math.round(cropLeft); cropRight = Math.round(cropRight);
+    // No integer snap (round 3, point 3 / B-R2-2 = option B,
+    // Mingjie 2026-12-27): the historic Math.round of both
+    // flush crop edges moved each body-anchored side margin
+    // by up to 0.5 from its derived value — a rounding inside
+    // the solver, removed under the Math Precision Gate.
+    // Flush crop edges stay fractional and exact, like H and
+    // the shift-3 widening; the emitted viewBox is fractional
+    // (emission rounds only attribute text, as everywhere
+    // else in the chart).
     titleCx = (cropLeft + cropRight) / 2;
   }
   return { titleHalf, specContentNeed, pinoutHalf, tbReachHalf,

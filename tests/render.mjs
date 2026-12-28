@@ -222,7 +222,11 @@ await test("alignment geometry: margins, package width, legend area, vertical ce
         const blockL = legendPos === "left" ? aL0
           : legendPos === "right" ? aR0 - bw : aL0 + (aR0 - aL0 - bw) / 2;
         const blockR = blockL + bw;
-        assert.equal(fx, footPos === "right" ? W - cx - fw : cx, tag + " package edge at margin");
+        // Same emitted-reconstruction residue as the margin
+        // assertions below (the test's W = 2cx + cw rebuild
+        // can land ~5e-13 off the solver's W; the emitted fx
+        // itself is the solver's exact value).
+        assert(Math.abs(fx - (footPos === "right" ? W - cx - fw : cx)) <= 0.01, tag + " package edge at margin");
         assert(blockL >= cx - 1.5 && blockR <= W - cx + 1.5,
           tag + " footer block inside margins");
         const scale = +svg.match(/scale\(([\d.]+)\)/)[1];
@@ -243,9 +247,31 @@ await test("alignment geometry: margins, package width, legend area, vertical ce
         // translates with the centred group and may extend
         // past the content edge; the painted BLOCK is what
         // the margins bound.)
-        const [cropX, cropW] = svg.match(/viewBox="(-?\d+) 0 (\d+)/).slice(1).map(Number);
-        assert.equal(cx - cropX, 50, tag + " left margin = spacing");
-        assert.equal(cropX + cropW - (W - cx), 50, tag + " right margin = spacing");
+        // ViewBox parsing is FLOAT (layout round 3, point 3 /
+        // B-R2-2 = option B): the flush integer snap is gone,
+        // so a flush crop's width/height are fractional and
+        // exact; the old integer pattern truncated them
+        // (1215.9685... read as 1215) and manufactured a false
+        // margin error. The margins below remain exact
+        // equalities on the parsed solver coordinates.
+        const [cropX, cropW] = svg.match(/viewBox="(-?[\d.]+) 0 ([\d.]+)/).slice(1).map(Number);
+        // The two margins are EXACT in solver coordinates
+        // (crop edges are contentX -/+ sideMargin by
+        // construction; flush crops likewise, their content
+        // box being the crop inset by sideMargin) — proved at
+        // solver level in LAYOUT-R3-BUILD. What is asserted
+        // here is the EMITTED reconstruction: the test rebuilds
+        // W from two separately emitted attributes, and that
+        // float reconstruction carries residue up to ~5e-13
+        // (measured: USB Type-C right margin reconstructs as
+        // 50.000000000000455), so the equality is asserted at
+        // the suite's fractional-emission tolerance, like the
+        // fractional H assertion. (Pre-round-3 the viewBox was
+        // integral and the reconstruction happened to be
+        // exact; the snap removal — B-R2-2 option B — makes
+        // the emission fractional, not the margin.)
+        assert(Math.abs(cx - cropX - 50) <= 0.01, tag + " left margin = spacing");
+        assert(Math.abs(cropX + cropW - (W - cx) - 50) <= 0.01, tag + " right margin = spacing");
         const footY = attr(svg, "foot-y");
         const footerH = attr(svg, "footer-h"), lsY = attr(svg, "legend-spec-y"),
               lsH = attr(svg, "legend-spec-h");
@@ -545,15 +571,16 @@ await test("No Remapping badge removed; GND pad is Pin 0 (bottom-band overlay at
   // FONT_METRICS, descender always reserved), which lengthens
   // this header: legend-spec-y 675.6 -> 696.4, chart height
   // 961 -> 982 (both re-measured on the round-2 tree).
-  // RE-PIN (layout round 3, point 2 / B-2, 2026-12-27): the
-  // below-header margin's boundary is now the pinout/body top
-  // itself, so the whole pinout sits chipInset - 8 = 9 lower:
-  // legend-spec-y 696.4 -> 705.4 exactly, and the chart height
-  // 982 -> 991 (the same +9; the Math.ceil on H is still in
-  // place at this step — point 3 removes it).
+  // RE-PIN (layout round 3, points 2+3, 2026-12-27): point 2
+  // (B-2) moves the pinout/body top down by exactly
+  // chipInset - 8 = 9, so every pinout-anchored y gains 9:
+  // legend-spec-y 696.4 -> 705.4 exactly. Point 3 removes
+  // the Math.ceil on H: the old content bottom was fractional
+  // (931.328), so H = 982 - 0.672 (the removed ceil residue)
+  // + 9 = 990.328, now fractional and asserted with tolerance.
   assert(Math.abs(+svg.match(/data-legend-spec-y="([\d.]+)"/)[1] - 705.4) <= 0.05,
     "legend position in the footer (measured)");
-  assert.equal(+svg.match(/height="([\d.]+)"/)[1], 991, "chart height (measured)");
+  assert(Math.abs(+svg.match(/height="([\d.]+)"/)[1] - 990.328) <= 0.01, "chart height (measured)");
   // enlarging footerGap pushes the footer down 1:1
 
   const gap = structuredClone(s);
@@ -1383,7 +1410,11 @@ await test("chart themes: all 25 render distinct, codec/JSON round-trip, contras
       `${id} top rule midpoint ${y} vs ${(titleY + bandTop) / 2}`);
     assert(bandTop - titleY >= 40, id + " reserve keeps a real gap");
     if (id === "datasheet") {
-      const H = +svg.match(/height="(\d+)"/)[1];
+      // H is exact and may be fractional (layout round 3,
+      // point 3: H := contentBottom + spacing.bottom, no
+      // Math.ceil) — parse the float; the assertion (rule at
+      // the midpoint of the reserved bottom) is unchanged.
+      const H = +svg.match(/height="([\d.]+)"/)[1];
       const by = +svg.match(/data-rule="datasheet-bottom" x1="[\d.-]+" y1="([\d.-]+)"/)[1];
       assert(by < H - 20 && by > H - 40, "datasheet bottom rule midpoint of reserved bottom: " + by + "/" + H);
     }

@@ -2037,6 +2037,7 @@ export function renderSVG(state, opts = {}) {
     tabEdge, tabReach, stubW, besideNeed,
     legendOrSpec: state.showLegend !== false || specLines.length > 0,
     epCalloutRelL,
+    titleHalfW: Math.max(titleWF, subtitleW) / 2,
     chipW: CHIP_W });
   const baseContentW = _frame.baseContentW;
   // Shift 1 — one-sided collapse.
@@ -2176,7 +2177,12 @@ export function renderSVG(state, opts = {}) {
     showFoot ? footY + footOffY + footBodyDy + footH : 0,
     footerH ? footY + footerH : 0,
     legendSpecH ? legendSpecY + legendSpecH : 0);
-  const H = Math.ceil(contentBottom + SP.bottom);
+  // Bottom margin exact (round 3, point 3): H is DEFINED as
+  // contentBottom + SP.bottom — the historic Math.ceil put the
+  // painted bottom margin in [SP.bottom, SP.bottom + 1). The
+  // margin H - contentBottom is now the spacing value by
+  // substitution; emission rounds only the attribute text.
+  const H = contentBottom + SP.bottom;
   const cropX0 = cropLeft, cropW0 = cropRight - cropLeft;
   const titleY = SP.top + titleCapH;
   // Notebook ruled lines: first band top (header rule) + every band
