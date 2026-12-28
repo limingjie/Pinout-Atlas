@@ -1623,9 +1623,52 @@ export function solveSideSequences(pkg, bands, state) {
   // less axis falls back to the pair's taller filled length —
   // the only place a pair quantity enters, and it sizes the
   // shared body only, never a side's own positions.
-  const pairAxis = (a, b, measure) => measure != null
-    ? measure * unitK + (pkg?.img ? 0 : Math.max(raw[a].adv, raw[b].adv))
-    : Math.max(raw[a].filledLen, raw[b].filledLen);
+  // Layout round 3, point 9 (Custom only): a Custom side whose
+  // sequence travels past the body must lay out on the pins'
+  // extent, not the body measure. Both candidates are block-space
+  // lengths from the side's starting edge — the measure term
+  // (measure x k + the pair's multi-row delta, the settled
+  // Keep-Ratio OFF quantity) and the pair's filled length
+  // (filledLen accumulates the same adv travel in its entries) —
+  // so the axis is their MAX, per pair. Gated to Custom parts:
+  // catalogue bodies are datasheet truth and never move here.
+  // Image packages are excluded: their area IS the body (above),
+  // and their filledLen is label-row travel, not pin travel.
+  const pairAxis = (a, b, measure) => {
+    if (measure == null)
+      return Math.max(raw[a].filledLen, raw[b].filledLen);
+    const advPair = pkg?.img ? 0 : Math.max(raw[a].adv, raw[b].adv);
+    const byMeasure = measure * unitK + advPair;
+    if (state?.pkg !== "Custom" || pkg?.img) return byMeasure;
+    const filledPair = Math.max(raw[a].filledLen, raw[b].filledLen);
+    // The MAX is decided EXACTLY, in the mm domain, at this
+    // comparison site only (the returned axis is the winning
+    // candidate's own solver value, unchanged). Cross-multiply
+    // by pitchMm > 0 (unitK = pitch / pitchMm):
+    //   filledPair > byMeasure
+    //   <=>  filledPair x pitchMm
+    //        > measure x pitch + advPair x pitchMm.
+    // Every mm quantity in the data is an authored decimal
+    // with at most 6 decimal places (pitches 2.54 / 1.27,
+    // measures like 50.8, offsets like 3.175), so scaling the
+    // mm factors by 1e6 and rounding recovers the authored
+    // integers EXACTLY — each product's float error is ~1e-6
+    // of one scaled unit, five orders of magnitude below the
+    // 0.5 recovery bound — and the comparison is then exact
+    // integer arithmetic: no tolerance, no epsilon, anywhere.
+    // On an exact tie the MEASURE wins: it is the datasheet
+    // truth, the candidates are geometrically equal, and the
+    // tie case (Raspberry Pi GPIO: 20 x 2.54 mm = 50.8 mm,
+    // filledLen 1680 vs measure x k = 1679.9999999999998 in
+    // floats) keeps its pre-point-9 value bit-for-bit —
+    // 1680 x 2540000 = 50800000 x 84 = 4267200000 in scaled
+    // integers, where the float products disagreed by 2e-13.
+    const pitchMm = pitchMmOf(pkg);
+    const lhs = Math.round(filledPair * pitchMm * 1e6);
+    const rhs = Math.round(measure * 1e6) * pitch
+      + Math.round(advPair * pitchMm * 1e6);
+    return lhs > rhs ? filledPair : byMeasure;
+  };
   const bodyDims = bodyDimsOf(pkg);
   const solved = { dims, unitK, pitch, lineH,
     bodyAxisLR: pairAxis("left", "right", bodyDims ? bodyDims[1] : null),

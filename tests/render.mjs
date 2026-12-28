@@ -5878,8 +5878,18 @@ await test("cross-side independence: bit-exact opposite sides (P3b)", () => {
   }
   // Custom part (REWRITTEN, Function 7 P7): the one-side edit
   // is an offset edit in the part's own pkgCustom.sides.
+  // RE-PINNED (layout round 3, point 9, 2026-12-27): point 9
+  // makes a Custom pair's body axis max(measure, filledLen).
+  // This fixture's sequence travels 6.35 mm — past its old
+  // bodyL 5 — so it sat in the OVER regime, where a one-side
+  // gap edit now LEGITIMATELY grows the shared axis and shifts
+  // the opposite side (asserted in the over-regime block
+  // below). The independence property this test pins is the
+  // WITHIN-body regime, so the fixture's bodyL is 12 mm:
+  // both solves' axes are the measure (793.7007874015748)
+  // and the opposite side is bit-identical, as before.
   const cust = canonicalizeState({ ...structuredClone(GENERIC_EXAMPLE), pkg: "Custom",
-    pkgCustom: { pins: 8, bodyW: 4, bodyL: 5, span: 6, pitch: 1.27, lead: 0.4, type: "SOIC",
+    pkgCustom: { pins: 8, bodyW: 4, bodyL: 12, span: 6, pitch: 1.27, lead: 0.4, type: "SOIC",
       sidePins4: { top: [], left: [1, 2, 3, 4], right: [8, 7, 6, 5], bottom: [] },
       sides: { A: [{ offset: 1.27 }, 1, 2, 3, 4, { offset: 1.27 }], B: [],
                C: [{ offset: 1.27 }, 8, 7, 6, 5, { offset: 1.27 }], D: [] } } });
@@ -5897,6 +5907,37 @@ await test("cross-side independence: bit-exact opposite sides (P3b)", () => {
     const o = cGap.right.entries.find(x => x.pin.n === e.pin.n);
     assert(o && o.centre === e.centre,
       `Custom: right pin ${e.pin.n} centre bit-identical with a left gap present`);
+  }
+  // OVER regime (point 9's own semantics, pinned with the
+  // re-pin above): the same fixture at bodyL 5 — sequence
+  // travel 6.35 mm > body 5 mm. The axis is the filled
+  // length 420 (= 6.35 mm x k), and the gap edit (offset
+  // 3.81 in place of the 1.27 step before pin 2) grows it
+  // by exactly 2.54 mm x k = 168 to 588; every opposite-side
+  // centre shifts by exactly -168/2 = -84, the shared axis
+  // growing symmetrically about the body centre. (Measured
+  // on the round-3 point-9 tree; derivation in
+  // LAYOUT-R3-BUILD.)
+  const custOver = canonicalizeState({ ...structuredClone(GENERIC_EXAMPLE), pkg: "Custom",
+    pkgCustom: { pins: 8, bodyW: 4, bodyL: 5, span: 6, pitch: 1.27, lead: 0.4, type: "SOIC",
+      sidePins4: { top: [], left: [1, 2, 3, 4], right: [8, 7, 6, 5], bottom: [] },
+      sides: { A: [{ offset: 1.27 }, 1, 2, 3, 4, { offset: 1.27 }], B: [],
+               C: [{ offset: 1.27 }, 8, 7, 6, 5, { offset: 1.27 }], D: [] } } });
+  const overPkg = pkgOf(custOver);
+  const oBase = solveSideSequences(overPkg,
+    physicalBands(overPkg, activePins(custOver)), custOver);
+  const custOverGap = structuredClone(custOver);
+  custOverGap.pkgCustom.sides = { ...custOverGap.pkgCustom.sides,
+    A: [{ offset: 1.27 }, 1, { offset: 3.81 }, 2, 3, 4, { offset: 1.27 }] };
+  const overPkg2 = pkgOf(custOverGap);
+  const oGap = solveSideSequences(overPkg2,
+    physicalBands(overPkg2, activePins(custOverGap)), custOverGap);
+  assert(oBase.bodyAxisLR === 420 && oGap.bodyAxisLR === 588,
+    "Custom over-regime: axis is the filled length (420), gap edit grows it by exactly 168");
+  for (const e of oBase.right.entries) {
+    const o = oGap.right.entries.find(x => x.pin.n === e.pin.n);
+    assert(o && o.centre - e.centre === -84,
+      `Custom over-regime: right pin ${e.pin.n} shifts by exactly -84 (-delta/2)`);
   }
 });
 
