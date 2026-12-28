@@ -741,9 +741,28 @@ body.blockDragging #tip{display:none!important}
 /* vertical "Pkg" only when column itself is <58px (mini); narrow view floors column at 64px, so full label shows */
 .pkgSec.mini .full{display:none}
 .pkgSec.mini .abbr{display:block;writing-mode:vertical-rl;transform:rotate(180deg);letter-spacing:.5px}
-.sharedRow{grid-column:1/3;grid-row:2;display:flex;align-items:center;gap:6px;padding:3px 0;position:relative;z-index:2}
+.sharedRow{grid-column:1/4;grid-row:2;display:flex;align-items:center;gap:6px;padding:3px 0;position:relative;z-index:2}
 .sharedRow .pkgBtnWrap{display:flex;justify-content:center;flex:0 0 auto;min-width:0}
+.sharedRow .sharedSpacer{flex:0 0 var(--chanW)}
 .sharedRow .lsBtns{display:flex;gap:4px;flex:1;min-width:0;align-items:center;justify-content:center}
+/* Beside-gap channel + Legend/Spec group (Layout-editor prototype):
+   the footerBesideGap field leaves the shared row for a dedicated
+   middle column (--chanW = the .layCtl field width, 42px / 36px
+   narrow), vertically centred against the Legend+Spec stack; the
+   channel is funded from the Package column (see syncLayoutChart),
+   never from Legend/Spec. A soft panel behind the stack groups
+   Legend+Spec; .grpOutline on the row swaps the fill for an outline.
+   The panel bleeds 5px horizontally into the gutters but is inset
+   3px vertically (margin:3px -5px), so its top/bottom edges stay
+   clear of the margin fields above and below the footer row. */
+.layoutChart{--chanW:42px}
+.layoutChart.narrow{--chanW:36px}
+.besideChan{display:flex;align-items:center;justify-content:center;grid-column:2;grid-row:1/4;position:relative;z-index:3;min-width:0}
+.lsGroupBg{grid-row:1/4;margin:3px -5px;border-radius:10px;background:var(--zebra);position:relative;z-index:0;pointer-events:none}
+.layoutFooter.grpOutline .lsGroupBg{background:transparent;border:1px solid var(--line)}
+#legendSec,#specSec{position:relative;z-index:1}
+.layCtl.off{background:var(--hover)}
+.layCtl.off input.sp{color:var(--muted)}
 .layoutChart.narrow input.sp,.layoutChart.narrow button{width:36px!important}
 .sizeRow{display:flex;align-items:center;gap:8px;margin:10px 0;flex-wrap:wrap}
 .sizeRow label{font-weight:700;white-space:nowrap}

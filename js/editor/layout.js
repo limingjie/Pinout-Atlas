@@ -120,15 +120,21 @@ export function syncLayoutChart() {
   if (row) {
     // Package column is a fixed 30% of the diagram, whatever the
     // chart package size is; the mini "Pkg" label covers narrow panels.
-    const pkgCol = `${layoutPct}%`;
-    row.style.gridTemplateColumns = right ? `1fr ${pkgCol}` : `${pkgCol} 1fr`;
-    $("pkgSec").style.gridColumn = right ? "2" : "1";
+    // The beside-gap channel (middle column, --chanW wide) is funded
+    // from the Package column, floored at 58px — the mini threshold —
+    // so the full "Package" label always shows and the Legend/Spec
+    // column keeps the exact width it had without the channel.
+    const pkgCol = `max(58px, calc(${layoutPct}% - (var(--chanW) + 6px)))`;
+    row.style.gridTemplateColumns = right ? `1fr var(--chanW) ${pkgCol}` : `${pkgCol} var(--chanW) 1fr`;
+    $("pkgSec").style.gridColumn = right ? "3" : "1";
     for (const [id, r] of [["legendSec", "1"], ["specSec", "3"]]) {
-      $(id).style.gridColumn = right ? "1" : "2"; $(id).style.gridRow = r;
+      $(id).style.gridColumn = right ? "1" : "3"; $(id).style.gridRow = r;
     }
+    const grp = $("lsGroupBg");
+    if (grp) grp.style.gridColumn = right ? "1" : "3";
     const shared = $("sharedRow");
     shared.style.flexDirection = right ? "row-reverse" : "row";
-    $("pkgBtnWrap").style.flexBasis = layoutPct + "%";
+    $("pkgBtnWrap").style.flexBasis = pkgCol;
   }
   // Same direction icons as Legend/Spec: arrow shows where Package moves to.
   const mv = $("footMove");
@@ -179,6 +185,16 @@ export function syncLayoutChart() {
   if (offsetInp) { syncCtl(offsetInp, { disabled: !(shown.legend && shown.spec) });
     offsetInp.closest(".layCtl")?.querySelectorAll(".layStack button")
       .forEach(b => syncCtl(b, { disabled: offsetInp.disabled })); }
+  // Beside-gap field (in its channel): live only while the gap it
+  // edits exists — package shown and at least one of legend/spec
+  // shown. Never hidden: it greys in place, like the blocks.
+  const besideInp = document.querySelector('[data-sp="footerBesideGap"]');
+  if (besideInp) { const live = shown.pkg && (shown.legend || shown.spec);
+    syncCtl(besideInp, { disabled: !live });
+    const wrap = besideInp.closest(".layCtl");
+    if (wrap) { syncCtl(wrap, { on: !live, cls: "off" });
+      wrap.querySelectorAll(".layStack button")
+        .forEach(b => syncCtl(b, { disabled: !live })); } }
 }
 /* Narrow panel / small Package column: vertical "Pkg" instead of truncation. */
 if (typeof ResizeObserver !== "undefined") {
