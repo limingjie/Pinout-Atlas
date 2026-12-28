@@ -14,7 +14,7 @@
 import { createHash } from "node:crypto";
 import { assert, fs, test, FIXTURE_PART_PATHS, FIXTURE_PARTS, FIXTURE_PACKAGE_IDS,
   FIXTURE_PACKAGES, SYN_PARTS, SYN_PACKAGE_FIXTURES, fixtureRender, renderCacheStats,
-  canonicalizeState, renderSVG, pkgById } from "./harness.mjs";
+  canonicalizeState, renderSVG, pkgById, byPart } from "./harness.mjs";
 
 const sha = s => createHash("sha256").update(s).digest("hex");
 const ALL_FIXTURES = [...FIXTURE_PARTS, ...SYN_PARTS];
@@ -147,14 +147,30 @@ await test("B43 proof: a deliberately broken package is caught by the gate asser
 });
 
 /* A5 layout invariants, measured from the renderer's own
-   Measurements overlay (renderSVG with {measure:true}): the overlay
-   group's first four gap labels are L, R, T, B in emission order.
-   Body and frame are read by IDENTITY, not emission position (see
-   measureGaps): the body is the overlay's first item rect, and the
-   frame is the crop extent named by the root viewBox.
-   Asymmetry = |gapL - gapR|; body centring = |body centre x -
-   frame centre x|. Both are exact reads of emitted coordinates
+   Measurements overlay (renderSVG with {measure:true}).
+   Asymmetry is read from the Point 5 PINOUT MARGIN PAIR — the
+   overlay's ink-sourced margins (crop edge to solveInkExtent's
+   centred extent cL/cR, the same margins Point 5 paints) — read
+   by IDENTITY from the pair's rails (see measureInk). Body
+   centring keeps the identity read: the body is the overlay's
+   first item rect, the frame is the crop extent named by the
+   root viewBox. Both are exact reads of emitted coordinates
    (one decimal, as emitted) — no estimation.
+
+   RE-SOURCING (points-build Blocker 1 = A, Mingjie 2026-12-27):
+   A5's asymmetry previously read the overlay's item-UNION gap
+   labels (texts[0]/texts[1]). That read was valid while the
+   union approximated the pinout, but at title-size brand the
+   union describes header composition, not pinout centring
+   (LM358 union asym read 359.5 on the step-4 tree while its
+   ink margins are exactly equal). The ink margins are what
+   A5 asserts — the extent the solver itself centres — so the
+   metric now reads those. Tier bounds are UNCHANGED. Corpus
+   check of the new read (all 200 parts x 8 steps, step-4b
+   probe): no part's ink asymmetry exceeds 0.3 — the solver
+   centres the ink extent by construction, so asymmetry now
+   PASSes wherever the layout is a centred design, and the
+   genuine deviations live in the centre metric (below).
 
    GATE POLICY — THREE TIERS (Mingjie's blocker-2 ruling,
    2026-12-27: "pass on accurate, set a warning level, yellow on
@@ -164,10 +180,8 @@ await test("B43 proof: a deliberately broken package is caught by the gate asser
      WARN (yellow) — beyond a pass bound but <= 30 on that metric:
        printed as a warning naming fixture, step, metric and value;
        the suite still passes and the gate does NOT block shipment.
-       (Measured basis, re-calibrated on the post-R3 tree: LM317
-       centre 27.8 by design; Pico asymmetry worst 10.7. On the
-       Phase 1 tree LM317 read 26.0/27.8 and Pico/WROOM asymmetry
-       20.3/25.7 — Layout R3 narrowed all three.)
+       (Measured basis on the ink read: LM317 centre 27.8 by
+       design at the odd steps, ink asym 0.0 at every step.)
      FAIL — beyond 30 on any metric whose measurement is valid.
    Metrics that are INVALID BY CONSTRUCTION for a fixture class
    report WARN-by-class with the reason printed, never magnitude-
@@ -175,41 +189,69 @@ await test("B43 proof: a deliberately broken package is caught by the gate asser
      - image parts' CENTRE read: for image.mode "replace" parts the
        overlay's body item rect is the image extent, not the body
        (Phase 1 record section 4 artefact). Their asymmetry metric
-       stays magnitude-tiered normally.
+       stays magnitude-tiered normally (ink read: Pico worst 0.1,
+       WROOM worst 0.3 — both PASS; the union read's 5.5/20.3+
+       values were union artefacts, now retired).
      - USB Micro-B's asymmetry AND centre: one-sided crop-flush
-       layout by settled design (measured 130.8/127.0 on the
-       post-R3 tree; 135.9/127.1 in Phase 1).
+       layout by settled design (centre reads 127.0; its ink
+       margins happen to read equal, but the class rule covers
+       the fixture whose layout is flush by construction).
    The centred-design fixtures (LM358, AMS1117, 74HC00,
-   STM32F103C8T6) must land in PASS at every step — worst measured
-   0.5 / 0.1, in Phase 1 and again on the post-R3 tree. */
-function measureGaps(svg) {
+   STM32F103C8T6) must land in PASS at every step — on the ink
+   read their asymmetry is 0.0 and centre worst 0.1 at every
+   step (step-4b probe, all 8 steps each). */
+function measureInk(svg) {
   const g = svg.match(/<g data-measurements="1">([\s\S]*?)<\/g>/)[1];
   const rects = [...g.matchAll(/<rect x="([\d.-]+)" y="([\d.-]+)" width="([\d.-]+)" height="([\d.-]+)"/g)]
     .map(x => x.slice(1).map(Number));
-  const texts = [...g.matchAll(/<text[^>]*>([\d.-]+)<\/text>/g)].map(x => Number(x[1]));
-  // Body and frame are identified by IDENTITY, not by emission
-  // position (reader update under Mingjie's Q1=A ruling,
-  // 2026-12-27, after Layout R3 point 7 redesigned the overlay):
-  //   body — the FIRST dashed-red item rect in the group. The
-  //     overlay builder adds the body extent before every other
-  //     item (bands, ground band, footprint, legend/spec block,
-  //     title, subtitle, brand, EP callout) and emits the items
-  //     in add order; the margin rails are <line> elements, never
-  //     rects — so rects[0] is the body item under the point-7
-  //     emission, for flat and diamond poses alike.
-  //   frame — the crop frame the pre-R3 overlay drew as its first
-  //     rect (cropLeft..cropRight x full height) is no longer
-  //     drawn; the identical extent is identified by the root
-  //     viewBox ("cropLeft 0 cropW H"), so the frame centre is
-  //     viewBox-min-x + viewBox-width / 2 — the same extent the
-  //     old positional read (rects[0] vs rects[1]) measured
-  //     against. The metric's meaning is unchanged.
-  const body = rects[0];
   const vb = svg.match(/viewBox="([\d.-]+) ([\d.-]+) ([\d.-]+) ([\d.-]+)"/)
     .slice(1).map(Number);
-  const frameCx = vb[0] + vb[2] / 2;
-  return { asym: Math.abs(texts[0] - texts[1]),
-           centre: Math.abs((body[0] + body[2] / 2) - frameCx) };
+  const cropL = vb[0], cropR = vb[0] + vb[2], H = vb[3];
+  // The pinout margin pair, by IDENTITY (not emission order):
+  // the pair's rails are VERTICAL lines at the two crop edges
+  // spanning the pinout items' vertical union — a span strictly
+  // shorter than the frame's full height (the frame side rails
+  // span 0..H and are excluded by that test; footer and beside
+  // rails never touch a crop edge). Emitted coordinates are
+  // one-decimal while the viewBox is raw, so crop-edge identity
+  // is tested within the emission rounding (0.1). The pair's
+  // inner rails sit at the ink extent's edges: the left margin
+  // is the first inner rail right of the left crop edge, the
+  // right margin mirrors it. A missing pair is a gate failure,
+  // not a zero: asym = Infinity lands in FAIL tier.
+  const lines = [...g.matchAll(/<line x1="([\d.-]+)" y1="([\d.-]+)" x2="([\d.-]+)" y2="([\d.-]+)"/g)]
+    .map(m => m.slice(1).map(Number));
+  const vlines = lines.filter(l => l[0] === l[2]);
+  const isL = x => Math.abs(x - cropL) <= 0.1, isR = x => Math.abs(x - cropR) <= 0.1;
+  const spans = new Map();
+  for (const [x, y1, , y2] of vlines) {
+    if (!isL(x) && !isR(x)) continue;
+    if (y2 - y1 > H - 1) continue; // frame side rails: full height
+    const key = y1 + "," + y2;
+    if (!spans.has(key)) spans.set(key, { y1, y2, edges: new Set() });
+    spans.get(key).edges.add(isL(x) ? "L" : "R");
+  }
+  const span = [...spans.values()].find(s => s.edges.size === 2)
+    || [...spans.values()].sort((a, b) => (b.y2 - b.y1) - (a.y2 - a.y1))[0];
+  let asym = Infinity;
+  if (span) {
+    const inner = vlines
+      .filter(([, y1, , y2]) => y1 === span.y1 && y2 === span.y2)
+      .map(l => l[0]).filter(x => !isL(x) && !isR(x)).sort((a, b) => a - b);
+    const mL = inner.length ? inner[0] - cropL : 0;
+    const mR = inner.length ? cropR - inner[inner.length - 1] : 0;
+    asym = Math.abs(mL - mR);
+  }
+  // Body and frame by IDENTITY (reader update under Mingjie's
+  // Q1=A ruling, 2026-12-27, after Layout R3 point 7 redesigned
+  // the overlay): body is the FIRST dashed-red item rect (the
+  // builder adds the body extent before every other item and
+  // emits in add order; rails are <line>s, never rects); the
+  // frame is the crop extent named by the root viewBox — the
+  // same extent the pre-R3 overlay drew as its first rect.
+  const body = rects[0];
+  const frameCx = cropL + vb[2] / 2;
+  return { asym, centre: Math.abs((body[0] + body[2] / 2) - frameCx) };
 }
 const A5_PASS_BOUND = { asym: 5, centre: 2 };
 const A5_WARN_MAX = 30;
@@ -237,7 +279,7 @@ function a5InvalidReason(f, metric) {
 function a5Evaluate(f) {
   const verdicts = [];
   for (let step = 0; step < 8; step++) {
-    const m = measureGaps(renderSVG({ ...f, orient: step }, { measure: true }));
+    const m = measureInk(renderSVG({ ...f, orient: step }, { measure: true }));
     for (const metric of ["asym", "centre"]) {
       const reason = a5InvalidReason(f, metric);
       verdicts.push(reason
@@ -255,7 +297,7 @@ await test("B43 A5: layout invariants over the centred-design fixtures (asym <= 
     const f = FIXTURE_PARTS.find(p => p.part === name);
     assert(f, `${name} is a fixture`);
     for (let step = 0; step < 8; step++) {
-      const { asym, centre } = measureGaps(renderSVG({ ...f, orient: step }, { measure: true }));
+      const { asym, centre } = measureInk(renderSVG({ ...f, orient: step }, { measure: true }));
       assert(asym <= 5, `${name} step ${step}: L/R asymmetry ${asym} <= 5`);
       assert(centre <= 2, `${name} step ${step}: body centre offset ${centre} <= 2`);
     }
@@ -297,9 +339,9 @@ await test("B43 A5 proof: tier boundaries are exact (classifier arithmetic)", ()
 await test("B43 A5 proof: rendered WARN and FAIL cases land in their tiers", () => {
   // WARN, magnitude tier, on a real render: LM317's body sits
   // off-centre by design — centre 27.8 at the odd steps
-  // (2 < 27.8 <= 30 -> WARN); its asym read 26.0 on the Phase 1
-  // tree and improved to 0.0 under Layout R3. The gate stays
-  // green.
+  // (2 < 27.8 <= 30 -> WARN); its ink asymmetry is 0.0 at every
+  // step (the union read's 26.0 on the Phase 1 tree was a union
+  // artefact). The gate stays green.
   const lm317 = FIXTURE_PARTS.find(p => p.part === "LM317");
   const v317 = a5Evaluate(lm317);
   const c1 = v317.find(v => v.metric === "centre" && v.step === 1);
@@ -307,23 +349,32 @@ await test("B43 A5 proof: rendered WARN and FAIL cases land in their tiers", () 
   assert.equal(c1.value.toFixed(1), "27.8", "LM317 step 1 centre reads 27.8");
   assert(v317.some(v => v.tier === "WARN" && !v.byClass), "LM317 has magnitude-tier WARN verdicts");
   assert(a5GateOk(v317), "LM317: WARN does not block the gate");
-  // FAIL, on a real render: the SYN-CUSTOM-QUAD synthetic (built
-  // the same way as in the synthetic-packages test) is deliberately
-  // asymmetric — asym 133.6 at step 0, and 133.6 > 30 -> FAIL; the
-  // gate rejects it. (Re-calibrated on the post-R3 tree; the
-  // Phase 1 tree read 116.6.) This proves the FAIL tier fires on
-  // rendered data, not only on classifier inputs.
+  // FAIL, on a real render — RECALIBRATED EXEMPLAR (Blocker 1 = A
+  // re-sourcing): the previous exemplar, SYN-CUSTOM-QUAD's union
+  // asym 133.6, was a header-composition artefact of the retired
+  // union read; on the ink read the quad's margins are exactly
+  // equal (asserted below — its ink is centred by construction).
+  // The rendered FAIL exemplar is now the catalogue 78xx: a
+  // one-sided TO-220 layout whose BODY is genuinely off-centre —
+  // centre 59.8 at the odd steps, and 59.8 > 30 -> FAIL; the gate
+  // rejects it. (78xx is not a gated fixture; it serves here as
+  // the rendered proof that the FAIL tier fires on a genuine
+  // centring deviation, not on a measurement artefact.)
+  const v78 = a5Evaluate(byPart("78xx"));
+  const f1 = v78.find(v => v.metric === "centre" && v.step === 1);
+  assert.equal(f1.tier, "FAIL", "78xx step 1 centre is FAIL tier");
+  assert.equal(f1.value.toFixed(1), "59.8", "78xx step 1 centre reads 59.8");
+  assert.equal(a5GateOk(v78), false, "78xx: FAIL blocks the gate");
   const quad = SYN_PACKAGE_FIXTURES[0];
   const pins = Array.from({ length: quad.pins }, (_, i) => ({ n: i + 1, rows: [[{ label: "P" + (i + 1), cat: "GPIO" }]] }));
   const quadState = canonicalizeState({ part: "SYN-CUSTOM-QUAD", pkg: "Custom", pkgCustom: structuredClone(quad),
     pins, sets: structuredClone(SYN_PARTS[0].sets) });
   const vQuad = a5Evaluate(quadState);
-  const q0 = vQuad.find(v => v.metric === "asym" && v.step === 0);
-  assert.equal(q0.tier, "FAIL", "SYN-CUSTOM-QUAD step 0 asym is FAIL tier");
-  assert.equal(q0.value.toFixed(1), "133.6", "SYN-CUSTOM-QUAD step 0 asym reads 133.6");
-  assert.equal(a5GateOk(vQuad), false, "SYN-CUSTOM-QUAD: FAIL blocks the gate");
-  // WARN by class, on real renders: Micro-B's magnitudes exceed
-  // the warning level (worst 130.8) yet every verdict is
+  assert(vQuad.every(v => v.tier === "PASS"),
+    "SYN-CUSTOM-QUAD: ink read PASSes at every step (the union read's 133.6 was an artefact)");
+  assert(a5GateOk(vQuad), "SYN-CUSTOM-QUAD: gate stays green on the ink read");
+  // WARN by class, on real renders: Micro-B's centre magnitude
+  // exceeds the warning level (127.0) yet every verdict is
   // WARN-by-class and the gate stays green — the class rule, not
   // the magnitude, is what carries it.
   const microB = FIXTURE_PARTS.find(p => A5_FLUSH_ONE_SIDED.includes(p.part));
@@ -332,15 +383,16 @@ await test("B43 A5 proof: rendered WARN and FAIL cases land in their tiers", () 
   assert(vMB.some(v => v.value > A5_WARN_MAX), "Micro-B: raw magnitudes exceed the warning level (class rule is load-bearing)");
   assert(a5GateOk(vMB), "Micro-B: WARN by class does not block the gate");
   // Image parts: centre is WARN-by-class at every step; asymmetry
-  // stays magnitude-tiered (Pico asym 5.5 at step 0 -> WARN, not
-  // by class; 20.3 on the Phase 1 tree — R3 narrowed it, still
-  // beyond the pass bound).
+  // stays magnitude-tiered — on the ink read Pico's asym is 0.1
+  // at step 0 -> PASS, not by class (the union read's 5.5 WARN
+  // was an artefact of the same retired read).
   const pico = FIXTURE_PARTS.find(p => p.part === "Raspberry Pi Pico");
   const vPico = a5Evaluate(pico);
   assert(vPico.filter(v => v.metric === "centre").every(v => v.tier === "WARN" && v.byClass),
     "Pico: centre verdicts are WARN by class");
   const p0 = vPico.find(v => v.metric === "asym" && v.step === 0);
-  assert.equal(p0.tier, "WARN", "Pico step 0 asym is magnitude-tier WARN");
+  assert.equal(p0.tier, "PASS", "Pico step 0 asym is PASS on the ink read");
+  assert.equal(p0.value.toFixed(1), "0.1", "Pico step 0 asym reads 0.1");
   assert.equal(p0.byClass, false, "Pico step 0 asym is not a by-class verdict");
   assert(a5GateOk(vPico), "Pico: gate stays green");
 });
