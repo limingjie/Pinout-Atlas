@@ -1,0 +1,11 @@
+# B43 pinned real packages (one package id per line, PLAN §2.1).
+DIP-8
+DIP-28N
+SOP-8
+SOT-223
+TO-220-3
+TO-92-3
+LQFP-48
+QFN-32
+DFN-8
+PLCC-52

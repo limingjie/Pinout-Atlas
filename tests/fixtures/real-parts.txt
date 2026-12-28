@@ -1,0 +1,10 @@
+# B43 pinned real parts (one repo-relative path per line).
+# Adding a line here is a deliberate, reviewed act (PLAN §1/§2.2).
+library/analog/opamp/LM358--DIP-8.json
+library/power/regulator/AMS1117--SOT-223.json
+library/power/regulator/LM317--TO-220-3.json
+library/logic/74xx/74HC00--DIP-14.json
+library/mcu/stm32f1/STM32F103C8T6--LQFP-48.json
+library/board/espressif/ESP32-WROOM-32--Custom.json
+library/connector/usb/Micro-B-USB2--Custom.json
+library/board/raspberry-pi/Raspberry-Pi-Pico--Custom.json

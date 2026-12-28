@@ -76,6 +76,40 @@ import { pack, unpack, encodeState, decodeState } from "../js/codec.js";
 import { THEMES, themeSetColor, contrast } from "../js/themes.js";
 import { brandGroup, brandStackedGroup, brandStackW, brandStackH, BRAND_PINOUT_EM, BRAND_ATLAS_EM } from "../js/brand.js";
 
+/* B43 Phase 1 (amended plan): fixture loading + render cache.
+   The gate's fixture set is loaded from tests/fixtures/: the pinned
+   real parts (real-parts.txt), the pinned packages
+   (pinned-packages.txt), the synthetic part fixtures (parts/*.json,
+   v1 written form, loaded exactly as library files are) and the
+   synthetic package fixtures (packages/*.json, pkgCustom forms).
+   A3 render-once-assert-many: fixtureRender() renders a fixture
+   state once per (part, variant, step, kind) and caches the string;
+   every B43 assertion reads the cache. renderCacheStats() exposes
+   the miss count so the suite can prove no fixture is re-rendered. */
+const _fixtureLines = name => fs.readFileSync(new URL("./fixtures/" + name, import.meta.url), "utf8")
+  .split("\n").map(s => s.trim()).filter(s => s && !s.startsWith("#"));
+const FIXTURE_PART_PATHS = _fixtureLines("real-parts.txt");
+const FIXTURE_PARTS = FIXTURE_PART_PATHS.map(rel =>
+  parseJsonV1(fs.readFileSync(new URL("../" + rel, import.meta.url), "utf8")));
+const FIXTURE_PACKAGE_IDS = _fixtureLines("pinned-packages.txt");
+const FIXTURE_PACKAGES = FIXTURE_PACKAGE_IDS.map(id => pkgById(id));
+const SYN_PARTS = ["SYN-MAX", "SYN-EP", "SYN-MARKUP", "SYN-IMAGE"].map(name =>
+  parseJsonV1(fs.readFileSync(new URL("./fixtures/parts/" + name + ".json", import.meta.url), "utf8")));
+const SYN_PACKAGE_FIXTURES = ["SYN-CUSTOM-QUAD", "SYN-CUSTOM-HDR"].map(name =>
+  JSON.parse(fs.readFileSync(new URL("./fixtures/packages/" + name + ".json", import.meta.url), "utf8")));
+const _renderCache = new Map();
+let _renderMisses = 0;
+function fixtureRender(state, step, kind, variant = "") {
+  const key = state.part + "|" + variant + "|" + step + "|" + kind;
+  if (!_renderCache.has(key)) {
+    _renderMisses++;
+    const st = { ...state, orient: step };
+    _renderCache.set(key, kind === "preview" ? renderPackagePreview(st) : renderSVG(st));
+  }
+  return _renderCache.get(key);
+}
+const renderCacheStats = () => ({ entries: _renderCache.size, misses: _renderMisses });
+
 let passed = 0, failed = 0;
 const test = (name, fn) => Promise.resolve()
   .then(fn).then(() => { passed++; console.log("ok  ", name); })
@@ -85,7 +119,7 @@ const blocks = s => s.pins.flatMap(p => p.rows.flat());
 const canonEq = (a, b, msg) =>
   assert.equal(JSON.stringify(canonicalizeState(a)), JSON.stringify(canonicalizeState(b)), msg);
 
-export { assert, fs, PACKAGES, PLACEHOLDER_PACKAGE, PKG_INDEX, allPackages, hasPackage, DEFAULT_SETS, DEFAULT_SET_COLORS, fallbackSet, blankPart, epOf, pkgById, CP_FAMILY, CP_REFERENCE, LEAD_COLORS, PKG_COLORS, MARKING_COLORS, activePins, pinHasContent, pin0DefOf, pin0DefinedFor, chartSides, chartBands, physicalBands, rotateSides, rotateSideKeys, twoBandSides, takeByNumber, SIDE_KEYS, defaultRightOrder, effectiveRightOrder, lineHeightPt, pairPitchPt, unitKFor, pitchMmOf, orientOf, orientDefault, selSidesOf, sideCapability, ratioCapable, bodyDimsOf, solveSideSequences, turnBands, fitBlockFont, fitCommentFont, parseLabelRuns, stripMarkup, visibleUnits, markupToHtml, labelMatches, labelWidth, rederiveSides, deriveSidePins4, canonicalizeState, toJsonV1, jsonV1Text, parseJsonV1, fromJsonV1, parseNumText, fmtNum, stepNumText, CUSTOM_AUTO_KEYS, CUSTOM_PKG_TYPES, SPACING_KEYS, DEFAULT_SPACING, STYLE_DEFAULTS, LINK_SPACING_KEYS, legacyDefaultOrder, svgViewBoxSize, FONT_KEYS, VIEW_VALUES, META_KEYS, PIN_NUM_STYLES, RIGHT_ORDERS, SIDE_DIR_KEYS, JSON_TOP_KEYS, JSON_DISPLAY_KEYS, JSON_STYLE_KEYS, JSON_PKG_CUSTOM_KEYS, JSON_HEADER_KEYS, JSON_IMAGE_KEYS, JSON_SET_KEYS, JSON_PIN_KEYS, JSON_BLOCK_KEYS, epAvailable, renderSVG, renderPackagePreview, footprintBox, pkgOf, editorSides, editorBands, esc, collectEntries, slug, pack, unpack, encodeState, decodeState, THEMES, themeSetColor, contrast, brandGroup, brandStackedGroup, brandStackW, brandStackH, BRAND_PINOUT_EM, BRAND_ATLAS_EM, GENERIC_EXAMPLE, LIBRARY_INDEX, CATALOGUE, byPart, EDITOR_FILES, editorSource, test, blocks, canonEq };
+export { assert, fs, PACKAGES, PLACEHOLDER_PACKAGE, PKG_INDEX, allPackages, hasPackage, DEFAULT_SETS, DEFAULT_SET_COLORS, fallbackSet, blankPart, epOf, pkgById, CP_FAMILY, CP_REFERENCE, LEAD_COLORS, PKG_COLORS, MARKING_COLORS, activePins, pinHasContent, pin0DefOf, pin0DefinedFor, chartSides, chartBands, physicalBands, rotateSides, rotateSideKeys, twoBandSides, takeByNumber, SIDE_KEYS, defaultRightOrder, effectiveRightOrder, lineHeightPt, pairPitchPt, unitKFor, pitchMmOf, orientOf, orientDefault, selSidesOf, sideCapability, ratioCapable, bodyDimsOf, solveSideSequences, turnBands, fitBlockFont, fitCommentFont, parseLabelRuns, stripMarkup, visibleUnits, markupToHtml, labelMatches, labelWidth, rederiveSides, deriveSidePins4, canonicalizeState, toJsonV1, jsonV1Text, parseJsonV1, fromJsonV1, parseNumText, fmtNum, stepNumText, CUSTOM_AUTO_KEYS, CUSTOM_PKG_TYPES, SPACING_KEYS, DEFAULT_SPACING, STYLE_DEFAULTS, LINK_SPACING_KEYS, legacyDefaultOrder, svgViewBoxSize, FONT_KEYS, VIEW_VALUES, META_KEYS, PIN_NUM_STYLES, RIGHT_ORDERS, SIDE_DIR_KEYS, JSON_TOP_KEYS, JSON_DISPLAY_KEYS, JSON_STYLE_KEYS, JSON_PKG_CUSTOM_KEYS, JSON_HEADER_KEYS, JSON_IMAGE_KEYS, JSON_SET_KEYS, JSON_PIN_KEYS, JSON_BLOCK_KEYS, epAvailable, renderSVG, renderPackagePreview, footprintBox, pkgOf, editorSides, editorBands, esc, collectEntries, slug, pack, unpack, encodeState, decodeState, THEMES, themeSetColor, contrast, brandGroup, brandStackedGroup, brandStackW, brandStackH, BRAND_PINOUT_EM, BRAND_ATLAS_EM, GENERIC_EXAMPLE, LIBRARY_INDEX, CATALOGUE, byPart, FIXTURE_PART_PATHS, FIXTURE_PARTS, FIXTURE_PACKAGE_IDS, FIXTURE_PACKAGES, SYN_PARTS, SYN_PACKAGE_FIXTURES, fixtureRender, renderCacheStats, EDITOR_FILES, editorSource, test, blocks, canonEq };
 export function report() {
   console.log(`\n${passed} passed, ${failed} failed`);
   process.exit(failed ? 1 : 0);

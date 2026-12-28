@@ -1,0 +1,112 @@
+{
+  "format": "pinout-atlas",
+  "version": 1,
+  "part": "SYN-IMAGE",
+  "pkg": "Custom",
+  "pkgCustom": {
+    "pins": 4,
+    "body": {
+      "w": 20,
+      "l": 26
+    },
+    "span": 20,
+    "pitch": 2.54,
+    "lead": 0.64,
+    "type": "IMG"
+  },
+  "sets": [
+    [
+      "GPIO",
+      "#ffffff",
+      "#1e9bf0"
+    ],
+    [
+      "Power",
+      "#ffffff",
+      "#ff0000"
+    ],
+    [
+      "XTAL",
+      "#0d2a6b",
+      "#bbdefb"
+    ],
+    [
+      "Debug",
+      "#ffffff",
+      "#ff7043"
+    ],
+    [
+      "I2C",
+      "#ffffff",
+      "#c04df0"
+    ],
+    [
+      "PWM",
+      "#ffffff",
+      "#00bcd4"
+    ],
+    [
+      "USART",
+      "#ffffff",
+      "#ec008c"
+    ],
+    [
+      "ADC",
+      "#111111",
+      "#ffc400"
+    ],
+    [
+      "Ground",
+      "#ffffff",
+      "#424242"
+    ]
+  ],
+  "pins": [
+    [
+      1,
+      [
+        [
+          "f",
+          "P1",
+          "GPIO"
+        ]
+      ]
+    ],
+    [
+      2,
+      [
+        [
+          "f",
+          "P2",
+          "GPIO"
+        ]
+      ]
+    ],
+    [
+      3,
+      [
+        [
+          "f",
+          "P3",
+          "GPIO"
+        ]
+      ]
+    ],
+    [
+      4,
+      [
+        [
+          "f",
+          "P4",
+          "GPIO"
+        ]
+      ]
+    ]
+  ],
+  "image": {
+    "data": "data:image/webp;base64,AAAA",
+    "iw": 100,
+    "ih": 130
+  }
+}
+

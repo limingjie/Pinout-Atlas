@@ -1,0 +1,166 @@
+{
+  "format": "pinout-atlas",
+  "version": 1,
+  "part": "SYN-MARKUP",
+  "subtitle": "B43 markup fixture",
+  "pkg": "DIP-8",
+  "marking": [
+    "SYN-MARKUP"
+  ],
+  "spec": [
+    "Dual operational amplifier / 3-32V / DIP-8"
+  ],
+  "style": {
+    "pkgColor": "#f5f5f5"
+  },
+  "sets": [
+    [
+      "Input",
+      "#ffffff",
+      "#607d8b"
+    ],
+    [
+      "Output",
+      "#ffffff",
+      "#37474f"
+    ],
+    [
+      "Power",
+      "#ffffff",
+      "#ff0000"
+    ],
+    [
+      "Ground",
+      "#ffffff",
+      "#424242"
+    ],
+    [
+      "GPIO",
+      "#ffffff",
+      "#1e9bf0"
+    ]
+  ],
+  "pins": [
+    [
+      1,
+      [
+        [
+          "b",
+          "~{EN}",
+          "GPIO"
+        ],
+        [
+          "f",
+          "~{RESET}",
+          "GPIO"
+        ]
+      ]
+    ],
+    [
+      2,
+      [
+        [
+          "b",
+          "IO",
+          "GPIO"
+        ],
+        [
+          "f",
+          "V_{CC}",
+          "GPIO"
+        ]
+      ]
+    ],
+    [
+      3,
+      [
+        [
+          "b",
+          "IO",
+          "GPIO"
+        ],
+        [
+          "f",
+          "~{Q_{H}}",
+          "GPIO"
+        ]
+      ]
+    ],
+    [
+      4,
+      [
+        [
+          "b",
+          "IO",
+          "GPIO"
+        ],
+        [
+          "f",
+          "A~B",
+          "GPIO"
+        ]
+      ]
+    ],
+    [
+      5,
+      [
+        [
+          "b",
+          "IO",
+          "GPIO"
+        ],
+        [
+          "f",
+          "C_D",
+          "GPIO"
+        ]
+      ]
+    ],
+    [
+      6,
+      [
+        [
+          "b",
+          "IO",
+          "GPIO"
+        ],
+        [
+          "f",
+          "~{A~{B}}",
+          "GPIO"
+        ]
+      ]
+    ],
+    [
+      7,
+      [
+        [
+          "b",
+          "IO",
+          "GPIO"
+        ],
+        [
+          "f",
+          "OUT",
+          "GPIO"
+        ]
+      ]
+    ],
+    [
+      8,
+      [
+        [
+          "b",
+          "IO",
+          "GPIO"
+        ],
+        [
+          "f",
+          "GND",
+          "GPIO"
+        ]
+      ]
+    ]
+  ]
+}
+

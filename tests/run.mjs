@@ -10,5 +10,6 @@ import "./format.mjs";
 import "./codec.mjs";
 import "./render.mjs";
 import "./editor.mjs";
+import "./b43.mjs";
 
 report();
