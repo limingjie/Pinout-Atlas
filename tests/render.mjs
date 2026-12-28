@@ -346,19 +346,25 @@ await test("footprint box: per-side reserves, labels inside, preview matches", (
     const box = footprintBox(p, p.id);
     assert(box.left >= 8 && box.right >= 8 && box.top >= 8, p.id + " pad");
     assert(Math.abs(box.width - (box.left + 520 + box.right)) < .01, p.id + " width");
-    if (/^(DFN|WSON)/.test(p.id)) // 2-sided, nothing drawn left of body
-      assert(box.left === 8, p.id + " left is pad only, left=" + box.left);
-    if (/^QFN/.test(p.id)) // left pads (stub 6) + pad
-      assert(box.left === 14, p.id + " left is stub+pad, left=" + box.left);
+    if (/^(DFN|WSON)/.test(p.id)) // 2-sided: the RAW left reserve
+      // is pad only (8) — nothing is drawn left of the body — but
+      // skew round 2 balances it up to the right reserve, so the
+      // box centres the body on X by construction (left == right)
+      assert(box.left === box.right && box.left === 104.375,
+        p.id + " left balanced to right, left=" + box.left);
+    if (/^QFN/.test(p.id)) // raw left is stub 6 + pad (14), same
+      // balancing (skew round 2)
+      assert(box.left === box.right && box.left === 104.375,
+        p.id + " left balanced to right, left=" + box.left);
     const s = canonicalizeState({ ...structuredClone(GENERIC_EXAMPLE), pkg: p.id });
     const vb = renderPackagePreview(s).match(/viewBox="([\d.-]+) 0 ([\d.]+) ([\d.]+)"/);
     assert(Math.abs(+vb[3] - box.height) < .1, p.id + " preview height");
     // Preview framing (skew fix, 2026-12-27): the viewBox expands
     // on the short side by the reserve difference, so the BODY
-    // centre is the frame centre (footprintBox's reserves are
-    // asymmetric — right always carries the width dimension's
-    // sideNeed, left only when a span dimension is drawn there);
-    // the frame still covers the whole box.
+    // centre is the frame centre; since skew round 2 footprintBox's
+    // reserves are balanced (left == right), the expansion computes
+    // 0 and the frame is the box itself; the frame still covers the
+    // whole box.
     const vx = +vb[1], vw = +vb[2];
     assert(Math.abs(vx + vw / 2 - (box.bd.x + box.bd.w / 2)) < .1,
       p.id + " preview body centred in frame");
@@ -1917,7 +1923,7 @@ await test("bundle: valign, rotate/DIP/QFN silk, QFP dims, asymmetric, image, he
     assert(Math.abs(box.left-box.right)<0.01 && Math.abs(box.left-box.top)<0.01, p.id+" equal reserves");
   }
   const qfnBox = footprintBox(pkgById("QFN-28"), "QFN-28");
-  assert.equal(Math.round(qfnBox.left), 14, "QFN left reserve unchanged");
+  assert.equal(Math.round(qfnBox.left), 104, "QFN left reserve balanced to the right reserve (skew round 2: raw 14 balanced up to 104.375)");
   // asymmetric: pin 3 middle row SOT-23-3 / SOT-89, tab SOT-223
   for (const id of ["SOT-23-3","SOT-89","SOT-223"]) {
     const p = pkgById(id);

@@ -809,6 +809,14 @@ export function renderPackagePreview(state) {
   // dimension stays inside the frame, and footprintBox (and
   // with it the chart footer, whose scale derives from
   // box.width) is untouched.
+  // Skew round 2 (same day): footprintBox's reserves are now
+  // balanced (left == right by construction in model.js), so
+  // the body is centred in the box itself and the pads below
+  // compute 0 for every package; they are kept as the framing
+  // guard for any future reserve asymmetry. The footer needed
+  // the box-level fix — its group placement translates the
+  // whole drawing, so no footer framing could correct a
+  // within-box offset the way this expansion did here.
   const padL = Math.max(0, box.right - box.left),
         padR = Math.max(0, box.left - box.right);
   const vbX = padL ? (-padL).toFixed(1) : "0",

@@ -2634,8 +2634,12 @@ export function footprintBox(pkg, label, turns = 0) {
     const S = 520 / Math.max(bodyL, 1), bw = bodyL * S, bh = bodyW * S;
     const sideNeed = DIM_ARROW + DIM_TEXT + DIM_FS / 2;
     const lenLabel = bodyL + " mm";
-    const left = DIM_PAD + Math.max(0, dimTextW(lenLabel) / 2 - bw / 2);
+    const left0 = DIM_PAD + Math.max(0, dimTextW(lenLabel) / 2 - bw / 2);
     const right = DIM_PAD + sideNeed;
+    // Reserve symmetry (skew round 2): the left reserve is
+    // balanced up to the right — see the general branch below
+    // for the full rationale. (left - right) / 2 == 0 here too.
+    const left = Math.max(left0, right);
     const top = DIM_PAD + sideNeed, bottom = top;
     return { S, bw, bh, stub: 0, leadLen: 0, sameSpan: true,
              left, right, top, bottom,
@@ -2687,8 +2691,31 @@ export function footprintBox(pkg, label, turns = 0) {
   // widen the box beyond the base reserves
   lo = Math.max(lo, -leftBase);
   hi = Math.min(hi, bw + sideNeed);
-  const left = DIM_PAD + Math.max(leftBase, -lo);
-  const right = DIM_PAD + Math.max(sideNeed + sideLead, hi - bw);
+  const left0 = DIM_PAD + Math.max(leftBase, -lo);
+  const right0 = DIM_PAD + Math.max(sideNeed + sideLead, hi - bw);
+  // Reserve symmetry (skew round 2, 2026-12-27): the two
+  // horizontal reserves are balanced to their max, so the box
+  // centres the body on X by construction:
+  //   (bd.x + bd.w / 2) - width / 2 == (left - right) / 2 == 0
+  // identically, for every package. The asymmetry this replaces
+  // (the right reserve always carries sideNeed; the left
+  // carries it only when a span dimension is drawn there, and
+  // collapses to the pad or the pad stub for same-span
+  // packages) put the body (right - left) / 2 left of the box
+  // centre — 48.1875 box units for image boards and headers,
+  // 45.1875 for QFN/DFN quads. The panel preview framed around
+  // it (the round-1 padL/padR expansion, which now computes
+  // 0), but the chart footer cannot: its placement translates
+  // the whole group (footBodyDx centres the body in the footer
+  // area), so a within-box offset is placement-invariant there
+  // and the photo sat that far left of the footprint box the
+  // measurements overlay frames. Balancing grows only the
+  // short side's reserve to the long side's full extent, so
+  // every dimension line and label that fit inside the box
+  // still fits; the vertical reserves are untouched (their
+  // asymmetry is real one-sided geometry — stubT/stubB — not
+  // label policy).
+  const left = Math.max(left0, right0), right = left;
   // One-sided protrusion + tab side (generic, data-driven; mirrored
   // in footprintGroup — one geometry source): a side with no pins
   // gets no lead row, and a side whose single pin is a tab (tabW +
