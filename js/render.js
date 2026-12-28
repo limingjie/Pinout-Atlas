@@ -2177,7 +2177,14 @@ export function renderSVG(state, opts = {}) {
     specFs, specLineH, legendSpecGap: SP.legendSpecGap,
     chipW: CHIP_W, chipH: CHIP_H, gap: GAP, pitch: PITCH(),
     specTotalW, legendPos: state.style?.legendPos,
-    besideGap: SP.footerBesideGap });
+    besideGap: SP.footerBesideGap,
+    // Point 4 height cap: alpha = 0.30 of total chart height
+    // H. H >= footY + footH + SP.bottom always (contentBottom
+    // includes footY + footerH and footerH >= footH), so
+    // footH <= a/(1-a) x (footY + SP.bottom) implies
+    // footH <= a x H — sufficient in all branches, exact
+    // when the footer drives the chart's bottom.
+    footHCap: 0.30 / (1 - 0.30) * (footY + SP.bottom) });
   const { footW, footK, footH, footX, areaL, areaR, areaW, perRow,
     legendRows, legendH, specBlockH, legendSpecH, blockW } = _foot;
   let footerH = _foot.footerH;

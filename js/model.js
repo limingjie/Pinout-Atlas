@@ -1240,7 +1240,8 @@ export function solveFooter(o) {
     sideMargin, boxW, boxH, showFoot, footPos, styleFootW,
     legendOrSpec, itemsCount, specCount, specFs, specLineH,
     legendSpecGap, chipW, chipH, gap, pitch,
-    specTotalW = 0, legendPos = "centre", besideGap = 50 } = o;
+    specTotalW = 0, legendPos = "centre", besideGap = 50,
+    footHCap = Infinity } = o;
   const footWAuto = Math.round(contentW / 6);
   const maxFootW = Math.max(80,
     contentW - (legendOrSpec ? besideGap + chipW : 0));
@@ -1258,6 +1259,29 @@ export function solveFooter(o) {
     footH = showFoot ? boxH * footK : 0;
     footX = footPos === "right"
       ? cropRight - sideMargin - footW : cropLeft + sideMargin;
+  }
+  // Preview height cap (Point 4, Mingjie 2026-12-27): the
+  // footprint preview's height is capped at footHCap (the
+  // caller passes 0.30 / (1 - 0.30) x (footY + SP.bottom),
+  // which implies footH <= 0.30 x H in every branch — see the
+  // call site). Enforced as a WIDTH clamp
+  // footW = footHCap x boxW / boxH, so footK and footH
+  // re-derive and the aspect can never distort (footH is
+  // boxH x footK by construction). The cap takes precedence
+  // over the 80 width floor. An explicit user footW
+  // (styleFootW) is the user's own choice and is not capped.
+  // footX re-derives from the clamped width in whichever
+  // branch produced it; the beside area below reads the
+  // clamped footW, so the painted package<->block gap stays
+  // besideGap exactly.
+  if (!styleFootW && showFoot && footH > footHCap) {
+    footW = footHCap * boxW / boxH;
+    footK = footW / boxW;
+    footH = boxH * footK;
+    footX = cropFlush
+      ? (footPos === "right" ? cropRight - sideMargin - footW
+                             : cropLeft + sideMargin)
+      : (footPos === "right" ? W - contentX - footW : contentX);
   }
   let areaL = showFoot && footPos !== "right"
     ? contentX + footW + besideGap : contentX;

@@ -208,8 +208,24 @@ await test("alignment geometry: margins, package width, legend area, vertical ce
         const lr = chartBands(pkgA, numberedA, s) || twoBandSides(pkgA, numberedA, s);
         const oneSide = (lr.left.length === 0) !== (lr.right.length === 0)
           && THEMES[s.style?.chartTheme || 0].id !== "notebook";
-        assert.equal(fw, Math.round((cw + (oneSide ? 2 * s.style.spacing.side : 0)) / 6),
-          tag + " auto footW = content/6");
+        const autoW = Math.round((cw + (oneSide ? 2 * s.style.spacing.side : 0)) / 6);
+        // Point 4 preview height cap (Mingjie 2026-12-27):
+        // where the auto width would make the footprint
+        // preview taller than footHCap = (0.30/0.70) x
+        // (footY + spacing.bottom) — the width-clamp form of
+        // footH <= 0.30 x H in solveFooter — the solved width
+        // is the cap's width instead of content/6. (footY is
+        // emitted at one decimal, hence the tolerance on the
+        // capped height only; the uncapped width stays an
+        // exact equality.)
+        const boxT = footprintBox(pkgA, pkgA.id || s.pkg, 0);
+        const capH = 0.30 / (1 - 0.30) *
+          (attr(svg, "foot-y") + (s.style?.spacing?.bottom ?? DEFAULT_SPACING.bottom));
+        if (boxT.height * (autoW / boxT.width) > capH)
+          assert(Math.abs(boxT.height * (fw / boxT.width) - capH) <= 0.2,
+            tag + " auto footW capped at footH = 0.30 H bound");
+        else
+          assert.equal(fw, autoW, tag + " auto footW = content/6");
         // Footer composition (Mingjie 2026-12-27, round 2 —
         // the package-at-border rule): the package is ALWAYS
         // anchored at the border (content edge; flush: crop
