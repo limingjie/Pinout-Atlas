@@ -1040,9 +1040,27 @@ export function solveChartFrame(o) {
   // The beside term is the footerBesideGap spacing field
   // (round 3, point 4; default 50 — Mingjie 2026-12-27 16:00;
   // the hard-coded 40 it replaces was the old literal).
+  // blockW fix (2026-12-27, Option A): the auto branch's need is
+  // integer-exact — Cmin is the smallest integer C with
+  // C - round(C/6) >= specTotalW + besideGap, and the branch value
+  // is Cmin + 1 (halved below). The closed form (T * 6 / 5) lost
+  // up to 1 unit to the two stacked roundings (contentX0 and
+  // footWAuto); see BLOCKW-AUDIT.md / BLOCKW-FIX.md. (The fix was
+  // derived against the pre-round-3 literal 40; point 4 replaced
+  // that literal with the besideGap field — the same constant
+  // solveFooter deducts — so T carries besideGap here.)
+  let specAutoNeed2 = 0;
+  if (specCount && showFoot && !styleFootW) {
+    const T = specTotalW + besideGap;
+    const f = c => c - Math.round(c / 6);
+    let C = Math.max(0, Math.floor(T * 6 / 5) - 2);
+    while (f(C) < T) C++;
+    while (C > 0 && f(C - 1) >= T) C--;
+    specAutoNeed2 = C + 1;
+  }
   const specContentNeed = specCount
     ? (showFoot ? (styleFootW ? specTotalW + styleFootW + besideGap
-                               : (specTotalW + besideGap) * 6 / 5)
+                               : specAutoNeed2)
                 : specTotalW) / 2 : 0;
   const pinoutHalf = Math.max(
     // B23: the far end padding this estimate mirrors is 14
