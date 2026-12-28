@@ -745,6 +745,33 @@ function footprintPhoto(state, box, clipId) {
     imageEl(state.image, cx - box.bh / 2, cy - box.bw / 2, box.bh, box.bw, true) +
     `</g></g>`;
 }
+// F6 step 7 — ONE package renderer for both surfaces. The
+// package drawing (footprintGroup: body, leads, tab, dims and
+// the package-name marking; plus the Image-type photo inside
+// its outline) is assembled in exactly this one place. The two
+// entry points — the panel preview (renderPackagePreview) and
+// the chart's footer footprint (inside renderSVG) — differ
+// only by their condition set (F6 plan §3), passed in whole:
+//   turns  — quarter turns the drawing transposes by: the
+//            preview follows the orientation (footTurnsOf);
+//            the chart footer is always the classic pose (0).
+//   colors — the surface's paint set: the preview reads the
+//            state's colours; the chart footer reads the
+//            theme's, falling back to the state's.
+//   clipId — the photo clip id, unique per surface.
+//   per    — pins per side for the lead rows, derived by each
+//            caller from its own pin list (the preview from
+//            state.pins, the chart from its numbered half).
+// box is the caller's footprintBox for the same turns — the
+// chart also lays its footer out from that box, so it is
+// computed once, there, and handed in.
+function packageDrawing(state, pkg, box, { per, turns, colors, clipId }) {
+  return footprintGroup(pkg, pkg.id || state.pkg, per, box.left, box.top, box.S, colors, turns) +
+    // Image type: the part's photo inside the footprint's
+    // dimensioned outline, via the shared footprintPhoto
+    // transform (on the chart it toggles with the footprint).
+    (pkg.img ? footprintPhoto(state, box, clipId) : "");
+}
 // Quarter turns the FOOTPRINT drawing transposes by (rotation
 // fix D4): the orientation's k for the square/flat families; a
 // diamond step takes the transposition of its preceding square
@@ -762,12 +789,12 @@ export function renderPackagePreview(state) {
   const per = Math.max(1, Math.ceil((pkg.pins || state.pins.length) / 2));
   const footTurns = footTurnsOf(pkg, state);
   const box = footprintBox(pkg, pkg.id || state.pkg, footTurns);
-  // Image type: the preview shows the part's photo inside the
-  // footprint box via footprintPhoto (the shared transform above).
-  const photo = pkg.img ? footprintPhoto(state, box, "pkgPrevClip") : "";
+  // The drawing itself is the ONE package renderer
+  // (packageDrawing above); the preview's condition set is:
+  // orientation turns, the state's colours, its own clip id.
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${box.width.toFixed(1)} ${box.height.toFixed(1)}" width="100%">` + GRAD +
-    footprintGroup(pkg, pkg.id || state.pkg, per, box.left, box.top, box.S,
-      { lead:leadFill(state), pkg:pkg.img ? imgFill(state) : pkgFill(state), silk:silkFill(state) }, footTurns) + photo + "</svg>";
+    packageDrawing(state, pkg, box, { per, turns: footTurns, clipId: "pkgPrevClip",
+      colors: { lead:leadFill(state), pkg:pkg.img ? imgFill(state) : pkgFill(state), silk:silkFill(state) } }) + "</svg>";
 }
 
 // The result always lands inside a double-quoted SVG attribute, so
@@ -3112,14 +3139,15 @@ export function renderSVG(state, opts = {}) {
       // down inside its own group, so the group's translate stays
       // at footY (the footer top) exactly as in ungrown renders.
       (footOffY ? `<g transform="translate(0 ${(footOffY / footK).toFixed(3)})">` : "") +
-      footprintGroup(pkg, pkg.id || state.pkg, Math.max(1, Math.ceil((pkg.pins || half * 2) / 2)),
-        box.left, box.top, box.S,
-        { lead:THEME.lead || leadFill(state), pkg:THEME.body || (pkg.img ? imgFill(state) : pkgFill(state)), silk:THEME.body ? "#ffffff" : silkFill(state), dim:THEME.dim || undefined }, footTurns) +
-      // Image type: the chart's own footprint gains the photo
-      // inside its dimensioned outline, via the same shared
-      // footprintPhoto transform as the panel preview (toggleable
-      // with the footprint, as the dimensions are).
-      (pkg.img ? footprintPhoto(state, box, "footImgClip") : "") +
+      // The drawing itself is the ONE package renderer
+      // (packageDrawing above); the chart footer's condition
+      // set is: classic-pose turns (footTurns is 0 here), the
+      // theme's colours falling back to the state's, its own
+      // clip id.
+      packageDrawing(state, pkg, box, {
+        per: Math.max(1, Math.ceil((pkg.pins || half * 2) / 2)),
+        turns: footTurns, clipId: "footImgClip",
+        colors: { lead:THEME.lead || leadFill(state), pkg:THEME.body || (pkg.img ? imgFill(state) : pkgFill(state)), silk:THEME.body ? "#ffffff" : silkFill(state), dim:THEME.dim || undefined } }) +
       (footOffY ? "</g>" : "") + "</g>");
   // Legend/spec: beside the package, vertically centred in the footer;
   // left origin and right edge are the exact content edges, centre is the

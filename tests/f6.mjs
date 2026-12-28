@@ -198,6 +198,28 @@ await test("F6 regression: a silkRot pin-tab JSON write must not poison later JS
     "the plain SOT custom JSON round-trips whole after the pin-tab write");
 });
 
+await test("F6 step 7: ONE package renderer — both entry points call packageDrawing (source pin)", () => {
+  // The entry-point collapse: the package drawing is assembled
+  // in exactly one place (packageDrawing in render.js); the
+  // panel preview and the chart footer are condition sets
+  // passed to it, not two assemblies. footprintGroup and
+  // footprintPhoto therefore have ONE call site each (their
+  // other match is the definition), and packageDrawing has
+  // exactly two (preview + chart footer).
+  const src = fs.readFileSync(new URL("../js/render.js", import.meta.url), "utf8");
+  const count = re => (src.match(re) || []).length;
+  assert.equal(count(/footprintGroup\(/g), 2,
+    "footprintGroup: definition + the one call inside packageDrawing");
+  assert.equal(count(/footprintPhoto\(/g), 2,
+    "footprintPhoto: definition + the one call inside packageDrawing");
+  assert.equal(count(/packageDrawing\(/g), 3,
+    "packageDrawing: definition + preview + chart footer call sites");
+  const at = src.indexOf("function packageDrawing");
+  const body = src.slice(at, at + 1200);
+  assert(body.includes("footprintGroup(") && body.includes("footprintPhoto("),
+    "the one renderer assembles the footprint group + the photo");
+});
+
 await test("F6: editor tab cleanup keeps an intact pin-tab pair on non-TO types (source pin)", () => {
   const src = fs.readFileSync(new URL("../js/editor/package.js", import.meta.url), "utf8");
   assert(src.includes('for (const k of ["tabL", "tabHole", "tabHoleQ", "tabSide", "tabPlastic"])'),
