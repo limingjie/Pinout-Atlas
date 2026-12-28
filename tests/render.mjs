@@ -2273,7 +2273,7 @@ await test("bundle: Image type mm area + no leads, implicit mode, fit/flip rewor
   const svg = renderSVG(imgState);
   assert(svg.includes('width="1765.98') && svg.includes('height="2268.66'),
     "chart area = 53.4 x k wide x 68.6 x k tall (k = 84 / 2.54)");
-  assert(!svg.includes('width="76" height="40"'), "no lead stubs in the pinout chart");
+  assert(!/width="76" height="[\d.]+"/.test(svg), "no lead stubs in the pinout chart");
   assert(!renderPackagePreview(imgState).includes('fill="url(#leadGrad)"'),
     "no leads in the footprint preview");
   assert.equal(footprintBox(pkgOf(imgState), "IMG").stub, 0, "no lead stub reserve");
@@ -2282,8 +2282,9 @@ await test("bundle: Image type mm area + no leads, implicit mode, fit/flip rewor
       lead: 0.45, type: "SOIC" },
     pins: [1, 2, 3, 4].map(n => ({ n, rows: [[{ label: "P" + n, cat: "GPIO" }]] })),
     sets: [] });
-  assert(renderSVG(soic).includes('width="76" height="40"'),
-    "control: SOIC custom still draws stubs (test is not vacuous)");
+  assert(renderSVG(soic).includes('width="76" height="29.8"'),
+    "control: SOIC custom still draws stubs (test is not vacuous)" +
+    " — stub thickness = leadW x unitK = 0.45 x 84/1.27 = 29.8 (F6 revision pin shape)");
   // (B) implicit mode: derived from the package, stored mode ignored
   assert.equal(imgState.image.mode, "replace", "IMG image = area mode");
   assert.equal(canonicalizeState({ ...soic,
@@ -2510,7 +2511,7 @@ await test("bundle: pin numbers — one toggle, placement follows the edge's lea
   // the L/R path dropped only the glyph and kept the bare lead).
   const cropW = svg => +svg.match(/<rect x="-?[\d.]+" y="0" width="([\d.]+)"/)[1];
   const stubTexts = svg => (svg.match(/<text[^>]*fill="#111"[^>]*>\d+<\/text>/g) || []).length;
-  const stubRects = svg => (svg.match(/height="40" fill="#[0-9a-fA-F]+"/g) || []).length;
+  const stubRects = svg => (svg.match(/width="76" height="[\d.]+" fill="#[0-9a-fA-F]+"/g) || []).length;
   const dipSvg = st => { const s = canonicalizeState(structuredClone(byPart("74HC00")));
     s.pinNums = st; return renderSVG(s); };
   assert.equal(stubTexts(dipSvg("shown")), 14, "DIP shown: one number per lead");

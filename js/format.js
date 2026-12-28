@@ -639,7 +639,26 @@ export function canonicalizeState(input) {
         tabPlastic: tabIn.plastic === true ? true : c.tabPlastic,
       } : c;
       const tabKeys = ["tabW", "tabL", "tabHole", "tabHoleQ", "tabSide", "tabPlastic"];
-      if (tabKeys.some(k => tc[k] != null)) {
+      // F6: the PIN-TAB shape — w + pin, no plate
+      // geometry (no l / hole / holeQ / side / plastic) — is
+      // valid on ANY custom type, mirroring the catalogue's
+      // one pin-tab package (SOT-223): the tab is a numbered
+      // pin, seated by its side sequence, and pinDefOf
+      // (model.js) seats it on both surfaces. The fields
+      // carry as the flat runtime pair tabW / tabPin, exactly
+      // as the TO branch below carries the pin alongside its
+      // plate geometry.
+      const pinOf = tabIn && Number.isInteger(tabIn.pin) && tabIn.pin >= 1
+        ? tabIn.pin
+        : (Number.isInteger(c.tabPin) && c.tabPin >= 1 ? c.tabPin : undefined);
+      const pinTabShape = tc.tabW != null && pinOf !== undefined &&
+        tc.tabL == null && tc.tabHole == null && tc.tabHoleQ == null &&
+        tc.tabSide == null && tc.tabPlastic == null;
+      if (pinTabShape) {
+        if (typeof tc.tabW !== "number" || !Number.isFinite(tc.tabW) || tc.tabW <= 0)
+          errs.push('"pkgCustom.tabW" must be a number > 0 (mm).');
+        else { pkgCustom.tabW = tc.tabW; pkgCustom.tabPin = pinOf; }
+      } else if (tabKeys.some(k => tc[k] != null)) {
         if (type !== "TO")
           errs.push('"pkgCustom.tab*" fields are only valid for type "TO".');
         else {
@@ -1335,7 +1354,16 @@ export function toJsonV1(input) {
 const _defJsonCache = new Map();
 function defaultJsonFor(state) {
   const type = state.pkg === "Custom" ? (state.pkgCustom?.type ?? "SOIC") : "";
-  const key = state.pkg + "|" + type;
+  // The cached default depends on the state's pkgCustom.silkRot
+  // (it is copied into the minimal state below), so the key must
+  // carry it: keyed on pkg|type alone, the first Custom of a type
+  // written with a silkRot primed the default for every later
+  // Custom of that type, and a part whose style merely restated
+  // that direction lost it from its JSON (sparse strip against
+  // the poisoned default, then re-resolve to 0 on load). Found
+  // by the F6 suite (a silkRot-90 SOT pin-tab custom primed it).
+  const key = state.pkg + "|" + type + "|" +
+    (state.pkgCustom?.silkRot ?? "");
   if (_defJsonCache.has(key)) return _defJsonCache.get(key);
   const minimal = { format: "pinout-atlas", version: 1, part: "", pkg: state.pkg,
     pins: [{ n: 1, rows: [] }], sets: [] };

@@ -129,12 +129,19 @@ const headerTuple = h => [h.rows, h.positions, h.pitch,
   h.kind === "socket" ? 1 : 0, h.numbering === "sequential" ? 1 : 0,
   h.head, h.slot, h.stripW, h.stripH, h.post, h.socketH, h.rowSpacing,
   h.pin1 ? 1 : 0];
-// Tab tuple (phase (a2), pkgCustom slot 11): the TO custom's tab
-// geometry in the catalogue's field order — [tabW, tabL, tabHole
-// (0 = none), tabHoleQ (0 = none), tabSide index into SIDE_KEYS,
-// tabPlastic 0/1]. Written only when a tab is declared.
-const tabTuple = c => [c.tabW, c.tabL, c.tabHole || 0, c.tabHoleQ || 0,
-  SIDE_KEYS.indexOf(c.tabSide || "right"), c.tabPlastic ? 1 : 0];
+// Tab tuple (phase (a2), pkgCustom slot 11): the custom's tab in
+// the catalogue's field order — [tabW, tabL, tabHole (0 = none),
+// tabHoleQ (0 = none), tabSide index into SIDE_KEYS, tabPlastic
+// 0/1]. Written only when a tab is declared. F6 extension: a
+// PIN-tab (a tab that IS a pin — the SOT-223 form, tabW + tabPin,
+// no tabL) appends a 7th element, the tab's pin number; tabL
+// rides 0. Six-element tuples keep their exact legacy shape.
+const tabTuple = c => {
+  const t = [c.tabW, c.tabL || 0, c.tabHole || 0, c.tabHoleQ || 0,
+    SIDE_KEYS.indexOf(c.tabSide || "right"), c.tabPlastic ? 1 : 0];
+  if (c.tabPin != null) t.push(c.tabPin);
+  return t;
+};
 // The pkgCustom tuple: slots 0-7 are the frozen base (dimensions
 // + type index + the retired Auto slot, written 0); slot 8 header,
 // 9 legacy sidePins, 10 sidePins4, 11 tab, 12 silkRot (silkRot
@@ -506,18 +513,25 @@ export function unpack(a) {
     if (pkgCustomRaw[11] != null && pkgCustomRaw[11] !== 0) {
       // Tab tuple (phase (a2)): [tabW, tabL, tabHole, tabHoleQ,
       // tabSide index, tabPlastic] — canonicalizeState validates
-      // the values and applies the TO-only rule.
+      // the values and applies the TO-only rule. F6 extension: a
+      // 7th element carries a pin-tab's pin number (tabL rides 0
+      // and is not set, so the pin-tab shape stays clean).
       const t = pkgCustomRaw[11];
-      if (!Array.isArray(t) || t.length !== 6 ||
+      if (!Array.isArray(t) || (t.length !== 6 && t.length !== 7) ||
           t.slice(0, 4).some(v => !isNum(v) || v < 0) ||
           !Number.isInteger(t[4]) || t[4] < 0 || t[4] > 3 ||
-          (t[5] !== 0 && t[5] !== 1))
+          (t[5] !== 0 && t[5] !== 1) ||
+          (t.length === 7 && (!Number.isInteger(t[6]) || t[6] < 1)))
         bad("tab");
-      pkgCustom.tabW = t[0]; pkgCustom.tabL = t[1];
+      pkgCustom.tabW = t[0];
+      if (t[1] || t.length < 7) pkgCustom.tabL = t[1];
       if (t[2]) pkgCustom.tabHole = t[2];
       if (t[3]) pkgCustom.tabHoleQ = t[3];
-      pkgCustom.tabSide = SIDE_KEYS[t[4]];
+      // The pin-tab form names no plate side: its seat comes
+      // from the pin's side sequence, so tabSide stays unset.
+      if (t.length < 7) pkgCustom.tabSide = SIDE_KEYS[t[4]];
       if (t[5]) pkgCustom.tabPlastic = true;
+      if (t.length === 7) pkgCustom.tabPin = t[6];
     }
     if (pkgCustomRaw[12] != null && pkgCustomRaw[12] !== 0) {
       // silkRot (amendment, 2026-12-26): the package's declared

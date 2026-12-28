@@ -168,13 +168,22 @@ export function syncCustomPkg() {
     if (state.pkgCustom.type !== "HDR") delete state.pkgCustom.header;
   }
   const isHdr = custom && state.pkgCustom?.type === "HDR";
-  // Tab cleanup (phase (a2)): tab geometry belongs to TO only —
-  // the same kind discipline as header above; a type switched
-  // away from TO must not keep a tab the new shape cannot draw
-  // (canonicalizeState rejects tab fields on other types).
-  if (state.pkgCustom && state.pkgCustom.type !== "TO")
-    for (const k of ["tabW", "tabL", "tabHole", "tabHoleQ", "tabSide", "tabPlastic"])
+  // Tab cleanup (phase (a2)): tab PLATE geometry belongs to TO
+  // only — the same kind discipline as header above; a type
+  // switched away from TO must not keep a plate the new shape
+  // cannot draw (canonicalizeState rejects geometry fields on
+  // other types). F6: the PIN-tab pair (tabW + tabPin — the tab
+  // IS a numbered pin, SOT-223-style) is valid on every type
+  // and survives; a lone half of the pair is dropped with the
+  // geometry.
+  if (state.pkgCustom && state.pkgCustom.type !== "TO") {
+    for (const k of ["tabL", "tabHole", "tabHoleQ", "tabSide", "tabPlastic"])
       delete state.pkgCustom[k];
+    if (!(state.pkgCustom.tabW != null && state.pkgCustom.tabPin != null)) {
+      delete state.pkgCustom.tabW;
+      delete state.pkgCustom.tabPin;
+    }
+  }
   // Quad-assignment cleanup (a2-fix): a quad custom (QFN/QFP/
   // PLCC) derives its pin placement from the perimeter, never
   // from a stored assignment — a two-side-only sidePins4
@@ -250,6 +259,16 @@ export function syncCustomPkg() {
         else delete state.pkgCustom.sidePins4;
         if (p.ep) state.pkgCustom.ep = structuredClone(p.ep);
         if (p.silkRot) state.pkgCustom.silkRot = p.silkRot;
+        // F6: a pin-tab package (SOT-223) seeds
+        // its tab identity onto a custom of any type — the
+        // tab IS one of the pins, so the seed that copies
+        // the sequences copies which pin is the tab with
+        // them. (The TO block below still replaces the tab
+        // wholesale for a TO seed, as before.)
+        if (p.tabPin != null) {
+          state.pkgCustom.tabW = p.tabW;
+          state.pkgCustom.tabPin = p.tabPin;
+        }
         if (seedType === "TO")
           for (const k of ["tabW", "tabL", "tabHole", "tabHoleQ", "tabSide", "tabPlastic"])
             if (p[k] !== undefined) state.pkgCustom[k] = p[k];

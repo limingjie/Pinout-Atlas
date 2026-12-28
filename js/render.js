@@ -2,7 +2,7 @@
 // category columns, overflow wrap lines, shared-pad sub-rows with the lead
 // anchored on one sub-row, rich-text chips, badges, dimension inset, legend.
 import { pkgById, DEFAULT_SETS, fallbackSet, activePins, pin0DefOf, pin0DefinedFor, pinHasContent, epPinOf } from "./data.js";
-import { chartSides, chartBands, twoBandSides, physicalBands, attachSolvedBands, solveSideSequences, rotateSides, turnBands, rotateSideKeys, orientOf, bodyDimsOf, pitchMmOf, lineHeightPt, unitKFor, ratioCapable, solveBlockMetrics, solvePinLines, solveBadgeReserve, solveBadgeAnchors, solveNumberSlot, solveNumberFs, fitBlockFont, fitCommentFont, pin1DotDiaMm, dipNotchRMm, PIN1_DOT_INSET, DIM_FS, DIM_PAD, DIM_ARROW, DIM_TEXT, dimTextW, DIM_INK_H, DIM_LABEL_GAP, footprintBox, solvePadMap, padPointIn, solveTabElement, tabReachOf, solveTabPlate, solveChartFrame, solveFooter, solveInkExtent, solveBandLayout, solveTextMetrics, solveSilkMetrics, solveSilkPlacement, solveBrandReserve, solveBrandPlacement, fontClassOf, solveBodyBase, solveDiamondHalfH, diaCornersAt, diaPolyAt, solveTabBodyRect, solveBodyResize, footprintScaleOf, footprintLeadGrid, footprintTabSides, footprintTabSplit, pkgIsDip, sideLabelSlide, solveBottomRow, footprintHeaderCells, footprintHeaderDimsOf, footprintDipShoulder, footprintTabHole, footprintLeadRects, footprintPads, footprintBodyOf, footprintPin1Dot, footprintMarking, footprintDimsOf, SIDE_KEYS, pinDefOf } from "./model.js";
+import { chartSides, chartBands, twoBandSides, physicalBands, attachSolvedBands, solveSideSequences, rotateSides, turnBands, rotateSideKeys, orientOf, bodyDimsOf, pitchMmOf, lineHeightPt, unitKFor, ratioCapable, solveBlockMetrics, solvePinLines, solveBadgeReserve, solveBadgeAnchors, solveNumberSlot, solveNumberFs, fitBlockFont, fitCommentFont, pin1DotDiaMm, dipNotchRMm, PIN1_DOT_INSET, DIM_FS, DIM_PAD, DIM_ARROW, DIM_TEXT, dimTextW, DIM_INK_H, DIM_LABEL_GAP, footprintBox, solvePadMap, padPointIn, solveTabElement, tabReachOf, solveTabPlate, solveChartFrame, solveFooter, solveInkExtent, solveBandLayout, solveTextMetrics, solveSilkMetrics, solveSilkPlacement, solveBrandReserve, solveBrandPlacement, fontClassOf, solveBodyBase, solveDiamondHalfH, diaCornersAt, diaPolyAt, solveTabBodyRect, solveBodyResize, footprintScaleOf, footprintLeadGrid, footprintTabSides, footprintTabSplit, pkgIsDip, sideLabelSlide, solveBottomRow, footprintHeaderCells, footprintHeaderDimsOf, footprintDipShoulder, footprintTabHole, footprintLeadRects, footprintPads, footprintBodyOf, footprintPin1Dot, footprintMarking, footprintDimsOf, SIDE_KEYS, pinDefOf, solvePinShape } from "./model.js";
 
 import { DEFAULT_SPACING, svgViewBoxSize } from "./format.js";
 import { parseLabelRuns, stripMarkup, labelMatches, labelWidth, runWidth } from "./markup.js";
@@ -338,9 +338,31 @@ function footprintGroup(pkg, label, per, bx, by, S, colors = {}, turns = 0) {
         `fill-rule="evenodd" fill="${pkg.tabPlastic ? (colors.pkg || "#111") : (colors.lead || 'url(#leadGrad)')}"/>`;
     })() : null;
     const rectStr = r => `<rect x="${r.x.toFixed(1)}" y="${r.y.toFixed(1)}" width="${r.w.toFixed(1)}" height="${r.h.toFixed(1)}" fill="${colors.lead || 'url(#leadGrad)'}"/>`;
+    // The pin-tab's solved seat, read through pinDefOf — the
+    // ONE definition placement every pin is read through: the
+    // tab pin's side, its index on that side, and its centre
+    // in mm of sequence travel (the offsets and pins prior to
+    // it in its side's sequence, accumulated exactly as for
+    // any pin — the same travel the chart's band solve seats
+    // the pin from, so an offset edit moves both surfaces
+    // together). Only the solved centre is passed on; the
+    // lead loop turns it into the tab's rect with its own
+    // centre expression — nothing here converts or mirrors a
+    // coordinate. Side A is the footprint's bottom row and
+    // side C its top row, the rows every pin on those sides
+    // takes; a B/D pin-tab has no row and keeps the grid
+    // placement. Odd footprint turns transpose the rows onto
+    // the other side pair; the tab lead then also keeps the
+    // grid placement (no catalogue pin-tab turns —
+    // footTurnsOf is quad-only).
+    const tabDef = turns % 2 === 0 && pkg.tabPin != null
+      ? pinDefOf(pkg, pkg.tabPin) : null;
+    const tabLead = tabDef && (tabDef.side === "A" || tabDef.side === "C")
+      ? { row: tabDef.side === "C" ? "top" : "bottom",
+          k: tabDef.index, centreMm: tabDef.centreMm } : null;
     for (const group of footprintLeadRects(fp, grid, bx, by,
         { topN, botN, tabSide, tabSmdSide, stubT, stubB,
-          shoulderW, shoulderLen, isDIP }))
+          shoulderW, shoulderLen, isDIP, tabLead }))
       parts.push(group.map(rectStr).join(""));
     if (isQFN) // pads on all four sides, no rotation
       for (const r of footprintPads(fp, bx, by, per)) parts.push(rectStr(r));
@@ -359,8 +381,11 @@ function footprintGroup(pkg, label, per, bx, by, S, colors = {}, turns = 0) {
       // dot as the chart's.
       dimpleDot(dotGeo.cx, dotGeo.cy, dotGeo.r) +
       // Package name marking: footprintMarking centres it on
-      // the DRAWN body rect (net of a tab strip).
-      `<text x="${markGeo.x}" y="${markGeo.y.toFixed(0)}" text-anchor="middle" font-family="${FONT}" font-size="${markGeo.fs.toFixed(0)}" fill="${colors.silk || "#fff"}">${esc(label)}</text>`);
+      // the DRAWN body rect (net of a tab strip), fitted by
+      // the one silk fit and turned by the package's silkRot
+      // (ang 0 for every catalogue package — no transform is
+      // emitted then, keeping the historic emission form).
+      `<text x="${markGeo.x}" y="${markGeo.y.toFixed(0)}" text-anchor="middle" font-family="${FONT}" font-size="${markGeo.fs.toFixed(0)}" fill="${colors.silk || "#fff"}"${markGeo.ang ? ` transform="rotate(${markGeo.ang} ${markGeo.x.toFixed(1)} ${markGeo.cy.toFixed(1)})"` : ""}>${esc(label)}</text>`);
     if (tabHole && !tabHoleCut) // fallback: a body-colour
       // disc, kept for any tab side the cutout path above does
       // not cover. (Unreachable while tabHoleCut is built from
@@ -413,6 +438,25 @@ function footprintGroup(pkg, label, per, bx, by, S, colors = {}, turns = 0) {
 
   return parts.join("\n");
 }
+// The footprint frame for a pin-tab custom (F6):
+// sidePins / lr derived from the custom's own ABCD sequences
+// — the same derivation adaptPackage's deriveFrame performs
+// for a catalogue package — so the footprint's lead rows
+// carry the assignment the chart solves. Without it the
+// footprint fell back to the per-side half split (topN =
+// botN = ceil(pins/2)), which for a 3+1 part draws a 2+2
+// grid that knows nothing of the tab. Only a pin-tab custom
+// takes this frame in the prototype; an explicit sidePins
+// the part already carries wins.
+function tabFrameOf(c) {
+  if (!c.tabW || !c.tabPin || !c.sides || c.sidePins) return null;
+  const pins = seq => (seq || [])
+    .filter(e => typeof e === "number" || (e && typeof e === "object" && "pin" in e))
+    .map(e => typeof e === "number" ? e : e.pin);
+  const a = pins(c.sides.A), cc = pins(c.sides.C);
+  if (!a.length && !cc.length) return null;
+  return { sidePins: [a, cc], lr: [a.length, cc.length] };
+}
 // Effective package object for chart/preview, incl. generated
 // pin header/socket (HDR-1xN / HDR-2xN, pitch-cell symmetric).
 export function pkgOf(state) {
@@ -432,6 +476,7 @@ export function pkgOf(state) {
         body: `${c.bodyW} × ${c.bodyL} mm`, span: `${c.bodyW} mm`,
         pitch: `${c.pitch} mm`, lead: `${c.lead} mm`,
         sides: 2, ep: undefined };
+    const tf = tabFrameOf(c);
     return { id: h ? `HDR-${h.rows}x${h.positions}` : c.type || "SOIC",
       // The custom's type rides along (phase (a2)): the footprint
       // and preview key the PLCC J-lead stub off pkg.type, as they
@@ -449,11 +494,22 @@ export function pkgOf(state) {
         ...(c.tabHoleQ ? { tabHoleQ: c.tabHoleQ } : {}),
         tabSide: c.tabSide || "right",
         ...(c.tabPlastic ? { tabPlastic: true } : {}) } : {}),
+      // Pin-tab pass-through (F6): a custom whose
+      // tab is a numbered pin (tabW + tabPin, no tabL — the
+      // SOT-223 shape) reaches the renderer with the fields a
+      // catalogue pin-tab carries, so pinDefOf seats it
+      // like the catalogue's.
+      ...(c.tabW && c.tabPin ? { tabW: c.tabW, tabPin: c.tabPin } : {}),
+      // The custom's own marking direction (its package
+      // attribute for the footprint's name — see
+      // footprintMarking).
+      ...(c.silkRot != null ? { silkRot: c.silkRot } : {}),
+      ...(tf || {}),
       // 1-row header fixed side (design v3): state.sides holds the
       // single choice; ["left"] flips the column to the left band.
       header: h ? { ...h, flip1: h.rows === 1 &&
         state.sides?.length === 1 && state.sides[0] === "left" } : null,
-      sidePins: c.sidePins || undefined,
+      sidePins: c.sidePins || tf?.sidePins || undefined,
       sidePins4: c.sidePins4 || undefined,
       sidesABCD: c.sides || undefined,
       body: `${c.bodyW} × ${c.bodyL} mm`, span: `${c.span} mm`,
@@ -2290,7 +2346,17 @@ export function renderSVG(state, opts = {}) {
     });
     const ly = sideLead[side][i];
     leadMap.push([pin.n, Math.round(ly)]);
-    const stubH = 40;
+    // The stub's thickness is the pin's OWN width at the
+    // chart scale (solvePinShape, the ONE pin shape — F6
+    // revision): a tab-pin draws tabW thick, an ordinary lead
+    // leadW thick, exactly the proportions the footprint
+    // draws. The stub's LENGTH stays the number slot (stubW).
+    // A package with no lead width declared keeps the
+    // historic 40 (the footprint draws 0-width leads there
+    // too; the chart keeps a visible stub for the number).
+    const _shape = solvePinShape(pkg, pin.n);
+    const stubH = _shape && _shape.wMm > 0
+      ? Math.round(_shape.wMm * unitK * 10) / 10 : 40;
     // Stub pin number is always #111: it sits on the lead (every
     // theme/user lead colour is light), not on the page background.
     // Theme ink there was white-on-white in Neon (1.00:1).
@@ -2537,9 +2603,10 @@ export function renderSVG(state, opts = {}) {
         // The DIP fix: this edge HAS leads, so the T/B band
         // draws the same construction as the L/R bands — the
         // lead stub in the slot (local x from the body edge to
-        // tbStubW, 40 tall on the pin's lead axis, the L/R
-        // stub's exact dimensions) with the number ON it, in
-        // #111 like every on-lead number. No circle, no leader.
+        // tbStubW, the pin's own width on the pin's lead axis,
+        // the L/R stub's exact dimensions) with the number ON
+        // it, in #111 like every on-lead number. No circle,
+        // no leader.
         // The stub itself collects in pinStubs, wrapped in this
         // band's own group transform, and flushes BEFORE the
         // body (the shared paint order); its glyph stays in
@@ -2548,7 +2615,13 @@ export function renderSVG(state, opts = {}) {
         // stub, no glyph, the slot already collapsed to 14.
         if (pinShown) {
           const lx = sgn < 0 ? -tbStubW : 0;
-          pinStubs.push(`<g transform="translate(${ox} ${edgeY}) rotate(-90)"><rect x="${lx}" y="${(e.lead - 20).toFixed(1)}" width="${tbStubW}" height="40" fill="${THEME.lead || leadFill(state)}"/></g>`);
+          // Same ONE pin shape as the L/R stubs (F6
+          // revision): thickness = the pin's own width at
+          // the chart scale, centred on the lead axis.
+          const _shTB = solvePinShape(pkg, pin.n);
+          const thTB = _shTB && _shTB.wMm > 0
+            ? Math.round(_shTB.wMm * unitK * 10) / 10 : 40;
+          pinStubs.push(`<g transform="translate(${ox} ${edgeY}) rotate(-90)"><rect x="${lx}" y="${(e.lead - thTB / 2).toFixed(1)}" width="${tbStubW}" height="${thTB}" fill="${THEME.lead || leadFill(state)}"/></g>`);
           if (lbl) {
             const ncx = sgn < 0 ? -tbStubW / 2 : tbStubW / 2;
             parts.push(`<text x="${ncx}" y="${(e.lead + labelFs(lbl, 30) * .36).toFixed(1)}" text-anchor="middle" font-family="${FONT}" font-size="${labelFs(lbl, 30)}" fill="#111" transform="rotate(90 ${ncx} ${e.lead})">${esc(lbl)}</text>`);

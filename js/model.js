@@ -781,6 +781,31 @@ export function solveTextMetrics(state, { ts = 1, subtitleGap = 0,
            titleW, subtitleW,
            specLines, specFs, specLineH, specTotalW };
 }
+// The ONE silk auto-fit (F6): every marking on
+// every surface — the pinout's part marking and the
+// footprint's package name — is fitted by this solver over
+// its surface's body extents, with ONE margin standard:
+// SILK_MARGIN units inside BOTH extents (the longest line
+// against the along-line extent at the caller's advance —
+// the pinout passes its marking font's own class advance
+// (Layout R3), the footprint its historic 0.58 — the line
+// count against the cross extent at the 1.25 line step), the
+// caller swapping the extents when its text runs vertical.
+// Before F6 the two surfaces fitted by different rules: the
+// pinout inset its width extent by 24 and its height extent
+// by 40, the footprint inset its width by 48 and capped its
+// height at a 0.32 fraction of the body — two margins and a
+// fraction, so the same name fitted differently per chart.
+// The unified margin is 40: the pinout's cross-extent inset
+// (the stacking direction, where comfort is binding) and the
+// median of the three historic values {24, 40, 48}.
+export const SILK_MARGIN = 40;
+export function solveSilkFit(lines, extentW, extentH, cap, adv = 0.58) {
+  const maxLen = Math.max(1, ...lines.map(s => String(s).length));
+  return Math.min(cap,
+    (extentW - SILK_MARGIN) / maxLen / adv,
+    (extentH - SILK_MARGIN) / Math.max(1, lines.length) / 1.25);
+}
 // Marking (silk) set + size: the lines (part name under
 // Redacted; marking lines + the logo line otherwise) and the
 // fitted size over the body extents.
@@ -795,9 +820,9 @@ export function solveSilkMetrics(state, { pkgW, bodyH, redact = false }) {
   // over-shrank sans ones.
   const adv = metricsFor(fontClassOf(state.style?.fonts?.silk || "Mono"),
     state.style?.bold?.silk ?? false).adv;
-  const fs = Math.max(16, Math.min(state.style?.silkFs || 54,
-    ((vertical ? bodyH : pkgW) - 24) / Math.max(1, ...lines.map(s => s.length)) / adv,
-    ((vertical ? pkgW : bodyH) - 40) / Math.max(1, lines.length) / 1.25));
+  const fs = Math.max(16, solveSilkFit(lines,
+    vertical ? bodyH : pkgW, vertical ? pkgW : bodyH,
+    state.style?.silkFs || 54, adv));
   return { lines, rot, vertical, fs };
 }
 // Marking placement — TWO divergent branches, kept divergent
@@ -2240,12 +2265,13 @@ export function footprintDipShoulder(fp, isDIP) {
 export function footprintTabHole(fp, bx, by, tabSide, tabPx) {
   const { pkg, bw, bh, S } = fp;
   if (!tabSide || !pkg.tabHole) return null;
-  return { tx: bx + (bw - pkg.tabW * S) / 2,
+  const shape = solveTabShape(pkg);
+  return { tx: bx + (bw - shape.wMm * S) / 2,
            ty: tabSide === "top" ? by : by + bh - tabPx,
-           tw: pkg.tabW * S, tabPx,
-           r: pkg.tabHole * S / 2, cx: bx + bw / 2,
-           cy: tabSide === "top" ? by + (pkg.tabHoleQ || pkg.tabL / 2) * S
-                                 : by + bh - (pkg.tabHoleQ || pkg.tabL / 2) * S };
+           tw: shape.wMm * S, tabPx,
+           r: shape.holeMm * S / 2, cx: bx + bw / 2,
+           cy: tabSide === "top" ? by + (pkg.tabHoleQ || shape.lMm / 2) * S
+                                 : by + bh - (pkg.tabHoleQ || shape.lMm / 2) * S };
 }
 // The footprint lead loop as rect descriptors, one group per
 // grid index k in emission order: [SMD plate at k = 0] + top
@@ -2256,22 +2282,50 @@ export function footprintTabHole(fp, bx, by, tabSide, tabPx) {
 export function footprintLeadRects(fp, grid, bx, by, o) {
   const { pkg, bw, bh, S, leadW } = fp;
   const { topN, botN, tabSide, tabSmdSide, stubT, stubB,
-          shoulderW, shoulderLen, isDIP } = o;
+          shoulderW, shoulderLen, isDIP, tabLead } = o;
   const groups = [];
   if (pkg.sides === 4) return groups;
-  const smd = tabSmdSide ? { x: bx + (bw - pkg.tabW * S) / 2,
+  // F6 revision: every width below comes from the ONE pin /
+  // tab shape (solvePinShape / solveTabShape) — the ordinary
+  // lead's wMm (== fp.leadW), the tab-pin's wMm (== tabW at
+  // its solved centre), the plate's wMm (== tabW). The values
+  // are the ones this loop always used; the definition is
+  // now shared with the chart.
+  const leadShape = solvePinShape(pkg, null),
+        tabShape = solveTabShape(pkg),
+        tabLeadShape = tabLead ? solvePinShape(pkg, pkg.tabPin) : null;
+  const smd = tabSmdSide ? { x: bx + (bw - tabShape.wMm * S) / 2,
     y: tabSmdSide === "top" ? by - stubT : by + bh,
-    w: pkg.tabW * S, h: tabSmdSide === "top" ? stubT : stubB } : null;
+    w: tabShape.wMm * S, h: tabSmdSide === "top" ? stubT : stubB } : null;
   for (let k = 0; k < Math.max(topN, botN); k++) {
-    const tw = pkg.tabW && topN === 1 ? pkg.tabW : leadW;
+    const tw = pkg.tabW && topN === 1 ? tabShape.wMm : leadShape.wMm;
     const rects = [];
     if (k === 0 && smd) rects.push(smd);
+    // A pin-tab's lead is an ordinary lead of this loop. Its
+    // centre is the tab pin's solved centre from its side
+    // sequence (pinDefOf, passed in as tabLead.centreMm — the
+    // accumulation of the offsets and pins prior to it in the
+    // sequence, exactly as for any pin), its width is the
+    // pin's shape width (solvePinShape), and its rect is the
+    // loop's own centre expression — bx + centreMm x S - w/2,
+    // the same value grid.leadXt(k) / grid.leadXb(k) compute
+    // from slots for a grid lead, with the rect starting at
+    // centre - width/2. No tab-only positioning anywhere: the
+    // caller passes the solved centre, never a converted
+    // coordinate. Without a solved tab lead the historic form
+    // stands — the pitch grid, with tabW on a lone top lead.
     if (k < topN && tabSide !== "top" && tabSmdSide !== "top")
-      rects.push({ x: grid.leadXt(k) - tw * S / 2, y: by - stubT,
-                   w: tw * S, h: stubT });
+      rects.push(tabLead?.row === "top" && k === tabLead.k
+        ? { x: bx + tabLead.centreMm * S - tabLeadShape.wMm * S / 2,
+            y: by - stubT, w: tabLeadShape.wMm * S, h: stubT }
+        : { x: grid.leadXt(k) - tw * S / 2, y: by - stubT,
+            w: tw * S, h: stubT });
     if (k < botN && tabSide !== "bottom" && tabSmdSide !== "bottom")
-      rects.push({ x: grid.leadXb(k) - leadW * S / 2, y: by + bh,
-                   w: leadW * S, h: stubB });
+      rects.push(tabLead?.row === "bottom" && k === tabLead.k
+        ? { x: bx + tabLead.centreMm * S - tabLeadShape.wMm * S / 2,
+            y: by + bh, w: tabLeadShape.wMm * S, h: stubB }
+        : { x: grid.leadXb(k) - leadShape.wMm * S / 2, y: by + bh,
+            w: leadShape.wMm * S, h: stubB });
     if (isDIP) {
       rects.push({ x: grid.leadXp(k) - shoulderW / 2, y: by - shoulderLen,
                    w: shoulderW, h: shoulderLen });
@@ -2338,12 +2392,28 @@ export function footprintPin1Dot(fp, bx, by) {
 // Package-name marking in the footprint: size off the body,
 // centred on the DRAWN body rect (net of a tab strip), so a
 // tab package's name sits on the black body's centre.
+// F6: the size comes from the ONE silk fit
+// (solveSilkFit, the unified margin) over the drawn body
+// rect, and the direction from the PACKAGE's silkRot — the
+// footprint renders the package attribute, never the part's
+// style.silkRot override (that override is the pinout's,
+// resolved by canonicalize). In the footprint frame the
+// body length runs horizontal, so a silkRot along the
+// length (90/270) reads horizontal (ang 0, the historic
+// emission) and a silkRot across it (0/180) reads vertical:
+// ang -90 (the footprint's own turn direction, cf.
+// footprintPhoto) about the body centre, with the fit
+// extents swapped. Every catalogue package carries
+// silkRot 90, so the vertical branch is Custom-only today.
 export function footprintMarking(fp, label, bx, by, tabSide, tabPx) {
   const { bw, bh } = fp;
-  const fs = Math.min(84, (bw - 48) / Math.max(1, label.length) / .58, bh * .32);
   const bdY = tabSide === "top" ? by + tabPx : by,
         bdH = tabSide ? bh - tabPx : bh;
-  return { fs, x: bx + bw / 2, y: bdY + bdH / 2 + fs * .36 };
+  const vertical = (fp.pkg.silkRot ?? 0) % 180 === 0;
+  const fs = solveSilkFit([label],
+    vertical ? bdH : bw, vertical ? bw : bdH, 84);
+  return { fs, x: bx + bw / 2, y: bdY + bdH / 2 + fs * .36,
+           cy: bdY + bdH / 2, ang: vertical ? -90 : 0 };
 }
 // Main-branch dimension placements: pitch / lead label
 // candidate centres, the two side-label slides and the
@@ -2527,7 +2597,69 @@ export function padPointIn(padMap, pin, V) {
   const a = V[ei], b = V[(ei + 1) % 4];
   return [a[0] + (b[0] - a[0]) * e.t, a[1] + (b[1] - a[1]) * e.t];
 }
-// The package TAB as a special element (Stage 3): 
+// The PIN-TAB's placement: there is no tab-specific solve
+// and no tab-specific coordinate conversion. The tab IS a
+// numbered pin (tab {w, pin} — SOT-223's pin 4); its seat is
+// its definition placement, read through pinDefOf like every
+// other pin's — the centre the side sequence's accumulation
+// gives it (the offsets and pins prior to it in the
+// sequence), in mm from the side's start. The chart's band
+// solve seats the pin from the same travel
+// (solveSequenceSide); the footprint's lead loop draws the
+// tab's rect from the same centre with its ordinary centre
+// expression (footprintLeadRects). An offset edit therefore
+// moves both surfaces by the same amount, by construction.
+// (The two earlier tab-only forms — a duplicate sequence
+// walk, solveTabPin, and a per-side coordinate converter,
+// footprintTabLead, whose side-C form seated an off-centre
+// tab from the wrong end — are deleted; see REVISION.md §8.)
+// The PIN SHAPE (F6 revision, Mingjie 2026-12-27): ONE
+// definition of a pin's drawn shape, consumed by both
+// surfaces. A pin's shape is a plain sharp-cornered rect
+// whose width along its side is the pin's OWN width in mm —
+// leadW for an ordinary lead, tabW for the tab-pin — and
+// both renderers project that width with their own mm scale
+// (the chart's unitK, the footprint's S), so the same pin
+// has the same proportions on both charts: on SOT-223 the
+// tab is 3.0 / 0.7 = 4.29x the lead width everywhere.
+// Before this, the two surfaces held two different ideas of
+// a pin: the footprint's lead loop drew true widths (leadW,
+// with tabW substituted for the pin-tab), while the chart's
+// drawPin drew every pin as a fixed 76 x 40 stub — the pin's
+// width never entered it, so the 3.0 mm tab came out 40
+// units thick along its side (1.10 mm at SOT-223's unitK),
+// squashed to the same sliver as a 0.7 mm lead, while the
+// chart's own PLATE tab (solveTabPlate) already drew true
+// tabW x tabL. The rect's outward LENGTH stays each
+// surface's own lead-length convention (the chart's number
+// slot, the footprint's span-derived stub with its floors) —
+// exactly as it already differed for ordinary leads; what
+// unifies here is the shape's width, centre and identity.
+// Returns { pin, tab, wMm } or null without a package.
+export function solvePinShape(pkg, pin) {
+  if (!pkg) return null;
+  const leadW = parseFloat(String(pkg.lead ?? "").match(/[\d.]+/)?.[0] || 0);
+  const tab = pin != null && pkg.tabPin != null && pin === pkg.tabPin;
+  return { pin, tab, wMm: tab && pkg.tabW ? pkg.tabW : leadW };
+}
+// The TAB shape (F6 revision): the plate tab's ONE geometry
+// definition — width, length, hole, hole position offset,
+// plastic variant, declared side, and the pin number when
+// the tab IS a pin — read by both surfaces' plate
+// constructions (the chart's solveTabPlate, the footprint's
+// footprintTabHole and body strip), which previously each
+// re-read the raw pkg.tab* fields. The holeQ default (half
+// the plate length) stays at the consumers: their historic
+// expressions differ in form (nullish vs ||) and agree on
+// every catalogue value; the builder carries the raw field.
+export function solveTabShape(pkg) {
+  if (!pkg?.tabW) return null;
+  return { wMm: pkg.tabW, lMm: pkg.tabL ?? null,
+           holeMm: pkg.tabHole ?? null, holeQMm: pkg.tabHoleQ ?? null,
+           plastic: !!pkg.tabPlastic, side: pkg.tabSide ?? null,
+           pin: pkg.tabPin ?? null };
+}
+// The package TAB as a special element (Stage 3):
 // classification + reach + plate
 // geometry, solved in model.js; the renderer keeps only the
 // two emission forms (direct path vs rotated group) and the
@@ -2566,10 +2698,11 @@ export const tabReachOf = (tab, pkg, unitK) =>
 // form is the band-frame geometry (the caller wraps it in
 // translate(pkgX, edgeY) rotate(-90)).
 export function solveTabPlate(pkg, tab, body, unitK) {
+  const shape = solveTabShape(pkg);
   if (tab.plate) {
-    const w = pkg.tabL * unitK, h = pkg.tabW * unitK,
-          r = pkg.tabHole ? pkg.tabHole * unitK / 2 : 0,
-          q = (pkg.tabHoleQ != null ? pkg.tabHoleQ : pkg.tabL / 2) * unitK;
+    const w = shape.lMm * unitK, h = shape.wMm * unitK,
+          r = shape.holeMm ? shape.holeMm * unitK / 2 : 0,
+          q = (pkg.tabHoleQ != null ? pkg.tabHoleQ : shape.lMm / 2) * unitK;
     if (tab.edge === "left" || tab.edge === "right") {
       const plateX = tab.edge === "left" ? body.x - w : body.x + body.w;
       return { kind: "lr", w, h, r, plateX,
@@ -2583,7 +2716,7 @@ export function solveTabPlate(pkg, tab, body, unitK) {
              y0: body.w / 2 - h / 2, cy: body.w / 2 };
   }
   if (tab.smd) {
-    const t = pkg.tabW * unitK, L = 76;
+    const t = shape.wMm * unitK, L = 76;
     if (tab.edge === "left" || tab.edge === "right")
       return { kind: "smd-lr", t, L,
                x: tab.edge === "left" ? body.x - L : body.x + body.w,

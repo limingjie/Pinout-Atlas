@@ -246,6 +246,11 @@ const adaptPackage = (filePkg, indexEntry) => {
       ...(tab.hole !== undefined ? { tabHole: tab.hole } : {}),
       ...(tab.holeQ !== undefined ? { tabHoleQ: tab.holeQ } : {}),
       ...(tab.side ? { tabSide: TAB_SIDE_BACK[tab.side] || tab.side } : {}),
+      // F6: the pin-tab's pin number rides along —
+      // pinDefOf (model.js) consumes it; before F6 the shim
+      // dropped it and the footprint had to guess the tab side
+      // from the lead counts.
+      ...(tab.pin !== undefined ? { tabPin: tab.pin } : {}),
       ...(tab.plastic ? { tabPlastic: true } : {}) } : {}) };
 };
 export const registerPackage = (filePkg, indexEntry) => {

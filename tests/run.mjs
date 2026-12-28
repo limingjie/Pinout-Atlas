@@ -11,5 +11,6 @@ import "./codec.mjs";
 import "./render.mjs";
 import "./editor.mjs";
 import "./b43.mjs";
+import "./f6.mjs";
 
 report();
